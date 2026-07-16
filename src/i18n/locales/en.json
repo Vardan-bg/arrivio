@@ -5,7 +5,11 @@
     "retry": "Retry",
     "cancel": "Cancel",
     "save": "Save",
-    "back": "Back"
+    "saving": "Saving…",
+    "back": "Back",
+    "next": "Next",
+    "firstName": "First name",
+    "lastName": "Last name"
   },
   "auth": {
     "signIn": "Sign in",
@@ -14,8 +18,54 @@
     "email": "Email",
     "password": "Password"
   },
+  "role": {
+    "owner": "Owner",
+    "operator": "Operator",
+    "user": "User",
+    "registerAsOwner": "Register as business owner",
+    "ownerHint": "Create and manage organizations, queues, and events. Invite operators to help run your business.",
+    "adminAccess": "Admin / Owner access",
+    "adminHint": "Sign in with an account that has owner or admin privileges to manage your organizations and queues.",
+    "runningBusiness": "Running a business?",
+    "adminAccessQuestion": "Admin / Owner?"
+  },
   "home": {
+    "welcome": "Welcome",
     "browseNearby": "Browse queues & events near you",
-    "forBusiness": "Set up your business"
+    "forBusiness": "Set up your business",
+    "noOrgs": "You don't have any organizations yet. Create one to get started.",
+    "operatorView": "Your assigned queues will appear here."
+  },
+  "queue": {
+    "create": "Create Queue",
+    "selectOrg": "Select organization",
+    "noOrgs": "Create an organization first to add queues.",
+    "pickMode": "What type?",
+    "modeQueue": "Walk-in Queue",
+    "modeQueueDesc": "FIFO/priority, live position tracking, no fixed schedule. Best for service counters, clinics, support desks.",
+    "modeBooking": "Scheduled Booking",
+    "modeBookingDesc": "Calendar + time slots, capacity per slot. Best for appointments, reservations, consultations.",
+    "modeAttendance": "Attendance / Check-in",
+    "modeAttendanceDesc": "Roster/RSVP, QR check-in, no position tracking. Best for events, classes, meetings.",
+    "basicInfo": "Basic info",
+    "name": "Queue name",
+    "description": "Description",
+    "capacity": "Capacity (optional)",
+    "verification": "Verification",
+    "verifHint": "How will you verify users when they arrive?",
+    "verifNone": "None — no verification",
+    "verifQr": "QR code — scan to check in",
+    "verifGeo": "Geolocation — verify nearby presence",
+    "verifOtp": "OTP code — send one-time password",
+    "confirm": "Review & create",
+    "mode": "Mode",
+    "org": "Organization"
+  },
+  "org": {
+    "create": "Create Organization",
+    "createTitle": "New Organization",
+    "name": "Organization name",
+    "description": "Description",
+    "address": "Address"
   }
 }

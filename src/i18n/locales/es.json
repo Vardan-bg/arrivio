@@ -5,7 +5,11 @@
     "retry": "Reintentar",
     "cancel": "Cancelar",
     "save": "Guardar",
-    "back": "Atrás"
+    "saving": "Guardando…",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "firstName": "Nombre",
+    "lastName": "Apellido"
   },
   "auth": {
     "signIn": "Iniciar sesión",
@@ -14,8 +18,54 @@
     "email": "Correo electrónico",
     "password": "Contraseña"
   },
+  "role": {
+    "owner": "Propietario",
+    "operator": "Operador",
+    "user": "Usuario",
+    "registerAsOwner": "Registrarse como propietario",
+    "ownerHint": "Crea y gestiona organizaciones, colas y eventos. Invita operadores para administrar tu negocio.",
+    "adminAccess": "Acceso de administrador / propietario",
+    "adminHint": "Inicia sesión con una cuenta que tenga permisos de propietario o administrador para gestionar tus organizaciones y colas.",
+    "runningBusiness": "¿Tienes un negocio?",
+    "adminAccessQuestion": "¿Admin / Propietario?"
+  },
   "home": {
+    "welcome": "Bienvenido",
     "browseNearby": "Explora colas y eventos cerca de ti",
-    "forBusiness": "Configura tu negocio"
+    "forBusiness": "Configura tu negocio",
+    "noOrgs": "Aún no tienes organizaciones. Crea una para empezar.",
+    "operatorView": "Tus colas asignadas aparecerán aquí."
+  },
+  "queue": {
+    "create": "Crear Cola",
+    "selectOrg": "Seleccionar organización",
+    "noOrgs": "Crea una organización primero para añadir colas.",
+    "pickMode": "¿Qué tipo?",
+    "modeQueue": "Cola presencial",
+    "modeQueueDesc": "FIFO/prioridad, seguimiento en vivo, sin horario fijo. Ideal para mostradores, clínicas, soporte.",
+    "modeBooking": "Reserva con cita",
+    "modeBookingDesc": "Calendario + franjas horarias, capacidad por turno. Ideal para citas, reservas, consultas.",
+    "modeAttendance": "Asistencia / Registro",
+    "modeAttendanceDesc": "Lista de invitados, check-in con QR, sin seguimiento de posición. Ideal para eventos, clases, reuniones.",
+    "basicInfo": "Información básica",
+    "name": "Nombre de la cola",
+    "description": "Descripción",
+    "capacity": "Capacidad (opcional)",
+    "verification": "Verificación",
+    "verifHint": "¿Cómo verificarás a los usuarios cuando lleguen?",
+    "verifNone": "Ninguna — sin verificación",
+    "verifQr": "Código QR — escanear para registrar",
+    "verifGeo": "Geolocalización — verificar presencia cercana",
+    "verifOtp": "Código OTP — enviar contraseña de un solo uso",
+    "confirm": "Revisar y crear",
+    "mode": "Modo",
+    "org": "Organización"
+  },
+  "org": {
+    "create": "Crear Organización",
+    "createTitle": "Nueva Organización",
+    "name": "Nombre de la organización",
+    "description": "Descripción",
+    "address": "Dirección"
   }
 }

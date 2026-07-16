@@ -1,0 +1,45 @@
+import { supabase } from '@/lib/supabase';
+import type { Tables, TablesInsert } from '@/types/database';
+
+type Queue = Tables<'queues'>;
+
+export async function createQueue(queue: TablesInsert<'queues'>): Promise<Queue | null> {
+  const { data } = await supabase
+    .from('queues')
+    .insert(queue)
+    .select()
+    .single();
+  return data;
+}
+
+export async function getMyQueues(ownerId: string): Promise<Queue[]> {
+  const { data } = await supabase
+    .from('queues')
+    .select('*')
+    .eq('owner_id', ownerId)
+    .order('created_at', { ascending: false });
+  return data ?? [];
+}
+
+export async function getOrganizationQueues(orgId: string): Promise<Queue[]> {
+  const { data } = await supabase
+    .from('queues')
+    .select('*, organization:organizations(name)')
+    .eq('organization_id', orgId)
+    .order('created_at', { ascending: false });
+  return data ?? [];
+}
+
+export async function updateQueue(id: string, updates: Partial<TablesInsert<'queues'>>): Promise<Queue | null> {
+  const { data } = await supabase
+    .from('queues')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single();
+  return data;
+}
+
+export async function deleteQueue(id: string): Promise<void> {
+  await supabase.from('queues').delete().eq('id', id);
+}

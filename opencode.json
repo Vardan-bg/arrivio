@@ -2,13 +2,19 @@
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "context7": {
-      "type": "local",
-      "command": ["npx", "-y", "@upstash/context7-mcp"],
+      "type": "remote",
+      "url": "https://mcp.context7.com/mcp",
+      "headers": {
+        "CONTEXT7_API_KEY": "ctx7sk-79732062-bf8b-443b-be4c-aa69e649a73c"
+      },
       "enabled": true
     },
     "playwright": {
       "type": "local",
       "command": ["npx", "-y", "@playwright/mcp"],
+      "environment": {
+        "PLAYWRIGHT_MCP_NO_SANDBOX": "true"
+      },
       "enabled": true
     },
     "serena": {
@@ -23,12 +29,12 @@
         "npx",
         "-y",
         "@supabase/mcp-server-supabase@latest",
-        "--project-ref=REPLACE_WITH_SUPABASE_PROJECT_REF"
+        "--project-ref=rovtsngskplyehdcfarr"
       ],
       "environment": {
-        "SUPABASE_ACCESS_TOKEN": "{env:SUPABASE_ACCESS_TOKEN}"
+        "SUPABASE_ACCESS_TOKEN": "sbp_9d4257fdc8dca04aa78bb5b4a775126282580da6"
       },
-      "enabled": false
+      "enabled": true
     }
   }
 }
