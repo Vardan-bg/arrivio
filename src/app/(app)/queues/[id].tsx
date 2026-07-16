@@ -7,6 +7,7 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { getQueueById } from '@/lib/api/queues';
 import {
@@ -22,6 +23,7 @@ type Ticket = Tables<'tickets'> & { profile?: { first_name: string | null; last_
 
 export default function QueueDetailScreen() {
   const { t } = useTranslation();
+  const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, profile, activeView } = useAuth();
 
@@ -100,7 +102,7 @@ export default function QueueDetailScreen() {
       <Stack.Screen options={{ title: queue.name }} />
 
       {/* Queue Info */}
-      <ThemedView style={styles.infoCard}>
+      <ThemedView style={[styles.infoCard, { borderBottomColor: theme.border }]}>
         <ThemedText type="title">{queue.name}</ThemedText>
         {queue.organization?.name && <ThemedText type="small">{queue.organization.name}</ThemedText>}
         {queue.description && <ThemedText>{queue.description}</ThemedText>}
@@ -244,7 +246,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
   list: { padding: Spacing.four, gap: Spacing.two },
-  infoCard: { padding: Spacing.four, gap: Spacing.one, borderBottomWidth: 1, borderBottomColor: '#eee' },
+  infoCard: { padding: Spacing.four, gap: Spacing.one, borderBottomWidth: 1 },
   controls: { padding: Spacing.four, flexDirection: 'row', gap: Spacing.two },
   primaryBtn: {
     backgroundColor: '#333',

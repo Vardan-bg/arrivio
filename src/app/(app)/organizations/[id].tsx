@@ -109,7 +109,7 @@ export default function OrgDetailScreen() {
               placeholder={t('org.address')}
             />
             <ThemedView style={{ flexDirection: 'row', gap: Spacing.two }}>
-              <Pressable style={styles.primaryBtn} onPress={handleSave} disabled={saving}>
+              <Pressable style={styles.primaryBtn} onPress={handleSave} disabled={saving || !editName.trim()}>
                 <ThemedText style={styles.btnText}>{saving ? t('common.saving') : t('common.save')}</ThemedText>
               </Pressable>
               <Pressable style={styles.secondaryBtn} onPress={() => setEditing(false)}>

@@ -7,6 +7,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
 import { getActiveQueues } from '@/lib/api/queues';
 import { getMyTickets } from '@/lib/api/tickets';
@@ -22,6 +23,7 @@ const DASHBOARDS: Record<UserRole, string> = {
 
 export default function UserDashboard() {
   const { t } = useTranslation();
+  const theme = useTheme();
   const { user, profile, availableRoles, switchView, signOut } = useAuth();
   const [showSwitcher, setShowSwitcher] = useState(false);
   const [queues, setQueues] = useState<Queue[]>([]);
@@ -72,7 +74,7 @@ export default function UserDashboard() {
             {availableRoles.map((r) => (
               <Pressable
                 key={r}
-                style={[styles.switcherItem, r === 'user' && styles.switcherItemActive]}
+                style={[styles.switcherItem, r === 'user' && { backgroundColor: theme.backgroundSelected }]}
                 onPress={() => handleSwitch(r)}
               >
                 <ThemedText>{t(`role.${r}`)}{r === 'user' ? ' ✓' : ''}</ThemedText>
@@ -83,10 +85,10 @@ export default function UserDashboard() {
       </ThemedView>
 
       <ThemedView style={styles.tabRow}>
-        <Pressable style={[styles.tab, tab === 'browse' && styles.tabActive]} onPress={() => setTab('browse')}>
+        <Pressable style={[styles.tab, tab === 'browse' && { backgroundColor: theme.backgroundSelected }]} onPress={() => setTab('browse')}>
           <ThemedText>{t('home.browse')}</ThemedText>
         </Pressable>
-        <Pressable style={[styles.tab, tab === 'my' && styles.tabActive]} onPress={() => setTab('my')}>
+        <Pressable style={[styles.tab, tab === 'my' && { backgroundColor: theme.backgroundSelected }]} onPress={() => setTab('my')}>
           <ThemedText>{t('home.myTickets')}</ThemedText>
         </Pressable>
       </ThemedView>
@@ -146,12 +148,10 @@ const styles = StyleSheet.create({
   roleBadgeText: { color: '#fff', fontSize: 13 },
   switcher: { padding: Spacing.two, borderRadius: 8, gap: Spacing.one },
   switcherItem: { padding: Spacing.two, borderRadius: 6 },
-  switcherItemActive: { backgroundColor: '#555' },
   list: { padding: Spacing.four, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
   tabRow: { flexDirection: 'row', paddingHorizontal: Spacing.four, gap: Spacing.two, marginTop: Spacing.two },
   tab: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16 },
-  tabActive: { backgroundColor: '#444' },
   btnText: { color: '#fff', fontWeight: '600' },
   signOutBtn: { margin: Spacing.four, backgroundColor: '#666', padding: Spacing.two, borderRadius: 8, alignItems: 'center' },
 });

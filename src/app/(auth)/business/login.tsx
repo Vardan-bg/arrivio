@@ -19,6 +19,7 @@ export default function BusinessLoginScreen() {
   const [loading, setLoading] = useState(false);
 
   async function handleSignIn() {
+    if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
     setLoading(true);
     setError(null);
     const { error } = await signIn(email, password, 'admin');

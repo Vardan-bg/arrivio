@@ -390,6 +390,8 @@ export type Database = {
           capacity: number | null
           city: string | null
           country: string | null
+          postcode: string | null
+          state_region: string | null
           created_at: string
           description: string | null
           id: string
@@ -409,6 +411,8 @@ export type Database = {
           capacity?: number | null
           city?: string | null
           country?: string | null
+          postcode?: string | null
+          state_region?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -428,6 +432,8 @@ export type Database = {
           capacity?: number | null
           city?: string | null
           country?: string | null
+          postcode?: string | null
+          state_region?: string | null
           created_at?: string
           description?: string | null
           id?: string

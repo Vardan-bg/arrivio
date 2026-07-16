@@ -1,13 +1,17 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
+import { DateInput } from '@/components/date-input';
+import { LocationPicker } from '@/components/location-picker';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { TimeInput } from '@/components/time-input';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { getMyOrganizations } from '@/lib/api/organizations';
 import { createQueue } from '@/lib/api/queues';
@@ -36,8 +40,33 @@ const VERIF_METHODS: { value: VerifMethod; labelKey: string }[] = [
   { value: 'otp', labelKey: 'queue.verifOtp' },
 ];
 
+type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+type DayHours = { enabled: boolean; start: string; end: string };
+type DateOverride = { date: string; closed: boolean; start: string; end: string };
+
+const DAYS: { key: DayKey; labelKey: string }[] = [
+  { key: 'mon', labelKey: 'days.mon' },
+  { key: 'tue', labelKey: 'days.tue' },
+  { key: 'wed', labelKey: 'days.wed' },
+  { key: 'thu', labelKey: 'days.thu' },
+  { key: 'fri', labelKey: 'days.fri' },
+  { key: 'sat', labelKey: 'days.sat' },
+  { key: 'sun', labelKey: 'days.sun' },
+];
+
+const DEFAULT_WH: Record<DayKey, DayHours> = {
+  mon: { enabled: true, start: '09:00', end: '17:00' },
+  tue: { enabled: true, start: '09:00', end: '17:00' },
+  wed: { enabled: true, start: '09:00', end: '17:00' },
+  thu: { enabled: true, start: '09:00', end: '17:00' },
+  fri: { enabled: true, start: '09:00', end: '17:00' },
+  sat: { enabled: false, start: '09:00', end: '17:00' },
+  sun: { enabled: false, start: '09:00', end: '17:00' },
+};
+
 export default function CreateQueueScreen() {
   const { t } = useTranslation();
+  const theme = useTheme();
   const { user } = useAuth();
   const { orgId } = useLocalSearchParams<{ orgId?: string }>();
 
@@ -55,6 +84,34 @@ export default function CreateQueueScreen() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [capacity, setCapacity] = useState('');
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [postcode, setPostcode] = useState('');
+  const [stateRegion, setStateRegion] = useState('');
+  const [country, setCountry] = useState('');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
+
+  function handleLocationSelect(
+    lat: number,
+    lng: number,
+    addr: { address: string; city: string; postcode: string; stateRegion: string; country: string },
+  ) {
+    setLatitude(String(lat));
+    setLongitude(String(lng));
+    setAddress(addr.address || '');
+    setCity(addr.city || '');
+    setPostcode(addr.postcode || '');
+    setStateRegion(addr.stateRegion || '');
+    setCountry(addr.country || '');
+  }
+  const [workingHours, setWorkingHours] = useState<Record<DayKey, DayHours>>(DEFAULT_WH);
+
+  // Step 3b: booking slots (only for booking mode)
+  const [slotDuration, setSlotDuration] = useState('30');
+
+  // Date overrides (holidays / custom days)
+  const [dateOverrides, setDateOverrides] = useState<DateOverride[]>([]);
 
   // Step 4: verification
   const [verifMethod, setVerifMethod] = useState<VerifMethod>('none');
@@ -76,24 +133,126 @@ export default function CreateQueueScreen() {
     }, [user, orgId])
   );
 
+  function toggleDay(key: DayKey) {
+    setWorkingHours((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], enabled: !prev[key].enabled },
+    }));
+  }
+
+  function updateDayTime(key: DayKey, field: 'start' | 'end', val: string) {
+    if (!/^\d{0,2}:?\d{0,2}$/.test(val)) return;
+    setWorkingHours((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], [field]: val },
+    }));
+  }
+
+  function addDateOverride() {
+    setDateOverrides((prev) => [
+      ...prev,
+      { date: '', closed: true, start: '09:00', end: '17:00' },
+    ]);
+  }
+
+  function updateDateOverride(index: number, updates: Partial<DateOverride>) {
+    setDateOverrides((prev) =>
+      prev.map((o, i) => (i === index ? { ...o, ...updates } : o)),
+    );
+  }
+
+  function removeDateOverride(index: number) {
+    setDateOverrides((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function buildWorkingHoursJson(): Record<string, unknown> {
+    const weekly: Record<string, { start: string; end: string }> = {};
+    for (const { key } of DAYS) {
+      const d = workingHours[key];
+      if (d.enabled && d.start && d.end) weekly[key] = { start: d.start, end: d.end };
+    }
+    const validOverrides = dateOverrides.filter((o) => o.date.trim());
+    if (validOverrides.length === 0) return weekly;
+    const overrides: Record<string, { closed?: true; start?: string; end?: string }> = {};
+    for (const o of validOverrides) {
+      if (o.closed) overrides[o.date] = { closed: true };
+      else overrides[o.date] = { start: o.start, end: o.end };
+    }
+    return { ...weekly, overrides };
+  }
+
   async function handleCreate() {
-    if (!user || !selectedOrgId || !mode || !name.trim()) return;
+    const stepErr = validateStep();
+    if (stepErr) { setError(stepErr); return; }
+    if (!user) return;
     setLoading(true);
     setError(null);
     const { error: err } = await createQueue({
-      organization_id: selectedOrgId,
+      organization_id: selectedOrgId!,
       owner_id: user.id,
       name: name.trim(),
       description: description.trim() || null,
-      mode,
+      mode: mode!,
       status: 'active',
       capacity: capacity ? parseInt(capacity, 10) : null,
       verification_method: verifMethod,
-      working_hours: {},
+      address: address.trim(),
+      city: city.trim(),
+      postcode: postcode.trim() || null,
+      state_region: stateRegion.trim() || null,
+      country: country.trim(),
+      latitude: parseFloat(latitude),
+      longitude: parseFloat(longitude),
+      working_hours: buildWorkingHoursJson() as any,
     }).then((r) => ({ error: r ? null : new Error('Failed to create queue'), data: r }));
     if (err) setError(err.message);
     else router.back();
     setLoading(false);
+  }
+
+  function validateStep(): string | null {
+    switch (step) {
+      case 1:
+        return selectedOrgId ? null : t('queue.errNoOrg');
+      case 2:
+        return mode ? null : t('queue.errNoMode');
+      case 3:
+        if (!name.trim()) return t('queue.errNoName');
+        if (!address.trim()) return t('queue.errRequired', { field: t('queue.address') });
+        if (!city.trim()) return t('queue.errRequired', { field: t('queue.city') });
+        if (!country.trim()) return t('queue.errRequired', { field: t('queue.country') });
+        if (!latitude.trim() || !/^-?\d+(\.\d+)?$/.test(latitude.trim())) return t('queue.errRequired', { field: t('queue.latitude') });
+        if (!longitude.trim() || !/^-?\d+(\.\d+)?$/.test(longitude.trim())) return t('queue.errRequired', { field: t('queue.longitude') });
+        for (const d of DAYS) {
+          const wh = workingHours[d.key];
+          if (wh.enabled) {
+            if (!/^\d{2}:\d{2}$/.test(wh.start) || !/^\d{2}:\d{2}$/.test(wh.end))
+              return t('queue.errTimeFormat', { day: t(d.labelKey) });
+          }
+        }
+        for (const o of dateOverrides) {
+          if (o.date && !/^\d{4}-\d{2}-\d{2}$/.test(o.date))
+            return t('queue.errDateFormat');
+          if (!o.closed && o.date) {
+            if (!/^\d{2}:\d{2}$/.test(o.start) || !/^\d{2}:\d{2}$/.test(o.end))
+              return t('queue.errTimeFormat', { day: o.date });
+          }
+        }
+        if (mode === 'booking') {
+          const dur = parseInt(slotDuration, 10);
+          if (isNaN(dur) || dur < 1) return t('queue.errSlotDuration');
+        }
+        return null;
+      default:
+        return null;
+    }
+  }
+
+  function handleNext() {
+    const err = validateStep();
+    if (err) { setError(err); return; }
+    setError(null);
+    setStep((s) => s + 1);
   }
 
   function renderStep() {
@@ -118,7 +277,7 @@ export default function CreateQueueScreen() {
                 contentContainerStyle={{ gap: Spacing.two }}
                 renderItem={({ item }) => (
                   <Pressable
-                    style={[styles.card, selectedOrgId === item.id && styles.cardSelected]}
+                    style={[styles.card, selectedOrgId === item.id && { borderColor: theme.border, backgroundColor: theme.backgroundSelected }]}
                     onPress={() => { setSelectedOrgId(item.id); setStep(2); }}
                   >
                     <ThemedText type="subtitle">{item.name}</ThemedText>
@@ -137,7 +296,7 @@ export default function CreateQueueScreen() {
             {MODES.map((m) => (
               <Pressable
                 key={m.value}
-                style={[styles.card, mode === m.value && styles.cardSelected]}
+                style={[styles.card, mode === m.value && { borderColor: theme.border, backgroundColor: theme.backgroundSelected }]}
                 onPress={() => { setMode(m.value); setStep(3); }}
               >
                 <ThemedText type="subtitle">{t(m.labelKey)}</ThemedText>
@@ -149,36 +308,159 @@ export default function CreateQueueScreen() {
 
       case 3:
         return (
-          <ThemedView style={styles.step}>
+          <ScrollView style={styles.step} contentContainerStyle={{ gap: Spacing.three, paddingBottom: 40 }}>
             <ThemedText type="title">{t('queue.basicInfo')}</ThemedText>
+
+            <ThemedText type="small">{t('queue.name')}</ThemedText>
             <ThemedInput
-              placeholder={t('queue.name')}
               value={name}
               onChangeText={setName}
             />
+            <ThemedText type="small">{t('queue.description')}</ThemedText>
             <ThemedInput
-              placeholder={t('queue.description')}
               value={description}
               onChangeText={setDescription}
               multiline
             />
             {mode !== 'attendance' && (
-              <ThemedInput
-                placeholder={t('queue.capacity')}
-                value={capacity}
-                onChangeText={setCapacity}
-                keyboardType="number-pad"
-              />
+              <>
+                <ThemedText type="small">{t('queue.capacity')}</ThemedText>
+                <ThemedInput
+                  value={capacity}
+                  onChangeText={setCapacity}
+                  keyboardType="number-pad"
+                />
+              </>
             )}
+
+            <ThemedText type="smallBold">{t('queue.location')}</ThemedText>
+            <ThemedText type="small">{t('queue.address')}</ThemedText>
+            <ThemedInput
+              value={address}
+              onChangeText={setAddress}
+            />
+            <ThemedView style={{ flexDirection: 'row', gap: Spacing.two }}>
+              <ThemedView style={{ flex: 1 }}>
+                <ThemedText type="small">{t('queue.city')}</ThemedText>
+                <ThemedInput
+                  value={city}
+                  onChangeText={setCity}
+                />
+              </ThemedView>
+              <ThemedView style={{ flex: 1 }}>
+                <ThemedText type="small">{t('queue.postcode')}</ThemedText>
+                <ThemedInput
+                  value={postcode}
+                  onChangeText={setPostcode}
+                />
+              </ThemedView>
+            </ThemedView>
+            <ThemedView style={{ flexDirection: 'row', gap: Spacing.two }}>
+              <ThemedView style={{ flex: 1 }}>
+                <ThemedText type="small">{t('queue.stateRegion')}</ThemedText>
+                <ThemedInput
+                  value={stateRegion}
+                  onChangeText={setStateRegion}
+                />
+              </ThemedView>
+              <ThemedView style={{ flex: 1 }}>
+                <ThemedText type="small">{t('queue.country')}</ThemedText>
+                <ThemedInput
+                  value={country}
+                  onChangeText={setCountry}
+                />
+              </ThemedView>
+            </ThemedView>
+            <LocationPicker onLocationSelect={handleLocationSelect} />
+
+            <ThemedText type="smallBold">{t('queue.workingHours')}</ThemedText>
+            {DAYS.map((d) => (
+              <ThemedView key={d.key} style={styles.whRow}>
+                <Pressable
+                  style={[{ backgroundColor: workingHours[d.key].enabled ? theme.backgroundSelected : theme.backgroundElement, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 }]}
+                  onPress={() => toggleDay(d.key)}
+                >
+                  <ThemedText style={styles.whToggleText}>{t(d.labelKey)}</ThemedText>
+                </Pressable>
+                {workingHours[d.key].enabled && (
+                  <ThemedView style={{ flexDirection: 'row', gap: Spacing.one, alignItems: 'center' }}>
+                    <TimeInput
+                      value={workingHours[d.key].start}
+                      onChange={(v) => updateDayTime(d.key, 'start', v)}
+                    />
+                    <ThemedText>–</ThemedText>
+                    <TimeInput
+                      value={workingHours[d.key].end}
+                      onChange={(v) => updateDayTime(d.key, 'end', v)}
+                    />
+                  </ThemedView>
+                )}
+              </ThemedView>
+            ))}
+
+            <ThemedText type="smallBold">{t('queue.dateOverrides')}</ThemedText>
+            {dateOverrides.map((ov, i) => (
+              <ThemedView key={i} style={styles.overrideRow}>
+                <ThemedView style={{ flex: 1, gap: Spacing.one }}>
+                  <DateInput
+                    value={ov.date}
+                    onChange={(v) => updateDateOverride(i, { date: v })}
+                  />
+                  <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+                    <Pressable
+                      style={[{ backgroundColor: ov.closed ? theme.backgroundSelected : theme.backgroundElement, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 }]}
+                      onPress={() => updateDateOverride(i, { closed: !ov.closed })}
+                    >
+                      <ThemedText style={styles.whToggleText}>
+                        {ov.closed ? t('common.closed') : t('common.open')}
+                      </ThemedText>
+                    </Pressable>
+                    {!ov.closed && (
+                      <ThemedView style={{ flexDirection: 'row', gap: Spacing.one, alignItems: 'center' }}>
+                        <TimeInput
+                          value={ov.start}
+                          onChange={(v) => updateDateOverride(i, { start: v })}
+                        />
+                        <ThemedText>–</ThemedText>
+                        <TimeInput
+                          value={ov.end}
+                          onChange={(v) => updateDateOverride(i, { end: v })}
+                        />
+                      </ThemedView>
+                    )}
+                  </ThemedView>
+                </ThemedView>
+                <Pressable onPress={() => removeDateOverride(i)}>
+                  <ThemedText style={styles.removeBtn}>✕</ThemedText>
+                </Pressable>
+              </ThemedView>
+            ))}
+            <Pressable style={styles.addOverrideBtn} onPress={addDateOverride}>
+              <ThemedText style={styles.btnText}>{t('queue.addOverride')}</ThemedText>
+            </Pressable>
+
+            {mode === 'booking' && (
+              <>
+                <ThemedText type="smallBold">{t('queue.slotConfig')}</ThemedText>
+                <ThemedText type="small">{t('queue.slotDuration')}</ThemedText>
+                <ThemedInput
+                  value={slotDuration}
+                  onChangeText={setSlotDuration}
+                  keyboardType="number-pad"
+                />
+              </>
+            )}
+
+            {error && <ThemedText style={styles.error}>{error}</ThemedText>}
             <ThemedView style={styles.navRow}>
               <Pressable style={styles.secondaryBtn} onPress={() => setStep(2)}>
                 <ThemedText>{t('common.back')}</ThemedText>
               </Pressable>
-              <Pressable style={styles.primaryBtn} onPress={() => setStep(4)}>
+              <Pressable style={styles.primaryBtn} onPress={handleNext}>
                 <ThemedText style={styles.btnText}>{t('common.next')}</ThemedText>
               </Pressable>
             </ThemedView>
-          </ThemedView>
+          </ScrollView>
         );
 
       case 4:
@@ -189,17 +471,18 @@ export default function CreateQueueScreen() {
             {VERIF_METHODS.map((v) => (
               <Pressable
                 key={v.value}
-                style={[styles.card, verifMethod === v.value && styles.cardSelected]}
+                style={[styles.card, verifMethod === v.value && { borderColor: theme.border, backgroundColor: theme.backgroundSelected }]}
                 onPress={() => setVerifMethod(v.value)}
               >
                 <ThemedText>{t(v.labelKey)}</ThemedText>
               </Pressable>
             ))}
+            {error && <ThemedText style={styles.error}>{error}</ThemedText>}
             <ThemedView style={styles.navRow}>
               <Pressable style={styles.secondaryBtn} onPress={() => setStep(3)}>
                 <ThemedText>{t('common.back')}</ThemedText>
               </Pressable>
-              <Pressable style={styles.primaryBtn} onPress={() => setStep(5)}>
+              <Pressable style={styles.primaryBtn} onPress={handleNext}>
                 <ThemedText style={styles.btnText}>{t('common.next')}</ThemedText>
               </Pressable>
             </ThemedView>
@@ -234,6 +517,24 @@ export default function CreateQueueScreen() {
                 <ThemedText>{capacity}</ThemedText>
               </ThemedView>
             ) : null}
+            {address || city || country ? (
+              <ThemedView style={styles.reviewItem}>
+                <ThemedText type="smallBold">{t('queue.location')}</ThemedText>
+                <ThemedText>{[address, city, country].filter(Boolean).join(', ')}</ThemedText>
+              </ThemedView>
+            ) : null}
+            {Object.keys(buildWorkingHoursJson()).filter((k) => k !== 'overrides').length > 0 && (
+              <ThemedView style={styles.reviewItem}>
+                <ThemedText type="smallBold">{t('queue.workingHours')}</ThemedText>
+                <ThemedText>{Object.keys(buildWorkingHoursJson()).filter((k) => k !== 'overrides').length} {t('days.active')}</ThemedText>
+              </ThemedView>
+            )}
+            {dateOverrides.filter((o) => o.date.trim()).length > 0 && (
+              <ThemedView style={styles.reviewItem}>
+                <ThemedText type="smallBold">{t('queue.dateOverrides')}</ThemedText>
+                <ThemedText>{dateOverrides.filter((o) => o.date.trim()).length} {t('days.dates')}</ThemedText>
+              </ThemedView>
+            )}
             <ThemedView style={styles.reviewItem}>
               <ThemedText type="smallBold">{t('queue.verification')}</ThemedText>
               <ThemedText>{t(VERIF_METHODS.find((v) => v.value === verifMethod)?.labelKey ?? '')}</ThemedText>
@@ -272,7 +573,7 @@ const styles = StyleSheet.create({
   progress: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#ccc' },
   dotActive: { backgroundColor: '#333' },
-  step: { flex: 1, paddingHorizontal: Spacing.four, gap: Spacing.three },
+  step: { flex: 1, paddingHorizontal: Spacing.four },
   card: {
     padding: Spacing.three,
     borderRadius: 12,
@@ -280,11 +581,15 @@ const styles = StyleSheet.create({
     borderColor: '#ccc',
     gap: Spacing.one,
   },
-  cardSelected: { borderColor: '#333', backgroundColor: '#f0f0f0' },
   primaryBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 8 },
   secondaryBtn: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 8, borderWidth: 1, borderColor: '#ccc' },
   btnText: { color: '#fff', fontWeight: '600' },
   navRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: Spacing.two },
   error: { color: 'red' },
   reviewItem: { gap: Spacing.half },
+  whRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  whToggleText: { fontWeight: '600', fontSize: 13 },
+  overrideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
+  removeBtn: { color: '#b91c1c', fontSize: 18, padding: Spacing.one, marginTop: Spacing.one },
+  addOverrideBtn: { backgroundColor: '#555', padding: Spacing.two, borderRadius: 8, alignItems: 'center' },
 });

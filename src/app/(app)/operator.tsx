@@ -7,6 +7,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
 import { getActiveQueues } from '@/lib/api/queues';
 import type { Tables } from '@/types/database';
@@ -21,6 +22,7 @@ const DASHBOARDS: Record<UserRole, string> = {
 
 export default function OperatorDashboard() {
   const { t } = useTranslation();
+  const theme = useTheme();
   const { user, profile, availableRoles, switchView, signOut } = useAuth();
   const [showSwitcher, setShowSwitcher] = useState(false);
   const [queues, setQueues] = useState<Queue[]>([]);
@@ -66,7 +68,7 @@ export default function OperatorDashboard() {
             {availableRoles.map((r) => (
               <Pressable
                 key={r}
-                style={[styles.switcherItem, r === 'operator' && styles.switcherItemActive]}
+                style={[styles.switcherItem, r === 'operator' && { backgroundColor: theme.backgroundSelected }]}
                 onPress={() => handleSwitch(r)}
               >
                 <ThemedText>{t(`role.${r}`)}{r === 'operator' ? ' ✓' : ''}</ThemedText>
@@ -113,7 +115,6 @@ const styles = StyleSheet.create({
   roleBadgeText: { color: '#fff', fontSize: 13 },
   switcher: { padding: Spacing.two, borderRadius: 8, gap: Spacing.one },
   switcherItem: { padding: Spacing.two, borderRadius: 6 },
-  switcherItemActive: { backgroundColor: '#555' },
   list: { padding: Spacing.four, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
   btnText: { color: '#fff', fontWeight: '600' },

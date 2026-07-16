@@ -7,6 +7,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
 import { getMyOrganizations } from '@/lib/api/organizations';
 import { getMyQueues } from '@/lib/api/queues';
@@ -23,6 +24,7 @@ const DASHBOARDS: Record<UserRole, string> = {
 
 export default function OwnerDashboard() {
   const { t } = useTranslation();
+  const theme = useTheme();
   const { user, profile, availableRoles, switchView, signOut } = useAuth();
   const [showSwitcher, setShowSwitcher] = useState(false);
   const [orgs, setOrgs] = useState<Organization[]>([]);
@@ -74,7 +76,7 @@ export default function OwnerDashboard() {
             {availableRoles.map((r) => (
               <Pressable
                 key={r}
-                style={[styles.switcherItem, r === 'owner' && styles.switcherItemActive]}
+                style={[styles.switcherItem, r === 'owner' && { backgroundColor: theme.backgroundSelected }]}
                 onPress={() => handleSwitch(r)}
               >
                 <ThemedText>{t(`role.${r}`)}{r === 'owner' ? ' ✓' : ''}</ThemedText>
@@ -154,11 +156,10 @@ const styles = StyleSheet.create({
   roleBadgeText: { color: '#fff', fontSize: 13 },
   switcher: { padding: Spacing.two, borderRadius: 8, gap: Spacing.one },
   switcherItem: { padding: Spacing.two, borderRadius: 6 },
-  switcherItemActive: { backgroundColor: '#555' },
   list: { padding: Spacing.four, gap: Spacing.three },
   orgCard: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, marginBottom: Spacing.two },
   queueList: { marginTop: Spacing.two, gap: Spacing.one, paddingLeft: Spacing.two },
-  queueItem: { padding: Spacing.two, borderRadius: 6, backgroundColor: 'rgba(0,0,0,0.03)' },
+  queueItem: { padding: Spacing.two, borderRadius: 6 },
   primaryBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 8 },
   btnText: { color: '#fff', fontWeight: '600' },
   signOutBtn: { margin: Spacing.four, backgroundColor: '#666', padding: Spacing.two, borderRadius: 8, alignItems: 'center' },
