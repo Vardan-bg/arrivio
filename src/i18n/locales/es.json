@@ -1,0 +1,21 @@
+{
+  "common": {
+    "appName": "Arrivio",
+    "loading": "Cargando…",
+    "retry": "Reintentar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "back": "Atrás"
+  },
+  "auth": {
+    "signIn": "Iniciar sesión",
+    "signUp": "Crear cuenta",
+    "signOut": "Cerrar sesión",
+    "email": "Correo electrónico",
+    "password": "Contraseña"
+  },
+  "home": {
+    "browseNearby": "Explora colas y eventos cerca de ti",
+    "forBusiness": "Configura tu negocio"
+  }
+}

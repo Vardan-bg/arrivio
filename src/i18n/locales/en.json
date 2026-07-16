@@ -1,0 +1,21 @@
+{
+  "common": {
+    "appName": "Arrivio",
+    "loading": "Loading…",
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "save": "Save",
+    "back": "Back"
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "signOut": "Sign out",
+    "email": "Email",
+    "password": "Password"
+  },
+  "home": {
+    "browseNearby": "Browse queues & events near you",
+    "forBusiness": "Set up your business"
+  }
+}
