@@ -8,8 +8,12 @@
     "saving": "Guardando…",
     "back": "Atrás",
     "next": "Siguiente",
+    "edit": "Editar",
+    "confirm": "¿Estás seguro?",
+    "delete": "Eliminar",
     "firstName": "Nombre",
-    "lastName": "Apellido"
+    "lastName": "Apellido",
+    "notFound": "No encontrado"
   },
   "auth": {
     "signIn": "Iniciar sesión",
@@ -34,7 +38,12 @@
     "browseNearby": "Explora colas y eventos cerca de ti",
     "forBusiness": "Configura tu negocio",
     "noOrgs": "Aún no tienes organizaciones. Crea una para empezar.",
-    "operatorView": "Tus colas asignadas aparecerán aquí."
+    "noOrgsDesc": "Crea tu primera organización para empezar a gestionar colas.",
+    "operatorView": "Tus colas asignadas aparecerán aquí.",
+    "noQueues": "No se encontraron colas.",
+    "browse": "Explorar",
+    "myTickets": "Mis tickets",
+    "noTickets": "Aún no tienes tickets."
   },
   "queue": {
     "create": "Crear Cola",
@@ -47,6 +56,19 @@
     "modeBookingDesc": "Calendario + franjas horarias, capacidad por turno. Ideal para citas, reservas, consultas.",
     "modeAttendance": "Asistencia / Registro",
     "modeAttendanceDesc": "Lista de invitados, check-in con QR, sin seguimiento de posición. Ideal para eventos, clases, reuniones.",
+    "mode": "Modo",
+    "modeName": {
+      "queue": "Presencial",
+      "booking": "Reserva",
+      "attendance": "Asistencia"
+    },
+    "statusName": {
+      "active": "Activa",
+      "paused": "En pausa",
+      "closed": "Cerrada"
+    },
+    "detail": "Detalles de la cola",
+    "detailShort": "Cola",
     "basicInfo": "Información básica",
     "name": "Nombre de la cola",
     "description": "Descripción",
@@ -58,14 +80,36 @@
     "verifGeo": "Geolocalización — verificar presencia cercana",
     "verifOtp": "Código OTP — enviar contraseña de un solo uso",
     "confirm": "Revisar y crear",
-    "mode": "Modo",
-    "org": "Organización"
+    "org": "Organización",
+    "callNext": "Llamar siguiente",
+    "call": "Llamar",
+    "complete": "Completar",
+    "start": "Iniciar",
+    "join": "Unirse a la cola",
+    "closed": "Cola cerrada",
+    "waiting": "{{count}} esperando",
+    "noTickets": "Aún no hay tickets.",
+    "yourPosition": "Tu posición",
+    "positionLabel": "Posición #{{position}}",
+    "unknown": "Cola desconocida",
+    "ticketStatus": {
+      "pending": "Esperando",
+      "called": "Llamado",
+      "in_progress": "En progreso",
+      "completed": "Completado",
+      "cancelled": "Cancelado",
+      "no_show": "No asistió"
+    }
   },
   "org": {
     "create": "Crear Organización",
     "createTitle": "Nueva Organización",
     "name": "Nombre de la organización",
     "description": "Descripción",
-    "address": "Dirección"
+    "address": "Dirección",
+    "queues": "Colas",
+    "noQueues": "Aún no hay colas en esta organización.",
+    "detail": "Organización",
+    "deleteConfirm": "¿Eliminar esta organización? Todos las colas y datos serán borrados."
   }
 }

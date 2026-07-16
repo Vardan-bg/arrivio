@@ -8,8 +8,12 @@
     "saving": "Saving…",
     "back": "Back",
     "next": "Next",
+    "edit": "Edit",
+    "confirm": "Are you sure?",
+    "delete": "Delete",
     "firstName": "First name",
-    "lastName": "Last name"
+    "lastName": "Last name",
+    "notFound": "Not found"
   },
   "auth": {
     "signIn": "Sign in",
@@ -34,7 +38,12 @@
     "browseNearby": "Browse queues & events near you",
     "forBusiness": "Set up your business",
     "noOrgs": "You don't have any organizations yet. Create one to get started.",
-    "operatorView": "Your assigned queues will appear here."
+    "noOrgsDesc": "Create your first organization to start managing queues.",
+    "operatorView": "Your assigned queues will appear here.",
+    "noQueues": "No queues found.",
+    "browse": "Browse",
+    "myTickets": "My tickets",
+    "noTickets": "No tickets yet."
   },
   "queue": {
     "create": "Create Queue",
@@ -47,6 +56,19 @@
     "modeBookingDesc": "Calendar + time slots, capacity per slot. Best for appointments, reservations, consultations.",
     "modeAttendance": "Attendance / Check-in",
     "modeAttendanceDesc": "Roster/RSVP, QR check-in, no position tracking. Best for events, classes, meetings.",
+    "mode": "Mode",
+    "modeName": {
+      "queue": "Walk-in",
+      "booking": "Booking",
+      "attendance": "Attendance"
+    },
+    "statusName": {
+      "active": "Active",
+      "paused": "Paused",
+      "closed": "Closed"
+    },
+    "detail": "Queue details",
+    "detailShort": "Queue",
     "basicInfo": "Basic info",
     "name": "Queue name",
     "description": "Description",
@@ -58,14 +80,36 @@
     "verifGeo": "Geolocation — verify nearby presence",
     "verifOtp": "OTP code — send one-time password",
     "confirm": "Review & create",
-    "mode": "Mode",
-    "org": "Organization"
+    "org": "Organization",
+    "callNext": "Call Next",
+    "call": "Call",
+    "complete": "Complete",
+    "start": "Start",
+    "join": "Join Queue",
+    "closed": "Queue is closed",
+    "waiting": "{{count}} waiting",
+    "noTickets": "No tickets yet.",
+    "yourPosition": "Your position",
+    "positionLabel": "Position #{{position}}",
+    "unknown": "Unknown queue",
+    "ticketStatus": {
+      "pending": "Waiting",
+      "called": "Called",
+      "in_progress": "In progress",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "no_show": "No show"
+    }
   },
   "org": {
     "create": "Create Organization",
     "createTitle": "New Organization",
     "name": "Organization name",
     "description": "Description",
-    "address": "Address"
+    "address": "Address",
+    "queues": "Queues",
+    "noQueues": "No queues in this organization yet.",
+    "detail": "Organization",
+    "deleteConfirm": "Delete this organization? All queues and data will be removed."
   }
 }

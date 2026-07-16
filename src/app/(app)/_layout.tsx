@@ -25,6 +25,12 @@ export default function AppLayout() {
     <Stack>
       <Stack.Screen name="index" options={{ title: t('common.appName'), headerShown: false }} />
       <Stack.Screen name="create-org" options={{ title: t('org.create'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen name="queues/create" options={{ title: t('queue.create'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen name="queues/[id]" options={{ title: t('queue.detail'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen name="organizations/[id]" options={{ title: t('org.detail'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen name="owner" options={{ title: t('role.owner'), headerShown: false }} />
+      <Stack.Screen name="user" options={{ title: t('role.user'), headerShown: false }} />
+      <Stack.Screen name="operator" options={{ title: t('role.operator'), headerShown: false }} />
     </Stack>
   );
 }

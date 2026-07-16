@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
@@ -39,13 +39,14 @@ const VERIF_METHODS: { value: VerifMethod; labelKey: string }[] = [
 export default function CreateQueueScreen() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { orgId } = useLocalSearchParams<{ orgId?: string }>();
 
   // Step
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(orgId ? 2 : 1);
 
   // Step 1: org
   const [orgs, setOrgs] = useState<Organization[]>([]);
-  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
+  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(orgId ?? null);
 
   // Step 2: mode
   const [mode, setMode] = useState<QueueMode | null>(null);
@@ -69,10 +70,10 @@ export default function CreateQueueScreen() {
       setLoadingOrgs(true);
       getMyOrganizations(user.id).then((d) => {
         setOrgs(d);
-        if (d.length === 1) { setSelectedOrgId(d[0].id); setStep(2); }
+        if (d.length === 1 && !orgId) { setSelectedOrgId(d[0].id); setStep(2); }
         setLoadingOrgs(false);
       });
-    }, [user])
+    }, [user, orgId])
   );
 
   async function handleCreate() {

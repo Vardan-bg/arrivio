@@ -12,6 +12,15 @@ export async function createQueue(queue: TablesInsert<'queues'>): Promise<Queue 
   return data;
 }
 
+export async function getQueueById(id: string): Promise<Queue | null> {
+  const { data } = await supabase
+    .from('queues')
+    .select('*, organization:organizations(name)')
+    .eq('id', id)
+    .single();
+  return data;
+}
+
 export async function getMyQueues(ownerId: string): Promise<Queue[]> {
   const { data } = await supabase
     .from('queues')
@@ -42,4 +51,13 @@ export async function updateQueue(id: string, updates: Partial<TablesInsert<'que
 
 export async function deleteQueue(id: string): Promise<void> {
   await supabase.from('queues').delete().eq('id', id);
+}
+
+export async function getActiveQueues(): Promise<Queue[]> {
+  const { data } = await supabase
+    .from('queues')
+    .select('*, organization:organizations(name)')
+    .eq('status', 'active')
+    .order('created_at', { ascending: false });
+  return data ?? [];
 }

@@ -3,6 +3,15 @@ import type { Tables, TablesInsert } from '@/types/database';
 
 type Organization = Tables<'organizations'>;
 
+export async function getOrganizationById(id: string): Promise<Organization | null> {
+  const { data } = await supabase
+    .from('organizations')
+    .select('*')
+    .eq('id', id)
+    .single();
+  return data;
+}
+
 export async function getMyOrganizations(ownerId: string): Promise<Organization[]> {
   const { data } = await supabase
     .from('organizations')
