@@ -48,3 +48,10 @@ example
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+.playwright-mcp/
+
+# Downloaded binaries
+*.apk
+
+# Session notes
+SESSION_SUMMARY.md
