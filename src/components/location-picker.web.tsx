@@ -34,6 +34,7 @@ export function LocationPicker({ onLocationSelect }: Props) {
   const selectRef = useRef(onLocationSelect);
   const [pending, setPending] = useState<{ lat: number; lng: number } | null>(null);
   const [applying, setApplying] = useState(false);
+  const [locating, setLocating] = useState(true);
 
   useEffect(() => {
     selectRef.current = onLocationSelect;
@@ -54,6 +55,13 @@ export function LocationPicker({ onLocationSelect }: Props) {
         zoom: 1.5,
       });
       map.addControl(new maplibregl.NavigationControl(), 'top-right');
+      map.addControl(
+        new maplibregl.GeolocateControl({
+          positionOptions: { enableHighAccuracy: true },
+          trackUserLocation: false,
+        }),
+        'top-right',
+      );
 
       map.on('click', (e: { lngLat: { lng: number; lat: number } }) => {
         const { lng, lat } = e.lngLat;
@@ -67,6 +75,44 @@ export function LocationPicker({ onLocationSelect }: Props) {
           if (el) el.style.pointerEvents = 'none';
         }
         setPending({ lat, lng });
+      });
+
+      map.on('load', () => {
+        setLocating(true);
+        const done = () => setLocating(false);
+        if (!('permissions' in navigator)) {
+          done();
+          return;
+        }
+        const timeout = setTimeout(done, 10000);
+        navigator.permissions
+          .query({ name: 'geolocation' as PermissionName })
+          .then((status) => {
+            if (status.state === 'granted') {
+              navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                  map.jumpTo({
+                    center: [pos.coords.longitude, pos.coords.latitude],
+                    zoom: 14,
+                  });
+                  clearTimeout(timeout);
+                  done();
+                },
+                () => {
+                  clearTimeout(timeout);
+                  done();
+                },
+                { enableHighAccuracy: true, timeout: 8000 },
+              );
+            } else {
+              clearTimeout(timeout);
+              done();
+            }
+          })
+          .catch(() => {
+            clearTimeout(timeout);
+            done();
+          });
       });
 
       mapRef.current = map;
@@ -97,8 +143,24 @@ export function LocationPicker({ onLocationSelect }: Props) {
       <ThemedText type="small">{t('locationPicker.mapHint')}</ThemedText>
       <div
         ref={mapContainerRef}
-        style={{ width: '100%', height: 400, borderRadius: 8, overflow: 'hidden' }}
-      />
+        style={{ width: '100%', height: 400, borderRadius: 8, overflow: 'hidden', position: 'relative' }}
+      >
+        {locating && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundColor: 'rgba(128,128,128,0.6)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 2,
+            }}
+          >
+            <ThemedText>{t('locationPicker.centering')}</ThemedText>
+          </div>
+        )}
+      </div>
       <Pressable
         style={[styles.btn, !pending && styles.btnDisabled]}
         onPress={handleApply}

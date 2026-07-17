@@ -135,7 +135,8 @@
     "notSupported": "Geolocalización no soportada.",
     "hint": "Abre el mapa para elegir tu ubicación y cargar la dirección.",
     "mapHint": "Haz clic en el mapa para colocar un pin, luego pulsa el botón para cargar la dirección.",
-    "apply": "Usar esta ubicación"
+    "apply": "Usar esta ubicación",
+    "centering": "Localizándote…"
   },
   "days": {
     "mon": "Lun",

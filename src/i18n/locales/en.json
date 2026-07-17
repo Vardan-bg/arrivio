@@ -135,7 +135,8 @@
     "notSupported": "Geolocation not supported.",
     "hint": "Open the map to pick your location and load the address.",
     "mapHint": "Click on the map to drop a pin, then press the button to load the address.",
-    "apply": "Use this location"
+    "apply": "Use this location",
+    "centering": "Locating you…"
   },
   "days": {
     "mon": "Mon",
