@@ -124,8 +124,14 @@
       "sectionDanger": "Zona de peligro",
       "categoryPlaceholder": "Nombre de nueva categoría",
       "noOperators": "Sin operadores asignados.",
-      "inviteOperators": "Invitar operadores (próximamente)",
-      "deleteQueue": "Eliminar cola permanentemente"
+      "inviteOperators": "Invitar operador",
+      "deleteQueue": "Eliminar cola permanentemente",
+      "emailPlaceholder": "Correo del operador",
+      "inviteBtn": "Invitar",
+      "inviteNotFound": "Usuario con este correo no encontrado",
+      "inviteAlreadyOp": "Ya es operador",
+      "assignments": "Asignaciones",
+      "editAssignments": "Editar"
     },
     "categoryLabel": "Categoría",
     "selectCountry": "Seleccionar país",

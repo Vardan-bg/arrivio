@@ -27,7 +27,7 @@ type Props = {
 };
 
 export function LocationPicker({ onLocationSelect }: Props) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const markerRef = useRef<any>(null);
@@ -132,7 +132,7 @@ export function LocationPicker({ onLocationSelect }: Props) {
   async function handleApply() {
     if (!pending) return;
     setApplying(true);
-    const a = await reverseGeocode(pending.lat, pending.lng, i18n.language);
+    const a = await reverseGeocode(pending.lat, pending.lng, 'en');
     if (a) selectRef.current(pending.lat, pending.lng, a);
     setPending(null);
     setApplying(false);

@@ -12,7 +12,7 @@ import { TimeInput } from '@/components/time-input';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
-import { getQueueOperators, removeOperator } from '@/lib/api/operators';
+import { getQueueOperators, inviteOperator, setOperatorAssignments, removeOperator } from '@/lib/api/operators';
 import { getQueueById, updateQueue } from '@/lib/api/queues';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
@@ -90,6 +90,11 @@ export default function QueueManageScreen() {
 
   // Operators
   const [operators, setOperators] = useState<Awaited<ReturnType<typeof getQueueOperators>>>([]);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteAssignments, setInviteAssignments] = useState<string[]>([]);
+  const [editOpId, setEditOpId] = useState<string | null>(null);
+  const [editAssignments, setEditAssignments] = useState<string[]>([]);
+  const [inviteResult, setInviteResult] = useState<string | null>(null);
 
   const countryCities = countryCode ? getCountry(countryCode)?.cities ?? [] : [];
   const countryOptions = (() => {
@@ -179,6 +184,41 @@ export default function QueueManageScreen() {
       });
     }, [id, user]),
   );
+
+  async function handleInvite() {
+    if (!id || !inviteEmail.trim()) return;
+    const result = await inviteOperator(id, inviteEmail.trim(), inviteAssignments);
+    if (result === 'ok') {
+      setInviteEmail('');
+      setInviteAssignments([]);
+      setInviteResult(null);
+      const ops = await getQueueOperators(id);
+      setOperators(ops);
+    } else {
+      setInviteResult(result === 'not_found' ? t('queue.manage.inviteNotFound') : t('queue.manage.inviteAlreadyOp'));
+    }
+  }
+
+  async function handleEditAssignments(opId: string) {
+    if (!id) return;
+    await setOperatorAssignments(id, opId, editAssignments);
+    setEditOpId(null);
+    const ops = await getQueueOperators(id);
+    setOperators(ops);
+  }
+
+  async function handleRemoveOperator(opId: string) {
+    await removeOperator(opId);
+    setOperators((prev) => prev.filter((o) => o.id !== opId));
+  }
+
+  function toggleAssignment(
+    val: string,
+    list: string[],
+    setter: (v: string[]) => void,
+  ) {
+    setter(list.includes(val) ? list.filter((a) => a !== val) : [...list, val]);
+  }
 
   async function handleSave() {
     if (!id || !name.trim()) { setError(t('queue.errNoName')); return; }
@@ -331,18 +371,78 @@ export default function QueueManageScreen() {
       </CollapsibleSection>
 
       <CollapsibleSection title={t('queue.manage.sectionOperators')}>
-        {operators.length === 0 && <ThemedText type="small">{t('queue.manage.noOperators')}</ThemedText>}
         {operators.map((op) => (
-          <ThemedView key={op.id} style={styles.row}>
-            <ThemedText style={{ flex: 1 }}>
-              {(op.profile?.first_name ?? '') + ' ' + (op.profile?.last_name ?? '')}
-            </ThemedText>
-            <Pressable onPress={() => removeOperator(op.id).then(() => setOperators((prev) => prev.filter((o) => o.id !== op.id)))}>
-              <ThemedText style={{ color: 'red' }}>{t('common.remove')}</ThemedText>
-            </Pressable>
+          <ThemedView key={op.id} style={{ gap: Spacing.one, marginBottom: Spacing.two }}>
+            <ThemedView style={styles.row}>
+              <ThemedText style={{ flex: 1 }}>
+                {(op.profile?.first_name ?? '') + ' ' + (op.profile?.last_name ?? '')}
+              </ThemedText>
+              <Pressable onPress={() => { setEditOpId(op.operator_id); setEditAssignments([...op.assignments]); }}>
+                <ThemedText style={{ color: theme.textSecondary }}>{t('queue.manage.editAssignments')}</ThemedText>
+              </Pressable>
+              <Pressable onPress={() => handleRemoveOperator(op.id)}>
+                <ThemedText style={{ color: 'red' }}>{t('common.remove')}</ThemedText>
+              </Pressable>
+            </ThemedView>
+            <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+              {op.assignments.map((a) => {
+                const cat = QUEUE_CATEGORIES.find((c) => c.value === a);
+                return (
+                  <ThemedView key={a} style={[styles.assignmentChip, cat && { borderColor: cat.color, borderWidth: 1 }]}>
+                    <ThemedText type="small">{cat ? t(cat.labelKey) : a}</ThemedText>
+                  </ThemedView>
+                );
+              })}
+            </ThemedView>
+            {editOpId === op.operator_id && (
+              <ThemedView style={{ gap: Spacing.one }}>
+                <ThemedText type="small">{t('queue.manage.assignments')}</ThemedText>
+                <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
+                  {QUEUE_CATEGORIES.map((cat) => (
+                    <Pressable
+                      key={cat.value}
+                      style={[styles.chip, { borderColor: cat.color }, editAssignments.includes(cat.value) && { backgroundColor: cat.color }]}
+                      onPress={() => toggleAssignment(cat.value, editAssignments, setEditAssignments)}
+                    >
+                      <ThemedText style={editAssignments.includes(cat.value) ? { color: '#fff' } : {}}>
+                        {t(cat.labelKey)}
+                      </ThemedText>
+                    </Pressable>
+                  ))}
+                </ThemedView>
+                <Pressable
+                  style={[styles.smallBtn, { alignSelf: 'flex-start' }]}
+                  onPress={() => handleEditAssignments(op.operator_id)}
+                >
+                  <ThemedText style={styles.btnText}>{t('common.save')}</ThemedText>
+                </Pressable>
+              </ThemedView>
+            )}
           </ThemedView>
         ))}
-        <ThemedText type="small">{t('queue.manage.inviteOperators')}</ThemedText>
+
+        <ThemedView style={{ gap: Spacing.one, marginTop: Spacing.two }}>
+          <ThemedText type="small">{t('queue.manage.inviteOperators')}</ThemedText>
+          <ThemedInput value={inviteEmail} onChangeText={setInviteEmail} placeholder={t('queue.manage.emailPlaceholder')} keyboardType="email-address" />
+          <ThemedText type="small">{t('queue.manage.assignments')}</ThemedText>
+          <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
+            {QUEUE_CATEGORIES.map((cat) => (
+              <Pressable
+                key={cat.value}
+                style={[styles.chip, { borderColor: cat.color }, inviteAssignments.includes(cat.value) && { backgroundColor: cat.color }]}
+                onPress={() => toggleAssignment(cat.value, inviteAssignments, setInviteAssignments)}
+              >
+                <ThemedText style={inviteAssignments.includes(cat.value) ? { color: '#fff' } : {}}>
+                  {t(cat.labelKey)}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </ThemedView>
+          {inviteResult && <ThemedText type="small" style={{ color: 'red' }}>{inviteResult}</ThemedText>}
+          <Pressable style={[styles.smallBtn, { alignSelf: 'flex-start' }]} onPress={handleInvite}>
+            <ThemedText style={styles.btnText}>{t('queue.manage.inviteBtn')}</ThemedText>
+          </Pressable>
+        </ThemedView>
       </CollapsibleSection>
     </>
   );
@@ -407,6 +507,7 @@ const styles = StyleSheet.create({
   dayToggle: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 20, borderWidth: 1, borderColor: '#ccc' },
+  assignmentChip: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, borderColor: '#ccc' },
   smallBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   btnText: { color: '#fff', fontWeight: '600' },
   primaryBtn: { backgroundColor: '#333', padding: Spacing.three, borderRadius: 8, alignItems: 'center' },

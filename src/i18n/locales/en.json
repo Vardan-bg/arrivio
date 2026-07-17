@@ -127,8 +127,14 @@
       "sectionDanger": "Danger Zone",
       "categoryPlaceholder": "New category name",
       "noOperators": "No operators assigned yet.",
-      "inviteOperators": "Invite operators (coming soon)",
-      "deleteQueue": "Delete queue permanently"
+      "inviteOperators": "Invite operator",
+      "deleteQueue": "Delete queue permanently",
+      "emailPlaceholder": "Operator email",
+      "inviteBtn": "Invite",
+      "inviteNotFound": "User with this email not found",
+      "inviteAlreadyOp": "Already an operator",
+      "assignments": "Assignments",
+      "editAssignments": "Edit"
     },
     "categoryLabel": "Category",
     "selectCountry": "Select country",

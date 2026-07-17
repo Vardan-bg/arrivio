@@ -147,34 +147,27 @@ export type Database = {
       }
       operator_categories: {
         Row: {
-          category_id: string
+          assignment: string
           created_at: string
           id: string
           operator_id: string
           queue_id: string
         }
         Insert: {
-          category_id?: string
+          assignment?: string
           created_at?: string
           id?: string
           operator_id: string
           queue_id: string
         }
         Update: {
-          category_id?: string
+          assignment?: string
           created_at?: string
           id?: string
           operator_id?: string
           queue_id?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "operator_categories_category_id_fkey"
-            columns: ["category_id"]
-            isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "operator_categories_operator_id_fkey"
             columns: ["operator_id"]
@@ -297,6 +290,7 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          email: string | null
           first_name: string | null
           id: string
           is_admin: boolean
@@ -310,6 +304,7 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          email?: string | null
           first_name?: string | null
           id: string
           is_admin?: boolean
@@ -323,6 +318,7 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           created_at?: string
+          email?: string | null
           first_name?: string | null
           id?: string
           is_admin?: boolean
