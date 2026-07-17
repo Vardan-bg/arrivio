@@ -119,6 +119,16 @@ export default function CreateQueueScreen() {
   }
 
   const countryCities = countryCode ? getCountry(countryCode)?.cities ?? [] : [];
+  const countryOptions = (() => {
+    const opts = COUNTRIES.map((c) => ({ label: c.name, value: c.code }));
+    if (countryCode && !opts.some((o) => o.value === countryCode)) {
+      opts.push({ label: country, value: countryCode });
+    }
+    return opts;
+  })();
+  const cityOptions = countryCode && countryCities.length > 0
+    ? (countryCities.includes(city) ? countryCities : [...countryCities, city])
+    : (city ? [city] : []);
   const [workingHours, setWorkingHours] = useState<Record<DayKey, DayHours>>(DEFAULT_WH);
 
   // Step 3b: booking slots (only for booking mode)
@@ -360,8 +370,8 @@ export default function CreateQueueScreen() {
                 <ThemedText type="small">{t('queue.country')}</ThemedText>
                 <PickerModal
                   value={countryCode}
-                  options={COUNTRIES.map((c) => ({ label: c.name, value: c.code }))}
-                  onSelect={(code) => { setCountryCode(code); setCity(''); const c = COUNTRIES.find((x) => x.code === code); if (c) setCountry(c.name); }}
+                  options={countryOptions}
+                  onSelect={(code) => { setCountryCode(code); setCity(''); const c = countryOptions.find((x) => x.value === code); if (c) setCountry(c.label); }}
                   placeholder={t('queue.selectCountry')}
                 />
               </ThemedView>
@@ -376,20 +386,12 @@ export default function CreateQueueScreen() {
             <ThemedView style={{ flexDirection: 'row', gap: Spacing.two }}>
               <ThemedView style={{ flex: 1 }}>
                 <ThemedText type="small">{t('queue.city')}</ThemedText>
-                {countryCode && countryCities.length > 0 ? (
-                  <PickerModal
-                    value={city}
-                    options={countryCities.map((c) => ({ label: c, value: c }))}
-                    onSelect={setCity}
-                    placeholder={t('queue.selectCity')}
-                  />
-                ) : (
-                  <ThemedInput
-                    value={city}
-                    onChangeText={setCity}
-                    placeholder={t('queue.cityManual')}
-                  />
-                )}
+                <PickerModal
+                  value={city}
+                  options={cityOptions.map((c) => ({ label: c, value: c }))}
+                  onSelect={setCity}
+                  placeholder={t('queue.selectCity')}
+                />
               </ThemedView>
               <ThemedView style={{ flex: 1 }}>
                 <ThemedText type="small">{t('queue.stateRegion')}</ThemedText>

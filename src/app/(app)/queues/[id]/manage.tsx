@@ -92,6 +92,16 @@ export default function QueueManageScreen() {
   const [operators, setOperators] = useState<Awaited<ReturnType<typeof getQueueOperators>>>([]);
 
   const countryCities = countryCode ? getCountry(countryCode)?.cities ?? [] : [];
+  const countryOptions = (() => {
+    const opts = COUNTRIES.map((c) => ({ label: c.name, value: c.code }));
+    if (countryCode && !opts.some((o) => o.value === countryCode)) {
+      opts.push({ label: country, value: countryCode });
+    }
+    return opts;
+  })();
+  const cityOptions = countryCode && countryCities.length > 0
+    ? (countryCities.includes(city) ? countryCities : [...countryCities, city])
+    : (city ? [city] : []);
 
   function buildWorkingHoursJson(): Record<string, unknown> {
     const wh: Record<string, unknown> = {};
@@ -228,12 +238,12 @@ export default function QueueManageScreen() {
         <ThemedView style={styles.row}>
           <ThemedView style={styles.half}>
             <ThemedText type="small">{t('queue.country')}</ThemedText>
-            <PickerModal
-              value={countryCode}
-              options={COUNTRIES.map((c) => ({ label: c.name, value: c.code }))}
-              onSelect={(code) => { setCountryCode(code); setCity(''); const c = COUNTRIES.find((x) => x.code === code); if (c) setCountry(c.name); }}
-              placeholder={t('queue.selectCountry')}
-            />
+                <PickerModal
+                  value={countryCode}
+                  options={countryOptions}
+                  onSelect={(code) => { setCountryCode(code); setCity(''); const c = countryOptions.find((x) => x.value === code); if (c) setCountry(c.label); }}
+                  placeholder={t('queue.selectCountry')}
+                />
           </ThemedView>
           <ThemedView style={styles.half}>
             <ThemedText type="small">{t('queue.postcode')}</ThemedText>
@@ -244,16 +254,12 @@ export default function QueueManageScreen() {
         <ThemedView style={styles.row}>
           <ThemedView style={styles.half}>
             <ThemedText type="small">{t('queue.city')}</ThemedText>
-            {countryCode && countryCities.length > 0 ? (
-              <PickerModal
-                value={city}
-                options={countryCities.map((c) => ({ label: c, value: c }))}
-                onSelect={setCity}
-                placeholder={t('queue.selectCity')}
-              />
-            ) : (
-              <ThemedInput value={city} onChangeText={setCity} placeholder={t('queue.cityManual')} />
-            )}
+            <PickerModal
+              value={city}
+              options={cityOptions.map((c) => ({ label: c, value: c }))}
+              onSelect={setCity}
+              placeholder={t('queue.selectCity')}
+            />
           </ThemedView>
           <ThemedView style={styles.half}>
             <ThemedText type="small">{t('queue.stateRegion')}</ThemedText>
