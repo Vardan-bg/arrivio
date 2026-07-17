@@ -100,7 +100,7 @@ export default function QueueManageScreen() {
     return opts;
   })();
   const cityOptions = countryCode && countryCities.length > 0
-    ? (countryCities.includes(city) ? countryCities : [...countryCities, city])
+    ? [...new Set([...countryCities, city])]
     : (city ? [city] : []);
 
   function buildWorkingHoursJson(): Record<string, unknown> {
@@ -127,7 +127,10 @@ export default function QueueManageScreen() {
     setStateRegion(addr.stateRegion || '');
     const cc = addr.countryCode || '';
     setCountryCode(cc);
-    const match = cc ? COUNTRIES.find((c) => c.code === cc) : null;
+    let match = cc ? COUNTRIES.find((c) => c.code === cc) : null;
+    if (!match && addr.country) {
+      match = COUNTRIES.find((c) => c.name.toLowerCase() === addr.country!.toLowerCase()) ?? null;
+    }
     setCountry(match ? match.name : addr.country || '');
     if (match && addr.city && match.cities.includes(addr.city)) {
       setCity(addr.city);

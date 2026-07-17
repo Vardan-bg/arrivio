@@ -10,12 +10,11 @@ export type GeoAddress = {
 export async function reverseGeocode(
   lat: number,
   lng: number,
+  lang?: string,
 ): Promise<GeoAddress | null> {
   try {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1`,
-      { headers: { 'User-Agent': 'Arrivio/1.0' } },
-    );
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1${lang ? `&accept-language=${lang}` : ''}`;
+    const res = await fetch(url, { headers: { 'User-Agent': 'Arrivio/1.0' } });
     if (!res.ok) return null;
     const data = await res.json();
     const addr = data.address ?? {};
