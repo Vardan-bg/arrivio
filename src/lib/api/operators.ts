@@ -11,7 +11,7 @@ export type QueueOperator = {
     first_name: string | null;
     last_name: string | null;
   } | null;
-  assignments: string[];
+  assignments: { id: string; name: string }[];
 };
 
 export async function getQueueOperators(queueId: string): Promise<QueueOperator[]> {
@@ -22,15 +22,21 @@ export async function getQueueOperators(queueId: string): Promise<QueueOperator[
     .order('created_at');
   if (!ops) return [];
   const operatorIds = ops.map((op) => op.operator_id);
-  const { data: cats } = await supabase
-    .from('operator_categories')
-    .select('operator_id, assignment')
+  const { data: rels } = await supabase
+    .from('operator_assignments')
+    .select('operator_id, assignment_id')
     .in('operator_id', operatorIds)
     .eq('queue_id', queueId);
-  const assignmentsByOp: Record<string, string[]> = {};
-  for (const c of cats ?? []) {
-    if (!assignmentsByOp[c.operator_id]) assignmentsByOp[c.operator_id] = [];
-    assignmentsByOp[c.operator_id].push(c.assignment);
+  const assignmentIds = [...new Set(rels?.map((r) => r.assignment_id) ?? [])];
+  const { data: names } = assignmentIds.length > 0
+    ? await supabase.from('queue_assignments').select('id, name').in('id', assignmentIds)
+    : { data: [] };
+  const nameMap: Record<string, string> = {};
+  for (const n of names ?? []) nameMap[n.id] = n.name;
+  const assignmentsByOp: Record<string, { id: string; name: string }[]> = {};
+  for (const r of rels ?? []) {
+    if (!assignmentsByOp[r.operator_id]) assignmentsByOp[r.operator_id] = [];
+    assignmentsByOp[r.operator_id].push({ id: r.assignment_id, name: nameMap[r.assignment_id] ?? '' });
   }
   return ops.map((op) => ({
     ...op,
@@ -41,7 +47,7 @@ export async function getQueueOperators(queueId: string): Promise<QueueOperator[
 export async function inviteOperator(
   queueId: string,
   email: string,
-  assignments: string[],
+  assignmentIds: string[],
 ): Promise<'ok' | 'not_found' | 'already_operator'> {
   const { data: profile } = await supabase
     .from('profiles')
@@ -59,7 +65,7 @@ export async function inviteOperator(
   await (supabase.rpc as any)('add_queue_operator', {
     p_queue_id: queueId,
     p_operator_id: profile.id,
-    p_assignments: assignments,
+    p_assignment_ids: assignmentIds,
   });
   return 'ok';
 }
@@ -67,12 +73,12 @@ export async function inviteOperator(
 export async function setOperatorAssignments(
   queueId: string,
   operatorId: string,
-  assignments: string[],
+  assignmentIds: string[],
 ): Promise<void> {
   await (supabase.rpc as any)('set_operator_assignments', {
     p_queue_id: queueId,
     p_operator_id: operatorId,
-    p_assignments: assignments,
+    p_assignment_ids: assignmentIds,
   });
 }
 

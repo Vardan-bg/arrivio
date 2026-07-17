@@ -123,10 +123,12 @@
     "manage": {
       "title": "Manage Queue",
       "sectionCategories": "Categories",
+      "sectionAssignments": "Assignments",
       "sectionOperators": "Operators",
       "sectionDanger": "Danger Zone",
       "categoryPlaceholder": "New category name",
       "noOperators": "No operators assigned yet.",
+      "noAssignments": "No assignments yet. Add one first.",
       "inviteOperators": "Invite operator",
       "deleteQueue": "Delete queue permanently",
       "emailPlaceholder": "Operator email",
@@ -134,7 +136,9 @@
       "inviteNotFound": "User with this email not found",
       "inviteAlreadyOp": "Already an operator",
       "assignments": "Assignments",
-      "editAssignments": "Edit"
+      "editAssignments": "Edit",
+      "newAssignmentPlaceholder": "New assignment",
+      "childPlaceholder": "Sub-assignment"
     },
     "categoryLabel": "Category",
     "selectCountry": "Select country",

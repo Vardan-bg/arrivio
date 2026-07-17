@@ -145,23 +145,23 @@ export type Database = {
           },
         ]
       }
-      operator_categories: {
+      operator_assignments: {
         Row: {
-          assignment: string
+          assignment_id: string
           created_at: string
           id: string
           operator_id: string
           queue_id: string
         }
         Insert: {
-          assignment?: string
+          assignment_id?: string
           created_at?: string
           id?: string
           operator_id: string
           queue_id: string
         }
         Update: {
-          assignment?: string
+          assignment_id?: string
           created_at?: string
           id?: string
           operator_id?: string
@@ -169,17 +169,24 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "operator_categories_operator_id_fkey"
+            foreignKeyName: "operator_assignments_operator_id_fkey"
             columns: ["operator_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "operator_categories_queue_id_fkey"
+            foreignKeyName: "operator_assignments_queue_id_fkey"
             columns: ["queue_id"]
             isOneToOne: false
             referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operator_assignments_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "queue_assignments"
             referencedColumns: ["id"]
           },
         ]
@@ -330,6 +337,54 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      queue_assignments: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          parent_id: string | null
+          queue_id: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          parent_id?: string | null
+          queue_id: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          parent_id?: string | null
+          queue_id?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "queue_assignments_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "queue_assignments_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "queue_assignments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       queue_operators: {
         Row: {

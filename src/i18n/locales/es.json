@@ -120,10 +120,12 @@
     "manage": {
       "title": "Gestionar Cola",
       "sectionCategories": "Categorías",
+      "sectionAssignments": "Asignaciones",
       "sectionOperators": "Operadores",
       "sectionDanger": "Zona de peligro",
       "categoryPlaceholder": "Nombre de nueva categoría",
       "noOperators": "Sin operadores asignados.",
+      "noAssignments": "Sin asignaciones. Agregue una primero.",
       "inviteOperators": "Invitar operador",
       "deleteQueue": "Eliminar cola permanentemente",
       "emailPlaceholder": "Correo del operador",
@@ -131,7 +133,9 @@
       "inviteNotFound": "Usuario con este correo no encontrado",
       "inviteAlreadyOp": "Ya es operador",
       "assignments": "Asignaciones",
-      "editAssignments": "Editar"
+      "editAssignments": "Editar",
+      "newAssignmentPlaceholder": "Nueva asignación",
+      "childPlaceholder": "Sub-asignación"
     },
     "categoryLabel": "Categoría",
     "selectCountry": "Seleccionar país",
