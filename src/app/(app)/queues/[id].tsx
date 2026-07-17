@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -23,6 +23,7 @@ type Ticket = Tables<'tickets'> & { profile?: { first_name: string | null; last_
 
 export default function QueueDetailScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, profile, activeView } = useAuth();
@@ -121,6 +122,12 @@ export default function QueueDetailScreen() {
               disabled={isDisabled || pendingCount === 0}
             >
               <ThemedText style={styles.btnText}>{t('queue.callNext')}</ThemedText>
+            </Pressable>
+            <Pressable
+              style={styles.smallBtn}
+              onPress={() => router.push(`/queues/${id}/manage`)}
+            >
+              <ThemedText style={styles.btnText}>{t('queue.manage.title')}</ThemedText>
             </Pressable>
           </ThemedView>
 

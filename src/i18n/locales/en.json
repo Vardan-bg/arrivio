@@ -13,6 +13,9 @@
     "edit": "Edit",
     "confirm": "Are you sure?",
     "delete": "Delete",
+    "add": "Add",
+    "remove": "Remove",
+    "error": "An error occurred.",
     "firstName": "First name",
     "lastName": "Last name",
     "notFound": "Not found"
@@ -117,6 +120,33 @@
     "errSlotDuration": "Slot duration must be at least 1 minute.",
     "errSlotCapacity": "Slot capacity must be at least 1.",
     "errRequired": "{{field}} is required.",
+    "manage": {
+      "title": "Manage Queue",
+      "sectionCategories": "Categories",
+      "sectionOperators": "Operators",
+      "sectionDanger": "Danger Zone",
+      "categoryPlaceholder": "New category name",
+      "noOperators": "No operators assigned yet.",
+      "inviteOperators": "Invite operators (coming soon)",
+      "deleteQueue": "Delete queue permanently"
+    },
+    "categoryLabel": "Category",
+    "selectCountry": "Select country",
+    "countryManual": "Or type manually",
+    "selectCity": "Select city",
+    "cityManual": "Or type city name",
+    "category": {
+      "healthcare": "Healthcare",
+      "government": "Government",
+      "finance": "Finance & Banking",
+      "education": "Education",
+      "retail": "Retail & Shopping",
+      "food": "Food & Restaurants",
+      "entertainment": "Entertainment",
+      "transport": "Transportation",
+      "customerService": "Customer Service",
+      "other": "Other"
+    },
     "ticketStatus": {
       "pending": "Waiting",
       "called": "Called",

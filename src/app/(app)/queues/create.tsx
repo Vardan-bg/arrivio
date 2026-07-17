@@ -6,6 +6,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { DateInput } from '@/components/date-input';
 import { LocationPicker } from '@/components/location-picker';
+import { PickerModal } from '@/components/picker-modal';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -13,6 +14,8 @@ import { TimeInput } from '@/components/time-input';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
+import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
+import { COUNTRIES, getCountry } from '@/lib/constants/countries';
 import { getMyOrganizations } from '@/lib/api/organizations';
 import { createQueue } from '@/lib/api/queues';
 import type { Tables } from '@/types/database';
@@ -84,8 +87,10 @@ export default function CreateQueueScreen() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [capacity, setCapacity] = useState('');
+  const [category, setCategory] = useState('');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
+  const [countryCode, setCountryCode] = useState('');
   const [postcode, setPostcode] = useState('');
   const [stateRegion, setStateRegion] = useState('');
   const [country, setCountry] = useState('');
@@ -95,7 +100,7 @@ export default function CreateQueueScreen() {
   function handleLocationSelect(
     lat: number,
     lng: number,
-    addr: { address: string; city: string; postcode: string; stateRegion: string; country: string },
+    addr: { address: string; city: string; postcode: string; stateRegion: string; country: string; countryCode: string },
   ) {
     setLatitude(String(lat));
     setLongitude(String(lng));
@@ -104,7 +109,10 @@ export default function CreateQueueScreen() {
     setPostcode(addr.postcode || '');
     setStateRegion(addr.stateRegion || '');
     setCountry(addr.country || '');
+    setCountryCode(addr.countryCode || '');
   }
+
+  const countryCities = countryCode ? getCountry(countryCode)?.cities ?? [] : [];
   const [workingHours, setWorkingHours] = useState<Record<DayKey, DayHours>>(DEFAULT_WH);
 
   // Step 3b: booking slots (only for booking mode)
@@ -194,6 +202,7 @@ export default function CreateQueueScreen() {
       description: description.trim() || null,
       mode: mode!,
       status: 'active',
+      category: category || 'other',
       capacity: capacity ? parseInt(capacity, 10) : null,
       verification_method: verifMethod,
       address: address.trim(),
@@ -201,6 +210,7 @@ export default function CreateQueueScreen() {
       postcode: postcode.trim() || null,
       state_region: stateRegion.trim() || null,
       country: country.trim(),
+      country_code: countryCode || null,
       latitude: parseFloat(latitude),
       longitude: parseFloat(longitude),
       working_hours: buildWorkingHoursJson() as any,
@@ -218,9 +228,9 @@ export default function CreateQueueScreen() {
         return mode ? null : t('queue.errNoMode');
       case 3:
         if (!name.trim()) return t('queue.errNoName');
+        if (!category) return t('queue.errRequired', { field: t('queue.category') });
         if (!address.trim()) return t('queue.errRequired', { field: t('queue.address') });
-        if (!city.trim()) return t('queue.errRequired', { field: t('queue.city') });
-        if (!country.trim()) return t('queue.errRequired', { field: t('queue.country') });
+        if (!country) return t('queue.errRequired', { field: t('queue.country') });
         if (!latitude.trim() || !/^-?\d+(\.\d+)?$/.test(latitude.trim())) return t('queue.errRequired', { field: t('queue.latitude') });
         if (!longitude.trim() || !/^-?\d+(\.\d+)?$/.test(longitude.trim())) return t('queue.errRequired', { field: t('queue.longitude') });
         for (const d of DAYS) {
@@ -341,10 +351,17 @@ export default function CreateQueueScreen() {
             />
             <ThemedView style={{ flexDirection: 'row', gap: Spacing.two }}>
               <ThemedView style={{ flex: 1 }}>
-                <ThemedText type="small">{t('queue.city')}</ThemedText>
+                <ThemedText type="small">{t('queue.country')}</ThemedText>
+                <PickerModal
+                  value={countryCode}
+                  options={COUNTRIES.map((c) => ({ label: c.name, value: c.code }))}
+                  onSelect={(code) => { setCountryCode(code); setCity(''); setCountry(COUNTRIES.find((c) => c.code === code)?.name ?? ''); }}
+                  placeholder={t('queue.selectCountry')}
+                />
                 <ThemedInput
-                  value={city}
-                  onChangeText={setCity}
+                  value={country}
+                  onChangeText={setCountry}
+                  placeholder={t('queue.countryManual')}
                 />
               </ThemedView>
               <ThemedView style={{ flex: 1 }}>
@@ -357,17 +374,27 @@ export default function CreateQueueScreen() {
             </ThemedView>
             <ThemedView style={{ flexDirection: 'row', gap: Spacing.two }}>
               <ThemedView style={{ flex: 1 }}>
+                <ThemedText type="small">{t('queue.city')}</ThemedText>
+                {countryCode && countryCities.length > 0 ? (
+                  <PickerModal
+                    value={city}
+                    options={countryCities.map((c) => ({ label: c, value: c }))}
+                    onSelect={setCity}
+                    placeholder={t('queue.selectCity')}
+                  />
+                ) : (
+                  <ThemedInput
+                    value={city}
+                    onChangeText={setCity}
+                    placeholder={t('queue.cityManual')}
+                  />
+                )}
+              </ThemedView>
+              <ThemedView style={{ flex: 1 }}>
                 <ThemedText type="small">{t('queue.stateRegion')}</ThemedText>
                 <ThemedInput
                   value={stateRegion}
                   onChangeText={setStateRegion}
-                />
-              </ThemedView>
-              <ThemedView style={{ flex: 1 }}>
-                <ThemedText type="small">{t('queue.country')}</ThemedText>
-                <ThemedInput
-                  value={country}
-                  onChangeText={setCountry}
                 />
               </ThemedView>
             </ThemedView>
@@ -519,7 +546,22 @@ export default function CreateQueueScreen() {
             ) : null}
             {address || city || country ? (
               <ThemedView style={styles.reviewItem}>
-                <ThemedText type="smallBold">{t('queue.location')}</ThemedText>
+            <ThemedText type="smallBold">{t('queue.categoryLabel')}</ThemedText>
+            <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
+              {QUEUE_CATEGORIES.map((cat) => (
+                <Pressable
+                  key={cat.value}
+                  style={[styles.categoryChip, { borderColor: cat.color }, category === cat.value && { backgroundColor: cat.color }]}
+                  onPress={() => setCategory(cat.value)}
+                >
+                  <ThemedText style={category === cat.value ? { color: '#fff' } : {}}>
+                    {t(cat.labelKey)}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </ThemedView>
+
+            <ThemedText type="smallBold">{t('queue.location')}</ThemedText>
                 <ThemedText>{[address, city, country].filter(Boolean).join(', ')}</ThemedText>
               </ThemedView>
             ) : null}
@@ -570,6 +612,7 @@ export default function CreateQueueScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  categoryChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: '#ccc' },
   progress: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#ccc' },
   dotActive: { backgroundColor: '#333' },

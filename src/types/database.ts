@@ -388,8 +388,10 @@ export type Database = {
         Row: {
           address: string | null
           capacity: number | null
+          category: string
           city: string | null
           country: string | null
+          country_code: string | null
           postcode: string | null
           state_region: string | null
           created_at: string
@@ -409,8 +411,10 @@ export type Database = {
         Insert: {
           address?: string | null
           capacity?: number | null
+          category: string
           city?: string | null
           country?: string | null
+          country_code?: string | null
           postcode?: string | null
           state_region?: string | null
           created_at?: string
@@ -430,8 +434,10 @@ export type Database = {
         Update: {
           address?: string | null
           capacity?: number | null
+          category?: string
           city?: string | null
           country?: string | null
+          country_code?: string | null
           postcode?: string | null
           state_region?: string | null
           created_at?: string

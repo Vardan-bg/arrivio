@@ -4,6 +4,7 @@ export type GeoAddress = {
   postcode: string;
   stateRegion: string;
   country: string;
+  countryCode: string;
 };
 
 export async function reverseGeocode(
@@ -24,6 +25,7 @@ export async function reverseGeocode(
       postcode: addr.postcode || '',
       stateRegion: addr.state || addr.region || addr.county || '',
       country: addr.country || '',
+      countryCode: addr.country_code?.toUpperCase?.() || '',
     };
   } catch {
     return null;
