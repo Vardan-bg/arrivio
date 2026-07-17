@@ -13,7 +13,7 @@ import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
 import { getQueueOperators, removeOperator } from '@/lib/api/operators';
-import { getQueueById, updateQueue, deleteQueue } from '@/lib/api/queues';
+import { getQueueById, updateQueue } from '@/lib/api/queues';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
 
@@ -113,11 +113,17 @@ export default function QueueManageScreen() {
     setLatitude(String(lat));
     setLongitude(String(lng));
     setAddress(addr.address || '');
-    setCity(addr.city || '');
     setPostcode(addr.postcode || '');
     setStateRegion(addr.stateRegion || '');
-    setCountry(addr.country || '');
-    setCountryCode(addr.countryCode || '');
+    const cc = addr.countryCode || '';
+    setCountryCode(cc);
+    const match = cc ? COUNTRIES.find((c) => c.code === cc) : null;
+    setCountry(match ? match.name : addr.country || '');
+    if (match && addr.city && match.cities.includes(addr.city)) {
+      setCity(addr.city);
+    } else {
+      setCity(addr.city || '');
+    }
   }
 
   useFocusEffect(
@@ -187,11 +193,7 @@ export default function QueueManageScreen() {
     setSaving(false);
   }
 
-  async function handleDelete() {
-    if (!id) return;
-    await deleteQueue(id);
-    router.back();
-  }
+
 
   const sections = (
     <>
@@ -229,10 +231,9 @@ export default function QueueManageScreen() {
             <PickerModal
               value={countryCode}
               options={COUNTRIES.map((c) => ({ label: c.name, value: c.code }))}
-              onSelect={(code) => { setCountryCode(code); setCity(''); setCountry(COUNTRIES.find((c) => c.code === code)?.name ?? ''); }}
+              onSelect={(code) => { setCountryCode(code); setCity(''); const c = COUNTRIES.find((x) => x.code === code); if (c) setCountry(c.name); }}
               placeholder={t('queue.selectCountry')}
             />
-            <ThemedInput value={country} onChangeText={setCountry} placeholder={t('queue.countryManual')} />
           </ThemedView>
           <ThemedView style={styles.half}>
             <ThemedText type="small">{t('queue.postcode')}</ThemedText>
@@ -333,12 +334,6 @@ export default function QueueManageScreen() {
           </ThemedView>
         ))}
         <ThemedText type="small">{t('queue.manage.inviteOperators')}</ThemedText>
-      </CollapsibleSection>
-
-      <CollapsibleSection title={t('queue.manage.sectionDanger')}>
-        <Pressable style={[styles.primaryBtn, { backgroundColor: 'red' }]} onPress={handleDelete}>
-          <ThemedText style={styles.btnText}>{t('queue.manage.deleteQueue')}</ThemedText>
-        </Pressable>
       </CollapsibleSection>
     </>
   );

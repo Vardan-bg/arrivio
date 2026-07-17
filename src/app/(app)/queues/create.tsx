@@ -105,11 +105,17 @@ export default function CreateQueueScreen() {
     setLatitude(String(lat));
     setLongitude(String(lng));
     setAddress(addr.address || '');
-    setCity(addr.city || '');
     setPostcode(addr.postcode || '');
     setStateRegion(addr.stateRegion || '');
-    setCountry(addr.country || '');
-    setCountryCode(addr.countryCode || '');
+    const cc = addr.countryCode || '';
+    setCountryCode(cc);
+    const match = cc ? COUNTRIES.find((c) => c.code === cc) : null;
+    setCountry(match ? match.name : addr.country || '');
+    if (match && addr.city && match.cities.includes(addr.city)) {
+      setCity(addr.city);
+    } else {
+      setCity(addr.city || '');
+    }
   }
 
   const countryCities = countryCode ? getCountry(countryCode)?.cities ?? [] : [];
@@ -355,13 +361,8 @@ export default function CreateQueueScreen() {
                 <PickerModal
                   value={countryCode}
                   options={COUNTRIES.map((c) => ({ label: c.name, value: c.code }))}
-                  onSelect={(code) => { setCountryCode(code); setCity(''); setCountry(COUNTRIES.find((c) => c.code === code)?.name ?? ''); }}
+                  onSelect={(code) => { setCountryCode(code); setCity(''); const c = COUNTRIES.find((x) => x.code === code); if (c) setCountry(c.name); }}
                   placeholder={t('queue.selectCountry')}
-                />
-                <ThemedInput
-                  value={country}
-                  onChangeText={setCountry}
-                  placeholder={t('queue.countryManual')}
                 />
               </ThemedView>
               <ThemedView style={{ flex: 1 }}>

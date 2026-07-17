@@ -9,7 +9,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
-import { getQueueById } from '@/lib/api/queues';
+import { getQueueById, deleteQueue } from '@/lib/api/queues';
 import {
   getMyActiveTicket,
   getQueueTickets,
@@ -128,6 +128,12 @@ export default function QueueDetailScreen() {
               onPress={() => router.push(`/queues/${id}/manage`)}
             >
               <ThemedText style={styles.btnText}>{t('queue.manage.title')}</ThemedText>
+            </Pressable>
+            <Pressable
+              style={[styles.smallBtnDanger]}
+              onPress={async () => { await deleteQueue(id); router.back(); }}
+            >
+              <ThemedText style={styles.btnText}>{t('common.delete')}</ThemedText>
             </Pressable>
           </ThemedView>
 
