@@ -351,6 +351,22 @@ export default function CreateQueueScreen() {
               onChangeText={setDescription}
               multiline
             />
+
+            <ThemedText type="smallBold">{t('queue.categoryLabel')}</ThemedText>
+            <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
+              {QUEUE_CATEGORIES.map((cat) => (
+                <Pressable
+                  key={cat.value}
+                  style={[styles.categoryChip, { borderColor: cat.color }, category === cat.value && { backgroundColor: cat.color }]}
+                  onPress={() => setCategory(cat.value)}
+                >
+                  <ThemedText style={category === cat.value ? { color: '#fff' } : {}}>
+                    {t(cat.labelKey)}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </ThemedView>
+
             {mode !== 'attendance' && (
               <>
                 <ThemedText type="small">{t('queue.capacity')}</ThemedText>
@@ -552,21 +568,6 @@ export default function CreateQueueScreen() {
             ) : null}
             {address || city || country ? (
               <ThemedView style={styles.reviewItem}>
-            <ThemedText type="smallBold">{t('queue.categoryLabel')}</ThemedText>
-            <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
-              {QUEUE_CATEGORIES.map((cat) => (
-                <Pressable
-                  key={cat.value}
-                  style={[styles.categoryChip, { borderColor: cat.color }, category === cat.value && { backgroundColor: cat.color }]}
-                  onPress={() => setCategory(cat.value)}
-                >
-                  <ThemedText style={category === cat.value ? { color: '#fff' } : {}}>
-                    {t(cat.labelKey)}
-                  </ThemedText>
-                </Pressable>
-              ))}
-            </ThemedView>
-
             <ThemedText type="smallBold">{t('queue.location')}</ThemedText>
                 <ThemedText>{[address, city, country].filter(Boolean).join(', ')}</ThemedText>
               </ThemedView>
