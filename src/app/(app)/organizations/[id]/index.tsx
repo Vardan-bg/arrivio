@@ -154,15 +154,31 @@ export default function OrgDetailScreen() {
           </ThemedView>
         }
         renderItem={({ item }) => (
-          <Pressable onPress={() => router.push(`/(app)/owner/queues/${item.id}` as any)}>
-            <ThemedView type="backgroundElement" style={styles.card}>
-              <ThemedText type="subtitle">{item.name}</ThemedText>
-              {item.description && <ThemedText>{item.description}</ThemedText>}
-              <ThemedText type="small">
-                {t(`queue.modeName.${item.mode}`)} · {t(`queue.statusName.${item.status}`)}
-              </ThemedText>
+          <ThemedView type="backgroundElement" style={styles.card}>
+            <Pressable onPress={() => router.push(`/(app)/owner/queues/${item.id}` as any)}>
+              <ThemedView style={styles.cardMain}>
+                <ThemedText type="subtitle">{item.name}</ThemedText>
+                {item.description && <ThemedText>{item.description}</ThemedText>}
+                <ThemedText type="small">
+                  {t(`queue.modeName.${item.mode}`)} · {t(`queue.statusName.${item.status}`)}
+                </ThemedText>
+              </ThemedView>
+            </Pressable>
+            <ThemedView style={styles.cardActions}>
+              <Pressable
+                style={styles.actionBtn}
+                onPress={() => router.push(`/(app)/owner/queues/${item.id}/operators` as any)}
+              >
+                <ThemedText style={styles.btnText}>{t('queue.manage.sectionOperators')}</ThemedText>
+              </Pressable>
+              <Pressable
+                style={styles.actionBtn}
+                onPress={() => router.push(`/(app)/owner/queues/${item.id}/assignments` as any)}
+              >
+                <ThemedText style={styles.btnText}>{t('queue.manage.sectionAssignments')}</ThemedText>
+              </Pressable>
             </ThemedView>
-          </Pressable>
+          </ThemedView>
         )}
       />
     </SafeAreaView>
@@ -181,7 +197,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   list: { padding: Spacing.four, gap: Spacing.two },
-  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
+  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
+  cardMain: { gap: Spacing.one },
+  cardActions: { flexDirection: 'row', gap: Spacing.two },
   input: {
     borderWidth: 1,
     borderColor: '#ccc',

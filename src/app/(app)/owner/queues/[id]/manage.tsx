@@ -208,14 +208,6 @@ export default function QueueManageScreen() {
       <ThemedView type="backgroundElement" style={styles.section}>
         <ThemedText type="title">{name || t('common.loading')}</ThemedText>
         <ThemedText type="small">{t(`queue.modeName.${mode}`)} · {t(`queue.statusName.${status}`)}</ThemedText>
-        <ThemedView style={{ flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two }}>
-          <Pressable style={styles.navLinkBtn} onPress={() => router.push(`/owner/queues/${id}/operators` as any)}>
-            <ThemedText style={styles.navLinkText}>{t('queue.manage.sectionOperators')}</ThemedText>
-          </Pressable>
-          <Pressable style={styles.navLinkBtn} onPress={() => router.push(`/owner/queues/${id}/assignments` as any)}>
-            <ThemedText style={styles.navLinkText}>{t('queue.manage.sectionAssignments')}</ThemedText>
-          </Pressable>
-        </ThemedView>
       </ThemedView>
 
       <CollapsibleSection title={t('queue.basicInfo')} defaultOpen>
@@ -407,8 +399,6 @@ const styles = StyleSheet.create({
   assignmentChip: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, borderColor: '#ccc' },
   smallBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   btnText: { color: '#fff', fontWeight: '600' },
-  navLinkBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
-  navLinkText: { color: '#fff', fontWeight: '600' },
   primaryBtn: { backgroundColor: '#333', padding: Spacing.three, borderRadius: 8, alignItems: 'center' },
   disabledBtn: { opacity: 0.4 },
 });
