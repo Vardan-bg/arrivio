@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
@@ -54,9 +55,7 @@ export default function OperatorSignInPage() {
         <ThemedInput value={email} onChangeText={setEmail} placeholder={t('auth.email')} keyboardType="email-address" autoCapitalize="none" />
         <ThemedInput value={password} onChangeText={setPassword} placeholder={t('auth.password')} secureTextEntry />
         {error && <ThemedText style={{ color: 'red' }}>{error}</ThemedText>}
-        <Pressable style={[styles.btn, submitting && { opacity: 0.5 }]} onPress={handleSignIn} disabled={submitting}>
-          <ThemedText style={styles.btnText}>{submitting ? t('common.loading') : t('auth.signIn')}</ThemedText>
-        </Pressable>
+        <Button title={submitting ? t('common.loading') : t('auth.signIn')} onPress={handleSignIn} loading={submitting} />
       </ThemedView>
     </SafeAreaView>
   );
@@ -65,6 +64,4 @@ export default function OperatorSignInPage() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   form: { flex: 1, justifyContent: 'center', padding: Spacing.four, gap: Spacing.two },
-  btn: { backgroundColor: '#333', padding: Spacing.two, borderRadius: 8, alignItems: 'center' },
-  btnText: { color: '#fff', fontWeight: '600' },
 });
