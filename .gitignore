@@ -55,3 +55,12 @@ example
 
 # Session notes
 SESSION_SUMMARY.md
+
+# Local dev logs
+.logs/
+expo*.log
+page-*.yml
+current-page.yml
+after-login.yml
+signin-page.yml
+expo.err
