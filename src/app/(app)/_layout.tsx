@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { HeaderRight } from '@/components/header-right';
 import { useAuth } from '@/contexts/auth';
 
 export default function AppLayout() {
@@ -22,7 +23,7 @@ export default function AppLayout() {
   }
 
   return (
-    <Stack>
+    <Stack screenOptions={{ headerRight: () => <HeaderRight /> }}>
       <Stack.Screen name="index" options={{ title: t('common.appName'), headerShown: false }} />
       <Stack.Screen name="create-org" options={{ title: t('org.create'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="queues/create" options={{ title: t('queue.create'), headerBackTitle: t('common.back') }} />
