@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
@@ -30,7 +29,7 @@ export function HeaderRight() {
   }
 
   return (
-    <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, position: 'relative' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, position: 'relative' }}>
       <Pressable onPress={() => setShowSwitcher(!showSwitcher)}>
         <ThemedText style={styles.roleText}>{t(`role.${activeView}`)} ▽</ThemedText>
       </Pressable>
@@ -38,7 +37,7 @@ export function HeaderRight() {
         <ThemedText style={{ color: 'red' }}>{t('auth.signOut')}</ThemedText>
       </Pressable>
       {showSwitcher && switchableRoles.length > 1 && (
-        <ThemedView
+        <View
           style={{
             position: 'absolute', top: 28, right: 0, backgroundColor: theme.backgroundSelected,
             borderRadius: 8, padding: Spacing.one, zIndex: 100, minWidth: 120,
@@ -53,9 +52,9 @@ export function HeaderRight() {
               <ThemedText>{t(`role.${r}`)}{r === activeView ? ' ✓' : ''}</ThemedText>
             </Pressable>
           ))}
-        </ThemedView>
+        </View>
       )}
-    </ThemedView>
+    </View>
   );
 }
 
