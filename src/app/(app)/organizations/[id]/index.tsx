@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,7 +12,7 @@ import {
   getOrganizationById,
   updateOrganization,
 } from '@/lib/api/organizations';
-import { getOrganizationQueues } from '@/lib/api/queues';
+import { getOrganizationQueues, getQueueReport, type QueueReport } from '@/lib/api/queues';
 import type { Tables } from '@/types/database';
 
 type Organization = Tables<'organizations'>;
@@ -24,12 +24,25 @@ export default function OrgDetailScreen() {
   const [org, setOrg] = useState<Organization | null>(null);
   const [queues, setQueues] = useState<Queue[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showClosed, setShowClosed] = useState(false);
+  const [reports, setReports] = useState<Record<string, QueueReport>>({});
 
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [editAddress, setEditAddress] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const openQueues = useMemo(() => queues.filter((q) => q.status !== 'closed'), [queues]);
+  const closedQueues = useMemo(() => queues.filter((q) => q.status === 'closed'), [queues]);
+
+  const loadReports = useCallback((list: Queue[]) => {
+    list.forEach((q) => {
+      if (!reports[q.id]) {
+        getQueueReport(q.id).then((r) => setReports((prev) => ({ ...prev, [q.id]: r })));
+      }
+    });
+  }, [reports]);
 
   useFocusEffect(
     useCallback(() => {
@@ -145,7 +158,7 @@ export default function OrgDetailScreen() {
       </ThemedView>
 
       <FlatList
-        data={queues}
+        data={openQueues}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
@@ -180,6 +193,59 @@ export default function OrgDetailScreen() {
             </ThemedView>
           </ThemedView>
         )}
+        ListFooterComponent={
+          closedQueues.length > 0 ? (
+            <ThemedView style={styles.closedSection}>
+              <Pressable style={styles.closedHeader} onPress={() => { setShowClosed(!showClosed); if (!showClosed) loadReports(closedQueues); }}>
+                <ThemedText type="subtitle">{t('org.closedQueues')} ({closedQueues.length})</ThemedText>
+                <ThemedText>{showClosed ? '▲' : '▼'}</ThemedText>
+              </Pressable>
+              {showClosed && closedQueues.map((q) => {
+                const r = reports[q.id];
+                return (
+                  <ThemedView key={q.id} type="backgroundElement" style={styles.card}>
+                    <Pressable onPress={() => router.push(`/(app)/owner/queues/${q.id}` as any)}>
+                      <ThemedView style={styles.cardMain}>
+                        <ThemedText type="subtitle">{q.name}</ThemedText>
+                        {q.description && <ThemedText>{q.description}</ThemedText>}
+                        <ThemedText type="small">
+                          {t(`queue.modeName.${q.mode}`)} · {t(`queue.statusName.${q.status}`)}
+                        </ThemedText>
+                      </ThemedView>
+                    </Pressable>
+                    <ThemedView style={styles.reportRow}>
+                      <ThemedText type="small">
+                        {t('org.reportTotal', { count: r?.total ?? 0 })}
+                      </ThemedText>
+                      <ThemedText type="small">
+                        {t('org.reportCompleted', { count: r?.completed ?? 0 })} · {t('org.reportCancelled', { count: r?.cancelled ?? 0 })}
+                      </ThemedText>
+                      {r?.lastActivity && (
+                        <ThemedText type="small">
+                          {t('org.reportLast', { date: new Date(r.lastActivity).toLocaleString() })}
+                        </ThemedText>
+                      )}
+                    </ThemedView>
+                    <ThemedView style={styles.cardActions}>
+                      <Pressable
+                        style={styles.actionBtn}
+                        onPress={() => router.push(`/(app)/owner/queues/${q.id}/operators` as any)}
+                      >
+                        <ThemedText style={styles.btnText}>{t('queue.manage.sectionOperators')}</ThemedText>
+                      </Pressable>
+                      <Pressable
+                        style={styles.actionBtn}
+                        onPress={() => router.push(`/(app)/owner/queues/${q.id}/assignments` as any)}
+                      >
+                        <ThemedText style={styles.btnText}>{t('queue.manage.sectionAssignments')}</ThemedText>
+                      </Pressable>
+                    </ThemedView>
+                  </ThemedView>
+                );
+              })}
+            </ThemedView>
+          ) : null
+        }
       />
     </SafeAreaView>
   );
@@ -200,6 +266,9 @@ const styles = StyleSheet.create({
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
   cardMain: { gap: Spacing.one },
   cardActions: { flexDirection: 'row', gap: Spacing.two },
+  closedSection: { marginTop: Spacing.three, gap: Spacing.two },
+  closedHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.one },
+  reportRow: { gap: Spacing.half },
   input: {
     borderWidth: 1,
     borderColor: '#ccc',

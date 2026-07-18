@@ -206,6 +206,11 @@
     "address": "Dirección",
     "queues": "Colas",
     "noQueues": "Aún no hay colas en esta organización.",
+    "closedQueues": "Colas cerradas",
+    "reportTotal": "{{count}} tickets",
+    "reportCompleted": "{{count}} completados",
+    "reportCancelled": "{{count}} cancelados",
+    "reportLast": "Última actividad: {{date}}",
     "detail": "Organización",
     "deleteConfirm": "¿Eliminar esta organización? Todos las colas y datos serán borrados."
   }

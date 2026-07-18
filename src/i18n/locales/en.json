@@ -206,6 +206,11 @@
     "address": "Address",
     "queues": "Queues",
     "noQueues": "No queues in this organization yet.",
+    "closedQueues": "Closed queues",
+    "reportTotal": "{{count}} tickets",
+    "reportCompleted": "{{count}} completed",
+    "reportCancelled": "{{count}} cancelled",
+    "reportLast": "Last activity: {{date}}",
     "detail": "Organization",
     "deleteConfirm": "Delete this organization? All queues and data will be removed."
   }

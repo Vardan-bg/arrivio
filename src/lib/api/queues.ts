@@ -80,3 +80,40 @@ export async function getMyOperatorQueues(): Promise<(Queue & { organization: { 
     .order('created_at', { ascending: false });
   return data ?? [];
 }
+
+export type QueueReport = {
+  total: number;
+  completed: number;
+  cancelled: number;
+  pending: number;
+  called: number;
+  in_progress: number;
+  lastActivity: string | null;
+};
+
+export async function getQueueReport(queueId: string): Promise<QueueReport> {
+  const { data } = await supabase
+    .from('tickets')
+    .select('status, updated_at, created_at')
+    .eq('queue_id', queueId);
+  const tickets = data ?? [];
+  const report: QueueReport = {
+    total: tickets.length,
+    completed: 0,
+    cancelled: 0,
+    pending: 0,
+    called: 0,
+    in_progress: 0,
+    lastActivity: null,
+  };
+  let last: string | null = null;
+  for (const tk of tickets) {
+    if (tk.status in report) {
+      (report as any)[tk.status] += 1;
+    }
+    const ts = tk.updated_at ?? tk.created_at;
+    if (ts && (!last || ts > last)) last = ts;
+  }
+  report.lastActivity = last;
+  return report;
+}
