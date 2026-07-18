@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useFocusEffect, useLocalSearchParams, router } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 
 import { ThemedText } from '@/components/themed-text';
@@ -117,10 +117,7 @@ export default function OperatorQueueScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <Pressable onPress={() => router.back()} style={[styles.backLink, { borderBottomColor: theme.border }]}>
-        <ThemedText type="small">&larr; {t('common.back')}</ThemedText>
-      </Pressable>
+      <Stack.Screen options={{ title: queue.name, headerShown: true, headerBackTitle: t('common.back') }} />
       <ThemedView style={[styles.infoCard, { borderBottomColor: theme.border }]}>
         <ThemedText type="title">{queue.name}</ThemedText>
         {queue.organization?.name && <ThemedText type="small">{queue.organization.name}</ThemedText>}
@@ -222,7 +219,6 @@ const styles = StyleSheet.create({
   callNextBtn: { backgroundColor: '#2563eb', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 8 },
   shareBtn: { marginTop: Spacing.two, backgroundColor: '#333', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6, alignSelf: 'flex-start' },
   btnDisabled: { opacity: 0.4 },
-  backLink: { padding: Spacing.three, borderBottomWidth: 1 },
   ticketCard: { padding: Spacing.three, borderRadius: Spacing.two, gap: Spacing.one, marginHorizontal: Spacing.four, marginTop: Spacing.two },
   ticketRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   ticketActions: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.one },

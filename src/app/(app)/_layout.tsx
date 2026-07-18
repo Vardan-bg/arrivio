@@ -32,7 +32,7 @@ export default function AppLayout() {
       <Stack.Screen name="user" options={{ title: t('role.user'), headerShown: false }} />
       <Stack.Screen name="operator" options={{ title: t('role.operator'), headerShown: false }} />
       <Stack.Screen name="invitations" options={{ title: t('queue.manage.pendingInvites'), headerBackTitle: t('common.back') }} />
-      <Stack.Screen name="operator/queues/[id]" options={{ headerShown: false }} />
+      <Stack.Screen name="operator/queues/[id]" options={{ title: '', headerBackTitle: t('common.back') }} />
       <Stack.Screen name="owner/queues/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="user/queues/[id]" options={{ headerShown: false }} />
     </Stack>
