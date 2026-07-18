@@ -235,7 +235,9 @@ export default function CreateQueueScreen() {
       working_hours: buildWorkingHoursJson() as any,
     }).then((r) => ({ error: r ? null : new Error('Failed to create queue'), data: r }));
     if (err) setError(err.message);
-    else router.back();
+    else if (router.canGoBack()) router.back();
+    else if (selectedOrgId) router.replace(`/(app)/organizations/${selectedOrgId}` as any);
+    else router.replace('/(app)/owner' as any);
     setLoading(false);
   }
 
@@ -247,7 +249,7 @@ export default function CreateQueueScreen() {
         return mode ? null : t('queue.errNoMode');
       case 3:
         if (!name.trim()) return t('queue.errNoName');
-        if (!category) return t('queue.errRequired', { field: t('queue.category') });
+        if (!category) return t('queue.errRequired', { field: t('queue.categoryLabel') });
         if (!address.trim()) return t('queue.errRequired', { field: t('queue.address') });
         if (!country) return t('queue.errRequired', { field: t('queue.country') });
         if (!latitude.trim() || !/^-?\d+(\.\d+)?$/.test(latitude.trim())) return t('queue.errRequired', { field: t('queue.latitude') });
