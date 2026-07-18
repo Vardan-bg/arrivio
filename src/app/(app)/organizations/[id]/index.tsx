@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Segmented } from '@/components/segmented';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { AppColors } from '@/constants/colors';
 import {
   getOrganizationById,
@@ -25,6 +26,7 @@ type QueueTab = 'open' | 'closed';
 
 export default function OrgDetailScreen() {
   const { t } = useTranslation();
+  const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [org, setOrg] = useState<Organization | null>(null);
   const [queues, setQueues] = useState<Queue[]>([]);
@@ -167,7 +169,7 @@ export default function OrgDetailScreen() {
           </ThemedView>
         }
         renderItem={({ item }) => (
-          <ThemedView type="backgroundElement" style={styles.card}>
+          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
             <Pressable onPress={() => router.push(`/(app)/owner/queues/${item.id}` as any)}>
               <ThemedView style={styles.cardMain}>
                 <ThemedText type="subtitle">{item.name}</ThemedText>
@@ -222,7 +224,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   list: { padding: Spacing.four, gap: Spacing.two },
-  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
+  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two, borderWidth: 1 },
   cardMain: { gap: Spacing.one },
   cardActions: { flexDirection: 'row', gap: Spacing.two },
   reportRow: { gap: Spacing.half },

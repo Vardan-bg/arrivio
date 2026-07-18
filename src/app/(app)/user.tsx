@@ -109,7 +109,7 @@ export default function UserDashboard() {
           ListEmptyComponent={<ThemedView style={styles.center}><ThemedText>{t('home.noQueues')}</ThemedText></ThemedView>}
           renderItem={({ item }) => (
             <Pressable onPress={() => router.push(`/(app)/user/queues/${item.id}` as any)}>
-              <ThemedView type="backgroundElement" style={styles.card}>
+              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <ThemedText type="subtitle">{item.name}</ThemedText>
                 {item.description && <ThemedText>{item.description}</ThemedText>}
                 <ThemedText type="small">{t(`queue.modeName.${item.mode}`)} · {t(`queue.statusName.${item.status}`)}</ThemedText>
@@ -125,7 +125,7 @@ export default function UserDashboard() {
           ListEmptyComponent={<ThemedView style={styles.center}><ThemedText>{t('home.noTickets')}</ThemedText></ThemedView>}
           renderItem={({ item }) => (
             <Pressable onPress={() => router.push(`/(app)/user/queues/${item.queue_id}` as any)}>
-              <ThemedView type="backgroundElement" style={styles.card}>
+              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <ThemedText type="subtitle">{item.queue?.name ?? t('queue.unknown')}</ThemedText>
                 <ThemedText type="small">{t('queue.positionLabel', { position: item.position ?? '-' })}</ThemedText>
                 <ThemedText type="small">{t(`queue.ticketStatus.${item.status}`)}</ThemedText>
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   switcher: { padding: Spacing.two, borderRadius: 8, gap: Spacing.one },
   switcherItem: { padding: Spacing.two, borderRadius: 6 },
   list: { padding: Spacing.four, gap: Spacing.three },
-  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
+  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, borderWidth: 1 },
   tabRow: { flexDirection: 'row', paddingHorizontal: Spacing.four, gap: Spacing.two, marginTop: Spacing.two },
   tab: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16 },
 });

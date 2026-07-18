@@ -118,7 +118,7 @@ export default function OwnerDashboard() {
           const orgQueues = queues.filter((q) => q.organization_id === org.id);
           return (
             <Pressable onPress={() => router.push(`/(app)/organizations/${org.id}` as any)}>
-              <ThemedView type="backgroundElement" style={styles.orgCard}>
+              <ThemedView style={[styles.orgCard, { borderColor: theme.border }]}>
                 <ThemedText type="subtitle">{org.name}</ThemedText>
                 {org.description && <ThemedText>{org.description}</ThemedText>}
                 {org.address && <ThemedText type="small">{org.address}</ThemedText>}
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   switcher: { padding: Spacing.two, borderRadius: 8, gap: Spacing.one },
   switcherItem: { padding: Spacing.two, borderRadius: 6 },
   list: { padding: Spacing.four, gap: Spacing.three },
-  orgCard: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, marginBottom: Spacing.two },
+  orgCard: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, marginBottom: Spacing.two, borderWidth: 1 },
   queueList: { marginTop: Spacing.two, gap: Spacing.one, paddingLeft: Spacing.two },
   queueItem: { padding: Spacing.two, borderRadius: 6 },
 });
