@@ -50,7 +50,7 @@ export default function OwnerDashboard() {
   );
 
   // Guard: only owners can access
-  if (activeView !== 'owner' && !profile?.is_queue_owner) {
+  if (!profile?.is_queue_owner) {
     return <Redirect href={'/(app)/user' as any} />;
   }
 
@@ -74,9 +74,6 @@ export default function OwnerDashboard() {
         <ThemedView style={styles.headerRow}>
           <ThemedText type="title">{t('common.appName')}</ThemedText>
           <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-            <Pressable onPress={() => { signOut(); router.replace('/sign-in'); }}>
-              <ThemedText style={{ color: 'red' }}>{t('auth.signOut')}</ThemedText>
-            </Pressable>
             <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
               <ThemedText style={styles.roleBadgeText}>{t('role.owner')} ▽</ThemedText>
             </Pressable>
@@ -146,7 +143,7 @@ export default function OwnerDashboard() {
         }}
       />
 
-      <Button title={t('auth.signOut')} variant="secondary" fullWidth onPress={signOut} />
+      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={signOut} />
     </SafeAreaView>
   );
 }

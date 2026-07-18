@@ -10,6 +10,7 @@ import type { Session, User } from '@supabase/supabase-js';
 
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
+import { router } from 'expo-router';
 
 type Profile = Tables<'profiles'>;
 
@@ -113,9 +114,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }
 
   async function signOut() {
+    const wasOwner = profile?.is_queue_owner;
     await supabase.auth.signOut();
     setProfile(null);
     setActiveView('user');
+    router.replace((wasOwner ? '/(auth)/business/login' : '/(auth)/sign-in') as any);
   }
 
   return (

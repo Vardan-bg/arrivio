@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet } from 'react-native';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { LocationPicker } from '@/components/location-picker';
 import { PickerModal } from '@/components/picker-modal';
@@ -66,7 +66,7 @@ export default function QueueManageScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user, profile, activeView } = useAuth();
+  const { user, profile } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -342,13 +342,9 @@ export default function QueueManageScreen() {
     );
   }
 
-  const canManage = activeView === 'owner' || profile?.is_queue_owner;
+  const canManage = profile?.is_queue_owner;
   if (!canManage) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
-      </SafeAreaView>
-    );
+    return <Redirect href={'/(app)/user' as any} />;
   }
 
   return (

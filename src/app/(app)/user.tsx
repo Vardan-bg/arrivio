@@ -65,9 +65,6 @@ export default function UserDashboard() {
         <ThemedView style={styles.headerRow}>
           <ThemedText type="title">{t('common.appName')}</ThemedText>
           <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-            <Pressable onPress={() => { signOut(); router.replace('/sign-in'); }}>
-              <ThemedText style={{ color: 'red' }}>{t('auth.signOut')}</ThemedText>
-            </Pressable>
             {switchableRoles.length > 1 && (
               <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
                 <ThemedText style={styles.roleBadgeText}>{t('role.user')} ▽</ThemedText>
@@ -135,7 +132,7 @@ export default function UserDashboard() {
         />
       )}
 
-      <Button title={t('auth.signOut')} variant="secondary" fullWidth onPress={signOut} />
+      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={signOut} />
     </SafeAreaView>
   );
 }

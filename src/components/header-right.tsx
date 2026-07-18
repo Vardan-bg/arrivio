@@ -33,7 +33,7 @@ export function HeaderRight() {
       <Pressable onPress={() => setShowSwitcher(!showSwitcher)}>
         <ThemedText style={styles.roleText}>{t(`role.${activeView}`)} ▽</ThemedText>
       </Pressable>
-      <Pressable onPress={() => { signOut(); router.replace('/sign-in'); }}>
+      <Pressable onPress={() => { signOut(); }}>
         <ThemedText style={{ color: 'red' }}>{t('auth.signOut')}</ThemedText>
       </Pressable>
       {showSwitcher && switchableRoles.length > 1 && (

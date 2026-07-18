@@ -54,7 +54,7 @@ export default function OperatorDashboard() {
   );
 
   // Guard: only operators can access
-  if (activeView !== 'operator' && !profile?.is_operator) {
+  if (!profile?.is_operator) {
     return <Redirect href={'/(app)/user' as any} />;
   }
 
@@ -78,9 +78,6 @@ export default function OperatorDashboard() {
         <ThemedView style={styles.headerRow}>
           <ThemedText type="title">{t('common.appName')}</ThemedText>
           <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-            <Pressable onPress={() => { signOut(); router.replace('/sign-in'); }}>
-              <ThemedText style={{ color: 'red' }}>{t('auth.signOut')}</ThemedText>
-            </Pressable>
             {switchableRoles.length > 1 && (
               <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
                 <ThemedText style={styles.roleBadgeText}>{t('role.operator')} ▽</ThemedText>
@@ -129,7 +126,7 @@ export default function OperatorDashboard() {
 
       <Button title={`${t('queue.manage.pendingInvites')}${pendingCount > 0 ? ` (${pendingCount})` : ''}`} onPress={() => router.push('/(app)/invitations' as any)} />
 
-      <Button title={t('auth.signOut')} variant="secondary" fullWidth onPress={signOut} />
+      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={signOut} />
     </SafeAreaView>
   );
 }
