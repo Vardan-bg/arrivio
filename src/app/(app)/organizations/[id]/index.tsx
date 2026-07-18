@@ -7,7 +7,10 @@ import { Stack, useFocusEffect, useLocalSearchParams, router } from 'expo-router
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
+import { Segmented } from '@/components/segmented';
 import { Spacing } from '@/constants/theme';
+import { AppColors } from '@/constants/colors';
 import {
   getOrganizationById,
   updateOrganization,
@@ -18,13 +21,15 @@ import type { Tables } from '@/types/database';
 type Organization = Tables<'organizations'>;
 type Queue = Tables<'queues'>;
 
+type QueueTab = 'open' | 'closed';
+
 export default function OrgDetailScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [org, setOrg] = useState<Organization | null>(null);
   const [queues, setQueues] = useState<Queue[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showClosed, setShowClosed] = useState(false);
+  const [tab, setTab] = useState<QueueTab>('open');
   const [reports, setReports] = useState<Record<string, QueueReport>>({});
 
   const [editing, setEditing] = useState(false);
@@ -120,12 +125,8 @@ export default function OrgDetailScreen() {
               placeholder={t('org.address')}
             />
             <ThemedView style={{ flexDirection: 'row', gap: Spacing.two }}>
-              <Pressable style={styles.primaryBtn} onPress={handleSave} disabled={saving || !editName.trim()}>
-                <ThemedText style={styles.btnText}>{saving ? t('common.saving') : t('common.save')}</ThemedText>
-              </Pressable>
-              <Pressable style={styles.secondaryBtn} onPress={() => setEditing(false)}>
-                <ThemedText style={styles.btnText}>{t('common.cancel')}</ThemedText>
-              </Pressable>
+              <Button title={saving ? t('common.saving') : t('common.save')} onPress={handleSave} disabled={saving || !editName.trim()} />
+              <Button title={t('common.cancel')} variant="secondary" onPress={() => setEditing(false)} />
             </ThemedView>
           </ThemedView>
         ) : (
@@ -136,12 +137,7 @@ export default function OrgDetailScreen() {
                 {org.description && <ThemedText>{org.description}</ThemedText>}
                 {org.address && <ThemedText type="small">{org.address}</ThemedText>}
               </ThemedView>
-              <Pressable style={styles.editBtn} onPress={() => setEditing(true)}>
-                <ThemedText style={styles.btnText}>{t('common.edit')}</ThemedText>
-              </Pressable>
-            </ThemedView>
-
-            <ThemedView style={{ flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two }}>
+              <Button title={t('common.edit')} variant="secondary" onPress={() => setEditing(true)} />
             </ThemedView>
           </>
         )}
@@ -149,21 +145,25 @@ export default function OrgDetailScreen() {
 
       <ThemedView style={styles.sectionHeader}>
         <ThemedText type="subtitle">{t('org.queues')}</ThemedText>
-        <Pressable
-          style={styles.primaryBtn}
-          onPress={() => router.push(`/(app)/queues/create?orgId=${org.id}` as any)}
-        >
-          <ThemedText style={styles.btnText}>{t('queue.create')}</ThemedText>
-        </Pressable>
+        <Button title={t('queue.create')} onPress={() => router.push(`/(app)/queues/create?orgId=${org.id}` as any)} />
       </ThemedView>
 
+      <Segmented
+        options={[
+          { value: 'open', label: t('org.tabOpen', { count: openQueues.length }) },
+          { value: 'closed', label: t('org.tabClosed', { count: closedQueues.length }) },
+        ]}
+        value={tab}
+        onChange={(v) => { setTab(v); if (v === 'closed') loadReports(closedQueues); }}
+      />
+
       <FlatList
-        data={openQueues}
+        data={tab === 'open' ? openQueues : closedQueues}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           <ThemedView style={styles.center}>
-            <ThemedText>{t('org.noQueues')}</ThemedText>
+            <ThemedText>{tab === 'open' ? t('org.noQueues') : t('org.noClosedQueues')}</ThemedText>
           </ThemedView>
         }
         renderItem={({ item }) => (
@@ -177,75 +177,34 @@ export default function OrgDetailScreen() {
                 </ThemedText>
               </ThemedView>
             </Pressable>
+            {tab === 'closed' && (() => {
+              const r = reports[item.id];
+              return (
+                <ThemedView style={styles.reportRow}>
+                  <ThemedText type="small">{t('org.reportTotal', { count: r?.total ?? 0 })}</ThemedText>
+                  <ThemedText type="small">
+                    {t('org.reportCompleted', { count: r?.completed ?? 0 })} · {t('org.reportCancelled', { count: r?.cancelled ?? 0 })}
+                  </ThemedText>
+                  {r?.lastActivity && (
+                    <ThemedText type="small">{t('org.reportLast', { date: new Date(r.lastActivity).toLocaleString() })}</ThemedText>
+                  )}
+                </ThemedView>
+              );
+            })()}
             <ThemedView style={styles.cardActions}>
-              <Pressable
-                style={styles.actionBtn}
+              <Button
+                title={t('queue.manage.sectionOperators')}
+                variant="secondary"
                 onPress={() => router.push(`/(app)/owner/queues/${item.id}/operators` as any)}
-              >
-                <ThemedText style={styles.btnText}>{t('queue.manage.sectionOperators')}</ThemedText>
-              </Pressable>
-              <Pressable
-                style={styles.actionBtn}
+              />
+              <Button
+                title={t('queue.manage.sectionAssignments')}
+                variant="secondary"
                 onPress={() => router.push(`/(app)/owner/queues/${item.id}/assignments` as any)}
-              >
-                <ThemedText style={styles.btnText}>{t('queue.manage.sectionAssignments')}</ThemedText>
-              </Pressable>
+              />
             </ThemedView>
           </ThemedView>
         )}
-        ListFooterComponent={
-          closedQueues.length > 0 ? (
-            <ThemedView style={styles.closedSection}>
-              <Pressable style={styles.closedHeader} onPress={() => { setShowClosed(!showClosed); if (!showClosed) loadReports(closedQueues); }}>
-                <ThemedText type="subtitle">{t('org.closedQueues')} ({closedQueues.length})</ThemedText>
-                <ThemedText>{showClosed ? '▲' : '▼'}</ThemedText>
-              </Pressable>
-              {showClosed && closedQueues.map((q) => {
-                const r = reports[q.id];
-                return (
-                  <ThemedView key={q.id} type="backgroundElement" style={styles.card}>
-                    <Pressable onPress={() => router.push(`/(app)/owner/queues/${q.id}` as any)}>
-                      <ThemedView style={styles.cardMain}>
-                        <ThemedText type="subtitle">{q.name}</ThemedText>
-                        {q.description && <ThemedText>{q.description}</ThemedText>}
-                        <ThemedText type="small">
-                          {t(`queue.modeName.${q.mode}`)} · {t(`queue.statusName.${q.status}`)}
-                        </ThemedText>
-                      </ThemedView>
-                    </Pressable>
-                    <ThemedView style={styles.reportRow}>
-                      <ThemedText type="small">
-                        {t('org.reportTotal', { count: r?.total ?? 0 })}
-                      </ThemedText>
-                      <ThemedText type="small">
-                        {t('org.reportCompleted', { count: r?.completed ?? 0 })} · {t('org.reportCancelled', { count: r?.cancelled ?? 0 })}
-                      </ThemedText>
-                      {r?.lastActivity && (
-                        <ThemedText type="small">
-                          {t('org.reportLast', { date: new Date(r.lastActivity).toLocaleString() })}
-                        </ThemedText>
-                      )}
-                    </ThemedView>
-                    <ThemedView style={styles.cardActions}>
-                      <Pressable
-                        style={styles.actionBtn}
-                        onPress={() => router.push(`/(app)/owner/queues/${q.id}/operators` as any)}
-                      >
-                        <ThemedText style={styles.btnText}>{t('queue.manage.sectionOperators')}</ThemedText>
-                      </Pressable>
-                      <Pressable
-                        style={styles.actionBtn}
-                        onPress={() => router.push(`/(app)/owner/queues/${q.id}/assignments` as any)}
-                      >
-                        <ThemedText style={styles.btnText}>{t('queue.manage.sectionAssignments')}</ThemedText>
-                      </Pressable>
-                    </ThemedView>
-                  </ThemedView>
-                );
-              })}
-            </ThemedView>
-          ) : null
-        }
       />
     </SafeAreaView>
   );
@@ -254,7 +213,7 @@ export default function OrgDetailScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
-  orgHeader: { padding: Spacing.four, borderBottomWidth: 1, borderBottomColor: '#eee', gap: Spacing.two },
+  orgHeader: { padding: Spacing.four, borderBottomWidth: 1, borderBottomColor: AppColors.border, gap: Spacing.two },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -266,39 +225,12 @@ const styles = StyleSheet.create({
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
   cardMain: { gap: Spacing.one },
   cardActions: { flexDirection: 'row', gap: Spacing.two },
-  closedSection: { marginTop: Spacing.three, gap: Spacing.two },
-  closedHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.one },
   reportRow: { gap: Spacing.half },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: AppColors.inputBorder,
     borderRadius: 8,
     padding: Spacing.two,
     fontSize: 16,
   },
-  primaryBtn: {
-    backgroundColor: '#333',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one,
-    borderRadius: 8,
-  },
-  secondaryBtn: {
-    backgroundColor: '#666',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one,
-    borderRadius: 8,
-  },
-  editBtn: {
-    backgroundColor: '#555',
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.half,
-    borderRadius: 6,
-  },
-  actionBtn: {
-    backgroundColor: '#444',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one,
-    borderRadius: 8,
-  },
-  btnText: { color: '#fff', fontWeight: '600' },
 });
