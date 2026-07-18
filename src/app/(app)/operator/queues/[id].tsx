@@ -148,7 +148,7 @@ export default function OperatorQueueScreen() {
           </ThemedView>
         )}
         {tickets.map((item) => (
-          <ThemedView key={item.id} type="backgroundElement" style={styles.ticketCard}>
+          <ThemedView key={item.id} style={[styles.ticketCard, { borderColor: theme.border }]}>
             <ThemedView style={styles.ticketRow}>
               {item.position && <ThemedText type="subtitle">#{item.position}</ThemedText>}
               <ThemedView
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   callNextBtn: { backgroundColor: '#2563eb', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 8 },
   shareBtn: { marginTop: Spacing.two, backgroundColor: '#333', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6, alignSelf: 'flex-start' },
   btnDisabled: { opacity: 0.4 },
-  ticketCard: { padding: Spacing.three, borderRadius: Spacing.two, gap: Spacing.one, marginHorizontal: Spacing.four, marginTop: Spacing.two },
+  ticketCard: { padding: Spacing.three, borderRadius: Spacing.two, gap: Spacing.one, marginHorizontal: Spacing.four, marginTop: Spacing.two, borderWidth: 1 },
   ticketRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   ticketActions: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.one },
   btnText: { color: '#fff', fontWeight: '600' },

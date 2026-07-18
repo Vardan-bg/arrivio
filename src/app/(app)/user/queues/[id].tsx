@@ -80,7 +80,7 @@ export default function UserQueueScreen() {
       </ThemedView>
 
       {myTicket ? (
-        <ThemedView style={styles.myTicketCard}>
+        <ThemedView style={[styles.myTicketCard, { borderColor: theme.border }]}>
           <ThemedText type="subtitle">{t('queue.yourPosition')}</ThemedText>
           <ThemedText type="title">#{myTicket.position}</ThemedText>
           <ThemedView
@@ -123,6 +123,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     padding: Spacing.four,
+    borderWidth: 1,
+    margin: Spacing.four,
+    borderRadius: Spacing.three,
   },
   primaryBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 8 },
   disabledBtn: { opacity: 0.5 },
