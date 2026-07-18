@@ -29,7 +29,7 @@ export function HeaderRight() {
   }
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, position: 'relative' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, position: 'relative', paddingRight: Spacing.three }}>
       <Pressable onPress={() => setShowSwitcher(!showSwitcher)}>
         <ThemedText style={styles.roleText}>{t(`role.${activeView}`)} ▽</ThemedText>
       </Pressable>

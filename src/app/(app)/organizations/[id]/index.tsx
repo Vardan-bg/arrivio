@@ -16,6 +16,7 @@ import {
   getOrganizationById,
   updateOrganization,
 } from '@/lib/api/organizations';
+import { RequireRole } from '@/lib/guards';
 import { getOrganizationQueues, getQueueReport, type QueueReport } from '@/lib/api/queues';
 import type { Tables } from '@/types/database';
 
@@ -101,8 +102,9 @@ export default function OrgDetailScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <Stack.Screen options={{ title: org.name }} />
+    <RequireRole role="owner">
+      <SafeAreaView style={styles.container}>
+        <Stack.Screen options={{ title: org.name }} />
 
       <ThemedView style={styles.orgHeader}>
         {editing ? (
@@ -208,7 +210,8 @@ export default function OrgDetailScreen() {
           </ThemedView>
         )}
       />
-    </SafeAreaView>
+      </SafeAreaView>
+    </RequireRole>
   );
 }
 

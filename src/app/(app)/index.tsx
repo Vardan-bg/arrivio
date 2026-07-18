@@ -4,9 +4,11 @@ import { ThemedView } from '@/components/themed-view';
 import { useAuth } from '@/contexts/auth';
 
 export default function AppIndex() {
-  const { activeView, isLoading, profile } = useAuth();
+  const { activeView, isLoading, profile, user } = useAuth();
 
-  if (isLoading || !profile) {
+  const profileReady = !!profile && !!user && profile.id === user.id;
+
+  if (isLoading || !profileReady) {
     return (
       <ThemedView style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         <ThemedText>...</ThemedText>

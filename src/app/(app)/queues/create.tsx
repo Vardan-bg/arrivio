@@ -16,6 +16,7 @@ import { Spacing } from '@/constants/theme';
 import { AppColors } from '@/constants/colors';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
+import { RequireRole } from '@/lib/guards';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
 import { getMyOrganizations } from '@/lib/api/organizations';
@@ -594,14 +595,16 @@ export default function CreateQueueScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ThemedView style={styles.progress}>
+    <RequireRole role="owner">
+      <SafeAreaView style={styles.container}>
+        <ThemedView style={styles.progress}>
         {[1, 2, 3, 4, 5].map((s) => (
           <ThemedView key={s} style={[styles.dot, s <= step && styles.dotActive]} />
         ))}
       </ThemedView>
       {renderStep()}
     </SafeAreaView>
+    </RequireRole>
   );
 }
 

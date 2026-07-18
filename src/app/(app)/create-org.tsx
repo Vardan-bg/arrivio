@@ -12,6 +12,7 @@ import { Spacing } from '@/constants/theme';
 import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/auth';
 import { createOrganization } from '@/lib/api/organizations';
+import { RequireRole } from '@/lib/guards';
 
 export default function CreateOrgScreen() {
   const { t } = useTranslation();
@@ -38,9 +39,10 @@ export default function CreateOrgScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ThemedView style={styles.inner}>
-        <ThemedText type="title">{t('org.createTitle')}</ThemedText>
+    <RequireRole role="owner">
+      <SafeAreaView style={styles.container}>
+        <ThemedView style={styles.inner}>
+          <ThemedText type="title">{t('org.createTitle')}</ThemedText>
 
         <ThemedInput
           style={styles.input}
@@ -64,7 +66,8 @@ export default function CreateOrgScreen() {
 
         <Button title={saving ? t('common.saving') : t('common.save')} onPress={handleCreate} disabled={saving || !name.trim()} />
       </ThemedView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </RequireRole>
   );
 }
 
