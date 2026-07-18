@@ -12,7 +12,7 @@ import { router } from 'expo-router';
 
 export default function BusinessLoginScreen() {
   const { t } = useTranslation();
-  const { signIn } = useAuth();
+  const { signIn, refreshProfile } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -22,9 +22,11 @@ export default function BusinessLoginScreen() {
     if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
     setLoading(true);
     setError(null);
-    const { error } = await signIn(email, password, 'admin');
-    if (error) setError(error.message);
-    else router.replace('/(app)' as any);
+    const { error } = await signIn(email, password);
+    if (error) { setError(error.message); setLoading(false); return; }
+    await new Promise((r) => setTimeout(r, 100));
+    await refreshProfile();
+    router.replace('/(app)' as any);
     setLoading(false);
   }
 

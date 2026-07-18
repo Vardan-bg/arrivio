@@ -3,7 +3,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
@@ -25,8 +24,8 @@ type AuthContextValue = {
   availableRoles: UserRole[];
   switchView: (role: UserRole) => void;
   refreshProfile: () => Promise<void>;
-  signIn: (email: string, password: string, asRole?: 'user' | 'admin') => Promise<{ error: Error | null }>;
-  signUp: (email: string, password: string, firstName?: string, lastName?: string, isOwner?: boolean) => Promise<{ error: Error | null }>;
+  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  signUp: (email: string, password: string, firstName?: string, lastName?: string, isOwner?: boolean, isOperator?: boolean) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
 };
 
@@ -38,7 +37,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeView, setActiveView] = useState<UserRole>('user');
-  const defaultToAdminRef = useRef(false);
 
   async function fetchProfile(userId: string) {
     const { data } = await supabase
@@ -49,11 +47,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (data) {
       setProfile(data);
       setActiveView(
-        defaultToAdminRef.current
-          ? data.is_queue_owner ? 'owner' : data.is_operator ? 'operator' : 'user'
-          : 'user'
+        data.is_queue_owner ? 'owner' : data.is_operator ? 'operator' : 'user'
       );
-      defaultToAdminRef.current = false;
     }
   }
 
@@ -91,22 +86,28 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (user) fetchProfile(user.id);
   }
 
-  async function signIn(email: string, password: string, asRole?: 'user' | 'admin') {
-    if (asRole === 'admin') defaultToAdminRef.current = true;
+  async function signIn(email: string, password: string) {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     return { error };
   }
 
-  async function signUp(email: string, password: string, firstName?: string, lastName?: string, isOwner?: boolean) {
+  async function signUp(email: string, password: string, firstName?: string, lastName?: string, isOwner?: boolean, isOperator?: boolean) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { first_name: firstName, last_name: lastName } },
     });
     const uid = data?.user?.id;
-    if (!error && uid && isOwner) {
-      await supabase.from('profiles').update({ is_queue_owner: true }).eq('id', uid);
-      await refreshProfile();
+    if (!error && uid) {
+      if (isOwner) {
+        await supabase.from('profiles').update({ is_queue_owner: true }).eq('id', uid);
+      }
+      if (isOperator) {
+        await supabase.from('profiles').update({ is_operator: true }).eq('id', uid);
+      }
+      if (isOwner || isOperator) {
+        await refreshProfile();
+      }
     }
     return { error };
   }
@@ -129,3 +130,6 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
 }
+
+// touch 2026-07-18T23:38:07
+

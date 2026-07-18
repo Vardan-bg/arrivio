@@ -1,8 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -25,11 +25,13 @@ const DASHBOARDS: Record<UserRole, string> = {
 export default function OwnerDashboard() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { user, profile, availableRoles, switchView, signOut } = useAuth();
+  const { user, profile, availableRoles, switchView, signOut, activeView } = useAuth();
   const [showSwitcher, setShowSwitcher] = useState(false);
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [queues, setQueues] = useState<Queue[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const switchableRoles = useMemo(() => availableRoles.filter((r) => r !== 'operator'), [availableRoles]);
 
   useFocusEffect(
     useCallback(() => {
@@ -45,6 +47,11 @@ export default function OwnerDashboard() {
       });
     }, [user])
   );
+
+  // Guard: only owners can access
+  if (activeView !== 'owner' && !profile?.is_queue_owner) {
+    return <Redirect href={'/(app)/user' as any} />;
+  }
 
   function handleSwitch(r: UserRole) {
     switchView(r);
@@ -65,21 +72,26 @@ export default function OwnerDashboard() {
       <ThemedView style={styles.header}>
         <ThemedView style={styles.headerRow}>
           <ThemedText type="title">{t('common.appName')}</ThemedText>
-          <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
-            <ThemedText style={styles.roleBadgeText}>{t('role.owner')} ▽</ThemedText>
-          </Pressable>
+          <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+            <Pressable onPress={() => { signOut(); router.replace('/sign-in'); }}>
+              <ThemedText style={{ color: 'red' }}>{t('auth.signOut')}</ThemedText>
+            </Pressable>
+            <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
+              <ThemedText style={styles.roleBadgeText}>{t('role.owner')} ▽</ThemedText>
+            </Pressable>
+          </ThemedView>
         </ThemedView>
         <ThemedText>{t('home.welcome')}{profile?.first_name ? `, ${profile.first_name}` : ''}!</ThemedText>
 
-        {showSwitcher && availableRoles.length > 1 && (
+        {showSwitcher && switchableRoles.length > 1 && (
           <ThemedView type="backgroundSelected" style={styles.switcher}>
-            {availableRoles.map((r) => (
+            {switchableRoles.map((r) => (
               <Pressable
                 key={r}
-                style={[styles.switcherItem, r === 'owner' && { backgroundColor: theme.backgroundSelected }]}
+                style={[styles.switcherItem, r === activeView && { backgroundColor: theme.backgroundSelected }]}
                 onPress={() => handleSwitch(r)}
               >
-                <ThemedText>{t(`role.${r}`)}{r === 'owner' ? ' ✓' : ''}</ThemedText>
+                <ThemedText>{t(`role.${r}`)}{r === activeView ? ' ✓' : ''}</ThemedText>
               </Pressable>
             ))}
           </ThemedView>
@@ -115,7 +127,7 @@ export default function OwnerDashboard() {
                   <ThemedView style={styles.queueList}>
                     <ThemedText type="smallBold">{t('org.queues')}:</ThemedText>
                     {orgQueues.map((q) => (
-                      <Pressable key={q.id} onPress={() => router.push(`/(app)/queues/${q.id}` as any)}>
+                      <Pressable key={q.id} onPress={() => router.push(`/(app)/owner/queues/${q.id}` as any)}>
                         <ThemedView style={styles.queueItem}>
                           <ThemedText>{q.name}</ThemedText>
                           <ThemedText type="small">

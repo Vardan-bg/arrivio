@@ -16,9 +16,12 @@
     "add": "Add",
     "remove": "Remove",
     "error": "An error occurred.",
+    "copyLink": "Copy link",
     "firstName": "First name",
     "lastName": "Last name",
-    "notFound": "Not found"
+    "notFound": "Not found",
+    "success": "Done",
+    "copy": "Copy"
   },
   "auth": {
     "signIn": "Sign in",
@@ -26,7 +29,8 @@
     "signOut": "Sign out",
     "email": "Email",
     "password": "Password",
-    "errRequired": "Email and password are required."
+    "errRequired": "Email and password are required.",
+    "checkEmail": "Check your email to confirm your account before signing in."
   },
   "role": {
     "owner": "Owner",
@@ -109,6 +113,7 @@
     "addOverride": "Add date override",
     "waiting": "{{count}} waiting",
     "noTickets": "No tickets yet.",
+    "shareLinkHint": "Share the queue link so users can join.",
     "yourPosition": "Your position",
     "positionLabel": "Position #{{position}}",
     "unknown": "Unknown queue",
@@ -133,10 +138,14 @@
       "deleteQueue": "Delete queue permanently",
       "emailPlaceholder": "Operator email",
       "inviteBtn": "Invite",
-      "inviteNotFound": "User with this email not found",
-      "inviteAlreadyOp": "Already an operator",
+      "inviteNotFound": "Wrong invitation link. Please check the URL or contact the organizer.",
+      "inviteAlreadyOp": "Already invited",
+      "removed": "You are no longer assigned to this queue. Try a different email.",
+      "pendingInvites": "Pending invitations",
+      "pending": "Pending",
       "assignments": "Assignments",
       "editAssignments": "Edit",
+      "statusAccepted": "Accepted",
       "newAssignmentPlaceholder": "New assignment",
       "childPlaceholder": "Sub-assignment"
     },

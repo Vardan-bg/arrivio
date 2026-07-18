@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,15 +8,26 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 export default function SignInScreen() {
   const { t } = useTranslation();
   const { signIn } = useAuth();
+  const { error: urlError } = useLocalSearchParams<{ error?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const errorShown = useRef(false);
+
+  useEffect(() => {
+    if (urlError === 'not_invited' && !errorShown.current) {
+      errorShown.current = true;
+      // Defer setState to avoid cascading render warning
+      const id = setTimeout(() => setError(t('queue.manage.inviteNotFound')), 0);
+      return () => clearTimeout(id);
+    }
+  }, [urlError, t]);
 
   async function handleSignIn() {
     if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }

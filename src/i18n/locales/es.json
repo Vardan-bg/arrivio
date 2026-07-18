@@ -16,9 +16,12 @@
     "add": "Añadir",
     "remove": "Quitar",
     "error": "Ocurrió un error.",
+    "copyLink": "Copiar enlace",
     "firstName": "Nombre",
     "lastName": "Apellido",
-    "notFound": "No encontrado"
+    "notFound": "No encontrado",
+    "success": "Listo",
+    "copy": "Copiar"
   },
   "auth": {
     "signIn": "Iniciar sesión",
@@ -26,7 +29,8 @@
     "signOut": "Cerrar sesión",
     "email": "Correo electrónico",
     "password": "Contraseña",
-    "errRequired": "Correo y contraseña son obligatorios."
+    "errRequired": "Correo y contraseña son obligatorios.",
+    "checkEmail": "Revisa tu correo para confirmar tu cuenta antes de iniciar sesión."
   },
   "role": {
     "owner": "Propietario",
@@ -109,6 +113,7 @@
     "addOverride": "Añadir excepción",
     "waiting": "{{count}} esperando",
     "noTickets": "Aún no hay tickets.",
+    "shareLinkHint": "Comparte el enlace de la fila para que los usuarios se unan.",
     "yourPosition": "Tu posición",
     "positionLabel": "Posición #{{position}}",
     "unknown": "Cola desconocida",
@@ -130,10 +135,14 @@
       "deleteQueue": "Eliminar cola permanentemente",
       "emailPlaceholder": "Correo del operador",
       "inviteBtn": "Invitar",
-      "inviteNotFound": "Usuario con este correo no encontrado",
-      "inviteAlreadyOp": "Ya es operador",
+      "inviteNotFound": "Enlace de invitación incorrecto. Verifique el enlace o contacte al organizador.",
+      "inviteAlreadyOp": "Ya invitado",
+      "removed": "Ya no estás asignado a esta cola. Prueba con otro correo.",
+      "pendingInvites": "Invitaciones pendientes",
+      "pending": "Pendiente",
       "assignments": "Asignaciones",
       "editAssignments": "Editar",
+      "statusAccepted": "Aceptado",
       "newAssignmentPlaceholder": "Nueva asignación",
       "childPlaceholder": "Sub-asignación"
     },

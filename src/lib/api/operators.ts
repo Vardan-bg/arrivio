@@ -1,10 +1,11 @@
 import { supabase } from '@/lib/supabase';
+import type { Json } from '@/types/database';
 
 export type QueueOperator = {
   id: string;
   queue_id: string;
   operator_id: string;
-  is_active: boolean;
+  status: string;
   invited_by: string | null;
   created_at: string;
   profile: {
@@ -12,6 +13,15 @@ export type QueueOperator = {
     last_name: string | null;
   } | null;
   assignments: { id: string; name: string }[];
+};
+
+export type PendingInvitation = {
+  id: string;
+  queue_id: string;
+  email: string;
+  token: string;
+  metadata: Json;
+  created_at: string;
 };
 
 export async function getQueueOperators(queueId: string): Promise<QueueOperator[]> {
@@ -44,29 +54,36 @@ export async function getQueueOperators(queueId: string): Promise<QueueOperator[
   }));
 }
 
+export async function getPendingInvitations(queueId: string): Promise<PendingInvitation[]> {
+  const { data } = await supabase
+    .from('operator_invitations')
+    .select('id, queue_id, email, token, metadata, created_at')
+    .eq('queue_id', queueId)
+    .eq('status', 'pending')
+    .order('created_at');
+  return data ?? [];
+}
+
 export async function inviteOperator(
   queueId: string,
   email: string,
   assignmentIds: string[],
-): Promise<'ok' | 'not_found' | 'already_operator'> {
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('id')
-    .eq('email', email)
-    .maybeSingle();
-  if (!profile) return 'not_found';
+): Promise<'ok' | 'already_invited'> {
   const { data: existing } = await supabase
-    .from('queue_operators')
+    .from('operator_invitations')
     .select('id')
     .eq('queue_id', queueId)
-    .eq('operator_id', profile.id)
+    .eq('email', email)
+    .eq('status', 'pending')
     .maybeSingle();
-  if (existing) return 'already_operator';
-  await (supabase.rpc as any)('add_queue_operator', {
-    p_queue_id: queueId,
-    p_operator_id: profile.id,
-    p_assignment_ids: assignmentIds,
+  if (existing) return 'already_invited';
+  const { error } = await supabase.from('operator_invitations').insert({
+    queue_id: queueId,
+    email,
+    invited_by: (await supabase.auth.getUser()).data.user?.id ?? '',
+    metadata: (assignmentIds.length > 0 ? { assignment_ids: assignmentIds } : {}) as Json,
   });
+  if (error) throw error;
   return 'ok';
 }
 
@@ -82,6 +99,24 @@ export async function setOperatorAssignments(
   });
 }
 
+export async function setOperatorStatus(id: string, status: string): Promise<void> {
+  await supabase.from('queue_operators').update({ status }).eq('id', id);
+}
+
 export async function removeOperator(id: string): Promise<void> {
   await supabase.from('queue_operators').delete().eq('id', id);
+}
+
+export async function setInvitationAssignments(
+  invitationId: string,
+  assignmentIds: string[],
+): Promise<void> {
+  await supabase
+    .from('operator_invitations')
+    .update({ metadata: (assignmentIds.length > 0 ? { assignment_ids: assignmentIds } : {}) as Json })
+    .eq('id', invitationId);
+}
+
+export async function removePendingInvitation(id: string): Promise<void> {
+  await supabase.from('operator_invitations').delete().eq('id', id);
 }

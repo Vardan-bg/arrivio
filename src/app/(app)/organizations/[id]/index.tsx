@@ -25,7 +25,6 @@ export default function OrgDetailScreen() {
   const [queues, setQueues] = useState<Queue[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Edit state
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
@@ -85,7 +84,6 @@ export default function OrgDetailScreen() {
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ title: org.name }} />
 
-      {/* Org Info */}
       <ThemedView style={styles.orgHeader}>
         {editing ? (
           <ThemedView style={{ gap: Spacing.two }}>
@@ -129,11 +127,13 @@ export default function OrgDetailScreen() {
                 <ThemedText style={styles.btnText}>{t('common.edit')}</ThemedText>
               </Pressable>
             </ThemedView>
+
+            <ThemedView style={{ flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two }}>
+            </ThemedView>
           </>
         )}
       </ThemedView>
 
-      {/* Queues section */}
       <ThemedView style={styles.sectionHeader}>
         <ThemedText type="subtitle">{t('org.queues')}</ThemedText>
         <Pressable
@@ -154,7 +154,7 @@ export default function OrgDetailScreen() {
           </ThemedView>
         }
         renderItem={({ item }) => (
-          <Pressable onPress={() => router.push(`/(app)/queues/${item.id}` as any)}>
+          <Pressable onPress={() => router.push(`/(app)/owner/queues/${item.id}` as any)}>
             <ThemedView type="backgroundElement" style={styles.card}>
               <ThemedText type="subtitle">{item.name}</ThemedText>
               {item.description && <ThemedText>{item.description}</ThemedText>}
@@ -206,6 +206,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.half,
     borderRadius: 6,
+  },
+  actionBtn: {
+    backgroundColor: '#444',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+    borderRadius: 8,
   },
   btnText: { color: '#fff', fontWeight: '600' },
 });

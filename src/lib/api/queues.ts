@@ -17,7 +17,7 @@ export async function getQueueById(id: string): Promise<Queue | null> {
     .from('queues')
     .select('*, organization:organizations(name)')
     .eq('id', id)
-    .single();
+    .maybeSingle();
   return data;
 }
 
@@ -57,6 +57,25 @@ export async function getActiveQueues(): Promise<Queue[]> {
   const { data } = await supabase
     .from('queues')
     .select('*, organization:organizations(name)')
+    .eq('status', 'active')
+    .order('created_at', { ascending: false });
+  return data ?? [];
+}
+
+export async function getMyOperatorQueues(): Promise<(Queue & { organization: { name: string } | null })[]> {
+  const { data: user } = await supabase.auth.getUser();
+  if (!user.user) return [];
+  const { data: ops } = await supabase
+    .from('queue_operators')
+    .select('queue_id')
+    .eq('operator_id', user.user.id)
+    .eq('status', 'active');
+  if (!ops || ops.length === 0) return [];
+  const queueIds = ops.map((o) => o.queue_id);
+  const { data } = await supabase
+    .from('queues')
+    .select('*, organization:organizations(name)')
+    .in('id', queueIds)
     .eq('status', 'active')
     .order('created_at', { ascending: false });
   return data ?? [];

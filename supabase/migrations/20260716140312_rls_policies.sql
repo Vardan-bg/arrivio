@@ -29,7 +29,7 @@ as $$
     select 1 from queue_operators
     where queue_id = target_queue_id
       and operator_id = auth.uid()
-      and is_active = true
+      and status = 'active'
   );
 $$;
 

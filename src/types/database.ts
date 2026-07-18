@@ -7,8 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "14.5"
   }
@@ -154,7 +152,7 @@ export type Database = {
           queue_id: string
         }
         Insert: {
-          assignment_id?: string
+          assignment_id: string
           created_at?: string
           id?: string
           operator_id: string
@@ -169,6 +167,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "operator_assignments_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "queue_assignments"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "operator_assignments_operator_id_fkey"
             columns: ["operator_id"]
             isOneToOne: false
@@ -182,13 +187,6 @@ export type Database = {
             referencedRelation: "queues"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "operator_assignments_assignment_id_fkey"
-            columns: ["assignment_id"]
-            isOneToOne: false
-            referencedRelation: "queue_assignments"
-            referencedColumns: ["id"]
-          },
         ]
       }
       operator_invitations: {
@@ -198,6 +196,7 @@ export type Database = {
           expires_at: string
           id: string
           invited_by: string
+          metadata: Json | null
           queue_id: string
           status: Database["public"]["Enums"]["invitation_status"]
           token: string
@@ -210,6 +209,7 @@ export type Database = {
           expires_at?: string
           id?: string
           invited_by: string
+          metadata?: Json | null
           queue_id: string
           status?: Database["public"]["Enums"]["invitation_status"]
           token?: string
@@ -222,6 +222,7 @@ export type Database = {
           expires_at?: string
           id?: string
           invited_by?: string
+          metadata?: Json | null
           queue_id?: string
           status?: Database["public"]["Enums"]["invitation_status"]
           token?: string
@@ -371,17 +372,17 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "queue_assignments_queue_id_fkey"
-            columns: ["queue_id"]
-            isOneToOne: false
-            referencedRelation: "queues"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "queue_assignments_parent_id_fkey"
             columns: ["parent_id"]
             isOneToOne: false
             referencedRelation: "queue_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "queue_assignments_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues"
             referencedColumns: ["id"]
           },
         ]
@@ -391,25 +392,25 @@ export type Database = {
           created_at: string
           id: string
           invited_by: string | null
-          is_active: boolean
           operator_id: string
           queue_id: string
+          status: string
         }
         Insert: {
           created_at?: string
           id?: string
           invited_by?: string | null
-          is_active?: boolean
           operator_id: string
           queue_id: string
+          status?: string
         }
         Update: {
           created_at?: string
           id?: string
           invited_by?: string | null
-          is_active?: boolean
           operator_id?: string
           queue_id?: string
+          status?: string
         }
         Relationships: [
           {
@@ -443,8 +444,6 @@ export type Database = {
           city: string | null
           country: string | null
           country_code: string | null
-          postcode: string | null
-          state_region: string | null
           created_at: string
           description: string | null
           id: string
@@ -454,6 +453,8 @@ export type Database = {
           name: string
           organization_id: string
           owner_id: string
+          postcode: string | null
+          state_region: string | null
           status: Database["public"]["Enums"]["queue_status"]
           updated_at: string
           verification_method: Database["public"]["Enums"]["verification_method"]
@@ -462,12 +463,10 @@ export type Database = {
         Insert: {
           address?: string | null
           capacity?: number | null
-          category: string
+          category?: string
           city?: string | null
           country?: string | null
           country_code?: string | null
-          postcode?: string | null
-          state_region?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -477,6 +476,8 @@ export type Database = {
           name: string
           organization_id: string
           owner_id: string
+          postcode?: string | null
+          state_region?: string | null
           status?: Database["public"]["Enums"]["queue_status"]
           updated_at?: string
           verification_method?: Database["public"]["Enums"]["verification_method"]
@@ -489,8 +490,6 @@ export type Database = {
           city?: string | null
           country?: string | null
           country_code?: string | null
-          postcode?: string | null
-          state_region?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -500,6 +499,8 @@ export type Database = {
           name?: string
           organization_id?: string
           owner_id?: string
+          postcode?: string | null
+          state_region?: string | null
           status?: Database["public"]["Enums"]["queue_status"]
           updated_at?: string
           verification_method?: Database["public"]["Enums"]["verification_method"]
@@ -606,6 +607,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_queue_operator: {
+        Args: {
+          p_assignment_ids: string[]
+          p_operator_id: string
+          p_queue_id: string
+        }
+        Returns: undefined
+      }
       get_invitation_by_token: {
         Args: { p_token: string }
         Returns: {
@@ -616,11 +625,31 @@ export type Database = {
           status: Database["public"]["Enums"]["invitation_status"]
         }[]
       }
+      get_pending_invitations: {
+        Args: { p_email: string }
+        Returns: {
+          created_at: string
+          id: string
+          invited_by_name: string
+          org_name: string
+          queue_id: string
+          queue_name: string
+          token: string
+        }[]
+      }
       is_admin: { Args: never; Returns: boolean }
       is_queue_operator: { Args: { target_queue_id: string }; Returns: boolean }
       is_queue_owner: { Args: { target_queue_id: string }; Returns: boolean }
       is_queue_staff: { Args: { target_queue_id: string }; Returns: boolean }
       redeem_invitation: { Args: { p_token: string }; Returns: string }
+      set_operator_assignments: {
+        Args: {
+          p_assignment_ids: string[]
+          p_operator_id: string
+          p_queue_id: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       invitation_status: "pending" | "accepted" | "expired" | "revoked"
@@ -641,138 +670,10 @@ export type Database = {
   }
 }
 
-type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+export type Tables<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Row'];
+export type TablesInsert<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Insert'];
+export type TablesUpdate<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Update'];
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
-
-export type Tables<
-  DefaultSchemaTableNameOrOptions extends
-    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
-      Row: infer R
-    }
-    ? R
-    : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-        Row: infer R
-      }
-      ? R
-      : never
-    : never
-
-export type TablesInsert<
-  DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Insert: infer I
-    }
-    ? I
-    : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Insert: infer I
-      }
-      ? I
-      : never
-    : never
-
-export type TablesUpdate<
-  DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Update: infer U
-    }
-    ? U
-    : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Update: infer U
-      }
-      ? U
-      : never
-    : never
-
-export type Enums<
-  DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
-  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-    : never
-
-export type CompositeTypes<
-  PublicCompositeTypeNameOrOptions extends
-    | keyof DefaultSchema["CompositeTypes"]
-    | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
-  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never
-
-export const Constants = {
-  public: {
-    Enums: {
-      invitation_status: ["pending", "accepted", "expired", "revoked"],
-      queue_mode: ["queue", "booking", "attendance"],
-      queue_status: ["active", "paused", "closed"],
-      ticket_status: [
-        "pending",
-        "called",
-        "in_progress",
-        "completed",
-        "cancelled",
-        "no_show",
-      ],
-      verification_method: ["none", "qr", "geolocation", "otp"],
-    },
-  },
-} as const
+export type QueueAssignment = Database['public']['Tables']['queue_assignments']['Row'];
+export type QueueAssignmentInsert = Database['public']['Tables']['queue_assignments']['Insert'];
+export type QueueAssignmentUpdate = Database['public']['Tables']['queue_assignments']['Update'];

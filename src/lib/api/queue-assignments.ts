@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
-import type { Tables, TablesUpdate } from '@/types/database';
+import type { QueueAssignment, QueueAssignmentInsert, QueueAssignmentUpdate } from '@/types/database';
 
-export type QueueAssignment = Tables<'queue_assignments'>;
+export type { QueueAssignment, QueueAssignmentInsert, QueueAssignmentUpdate };
 
 export async function getQueueAssignments(queueId: string): Promise<QueueAssignment[]> {
   const { data } = await supabase
@@ -19,7 +19,7 @@ export async function createAssignment(
 ): Promise<QueueAssignment | null> {
   const { data } = await supabase
     .from('queue_assignments')
-    .insert({ queue_id: queueId, name, parent_id: parentId ?? null })
+    .insert({ queue_id: queueId, name, parent_id: parentId ?? null } satisfies QueueAssignmentInsert)
     .select()
     .single();
   return data;
@@ -27,7 +27,7 @@ export async function createAssignment(
 
 export async function updateAssignment(
   id: string,
-  updates: TablesUpdate<'queue_assignments'>,
+  updates: Partial<QueueAssignmentUpdate>,
 ): Promise<QueueAssignment | null> {
   const { data } = await supabase
     .from('queue_assignments')

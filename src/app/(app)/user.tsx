@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,9 +24,11 @@ const DASHBOARDS: Record<UserRole, string> = {
 export default function UserDashboard() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { user, profile, availableRoles, switchView, signOut } = useAuth();
+  const { user, profile, availableRoles, switchView, signOut, activeView } = useAuth();
   const [showSwitcher, setShowSwitcher] = useState(false);
   const [queues, setQueues] = useState<Queue[]>([]);
+
+  const switchableRoles = useMemo(() => availableRoles.filter((r) => r !== 'operator'), [availableRoles]);
   const [myTickets, setMyTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'browse' | 'my'>('browse');
@@ -61,23 +63,28 @@ export default function UserDashboard() {
       <ThemedView style={styles.header}>
         <ThemedView style={styles.headerRow}>
           <ThemedText type="title">{t('common.appName')}</ThemedText>
-          {availableRoles.length > 1 && (
-            <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
-              <ThemedText style={styles.roleBadgeText}>{t('role.user')} ▽</ThemedText>
+          <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+            <Pressable onPress={() => { signOut(); router.replace('/sign-in'); }}>
+              <ThemedText style={{ color: 'red' }}>{t('auth.signOut')}</ThemedText>
             </Pressable>
-          )}
+            {switchableRoles.length > 1 && (
+              <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
+                <ThemedText style={styles.roleBadgeText}>{t('role.user')} ▽</ThemedText>
+              </Pressable>
+            )}
+          </ThemedView>
         </ThemedView>
         <ThemedText>{t('home.welcome')}{profile?.first_name ? `, ${profile.first_name}` : ''}!</ThemedText>
 
-        {showSwitcher && availableRoles.length > 1 && (
+        {showSwitcher && switchableRoles.length > 1 && (
           <ThemedView type="backgroundSelected" style={styles.switcher}>
-            {availableRoles.map((r) => (
+            {switchableRoles.map((r) => (
               <Pressable
                 key={r}
-                style={[styles.switcherItem, r === 'user' && { backgroundColor: theme.backgroundSelected }]}
+                style={[styles.switcherItem, r === activeView && { backgroundColor: theme.backgroundSelected }]}
                 onPress={() => handleSwitch(r)}
               >
-                <ThemedText>{t(`role.${r}`)}{r === 'user' ? ' ✓' : ''}</ThemedText>
+                <ThemedText>{t(`role.${r}`)}{r === activeView ? ' ✓' : ''}</ThemedText>
               </Pressable>
             ))}
           </ThemedView>
@@ -100,7 +107,7 @@ export default function UserDashboard() {
           contentContainerStyle={styles.list}
           ListEmptyComponent={<ThemedView style={styles.center}><ThemedText>{t('home.noQueues')}</ThemedText></ThemedView>}
           renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(`/(app)/queues/${item.id}` as any)}>
+            <Pressable onPress={() => router.push(`/(app)/user/queues/${item.id}` as any)}>
               <ThemedView type="backgroundElement" style={styles.card}>
                 <ThemedText type="subtitle">{item.name}</ThemedText>
                 {item.description && <ThemedText>{item.description}</ThemedText>}
@@ -116,7 +123,7 @@ export default function UserDashboard() {
           contentContainerStyle={styles.list}
           ListEmptyComponent={<ThemedView style={styles.center}><ThemedText>{t('home.noTickets')}</ThemedText></ThemedView>}
           renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(`/(app)/queues/${item.queue_id}` as any)}>
+            <Pressable onPress={() => router.push(`/(app)/user/queues/${item.queue_id}` as any)}>
               <ThemedView type="backgroundElement" style={styles.card}>
                 <ThemedText type="subtitle">{item.queue?.name ?? t('queue.unknown')}</ThemedText>
                 <ThemedText type="small">{t('queue.positionLabel', { position: item.position ?? '-' })}</ThemedText>
