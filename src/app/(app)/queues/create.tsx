@@ -10,8 +10,10 @@ import { PickerModal } from '@/components/picker-modal';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { TimeInput } from '@/components/time-input';
 import { Spacing } from '@/constants/theme';
+import { AppColors } from '@/constants/colors';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
@@ -297,9 +299,7 @@ export default function CreateQueueScreen() {
             ) : orgs.length === 0 ? (
               <ThemedView>
                 <ThemedText>{t('queue.noOrgs')}</ThemedText>
-                <Pressable style={styles.primaryBtn} onPress={() => router.push('/(app)/create-org' as any)}>
-                  <ThemedText style={styles.btnText}>{t('org.create')}</ThemedText>
-                </Pressable>
+                <Button title={t('org.create')} onPress={() => router.push('/(app)/create-org' as any)} />
               </ThemedView>
             ) : (
               <FlatList
@@ -486,9 +486,7 @@ export default function CreateQueueScreen() {
                 </Pressable>
               </ThemedView>
             ))}
-            <Pressable style={styles.addOverrideBtn} onPress={addDateOverride}>
-              <ThemedText style={styles.btnText}>{t('queue.addOverride')}</ThemedText>
-            </Pressable>
+            <Button title={t('queue.addOverride')} variant="secondary" onPress={addDateOverride} />
 
             {mode === 'booking' && (
               <>
@@ -504,12 +502,8 @@ export default function CreateQueueScreen() {
 
             {error && <ThemedText style={styles.error}>{error}</ThemedText>}
             <ThemedView style={styles.navRow}>
-              <Pressable style={styles.secondaryBtn} onPress={() => setStep(2)}>
-                <ThemedText>{t('common.back')}</ThemedText>
-              </Pressable>
-              <Pressable style={styles.primaryBtn} onPress={handleNext}>
-                <ThemedText style={styles.btnText}>{t('common.next')}</ThemedText>
-              </Pressable>
+              <Button title={t('common.back')} variant="secondary" onPress={() => setStep(2)} />
+              <Button title={t('common.next')} onPress={handleNext} />
             </ThemedView>
           </ScrollView>
         );
@@ -530,12 +524,8 @@ export default function CreateQueueScreen() {
             ))}
             {error && <ThemedText style={styles.error}>{error}</ThemedText>}
             <ThemedView style={styles.navRow}>
-              <Pressable style={styles.secondaryBtn} onPress={() => setStep(3)}>
-                <ThemedText>{t('common.back')}</ThemedText>
-              </Pressable>
-              <Pressable style={styles.primaryBtn} onPress={handleNext}>
-                <ThemedText style={styles.btnText}>{t('common.next')}</ThemedText>
-              </Pressable>
+              <Button title={t('common.back')} variant="secondary" onPress={() => setStep(3)} />
+              <Button title={t('common.next')} onPress={handleNext} />
             </ThemedView>
           </ThemedView>
         );
@@ -592,12 +582,8 @@ export default function CreateQueueScreen() {
             </ThemedView>
             {error && <ThemedText style={styles.error}>{error}</ThemedText>}
             <ThemedView style={styles.navRow}>
-              <Pressable style={styles.secondaryBtn} onPress={() => setStep(4)}>
-                <ThemedText>{t('common.back')}</ThemedText>
-              </Pressable>
-              <Pressable style={styles.primaryBtn} onPress={handleCreate} disabled={loading}>
-                <ThemedText style={styles.btnText}>{loading ? t('common.loading') : t('queue.create')}</ThemedText>
-              </Pressable>
+              <Button title={t('common.back')} variant="secondary" onPress={() => setStep(4)} />
+              <Button title={loading ? t('common.loading') : t('queue.create')} onPress={handleCreate} loading={loading} />
             </ThemedView>
           </ThemedView>
         );
@@ -621,27 +607,23 @@ export default function CreateQueueScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  categoryChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: '#ccc' },
+  categoryChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: AppColors.inputBorder },
   progress: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#ccc' },
-  dotActive: { backgroundColor: '#333' },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: AppColors.inputBorder },
+  dotActive: { backgroundColor: AppColors.primary },
   step: { flex: 1, paddingHorizontal: Spacing.four },
   card: {
     padding: Spacing.three,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: AppColors.inputBorder,
     gap: Spacing.one,
   },
-  primaryBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 8 },
-  secondaryBtn: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 8, borderWidth: 1, borderColor: '#ccc' },
-  btnText: { color: '#fff', fontWeight: '600' },
   navRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: Spacing.two },
   error: { color: 'red' },
   reviewItem: { gap: Spacing.half },
   whRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   whToggleText: { fontWeight: '600', fontSize: 13 },
   overrideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  removeBtn: { color: '#b91c1c', fontSize: 18, padding: Spacing.one, marginTop: Spacing.one },
-  addOverrideBtn: { backgroundColor: '#555', padding: Spacing.two, borderRadius: 8, alignItems: 'center' },
+  removeBtn: { color: AppColors.danger, fontSize: 18, padding: Spacing.one, marginTop: Spacing.one },
 });

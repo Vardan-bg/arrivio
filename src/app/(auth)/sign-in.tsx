@@ -6,7 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
+import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/auth';
 import { router, useLocalSearchParams } from 'expo-router';
 
@@ -62,9 +64,7 @@ export default function SignInScreen() {
 
         {error && <ThemedText style={styles.error}>{error}</ThemedText>}
 
-        <Pressable style={styles.button} onPress={handleSignIn} disabled={loading}>
-          <ThemedText style={styles.buttonText}>{loading ? t('common.loading') : t('auth.signIn')}</ThemedText>
-        </Pressable>
+        <Button title={loading ? t('common.loading') : t('auth.signIn')} onPress={handleSignIn} loading={loading} />
 
         <Pressable onPress={() => router.push('/(auth)/sign-up' as any)}>
           <ThemedText type="link">{t('auth.signUp')}</ThemedText>
@@ -86,18 +86,11 @@ const styles = StyleSheet.create({
   inner: { paddingHorizontal: Spacing.four, gap: Spacing.three },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: AppColors.inputBorder,
     borderRadius: 8,
     padding: Spacing.two,
     fontSize: 16,
   },
-  button: {
-    backgroundColor: '#333',
-    padding: Spacing.two,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  buttonText: { color: '#fff', fontWeight: '600' },
   error: { color: 'red' },
   adminText: { marginTop: Spacing.three, textAlign: 'center' },
 });

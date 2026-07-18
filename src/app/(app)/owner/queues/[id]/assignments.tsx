@@ -6,6 +6,7 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
@@ -113,9 +114,7 @@ export default function QueueAssignmentsScreen() {
           ))}
           <ThemedView style={styles.row}>
             <ThemedInput value={newRootName} onChangeText={setNewRootName} placeholder={t('queue.manage.newAssignmentPlaceholder')} style={{ flex: 1 }} />
-            <Pressable style={styles.smallBtn} onPress={handleAddRoot}>
-              <ThemedText style={styles.btnText}>{t('common.add')}</ThemedText>
-            </Pressable>
+            <Button title={t('common.add')} onPress={handleAddRoot} />
           </ThemedView>
         </ThemedView>
       </ScrollView>
@@ -176,9 +175,7 @@ function AssignmentRow(props: AssignmentRowProps) {
       {isAddingChild && (
         <ThemedView style={styles.row}>
           <ThemedInput value={childName} onChangeText={setChildName} placeholder={t('queue.manage.childPlaceholder')} style={{ flex: 1, minWidth: 100 }} />
-          <Pressable style={styles.smallBtn} onPress={() => onAddChild(asgn.id)}>
-            <ThemedText style={styles.btnText}>{t('common.add')}</ThemedText>
-          </Pressable>
+          <Button title={t('common.add')} onPress={() => onAddChild(asgn.id)} />
         </ThemedView>
       )}
       {children.map((child) => (
@@ -194,6 +191,4 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   section: { gap: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  smallBtn: { backgroundColor: '#007AFF', paddingHorizontal: Spacing.two, paddingVertical: Spacing.one, borderRadius: 8 },
-  btnText: { color: '#fff', fontWeight: '600' },
 });

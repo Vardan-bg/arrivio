@@ -6,6 +6,7 @@ import { router, useFocusEffect } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
@@ -134,9 +135,7 @@ export default function UserDashboard() {
         />
       )}
 
-      <Pressable style={styles.signOutBtn} onPress={signOut}>
-        <ThemedText style={styles.btnText}>{t('auth.signOut')}</ThemedText>
-      </Pressable>
+      <Button title={t('auth.signOut')} variant="secondary" fullWidth onPress={signOut} />
     </SafeAreaView>
   );
 }
@@ -159,6 +158,4 @@ const styles = StyleSheet.create({
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
   tabRow: { flexDirection: 'row', paddingHorizontal: Spacing.four, gap: Spacing.two, marginTop: Spacing.two },
   tab: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16 },
-  btnText: { color: '#fff', fontWeight: '600' },
-  signOutBtn: { margin: Spacing.four, backgroundColor: '#666', padding: Spacing.two, borderRadius: 8, alignItems: 'center' },
 });

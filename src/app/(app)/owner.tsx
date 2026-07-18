@@ -6,6 +6,7 @@ import { Redirect, router, useFocusEffect } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
@@ -104,9 +105,7 @@ export default function OwnerDashboard() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <ThemedView style={{ gap: Spacing.two, marginBottom: Spacing.one }}>
-            <Pressable style={styles.primaryBtn} onPress={() => router.push('/(app)/create-org' as any)}>
-              <ThemedText style={styles.btnText}>{t('org.create')}</ThemedText>
-            </Pressable>
+            <Button title={t('org.create')} onPress={() => router.push('/(app)/create-org' as any)} />
             {orgs.length === 0 && <ThemedText>{t('home.noOrgs')}</ThemedText>}
           </ThemedView>
         }
@@ -147,9 +146,7 @@ export default function OwnerDashboard() {
         }}
       />
 
-      <Pressable style={styles.signOutBtn} onPress={signOut}>
-        <ThemedText style={styles.btnText}>{t('auth.signOut')}</ThemedText>
-      </Pressable>
+      <Button title={t('auth.signOut')} variant="secondary" fullWidth onPress={signOut} />
     </SafeAreaView>
   );
 }
@@ -172,7 +169,4 @@ const styles = StyleSheet.create({
   orgCard: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, marginBottom: Spacing.two },
   queueList: { marginTop: Spacing.two, gap: Spacing.one, paddingLeft: Spacing.two },
   queueItem: { padding: Spacing.two, borderRadius: 6 },
-  primaryBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 8 },
-  btnText: { color: '#fff', fontWeight: '600' },
-  signOutBtn: { margin: Spacing.four, backgroundColor: '#666', padding: Spacing.two, borderRadius: 8, alignItems: 'center' },
 });

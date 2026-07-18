@@ -6,6 +6,7 @@ import { Redirect, router, useFocusEffect } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
@@ -126,15 +127,9 @@ export default function OperatorDashboard() {
         )}
       />
 
-      <Pressable style={styles.linkBtn} onPress={() => router.push('/(app)/invitations' as any)}>
-        <ThemedText style={styles.btnText}>
-          {t('queue.manage.pendingInvites')}{pendingCount > 0 ? ` (${pendingCount})` : ''}
-        </ThemedText>
-      </Pressable>
+      <Button title={`${t('queue.manage.pendingInvites')}${pendingCount > 0 ? ` (${pendingCount})` : ''}`} onPress={() => router.push('/(app)/invitations' as any)} />
 
-      <Pressable style={styles.signOutBtn} onPress={signOut}>
-        <ThemedText style={styles.btnText}>{t('auth.signOut')}</ThemedText>
-      </Pressable>
+      <Button title={t('auth.signOut')} variant="secondary" fullWidth onPress={signOut} />
     </SafeAreaView>
   );
 }
@@ -155,7 +150,4 @@ const styles = StyleSheet.create({
   switcherItem: { padding: Spacing.two, borderRadius: 6 },
   list: { padding: Spacing.four, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
-  btnText: { color: '#fff', fontWeight: '600' },
-  linkBtn: { marginHorizontal: Spacing.four, backgroundColor: '#4a7c59', padding: Spacing.two, borderRadius: 8, alignItems: 'center' },
-  signOutBtn: { margin: Spacing.four, backgroundColor: '#666', padding: Spacing.two, borderRadius: 8, alignItems: 'center' },
 });

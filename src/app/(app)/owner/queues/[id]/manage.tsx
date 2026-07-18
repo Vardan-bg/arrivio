@@ -12,6 +12,8 @@ import { TimeInput } from '@/components/time-input';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
+import { Button } from '@/components/button';
+import { AppColors } from '@/constants/colors';
 
 import { getQueueById, updateQueue } from '@/lib/api/queues';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
@@ -362,11 +364,7 @@ export default function QueueManageScreen() {
 
         {sections}
 
-        <Pressable style={[styles.primaryBtn, saving && styles.disabledBtn]} onPress={handleSave} disabled={saving}>
-          <ThemedText style={styles.btnText}>
-            {saving ? t('common.loading') : t('common.save')}
-          </ThemedText>
-        </Pressable>
+        <Button title={saving ? t('common.loading') : t('common.save')} onPress={handleSave} loading={saving} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -378,7 +376,7 @@ export default function QueueManageScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  categoryChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: '#ccc' },
+  categoryChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: AppColors.inputBorder },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: Spacing.three, gap: Spacing.three, alignSelf: 'center', width: '100%' },
   backBtn: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
@@ -395,10 +393,5 @@ const styles = StyleSheet.create({
   dayRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center', paddingVertical: Spacing.one },
   dayToggle: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 20, borderWidth: 1, borderColor: '#ccc' },
-  assignmentChip: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, borderColor: '#ccc' },
-  smallBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
-  btnText: { color: '#fff', fontWeight: '600' },
-  primaryBtn: { backgroundColor: '#333', padding: Spacing.three, borderRadius: 8, alignItems: 'center' },
-  disabledBtn: { opacity: 0.4 },
+  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 20, borderWidth: 1, borderColor: AppColors.inputBorder },
 });

@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
+import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/auth';
 import { createOrganization } from '@/lib/api/organizations';
 
@@ -60,9 +62,7 @@ export default function CreateOrgScreen() {
           onChangeText={setAddress}
         />
 
-        <Pressable style={styles.button} onPress={handleCreate} disabled={saving || !name.trim()}>
-          <ThemedText style={styles.buttonText}>{saving ? t('common.saving') : t('common.save')}</ThemedText>
-        </Pressable>
+        <Button title={saving ? t('common.saving') : t('common.save')} onPress={handleCreate} disabled={saving || !name.trim()} />
       </ThemedView>
     </SafeAreaView>
   );
@@ -73,17 +73,10 @@ const styles = StyleSheet.create({
   inner: { padding: Spacing.four, gap: Spacing.three },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: AppColors.inputBorder,
     borderRadius: 8,
     padding: Spacing.two,
     fontSize: 16,
   },
   textArea: { height: 100, textAlignVertical: 'top' },
-  button: {
-    backgroundColor: '#333',
-    padding: Spacing.two,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  buttonText: { color: '#fff', fontWeight: '600' },
 });

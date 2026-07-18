@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 
@@ -61,9 +62,7 @@ export default function SignUpScreen() {
 
         {error && <ThemedText style={styles.error}>{error}</ThemedText>}
 
-        <Pressable style={styles.button} onPress={handleSignUp} disabled={loading}>
-          <ThemedText style={styles.buttonText}>{loading ? t('common.loading') : t('auth.signUp')}</ThemedText>
-        </Pressable>
+        <Button title={loading ? t('common.loading') : t('auth.signUp')} onPress={handleSignUp} loading={loading} />
 
         <Pressable onPress={() => router.push('/(auth)/sign-in' as any)}>
           <ThemedText type="link">{t('auth.signIn')}</ThemedText>
@@ -83,13 +82,6 @@ export default function SignUpScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center' },
   inner: { paddingHorizontal: Spacing.four, gap: Spacing.three },
-  button: {
-    backgroundColor: '#333',
-    padding: Spacing.two,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  buttonText: { color: '#fff', fontWeight: '600' },
   error: { color: 'red' },
   businessText: { marginTop: Spacing.three, textAlign: 'center' },
 });

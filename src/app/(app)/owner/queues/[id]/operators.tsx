@@ -8,7 +8,9 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
+import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -190,9 +192,7 @@ export default function QueueOperatorsScreen() {
           <ThemedText type="subtitle">{t('queue.manage.inviteOperators')}</ThemedText>
           <ThemedInput value={inviteEmail} onChangeText={setInviteEmail} placeholder={t('queue.manage.emailPlaceholder')} keyboardType="email-address" />
           {inviteResult && <ThemedText type="small" style={{ color: 'red' }}>{inviteResult}</ThemedText>}
-          <Pressable style={[styles.smallBtn, { alignSelf: 'flex-start' }]} onPress={handleInvite}>
-            <ThemedText style={styles.btnText}>{t('queue.manage.inviteBtn')}</ThemedText>
-          </Pressable>
+          <Button title={t('queue.manage.inviteBtn')} onPress={handleInvite} />
         </ThemedView>
 
         {/* People (operators + pending invites merged) */}
@@ -229,12 +229,7 @@ export default function QueueOperatorsScreen() {
                       toggle={(id) => toggleBranch(id, editAssignments, setEditAssignments)}
                       t={t}
                     />
-                    <Pressable
-                      style={[styles.smallBtn, { alignSelf: 'flex-start' }]}
-                      onPress={() => handleEditAssignments(person.data.operator_id)}
-                    >
-                      <ThemedText style={styles.btnText}>{t('common.save')}</ThemedText>
-                    </Pressable>
+                    <Button title={t('common.save')} onPress={() => handleEditAssignments(person.data.operator_id)} />
                   </ThemedView>
                 )}
               </ThemedView>
@@ -285,9 +280,7 @@ export default function QueueOperatorsScreen() {
                         t={t}
                       />
                     </ThemedView>
-                    <Pressable style={[styles.smallBtn, { alignSelf: 'flex-start' }]} onPress={() => handleEditInvite(person.data.id)}>
-                      <ThemedText style={styles.btnText}>{t('common.save')}</ThemedText>
-                    </Pressable>
+                    <Button title={t('common.save')} onPress={() => handleEditInvite(person.data.id)} />
                   </ThemedView>
                 )}
               </ThemedView>
@@ -357,8 +350,6 @@ const styles = StyleSheet.create({
   section: { gap: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   checkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, gap: Spacing.one },
-  navLink: { color: '#007AFF', textDecorationLine: 'underline' },
-  smallBtn: { backgroundColor: '#007AFF', paddingHorizontal: Spacing.two, paddingVertical: Spacing.one, borderRadius: 8 },
-  btnText: { color: '#fff', fontWeight: '600' },
+  navLink: { color: AppColors.primary, textDecorationLine: 'underline' },
   shareRow: { flexDirection: 'row', gap: Spacing.two, paddingLeft: Spacing.two },
 });
