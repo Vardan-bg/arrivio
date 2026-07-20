@@ -14,7 +14,7 @@ export const AppColors = {
 } as const;
 
 export const StatusColors = {
-  pending: '#f59e0b',
+  waiting: '#f59e0b',
   called: '#3b82f6',
   in_progress: '#8b5cf6',
   completed: '#22c55e',

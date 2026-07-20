@@ -30,8 +30,8 @@ export default function OperatorQueueScreen() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const pending = useMemo(() => tickets.filter((t) => t.status === 'pending'), [tickets]);
-  const nextPending = pending[0];
+  const waiting = useMemo(() => tickets.filter((t) => t.status === 'waiting'), [tickets]);
+  const nextPending = waiting[0];
 
   const fetchData = useCallback(async () => {
     if (!id) return;
@@ -116,7 +116,7 @@ export default function OperatorQueueScreen() {
 
         {queue.mode === 'queue' && (
           <View style={styles.callNextRow}>
-            <ThemedText type="small">{t('queue.waiting', { count: pending.length })}</ThemedText>
+            <ThemedText type="small">{t('queue.waiting', { count: waiting.length })}</ThemedText>
             <Pressable
               style={[styles.callNextBtn, !nextPending && styles.btnDisabled]}
               disabled={!nextPending}
@@ -145,7 +145,7 @@ export default function OperatorQueueScreen() {
               <ThemedView
                 style={[
                   styles.statusBadge,
-                  item.status === 'pending' && styles.badgePending,
+                  item.status === 'waiting' && styles.badgePending,
                   item.status === 'called' && styles.badgeCalled,
                   item.status === 'in_progress' && styles.badgeProgress,
                   item.status === 'completed' && styles.badgeDone,
@@ -167,7 +167,7 @@ export default function OperatorQueueScreen() {
               </ThemedText>
             )}
 
-            {item.status === 'pending' && (
+            {item.status === 'waiting' && (
               <ThemedView style={styles.ticketActions}>
                 <Pressable style={styles.smallBtn} onPress={() => handleTicketAction(item.id, 'called')}>
                   <ThemedText style={styles.btnText}>{t('queue.call')}</ThemedText>

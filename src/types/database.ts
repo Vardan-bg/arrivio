@@ -669,7 +669,7 @@ export type Database = {
       queue_mode: "queue" | "booking" | "attendance"
       queue_status: "active" | "paused" | "closed"
       ticket_status:
-        | "pending"
+        | "waiting"
         | "called"
         | "in_progress"
         | "completed"

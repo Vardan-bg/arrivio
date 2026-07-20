@@ -165,14 +165,14 @@ export default function UserQueueScreen() {
             <ThemedView
               style={[
                 styles.statusBadge,
-                myTicket.status === 'pending' && styles.badgePending,
+                myTicket.status === 'waiting' && styles.badgePending,
                 myTicket.status === 'called' && styles.badgeCalled,
                 myTicket.status === 'in_progress' && styles.badgeProgress,
               ]}
             >
               <ThemedText style={styles.statusText}>{t(`queue.ticketStatus.${myTicket.status}`)}</ThemedText>
             </ThemedView>
-            {(myTicket.status === 'pending' || myTicket.status === 'called') && (
+            {(myTicket.status === 'waiting' || myTicket.status === 'called') && (
               <Button
                 title={cancelling ? t('common.loading') : t('queue.cancelBooking')}
                 variant="danger"

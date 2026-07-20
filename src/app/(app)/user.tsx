@@ -139,7 +139,7 @@ export default function UserDashboard() {
                 <ThemedText type="small">{t('queue.positionLabel', { position: item.position ?? '-' })}</ThemedText>
                 <ThemedView style={styles.ticketRow}>
                   <ThemedText type="small">{t(`queue.ticketStatus.${item.status}`)}</ThemedText>
-                  {(item.status === 'pending' || item.status === 'called') && (
+                  {(item.status === 'waiting' || item.status === 'called') && (
                     <Pressable onPress={() => handleCancelTicket(item.id)}>
                       <ThemedText type="small" style={{ color: '#b91c1c' }}>{t('queue.cancelBooking')}</ThemedText>
                     </Pressable>

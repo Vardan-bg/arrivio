@@ -78,7 +78,7 @@ export async function getOrgActiveQueues(
     .from('tickets')
     .select('queue_id')
     .in('queue_id', ids)
-    .in('status', ['pending', 'called', 'in_progress']);
+    .in('status', ['waiting', 'called', 'in_progress']);
 
   const counts = new Map<string, number>();
   for (const tk of tickets ?? []) {
@@ -97,7 +97,7 @@ export async function getQueueLiveStats(queueId: string): Promise<QueueLiveStats
     .from('tickets')
     .select('id', { count: 'exact', head: true })
     .eq('queue_id', queueId)
-    .in('status', ['pending', 'called']);
+    .in('status', ['waiting', 'called']);
   const waitingCount = count ?? 0;
 
   const { data: served } = await supabase

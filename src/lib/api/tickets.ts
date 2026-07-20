@@ -11,7 +11,7 @@ export async function joinQueue(
     .from('tickets')
     .select('position')
     .eq('queue_id', queueId)
-    .in('status', ['pending', 'called', 'in_progress'])
+    .in('status', ['waiting', 'called', 'in_progress'])
     .order('position', { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -22,7 +22,7 @@ export async function joinQueue(
       queue_id: queueId,
       user_id: userId,
       position: nextPos,
-      status: 'pending',
+      status: 'waiting',
       booking_time: new Date().toISOString(),
     })
     .select()
@@ -71,7 +71,7 @@ export async function getMyActiveTicket(queueId: string, userId: string): Promis
     .select('*')
     .eq('queue_id', queueId)
     .eq('user_id', userId)
-    .in('status', ['pending', 'called', 'in_progress'])
+    .in('status', ['waiting', 'called', 'in_progress'])
     .order('created_at', { ascending: false })
     .limit(1);
   return data?.[0] ?? null;
@@ -106,7 +106,7 @@ export async function bookTicket(input: BookTicketInput): Promise<Ticket | null>
     .from('tickets')
     .select('position')
     .eq('queue_id', queueId)
-    .in('status', ['pending', 'called', 'in_progress'])
+    .in('status', ['waiting', 'called', 'in_progress'])
     .order('position', { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -118,7 +118,7 @@ export async function bookTicket(input: BookTicketInput): Promise<Ticket | null>
       queue_id: queueId,
       user_id: userId,
       position: nextPos,
-      status: 'pending',
+      status: 'waiting',
       booking_time: new Date().toISOString(),
       ticket_number: ticketNumber,
       confirmation_code: makeConfirmationCode(),

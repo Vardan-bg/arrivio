@@ -175,7 +175,7 @@
       "other": "Other"
     },
     "ticketStatus": {
-      "pending": "Waiting",
+      "waiting": "Waiting",
       "called": "Called",
       "in_progress": "In progress",
       "completed": "Completed",

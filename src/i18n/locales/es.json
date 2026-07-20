@@ -175,7 +175,7 @@
     "errSlotCapacity": "La capacidad del turno debe ser al menos 1.",
     "errRequired": "{{field}} es obligatorio.",
     "ticketStatus": {
-      "pending": "Esperando",
+      "waiting": "Esperando",
       "called": "Llamado",
       "in_progress": "En progreso",
       "completed": "Completado",

@@ -44,7 +44,7 @@ export default function OperatorDashboard() {
         setQueues(d);
         const counts: Record<string, number> = {};
         for (const q of d) {
-          const { count } = await supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', q.id).in('status', ['pending', 'called', 'in_progress']);
+          const { count } = await supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', q.id).in('status', ['waiting', 'called', 'in_progress']);
           counts[q.id] = count ?? 0;
         }
         setTicketCounts(counts);

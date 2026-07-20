@@ -85,7 +85,7 @@ export type QueueReport = {
   total: number;
   completed: number;
   cancelled: number;
-  pending: number;
+  waiting: number;
   called: number;
   in_progress: number;
   lastActivity: string | null;
@@ -101,7 +101,7 @@ export async function getQueueReport(queueId: string): Promise<QueueReport> {
     total: tickets.length,
     completed: 0,
     cancelled: 0,
-    pending: 0,
+    waiting: 0,
     called: 0,
     in_progress: 0,
     lastActivity: null,
