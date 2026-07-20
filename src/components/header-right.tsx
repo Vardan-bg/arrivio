@@ -26,7 +26,7 @@ export function HeaderRight() {
   /** Determine sign-out destination from current URL (not activeView) */
   function signOutDest(): string | undefined {
     const isOwnerRoute = pathname.startsWith('/(app)/owner') || pathname.startsWith('/owner');
-    if (isOwnerRoute) return '/(auth)/business/sign-in';
+    if (isOwnerRoute) return '/(auth)/owner/sign-in';
     // operator or user sub-routes → user sign-in
     return '/(auth)/sign-in';
   }

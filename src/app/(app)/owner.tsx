@@ -50,6 +50,13 @@ export default function OwnerDashboard() {
   );
 
   // Guard: only owners can access
+  if (!profile) {
+    return (
+      <ThemedView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.background }}>
+        <ThemedText>...</ThemedText>
+      </ThemedView>
+    );
+  }
   if (!profile?.is_queue_owner) {
     return <Redirect href={'/(app)/user' as any} />;
   }

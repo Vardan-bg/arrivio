@@ -70,7 +70,7 @@ export default function BusinessRegisterScreen() {
           <ThemedText style={styles.buttonText}>{loading ? t('common.loading') : t('role.registerAsOwner')}</ThemedText>
         </Pressable>
 
-        <Pressable onPress={() => router.push('/(auth)/business/sign-in' as any)}>
+        <Pressable onPress={() => router.push('/(auth)/owner/sign-in' as any)}>
           <ThemedText type="linkPrimary">{t('auth.signIn')}</ThemedText>
         </Pressable>
       </ThemedView>

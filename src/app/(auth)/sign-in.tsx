@@ -72,7 +72,7 @@ export default function SignInScreen() {
 
         <ThemedText type="small" style={styles.adminText}>
           {t('role.adminAccessQuestion')}
-          <ThemedText type="linkPrimary" onPress={() => router.push('/(auth)/business/sign-in' as any)}>
+          <ThemedText type="linkPrimary" onPress={() => router.push('/(auth)/owner/sign-in' as any)}>
             {' '}{t('role.adminAccess')}
           </ThemedText>
         </ThemedText>

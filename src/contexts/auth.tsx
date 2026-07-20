@@ -117,7 +117,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await supabase.auth.signOut();
     setProfile(null);
     setActiveView('user');
-    router.replace((dest ?? (activeView === 'owner' ? '/(auth)/business/sign-in' : '/(auth)/sign-in')) as any);
+    router.replace((dest ?? (activeView === 'owner' ? '/(auth)/owner/sign-in' : '/(auth)/sign-in')) as any);
   }
 
   return (

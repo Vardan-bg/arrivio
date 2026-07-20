@@ -54,6 +54,13 @@ export default function OperatorDashboard() {
   );
 
   // Guard: only operators can access
+  if (!profile) {
+    return (
+      <ThemedView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.background }}>
+        <ThemedText>...</ThemedText>
+      </ThemedView>
+    );
+  }
   if (!profile?.is_operator) {
     return <Redirect href={'/(app)/user' as any} />;
   }

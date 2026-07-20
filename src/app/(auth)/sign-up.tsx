@@ -70,7 +70,7 @@ export default function SignUpScreen() {
 
         <ThemedText type="small" style={styles.businessText}>
           {t('role.runningBusiness')}
-          <ThemedText type="linkPrimary" onPress={() => router.push('/(auth)/business/register' as any)}>
+          <ThemedText type="linkPrimary" onPress={() => router.push('/(auth)/owner/register' as any)}>
             {' '}{t('role.registerAsOwner')}
           </ThemedText>
         </ThemedText>
