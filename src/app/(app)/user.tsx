@@ -11,7 +11,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
 import { useLocation } from '@/contexts/location';
-import { getMyTickets } from '@/lib/api/tickets';
+import { getMyTickets, cancelTicket } from '@/lib/api/tickets';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES } from '@/lib/constants/countries';
 
@@ -42,6 +42,13 @@ export default function UserDashboard() {
       getMyTickets(user.id).then((tk) => { setMyTickets(tk); setLoading(false); });
     }, [user])
   );
+
+  async function handleCancelTicket(ticketId: string) {
+    if (!user) return;
+    await cancelTicket(ticketId);
+    const tk = await getMyTickets(user.id);
+    setMyTickets(tk);
+  }
 
   function handleSwitch(r: UserRole) {
     switchView(r);
@@ -99,6 +106,7 @@ export default function UserDashboard() {
 
       {tab === 'browse' ? (
         <FlatList
+          key="browse-grid"
           data={QUEUE_CATEGORIES}
           keyExtractor={(c) => c.value}
           numColumns={2}
@@ -118,6 +126,7 @@ export default function UserDashboard() {
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
       ) : (
         <FlatList
+          key="my-tickets"
           data={myTickets}
           keyExtractor={(i) => i.id}
           contentContainerStyle={styles.list}
@@ -128,7 +137,14 @@ export default function UserDashboard() {
                 <ThemedText type="subtitle">{item.queue?.name ?? t('queue.unknown')}</ThemedText>
                 {item.ticket_number && <ThemedText type="smallBold">{item.ticket_number}</ThemedText>}
                 <ThemedText type="small">{t('queue.positionLabel', { position: item.position ?? '-' })}</ThemedText>
-                <ThemedText type="small">{t(`queue.ticketStatus.${item.status}`)}</ThemedText>
+                <ThemedView style={styles.ticketRow}>
+                  <ThemedText type="small">{t(`queue.ticketStatus.${item.status}`)}</ThemedText>
+                  {(item.status === 'pending' || item.status === 'called') && (
+                    <Pressable onPress={() => handleCancelTicket(item.id)}>
+                      <ThemedText type="small" style={{ color: '#b91c1c' }}>{t('queue.cancelBooking')}</ThemedText>
+                    </Pressable>
+                  )}
+                </ThemedView>
               </ThemedView>
             </Pressable>
           )}
@@ -195,6 +211,7 @@ const styles = StyleSheet.create({
   switcherItem: { padding: Spacing.two, borderRadius: 6 },
   list: { padding: Spacing.four, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, borderWidth: 1 },
+  ticketRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   tabRow: { flexDirection: 'row', paddingHorizontal: Spacing.four, gap: Spacing.two, marginTop: Spacing.two },
   tab: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16 },
   categoryCard: {
