@@ -37,7 +37,7 @@ export default function SignInScreen() {
     setError(null);
     const { error } = await signIn(email, password);
     if (error) setError(error.message);
-    else router.replace('/(app)' as any);
+    else router.replace('/(app)/user' as any);
     setLoading(false);
   }
 

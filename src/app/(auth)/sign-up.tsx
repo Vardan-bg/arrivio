@@ -27,7 +27,7 @@ export default function SignUpScreen() {
     setError(null);
     const { error } = await signUp(email, password, firstName, lastName);
     if (error) setError(error.message);
-    else router.replace('/(app)' as any);
+    else router.replace('/(app)/user' as any);
     setLoading(false);
   }
 

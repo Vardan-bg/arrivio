@@ -26,7 +26,7 @@ export default function BusinessLoginScreen() {
     if (error) { setError(error.message); setLoading(false); return; }
     await new Promise((r) => setTimeout(r, 100));
     await refreshProfile();
-    router.replace('/(app)' as any);
+    router.replace('/(app)/owner' as any);
     setLoading(false);
   }
 
