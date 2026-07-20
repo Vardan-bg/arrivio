@@ -1,20 +1,28 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { getQueueById } from '@/lib/api/queues';
-import { getMyActiveTicket, joinQueue } from '@/lib/api/tickets';
+import { getMyActiveTicket } from '@/lib/api/tickets';
+import { getQueueLiveStats, type QueueLiveStats } from '@/lib/api/browse';
+import { getQueueAssignments } from '@/lib/api/queue-assignments';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
 type Ticket = Tables<'tickets'>;
+type Assignment = Tables<'queue_assignments'>;
+
+const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+
+type DayHours = { enabled?: boolean; start?: string; end?: string };
 
 export default function UserQueueScreen() {
   const { t } = useTranslation();
@@ -24,8 +32,9 @@ export default function UserQueueScreen() {
 
   const [queue, setQueue] = useState<QueueRow | null>(null);
   const [myTicket, setMyTicket] = useState<Ticket | null>(null);
+  const [stats, setStats] = useState<QueueLiveStats | null>(null);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
-  const [joining, setJoining] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -34,21 +43,17 @@ export default function UserQueueScreen() {
       Promise.all([
         getQueueById(id),
         getMyActiveTicket(id, user.id),
-      ]).then(([q, ticket]) => {
+        getQueueLiveStats(id),
+        getQueueAssignments(id),
+      ]).then(([q, ticket, liveStats, asgns]) => {
         setQueue(q as QueueRow | null);
         setMyTicket(ticket as Ticket | null);
+        setStats(liveStats);
+        setAssignments(asgns);
         setLoading(false);
       });
     }, [id, user])
   );
-
-  async function handleJoin() {
-    if (!id || !user) return;
-    setJoining(true);
-    const ticket = await joinQueue(id, user.id);
-    if (ticket) setMyTicket(ticket);
-    setJoining(false);
-  }
 
   if (loading) {
     return (
@@ -67,48 +72,107 @@ export default function UserQueueScreen() {
   }
 
   const isDisabled = queue.status !== 'active';
+  const hours = (queue.working_hours ?? {}) as Record<string, DayHours>;
+  const rootAssignments = assignments
+    .filter((a) => !a.parent_id)
+    .sort((a, b) => a.sort_order - b.sort_order);
+  const childrenOf = (parentId: string) =>
+    assignments.filter((a) => a.parent_id === parentId).sort((a, b) => a.sort_order - b.sort_order);
+  const address = [queue.address, queue.city, queue.country].filter(Boolean).join(', ');
 
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ title: queue.name }} />
-      <ThemedView style={[styles.infoCard, { borderBottomColor: theme.border }]}>
-        <ThemedText type="title">{queue.name}</ThemedText>
-        {queue.organization?.name && <ThemedText type="small">{queue.organization.name}</ThemedText>}
-        {queue.description && <ThemedText>{queue.description}</ThemedText>}
-        <ThemedText type="small">{t(`queue.modeName.${queue.mode}`)} · {t(`queue.statusName.${queue.status}`)}</ThemedText>
-        {queue.capacity && <ThemedText type="small">{t('queue.capacity')}: {queue.capacity}</ThemedText>}
-      </ThemedView>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <ThemedView style={[styles.infoCard, { borderColor: theme.border }]}>
+          <ThemedText type="title">{queue.name}</ThemedText>
+          {queue.organization?.name && <ThemedText type="smallBold">{queue.organization.name}</ThemedText>}
+          {queue.description && <ThemedText>{queue.description}</ThemedText>}
+          {address.length > 0 && <ThemedText type="small">{address}</ThemedText>}
+          <ThemedText type="small">{t(`queue.modeName.${queue.mode}`)} · {t(`queue.statusName.${queue.status}`)}</ThemedText>
+        </ThemedView>
 
-      {myTicket ? (
-        <ThemedView style={[styles.myTicketCard, { borderColor: theme.border }]}>
-          <ThemedText type="subtitle">{t('queue.yourPosition')}</ThemedText>
-          <ThemedText type="title">#{myTicket.position}</ThemedText>
-          <ThemedView
-            style={[
-              styles.statusBadge,
-              myTicket.status === 'pending' && styles.badgePending,
-              myTicket.status === 'called' && styles.badgeCalled,
-              myTicket.status === 'in_progress' && styles.badgeProgress,
-              myTicket.status === 'completed' && styles.badgeDone,
-              myTicket.status === 'cancelled' && styles.badgeCancelled,
-            ]}
-          >
-            <ThemedText style={styles.statusText}>{t(`queue.ticketStatus.${myTicket.status}`)}</ThemedText>
+        <ThemedView style={[styles.section, { borderColor: theme.border }]}>
+          <ThemedText type="subtitle">{t('queue.workingHours')}</ThemedText>
+          {DAY_KEYS.map((day) => {
+            const h = hours[day];
+            return (
+              <ThemedView key={day} style={styles.hourRow}>
+                <ThemedText type="small" style={styles.hourDay}>{t(`days.${day}`)}</ThemedText>
+                <ThemedText type="small">
+                  {h?.enabled ? `${h.start ?? '--:--'} – ${h.end ?? '--:--'}` : t('queue.dayClosed')}
+                </ThemedText>
+              </ThemedView>
+            );
+          })}
+        </ThemedView>
+
+        {rootAssignments.length > 0 && (
+          <ThemedView style={[styles.section, { borderColor: theme.border }]}>
+            <ThemedText type="subtitle">{t('queue.services')}</ThemedText>
+            {rootAssignments.map((a) => (
+              <ThemedView key={a.id} style={{ gap: Spacing.half }}>
+                <ThemedText type="smallBold">{a.name}</ThemedText>
+                {childrenOf(a.id).map((child) => (
+                  <ThemedText key={child.id} type="small" style={{ marginLeft: Spacing.two }}>
+                    · {child.name}
+                  </ThemedText>
+                ))}
+              </ThemedView>
+            ))}
+          </ThemedView>
+        )}
+
+        <ThemedView style={styles.statsRow}>
+          <ThemedView style={[styles.statCard, { borderColor: theme.border }]}>
+            <ThemedText type="title">{stats?.waitingCount ?? 0}</ThemedText>
+            <ThemedText type="small">{t('queue.currentCount')}</ThemedText>
+          </ThemedView>
+          <ThemedView style={[styles.statCard, { borderColor: theme.border }]}>
+            <ThemedText type="title">
+              {stats?.estWaitMinutes == null ? '—' : stats.estWaitMinutes === 0 ? '0' : `~${stats.estWaitMinutes}`}
+            </ThemedText>
+            <ThemedText type="small">{t('queue.estWait')}</ThemedText>
           </ThemedView>
         </ThemedView>
-      ) : (
-        <ThemedView style={styles.center}>
-          <Pressable
-            style={[styles.primaryBtn, (joining || isDisabled) && styles.disabledBtn]}
-            onPress={handleJoin}
-            disabled={joining || isDisabled}
-          >
-            <ThemedText style={styles.btnText}>
-              {joining ? t('common.loading') : isDisabled ? t('queue.closed') : t('queue.join')}
-            </ThemedText>
-          </Pressable>
-        </ThemedView>
-      )}
+
+        {myTicket ? (
+          <ThemedView style={[styles.myTicketCard, { borderColor: theme.border }]}>
+            <ThemedText type="subtitle">{myTicket.ticket_number ?? t('queue.yourTicket')}</ThemedText>
+            <ThemedText type="title">#{myTicket.position}</ThemedText>
+            {myTicket.slot_start && (
+              <ThemedText type="small">
+                {new Date(myTicket.slot_start).toLocaleDateString()}{' '}
+                {new Date(myTicket.slot_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </ThemedText>
+            )}
+            {myTicket.confirmation_code && (
+              <ThemedText type="smallBold">
+                {t('queue.confirmationCode')}: {myTicket.confirmation_code}
+              </ThemedText>
+            )}
+            <ThemedView
+              style={[
+                styles.statusBadge,
+                myTicket.status === 'pending' && styles.badgePending,
+                myTicket.status === 'called' && styles.badgeCalled,
+                myTicket.status === 'in_progress' && styles.badgeProgress,
+              ]}
+            >
+              <ThemedText style={styles.statusText}>{t(`queue.ticketStatus.${myTicket.status}`)}</ThemedText>
+            </ThemedView>
+          </ThemedView>
+        ) : (
+          <ThemedView style={styles.bookCta}>
+            <Button
+              title={isDisabled ? t('queue.closed') : t('queue.bookNow')}
+              fullWidth
+              disabled={isDisabled}
+              onPress={() => router.push(`/(app)/user/queues/${queue.id}/book` as any)}
+            />
+          </ThemedView>
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -116,25 +180,31 @@ export default function UserQueueScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
-  infoCard: { padding: Spacing.four, gap: Spacing.one, borderBottomWidth: 1 },
-  myTicketCard: {
+  scroll: { padding: Spacing.four, gap: Spacing.three },
+  infoCard: { padding: Spacing.three, gap: Spacing.one, borderWidth: 1, borderRadius: Spacing.three },
+  section: { padding: Spacing.three, gap: Spacing.two, borderWidth: 1, borderRadius: Spacing.three },
+  hourRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  hourDay: { fontWeight: '600' },
+  statsRow: { flexDirection: 'row', gap: Spacing.three },
+  statCard: {
     flex: 1,
-    justifyContent: 'center',
+    padding: Spacing.three,
+    gap: Spacing.half,
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+    alignItems: 'center',
+  },
+  myTicketCard: {
     alignItems: 'center',
     gap: Spacing.two,
     padding: Spacing.four,
     borderWidth: 1,
-    margin: Spacing.four,
     borderRadius: Spacing.three,
   },
-  primaryBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 8 },
-  disabledBtn: { opacity: 0.5 },
-  btnText: { color: '#fff', fontWeight: '600' },
+  bookCta: { paddingVertical: Spacing.two },
   statusBadge: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, borderRadius: 12 },
   statusText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   badgePending: { backgroundColor: '#f59e0b' },
   badgeCalled: { backgroundColor: '#3b82f6' },
   badgeProgress: { backgroundColor: '#8b5cf6' },
-  badgeDone: { backgroundColor: '#22c55e' },
-  badgeCancelled: { backgroundColor: '#6b7280' },
 });

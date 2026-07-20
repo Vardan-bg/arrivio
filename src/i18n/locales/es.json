@@ -117,6 +117,13 @@
     "yourPosition": "Tu posición",
     "positionLabel": "Posición #{{position}}",
     "unknown": "Cola desconocida",
+    "dayClosed": "Cerrado",
+    "services": "Servicios",
+    "currentCount": "En cola ahora",
+    "estWait": "Espera est. (min)",
+    "yourTicket": "Tu ticket",
+    "confirmationCode": "Código de confirmación",
+    "bookNow": "Reservar ahora",
     "errNoOrg": "Selecciona una organización.",
     "errNoMode": "Selecciona un modo.",
     "errNoName": "El nombre de la cola es obligatorio.",
@@ -216,5 +223,31 @@
     "reportLast": "Última actividad: {{date}}",
     "detail": "Organización",
     "deleteConfirm": "¿Eliminar esta organización? Todos las colas y datos serán borrados."
+  },
+  "location": {
+    "choose": "Elegir ubicación",
+    "useGps": "Usar mi ubicación actual"
+  },
+  "browse": {
+    "noOrgs": "Aún no hay organizaciones en esta categoría.",
+    "queueCount": "{{count}} colas",
+    "waiting": "{{count}} en espera",
+    "queuesTitle": "Colas",
+    "noQueues": "Aún no hay colas activas aquí."
+  },
+  "book": {
+    "title": "Reservar",
+    "selectService": "Seleccionar servicio",
+    "allServices": "Todos los servicios",
+    "noServices": "No hay servicios en este nivel.",
+    "noServicesGeneral": "Esta cola no tiene lista de servicios — continúa para elegir hora.",
+    "selectDate": "Seleccionar fecha",
+    "noDates": "No hay días disponibles.",
+    "selectTime": "Seleccionar hora",
+    "noSlots": "No hay horarios disponibles.",
+    "summary": "Resumen",
+    "service": "Servicio",
+    "when": "Cuándo",
+    "confirm": "Confirmar reserva"
   }
 }

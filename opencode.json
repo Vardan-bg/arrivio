@@ -3,7 +3,7 @@
   "mcp": {
     "context7": {
       "type": "local",
-      "command": ["npx", "-y", "@upstash/context7-mcp", "--api-key", "ctx7sk-3904766c-79df-4ec8-955b-bff456acbf5a"],
+      "command": ["npx", "-y", "@upstash/context7-mcp", "--api-key", "ctx7sk-8b173f0c-5afd-4c20-9669-b028be8823a7"],
       "enabled": true
     },
     "playwright": {

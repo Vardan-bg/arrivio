@@ -117,6 +117,13 @@
     "yourPosition": "Your position",
     "positionLabel": "Position #{{position}}",
     "unknown": "Unknown queue",
+    "dayClosed": "Closed",
+    "services": "Services",
+    "currentCount": "In queue now",
+    "estWait": "Est. wait (min)",
+    "yourTicket": "Your ticket",
+    "confirmationCode": "Confirmation code",
+    "bookNow": "Book now",
     "errNoOrg": "Please select an organization.",
     "errNoMode": "Please select a mode.",
     "errNoName": "Queue name is required.",
@@ -216,5 +223,31 @@
     "reportLast": "Last activity: {{date}}",
     "detail": "Organization",
     "deleteConfirm": "Delete this organization? All queues and data will be removed."
+  },
+  "location": {
+    "choose": "Choose location",
+    "useGps": "Use my current location"
+  },
+  "browse": {
+    "noOrgs": "No organizations in this category yet.",
+    "queueCount": "{{count}} queues",
+    "waiting": "{{count}} waiting",
+    "queuesTitle": "Queues",
+    "noQueues": "No active queues here yet."
+  },
+  "book": {
+    "title": "Book",
+    "selectService": "Select service",
+    "allServices": "All services",
+    "noServices": "No services at this level.",
+    "noServicesGeneral": "This queue has no service list — continue to pick a time.",
+    "selectDate": "Select date",
+    "noDates": "No available days.",
+    "selectTime": "Select time",
+    "noSlots": "No available time slots.",
+    "summary": "Summary",
+    "service": "Service",
+    "when": "When",
+    "confirm": "Confirm booking"
   }
 }

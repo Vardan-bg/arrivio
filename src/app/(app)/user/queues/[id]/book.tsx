@@ -1,0 +1,331 @@
+import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/contexts/auth';
+import { getQueueById } from '@/lib/api/queues';
+import { getQueueAssignments } from '@/lib/api/queue-assignments';
+import { bookTicket } from '@/lib/api/tickets';
+import type { Tables } from '@/types/database';
+
+type QueueRow = Tables<'queues'>;
+type Assignment = Tables<'queue_assignments'>;
+
+type DayHours = { enabled?: boolean; start?: string; end?: string };
+const JS_DAY_TO_KEY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+
+const SLOT_STEP_MIN = 30;
+const DAYS_AHEAD = 14;
+
+export default function BookQueueScreen() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
+
+  const [queue, setQueue] = useState<QueueRow | null>(null);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [path, setPath] = useState<Assignment[]>([]);
+  const [selectedLeaf, setSelectedLeaf] = useState<Assignment | null>(null);
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<Date | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      setLoading(true);
+      Promise.all([getQueueById(id), getQueueAssignments(id)]).then(([q, asgns]) => {
+        setQueue(q as QueueRow | null);
+        setAssignments(asgns);
+        setLoading(false);
+      });
+    }, [id])
+  );
+
+  const hours = useMemo(() => ((queue?.working_hours ?? {}) as Record<string, DayHours>), [queue]);
+
+  const currentParent = path.length > 0 ? path[path.length - 1] : null;
+  const levelItems = useMemo(
+    () =>
+      assignments
+        .filter((a) => (currentParent ? a.parent_id === currentParent.id : !a.parent_id))
+        .sort((a, b) => a.sort_order - b.sort_order),
+    [assignments, currentParent]
+  );
+  const hasChildren = useCallback(
+    (a: Assignment) => assignments.some((c) => c.parent_id === a.id),
+    [assignments]
+  );
+
+  const dateOptions = useMemo(() => {
+    const out: Date[] = [];
+    const today = new Date();
+    for (let i = 0; i < DAYS_AHEAD; i++) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+      const key = JS_DAY_TO_KEY[d.getDay()];
+      if (hours[key]?.enabled) out.push(d);
+    }
+    return out;
+  }, [hours]);
+
+  const timeSlots = useMemo(() => {
+    if (!selectedDate) return [];
+    const key = JS_DAY_TO_KEY[selectedDate.getDay()];
+    const h = hours[key];
+    if (!h?.enabled || !h.start || !h.end) return [];
+    const [sh, sm] = h.start.split(':').map(Number);
+    const [eh, em] = h.end.split(':').map(Number);
+    const start = new Date(selectedDate);
+    start.setHours(sh, sm, 0, 0);
+    const end = new Date(selectedDate);
+    end.setHours(eh, em, 0, 0);
+    const now = new Date();
+    const slots: Date[] = [];
+    const cursor = new Date(start);
+    while (cursor.getTime() + SLOT_STEP_MIN * 60000 <= end.getTime()) {
+      if (cursor > now) slots.push(new Date(cursor));
+      cursor.setMinutes(cursor.getMinutes() + SLOT_STEP_MIN);
+    }
+    return slots;
+  }, [selectedDate, hours]);
+
+  function handleSelectNode(a: Assignment) {
+    if (hasChildren(a)) {
+      setPath((p) => [...p, a]);
+      setSelectedLeaf(null);
+    } else {
+      setSelectedLeaf(a);
+    }
+  }
+
+  function handleBreadcrumb(index: number) {
+    setPath((p) => p.slice(0, index));
+    setSelectedLeaf(null);
+  }
+
+  async function handleConfirm() {
+    if (!user || !queue || !selectedDate || !selectedSlot) return;
+    if (assignments.length > 0 && !selectedLeaf) return;
+    setSubmitting(true);
+    const slotEnd = new Date(selectedSlot.getTime() + SLOT_STEP_MIN * 60000);
+    const ticket = await bookTicket({
+      queueId: queue.id,
+      userId: user.id,
+      assignmentId: selectedLeaf?.id ?? null,
+      slotStart: selectedSlot,
+      slotEnd,
+    });
+    setSubmitting(false);
+    if (ticket) {
+      router.replace(`/(app)/user/queues/${queue.id}` as any);
+    }
+  }
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
+      </SafeAreaView>
+    );
+  }
+
+  if (!queue) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
+      </SafeAreaView>
+    );
+  }
+
+  const leafPathText = [...path, ...(selectedLeaf ? [selectedLeaf] : [])].map((a) => a.name).join(' › ');
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <Stack.Screen options={{ title: t('book.title'), headerBackTitle: t('common.back') }} />
+      <ThemedView style={styles.stepRow}>
+        {[1, 2, 3].map((s) => (
+          <ThemedView
+            key={s}
+            style={[styles.stepDot, { borderColor: theme.border }, step >= s && { backgroundColor: theme.backgroundSelected }]}
+          >
+            <ThemedText type="smallBold">{s}</ThemedText>
+          </ThemedView>
+        ))}
+      </ThemedView>
+
+      <ScrollView contentContainerStyle={styles.scroll}>
+        {step === 1 && (
+          <ThemedView style={styles.stepBody}>
+            <ThemedText type="subtitle">{t('book.selectService')}</ThemedText>
+            {path.length > 0 && (
+              <ThemedView style={styles.breadcrumb}>
+                <Pressable onPress={() => handleBreadcrumb(0)}>
+                  <ThemedText type="link">{t('book.allServices')}</ThemedText>
+                </Pressable>
+                {path.map((p, i) => (
+                  <Pressable key={p.id} onPress={() => handleBreadcrumb(i + 1)}>
+                    <ThemedText type="link"> › {p.name}</ThemedText>
+                  </Pressable>
+                ))}
+              </ThemedView>
+            )}
+            {levelItems.length === 0 && (
+              <ThemedText type="small">{t('book.noServices')}</ThemedText>
+            )}
+            {levelItems.map((a) => {
+              const isLeaf = !hasChildren(a);
+              const selected = selectedLeaf?.id === a.id;
+              return (
+                <Pressable
+                  key={a.id}
+                  style={[styles.optionRow, { borderColor: theme.border }, selected && { backgroundColor: theme.backgroundSelected }]}
+                  onPress={() => handleSelectNode(a)}
+                >
+                  <ThemedText>{a.name}</ThemedText>
+                  <ThemedText type="small">{isLeaf ? (selected ? '●' : '○') : '›'}</ThemedText>
+                </Pressable>
+              );
+            })}
+            {assignments.length === 0 && (
+              <ThemedText type="small">{t('book.noServicesGeneral')}</ThemedText>
+            )}
+          </ThemedView>
+        )}
+
+        {step === 2 && (
+          <ThemedView style={styles.stepBody}>
+            <ThemedText type="subtitle">{t('book.selectDate')}</ThemedText>
+            {dateOptions.length === 0 && <ThemedText type="small">{t('book.noDates')}</ThemedText>}
+            <ThemedView style={styles.chipGrid}>
+              {dateOptions.map((d) => {
+                const selected = selectedDate?.toDateString() === d.toDateString();
+                return (
+                  <Pressable
+                    key={d.toISOString()}
+                    style={[styles.chip, { borderColor: theme.border }, selected && { backgroundColor: theme.backgroundSelected }]}
+                    onPress={() => { setSelectedDate(d); setSelectedSlot(null); }}
+                  >
+                    <ThemedText type="small">
+                      {t(`days.${JS_DAY_TO_KEY[d.getDay()]}`)} {d.getDate()}/{d.getMonth() + 1}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </ThemedView>
+          </ThemedView>
+        )}
+
+        {step === 3 && (
+          <ThemedView style={styles.stepBody}>
+            <ThemedText type="subtitle">{t('book.selectTime')}</ThemedText>
+            {timeSlots.length === 0 && <ThemedText type="small">{t('book.noSlots')}</ThemedText>}
+            <ThemedView style={styles.chipGrid}>
+              {timeSlots.map((slot) => {
+                const selected = selectedSlot?.getTime() === slot.getTime();
+                return (
+                  <Pressable
+                    key={slot.toISOString()}
+                    style={[styles.chip, { borderColor: theme.border }, selected && { backgroundColor: theme.backgroundSelected }]}
+                    onPress={() => setSelectedSlot(slot)}
+                  >
+                    <ThemedText type="small">
+                      {slot.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </ThemedView>
+
+            {selectedSlot && (
+              <ThemedView style={[styles.summaryCard, { borderColor: theme.border }]}>
+                <ThemedText type="subtitle">{t('book.summary')}</ThemedText>
+                <ThemedText type="small">{queue.name}</ThemedText>
+                {leafPathText.length > 0 && (
+                  <ThemedText type="small">{t('book.service')}: {leafPathText}</ThemedText>
+                )}
+                <ThemedText type="small">
+                  {t('book.when')}: {selectedSlot.toLocaleDateString()}{' '}
+                  {selectedSlot.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </ThemedText>
+              </ThemedView>
+            )}
+          </ThemedView>
+        )}
+      </ScrollView>
+
+      <ThemedView style={styles.footer}>
+        {step > 1 && (
+          <Button
+            title={t('common.back')}
+            variant="secondary"
+            onPress={() => setStep((s) => (s === 3 ? 2 : 1))}
+          />
+        )}
+        {step === 1 && (
+          <Button
+            title={t('common.next')}
+            fullWidth
+            disabled={assignments.length > 0 && !selectedLeaf}
+            onPress={() => setStep(2)}
+          />
+        )}
+        {step === 2 && (
+          <Button
+            title={t('common.next')}
+            fullWidth
+            disabled={!selectedDate}
+            onPress={() => setStep(3)}
+          />
+        )}
+        {step === 3 && (
+          <Button
+            title={submitting ? t('common.loading') : t('book.confirm')}
+            fullWidth
+            disabled={!selectedSlot || submitting}
+            onPress={handleConfirm}
+          />
+        )}
+      </ThemedView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
+  stepRow: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.two, paddingVertical: Spacing.two },
+  stepDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scroll: { padding: Spacing.four, gap: Spacing.three },
+  stepBody: { gap: Spacing.two },
+  breadcrumb: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  optionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: Spacing.three,
+  },
+  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  summaryCard: { borderWidth: 1, borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one, marginTop: Spacing.two },
+  footer: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.four },
+});

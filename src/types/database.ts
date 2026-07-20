@@ -525,6 +525,7 @@ export type Database = {
       }
       tickets: {
         Row: {
+          assignment_id: string | null
           booking_time: string
           category_id: string | null
           checked_in_at: string | null
@@ -538,11 +539,13 @@ export type Database = {
           slot_end: string | null
           slot_start: string | null
           status: Database["public"]["Enums"]["ticket_status"]
+          ticket_number: string | null
           updated_at: string
           user_id: string
           verification_method: Database["public"]["Enums"]["verification_method"]
         }
         Insert: {
+          assignment_id?: string | null
           booking_time?: string
           category_id?: string | null
           checked_in_at?: string | null
@@ -556,11 +559,13 @@ export type Database = {
           slot_end?: string | null
           slot_start?: string | null
           status?: Database["public"]["Enums"]["ticket_status"]
+          ticket_number?: string | null
           updated_at?: string
           user_id: string
           verification_method?: Database["public"]["Enums"]["verification_method"]
         }
         Update: {
+          assignment_id?: string | null
           booking_time?: string
           category_id?: string | null
           checked_in_at?: string | null
@@ -574,11 +579,19 @@ export type Database = {
           slot_end?: string | null
           slot_start?: string | null
           status?: Database["public"]["Enums"]["ticket_status"]
+          ticket_number?: string | null
           updated_at?: string
           user_id?: string
           verification_method?: Database["public"]["Enums"]["verification_method"]
         }
         Relationships: [
+          {
+            foreignKeyName: "tickets_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "queue_assignments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "tickets_category_id_fkey"
             columns: ["category_id"]

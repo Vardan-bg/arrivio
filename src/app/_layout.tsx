@@ -4,6 +4,7 @@ import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AuthProvider } from '@/contexts/auth';
+import { LocationProvider } from '@/contexts/location';
 import '@/global.css';
 import '@/i18n';
 
@@ -14,8 +15,10 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AuthProvider>
-        <AnimatedSplashOverlay />
-        <Slot />
+        <LocationProvider>
+          <AnimatedSplashOverlay />
+          <Slot />
+        </LocationProvider>
       </AuthProvider>
     </ThemeProvider>
   );

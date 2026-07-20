@@ -109,6 +109,10 @@ export const COUNTRIES: Country[] = [
     code: 'NG', name: 'Nigeria',
     cities: ['Lagos', 'Abuja', 'Kano', 'Ibadan', 'Port Harcourt', 'Benin City', 'Enugu', 'Kaduna', 'Warri', 'Jos'],
   },
+  {
+    code: 'AM', name: 'Armenia',
+    cities: ['Yerevan', 'Gyumri', 'Vanadzor', 'Hrazdan', 'Abovyan', 'Kapan', 'Armavir', 'Gavar', 'Artashat', 'Dilijan'],
+  },
 ];
 
 export function getCountry(code: string): Country | undefined {

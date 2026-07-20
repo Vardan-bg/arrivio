@@ -1,0 +1,128 @@
+import { supabase } from '@/lib/supabase';
+import type { Tables } from '@/types/database';
+
+type Queue = Tables<'queues'>;
+type Organization = Tables<'organizations'>;
+
+export type OrgWithDistance = Organization & {
+  distanceKm: number | null;
+  queueCount: number;
+};
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export async function getOrgsByCategory(
+  category: string,
+  userLat: number | null,
+  userLng: number | null,
+): Promise<OrgWithDistance[]> {
+  const { data: queues } = await supabase
+    .from('queues')
+    .select('organization_id, latitude, longitude')
+    .eq('category', category)
+    .eq('status', 'active');
+  if (!queues || queues.length === 0) return [];
+
+  const byOrg = new Map<string, { count: number; bestKm: number | null }>();
+  for (const q of queues) {
+    const entry = byOrg.get(q.organization_id) ?? { count: 0, bestKm: null };
+    entry.count += 1;
+    if (userLat != null && userLng != null && q.latitude != null && q.longitude != null) {
+      const km = haversineKm(userLat, userLng, q.latitude, q.longitude);
+      if (entry.bestKm == null || km < entry.bestKm) entry.bestKm = km;
+    }
+    byOrg.set(q.organization_id, entry);
+  }
+
+  const orgIds = [...byOrg.keys()];
+  const { data: orgs } = await supabase.from('organizations').select('*').in('id', orgIds);
+  if (!orgs) return [];
+
+  const result: OrgWithDistance[] = orgs.map((o) => ({
+    ...o,
+    distanceKm: byOrg.get(o.id)?.bestKm ?? null,
+    queueCount: byOrg.get(o.id)?.count ?? 0,
+  }));
+  result.sort((a, b) => {
+    if (a.distanceKm == null && b.distanceKm == null) return a.name.localeCompare(b.name);
+    if (a.distanceKm == null) return 1;
+    if (b.distanceKm == null) return -1;
+    return a.distanceKm - b.distanceKm;
+  });
+  return result;
+}
+
+export async function getOrgActiveQueues(
+  orgId: string,
+  category?: string,
+): Promise<(Queue & { waitingCount: number })[]> {
+  let query = supabase
+    .from('queues')
+    .select('*')
+    .eq('organization_id', orgId)
+    .eq('status', 'active');
+  if (category) query = query.eq('category', category);
+  const { data: queues } = await query.order('created_at', { ascending: false });
+  if (!queues || queues.length === 0) return [];
+
+  const ids = queues.map((q) => q.id);
+  const { data: tickets } = await supabase
+    .from('tickets')
+    .select('queue_id')
+    .in('queue_id', ids)
+    .in('status', ['pending', 'called', 'in_progress']);
+
+  const counts = new Map<string, number>();
+  for (const tk of tickets ?? []) {
+    counts.set(tk.queue_id, (counts.get(tk.queue_id) ?? 0) + 1);
+  }
+  return queues.map((q) => ({ ...q, waitingCount: counts.get(q.id) ?? 0 }));
+}
+
+export type QueueLiveStats = {
+  waitingCount: number;
+  estWaitMinutes: number | null;
+};
+
+export async function getQueueLiveStats(queueId: string): Promise<QueueLiveStats> {
+  const { count } = await supabase
+    .from('tickets')
+    .select('id', { count: 'exact', head: true })
+    .eq('queue_id', queueId)
+    .in('status', ['pending', 'called']);
+  const waitingCount = count ?? 0;
+
+  const { data: served } = await supabase
+    .from('tickets')
+    .select('service_start_time, completion_time')
+    .eq('queue_id', queueId)
+    .eq('status', 'completed')
+    .not('service_start_time', 'is', null)
+    .not('completion_time', 'is', null)
+    .order('completion_time', { ascending: false })
+    .limit(20);
+
+  let avgServiceMin: number | null = null;
+  if (served && served.length > 0) {
+    const durations = served
+      .map((tk) => (new Date(tk.completion_time!).getTime() - new Date(tk.service_start_time!).getTime()) / 60000)
+      .filter((d) => d > 0 && d < 240);
+    if (durations.length > 0) {
+      avgServiceMin = durations.reduce((a, b) => a + b, 0) / durations.length;
+    }
+  }
+
+  const perPerson = avgServiceMin ?? 10;
+  return {
+    waitingCount,
+    estWaitMinutes: waitingCount > 0 ? Math.round(waitingCount * perPerson) : 0,
+  };
+}

@@ -72,6 +72,57 @@ export async function getMyActiveTicket(queueId: string, userId: string): Promis
     .eq('queue_id', queueId)
     .eq('user_id', userId)
     .in('status', ['pending', 'called', 'in_progress'])
+    .order('created_at', { ascending: false })
+    .limit(1);
+  return data?.[0] ?? null;
+}
+
+function makeConfirmationCode(): string {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+export type BookTicketInput = {
+  queueId: string;
+  userId: string;
+  assignmentId?: string | null;
+  slotStart?: Date | null;
+  slotEnd?: Date | null;
+};
+
+export async function bookTicket(input: BookTicketInput): Promise<Ticket | null> {
+  const { queueId, userId, assignmentId = null, slotStart = null, slotEnd = null } = input;
+  const { count } = await supabase
+    .from('tickets')
+    .select('id', { count: 'exact', head: true })
+    .eq('queue_id', queueId);
+  const seq = (count ?? 0) + 1;
+  const ticketNumber = `TKT-${String(seq).padStart(3, '0')}`;
+
+  const { data: maxPos } = await supabase
+    .from('tickets')
+    .select('position')
+    .eq('queue_id', queueId)
+    .in('status', ['pending', 'called', 'in_progress'])
+    .order('position', { ascending: false })
+    .limit(1)
     .maybeSingle();
+  const nextPos = (maxPos?.position ?? 0) + 1;
+
+  const { data } = await supabase
+    .from('tickets')
+    .insert({
+      queue_id: queueId,
+      user_id: userId,
+      position: nextPos,
+      status: 'pending',
+      booking_time: new Date().toISOString(),
+      ticket_number: ticketNumber,
+      confirmation_code: makeConfirmationCode(),
+      assignment_id: assignmentId,
+      slot_start: slotStart ? slotStart.toISOString() : null,
+      slot_end: slotEnd ? slotEnd.toISOString() : null,
+    })
+    .select()
+    .single();
   return data;
 }

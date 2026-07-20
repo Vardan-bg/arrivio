@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet } from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 
@@ -10,11 +10,10 @@ import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
-import { getActiveQueues } from '@/lib/api/queues';
+import { useLocation } from '@/contexts/location';
 import { getMyTickets } from '@/lib/api/tickets';
-import type { Tables } from '@/types/database';
-
-type Queue = Tables<'queues'>;
+import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
+import { COUNTRIES } from '@/lib/constants/countries';
 
 const DASHBOARDS: Record<UserRole, string> = {
   owner: '/(app)/owner',
@@ -26,8 +25,10 @@ export default function UserDashboard() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { user, profile, availableRoles, switchView, signOut, activeView } = useAuth();
+  const { location, locating, setManualLocation, detectLocation } = useLocation();
   const [showSwitcher, setShowSwitcher] = useState(false);
-  const [queues, setQueues] = useState<Queue[]>([]);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
+  const [pickCountry, setPickCountry] = useState<string | null>(null);
 
   const switchableRoles = useMemo(() => availableRoles.filter((r) => r !== 'operator'), [availableRoles]);
   const [myTickets, setMyTickets] = useState<any[]>([]);
@@ -38,10 +39,7 @@ export default function UserDashboard() {
     useCallback(() => {
       if (!user) return;
       setLoading(true);
-      Promise.all([
-        getActiveQueues(),
-        getMyTickets(user.id),
-      ]).then(([q, t]) => { setQueues(q); setMyTickets(t); setLoading(false); });
+      getMyTickets(user.id).then((tk) => { setMyTickets(tk); setLoading(false); });
     }, [user])
   );
 
@@ -51,19 +49,20 @@ export default function UserDashboard() {
     router.replace(DASHBOARDS[r] as any);
   }
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
-      </SafeAreaView>
-    );
-  }
+  const selectedCountry = COUNTRIES.find((c) => c.name === pickCountry) ?? null;
 
   return (
     <SafeAreaView style={styles.container}>
       <ThemedView style={styles.header}>
         <ThemedView style={styles.headerRow}>
-          <ThemedText type="title">{t('common.appName')}</ThemedText>
+          <Pressable
+            style={[styles.locationChip, { borderColor: theme.border }]}
+            onPress={() => { setPickCountry(location.country); setShowLocationPicker(true); }}
+          >
+            <ThemedText type="smallBold">
+              {locating ? t('common.loading') : `${location.country}/${location.city}`} ▽
+            </ThemedText>
+          </Pressable>
           <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
             {switchableRoles.length > 1 && (
               <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
@@ -100,20 +99,23 @@ export default function UserDashboard() {
 
       {tab === 'browse' ? (
         <FlatList
-          data={queues}
-          keyExtractor={(i) => i.id}
+          data={QUEUE_CATEGORIES}
+          keyExtractor={(c) => c.value}
+          numColumns={2}
+          columnWrapperStyle={{ gap: Spacing.three }}
           contentContainerStyle={styles.list}
-          ListEmptyComponent={<ThemedView style={styles.center}><ThemedText>{t('home.noQueues')}</ThemedText></ThemedView>}
           renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(`/(app)/user/queues/${item.id}` as any)}>
-              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-                <ThemedText type="subtitle">{item.name}</ThemedText>
-                {item.description && <ThemedText>{item.description}</ThemedText>}
-                <ThemedText type="small">{t(`queue.modeName.${item.mode}`)} · {t(`queue.statusName.${item.status}`)}</ThemedText>
-              </ThemedView>
+            <Pressable
+              style={[styles.categoryCard, { borderColor: theme.border }]}
+              onPress={() => router.push(`/(app)/user/browse/${item.value}` as any)}
+            >
+              <ThemedView style={[styles.categoryDot, { backgroundColor: item.color }]} />
+              <ThemedText type="smallBold">{t(item.labelKey)}</ThemedText>
             </Pressable>
           )}
         />
+      ) : loading ? (
+        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
       ) : (
         <FlatList
           data={myTickets}
@@ -124,6 +126,7 @@ export default function UserDashboard() {
             <Pressable onPress={() => router.push(`/(app)/user/queues/${item.queue_id}` as any)}>
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <ThemedText type="subtitle">{item.queue?.name ?? t('queue.unknown')}</ThemedText>
+                {item.ticket_number && <ThemedText type="smallBold">{item.ticket_number}</ThemedText>}
                 <ThemedText type="small">{t('queue.positionLabel', { position: item.position ?? '-' })}</ThemedText>
                 <ThemedText type="small">{t(`queue.ticketStatus.${item.status}`)}</ThemedText>
               </ThemedView>
@@ -133,6 +136,39 @@ export default function UserDashboard() {
       )}
 
       <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={() => signOut('/(auth)/sign-in')} />
+
+      <Modal visible={showLocationPicker} transparent animationType="fade" onRequestClose={() => setShowLocationPicker(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setShowLocationPicker(false)}>
+          <Pressable onPress={(e) => e.stopPropagation()}>
+            <ThemedView type="backgroundElement" style={styles.modalSheet}>
+              <ThemedText type="subtitle">{t('location.choose')}</ThemedText>
+              <Button title={t('location.useGps')} variant="secondary" onPress={() => { detectLocation(); setShowLocationPicker(false); }} />
+              <ScrollView style={{ maxHeight: 300 }}>
+                {(selectedCountry ? selectedCountry.cities : COUNTRIES.map((c) => c.name)).map((name) => (
+                  <Pressable
+                    key={name}
+                    style={styles.modalOption}
+                    onPress={() => {
+                      if (selectedCountry) {
+                        setManualLocation(selectedCountry.name, name);
+                        setShowLocationPicker(false);
+                        setPickCountry(null);
+                      } else {
+                        setPickCountry(name);
+                      }
+                    }}
+                  >
+                    <ThemedText>{name}</ThemedText>
+                  </Pressable>
+                ))}
+              </ScrollView>
+              {selectedCountry && (
+                <Button title={t('common.back')} variant="ghost" onPress={() => setPickCountry(null)} />
+              )}
+            </ThemedView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -142,6 +178,12 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
   header: { padding: Spacing.four, paddingBottom: Spacing.two, gap: Spacing.one },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  locationChip: {
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
+  },
   roleBadge: {
     backgroundColor: '#444',
     paddingHorizontal: Spacing.two,
@@ -155,4 +197,16 @@ const styles = StyleSheet.create({
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, borderWidth: 1 },
   tabRow: { flexDirection: 'row', paddingHorizontal: Spacing.four, gap: Spacing.two, marginTop: Spacing.two },
   tab: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16 },
+  categoryCard: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+    padding: Spacing.three,
+    gap: Spacing.two,
+    alignItems: 'flex-start',
+  },
+  categoryDot: { width: 28, height: 28, borderRadius: 14 },
+  modalOverlay: { flex: 1, justifyContent: 'center', padding: Spacing.four, backgroundColor: 'rgba(0,0,0,0.4)' },
+  modalSheet: { borderRadius: 12, padding: Spacing.three, gap: Spacing.two },
+  modalOption: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.one },
 });

@@ -34,7 +34,10 @@ export default function AppLayout() {
       <Stack.Screen name="invitations" options={{ title: t('queue.manage.pendingInvites'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="operator/queues/[id]" options={{ title: '', headerBackTitle: t('common.back') }} />
       <Stack.Screen name="owner/queues/[id]" options={{ headerShown: false }} />
-      <Stack.Screen name="user/queues/[id]" options={{ headerShown: false }} />
+      <Stack.Screen name="user/queues/[id]" options={{ title: '', headerBackTitle: t('common.back') }} />
+      <Stack.Screen name="user/browse/[category]" options={{ title: '', headerBackTitle: t('common.back') }} />
+      <Stack.Screen name="user/browse/org/[id]" options={{ title: t('browse.queuesTitle'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen name="user/queues/[id]/book" options={{ title: t('book.title'), headerBackTitle: t('common.back') }} />
     </Stack>
   );
 }
