@@ -114,11 +114,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }
 
   async function signOut() {
-    const wasOwner = profile?.is_queue_owner;
+    const dest = activeView === 'owner' ? '/(auth)/business/login' : '/(auth)/sign-in';
     await supabase.auth.signOut();
     setProfile(null);
     setActiveView('user');
-    router.replace((wasOwner ? '/(auth)/business/login' : '/(auth)/sign-in') as any);
+    router.replace(dest as any);
   }
 
   return (
