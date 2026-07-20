@@ -106,6 +106,7 @@ export default function BookQueueScreen() {
       setSelectedLeaf(null);
     } else {
       setSelectedLeaf(a);
+      setStep(2);
     }
   }
 
