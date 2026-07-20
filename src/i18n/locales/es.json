@@ -124,6 +124,7 @@
     "yourTicket": "Tu ticket",
     "confirmationCode": "Código de confirmación",
     "bookNow": "Reservar ahora",
+    "cancelBooking": "Cancelar reserva",
     "errNoOrg": "Selecciona una organización.",
     "errNoMode": "Selecciona un modo.",
     "errNoName": "El nombre de la cola es obligatorio.",

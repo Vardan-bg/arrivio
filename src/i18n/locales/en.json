@@ -124,6 +124,7 @@
     "yourTicket": "Your ticket",
     "confirmationCode": "Confirmation code",
     "bookNow": "Book now",
+    "cancelBooking": "Cancel booking",
     "errNoOrg": "Please select an organization.",
     "errNoMode": "Please select a mode.",
     "errNoName": "Queue name is required.",

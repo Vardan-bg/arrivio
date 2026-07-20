@@ -11,7 +11,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { getQueueById } from '@/lib/api/queues';
-import { getMyActiveTicket } from '@/lib/api/tickets';
+import { getMyActiveTicket, cancelTicket } from '@/lib/api/tickets';
 import { getQueueLiveStats, type QueueLiveStats } from '@/lib/api/browse';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
 import type { Tables } from '@/types/database';
@@ -35,6 +35,17 @@ export default function UserQueueScreen() {
   const [stats, setStats] = useState<QueueLiveStats | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [cancelling, setCancelling] = useState(false);
+
+  async function handleCancel() {
+    if (!myTicket || !id || !user) return;
+    setCancelling(true);
+    await cancelTicket(myTicket.id);
+    setMyTicket(null);
+    const liveStats = await getQueueLiveStats(id);
+    setStats(liveStats);
+    setCancelling(false);
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -161,6 +172,14 @@ export default function UserQueueScreen() {
             >
               <ThemedText style={styles.statusText}>{t(`queue.ticketStatus.${myTicket.status}`)}</ThemedText>
             </ThemedView>
+            {(myTicket.status === 'pending' || myTicket.status === 'called') && (
+              <Button
+                title={cancelling ? t('common.loading') : t('queue.cancelBooking')}
+                variant="danger"
+                disabled={cancelling}
+                onPress={handleCancel}
+              />
+            )}
           </ThemedView>
         ) : (
           <ThemedView style={styles.bookCta}>

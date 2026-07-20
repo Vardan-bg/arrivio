@@ -81,6 +81,10 @@ function makeConfirmationCode(): string {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
+export async function cancelTicket(ticketId: string): Promise<void> {
+  await supabase.from('tickets').update({ status: 'cancelled' }).eq('id', ticketId);
+}
+
 export type BookTicketInput = {
   queueId: string;
   userId: string;
