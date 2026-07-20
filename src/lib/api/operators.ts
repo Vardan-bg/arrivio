@@ -54,6 +54,15 @@ export async function getQueueOperators(queueId: string): Promise<QueueOperator[
   }));
 }
 
+export async function getMyOperatorAssignmentIds(queueId: string, operatorId: string): Promise<string[]> {
+  const { data } = await supabase
+    .from('operator_assignments')
+    .select('assignment_id')
+    .eq('queue_id', queueId)
+    .eq('operator_id', operatorId);
+  return data?.map((r) => r.assignment_id) ?? [];
+}
+
 export async function getPendingInvitations(queueId: string): Promise<PendingInvitation[]> {
   const { data } = await supabase
     .from('operator_invitations')

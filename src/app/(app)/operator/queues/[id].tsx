@@ -12,12 +12,17 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { getQueueById } from '@/lib/api/queues';
 import { getQueueTickets, updateTicketStatus } from '@/lib/api/tickets';
+import { getMyOperatorAssignmentIds } from '@/lib/api/operators';
+import { getQueueAssignments } from '@/lib/api/queue-assignments';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
 type Ticket = Tables<'tickets'> & {
   profile?: { first_name: string | null; last_name: string | null } | null;
 };
+type Assignment = Tables<'queue_assignments'>;
+
+type ActionableStatus = 'called' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
 
 export default function OperatorQueueScreen() {
   const { t } = useTranslation();
@@ -28,23 +33,44 @@ export default function OperatorQueueScreen() {
 
   const [queue, setQueue] = useState<QueueRow | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [assignmentNames, setAssignmentNames] = useState<Record<string, string>>({});
+  const [myAssignmentIds, setMyAssignmentIds] = useState<string[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const waiting = useMemo(() => tickets.filter((t) => t.status === 'waiting'), [tickets]);
+  const visibleTickets = useMemo(() => {
+    const scoped = myAssignmentIds.length > 0
+      ? tickets.filter((tk) => tk.assignment_id != null && myAssignmentIds.includes(tk.assignment_id))
+      : tickets;
+    if (showHistory) return scoped;
+    return scoped.filter((tk) => tk.status === 'waiting' || tk.status === 'called' || tk.status === 'in_progress');
+  }, [tickets, myAssignmentIds, showHistory]);
+
+  const waiting = useMemo(
+    () => visibleTickets.filter((t) => t.status === 'waiting'),
+    [visibleTickets]
+  );
   const nextPending = waiting[0];
 
   const fetchData = useCallback(async () => {
-    if (!id) return;
+    if (!id || !profile) return;
     try {
-      const [q, t] = await Promise.all([getQueueById(id), getQueueTickets(id)]);
+      const [q, t, asgns, myAsgnIds] = await Promise.all([
+        getQueueById(id),
+        getQueueTickets(id),
+        getQueueAssignments(id),
+        getMyOperatorAssignmentIds(id, profile.id),
+      ]);
       setQueue(q as QueueRow | null);
       setTickets(t as Ticket[]);
+      setAssignmentNames(Object.fromEntries(asgns.map((a: Assignment) => [a.id, a.name])));
+      setMyAssignmentIds(myAsgnIds);
     } catch {
       // data stays empty, loading resolves
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, profile]);
 
   useFocusEffect(
     useCallback(() => {
@@ -61,11 +87,10 @@ export default function OperatorQueueScreen() {
     return () => clearInterval(iv);
   }, [id, fetchData]);
 
-  async function handleTicketAction(ticketId: string, status: 'called' | 'in_progress' | 'completed' | 'cancelled') {
+  async function handleTicketAction(ticketId: string, status: ActionableStatus) {
     if (!id) return;
     await updateTicketStatus(ticketId, status);
-    const updated = await getQueueTickets(id);
-    setTickets(updated);
+    await fetchData();
   }
 
   function handleCallNext() {
@@ -132,16 +157,31 @@ export default function OperatorQueueScreen() {
       </ThemedView>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {tickets.length === 0 && (
+        <View style={styles.historyRow}>
+          <ThemedText type="small">
+            {t('queue.waiting', { count: waiting.length })}
+          </ThemedText>
+          <Pressable onPress={() => setShowHistory((s) => !s)}>
+            <ThemedText type="link">{showHistory ? t('queue.hideHistory') : t('queue.showHistory')}</ThemedText>
+          </Pressable>
+        </View>
+        {myAssignmentIds.length > 0 && (
+          <ThemedText type="small" style={styles.filterHint}>
+            {t('queue.filteredByServices', {
+              names: myAssignmentIds.map((aid) => assignmentNames[aid]).filter(Boolean).join(', '),
+            })}
+          </ThemedText>
+        )}
+        {visibleTickets.length === 0 && (
           <ThemedView style={styles.center}>
             <ThemedText>{t('queue.noTickets')}</ThemedText>
             {queue.mode === 'queue' && <ThemedText type="small">{t('queue.shareLinkHint')}</ThemedText>}
           </ThemedView>
         )}
-        {tickets.map((item) => (
+        {visibleTickets.map((item) => (
           <ThemedView key={item.id} style={[styles.ticketCard, { borderColor: theme.border }]}>
             <ThemedView style={styles.ticketRow}>
-              {item.position && <ThemedText type="subtitle">#{item.position}</ThemedText>}
+              <ThemedText type="subtitle">{item.ticket_number ?? `#${item.position ?? '-'}`}</ThemedText>
               <ThemedView
                 style={[
                   styles.statusBadge,
@@ -150,11 +190,15 @@ export default function OperatorQueueScreen() {
                   item.status === 'in_progress' && styles.badgeProgress,
                   item.status === 'completed' && styles.badgeDone,
                   item.status === 'cancelled' && styles.badgeCancelled,
+                  item.status === 'no_show' && styles.badgeNoShow,
                 ]}
               >
                 <ThemedText style={styles.statusText}>{t(`queue.ticketStatus.${item.status}`)}</ThemedText>
               </ThemedView>
             </ThemedView>
+            {item.assignment_id && assignmentNames[item.assignment_id] && (
+              <ThemedText type="smallBold">{assignmentNames[item.assignment_id]}</ThemedText>
+            )}
             {item.profile && (
               <ThemedText type="small">
                 {item.profile.first_name ?? ''} {item.profile.last_name ?? ''}
@@ -182,6 +226,9 @@ export default function OperatorQueueScreen() {
                 <Pressable style={styles.smallBtn} onPress={() => handleTicketAction(item.id, 'in_progress')}>
                   <ThemedText style={styles.btnText}>{t('queue.start')}</ThemedText>
                 </Pressable>
+                <Pressable style={styles.smallBtnNeutral} onPress={() => handleTicketAction(item.id, 'no_show')}>
+                  <ThemedText style={styles.btnText}>{t('queue.noShow')}</ThemedText>
+                </Pressable>
                 <Pressable style={styles.smallBtnDanger} onPress={() => handleTicketAction(item.id, 'cancelled')}>
                   <ThemedText style={styles.btnText}>{t('common.cancel')}</ThemedText>
                 </Pressable>
@@ -191,6 +238,9 @@ export default function OperatorQueueScreen() {
               <ThemedView style={styles.ticketActions}>
                 <Pressable style={styles.smallBtn} onPress={() => handleTicketAction(item.id, 'completed')}>
                   <ThemedText style={styles.btnText}>{t('queue.complete')}</ThemedText>
+                </Pressable>
+                <Pressable style={styles.smallBtnNeutral} onPress={() => handleTicketAction(item.id, 'no_show')}>
+                  <ThemedText style={styles.btnText}>{t('queue.noShow')}</ThemedText>
                 </Pressable>
               </ThemedView>
             )}
@@ -216,6 +266,9 @@ const styles = StyleSheet.create({
   btnText: { color: '#fff', fontWeight: '600' },
   smallBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   smallBtnDanger: { backgroundColor: '#b91c1c', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
+  smallBtnNeutral: { backgroundColor: '#6b7280', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
+  historyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.four, marginTop: Spacing.two },
+  filterHint: { paddingHorizontal: Spacing.four, opacity: 0.7 },
   statusBadge: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, borderRadius: 12 },
   statusText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   badgePending: { backgroundColor: '#f59e0b' },
@@ -223,4 +276,5 @@ const styles = StyleSheet.create({
   badgeProgress: { backgroundColor: '#8b5cf6' },
   badgeDone: { backgroundColor: '#22c55e' },
   badgeCancelled: { backgroundColor: '#6b7280' },
+  badgeNoShow: { backgroundColor: '#111827' },
 });
