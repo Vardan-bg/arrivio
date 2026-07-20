@@ -76,7 +76,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
-      if (session?.user) fetchProfile(session.user.id);
+      if (session?.user) { setProfile(null); setActiveView('user'); fetchProfile(session.user.id); }
       else { setProfile(null); setActiveView('user'); }
     });
 
