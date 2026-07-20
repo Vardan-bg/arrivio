@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Redirect, router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -10,11 +10,11 @@ import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
-import { getMyOperatorQueues } from '@/lib/api/queues';
-import { getMyPendingInvitations } from '@/lib/api/invitations';
-import { supabase } from '@/lib/supabase';
+import { getMyOrganizations } from '@/lib/api/organizations';
+import { getMyQueues } from '@/lib/api/queues';
 import type { Tables } from '@/types/database';
 
+type Organization = Tables<'organizations'>;
 type Queue = Tables<'queues'>;
 
 const DASHBOARDS: Record<UserRole, string> = {
@@ -23,14 +23,13 @@ const DASHBOARDS: Record<UserRole, string> = {
   operator: '/(app)/operator',
 };
 
-export default function OperatorDashboard() {
+export default function OwnerDashboard() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { user, profile, availableRoles, switchView, signOut, activeView } = useAuth();
   const [showSwitcher, setShowSwitcher] = useState(false);
+  const [orgs, setOrgs] = useState<Organization[]>([]);
   const [queues, setQueues] = useState<Queue[]>([]);
-  const [ticketCounts, setTicketCounts] = useState<Record<string, number>>({});
-  const [pendingCount, setPendingCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const switchableRoles = useMemo(() => availableRoles.filter((r) => r !== 'operator'), [availableRoles]);
@@ -39,31 +38,16 @@ export default function OperatorDashboard() {
     useCallback(() => {
       if (!user) return;
       setLoading(true);
-      getMyPendingInvitations().then((invites) => setPendingCount(invites.length));
-      getMyOperatorQueues().then(async (d) => {
-        setQueues(d);
-        const counts: Record<string, number> = {};
-        for (const q of d) {
-          const { count } = await supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', q.id).in('status', ['pending', 'called', 'in_progress']);
-          counts[q.id] = count ?? 0;
-        }
-        setTicketCounts(counts);
+      Promise.all([
+        getMyOrganizations(user.id),
+        getMyQueues(user.id),
+      ]).then(([orgsData, queuesData]) => {
+        setOrgs(orgsData);
+        setQueues(queuesData);
         setLoading(false);
       });
     }, [user])
   );
-
-  // Guard: only operators can access
-  if (!profile) {
-    return (
-      <ThemedView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.background }}>
-        <ThemedText>...</ThemedText>
-      </ThemedView>
-    );
-  }
-  if (!profile?.is_operator) {
-    return <Redirect href={'/(app)/user' as any} />;
-  }
 
   function handleSwitch(r: UserRole) {
     switchView(r);
@@ -85,11 +69,9 @@ export default function OperatorDashboard() {
         <ThemedView style={styles.headerRow}>
           <ThemedText type="title">{t('common.appName')}</ThemedText>
           <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-            {switchableRoles.length > 1 && (
-              <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
-                <ThemedText style={styles.roleBadgeText}>{t('role.operator')} ▽</ThemedText>
-              </Pressable>
-            )}
+            <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
+              <ThemedText style={styles.roleBadgeText}>{t('role.owner')} ▽</ThemedText>
+            </Pressable>
           </ThemedView>
         </ThemedView>
         <ThemedText>{t('home.welcome')}{profile?.first_name ? `, ${profile.first_name}` : ''}!</ThemedText>
@@ -110,30 +92,53 @@ export default function OperatorDashboard() {
       </ThemedView>
 
       <FlatList
-        data={queues}
+        data={orgs}
         keyExtractor={(i) => i.id}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <ThemedView style={styles.center}>
-            <ThemedText>{t('home.noQueues')}</ThemedText>
-            {pendingCount > 0 && <ThemedText type="small">{t('queue.manage.pendingInvites')}: {pendingCount}</ThemedText>}
+        ListHeaderComponent={
+          <ThemedView style={{ gap: Spacing.two, marginBottom: Spacing.one }}>
+            <Button title={t('org.create')} onPress={() => router.push('/(app)/create-org' as any)} />
+            {orgs.length === 0 && <ThemedText>{t('home.noOrgs')}</ThemedText>}
           </ThemedView>
         }
-        renderItem={({ item }) => (
-          <Pressable onPress={() => router.push(`/(app)/operator/queues/${item.id}` as any)}>
-            <ThemedView type="backgroundElement" style={styles.card}>
-              <ThemedText type="subtitle">{item.name}</ThemedText>
-              {item.description && <ThemedText>{item.description}</ThemedText>}
-              <ThemedText type="small">{t(`queue.modeName.${item.mode}`)} · {t(`queue.statusName.${item.status}`)}</ThemedText>
-              <ThemedText type="small">{ticketCounts[item.id] ?? 0} tickets</ThemedText>
-            </ThemedView>
-          </Pressable>
-        )}
+        ListEmptyComponent={
+          <ThemedView style={styles.center}>
+            <ThemedText>{t('home.noOrgsDesc')}</ThemedText>
+          </ThemedView>
+        }
+        renderItem={({ item: org }) => {
+          const orgQueues = queues.filter((q) => q.organization_id === org.id);
+          return (
+            <Pressable onPress={() => router.push(`/(app)/organizations/${org.id}` as any)}>
+              <ThemedView style={[styles.orgCard, { borderColor: theme.border }]}>
+                <ThemedText type="subtitle">{org.name}</ThemedText>
+                {org.description && <ThemedText>{org.description}</ThemedText>}
+                {org.address && <ThemedText type="small">{org.address}</ThemedText>}
+                {orgQueues.length > 0 && (
+                  <ThemedView style={styles.queueList}>
+                    <ThemedText type="smallBold">{t('org.queues')}:</ThemedText>
+                    {orgQueues.map((q) => (
+                      <Pressable key={q.id} onPress={() => router.push(`/(app)/owner/queues/${q.id}` as any)}>
+                        <ThemedView style={styles.queueItem}>
+                          <ThemedText>{q.name}</ThemedText>
+                          <ThemedText type="small">
+                            {t(`queue.modeName.${q.mode}`)} · {t(`queue.statusName.${q.status}`)}
+                          </ThemedText>
+                        </ThemedView>
+                      </Pressable>
+                    ))}
+                  </ThemedView>
+                )}
+                {orgQueues.length === 0 && (
+                  <ThemedText type="small">{t('org.noQueues')}</ThemedText>
+                )}
+              </ThemedView>
+            </Pressable>
+          );
+        }}
       />
 
-      <Button title={`${t('queue.manage.pendingInvites')}${pendingCount > 0 ? ` (${pendingCount})` : ''}`} onPress={() => router.push('/(app)/invitations' as any)} />
-
-      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={() => signOut('/(auth)/sign-in')} />
+      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={() => signOut('/(auth)/owner/sign-in')} />
     </SafeAreaView>
   );
 }
@@ -153,5 +158,7 @@ const styles = StyleSheet.create({
   switcher: { padding: Spacing.two, borderRadius: 8, gap: Spacing.one },
   switcherItem: { padding: Spacing.two, borderRadius: 6 },
   list: { padding: Spacing.four, gap: Spacing.three },
-  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
+  orgCard: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, marginBottom: Spacing.two, borderWidth: 1 },
+  queueList: { marginTop: Spacing.two, gap: Spacing.one, paddingLeft: Spacing.two },
+  queueItem: { padding: Spacing.two, borderRadius: 6 },
 });

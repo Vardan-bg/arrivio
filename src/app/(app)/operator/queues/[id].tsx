@@ -78,21 +78,12 @@ export default function OperatorQueueScreen() {
     await Clipboard.setStringAsync(url);
   }
 
-  // Guard: wait for profile, then check role
+  // Guard handled by operator/_layout; wait for profile before reading role-scoped data
   if (!profile) {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
-      </SafeAreaView>
-    );
-  }
-
-  if (!profile.is_operator) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Stack.Screen options={{ headerShown: false }} />
-        <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
       </SafeAreaView>
     );
   }

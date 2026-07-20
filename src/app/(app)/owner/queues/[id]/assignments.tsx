@@ -9,7 +9,6 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
-import { RequireRole } from '@/lib/guards';
 import { useTheme } from '@/hooks/use-theme';
 import { getQueueAssignments, createAssignment, updateAssignment, deleteAssignment } from '@/lib/api/queue-assignments';
 
@@ -85,9 +84,8 @@ export default function QueueAssignmentsScreen() {
   }
 
   return (
-    <RequireRole role="owner">
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        <Stack.Screen options={{ title: t('queue.manage.sectionAssignments'), headerBackTitle: t('common.back') }} />
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <Stack.Screen options={{ title: t('queue.manage.sectionAssignments'), headerBackTitle: t('common.back') }} />
 
       <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}>
         <ThemedView type="backgroundElement" style={styles.section}>
@@ -120,8 +118,7 @@ export default function QueueAssignmentsScreen() {
           </ThemedView>
         </ThemedView>
       </ScrollView>
-      </SafeAreaView>
-    </RequireRole>
+    </SafeAreaView>
   );
 }
 

@@ -12,7 +12,6 @@ import { Button } from '@/components/button';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/auth';
-import { RequireRole } from '@/lib/guards';
 import { useTheme } from '@/hooks/use-theme';
 import {
   getQueueOperators,
@@ -174,9 +173,8 @@ export default function QueueOperatorsScreen() {
   }
 
   return (
-    <RequireRole role="owner">
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        <Stack.Screen options={{ title: t('queue.manage.sectionOperators'), headerBackTitle: t('common.back') }} />
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <Stack.Screen options={{ title: t('queue.manage.sectionOperators'), headerBackTitle: t('common.back') }} />
 
       <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}>
         {/* Link to assignment tree editor */}
@@ -290,8 +288,7 @@ export default function QueueOperatorsScreen() {
           )}
         </ThemedView>
       </ScrollView>
-      </SafeAreaView>
-    </RequireRole>
+    </SafeAreaView>
   );
 }
 

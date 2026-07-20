@@ -51,8 +51,9 @@
 
 ## Known technical debt
 
-- `categories` table duplicates `queue_assignments` (two service trees) — deprecate categories,
-  migrate ticket.category_id → assignment_id.
+- Legacy `categories` TABLE (per-queue tree) is superseded by `queue_assignments`; 0 tickets use
+  `tickets.category_id`. Deprecate table + FK. NOTE: top-level `QUEUE_CATEGORIES` constant
+  (healthcare/finance/...) on `queues.category` is INTENTIONAL (org/queue classification) — keep.
 - ticket_status uses 'pending' where product language is "Waiting" — consider enum rename
   (pending → waiting) with migration; touches operator filters.
 - Dashboards use hidden headers + inline header dupes — unify with visible headers everywhere.
