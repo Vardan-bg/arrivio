@@ -143,7 +143,7 @@ export default function OwnerDashboard() {
         }}
       />
 
-      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={signOut} />
+      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={() => signOut()} />
     </SafeAreaView>
   );
 }

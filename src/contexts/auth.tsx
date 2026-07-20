@@ -27,7 +27,7 @@ type AuthContextValue = {
   refreshProfile: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, firstName?: string, lastName?: string, isOwner?: boolean, isOperator?: boolean) => Promise<{ error: Error | null }>;
-  signOut: () => Promise<void>;
+  signOut: (dest?: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -113,12 +113,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return { error };
   }
 
-  async function signOut() {
-    const dest = activeView === 'owner' ? '/(auth)/business/login' : '/(auth)/sign-in';
+  async function signOut(dest?: string) {
     await supabase.auth.signOut();
     setProfile(null);
     setActiveView('user');
-    router.replace(dest as any);
+    router.replace((dest ?? (activeView === 'owner' ? '/(auth)/business/sign-in' : '/(auth)/sign-in')) as any);
   }
 
   return (

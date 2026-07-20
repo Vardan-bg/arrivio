@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -19,8 +19,17 @@ export function HeaderRight() {
   const theme = useTheme();
   const { availableRoles, switchView, signOut, activeView } = useAuth();
   const [showSwitcher, setShowSwitcher] = useState(false);
+  const pathname = usePathname();
 
   const switchableRoles = availableRoles.filter((r) => r !== 'operator');
+
+  /** Determine sign-out destination from current URL (not activeView) */
+  function signOutDest(): string | undefined {
+    const isOwnerRoute = pathname.startsWith('/(app)/owner') || pathname.startsWith('/owner');
+    if (isOwnerRoute) return '/(auth)/business/sign-in';
+    // operator or user sub-routes → user sign-in
+    return '/(auth)/sign-in';
+  }
 
   function handleSwitch(r: UserRole) {
     switchView(r);
@@ -33,7 +42,7 @@ export function HeaderRight() {
       <Pressable onPress={() => setShowSwitcher(!showSwitcher)}>
         <ThemedText style={styles.roleText}>{t(`role.${activeView}`)} ▽</ThemedText>
       </Pressable>
-      <Pressable onPress={() => { signOut(); }}>
+      <Pressable onPress={() => signOut(signOutDest())}>
         <ThemedText style={{ color: 'red' }}>{t('auth.signOut')}</ThemedText>
       </Pressable>
       {showSwitcher && switchableRoles.length > 1 && (

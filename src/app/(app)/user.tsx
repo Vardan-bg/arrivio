@@ -132,7 +132,7 @@ export default function UserDashboard() {
         />
       )}
 
-      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={signOut} />
+      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={() => signOut()} />
     </SafeAreaView>
   );
 }

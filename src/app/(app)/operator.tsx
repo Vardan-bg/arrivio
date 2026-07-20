@@ -126,7 +126,7 @@ export default function OperatorDashboard() {
 
       <Button title={`${t('queue.manage.pendingInvites')}${pendingCount > 0 ? ` (${pendingCount})` : ''}`} onPress={() => router.push('/(app)/invitations' as any)} />
 
-      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={signOut} />
+      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={() => signOut()} />
     </SafeAreaView>
   );
 }
