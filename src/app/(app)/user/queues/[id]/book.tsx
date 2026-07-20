@@ -54,6 +54,7 @@ export default function BookQueueScreen() {
   );
 
   const hours = useMemo(() => ((queue?.working_hours ?? {}) as Record<string, DayHours>), [queue]);
+  const hasConfiguredHours = useMemo(() => Object.values(hours).some((h) => h?.enabled), [hours]);
 
   const currentParent = path.length > 0 ? path[path.length - 1] : null;
   const levelItems = useMemo(
@@ -74,15 +75,18 @@ export default function BookQueueScreen() {
     for (let i = 0; i < DAYS_AHEAD; i++) {
       const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
       const key = JS_DAY_TO_KEY[d.getDay()];
-      if (hours[key]?.enabled) out.push(d);
+      if (hasConfiguredHours ? hours[key]?.enabled : true) out.push(d);
     }
     return out;
-  }, [hours]);
+  }, [hours, hasConfiguredHours]);
 
   const timeSlots = useMemo(() => {
     if (!selectedDate) return [];
     const key = JS_DAY_TO_KEY[selectedDate.getDay()];
-    const h = hours[key];
+    const configured = hours[key];
+    const h = hasConfiguredHours
+      ? configured
+      : { enabled: true, start: '09:00', end: '17:00' };
     if (!h?.enabled || !h.start || !h.end) return [];
     const [sh, sm] = h.start.split(':').map(Number);
     const [eh, em] = h.end.split(':').map(Number);
@@ -98,7 +102,7 @@ export default function BookQueueScreen() {
       cursor.setMinutes(cursor.getMinutes() + SLOT_STEP_MIN);
     }
     return slots;
-  }, [selectedDate, hours]);
+  }, [selectedDate, hours, hasConfiguredHours]);
 
   function handleSelectNode(a: Assignment) {
     if (hasChildren(a)) {
