@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
 import { getMyOperatorQueues } from '@/lib/api/queues';
 import { getMyPendingInvitations } from '@/lib/api/invitations';
+import { getMyOperatorAssignmentIds } from '@/lib/api/operators';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
 
@@ -35,23 +36,74 @@ export default function OperatorDashboard() {
 
   const switchableRoles = useMemo(() => availableRoles.filter((r) => r !== 'operator'), [availableRoles]);
 
+  const channelsRef = useRef<ReturnType<typeof supabase.channel>[]>([]);
+
+  const refetchCounts = useCallback(async () => {
+    if (!profile) return;
+    const d = await getMyOperatorQueues();
+    setQueues(d);
+    const counts: Record<string, number> = {};
+    for (const q of d) {
+      const myAsgnIds = await getMyOperatorAssignmentIds(q.id, profile.id);
+      let total = 0;
+      if (myAsgnIds.length > 0) {
+        const [{ count: c1 }, { count: c2 }] = await Promise.all([
+          supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', q.id).in('status', ['waiting', 'called', 'in_progress']).is('assignment_id', null),
+          supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', q.id).in('status', ['waiting', 'called', 'in_progress']).in('assignment_id', myAsgnIds),
+        ]);
+        total = (c1 ?? 0) + (c2 ?? 0);
+      } else {
+        total = 0;
+      }
+      counts[q.id] = total;
+    }
+    setTicketCounts(counts);
+    return d;
+  }, [profile]);
+
   useFocusEffect(
     useCallback(() => {
-      if (!user) return;
+      if (!user || !profile) return;
       setLoading(true);
-      getMyPendingInvitations().then((invites) => setPendingCount(invites.length));
-      getMyOperatorQueues().then(async (d) => {
-        setQueues(d);
-        const counts: Record<string, number> = {};
-        for (const q of d) {
-          const { count } = await supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', q.id).in('status', ['waiting', 'called', 'in_progress']);
-          counts[q.id] = count ?? 0;
-        }
-        setTicketCounts(counts);
+      Promise.all([
+        getMyPendingInvitations(),
+        refetchCounts(),
+      ]).then(([invites]) => {
+        setPendingCount(invites.length);
         setLoading(false);
       });
-    }, [user])
+    }, [user, profile, refetchCounts])
   );
+
+  useEffect(() => {
+    const qIds = queues.map((q) => q.id);
+    if (qIds.length === 0 || !profile) return;
+
+    const channels = qIds.map((qid) => {
+      const ch = supabase
+        .channel(`dash-tickets:${qid}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tickets', filter: `queue_id=eq.${qid}` }, () => {
+          getMyOperatorAssignmentIds(qid, profile.id).then((myAsgnIds) => {
+            const p = myAsgnIds.length > 0
+              ? Promise.all([
+                  supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', qid).in('status', ['waiting', 'called', 'in_progress']).is('assignment_id', null),
+                  supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', qid).in('status', ['waiting', 'called', 'in_progress']).in('assignment_id', myAsgnIds),
+                ]).then(([c1, c2]) => (c1.count ?? 0) + (c2.count ?? 0))
+              : Promise.resolve(0);
+            p.then((t) => setTicketCounts((prev) => ({ ...prev, [qid]: t })));
+          });
+        })
+        .subscribe();
+      return ch;
+    });
+
+    channelsRef.current = channels;
+
+    return () => {
+      channels.forEach((ch) => supabase.removeChannel(ch));
+      channelsRef.current = [];
+    };
+  }, [queues, profile]);
 
   function handleSwitch(r: UserRole) {
     switchView(r);
@@ -119,7 +171,9 @@ export default function OperatorDashboard() {
         )}
       />
 
-      <Button title={`${t('queue.manage.pendingInvites')}${pendingCount > 0 ? ` (${pendingCount})` : ''}`} onPress={() => router.push('/(app)/invitations' as any)} />
+      {pendingCount > 0 && (
+        <Button title={`${t('queue.manage.pendingInvites')} (${pendingCount})`} onPress={() => router.push('/(app)/invitations' as any)} />
+      )}
 
       <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={() => signOut('/(auth)/sign-in')} />
     </SafeAreaView>

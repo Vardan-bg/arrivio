@@ -72,7 +72,7 @@ export default function InvitationsPage() {
               onPress={() => handleAccept(item)}
               disabled={redeeming === item.id}
             >
-              <ThemedText style={styles.btnText}>{t('common.save')}</ThemedText>
+              <ThemedText style={styles.btnText}>{t('common.accept')}</ThemedText>
             </Pressable>
           </ThemedView>
         )}

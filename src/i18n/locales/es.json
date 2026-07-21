@@ -21,7 +21,8 @@
     "lastName": "Apellido",
     "notFound": "No encontrado",
     "success": "Listo",
-    "copy": "Copiar"
+    "copy": "Copiar",
+    "accept": "Aceptar"
   },
   "auth": {
     "signIn": "Iniciar sesión",
@@ -115,7 +116,7 @@
     "noShow": "No se presentó",
     "showHistory": "Mostrar historial",
     "hideHistory": "Ocultar historial",
-    "filteredByServices": "Mostrando tickets para: {{names}}",
+    "filteredByServices": "Asignado a: {{names}}",
     "noTickets": "Aún no hay tickets.",
     "shareLinkHint": "Comparte el enlace de la fila para que los usuarios se unan.",
     "yourPosition": "Tu posición",

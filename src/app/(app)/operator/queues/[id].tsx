@@ -3,23 +3,21 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import * as Clipboard from 'expo-clipboard';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
+import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
-import { getQueueTickets, updateTicketStatus } from '@/lib/api/tickets';
+import { updateTicketStatus } from '@/lib/api/tickets';
 import { getMyOperatorAssignmentIds } from '@/lib/api/operators';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
+import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
-type Ticket = Tables<'tickets'> & {
-  profile?: { first_name: string | null; last_name: string | null } | null;
-};
 type Assignment = Tables<'queue_assignments'>;
 
 type ActionableStatus = 'called' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
@@ -29,10 +27,9 @@ export default function OperatorQueueScreen() {
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile } = useAuth();
-  const focused = useRef(false);
 
   const [queue, setQueue] = useState<QueueRow | null>(null);
-  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const { tickets, refresh } = useQueueTicketsRealtime(id ?? '');
   const [assignmentNames, setAssignmentNames] = useState<Record<string, string>>({});
   const [myAssignmentIds, setMyAssignmentIds] = useState<string[]>([]);
   const [showHistory, setShowHistory] = useState(false);
@@ -40,8 +37,8 @@ export default function OperatorQueueScreen() {
 
   const visibleTickets = useMemo(() => {
     const scoped = myAssignmentIds.length > 0
-      ? tickets.filter((tk) => tk.assignment_id != null && myAssignmentIds.includes(tk.assignment_id))
-      : tickets;
+      ? tickets.filter((tk) => tk.assignment_id == null || myAssignmentIds.includes(tk.assignment_id))
+      : [];
     if (showHistory) return scoped;
     return scoped.filter((tk) => tk.status === 'waiting' || tk.status === 'called' || tk.status === 'in_progress');
   }, [tickets, myAssignmentIds, showHistory]);
@@ -52,55 +49,41 @@ export default function OperatorQueueScreen() {
   );
   const nextPending = waiting[0];
 
-  const fetchData = useCallback(async () => {
-    if (!id || !profile) return;
-    try {
-      const [q, t, asgns, myAsgnIds] = await Promise.all([
-        getQueueById(id),
-        getQueueTickets(id),
-        getQueueAssignments(id),
-        getMyOperatorAssignmentIds(id, profile.id),
-      ]);
-      setQueue(q as QueueRow | null);
-      setTickets(t as Ticket[]);
-      setAssignmentNames(Object.fromEntries(asgns.map((a: Assignment) => [a.id, a.name])));
-      setMyAssignmentIds(myAsgnIds);
-    } catch {
-      // data stays empty, loading resolves
-    } finally {
-      setLoading(false);
-    }
-  }, [id, profile]);
-
   useFocusEffect(
     useCallback(() => {
-      if (!id) return;
-      focused.current = true;
+      if (!id || !profile) return;
       setLoading(true);
-      fetchData();
-      return () => { focused.current = false; };
-    }, [id, fetchData])
+      Promise.all([
+        getQueueById(id),
+        getQueueAssignments(id),
+        getMyOperatorAssignmentIds(id, profile.id),
+        refresh(),
+      ]).then(([q, asgns, myAsgnIds]) => {
+        setQueue(q as QueueRow | null);
+        setAssignmentNames(Object.fromEntries(asgns.map((a: Assignment) => [a.id, a.name])));
+        setMyAssignmentIds(myAsgnIds);
+      }).finally(() => setLoading(false));
+    }, [id, profile, refresh])
   );
 
   useEffect(() => {
-    const iv = setInterval(() => { if (focused.current && id) fetchData(); }, 10000);
-    return () => clearInterval(iv);
-  }, [id, fetchData]);
+    if (!id || !profile) return;
+    const ch = supabase
+      .channel(`op-asgn:${id}:${profile.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'operator_assignments', filter: `queue_id=eq.${id}` }, () => {
+        getMyOperatorAssignmentIds(id, profile.id).then(setMyAssignmentIds);
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [id, profile]);
 
   async function handleTicketAction(ticketId: string, status: ActionableStatus) {
     if (!id) return;
     await updateTicketStatus(ticketId, status);
-    await fetchData();
   }
 
   function handleCallNext() {
     if (nextPending) handleTicketAction(nextPending.id, 'called');
-  }
-
-  async function handleCopyLink() {
-    const base = typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.host}` : '';
-    const url = `${base}/queues/${id}/operator?email=`;
-    await Clipboard.setStringAsync(url);
   }
 
   // Guard handled by operator/_layout; wait for profile before reading role-scoped data
@@ -151,9 +134,6 @@ export default function OperatorQueueScreen() {
             </Pressable>
           </View>
         )}
-        <Pressable style={styles.shareBtn} onPress={handleCopyLink}>
-          <ThemedText style={styles.btnText}>{t('common.copyLink')}</ThemedText>
-        </Pressable>
       </ThemedView>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -181,7 +161,12 @@ export default function OperatorQueueScreen() {
         {visibleTickets.map((item) => (
           <ThemedView key={item.id} style={[styles.ticketCard, { borderColor: theme.border }]}>
             <ThemedView style={styles.ticketRow}>
-              <ThemedText type="subtitle">{item.ticket_number ?? `#${item.position ?? '-'}`}</ThemedText>
+              <ThemedView>
+                <ThemedText type="subtitle">{item.ticket_number ?? t('queue.yourTicket')}</ThemedText>
+                {item.position != null && (
+                  <ThemedText type="small">{t('queue.positionLabel', { position: item.position })}</ThemedText>
+                )}
+              </ThemedView>
               <ThemedView
                 style={[
                   styles.statusBadge,
@@ -258,7 +243,6 @@ const styles = StyleSheet.create({
   infoCard: { padding: Spacing.four, gap: Spacing.one, borderBottomWidth: 1 },
   callNextRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.two },
   callNextBtn: { backgroundColor: '#2563eb', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 8 },
-  shareBtn: { marginTop: Spacing.two, backgroundColor: '#333', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6, alignSelf: 'flex-start' },
   btnDisabled: { opacity: 0.4 },
   ticketCard: { padding: Spacing.three, borderRadius: Spacing.two, gap: Spacing.one, marginHorizontal: Spacing.four, marginTop: Spacing.two, borderWidth: 1 },
   ticketRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

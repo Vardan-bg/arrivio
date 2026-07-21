@@ -21,7 +21,8 @@
     "lastName": "Last name",
     "notFound": "Not found",
     "success": "Done",
-    "copy": "Copy"
+    "copy": "Copy",
+    "accept": "Accept"
   },
   "auth": {
     "signIn": "Sign in",
@@ -115,12 +116,13 @@
     "noShow": "No show",
     "showHistory": "Show history",
     "hideHistory": "Hide history",
-    "filteredByServices": "Showing tickets for: {{names}}",
+    "filteredByServices": "Assigned to: {{names}}",
     "noTickets": "No tickets yet.",
     "shareLinkHint": "Share the queue link so users can join.",
     "yourPosition": "Your position",
     "positionLabel": "Position #{{position}}",
     "unknown": "Unknown queue",
+    "ticketLabel": "Ticket",
     "dayClosed": "Closed",
     "services": "Services",
     "currentCount": "In queue now",

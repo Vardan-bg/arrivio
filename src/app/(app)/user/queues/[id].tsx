@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,19 +10,35 @@ import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
+import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
-import { getMyActiveTicket, cancelTicket } from '@/lib/api/tickets';
-import { getQueueLiveStats, type QueueLiveStats } from '@/lib/api/browse';
+import { cancelTicket } from '@/lib/api/tickets';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
-type Ticket = Tables<'tickets'>;
 type Assignment = Tables<'queue_assignments'>;
 
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+const ACTIVE_STATUSES = ['waiting', 'called', 'in_progress'];
 
 type DayHours = { enabled?: boolean; start?: string; end?: string };
+
+function computeStats(tickets: { status: string; service_start_time?: string | null; completion_time?: string | null }[]) {
+  const waitingCount = tickets.filter((t) => t.status === 'waiting' || t.status === 'called').length;
+  const completed = tickets.filter((t) => t.status === 'completed' && t.service_start_time && t.completion_time);
+  let avgMin = 10;
+  if (completed.length > 0) {
+    const durations = completed
+      .map((t) => (new Date(t.completion_time!).getTime() - new Date(t.service_start_time!).getTime()) / 60000)
+      .filter((d) => d > 0 && d < 240);
+    if (durations.length > 0) avgMin = durations.reduce((a, b) => a + b, 0) / durations.length;
+  }
+  return {
+    waitingCount,
+    estWaitMinutes: waitingCount > 0 ? Math.round(waitingCount * avgMin) : 0,
+  };
+}
 
 export default function UserQueueScreen() {
   const { t } = useTranslation();
@@ -30,43 +46,39 @@ export default function UserQueueScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
 
+  const { tickets, loading: ticketsLoading } = useQueueTicketsRealtime(id ?? '');
   const [queue, setQueue] = useState<QueueRow | null>(null);
-  const [myTicket, setMyTicket] = useState<Ticket | null>(null);
-  const [stats, setStats] = useState<QueueLiveStats | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
 
+  const myTicket = useMemo(
+    () => tickets.find((t) => t.user_id === user?.id && ACTIVE_STATUSES.includes(t.status)) ?? null,
+    [tickets, user?.id],
+  );
+
+  const stats = useMemo(() => computeStats(tickets), [tickets]);
+
   async function handleCancel() {
-    if (!myTicket || !id || !user) return;
+    if (!myTicket) return;
     setCancelling(true);
     await cancelTicket(myTicket.id);
-    setMyTicket(null);
-    const liveStats = await getQueueLiveStats(id);
-    setStats(liveStats);
     setCancelling(false);
   }
 
   useFocusEffect(
     useCallback(() => {
       if (!id || !user) return;
-      setLoading(true);
-      Promise.all([
-        getQueueById(id),
-        getMyActiveTicket(id, user.id),
-        getQueueLiveStats(id),
-        getQueueAssignments(id),
-      ]).then(([q, ticket, liveStats, asgns]) => {
+      setPageLoading(true);
+      Promise.all([getQueueById(id), getQueueAssignments(id)]).then(([q, asgns]) => {
         setQueue(q as QueueRow | null);
-        setMyTicket(ticket as Ticket | null);
-        setStats(liveStats);
         setAssignments(asgns);
-        setLoading(false);
+        setPageLoading(false);
       });
-    }, [id, user])
+    }, [id, user]),
   );
 
-  if (loading) {
+  if (pageLoading && ticketsLoading) {
     return (
       <SafeAreaView style={styles.container}>
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
@@ -136,12 +148,12 @@ export default function UserQueueScreen() {
 
         <ThemedView style={styles.statsRow}>
           <ThemedView style={[styles.statCard, { borderColor: theme.border }]}>
-            <ThemedText type="title">{stats?.waitingCount ?? 0}</ThemedText>
+            <ThemedText type="title">{stats.waitingCount}</ThemedText>
             <ThemedText type="small">{t('queue.currentCount')}</ThemedText>
           </ThemedView>
           <ThemedView style={[styles.statCard, { borderColor: theme.border }]}>
             <ThemedText type="title">
-              {stats?.estWaitMinutes == null ? '—' : stats.estWaitMinutes === 0 ? '0' : `~${stats.estWaitMinutes}`}
+              {stats.estWaitMinutes === 0 ? '0' : `~${stats.estWaitMinutes}`}
             </ThemedText>
             <ThemedText type="small">{t('queue.estWait')}</ThemedText>
           </ThemedView>

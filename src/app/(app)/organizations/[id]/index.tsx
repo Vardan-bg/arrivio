@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams, router } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
 
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
@@ -205,6 +206,21 @@ export default function OrgDetailScreen() {
                 title={t('queue.manage.sectionAssignments')}
                 variant="secondary"
                 onPress={() => router.push(`/(app)/owner/queues/${item.id}/assignments` as any)}
+              />
+            </ThemedView>
+            <ThemedView style={styles.cardActions}>
+              <Button
+                title={t('common.copyLink')}
+                variant="ghost"
+                onPress={async () => {
+                  const base = typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.host}` : '';
+                  await Clipboard.setStringAsync(`${base}/queues/${item.id}/operator/sign-in`);
+                }}
+              />
+              <Button
+                title={t('common.open')}
+                variant="ghost"
+                onPress={() => router.push(`/(app)/user/queues/${item.id}` as any)}
               />
             </ThemedView>
           </ThemedView>

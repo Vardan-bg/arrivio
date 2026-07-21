@@ -81,13 +81,11 @@ export function LocationProvider({ children }: PropsWithChildren) {
             longitude: parsed.longitude ?? null,
             source: 'manual',
           });
-          setLocating(false);
-          return;
         }
       } catch {}
-      detectLocation();
+      setLocating(false);
     })();
-  }, [detectLocation]);
+  }, []);
 
   const setManualLocation = useCallback((country: string, city: string) => {
     const loc: UserLocation = { country, city, latitude: null, longitude: null, source: 'manual' };
