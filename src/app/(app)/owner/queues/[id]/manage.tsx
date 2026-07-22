@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet } from 'react-native';
+import { Platform, Pressable, SafeAreaView, ScrollView, StyleSheet } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { LocationPicker } from '@/components/location-picker';
@@ -16,6 +16,7 @@ import { Button } from '@/components/button';
 import { AppColors } from '@/constants/colors';
 
 import { getQueueById, updateQueue } from '@/lib/api/queues';
+import { createQueueMonitor, getQueueMonitorCredentials, changeMonitorPassword } from '@/lib/api/monitors';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
 
@@ -90,7 +91,12 @@ export default function QueueManageScreen() {
   const [mode, setMode] = useState<string>('queue');
   const [workingHours, setWorkingHours] = useState<Record<DayKey, DayHours>>(DEFAULT_WH);
 
-
+  const [monitorEmail, setMonitorEmail] = useState('');
+  const [monitorPassword, setMonitorPassword] = useState('');
+  const [newMonPassword, setNewMonPassword] = useState('');
+  const [changingMonPass, setChangingMonPass] = useState(false);
+  const [creatingMonitor, setCreatingMonitor] = useState(false);
+  const [showMonPassword, setShowMonPassword] = useState(false);
 
   const countryCities = countryCode ? getCountry(countryCode)?.cities ?? [] : [];
   const countryOptions = (() => {
@@ -174,8 +180,32 @@ export default function QueueManageScreen() {
         }
         setLoading(false);
       });
+      getQueueMonitorCredentials(id!).then((creds) => {
+        if (creds) { setMonitorEmail(creds.email); setMonitorPassword(creds.password); }
+      }).catch(() => {});
     }, [id, user]),
   );
+
+  async function handleCreateMonitor() {
+    if (!id) return;
+    setCreatingMonitor(true);
+    try {
+      const pass = String(Math.floor(10000000 + Math.random() * 90000000));
+      const creds = await createQueueMonitor(id, pass);
+      if (creds) { setMonitorEmail(creds.email); setMonitorPassword(creds.password); }
+    } catch { }
+    setCreatingMonitor(false);
+  }
+
+  async function handleChangeMonitorPassword() {
+    if (!id || !newMonPassword || newMonPassword.length < 6) return;
+    setChangingMonPass(true);
+    try {
+      const creds = await changeMonitorPassword(id, newMonPassword);
+      if (creds) { setMonitorPassword(creds.password); setNewMonPassword(''); }
+    } catch { }
+    setChangingMonPass(false);
+  }
 
   async function handleSave() {
     if (!id || !name.trim()) { setError(t('queue.errNoName')); return; }
@@ -316,6 +346,51 @@ export default function QueueManageScreen() {
         </ThemedView>
       </CollapsibleSection>
 
+      <CollapsibleSection title={t('queue.monitor')}>
+        {monitorEmail ? (
+          <ThemedView style={{ gap: Spacing.two }}>
+            <ThemedText type="small">{t('queue.monitorHint')}</ThemedText>
+            <ThemedView style={styles.credRow}>
+              <ThemedText type="smallBold">{t('queue.monitorEmail')}:</ThemedText>
+              <ThemedText selectable>{monitorEmail}</ThemedText>
+            </ThemedView>
+            <ThemedView style={styles.credRow}>
+              <ThemedText type="smallBold">{t('queue.monitorPassword')}:</ThemedText>
+              <ThemedText selectable>{showMonPassword ? monitorPassword : '••••••••'}</ThemedText>
+              <Pressable onPress={() => setShowMonPassword(!showMonPassword)}>
+                <ThemedText>{showMonPassword ? '🙈' : '👁️'}</ThemedText>
+              </Pressable>
+            </ThemedView>
+            <ThemedText type="small">{t('queue.monitorConsoleUrl')}</ThemedText>
+            <ThemedInput
+              value={`${Platform.OS === 'web' ? window.location.origin : ''}/monitor/${id}/sign-in`}
+              editable={false}
+              selectTextOnFocus
+            />
+            <ThemedText type="small">{t('queue.changePassword')}</ThemedText>
+            <ThemedView style={styles.changePassRow}>
+              <ThemedInput
+                value={newMonPassword}
+                onChangeText={setNewMonPassword}
+                placeholder={t('queue.newPasswordPlaceholder')}
+                secureTextEntry
+                style={{ flex: 1 }}
+              />
+              <Button
+                title={changingMonPass ? t('common.loading') : t('common.save')}
+                disabled={changingMonPass || newMonPassword.length < 6}
+                onPress={handleChangeMonitorPassword}
+              />
+            </ThemedView>
+          </ThemedView>
+        ) : (
+          <ThemedView style={{ gap: Spacing.two }}>
+            <ThemedText type="small">{t('queue.monitorPending')}</ThemedText>
+            <Button title={creatingMonitor ? t('common.loading') : t('queue.createMonitor')} onPress={handleCreateMonitor} loading={creatingMonitor} />
+          </ThemedView>
+        )}
+      </CollapsibleSection>
+
       <CollapsibleSection title={t('queue.categoryLabel')}>
         <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
           {QUEUE_CATEGORIES.map((cat) => (
@@ -385,4 +460,6 @@ const styles = StyleSheet.create({
   dayToggle: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 20, borderWidth: 1, borderColor: AppColors.inputBorder },
+  credRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
+  changePassRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
 });

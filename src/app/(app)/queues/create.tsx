@@ -21,6 +21,7 @@ import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
 import { getMyOrganizations } from '@/lib/api/organizations';
 import { createQueue } from '@/lib/api/queues';
+import { createQueueMonitor } from '@/lib/api/monitors';
 import type { Tables } from '@/types/database';
 
 type Organization = Tables<'organizations'>;
@@ -217,7 +218,7 @@ export default function CreateQueueScreen() {
     if (!user) return;
     setLoading(true);
     setError(null);
-    const { error: err } = await createQueue({
+    const queue = await createQueue({
       organization_id: selectedOrgId!,
       owner_id: user.id,
       name: name.trim(),
@@ -236,9 +237,11 @@ export default function CreateQueueScreen() {
       latitude: parseFloat(latitude),
       longitude: parseFloat(longitude),
       working_hours: buildWorkingHoursJson() as any,
-    }).then((r) => ({ error: r ? null : new Error('Failed to create queue'), data: r }));
-    if (err) setError(err.message);
-    else if (router.canGoBack()) router.back();
+    });
+    if (!queue) { setError(t('common.error')); setLoading(false); return; }
+    const monPass = String(Math.floor(10000000 + Math.random() * 90000000));
+    createQueueMonitor(queue.id, monPass).catch(() => {});
+    if (router.canGoBack()) router.back();
     else if (selectedOrgId) router.replace(`/(app)/organizations/${selectedOrgId}` as any);
     else router.replace('/(app)/owner' as any);
     setLoading(false);

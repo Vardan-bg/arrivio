@@ -14,7 +14,7 @@ import { router } from 'expo-router';
 
 type Profile = Tables<'profiles'>;
 
-export type UserRole = 'owner' | 'operator' | 'user';
+export type UserRole = 'owner' | 'operator' | 'user' | 'monitor';
 
 type AuthContextValue = {
   user: User | null;
@@ -22,6 +22,7 @@ type AuthContextValue = {
   session: Session | null;
   isLoading: boolean;
   activeView: UserRole;
+  monitorQueueId: string | null;
   availableRoles: UserRole[];
   switchView: (role: UserRole) => void;
   refreshProfile: () => Promise<void>;
@@ -38,8 +39,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeView, setActiveView] = useState<UserRole>('user');
+  const [monitorQueueId, setMonitorQueueId] = useState<string | null>(null);
 
-  async function fetchProfile(userId: string) {
+  async function fetchProfile(userId: string, userObj?: User | null) {
     const { data } = await supabase
       .from('profiles')
       .select('*')
@@ -47,14 +49,28 @@ export function AuthProvider({ children }: PropsWithChildren) {
       .single();
     if (data) {
       setProfile(data);
+      setMonitorQueueId(null);
       setActiveView(
         data.is_queue_owner ? 'owner' : data.is_operator ? 'operator' : 'user'
       );
+    } else if (userObj?.user_metadata?.app_role === 'monitor') {
+      setMonitorQueueId(userObj.user_metadata.queue_id as string);
+      setActiveView('monitor');
+    } else if (userObj?.email?.endsWith('@arrivio.app')) {
+      const { data: mon } = await supabase
+        .from('queue_monitors')
+        .select('queue_id')
+        .eq('email', userObj.email)
+        .maybeSingle();
+      if (mon) {
+        setMonitorQueueId(mon.queue_id);
+        setActiveView('monitor');
+      }
     }
   }
 
   const availableRoles = useMemo<UserRole[]>(() => {
-    if (!profile) return [];
+    if (!profile) return ['user'];
     const roles: UserRole[] = ['user'];
     if (profile.is_queue_owner) roles.push('owner');
     if (profile.is_operator) roles.push('operator');
@@ -69,22 +85,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
-      if (session?.user) fetchProfile(session.user.id);
+      if (session?.user) fetchProfile(session.user.id, session.user);
       setIsLoading(false);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
-      if (session?.user) { setProfile(null); setActiveView('user'); fetchProfile(session.user.id); }
-      else { setProfile(null); setActiveView('user'); }
+      if (session?.user) { setProfile(null); setActiveView('user'); setMonitorQueueId(null); fetchProfile(session.user.id, session.user); }
+      else { setProfile(null); setActiveView('user'); setMonitorQueueId(null); }
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
   async function refreshProfile() {
-    if (user) fetchProfile(user.id);
+    if (user) await fetchProfile(user.id, user);
   }
 
   async function signIn(email: string, password: string) {
@@ -121,7 +137,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, profile, session, isLoading, activeView, availableRoles, switchView, refreshProfile, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, profile, session, isLoading, activeView, monitorQueueId, availableRoles, switchView, refreshProfile, signIn, signUp, signOut }}>
       {children}
     </AuthContext.Provider>
   );
@@ -132,6 +148,3 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
 }
-
-// touch 2026-07-18T23:38:07
-

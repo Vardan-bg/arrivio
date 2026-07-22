@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
@@ -11,7 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
-import { updateTicketStatus } from '@/lib/api/tickets';
+import { updateTicketStatus, verifyTicket } from '@/lib/api/tickets';
 import { getMyOperatorAssignmentIds } from '@/lib/api/operators';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
 import { supabase } from '@/lib/supabase';
@@ -34,6 +34,8 @@ export default function OperatorQueueScreen() {
   const [myAssignmentIds, setMyAssignmentIds] = useState<string[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [verifyInput, setVerifyInput] = useState('');
 
   const visibleTickets = useMemo(() => {
     const scoped = myAssignmentIds.length > 0
@@ -80,6 +82,16 @@ export default function OperatorQueueScreen() {
   async function handleTicketAction(ticketId: string, status: ActionableStatus) {
     if (!id) return;
     await updateTicketStatus(ticketId, status);
+  }
+
+  async function handleVerify(ticketId: string) {
+    const result = await verifyTicket(ticketId, verifyInput);
+    if (result.valid) {
+      setVerifyingId(null);
+      setVerifyInput('');
+    } else {
+      setVerifyInput('');
+    }
   }
 
   function handleCallNext() {
@@ -196,6 +208,36 @@ export default function OperatorQueueScreen() {
               </ThemedText>
             )}
 
+            {(item.status === 'waiting' || item.status === 'called') && (
+              <ThemedView style={styles.verifyRow}>
+                {item.checked_in_at ? (
+                  <ThemedText type="small">{t('queue.verifiedAt', { time: new Date(item.checked_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}</ThemedText>
+                ) : verifyingId === item.id ? (
+                  <ThemedView style={styles.verifyInline}>
+                    <TextInput
+                      style={[styles.verifyInput, { borderColor: theme.border, color: theme.text }]}
+                      value={verifyInput}
+                      onChangeText={setVerifyInput}
+                      placeholder={t('queue.verifyPlaceholder')}
+                      placeholderTextColor="#999"
+                      keyboardType="number-pad"
+                      maxLength={4}
+                    />
+                    <Pressable style={styles.smallBtn} onPress={() => handleVerify(item.id)}>
+                      <ThemedText style={styles.btnText}>{t('queue.verify')}</ThemedText>
+                    </Pressable>
+                    <Pressable style={styles.smallBtnNeutral} onPress={() => { setVerifyingId(null); setVerifyInput(''); }}>
+                      <ThemedText style={styles.btnText}>{t('common.cancel')}</ThemedText>
+                    </Pressable>
+                  </ThemedView>
+                ) : item.confirmation_code ? (
+                  <Pressable style={styles.smallBtn} onPress={() => { setVerifyingId(item.id); setVerifyInput(''); }}>
+                    <ThemedText style={styles.btnText}>{t('queue.verify')}</ThemedText>
+                  </Pressable>
+                ) : null}
+              </ThemedView>
+            )}
+
             {item.status === 'waiting' && (
               <ThemedView style={styles.ticketActions}>
                 <Pressable style={styles.smallBtn} onPress={() => handleTicketAction(item.id, 'called')}>
@@ -251,6 +293,9 @@ const styles = StyleSheet.create({
   smallBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   smallBtnDanger: { backgroundColor: '#b91c1c', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   smallBtnNeutral: { backgroundColor: '#6b7280', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
+  verifyRow: { marginTop: Spacing.one },
+  verifyInline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  verifyInput: { borderWidth: 1, borderRadius: 6, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, fontSize: 16, width: 80, textAlign: 'center' },
   historyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.four, marginTop: Spacing.two },
   filterHint: { paddingHorizontal: Spacing.four, opacity: 0.7 },
   statusBadge: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, borderRadius: 12 },

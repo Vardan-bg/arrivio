@@ -1,7 +1,9 @@
 import { supabase } from '@/lib/supabase';
-import type { QueueAssignment, QueueAssignmentInsert, QueueAssignmentUpdate } from '@/types/database';
+import type { Tables, TablesInsert } from '@/types/database';
 
-export type { QueueAssignment, QueueAssignmentInsert, QueueAssignmentUpdate };
+export type QueueAssignment = Tables<'queue_assignments'>;
+export type QueueAssignmentInsert = TablesInsert<'queue_assignments'>;
+export type QueueAssignmentUpdate = Partial<TablesInsert<'queue_assignments'>>;
 
 export async function getQueueAssignments(queueId: string): Promise<QueueAssignment[]> {
   const { data } = await supabase

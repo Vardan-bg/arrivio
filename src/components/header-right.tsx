@@ -12,6 +12,7 @@ const DASHBOARDS: Record<UserRole, string> = {
   owner: '/(app)/owner',
   user: '/(app)/user',
   operator: '/(app)/operator',
+  monitor: '/(app)/user',
 };
 
 export function HeaderRight() {

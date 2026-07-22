@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet } from 'react-native';
+import { Image, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
@@ -14,7 +14,9 @@ import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
 import { cancelTicket } from '@/lib/api/tickets';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
+import { buildQrPayload } from '@/lib/verification';
 import type { Tables } from '@/types/database';
+import QRCode from 'qrcode';
 
 type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
 type Assignment = Tables<'queue_assignments'>;
@@ -51,6 +53,7 @@ export default function UserQueueScreen() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [pageLoading, setPageLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [qrDataUri, setQrDataUri] = useState<string | null>(null);
 
   const myTicket = useMemo(
     () => tickets.find((t) => t.user_id === user?.id && ACTIVE_STATUSES.includes(t.status)) ?? null,
@@ -58,6 +61,12 @@ export default function UserQueueScreen() {
   );
 
   const stats = useMemo(() => computeStats(tickets), [tickets]);
+
+  useEffect(() => {
+    if (!myTicket || !myTicket.confirmation_code) { setQrDataUri(null); return; }
+    const payload = buildQrPayload(myTicket.id, myTicket.queue_id, myTicket.confirmation_code);
+    QRCode.toDataURL(payload, { width: 200, margin: 1 }).then(setQrDataUri).catch(() => setQrDataUri(null));
+  }, [myTicket]);
 
   async function handleCancel() {
     if (!myTicket) return;
@@ -173,6 +182,9 @@ export default function UserQueueScreen() {
               <ThemedText type="smallBold">
                 {t('queue.confirmationCode')}: {myTicket.confirmation_code}
               </ThemedText>
+            )}
+            {qrDataUri && (
+              <Image source={{ uri: qrDataUri }} style={{ width: 160, height: 160 }} />
             )}
             <ThemedView
               style={[

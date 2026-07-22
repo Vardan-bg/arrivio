@@ -24,6 +24,7 @@ export async function joinQueue(
       position: nextPos,
       status: 'waiting',
       booking_time: new Date().toISOString(),
+      confirmation_code: makeConfirmationCode(),
     })
     .select()
     .single();
@@ -83,6 +84,21 @@ function makeConfirmationCode(): string {
 
 export async function cancelTicket(ticketId: string): Promise<void> {
   await supabase.from('tickets').update({ status: 'cancelled' }).eq('id', ticketId);
+}
+
+export async function verifyTicket(
+  ticketId: string,
+  code: string,
+): Promise<{ valid: boolean; message: string }> {
+  const { data: ticket } = await supabase
+    .from('tickets')
+    .select('confirmation_code')
+    .eq('id', ticketId)
+    .single();
+  if (!ticket) return { valid: false, message: 'Ticket not found' };
+  if (ticket.confirmation_code !== code) return { valid: false, message: 'Code mismatch' };
+  await supabase.from('tickets').update({ checked_in_at: new Date().toISOString() }).eq('id', ticketId);
+  return { valid: true, message: 'Verified' };
 }
 
 export type BookTicketInput = {

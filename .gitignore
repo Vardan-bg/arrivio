@@ -64,3 +64,5 @@ current-page.yml
 after-login.yml
 signin-page.yml
 expo.err
+
+dist-test/
