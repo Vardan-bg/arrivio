@@ -178,6 +178,36 @@ export async function bookTicket(input: BookTicketInput): Promise<Ticket | null>
   return data;
 }
 
+export async function registerWalkin(
+  queueId: string,
+  userId: string,
+  assignmentId?: string | null,
+): Promise<Ticket | null> {
+  const { data: maxPos } = await supabase
+    .from('tickets')
+    .select('position')
+    .eq('queue_id', queueId)
+    .in('status', ['waiting', 'called', 'in_progress'])
+    .order('position', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const nextPos = (maxPos?.position ?? 0) + 1;
+  const { data } = await supabase
+    .from('tickets')
+    .insert({
+      queue_id: queueId,
+      user_id: userId,
+      position: nextPos,
+      status: 'waiting',
+      booking_time: new Date().toISOString(),
+      assignment_id: assignmentId ?? null,
+      checked_in_at: new Date().toISOString(),
+    })
+    .select()
+    .single();
+  return data;
+}
+
 export async function extendCheckInDeadline(
   ticketId: string,
   minutes: number,

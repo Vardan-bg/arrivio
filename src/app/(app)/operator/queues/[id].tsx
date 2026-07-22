@@ -214,7 +214,9 @@ export default function OperatorQueueScreen() {
               <ThemedText type="small" style={{ color: '#dc2626' }}>{t('queue.notCheckedIn')}</ThemedText>
             )}
             {item.checked_in_at && (
-              <ThemedText type="small" style={{ color: '#16a34a' }}>{t('queue.checkedIn')}</ThemedText>
+              <ThemedText type="small" style={{ color: '#16a34a' }}>
+                {t('queue.checkedIn')} {new Date(item.checked_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </ThemedText>
             )}
             {item.assignment_id && assignmentNames[item.assignment_id] && (
               <ThemedText type="smallBold">{assignmentNames[item.assignment_id]}</ThemedText>

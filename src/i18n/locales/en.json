@@ -299,6 +299,7 @@
     "orEnterCode": "Or enter code",
     "scanQr": "Scan QR",
     "registerWalkin": "Register walk-in",
+    "checkedInNow": "Checked in at terminal",
     "selectService": "Select service",
     "joined": "Walk-in registered",
     "position": "Your position: {{pos}}",

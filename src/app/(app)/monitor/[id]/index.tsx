@@ -14,7 +14,7 @@ import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
-import { bookTicket, verifyTicket } from '@/lib/api/tickets';
+import { registerWalkin, verifyTicket } from '@/lib/api/tickets';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
 
@@ -217,7 +217,7 @@ function WalkinTab({ queueId, assignments, userId, waitingCount, onHome }: { que
   const [selectedLeaf, setSelectedLeaf] = useState<Assignment | null>(null);
   const [path, setPath] = useState<Assignment[]>([]);
   const [joining, setJoining] = useState(false);
-  const [done, setDone] = useState<{ ticketNumber: string; confirmationCode: string } | null>(null);
+  const [done, setDone] = useState<{ ticketNumber: string } | null>(null);
 
   const currentParent = path.length > 0 ? path[path.length - 1] : null;
   const levelItems = assignments
@@ -242,14 +242,10 @@ function WalkinTab({ queueId, assignments, userId, waitingCount, onHome }: { que
   async function handleJoin() {
     if (!userId || (assignments.length > 0 && !selectedLeaf)) return;
     setJoining(true);
-    const ticket = await bookTicket({
-      queueId,
-      userId,
-      assignmentId: selectedLeaf?.id ?? null,
-    });
+    const ticket = await registerWalkin(queueId, userId, selectedLeaf?.id);
     setJoining(false);
     if (ticket) {
-      setDone({ ticketNumber: ticket.ticket_number ?? `#${ticket.position}`, confirmationCode: ticket.confirmation_code ?? '' });
+      setDone({ ticketNumber: ticket.ticket_number ?? `#${ticket.position}` });
       setPath([]);
       setSelectedLeaf(null);
     }
@@ -260,13 +256,7 @@ function WalkinTab({ queueId, assignments, userId, waitingCount, onHome }: { que
       <ThemedView style={styles.tabBody}>
         <ThemedText type="title" style={{ textAlign: 'center' }}>{t('monitor.joined')}</ThemedText>
         <ThemedText type="title" style={{ textAlign: 'center' }}>{done.ticketNumber}</ThemedText>
-        <ThemedView style={[styles.codeDisplay, { justifyContent: 'center' }]}>
-          {done.confirmationCode.split('').map((d, i) => (
-            <ThemedView key={i} style={[styles.codeDot, { borderColor: AppColors.inputBorder, backgroundColor: AppColors.inputBorder }]}>
-              <ThemedText style={{ fontSize: 28, fontWeight: '700', textAlign: 'center' }}>{d}</ThemedText>
-            </ThemedView>
-          ))}
-        </ThemedView>
+        <ThemedText type="small" style={{ textAlign: 'center' }}>{t('monitor.checkedInNow')}</ThemedText>
         <Button title="⌂ Home" onPress={onHome} />
       </ThemedView>
     );
