@@ -156,7 +156,7 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
     }
 
     const res = await verifyTicket(match.id, code);
-    setResult({ ok: res.valid, msg: res.valid ? t('queue.verifySuccess') : t('queue.verifyFail'), ticket: res.valid ? match : undefined });
+    setResult({ ok: res.valid, msg: res.valid ? t('queue.verifySuccess') : t('queue.verifyFail'), ticket: res.valid ? match as Tables<'tickets'> : undefined });
     setVerifying(false);
     if (res.valid) setCode('');
   }

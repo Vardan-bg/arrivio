@@ -1,37 +1,54 @@
 {
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "context7": {
-      "type": "local",
-      "command": ["npx", "-y", "@upstash/context7-mcp", "--api-key", "ctx7sk-8b173f0c-5afd-4c20-9669-b028be8823a7"],
-      "enabled": true
-    },
-    "playwright": {
-      "type": "local",
-      "command": ["npx", "-y", "@playwright/mcp"],
-      "environment": {
-        "PLAYWRIGHT_MCP_NO_SANDBOX": "true"
-      },
-      "enabled": true
-    },
-    "serena": {
-      "type": "local",
-      "command": ["serena", "start-mcp-server", "--context", "ide", "--project-from-cwd"],
-      "cwd": "D:\\Users\\varta\\OneDrive\\Documents\\Projects\\arrivio",
-      "enabled": true
-    },
-    "supabase": {
-      "type": "local",
-      "command": [
-        "npx",
-        "-y",
-        "@supabase/mcp-server-supabase@latest",
-        "--project-ref=rovtsngskplyehdcfarr"
-      ],
-      "environment": {
-        "SUPABASE_ACCESS_TOKEN": "sbp_9d4257fdc8dca04aa78bb5b4a775126282580da6"
-      },
-      "enabled": true
-    }
-  }
+    "$schema":  "https://opencode.ai/config.json",
+    "mcp":  {
+                "context7":  {
+                                 "type":  "local",
+                                 "command":  [
+                                                 "npx",
+                                                 "-y",
+                                                 "@upstash/context7-mcp",
+                                                 "--api-key",
+                                                 "ctx7sk-8b173f0c-5afd-4c20-9669-b028be8823a7"
+                                             ],
+                                 "enabled":  true
+                             },
+                "playwright":  {
+                                   "type":  "local",
+                                   "command":  [
+                                                   "npx",
+                                                   "-y",
+                                                   "@playwright/mcp"
+                                               ],
+                                   "environment":  {
+                                                       "PLAYWRIGHT_MCP_NO_SANDBOX":  "true"
+                                                   },
+                                   "enabled":  true
+                               },
+                "serena":  {
+                                 "type":  "local",
+                                 "command":  [
+                                                 "cmd.exe",
+                                                 "/c",
+                                                 "serena.exe",
+                                                 "start-mcp-server",
+                                                 "--context",
+                                                 "ide",
+                                                 "--project-from-cwd"
+                                             ],
+                                 "enabled":  true
+                             },
+                "supabase":  {
+                                 "type":  "local",
+                                 "command":  [
+                                                 "npx",
+                                                 "-y",
+                                                 "@supabase/mcp-server-supabase@latest",
+                                                 "--project-ref=rovtsngskplyehdcfarr"
+                                             ],
+                                 "environment":  {
+                                                     "SUPABASE_ACCESS_TOKEN":  "sbp_9d4257fdc8dca04aa78bb5b4a775126282580da6"
+                                                 },
+                                 "enabled":  true
+                             }
+            }
 }

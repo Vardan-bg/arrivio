@@ -97,7 +97,7 @@ export default function QueueMonitorScreen() {
   const [loading, setLoading] = useState(true);
   const [callLog, setCallLog] = useState<{ ticketNumber: string }[]>([]);
   const [flash, setFlash] = useState(false);
-  const flashTimer = useRef<ReturnType<typeof setTimeout>>();
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastCallTime = useRef<Map<string, string>>(new Map());
   const synced = useRef(false);
 

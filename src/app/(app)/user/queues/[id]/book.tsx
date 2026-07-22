@@ -153,8 +153,6 @@ export default function BookQueueScreen() {
     );
   }
 
-  const leafPathText = [...path, ...(selectedLeaf ? [selectedLeaf] : [])].map((a) => a.name).join(' › ');
-
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ title: t('book.title'), headerBackTitle: t('common.back') }} />
