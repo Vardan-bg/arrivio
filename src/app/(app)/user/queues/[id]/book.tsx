@@ -98,7 +98,7 @@ export default function BookQueueScreen() {
     const now = new Date();
     const slots: Date[] = [];
     const cursor = new Date(start);
-    while (cursor.getTime() + SLOT_STEP_MIN * 60000 <= end.getTime()) {
+    while (cursor.getTime() < end.getTime()) {
       if (cursor > now) slots.push(new Date(cursor));
       cursor.setMinutes(cursor.getMinutes() + SLOT_STEP_MIN);
     }
