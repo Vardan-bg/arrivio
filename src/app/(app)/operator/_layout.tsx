@@ -10,7 +10,7 @@ export default function OperatorLayout() {
   return (
     <RequireRole role="operator">
       <Stack screenOptions={{ headerRight: () => <HeaderRight />, headerLeft: () => <HeaderLeft /> }}>
-        <Stack.Screen name="index" options={{ title: t('role.operator'), headerShown: false }} />
+        <Stack.Screen name="index" options={{ title: t('role.operator') }} />
         <Stack.Screen name="queues/[id]" options={{ headerShown: false }} />
       </Stack>
     </RequireRole>

@@ -66,35 +66,12 @@ export async function updateTicketStatus(
   return data;
 }
 
-export async function getMyActiveTicket(queueId: string, userId: string): Promise<Ticket | null> {
-  const { data } = await supabase
-    .from('tickets')
-    .select('*')
-    .eq('queue_id', queueId)
-    .eq('user_id', userId)
-    .in('status', ['waiting', 'called', 'in_progress'])
-    .order('created_at', { ascending: false })
-    .limit(1);
-  return data?.[0] ?? null;
-}
-
 function makeConfirmationCode(): string {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
 export async function cancelTicket(ticketId: string): Promise<void> {
   await supabase.from('tickets').update({ status: 'cancelled' }).eq('id', ticketId);
-}
-
-export async function checkInByQueueId(queueId: string, userId: string): Promise<{ ok: boolean; msg: string }> {
-  const ticket = await getMyActiveTicket(queueId, userId);
-  if (!ticket) return { ok: false, msg: 'No active ticket' };
-  if (ticket.status === 'called' || ticket.status === 'in_progress') return { ok: false, msg: 'Already checked in' };
-  await supabase
-    .from('tickets')
-    .update({ status: 'called', checked_in_at: new Date().toISOString() })
-    .eq('id', ticket.id);
-  return { ok: true, msg: 'Checked in' };
 }
 
 export async function verifyTicket(

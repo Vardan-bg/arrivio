@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import QRCode from 'qrcode';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -26,12 +25,13 @@ export default function MonitorConsoleScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
 
   const [queue, setQueue] = useState<QueueRow | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'verify' | 'walkin'>('verify');
+  const [walkinKey, setWalkinKey] = useState(0);
 
   const { tickets } = useQueueTicketsRealtime(id ?? '');
 
@@ -79,7 +79,10 @@ export default function MonitorConsoleScreen() {
           <Pressable
             key={tabKey}
             style={[styles.tab, tab === tabKey && { backgroundColor: theme.backgroundSelected }]}
-            onPress={() => setTab(tabKey)}
+            onPress={() => {
+              if (tab === tabKey && tabKey === 'walkin') setWalkinKey((k) => k + 1);
+              setTab(tabKey);
+            }}
           >
             <ThemedText>{t(`monitor.${tabKey === 'verify' ? 'verifyQr' : 'registerWalkin'}`)}</ThemedText>
           </Pressable>
@@ -87,21 +90,31 @@ export default function MonitorConsoleScreen() {
       </ThemedView>
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        {tab === 'verify' && <VerifyTab queueId={id!} />}
-        {tab === 'walkin' && <WalkinTab queueId={id!} assignments={assignments} userId={user?.id} />}
+        {tab === 'verify' && <VerifyTab queueId={id!} assignments={assignments} />}
+        {tab === 'walkin' && <WalkinTab key={walkinKey} queueId={id!} assignments={assignments} userId={user?.id} waitingCount={waitingCount} onHome={() => setTab('verify')} />}
       </ScrollView>
 
-      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={() => signOut('/(auth)/sign-in')} />
     </SafeAreaView>
   );
 }
 
-function VerifyTab({ queueId }: { queueId: string }) {
+function assignmentPath(id: string, items: Assignment[]): string {
+  const parts: string[] = [];
+  let cur = id;
+  while (cur) {
+    const a = items.find((x) => x.id === cur);
+    if (!a) break;
+    parts.unshift(a.name);
+    cur = a.parent_id ?? '';
+  }
+  return parts.join(' → ');
+}
+
+function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Assignment[] }) {
   const { t } = useTranslation();
   const [code, setCode] = useState('');
   const [verifying, setVerifying] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null);
-  const [qrUri, setQrUri] = useState<string | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; msg: string; ticket?: Tables<'tickets'> } | null>(null);
 
   function pressKey(k: string) {
     if (code.length >= 4) return;
@@ -112,12 +125,6 @@ function VerifyTab({ queueId }: { queueId: string }) {
     setCode((prev) => prev.slice(0, -1));
   }
 
-  const qrContent = JSON.stringify({ queueId });
-
-  useEffect(() => {
-    QRCode.toDataURL(qrContent, { width: 256, margin: 2 }).then(setQrUri);
-  }, [qrContent]);
-
   async function handleVerify() {
     if (code.length < 4 || verifying) return;
     setVerifying(true);
@@ -125,7 +132,7 @@ function VerifyTab({ queueId }: { queueId: string }) {
 
     const { data: tickets } = await supabase
       .from('tickets')
-      .select('id,confirmation_code')
+      .select('id,confirmation_code,ticket_number,position,assignment_id')
       .eq('queue_id', queueId)
       .in('status', ['waiting', 'called', 'in_progress'])
       .limit(10);
@@ -144,18 +151,14 @@ function VerifyTab({ queueId }: { queueId: string }) {
     }
 
     const res = await verifyTicket(match.id, code);
-    setResult({ ok: res.valid, msg: res.valid ? t('queue.verifySuccess') : t('queue.verifyFail') });
+    setResult({ ok: res.valid, msg: res.valid ? t('queue.verifySuccess') : t('queue.verifyFail'), ticket: res.valid ? match : undefined });
     setVerifying(false);
     if (res.valid) setCode('');
   }
 
   return (
     <ThemedView style={styles.tabBody}>
-      <ThemedView style={styles.verifyRow}>
-        <ThemedView style={styles.qrCol}>
-          {qrUri && <Image source={{ uri: qrUri }} style={styles.qrImage} />}
-        </ThemedView>
-        <ThemedView style={styles.codeCol}>
+      <ThemedView style={styles.codeCol}>
           <ThemedView style={styles.codeDisplay}>
             {[0, 1, 2, 3].map((i) => (
               <ThemedView key={i} style={[styles.codeDot, { borderColor: AppColors.inputBorder }, code[i] && { backgroundColor: AppColors.inputBorder }]}>
@@ -177,23 +180,34 @@ function VerifyTab({ queueId }: { queueId: string }) {
           </ThemedView>
           <Button title={verifying ? t('common.loading') : t('queue.verify')} onPress={handleVerify} loading={verifying} disabled={code.length < 4} />
         </ThemedView>
-      </ThemedView>
 
       {result && (
         <ThemedView style={[styles.resultBanner, { backgroundColor: result.ok ? '#d4edda' : '#f8d7da' }]}>
           <ThemedText style={{ color: result.ok ? 'green' : 'red', textAlign: 'center', fontWeight: '600' }}>{result.msg}</ThemedText>
+          {result.ticket && (
+            <ThemedView style={{ marginTop: Spacing.one, gap: Spacing.half }}>
+              <ThemedText style={{ textAlign: 'center', fontWeight: '600' }}>
+                {result.ticket.ticket_number} — #{result.ticket.position}
+              </ThemedText>
+              {result.ticket.assignment_id && (
+                <ThemedText style={{ textAlign: 'center' }}>
+                  {t('queue.service')}: {result.ticket.assignment_id ? assignmentPath(result.ticket.assignment_id, assignments) : '—'}
+                </ThemedText>
+              )}
+            </ThemedView>
+          )}
         </ThemedView>
       )}
     </ThemedView>
   );
 }
 
-function WalkinTab({ queueId, assignments, userId }: { queueId: string; assignments: Assignment[]; userId?: string }) {
+function WalkinTab({ queueId, assignments, userId, waitingCount, onHome }: { queueId: string; assignments: Assignment[]; userId?: string; waitingCount: number; onHome: () => void }) {
   const { t } = useTranslation();
-  const [path, setPath] = useState<Assignment[]>([]);
   const [selectedLeaf, setSelectedLeaf] = useState<Assignment | null>(null);
+  const [path, setPath] = useState<Assignment[]>([]);
   const [joining, setJoining] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ ticketNumber: string; confirmationCode: string } | null>(null);
 
   const currentParent = path.length > 0 ? path[path.length - 1] : null;
   const levelItems = assignments
@@ -201,8 +215,22 @@ function WalkinTab({ queueId, assignments, userId }: { queueId: string; assignme
     .sort((a, b) => a.sort_order - b.sort_order);
   const hasChildren = (a: Assignment) => assignments.some((c) => c.parent_id === a.id);
 
+  function handleSelect(a: Assignment) {
+    if (hasChildren(a)) {
+      setPath((p) => [...p, a]);
+      setSelectedLeaf(null);
+    } else {
+      setSelectedLeaf(selectedLeaf?.id === a.id ? null : a);
+    }
+  }
+
+  function goBack() {
+    setPath((p) => p.slice(0, -1));
+    setSelectedLeaf(null);
+  }
+
   async function handleJoin() {
-    if (!userId) return;
+    if (!userId || (assignments.length > 0 && !selectedLeaf)) return;
     setJoining(true);
     const ticket = await bookTicket({
       queueId,
@@ -211,7 +239,7 @@ function WalkinTab({ queueId, assignments, userId }: { queueId: string; assignme
     });
     setJoining(false);
     if (ticket) {
-      setDone(ticket.ticket_number ?? `#${ticket.position}`);
+      setDone({ ticketNumber: ticket.ticket_number ?? `#${ticket.position}`, confirmationCode: ticket.confirmation_code ?? '' });
       setPath([]);
       setSelectedLeaf(null);
     }
@@ -221,15 +249,31 @@ function WalkinTab({ queueId, assignments, userId }: { queueId: string; assignme
     return (
       <ThemedView style={styles.tabBody}>
         <ThemedText type="title" style={{ textAlign: 'center' }}>{t('monitor.joined')}</ThemedText>
-        <ThemedText type="title" style={{ textAlign: 'center' }}>{done}</ThemedText>
-        <Button title={t('common.accept')} onPress={() => setDone(null)} />
+        <ThemedText type="title" style={{ textAlign: 'center' }}>{done.ticketNumber}</ThemedText>
+        <ThemedView style={[styles.codeDisplay, { justifyContent: 'center' }]}>
+          {done.confirmationCode.split('').map((d, i) => (
+            <ThemedView key={i} style={[styles.codeDot, { borderColor: AppColors.inputBorder, backgroundColor: AppColors.inputBorder }]}>
+              <ThemedText style={{ fontSize: 28, fontWeight: '700', textAlign: 'center' }}>{d}</ThemedText>
+            </ThemedView>
+          ))}
+        </ThemedView>
+        <Button title="⌂ Home" onPress={onHome} />
       </ThemedView>
     );
   }
 
   return (
     <ThemedView style={styles.tabBody}>
-      <ThemedText type="subtitle">{t('queue.services')}</ThemedText>
+      <ThemedView style={styles.statsRow}>
+        <ThemedText type="small">{t('queue.waiting', { count: waitingCount })}</ThemedText>
+        <ThemedText type="small">{t('monitor.estWait', { min: waitingCount * 5 })}</ThemedText>
+      </ThemedView>
+
+      {path.length > 0 && (
+        <Pressable onPress={goBack} style={[styles.optionRow, { borderColor: AppColors.inputBorder }]}>
+          <ThemedText>← {t('common.back')}</ThemedText>
+        </Pressable>
+      )}
       {levelItems.map((a) => {
         const isLeaf = !hasChildren(a);
         const selected = selectedLeaf?.id === a.id;
@@ -237,19 +281,13 @@ function WalkinTab({ queueId, assignments, userId }: { queueId: string; assignme
           <Pressable
             key={a.id}
             style={[styles.optionRow, { borderColor: AppColors.inputBorder }, selected && { backgroundColor: '#e5e7eb' }]}
-            onPress={() => {
-              if (isLeaf) { setSelectedLeaf(a); }
-              else { setPath((p) => [...p, a]); setSelectedLeaf(null); }
-            }}
+            onPress={() => handleSelect(a)}
           >
             <ThemedText>{a.name}</ThemedText>
             <ThemedText type="small">{isLeaf ? (selected ? '●' : '○') : '›'}</ThemedText>
           </Pressable>
         );
       })}
-      {assignments.length === 0 && (
-        <ThemedText type="small">{t('book.noServicesGeneral')}</ThemedText>
-      )}
       <Button
         title={joining ? t('common.loading') : t('queue.join')}
         onPress={handleJoin}
@@ -269,10 +307,8 @@ const styles = StyleSheet.create({
   tab: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 8 },
   scroll: { padding: Spacing.four, gap: Spacing.three },
   tabBody: { gap: Spacing.two },
-  verifyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.four },
-  qrCol: { alignItems: 'center' },
+  statsRow: { flexDirection: 'row', justifyContent: 'space-between' },
   codeCol: { alignItems: 'center', gap: Spacing.two },
-  qrImage: { width: 200, height: 200 },
   codeDisplay: { flexDirection: 'row', gap: 8 },
   codeDot: { width: 48, height: 56, borderRadius: 8, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
   keypad: { flexDirection: 'row', flexWrap: 'wrap', width: 180, justifyContent: 'center' },

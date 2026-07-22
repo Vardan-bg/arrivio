@@ -10,7 +10,7 @@ export default function OwnerLayout() {
   return (
     <RequireRole role="owner">
       <Stack screenOptions={{ headerRight: () => <HeaderRight />, headerLeft: () => <HeaderLeft /> }}>
-        <Stack.Screen name="index" options={{ title: t('role.owner'), headerShown: false }} />
+        <Stack.Screen name="index" options={{ title: t('role.owner') }} />
         <Stack.Screen name="queues/[id]" options={{ headerShown: false }} />
       </Stack>
     </RequireRole>

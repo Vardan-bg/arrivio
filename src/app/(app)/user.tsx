@@ -25,7 +25,7 @@ const DASHBOARDS: Record<UserRole, string> = {
 export default function UserDashboard() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { user, profile, availableRoles, switchView, signOut, activeView } = useAuth();
+  const { user, profile, availableRoles, switchView, activeView } = useAuth();
   const { location, locating, setManualLocation, detectLocation } = useLocation();
   const [showSwitcher, setShowSwitcher] = useState(false);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
@@ -151,8 +151,6 @@ export default function UserDashboard() {
           )}
         />
       )}
-
-      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={() => signOut('/(auth)/sign-in')} />
 
       <Modal visible={showLocationPicker} transparent animationType="fade" onRequestClose={() => setShowLocationPicker(false)}>
         <Pressable style={styles.modalOverlay} onPress={() => setShowLocationPicker(false)}>

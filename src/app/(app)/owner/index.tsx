@@ -27,7 +27,7 @@ const DASHBOARDS: Record<UserRole, string> = {
 export default function OwnerDashboard() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { user, profile, availableRoles, switchView, signOut, activeView } = useAuth();
+  const { user, profile, availableRoles, switchView, activeView } = useAuth();
   const [showSwitcher, setShowSwitcher] = useState(false);
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [queues, setQueues] = useState<Queue[]>([]);
@@ -139,7 +139,6 @@ export default function OwnerDashboard() {
         }}
       />
 
-      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={() => signOut('/(auth)/owner/sign-in')} />
     </SafeAreaView>
   );
 }

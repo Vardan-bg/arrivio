@@ -1,11 +1,10 @@
-import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useAuth } from '@/contexts/auth';
 
 export default function MonitorLayout() {
   const { activeView, user, isLoading } = useAuth();
-  const { id } = useLocalSearchParams<{ id: string }>();
 
   if (isLoading) {
     return (
@@ -26,8 +25,9 @@ export default function MonitorLayout() {
   }
 
   return (
-    <Stack>
-      <Stack.Screen name="[id]/index" options={{ title: 'Monitor Console' }} />
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="[id]/sign-out" />
+      <Stack.Screen name="[id]/index" />
     </Stack>
   );
 }

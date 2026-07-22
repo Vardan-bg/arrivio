@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
@@ -11,7 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
-import { updateTicketStatus, verifyTicket } from '@/lib/api/tickets';
+import { updateTicketStatus } from '@/lib/api/tickets';
 import { getMyOperatorAssignmentIds } from '@/lib/api/operators';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
 import { supabase } from '@/lib/supabase';
@@ -19,6 +19,9 @@ import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
 type Assignment = Tables<'queue_assignments'>;
+
+const HISTORY_STATUSES = ['completed', 'cancelled', 'no_show'];
+const ACTIVE_STATUSES = ['waiting', 'called', 'in_progress'];
 
 type ActionableStatus = 'called' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
 
@@ -34,15 +37,12 @@ export default function OperatorQueueScreen() {
   const [myAssignmentIds, setMyAssignmentIds] = useState<string[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [verifyingId, setVerifyingId] = useState<string | null>(null);
-  const [verifyInput, setVerifyInput] = useState('');
 
   const visibleTickets = useMemo(() => {
     const scoped = myAssignmentIds.length > 0
       ? tickets.filter((tk) => tk.assignment_id == null || myAssignmentIds.includes(tk.assignment_id))
       : [];
-    if (showHistory) return scoped;
-    return scoped.filter((tk) => tk.status === 'waiting' || tk.status === 'called' || tk.status === 'in_progress');
+    return scoped.filter((tk) => showHistory ? HISTORY_STATUSES.includes(tk.status) : ACTIVE_STATUSES.includes(tk.status));
   }, [tickets, myAssignmentIds, showHistory]);
 
   const waiting = useMemo(
@@ -62,7 +62,18 @@ export default function OperatorQueueScreen() {
         refresh(),
       ]).then(([q, asgns, myAsgnIds]) => {
         setQueue(q as QueueRow | null);
-        setAssignmentNames(Object.fromEntries(asgns.map((a: Assignment) => [a.id, a.name])));
+        const asgnMap = Object.fromEntries(asgns.map((a: Assignment) => [a.id, a]));
+        setAssignmentNames(Object.fromEntries(asgns.map((a: Assignment) => {
+          const parts = [a.name];
+          let pid = a.parent_id;
+          while (pid) {
+            const p = asgnMap[pid];
+            if (!p) break;
+            parts.unshift(p.name);
+            pid = p.parent_id;
+          }
+          return [a.id, parts.join(' → ')];
+        })));
         setMyAssignmentIds(myAsgnIds);
       }).finally(() => setLoading(false));
     }, [id, profile, refresh])
@@ -82,16 +93,6 @@ export default function OperatorQueueScreen() {
   async function handleTicketAction(ticketId: string, status: ActionableStatus) {
     if (!id) return;
     await updateTicketStatus(ticketId, status);
-  }
-
-  async function handleVerify(ticketId: string) {
-    const result = await verifyTicket(ticketId, verifyInput);
-    if (result.valid) {
-      setVerifyingId(null);
-      setVerifyInput('');
-    } else {
-      setVerifyInput('');
-    }
   }
 
   function handleCallNext() {
@@ -154,7 +155,7 @@ export default function OperatorQueueScreen() {
             {t('queue.waiting', { count: waiting.length })}
           </ThemedText>
           <Pressable onPress={() => setShowHistory((s) => !s)}>
-            <ThemedText type="link">{showHistory ? t('queue.hideHistory') : t('queue.showHistory')}</ThemedText>
+            <ThemedText type="link">{showHistory ? t('queue.showQueue') : t('queue.showHistory')}</ThemedText>
           </Pressable>
         </View>
         {myAssignmentIds.length > 0 && (
@@ -206,36 +207,6 @@ export default function OperatorQueueScreen() {
                 {new Date(item.slot_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 {item.slot_end ? ` - ${new Date(item.slot_end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
               </ThemedText>
-            )}
-
-            {(item.status === 'waiting' || item.status === 'called') && (
-              <ThemedView style={styles.verifyRow}>
-                {item.checked_in_at ? (
-                  <ThemedText type="small">{t('queue.verifiedAt', { time: new Date(item.checked_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}</ThemedText>
-                ) : verifyingId === item.id ? (
-                  <ThemedView style={styles.verifyInline}>
-                    <TextInput
-                      style={[styles.verifyInput, { borderColor: theme.border, color: theme.text }]}
-                      value={verifyInput}
-                      onChangeText={setVerifyInput}
-                      placeholder={t('queue.verifyPlaceholder')}
-                      placeholderTextColor="#999"
-                      keyboardType="number-pad"
-                      maxLength={4}
-                    />
-                    <Pressable style={styles.smallBtn} onPress={() => handleVerify(item.id)}>
-                      <ThemedText style={styles.btnText}>{t('queue.verify')}</ThemedText>
-                    </Pressable>
-                    <Pressable style={styles.smallBtnNeutral} onPress={() => { setVerifyingId(null); setVerifyInput(''); }}>
-                      <ThemedText style={styles.btnText}>{t('common.cancel')}</ThemedText>
-                    </Pressable>
-                  </ThemedView>
-                ) : item.confirmation_code ? (
-                  <Pressable style={styles.smallBtn} onPress={() => { setVerifyingId(item.id); setVerifyInput(''); }}>
-                    <ThemedText style={styles.btnText}>{t('queue.verify')}</ThemedText>
-                  </Pressable>
-                ) : null}
-              </ThemedView>
             )}
 
             {item.status === 'waiting' && (

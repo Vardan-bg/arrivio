@@ -20,11 +20,6 @@ export default function MonitorSignInScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { activeView, monitorQueueId, signIn, refreshProfile } = useAuth();
 
-  // Already signed in as monitor for this queue → go straight to console
-  if (activeView === 'monitor' && monitorQueueId === id) {
-    return <Redirect href={`/(app)/monitor/${id}` as any} />;
-  }
-
   const [queue, setQueue] = useState<QueueRow | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -43,19 +38,20 @@ export default function MonitorSignInScreen() {
     }, [id])
   );
 
+  // Already signed in as monitor for this queue → go straight to console
+  if (activeView === 'monitor' && monitorQueueId === id) {
+    return <Redirect href={`/(app)/monitor/${id}` as any} />;
+  }
+
   async function handleSignIn() {
     if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
     setLoading(true);
     setError(null);
     const { error: signInErr } = await signIn(email.trim(), password.trim());
-    if (signInErr) {
-      setError(signInErr.message);
-      setLoading(false);
-    } else {
-      await new Promise((r) => setTimeout(r, 100));
-      await refreshProfile();
-      router.replace(`/(app)/monitor/${id}` as any);
-    }
+    if (signInErr) { setError(signInErr.message); setLoading(false); return; }
+    await refreshProfile();
+    setLoading(false);
+    router.replace(`/(app)/monitor/${id}` as any);
   }
 
   if (pageLoading) {
@@ -66,37 +62,36 @@ export default function MonitorSignInScreen() {
     );
   }
 
-  if (!queue) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.container}>
-      <ThemedView style={styles.body}>
-        <ThemedText type="title">{queue.name}</ThemedText>
-        <ThemedText>{t('monitor.signInHint')}</ThemedText>
+      <ThemedView style={styles.form}>
+        <ThemedText type="title">{queue?.name ?? t('monitor.signIn')}</ThemedText>
+        <ThemedText type="small">{t('monitor.useCredentials')}</ThemedText>
 
-        {error && <ThemedText style={styles.error}>{error}</ThemedText>}
+        <ThemedInput
+          label={t('auth.email')}
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
+        />
+        <ThemedInput
+          label={t('auth.password')}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+        />
 
-        <ThemedText type="small">{t('auth.email')}</ThemedText>
-        <ThemedInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+        {error && <ThemedText type="small" style={{ color: 'red' }}>{error}</ThemedText>}
 
-        <ThemedText type="small">{t('auth.password')}</ThemedText>
-        <ThemedInput value={password} onChangeText={setPassword} secureTextEntry />
-
-        <Button title={loading ? t('common.loading') : t('auth.signIn')} onPress={handleSignIn} loading={loading} />
+        <Button title={loading ? t('common.loading') : t('auth.signIn')} onPress={handleSignIn} loading={loading} disabled={!email.trim() || !password.trim()} />
       </ThemedView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  body: { flex: 1, padding: Spacing.four, gap: Spacing.two, justifyContent: 'center' },
-  error: { color: 'red', textAlign: 'center' },
+  container: { flex: 1, justifyContent: 'center' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
+  form: { padding: Spacing.four, gap: Spacing.three },
 });

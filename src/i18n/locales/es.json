@@ -115,7 +115,7 @@
     "waiting": "{{count}} esperando",
     "noShow": "No se presentó",
     "showHistory": "Mostrar historial",
-    "hideHistory": "Ocultar historial",
+    "showQueue": "Mostrar cola",
     "filteredByServices": "Asignado a: {{names}}",
     "noTickets": "Aún no hay tickets.",
     "shareLinkHint": "Comparte el enlace de la fila para que los usuarios se unan.",
@@ -125,8 +125,6 @@
     "ticketLabel": "Ticket",
     "verify": "Verificar",
     "verifyTitle": "Verificar ticket",
-    "scanToCheckIn": "Escanea para registrarte",
-    "pointAtMonitorQr": "Apunta la cámara al código QR del monitor",
     "verifyCode": "Ingresa código de confirmación",
     "verifyPlaceholder": "Código de 4 dígitos",
     "verifySuccess": "Ticket verificado",
@@ -269,8 +267,9 @@
     "scanQr": "Escanear QR",
     "registerWalkin": "Registrar walk-in",
     "selectService": "Seleccionar servicio",
-    "joined": "Te uniste a la cola",
-    "position": "Tu posición: {{pos}}"
+    "joined": "Walk-in registrado",
+    "position": "Tu posición: {{pos}}",
+    "estWait": "Espera aprox.: ~{{min}} min"
   },
   "book": {
     "title": "Reservar",

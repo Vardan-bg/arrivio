@@ -28,7 +28,7 @@ const DASHBOARDS: Record<UserRole, string> = {
 export default function OperatorDashboard() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { user, profile, availableRoles, switchView, signOut, activeView } = useAuth();
+  const { user, profile, availableRoles, switchView, activeView } = useAuth();
   const [showSwitcher, setShowSwitcher] = useState(false);
   const [queues, setQueues] = useState<Queue[]>([]);
   const [ticketCounts, setTicketCounts] = useState<Record<string, number>>({});
@@ -176,7 +176,6 @@ export default function OperatorDashboard() {
         <Button title={`${t('queue.manage.pendingInvites')} (${pendingCount})`} onPress={() => router.push('/(app)/invitations' as any)} />
       )}
 
-      <Button title={t('auth.signOut')} variant="secondary" fullWidth style={{ margin: Spacing.four }} onPress={() => signOut('/(auth)/sign-in')} />
     </SafeAreaView>
   );
 }

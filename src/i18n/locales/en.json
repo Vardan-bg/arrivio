@@ -115,7 +115,7 @@
     "waiting": "{{count}} waiting",
     "noShow": "No show",
     "showHistory": "Show history",
-    "hideHistory": "Hide history",
+    "showQueue": "Show queue",
     "filteredByServices": "Assigned to: {{names}}",
     "noTickets": "No tickets yet.",
     "shareLinkHint": "Share the queue link so users can join.",
@@ -125,8 +125,6 @@
     "ticketLabel": "Ticket",
     "verify": "Verify",
     "verifyTitle": "Verify ticket",
-    "scanToCheckIn": "Scan to check in",
-    "pointAtMonitorQr": "Point camera at the monitor's QR code to check in",
     "verifyCode": "Enter confirmation code",
     "verifyPlaceholder": "4-digit code",
     "verifySuccess": "Ticket verified",
@@ -269,8 +267,9 @@
     "scanQr": "Scan QR",
     "registerWalkin": "Register walk-in",
     "selectService": "Select service",
-    "joined": "Joined the queue",
-    "position": "Your position: {{pos}}"
+    "joined": "Walk-in registered",
+    "position": "Your position: {{pos}}",
+    "estWait": "Est. wait: ~{{min}} min"
   },
   "book": {
     "title": "Book",
