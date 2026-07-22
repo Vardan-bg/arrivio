@@ -12,7 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { getQueueById } from '@/lib/api/queues';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
-import { bookTicket } from '@/lib/api/tickets';
+import { bookTicket, checkActiveTicket } from '@/lib/api/tickets';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'>;
@@ -40,6 +40,7 @@ export default function BookQueueScreen() {
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<Date | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -122,6 +123,12 @@ export default function BookQueueScreen() {
   async function handleConfirm() {
     if (!user || !queue || !selectedDate || !selectedSlot) return;
     if (assignments.length > 0 && !selectedLeaf) return;
+    setError(null);
+    const hasActive = await checkActiveTicket(queue.id, user.id);
+    if (hasActive) {
+      setError(t('book.errActiveTicket'));
+      return;
+    }
     setSubmitting(true);
     const slotEnd = new Date(selectedSlot.getTime() + SLOT_STEP_MIN * 60000);
     const ticket = await bookTicket({
@@ -264,6 +271,11 @@ export default function BookQueueScreen() {
         )}
       </ScrollView>
 
+      {error && (
+        <ThemedView style={[styles.errorBanner, { backgroundColor: '#f8d7da' }]}>
+          <ThemedText style={{ color: 'red', textAlign: 'center', fontWeight: '600' }}>{error}</ThemedText>
+        </ThemedView>
+      )}
       <ThemedView style={styles.footer}>
         {step > 1 && (
           <Button
@@ -324,6 +336,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: Spacing.three,
   },
+  errorBanner: { padding: Spacing.three, borderRadius: 8, marginHorizontal: Spacing.four },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   summaryCard: { borderWidth: 1, borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one, marginTop: Spacing.two },

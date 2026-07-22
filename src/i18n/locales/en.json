@@ -314,6 +314,7 @@
     "summary": "Summary",
     "service": "Service",
     "when": "When",
-    "confirm": "Confirm booking"
+    "confirm": "Confirm booking",
+    "errActiveTicket": "You already have an active ticket in this queue."
   }
 }

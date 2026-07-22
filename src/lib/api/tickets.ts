@@ -97,6 +97,19 @@ export type BookTicketInput = {
   slotEnd?: Date | null;
 };
 
+export async function checkActiveTicket(
+  queueId: string,
+  userId: string,
+): Promise<boolean> {
+  const { count } = await supabase
+    .from('tickets')
+    .select('id', { count: 'exact', head: true })
+    .eq('queue_id', queueId)
+    .eq('user_id', userId)
+    .in('status', ['waiting', 'called', 'in_progress']);
+  return (count ?? 0) > 0;
+}
+
 export async function bookTicket(input: BookTicketInput): Promise<Ticket | null> {
   const { queueId, userId, assignmentId = null, slotStart = null, slotEnd = null } = input;
   const { count } = await supabase

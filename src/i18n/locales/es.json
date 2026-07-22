@@ -314,6 +314,7 @@
     "summary": "Resumen",
     "service": "Servicio",
     "when": "Cuándo",
-    "confirm": "Confirmar reserva"
+    "confirm": "Confirmar reserva",
+    "errActiveTicket": "Ya tienes un ticket activo en esta cola."
   }
 }
