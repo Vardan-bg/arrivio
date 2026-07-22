@@ -485,6 +485,8 @@ export type Database = {
           latitude: number | null
           longitude: number | null
           mode: Database["public"]["Enums"]["queue_mode"]
+          monitor_theme: string
+          monitor_sound: string
           name: string
           organization_id: string
           owner_id: string
@@ -508,6 +510,8 @@ export type Database = {
           latitude?: number | null
           longitude?: number | null
           mode: Database["public"]["Enums"]["queue_mode"]
+          monitor_theme?: string
+          monitor_sound?: string
           name: string
           organization_id: string
           owner_id: string
@@ -531,6 +535,8 @@ export type Database = {
           latitude?: number | null
           longitude?: number | null
           mode?: Database["public"]["Enums"]["queue_mode"]
+          monitor_theme?: string
+          monitor_sound?: string
           name?: string
           organization_id?: string
           owner_id?: string

@@ -13,6 +13,7 @@ import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
 import { Button } from '@/components/button';
+import { SOUND_NAMES, playCallSound } from '@/lib/sound';
 import { AppColors } from '@/constants/colors';
 
 import { getQueueById, updateQueue } from '@/lib/api/queues';
@@ -97,6 +98,8 @@ export default function QueueManageScreen() {
   const [changingMonPass, setChangingMonPass] = useState(false);
   const [creatingMonitor, setCreatingMonitor] = useState(false);
   const [showMonPassword, setShowMonPassword] = useState(false);
+  const [monitorTheme, setMonitorTheme] = useState('auto');
+  const [monitorSound, setMonitorSound] = useState('notification-announcement');
 
   const countryCities = countryCode ? getCountry(countryCode)?.cities ?? [] : [];
   const countryOptions = (() => {
@@ -166,6 +169,8 @@ export default function QueueManageScreen() {
           setVerifMethod((q.verification_method as any) ?? 'none');
           setSlotDuration('');
           setMode(q.mode);
+          setMonitorTheme((q as any).monitor_theme ?? 'auto');
+          setMonitorSound((q as any).monitor_sound ?? 'notification-announcement');
 
           if (q.working_hours && typeof q.working_hours === 'object' && !Array.isArray(q.working_hours)) {
             const wh = q.working_hours as Record<string, { enabled: boolean; start: string; end: string }>;
@@ -227,6 +232,8 @@ export default function QueueManageScreen() {
       latitude: latitude ? parseFloat(latitude) : null,
       longitude: longitude ? parseFloat(longitude) : null,
       verification_method: verifMethod,
+      monitor_theme: monitorTheme,
+      monitor_sound: monitorSound,
       working_hours: wh as any,
     });
     if (!queue) setError(t('common.error'));
@@ -382,6 +389,35 @@ export default function QueueManageScreen() {
                 onPress={handleChangeMonitorPassword}
               />
             </ThemedView>
+            <ThemedText type="small" style={{ marginTop: Spacing.two }}>{t('queue.monitorTheme')}</ThemedText>
+            <ThemedView style={{ flexDirection: 'row', gap: Spacing.two }}>
+              {(['auto', 'light', 'dark'] as const).map((opt) => (
+                <Pressable
+                  key={opt}
+                  style={[styles.chip, monitorTheme === opt && { backgroundColor: theme.backgroundSelected }]}
+                  onPress={() => setMonitorTheme(opt)}
+                >
+                  <ThemedText>{t(`queue.monitorThemeOption.${opt}`)}</ThemedText>
+                </Pressable>
+              ))}
+            </ThemedView>
+            <ThemedText type="small" style={{ marginTop: Spacing.two }}>{t('queue.monitorSound')}</ThemedText>
+            <ThemedView style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
+              <ThemedView style={{ flex: 1 }}>
+                <PickerModal
+                  value={monitorSound}
+                  options={SOUND_NAMES.map((s) => ({ label: t(`queue.monitorSoundOption.${s}`, s), value: s }))}
+                  onSelect={(value) => { setMonitorSound(value); playCallSound(value); }}
+                  placeholder={t('queue.selectSound')}
+                />
+              </ThemedView>
+              <Pressable
+                style={[styles.previewBtn, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}
+                onPress={() => playCallSound(monitorSound)}
+              >
+                <ThemedText>{t('queue.soundPreview')}</ThemedText>
+              </Pressable>
+            </ThemedView>
           </ThemedView>
         ) : (
           <ThemedView style={{ gap: Spacing.two }}>
@@ -460,6 +496,7 @@ const styles = StyleSheet.create({
   dayToggle: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 20, borderWidth: 1, borderColor: AppColors.inputBorder },
+  previewBtn: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 8, borderWidth: 1 },
   credRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
   changePassRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
 });

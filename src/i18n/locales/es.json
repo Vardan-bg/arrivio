@@ -113,7 +113,10 @@
     "dateOverrides": "Excepciones de fecha",
     "addOverride": "Añadir excepción",
     "waiting": "{{count}} esperando",
+    "redirect": "Redirigir",
+    "redirectTo": "Redirigir a…",
     "noShow": "No se presentó",
+    "recent": "Recientes",
     "showHistory": "Mostrar historial",
     "showQueue": "Mostrar cola",
     "filteredByServices": "Asignado a: {{names}}",
@@ -139,6 +142,31 @@
     "monitorConsoleUrl": "URL de la consola (copiar y abrir en ventana privada):",
     "newPasswordPlaceholder": "Nueva contraseña (mín 6 caracteres)",
     "createMonitor": "Crear cuenta de monitor",
+    "monitorTheme": "Tema del monitor",
+    "monitorThemeOption": {
+      "auto": "Automático",
+      "light": "Claro",
+      "dark": "Oscuro"
+    },
+    "soundPreview": "Escuchar",
+    "monitorSound": "Sonido de llamada",
+    "selectSound": "Seleccionar sonido…",
+    "monitorSoundOption": {
+      "chime": "Campanilla",
+      "bong-chime-1": "Campanilla grave",
+      "complete-notification": "Notificación completa",
+      "email-clear-note": "Nota clara",
+      "email-fresh-mail": "Correo nuevo",
+      "email-gentle-note": "Nota suave",
+      "email-light-signal": "Señal ligera",
+      "email-message-cue": "Aviso de mensaje",
+      "email-message-ring": "Timbre de mensaje",
+      "email-quick-note": "Nota rápida",
+      "gentle-gong": "Gong suave",
+      "new-notification-7": "Notificación #7",
+      "notification-inspiration": "Inspiración",
+      "notification-announcement": "Anuncio"
+    },
     "dayClosed": "Cerrado",
     "services": "Servicios",
     "currentCount": "En cola ahora",
@@ -269,7 +297,9 @@
     "selectService": "Seleccionar servicio",
     "joined": "Walk-in registrado",
     "position": "Tu posición: {{pos}}",
-    "estWait": "Espera aprox.: ~{{min}} min"
+    "estWait": "Espera aprox.: ~{{min}} min",
+    "queueMonitor": "Vista de monitor de cola",
+    "callLog": "Registro de llamadas"
   },
   "book": {
     "title": "Reservar",

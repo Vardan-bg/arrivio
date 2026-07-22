@@ -1,4 +1,4 @@
-import { Redirect, Stack } from 'expo-router';
+import { Redirect, Stack, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { ThemedText } from '@/components/themed-text';
@@ -9,6 +9,7 @@ import { useAuth } from '@/contexts/auth';
 
 export default function AppLayout() {
   const { t } = useTranslation();
+  const pathname = usePathname();
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
@@ -20,6 +21,11 @@ export default function AppLayout() {
   }
 
   if (!user) {
+    if (pathname.startsWith('/monitor/')) {
+      const parts = pathname.split('/');
+      const queueId = parts[2];
+      if (queueId) return <Redirect href={`/(auth)/monitor/${queueId}/sign-in` as any} />;
+    }
     return <Redirect href={'/(auth)/sign-in' as any} />;
   }
 

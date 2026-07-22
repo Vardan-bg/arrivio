@@ -12,10 +12,11 @@ import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
 import { updateTicketStatus } from '@/lib/api/tickets';
-import { getMyOperatorAssignmentIds } from '@/lib/api/operators';
+import { getMyOperatorAssignmentIds, getQueueOperators } from '@/lib/api/operators';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
+import type { QueueOperator } from '@/lib/api/operators';
 
 type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
 type Assignment = Tables<'queue_assignments'>;
@@ -36,6 +37,8 @@ export default function OperatorQueueScreen() {
   const [assignmentNames, setAssignmentNames] = useState<Record<string, string>>({});
   const [myAssignmentIds, setMyAssignmentIds] = useState<string[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [operators, setOperators] = useState<QueueOperator[]>([]);
+  const [redirectTarget, setRedirectTarget] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const visibleTickets = useMemo(() => {
@@ -60,7 +63,8 @@ export default function OperatorQueueScreen() {
         getQueueAssignments(id),
         getMyOperatorAssignmentIds(id, profile.id),
         refresh(),
-      ]).then(([q, asgns, myAsgnIds]) => {
+        getQueueOperators(id),
+      ]).then(([q, asgns, myAsgnIds, , ops]) => {
         setQueue(q as QueueRow | null);
         const asgnMap = Object.fromEntries(asgns.map((a: Assignment) => [a.id, a]));
         setAssignmentNames(Object.fromEntries(asgns.map((a: Assignment) => {
@@ -75,6 +79,7 @@ export default function OperatorQueueScreen() {
           return [a.id, parts.join(' → ')];
         })));
         setMyAssignmentIds(myAsgnIds);
+        setOperators(ops.filter((op) => op.operator_id !== profile.id && op.assignments.length > 0));
       }).finally(() => setLoading(false));
     }, [id, profile, refresh])
   );
@@ -93,6 +98,14 @@ export default function OperatorQueueScreen() {
   async function handleTicketAction(ticketId: string, status: ActionableStatus) {
     if (!id) return;
     await updateTicketStatus(ticketId, status);
+  }
+
+  async function handleRedirect(ticketId: string, targetOpId: string) {
+    setRedirectTarget(null);
+    if (!id) return;
+    const target = operators.find((o) => o.operator_id === targetOpId);
+    if (!target || target.assignments.length === 0) return;
+    await supabase.from('tickets').update({ assignment_id: target.assignments[0].id }).eq('id', ticketId);
   }
 
   function handleCallNext() {
@@ -139,8 +152,7 @@ export default function OperatorQueueScreen() {
           <View style={styles.callNextRow}>
             <ThemedText type="small">{t('queue.waiting', { count: waiting.length })}</ThemedText>
             <Pressable
-              style={[styles.callNextBtn, !nextPending && styles.btnDisabled]}
-              disabled={!nextPending}
+              style={styles.callNextBtn}
               onPress={handleCallNext}
             >
               <ThemedText style={styles.btnText}>{t('queue.callNext')}</ThemedText>
@@ -214,6 +226,11 @@ export default function OperatorQueueScreen() {
                 <Pressable style={styles.smallBtn} onPress={() => handleTicketAction(item.id, 'called')}>
                   <ThemedText style={styles.btnText}>{t('queue.call')}</ThemedText>
                 </Pressable>
+                {operators.length > 0 && (
+                  <Pressable style={styles.smallBtnNeutral} onPress={() => setRedirectTarget(redirectTarget === item.id ? null : item.id)}>
+                    <ThemedText style={styles.btnText}>{t('queue.redirect')}</ThemedText>
+                  </Pressable>
+                )}
                 <Pressable style={styles.smallBtnDanger} onPress={() => handleTicketAction(item.id, 'cancelled')}>
                   <ThemedText style={styles.btnText}>{t('common.cancel')}</ThemedText>
                 </Pressable>
@@ -221,9 +238,17 @@ export default function OperatorQueueScreen() {
             )}
             {item.status === 'called' && (
               <ThemedView style={styles.ticketActions}>
+                <Pressable style={styles.smallBtn} onPress={() => handleTicketAction(item.id, 'called')}>
+                  <ThemedText style={styles.btnText}>{t('queue.call')}</ThemedText>
+                </Pressable>
                 <Pressable style={styles.smallBtn} onPress={() => handleTicketAction(item.id, 'in_progress')}>
                   <ThemedText style={styles.btnText}>{t('queue.start')}</ThemedText>
                 </Pressable>
+                {operators.length > 0 && (
+                  <Pressable style={styles.smallBtnNeutral} onPress={() => setRedirectTarget(redirectTarget === item.id ? null : item.id)}>
+                    <ThemedText style={styles.btnText}>{t('queue.redirect')}</ThemedText>
+                  </Pressable>
+                )}
                 <Pressable style={styles.smallBtnNeutral} onPress={() => handleTicketAction(item.id, 'no_show')}>
                   <ThemedText style={styles.btnText}>{t('queue.noShow')}</ThemedText>
                 </Pressable>
@@ -232,14 +257,28 @@ export default function OperatorQueueScreen() {
                 </Pressable>
               </ThemedView>
             )}
+            {redirectTarget === item.id && operators.length > 0 && (
+              <ThemedView style={styles.redirectPicker}>
+                <ThemedText type="small" style={styles.redirectLabel}>{t('queue.redirectTo')}</ThemedText>
+                {operators.map((op) => (
+                  <Pressable key={op.operator_id} style={styles.redirectOpBtn} onPress={() => handleRedirect(item.id, op.operator_id)}>
+                    <ThemedText style={styles.btnText}>
+                      {op.profile?.first_name ?? ''} {op.profile?.last_name ?? ''}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </ThemedView>
+            )}
             {item.status === 'in_progress' && (
               <ThemedView style={styles.ticketActions}>
                 <Pressable style={styles.smallBtn} onPress={() => handleTicketAction(item.id, 'completed')}>
                   <ThemedText style={styles.btnText}>{t('queue.complete')}</ThemedText>
                 </Pressable>
-                <Pressable style={styles.smallBtnNeutral} onPress={() => handleTicketAction(item.id, 'no_show')}>
-                  <ThemedText style={styles.btnText}>{t('queue.noShow')}</ThemedText>
-                </Pressable>
+                {operators.length > 0 && (
+                  <Pressable style={styles.smallBtnNeutral} onPress={() => setRedirectTarget(redirectTarget === item.id ? null : item.id)}>
+                    <ThemedText style={styles.btnText}>{t('queue.redirect')}</ThemedText>
+                  </Pressable>
+                )}
               </ThemedView>
             )}
           </ThemedView>
@@ -264,6 +303,9 @@ const styles = StyleSheet.create({
   smallBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   smallBtnDanger: { backgroundColor: '#b91c1c', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   smallBtnNeutral: { backgroundColor: '#6b7280', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
+  redirectPicker: { marginTop: Spacing.one, gap: Spacing.one },
+  redirectLabel: { opacity: 0.6, marginBottom: Spacing.half },
+  redirectOpBtn: { backgroundColor: '#475569', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6, alignSelf: 'flex-start' },
   verifyRow: { marginTop: Spacing.one },
   verifyInline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   verifyInput: { borderWidth: 1, borderRadius: 6, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, fontSize: 16, width: 80, textAlign: 'center' },

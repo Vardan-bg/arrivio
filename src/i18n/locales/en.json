@@ -113,7 +113,10 @@
     "dateOverrides": "Date overrides",
     "addOverride": "Add date override",
     "waiting": "{{count}} waiting",
+    "redirect": "Redirect",
+    "redirectTo": "Redirect to…",
     "noShow": "No show",
+    "recent": "Recent",
     "showHistory": "Show history",
     "showQueue": "Show queue",
     "filteredByServices": "Assigned to: {{names}}",
@@ -139,6 +142,31 @@
     "monitorConsoleUrl": "Console URL (copy & open in private window):",
     "newPasswordPlaceholder": "New password (min 6 chars)",
     "createMonitor": "Create monitor account",
+    "monitorTheme": "Monitor theme",
+    "monitorThemeOption": {
+      "auto": "Auto",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "soundPreview": "Preview",
+    "monitorSound": "Call sound",
+    "selectSound": "Select sound…",
+    "monitorSoundOption": {
+      "chime": "Chime",
+      "bong-chime-1": "Bong Chime",
+      "complete-notification": "Complete Notification",
+      "email-clear-note": "Clear Note",
+      "email-fresh-mail": "Fresh Mail",
+      "email-gentle-note": "Gentle Note",
+      "email-light-signal": "Light Signal",
+      "email-message-cue": "Message Cue",
+      "email-message-ring": "Message Ring",
+      "email-quick-note": "Quick Note",
+      "gentle-gong": "Gentle Gong",
+      "new-notification-7": "Notification #7",
+      "notification-inspiration": "Inspiration",
+      "notification-announcement": "Announcement"
+    },
     "dayClosed": "Closed",
     "services": "Services",
     "currentCount": "In queue now",
@@ -269,7 +297,9 @@
     "selectService": "Select service",
     "joined": "Walk-in registered",
     "position": "Your position: {{pos}}",
-    "estWait": "Est. wait: ~{{min}} min"
+    "estWait": "Est. wait: ~{{min}} min",
+    "queueMonitor": "Queue Monitor View",
+    "callLog": "Call Log"
   },
   "book": {
     "title": "Book",

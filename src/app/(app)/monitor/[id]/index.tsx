@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Link, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -72,6 +72,11 @@ export default function MonitorConsoleScreen() {
         <ThemedText type="title">{queue.name}</ThemedText>
         {queue.organization?.name && <ThemedText type="small">{queue.organization.name}</ThemedText>}
         <ThemedText type="small">{t('queue.waiting', { count: waitingCount })}</ThemedText>
+          <Link href={`/monitor/${id}/queue-monitor` as any} asChild>
+          <Pressable style={({ pressed }) => [styles.monitorLink, pressed && { opacity: 0.6 }]}>
+            <ThemedText style={styles.monitorLinkText}>{t('monitor.queueMonitor')}</ThemedText>
+          </Pressable>
+        </Link>
       </ThemedView>
 
       <ThemedView style={styles.tabRow}>
@@ -303,6 +308,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: { padding: Spacing.four, gap: Spacing.one },
+  monitorLink: { alignSelf: 'flex-start', marginTop: 4 },
+  monitorLinkText: { fontSize: 13, color: '#00cc66', textDecorationLine: 'underline' },
   tabRow: { flexDirection: 'row', paddingHorizontal: Spacing.four, gap: Spacing.two },
   tab: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 8 },
   scroll: { padding: Spacing.four, gap: Spacing.three },
