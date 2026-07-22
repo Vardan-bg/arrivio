@@ -124,16 +124,18 @@ export default function UserQueueScreen() {
 
             {(myTicket.status === 'waiting' || myTicket.status === 'called') && (
               <ThemedView style={{ gap: Spacing.one }}>
-                {!showLatePicker ? (
-                  <Button title={t('queue.imLate')} variant="secondary" disabled={extendingLate} onPress={() => setShowLatePicker(true)} />
-                ) : (
-                  <ThemedView style={styles.latePicker}>
-                    {[5, 10, 15].map((m) => (
-                      <Button key={m} title={t('queue.lateMinutes', { minutes: m })} variant="secondary" disabled={extendingLate} onPress={() => handleExtendLate(m)} />
-                    ))}
-                    <Button title={t('common.cancel')} variant="secondary" onPress={() => setShowLatePicker(false)} />
-                  </ThemedView>
-                )}
+                {myTicket.check_in_deadline == null || myTicket.check_in_deadline === myTicket.slot_start ? (
+                  !showLatePicker ? (
+                    <Button title={t('queue.imLate')} variant="secondary" disabled={extendingLate} onPress={() => setShowLatePicker(true)} />
+                  ) : (
+                    <ThemedView style={styles.latePicker}>
+                      {[5, 10, 15].map((m) => (
+                        <Button key={m} title={t('queue.lateMinutes', { minutes: m })} variant="secondary" disabled={extendingLate} onPress={() => handleExtendLate(m)} />
+                      ))}
+                      <Button title={t('common.cancel')} variant="secondary" onPress={() => setShowLatePicker(false)} />
+                    </ThemedView>
+                  )
+                ) : null}
                 <Button title={cancelling ? t('common.loading') : t('queue.cancelBooking')} variant="danger" disabled={cancelling} onPress={handleCancel} />
               </ThemedView>
             )}

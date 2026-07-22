@@ -45,18 +45,15 @@ export default function OperatorQueueScreen() {
     const scoped = myAssignmentIds.length > 0
       ? tickets.filter((tk) => tk.assignment_id == null || myAssignmentIds.includes(tk.assignment_id))
       : [];
-    return scoped.filter((tk) => showHistory ? HISTORY_STATUSES.includes(tk.status) : ACTIVE_STATUSES.includes(tk.status));
+    const filtered = scoped.filter((tk) => showHistory ? HISTORY_STATUSES.includes(tk.status) : ACTIVE_STATUSES.includes(tk.status));
+    return filtered.filter((tk) => tk.status !== 'waiting' || (tk.checked_in_at != null && (!tk.slot_start || new Date(tk.slot_start) <= new Date())));
   }, [tickets, myAssignmentIds, showHistory]);
 
   const waiting = useMemo(
     () => visibleTickets.filter((t) => t.status === 'waiting'),
     [visibleTickets]
   );
-  const checkedInWaiting = useMemo(
-    () => waiting.filter((t) => t.checked_in_at != null && (!t.slot_start || new Date(t.slot_start) <= new Date())),
-    [waiting]
-  );
-  const nextPending = checkedInWaiting[0];
+  const nextPending = waiting[0];
 
   useFocusEffect(
     useCallback(() => {
