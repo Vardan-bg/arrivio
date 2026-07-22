@@ -89,8 +89,12 @@ export default function UserQueueScreen() {
         const video = document.createElement('video');
         video.srcObject = stream;
         video.setAttribute('playsinline', '');
+        video.style.width = '100%';
+        video.style.height = '100%';
+        video.style.objectFit = 'cover';
         video.play();
         videoRef.current = video;
+        const container = document.getElementById('cam-preview'); if (container) { container.innerHTML = ''; container.appendChild(video); }
         const canvas = document.createElement('canvas');
 
         function scan() {
@@ -110,7 +114,7 @@ export default function UserQueueScreen() {
       } catch { setScanning(false); }
     }
     startCam();
-    return () => { mounted = false; cancelAnimationFrame(animFrameRef.current); if (stream) stream.getTracks().forEach((t) => t.stop()); };
+    return () => { mounted = false; cancelAnimationFrame(animFrameRef.current); if (stream) stream.getTracks().forEach((t) => t.stop()); const c = document.getElementById('cam-preview'); if (c) c.innerHTML = ''; };
   }, [scanning, id, user]);
 
   useFocusEffect(
@@ -206,7 +210,7 @@ export default function UserQueueScreen() {
         ) : (
           <ThemedView style={styles.scannerBody}>
             {Platform.OS === 'web' ? (
-              <ThemedView style={styles.cameraPreview} />
+              <ThemedView style={styles.cameraPreview} nativeID="cam-preview" />
             ) : (
               <CameraView
                 style={styles.cameraPreview}
