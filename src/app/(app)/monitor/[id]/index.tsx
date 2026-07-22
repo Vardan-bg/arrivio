@@ -130,20 +130,14 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
     setVerifying(true);
     setResult(null);
 
-    const { data: tickets } = await supabase
+    const { data: match } = await supabase
       .from('tickets')
       .select('id,confirmation_code,ticket_number,position,assignment_id')
       .eq('queue_id', queueId)
+      .eq('confirmation_code', code)
       .in('status', ['waiting', 'called', 'in_progress'])
-      .limit(10);
+      .maybeSingle();
 
-    if (!tickets?.length) {
-      setResult({ ok: false, msg: t('queue.noTickets') });
-      setVerifying(false);
-      return;
-    }
-
-    const match = tickets.find((t) => t.confirmation_code === code);
     if (!match) {
       setResult({ ok: false, msg: t('queue.verifyFail') });
       setVerifying(false);
