@@ -49,6 +49,19 @@ export async function getMyTickets(userId: string): Promise<(Ticket & { queue: {
   return data ?? [];
 }
 
+async function recomputePositions(queueId: string): Promise<void> {
+  const { data } = await supabase
+    .from('tickets')
+    .select('id')
+    .eq('queue_id', queueId)
+    .in('status', ['waiting', 'called', 'in_progress'])
+    .order('position', { ascending: true });
+  if (!data) return;
+  for (let i = 0; i < data.length; i++) {
+    await supabase.from('tickets').update({ position: i + 1 }).eq('id', data[i].id);
+  }
+}
+
 export async function updateTicketStatus(
   ticketId: string,
   status: TablesInsert<'tickets'>['status'],
@@ -63,6 +76,9 @@ export async function updateTicketStatus(
     .eq('id', ticketId)
     .select()
     .single();
+  if (data && (status === 'cancelled' || status === 'no_show')) {
+    await recomputePositions(data.queue_id);
+  }
   return data;
 }
 
@@ -71,7 +87,13 @@ function makeConfirmationCode(): string {
 }
 
 export async function cancelTicket(ticketId: string): Promise<void> {
+  const { data: t } = await supabase
+    .from('tickets')
+    .select('queue_id, position')
+    .eq('id', ticketId)
+    .single();
   await supabase.from('tickets').update({ status: 'cancelled' }).eq('id', ticketId);
+  if (t) await recomputePositions(t.queue_id);
 }
 
 export async function verifyTicket(
@@ -80,11 +102,18 @@ export async function verifyTicket(
 ): Promise<{ valid: boolean; message: string }> {
   const { data: ticket } = await supabase
     .from('tickets')
-    .select('confirmation_code')
+    .select('confirmation_code, check_in_deadline')
     .eq('id', ticketId)
     .single();
   if (!ticket) return { valid: false, message: 'Ticket not found' };
   if (ticket.confirmation_code !== code) return { valid: false, message: 'Code mismatch' };
+  if (ticket.check_in_deadline && new Date(ticket.check_in_deadline) < new Date()) {
+    await supabase.from('tickets').update({ status: 'cancelled' }).eq('id', ticketId);
+    await supabase.from('tickets').select('queue_id').eq('id', ticketId).single().then(({ data: t }) => {
+      if (t) recomputePositions(t.queue_id);
+    });
+    return { valid: false, message: 'Expired' };
+  }
   await supabase.from('tickets').update({ checked_in_at: new Date().toISOString() }).eq('id', ticketId);
   return { valid: true, message: 'Verified' };
 }
@@ -142,7 +171,29 @@ export async function bookTicket(input: BookTicketInput): Promise<Ticket | null>
       assignment_id: assignmentId,
       slot_start: slotStart ? slotStart.toISOString() : null,
       slot_end: slotEnd ? slotEnd.toISOString() : null,
+      check_in_deadline: slotStart ? slotStart.toISOString() : null,
     })
+    .select()
+    .single();
+  return data;
+}
+
+export async function extendCheckInDeadline(
+  ticketId: string,
+  minutes: number,
+): Promise<Ticket | null> {
+  const { data: ticket } = await supabase
+    .from('tickets')
+    .select('check_in_deadline')
+    .eq('id', ticketId)
+    .single();
+  if (!ticket) return null;
+  const current = ticket.check_in_deadline ? new Date(ticket.check_in_deadline) : new Date();
+  const updated = new Date(current.getTime() + minutes * 60000);
+  const { data } = await supabase
+    .from('tickets')
+    .update({ check_in_deadline: updated.toISOString() })
+    .eq('id', ticketId)
     .select()
     .single();
   return data;

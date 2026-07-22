@@ -12,7 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
-import { cancelTicket } from '@/lib/api/tickets';
+import { cancelTicket, extendCheckInDeadline } from '@/lib/api/tickets';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
@@ -29,6 +29,8 @@ export default function UserQueueScreen() {
   const [queue, setQueue] = useState<QueueRow | null>(null);
   const [pageLoading, setPageLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [extendingLate, setExtendingLate] = useState(false);
+  const [showLatePicker, setShowLatePicker] = useState(false);
 
   const myTicket = useMemo(
     () => tickets.find((t) => t.user_id === user?.id && ACTIVE_STATUSES.includes(t.status)) ?? null,
@@ -40,6 +42,14 @@ export default function UserQueueScreen() {
     setCancelling(true);
     await cancelTicket(myTicket.id);
     setCancelling(false);
+  }
+
+  async function handleExtendLate(minutes: number) {
+    if (!myTicket) return;
+    setExtendingLate(true);
+    await extendCheckInDeadline(myTicket.id, minutes);
+    setExtendingLate(false);
+    setShowLatePicker(false);
   }
 
   useFocusEffect(
@@ -113,7 +123,19 @@ export default function UserQueueScreen() {
             )}
 
             {(myTicket.status === 'waiting' || myTicket.status === 'called') && (
-              <Button title={cancelling ? t('common.loading') : t('queue.cancelBooking')} variant="danger" disabled={cancelling} onPress={handleCancel} />
+              <ThemedView style={{ gap: Spacing.one }}>
+                {!showLatePicker ? (
+                  <Button title={t('queue.imLate')} variant="secondary" disabled={extendingLate} onPress={() => setShowLatePicker(true)} />
+                ) : (
+                  <ThemedView style={styles.latePicker}>
+                    {[5, 10, 15].map((m) => (
+                      <Button key={m} title={t('queue.lateMinutes', { minutes: m })} variant="secondary" disabled={extendingLate} onPress={() => handleExtendLate(m)} />
+                    ))}
+                    <Button title={t('common.cancel')} variant="secondary" onPress={() => setShowLatePicker(false)} />
+                  </ThemedView>
+                )}
+                <Button title={cancelling ? t('common.loading') : t('queue.cancelBooking')} variant="danger" disabled={cancelling} onPress={handleCancel} />
+              </ThemedView>
             )}
           </ThemedView>
         ) : (
@@ -136,4 +158,5 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: Spacing.two, paddingVertical: 2, borderRadius: 12 },
   badgeText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   bookCta: { paddingVertical: Spacing.two },
+  latePicker: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
 });

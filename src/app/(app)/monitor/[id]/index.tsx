@@ -156,9 +156,14 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
     }
 
     const res = await verifyTicket(match.id, code);
-    setResult({ ok: res.valid, msg: res.valid ? t('queue.verifySuccess') : t('queue.verifyFail'), ticket: res.valid ? match as Tables<'tickets'> : undefined });
+    if (!res.valid) {
+      setResult({ ok: false, msg: res.message === 'Expired' ? t('queue.ticketExpired') : t('queue.verifyFail'), ticket: undefined });
+      setVerifying(false);
+      return;
+    }
+    setResult({ ok: true, msg: t('queue.verifySuccess'), ticket: match as Tables<'tickets'> });
     setVerifying(false);
-    if (res.valid) setCode('');
+    setCode('');
   }
 
   return (

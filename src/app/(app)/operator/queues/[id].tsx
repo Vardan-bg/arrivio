@@ -52,7 +52,11 @@ export default function OperatorQueueScreen() {
     () => visibleTickets.filter((t) => t.status === 'waiting'),
     [visibleTickets]
   );
-  const nextPending = waiting[0];
+  const checkedInWaiting = useMemo(
+    () => waiting.filter((t) => t.checked_in_at != null && (!t.slot_start || new Date(t.slot_start) <= new Date())),
+    [waiting]
+  );
+  const nextPending = checkedInWaiting[0];
 
   useFocusEffect(
     useCallback(() => {
@@ -206,6 +210,12 @@ export default function OperatorQueueScreen() {
                 <ThemedText style={styles.statusText}>{t(`queue.ticketStatus.${item.status}`)}</ThemedText>
               </ThemedView>
             </ThemedView>
+            {item.status === 'waiting' && !item.checked_in_at && (
+              <ThemedText type="small" style={{ color: '#dc2626' }}>{t('queue.notCheckedIn')}</ThemedText>
+            )}
+            {item.checked_in_at && (
+              <ThemedText type="small" style={{ color: '#16a34a' }}>{t('queue.checkedIn')}</ThemedText>
+            )}
             {item.assignment_id && assignmentNames[item.assignment_id] && (
               <ThemedText type="smallBold">{assignmentNames[item.assignment_id]}</ThemedText>
             )}

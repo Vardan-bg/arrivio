@@ -569,6 +569,7 @@ export type Database = {
           assignment_id: string | null
           booking_time: string
           category_id: string | null
+          check_in_deadline: string | null
           checked_in_at: string | null
           completion_time: string | null
           confirmation_code: string | null
@@ -589,6 +590,7 @@ export type Database = {
           assignment_id?: string | null
           booking_time?: string
           category_id?: string | null
+          check_in_deadline?: string | null
           checked_in_at?: string | null
           completion_time?: string | null
           confirmation_code?: string | null
@@ -609,6 +611,7 @@ export type Database = {
           assignment_id?: string | null
           booking_time?: string
           category_id?: string | null
+          check_in_deadline?: string | null
           checked_in_at?: string | null
           completion_time?: string | null
           confirmation_code?: string | null
