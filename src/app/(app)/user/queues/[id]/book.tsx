@@ -233,6 +233,17 @@ export default function BookQueueScreen() {
 
         {step === 3 && (
           <ThemedView style={styles.stepBody}>
+            {selectedSlot && (
+              <ThemedView style={[styles.summaryCard, { borderColor: theme.border }]}>
+                <ThemedText style={{ fontSize: 15, fontWeight: '600' }}>
+                  {queue.name}{selectedLeaf ? ` — ${selectedLeaf.name}` : ''}
+                </ThemedText>
+                <ThemedText type="small">
+                  {selectedSlot.toLocaleDateString()} {selectedSlot.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </ThemedText>
+              </ThemedView>
+            )}
+
             <ThemedText type="subtitle">{t('book.selectTime')}</ThemedText>
             {timeSlots.length === 0 && <ThemedText type="small">{t('book.noSlots')}</ThemedText>}
             <ThemedView style={styles.chipGrid}>
@@ -251,20 +262,6 @@ export default function BookQueueScreen() {
                 );
               })}
             </ThemedView>
-
-            {selectedSlot && (
-              <ThemedView style={[styles.summaryCard, { borderColor: theme.border }]}>
-                <ThemedText type="subtitle">{t('book.summary')}</ThemedText>
-                <ThemedText type="small">{queue.name}</ThemedText>
-                {leafPathText.length > 0 && (
-                  <ThemedText type="small">{t('book.service')}: {leafPathText}</ThemedText>
-                )}
-                <ThemedText type="small">
-                  {t('book.when')}: {selectedSlot.toLocaleDateString()}{' '}
-                  {selectedSlot.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </ThemedText>
-              </ThemedView>
-            )}
           </ThemedView>
         )}
       </ScrollView>
