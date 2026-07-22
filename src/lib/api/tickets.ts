@@ -86,6 +86,17 @@ export async function cancelTicket(ticketId: string): Promise<void> {
   await supabase.from('tickets').update({ status: 'cancelled' }).eq('id', ticketId);
 }
 
+export async function checkInByQueueId(queueId: string, userId: string): Promise<{ ok: boolean; msg: string }> {
+  const ticket = await getMyActiveTicket(queueId, userId);
+  if (!ticket) return { ok: false, msg: 'No active ticket' };
+  if (ticket.status === 'called' || ticket.status === 'in_progress') return { ok: false, msg: 'Already checked in' };
+  await supabase
+    .from('tickets')
+    .update({ status: 'called', checked_in_at: new Date().toISOString() })
+    .eq('id', ticket.id);
+  return { ok: true, msg: 'Checked in' };
+}
+
 export async function verifyTicket(
   ticketId: string,
   code: string,

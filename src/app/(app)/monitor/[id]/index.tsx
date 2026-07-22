@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, ScrollView, StyleSheet, Platform } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import QRCode from 'qrcode';
-import { CameraView } from 'expo-camera';
-import jsQR from 'jsqr';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -18,7 +16,6 @@ import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
 import { bookTicket, verifyTicket } from '@/lib/api/tickets';
-import { parseQrPayload } from '@/lib/verification';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
 
@@ -105,10 +102,6 @@ function VerifyTab({ queueId }: { queueId: string }) {
   const [verifying, setVerifying] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [qrUri, setQrUri] = useState<string | null>(null);
-  const [mode, setMode] = useState<'show' | 'scan'>('show');
-  const scanningRef = useRef(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const animFrameRef = useRef<number>(0);
 
   function pressKey(k: string) {
     if (code.length >= 4) return;
@@ -119,13 +112,11 @@ function VerifyTab({ queueId }: { queueId: string }) {
     setCode((prev) => prev.slice(0, -1));
   }
 
-  const qrData = Platform.OS === 'web'
-    ? `${window.location.origin}/user/queues/${queueId}`
-    : `arrivio://user/queues/${queueId}`;
+  const qrContent = JSON.stringify({ queueId });
 
   useEffect(() => {
-    QRCode.toDataURL(qrData, { width: 256, margin: 2 }).then(setQrUri);
-  }, [qrData]);
+    QRCode.toDataURL(qrContent, { width: 256, margin: 2 }).then(setQrUri);
+  }, [qrContent]);
 
   async function handleVerify() {
     if (code.length < 4 || verifying) return;
@@ -158,112 +149,35 @@ function VerifyTab({ queueId }: { queueId: string }) {
     if (res.valid) setCode('');
   }
 
-  async function handleScanResult(data: string) {
-    if (scanningRef.current) return;
-    scanningRef.current = true;
-    const parsed = parseQrPayload(data);
-    if (parsed && parsed.queueId === queueId) {
-      setVerifying(true);
-      const res = await verifyTicket(parsed.ticketId, parsed.confirmationCode);
-      setResult({ ok: res.valid, msg: res.valid ? t('queue.verifySuccess') : t('queue.verifyFail') });
-      setVerifying(false);
-    }
-    setTimeout(() => { scanningRef.current = false; }, 2000);
-  }
-
-  useEffect(() => {
-    if (mode !== 'scan' || Platform.OS !== 'web') return;
-    let stream: MediaStream | null = null;
-    let mounted = true;
-
-    async function startCam() {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        if (!mounted) { stream.getTracks().forEach((t) => t.stop()); return; }
-        const video = document.createElement('video');
-        video.srcObject = stream;
-        video.setAttribute('playsinline', '');
-        video.play();
-        videoRef.current = video;
-
-        const canvas = document.createElement('canvas');
-
-        function scan() {
-          if (!mounted) return;
-          if (scanningRef.current || video.readyState < 2) { animFrameRef.current = requestAnimationFrame(scan); return; }
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) { animFrameRef.current = requestAnimationFrame(scan); return; }
-          ctx.drawImage(video, 0, 0);
-          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const qr = jsQR(imageData.data, imageData.width, imageData.height);
-          if (qr) handleScanResult(qr.data);
-          animFrameRef.current = requestAnimationFrame(scan);
-        }
-        animFrameRef.current = requestAnimationFrame(scan);
-      } catch { }
-    }
-    startCam();
-    return () => { mounted = false; cancelAnimationFrame(animFrameRef.current); if (stream) stream.getTracks().forEach((t) => t.stop()); };
-  }, [mode, queueId]);
-
   return (
     <ThemedView style={styles.tabBody}>
-      <ThemedView style={styles.modeRow}>
-        <Pressable style={[styles.modeTab, mode === 'show' && styles.modeTabActive]} onPress={() => setMode('show')}>
-          <ThemedText>{t('monitor.showQr')}</ThemedText>
-        </Pressable>
-        <Pressable style={[styles.modeTab, mode === 'scan' && styles.modeTabActive]} onPress={() => setMode('scan')}>
-          <ThemedText>{t('monitor.scanQr')}</ThemedText>
-        </Pressable>
+      <ThemedView style={styles.verifyRow}>
+        <ThemedView style={styles.qrCol}>
+          {qrUri && <Image source={{ uri: qrUri }} style={styles.qrImage} />}
+        </ThemedView>
+        <ThemedView style={styles.codeCol}>
+          <ThemedView style={styles.codeDisplay}>
+            {[0, 1, 2, 3].map((i) => (
+              <ThemedView key={i} style={[styles.codeDot, { borderColor: AppColors.inputBorder }, code[i] && { backgroundColor: AppColors.inputBorder }]}>
+                <ThemedText style={{ fontSize: 28, fontWeight: '700' }}>{code[i] || ''}</ThemedText>
+              </ThemedView>
+            ))}
+          </ThemedView>
+          <ThemedView style={styles.keypad}>
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) => (
+              <Pressable
+                key={k}
+                style={[styles.keyTile, { borderColor: AppColors.inputBorder }, k === '' && { borderColor: 'transparent' }]}
+                onPress={() => { if (k === '⌫') pressBack(); else if (k) pressKey(k); }}
+                disabled={k === ''}
+              >
+                <ThemedText style={{ fontSize: 24, fontWeight: '600' }}>{k}</ThemedText>
+              </Pressable>
+            ))}
+          </ThemedView>
+          <Button title={verifying ? t('common.loading') : t('queue.verify')} onPress={handleVerify} loading={verifying} disabled={code.length < 4} />
+        </ThemedView>
       </ThemedView>
-
-      {mode === 'show' ? (
-        <ThemedView style={styles.verifyRow}>
-          <ThemedView style={styles.qrCol}>
-            {qrUri && <Image source={{ uri: qrUri }} style={styles.qrImage} />}
-          </ThemedView>
-          <ThemedView style={styles.codeCol}>
-            <ThemedView style={styles.codeDisplay}>
-              {[0, 1, 2, 3].map((i) => (
-                <ThemedView key={i} style={[styles.codeDot, { borderColor: AppColors.inputBorder }, code[i] && { backgroundColor: AppColors.inputBorder }]}>
-                  <ThemedText style={{ fontSize: 28, fontWeight: '700' }}>{code[i] || ''}</ThemedText>
-                </ThemedView>
-              ))}
-            </ThemedView>
-            <ThemedView style={styles.keypad}>
-              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) => (
-                <Pressable
-                  key={k}
-                  style={[styles.keyTile, { borderColor: AppColors.inputBorder }, k === '' && { borderColor: 'transparent' }]}
-                  onPress={() => { if (k === '⌫') pressBack(); else if (k) pressKey(k); }}
-                  disabled={k === ''}
-                >
-                  <ThemedText style={{ fontSize: 24, fontWeight: '600' }}>{k}</ThemedText>
-                </Pressable>
-              ))}
-            </ThemedView>
-            <Button title={verifying ? t('common.loading') : t('queue.verify')} onPress={handleVerify} loading={verifying} disabled={code.length < 4} />
-          </ThemedView>
-        </ThemedView>
-      ) : (
-        <ThemedView style={styles.scanBody}>
-          {Platform.OS === 'web' ? (
-            <ThemedView style={styles.camera} />
-          ) : (
-            <CameraView
-              style={styles.camera}
-              facing="back"
-              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-              onBarcodeScanned={(scanResult) => {
-                if (scanResult?.data) handleScanResult(scanResult.data);
-              }}
-            />
-          )}
-          <ThemedText type="small">{t('monitor.pointAtQr')}</ThemedText>
-        </ThemedView>
-      )}
 
       {result && (
         <ThemedView style={[styles.resultBanner, { backgroundColor: result.ok ? '#d4edda' : '#f8d7da' }]}>
@@ -355,12 +269,7 @@ const styles = StyleSheet.create({
   tab: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 8 },
   scroll: { padding: Spacing.four, gap: Spacing.three },
   tabBody: { gap: Spacing.two },
-  modeRow: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.two },
-  modeTab: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 8 },
-  modeTabActive: { backgroundColor: '#e5e7eb' },
   verifyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.four },
-  scanBody: { gap: Spacing.two, alignItems: 'center' },
-  camera: { width: '100%', height: 250, borderRadius: 12, overflow: 'hidden' },
   qrCol: { alignItems: 'center' },
   codeCol: { alignItems: 'center', gap: Spacing.two },
   qrImage: { width: 200, height: 200 },
