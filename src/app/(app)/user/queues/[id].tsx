@@ -113,6 +113,14 @@ export default function UserQueueScreen() {
               <ThemedText type="small">
                 {new Date(myTicket.slot_start).toLocaleDateString()}{' '}
                 {new Date(myTicket.slot_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {myTicket.check_in_deadline && myTicket.check_in_deadline !== myTicket.slot_start && (
+                  <>
+                    {' '}
+                    <ThemedText style={{ color: '#f59e0b', fontWeight: '600' }}>
+                      {t('queue.delayMinutes', { minutes: Math.round((new Date(myTicket.check_in_deadline).getTime() - new Date(myTicket.slot_start).getTime()) / 60000) })}
+                    </ThemedText>
+                  </>
+                )}
               </ThemedText>
             )}
 

@@ -102,19 +102,21 @@ export async function verifyTicket(
 ): Promise<{ valid: boolean; message: string }> {
   const { data: ticket } = await supabase
     .from('tickets')
-    .select('confirmation_code, check_in_deadline')
+    .select('confirmation_code, check_in_deadline, slot_start, queue_id')
     .eq('id', ticketId)
     .single();
   if (!ticket) return { valid: false, message: 'Ticket not found' };
   if (ticket.confirmation_code !== code) return { valid: false, message: 'Code mismatch' };
   if (ticket.check_in_deadline && new Date(ticket.check_in_deadline) < new Date()) {
     await supabase.from('tickets').update({ status: 'cancelled' }).eq('id', ticketId);
-    await supabase.from('tickets').select('queue_id').eq('id', ticketId).single().then(({ data: t }) => {
-      if (t) recomputePositions(t.queue_id);
-    });
+    await recomputePositions(ticket.queue_id);
     return { valid: false, message: 'Expired' };
   }
-  await supabase.from('tickets').update({ checked_in_at: new Date().toISOString() }).eq('id', ticketId);
+  const now = new Date();
+  const checkedInAt = ticket.slot_start && now < new Date(ticket.slot_start)
+    ? ticket.check_in_deadline ?? ticket.slot_start
+    : now.toISOString();
+  await supabase.from('tickets').update({ checked_in_at: checkedInAt }).eq('id', ticketId);
   return { valid: true, message: 'Verified' };
 }
 
@@ -141,22 +143,11 @@ export async function checkActiveTicket(
 
 export async function bookTicket(input: BookTicketInput): Promise<Ticket | null> {
   const { queueId, userId, assignmentId = null, slotStart = null, slotEnd = null } = input;
-  const { count } = await supabase
-    .from('tickets')
-    .select('id', { count: 'exact', head: true })
-    .eq('queue_id', queueId);
-  const seq = (count ?? 0) + 1;
+  const { data: nextData } = await supabase.rpc('get_next_ticket_number', { q_id: queueId });
+  const next = nextData as { count: number; max_pos: number } | null;
+  const seq = (next?.count ?? 0) + 1;
+  const nextPos = (next?.max_pos ?? 0) + 1;
   const ticketNumber = `TKT-${String(seq).padStart(3, '0')}`;
-
-  const { data: maxPos } = await supabase
-    .from('tickets')
-    .select('position')
-    .eq('queue_id', queueId)
-    .in('status', ['waiting', 'called', 'in_progress'])
-    .order('position', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const nextPos = (maxPos?.position ?? 0) + 1;
 
   const { data } = await supabase
     .from('tickets')
@@ -183,15 +174,12 @@ export async function registerWalkin(
   userId: string,
   assignmentId?: string | null,
 ): Promise<Ticket | null> {
-  const { data: maxPos } = await supabase
-    .from('tickets')
-    .select('position')
-    .eq('queue_id', queueId)
-    .in('status', ['waiting', 'called', 'in_progress'])
-    .order('position', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const nextPos = (maxPos?.position ?? 0) + 1;
+  const { data: nextData } = await supabase.rpc('get_next_ticket_number', { q_id: queueId });
+  const next = nextData as { count: number; max_pos: number } | null;
+  const seq = (next?.count ?? 0) + 1;
+  const nextPos = (next?.max_pos ?? 0) + 1;
+  const ticketNumber = `TKT-${String(seq).padStart(3, '0')}`;
+
   const { data } = await supabase
     .from('tickets')
     .insert({
@@ -200,6 +188,7 @@ export async function registerWalkin(
       position: nextPos,
       status: 'waiting',
       booking_time: new Date().toISOString(),
+      ticket_number: ticketNumber,
       assignment_id: assignmentId ?? null,
       checked_in_at: new Date().toISOString(),
     })

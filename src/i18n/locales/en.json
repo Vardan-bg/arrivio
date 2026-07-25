@@ -177,9 +177,12 @@
     "cancelBooking": "Cancel booking",
     "imLate": "I'll be late",
     "lateMinutes": "+{{minutes}} min",
+    "delayMinutes": "delay +{{minutes}} min",
     "ticketExpired": "Expired — check-in deadline has passed. Book a new ticket.",
     "notCheckedIn": "Not checked in yet",
     "checkedIn": "Checked in",
+    "walkIn": "Walk-in",
+    "walkIn": "Walk-in",
     "errNoOrg": "Please select an organization.",
     "errNoMode": "Please select a mode.",
     "errNoName": "Queue name is required.",
@@ -321,6 +324,7 @@
     "service": "Service",
     "when": "When",
     "confirm": "Confirm booking",
-    "errActiveTicket": "You already have an active ticket in this queue."
+    "errActiveTicket": "You already have an active ticket in this queue.",
+    "errBookingFailed": "Booking failed. Please try again."
   }
 }

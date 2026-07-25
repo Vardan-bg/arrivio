@@ -123,8 +123,15 @@ export default function QueueMonitorScreen() {
     if (synced.current) return;
     if (tickets.length === 0) return;
 
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     const existing = tickets
-      .filter((t) => t.status === 'called' || t.status === 'in_progress')
+      .filter((t) => {
+        if (t.status !== 'called' && t.status !== 'in_progress') return false;
+        const d = t.slot_start ? new Date(t.slot_start) : (t.created_at ? new Date(t.created_at) : new Date(t.booking_time));
+        d.setHours(0, 0, 0, 0);
+        return d.getTime() === today.getTime();
+      })
       .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
     for (const t of existing) {
       lastCallTime.current.set(t.id, t.updated_at);
@@ -172,15 +179,33 @@ export default function QueueMonitorScreen() {
   const T = THEMES[theme];
 
   const waitingTickets = useMemo(
-    () => tickets.filter((t) => t.status === 'waiting').sort((a, b) => (a.position ?? 999) - (b.position ?? 999)).slice(0, 10),
+    () => {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return tickets.filter((t) => {
+        if (t.status !== 'waiting') return false;
+        const d = t.slot_start ? new Date(t.slot_start) : (t.created_at ? new Date(t.created_at) : new Date(t.booking_time));
+        d.setHours(0, 0, 0, 0);
+        return d.getTime() === today.getTime();
+      }).sort((a, b) => (a.position ?? 999) - (b.position ?? 999)).slice(0, 10);
+    },
     [tickets],
   );
 
   const recentTickets = useMemo(
-    () => tickets
-      .filter((t) => ['completed', 'cancelled', 'no_show'].includes(t.status))
-      .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
-      .slice(0, 8),
+    () => {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return tickets
+        .filter((t) => {
+          if (t.status !== 'completed') return false;
+          const d = t.slot_start ? new Date(t.slot_start) : (t.created_at ? new Date(t.created_at) : new Date(t.booking_time));
+          d.setHours(0, 0, 0, 0);
+          return d.getTime() === today.getTime();
+        })
+        .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+        .slice(0, 8);
+    },
     [tickets],
   );
 

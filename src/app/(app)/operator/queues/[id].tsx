@@ -42,11 +42,24 @@ export default function OperatorQueueScreen() {
   const [loading, setLoading] = useState(true);
 
   const visibleTickets = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
     const scoped = myAssignmentIds.length > 0
       ? tickets.filter((tk) => tk.assignment_id == null || myAssignmentIds.includes(tk.assignment_id))
       : [];
     const filtered = scoped.filter((tk) => showHistory ? HISTORY_STATUSES.includes(tk.status) : ACTIVE_STATUSES.includes(tk.status));
-    return filtered.filter((tk) => tk.status !== 'waiting' || (tk.checked_in_at != null && (!tk.slot_start || new Date(tk.slot_start) <= new Date())));
+
+    return filtered.filter((tk) => {
+      // Filter out tickets from previous days
+      const ticketDate = tk.slot_start ? new Date(tk.slot_start) : (tk.created_at ? new Date(tk.created_at) : new Date(tk.booking_time));
+      if (ticketDate < today) return false;
+      // For active view, also hide future-day tickets (e.g. tomorrow's bookings)
+      if (!showHistory && ticketDate >= tomorrow) return false;
+      return !(tk.status === 'waiting' && (tk.checked_in_at == null && (!tk.slot_start || new Date(tk.slot_start) <= new Date())));
+    });
   }, [tickets, myAssignmentIds, showHistory]);
 
   const waiting = useMemo(
@@ -188,7 +201,9 @@ export default function OperatorQueueScreen() {
           <ThemedView key={item.id} style={[styles.ticketCard, { borderColor: theme.border }]}>
             <ThemedView style={styles.ticketRow}>
               <ThemedView>
-                <ThemedText type="subtitle">{item.ticket_number ?? t('queue.yourTicket')}</ThemedText>
+                <ThemedText type="subtitle">
+                  {item.ticket_number ?? (item.checked_in_at && !item.profile?.first_name && !item.profile?.last_name ? t('queue.walkIn') : t('queue.yourTicket'))}
+                </ThemedText>
                 {item.position != null && (
                   <ThemedText type="small">{t('queue.positionLabel', { position: item.position })}</ThemedText>
                 )}

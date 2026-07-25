@@ -35,7 +35,23 @@ export default function MonitorConsoleScreen() {
 
   const { tickets } = useQueueTicketsRealtime(id ?? '');
 
-  const waitingCount = useMemo(() => tickets.filter((t) => t.status === 'waiting').length, [tickets]);
+  const waitingCount = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return tickets.filter((t) => {
+      if (t.status !== 'waiting') return false;
+      // For booking mode, filter by slot_start date
+      if (t.slot_start) {
+        const ticketDate = new Date(t.slot_start);
+        ticketDate.setHours(0, 0, 0, 0);
+        return ticketDate.getTime() === today.getTime();
+      }
+      // For queue mode, filter by created_at/booking_time date
+      const created = t.created_at ? new Date(t.created_at) : (t.booking_time ? new Date(t.booking_time) : new Date());
+      created.setHours(0, 0, 0, 0);
+      return created.getTime() === today.getTime();
+    }).length;
+  }, [tickets]);
 
   useFocusEffect(
     useCallback(() => {

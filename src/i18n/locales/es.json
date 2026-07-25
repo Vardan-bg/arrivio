@@ -177,9 +177,11 @@
     "cancelBooking": "Cancelar reserva",
     "imLate": "Llegaré tarde",
     "lateMinutes": "+{{minutes}} min",
+    "delayMinutes": "retraso +{{minutes}} min",
     "ticketExpired": "Expirado — pasó el plazo. Reserva un nuevo ticket.",
     "notCheckedIn": "Sin confirmar",
     "checkedIn": "Confirmado",
+    "walkIn": "Sin cita",
     "errNoOrg": "Selecciona una organización.",
     "errNoMode": "Selecciona un modo.",
     "errNoName": "El nombre de la cola es obligatorio.",
@@ -321,6 +323,7 @@
     "service": "Servicio",
     "when": "Cuándo",
     "confirm": "Confirmar reserva",
-    "errActiveTicket": "Ya tienes un ticket activo en esta cola."
+    "errActiveTicket": "Ya tienes un ticket activo en esta cola.",
+    "errBookingFailed": "Error al reservar. Intenta de nuevo."
   }
 }

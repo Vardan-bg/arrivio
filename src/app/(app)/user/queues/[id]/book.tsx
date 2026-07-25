@@ -141,6 +141,8 @@ export default function BookQueueScreen() {
     setSubmitting(false);
     if (ticket) {
       router.replace(`/(app)/user/queues/${queue.id}` as any);
+    } else {
+      setError(t('book.errBookingFailed'));
     }
   }
 
