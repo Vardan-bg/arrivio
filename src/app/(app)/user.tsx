@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,29 +9,19 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useAuth, type UserRole } from '@/contexts/auth';
+import { useAuth } from '@/contexts/auth';
 import { useLocation } from '@/contexts/location';
 import { getMyTickets, cancelTicket } from '@/lib/api/tickets';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES } from '@/lib/constants/countries';
 
-const DASHBOARDS: Record<UserRole, string> = {
-  owner: '/(app)/owner',
-  user: '/(app)/user',
-  operator: '/(app)/operator',
-  monitor: '/(app)/user',
-};
-
 export default function UserDashboard() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { user, profile, availableRoles, switchView, activeView } = useAuth();
+  const { user, profile } = useAuth();
   const { location, locating, setManualLocation, detectLocation } = useLocation();
-  const [showSwitcher, setShowSwitcher] = useState(false);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [pickCountry, setPickCountry] = useState<string | null>(null);
-
-  const switchableRoles = useMemo(() => availableRoles.filter((r) => r !== 'operator'), [availableRoles]);
   const [myTickets, setMyTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'browse' | 'my'>('browse');
@@ -51,12 +41,6 @@ export default function UserDashboard() {
     setMyTickets(tk);
   }
 
-  function handleSwitch(r: UserRole) {
-    switchView(r);
-    setShowSwitcher(false);
-    router.replace(DASHBOARDS[r] as any);
-  }
-
   const selectedCountry = COUNTRIES.find((c) => c.name === pickCountry) ?? null;
 
   return (
@@ -71,29 +55,8 @@ export default function UserDashboard() {
               {locating ? t('common.loading') : `${location.country}/${location.city}`} ▽
             </ThemedText>
           </Pressable>
-          <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-            {switchableRoles.length > 1 && (
-              <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
-                <ThemedText style={styles.roleBadgeText}>{t('role.user')} ▽</ThemedText>
-              </Pressable>
-            )}
-          </ThemedView>
         </ThemedView>
         <ThemedText>{t('home.welcome')}{profile?.first_name ? `, ${profile.first_name}` : ''}!</ThemedText>
-
-        {showSwitcher && switchableRoles.length > 1 && (
-          <ThemedView type="backgroundSelected" style={styles.switcher}>
-            {switchableRoles.map((r) => (
-              <Pressable
-                key={r}
-                style={[styles.switcherItem, r === activeView && { backgroundColor: theme.backgroundSelected }]}
-                onPress={() => handleSwitch(r)}
-              >
-                <ThemedText>{t(`role.${r}`)}{r === activeView ? ' ✓' : ''}</ThemedText>
-              </Pressable>
-            ))}
-          </ThemedView>
-        )}
       </ThemedView>
 
       <ThemedView style={styles.tabRow}>
@@ -199,15 +162,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.half,
   },
-  roleBadge: {
-    backgroundColor: '#444',
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.half,
-    borderRadius: 16,
-  },
-  roleBadgeText: { color: '#fff', fontSize: 13 },
-  switcher: { padding: Spacing.two, borderRadius: 8, gap: Spacing.one },
-  switcherItem: { padding: Spacing.two, borderRadius: 6 },
   list: { padding: Spacing.four, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, borderWidth: 1 },
   ticketRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

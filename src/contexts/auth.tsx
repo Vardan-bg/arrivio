@@ -3,10 +3,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
@@ -40,8 +42,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [isLoading, setIsLoading] = useState(true);
   const [activeView, setActiveView] = useState<UserRole>('user');
   const [monitorQueueId, setMonitorQueueId] = useState<string | null>(null);
+  const pendingSavedRole = useRef<UserRole | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem('activeView').then((saved) => {
+      if (saved && ['owner', 'operator', 'user', 'monitor'].includes(saved)) {
+        setActiveView(saved as UserRole);
+        pendingSavedRole.current = saved as UserRole;
+      }
+    });
+  }, []);
 
   async function fetchProfile(userId: string, userObj?: User | null) {
+    const saved = pendingSavedRole.current;
     const { data } = await supabase
       .from('profiles')
       .select('*')
@@ -50,9 +63,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (data) {
       setProfile(data);
       setMonitorQueueId(null);
-      setActiveView(
-        data.is_queue_owner ? 'owner' : data.is_operator ? 'operator' : 'user'
-      );
+      if (!saved) {
+        setActiveView(
+          data.is_queue_owner ? 'owner' : data.is_operator ? 'operator' : 'user'
+        );
+      }
     } else if (userObj?.user_metadata?.app_role === 'monitor') {
       setMonitorQueueId(userObj.user_metadata.queue_id as string);
       setActiveView('monitor');
@@ -78,7 +93,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [profile]);
 
   function switchView(role: UserRole) {
-    if (availableRoles.includes(role)) setActiveView(role);
+    if (availableRoles.includes(role)) {
+      setActiveView(role);
+      AsyncStorage.setItem('activeView', role);
+    }
   }
 
   useEffect(() => {
