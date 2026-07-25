@@ -111,7 +111,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) { setProfile(null); setActiveView('user'); setMonitorQueueId(null); fetchProfile(session.user.id, session.user); }
-      else { setProfile(null); setActiveView('user'); setMonitorQueueId(null); }
+      else { setProfile(null); setActiveView('user'); setMonitorQueueId(null); pendingSavedRole.current = null; }
     });
 
     return () => subscription.unsubscribe();
@@ -123,6 +123,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   async function signIn(email: string, password: string) {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (!error) await refreshProfile();
     return { error };
   }
 
@@ -151,6 +152,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await supabase.auth.signOut();
     setProfile(null);
     setActiveView('user');
+    pendingSavedRole.current = null;
     router.replace((dest ?? (activeView === 'owner' ? '/(auth)/owner/sign-in' : '/(auth)/sign-in')) as any);
   }
 
