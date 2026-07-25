@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { getQueueById } from '@/lib/api/queues';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
+import { supabase } from '@/lib/supabase';
 import { bookTicket, checkActiveTicket } from '@/lib/api/tickets';
 import type { Tables } from '@/types/database';
 
@@ -21,7 +22,6 @@ type Assignment = Tables<'queue_assignments'>;
 type DayHours = { enabled?: boolean; start?: string; end?: string };
 const JS_DAY_TO_KEY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
-const SLOT_STEP_MIN = 30;
 const DAYS_AHEAD = 14;
 
 export default function BookQueueScreen() {
@@ -95,15 +95,16 @@ export default function BookQueueScreen() {
     start.setHours(sh, sm, 0, 0);
     const end = new Date(selectedDate);
     end.setHours(eh, em, 0, 0);
+    const slotStep = queue?.slot_duration ?? 30;
     const now = new Date();
     const slots: Date[] = [];
     const cursor = new Date(start);
     while (cursor.getTime() < end.getTime()) {
       if (cursor > now) slots.push(new Date(cursor));
-      cursor.setMinutes(cursor.getMinutes() + SLOT_STEP_MIN);
+      cursor.setMinutes(cursor.getMinutes() + slotStep);
     }
     return slots;
-  }, [selectedDate, hours, hasConfiguredHours]);
+  }, [selectedDate, hours, hasConfiguredHours, queue?.slot_duration]);
 
   function handleSelectNode(a: Assignment) {
     if (hasChildren(a)) {
@@ -130,7 +131,24 @@ export default function BookQueueScreen() {
       return;
     }
     setSubmitting(true);
-    const slotEnd = new Date(selectedSlot.getTime() + SLOT_STEP_MIN * 60000);
+    const slotStep = queue?.slot_duration ?? 30;
+    const slotEnd = new Date(selectedSlot.getTime() + slotStep * 60000);
+
+    // Check slot capacity before booking
+    if (queue.slot_capacity) {
+      const { count: bookingCount } = await supabase
+        .from('tickets')
+        .select('id', { count: 'exact', head: true })
+        .eq('queue_id', queue.id)
+        .eq('slot_start', selectedSlot.toISOString())
+        .in('status', ['waiting', 'called', 'in_progress']);
+      if ((bookingCount ?? 0) >= queue.slot_capacity) {
+        setError(t('book.errSlotFull'));
+        setSubmitting(false);
+        return;
+      }
+    }
+
     const ticket = await bookTicket({
       queueId: queue.id,
       userId: user.id,

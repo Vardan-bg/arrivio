@@ -140,6 +140,7 @@ export default function CreateQueueScreen() {
 
   // Step 3b: booking slots (only for booking mode)
   const [slotDuration, setSlotDuration] = useState('30');
+  const [slotCapacity, setSlotCapacity] = useState('');
 
   // Date overrides (holidays / custom days)
   const [dateOverrides, setDateOverrides] = useState<DateOverride[]>([]);
@@ -227,6 +228,8 @@ export default function CreateQueueScreen() {
       status: 'active',
       category: category || 'other',
       capacity: capacity ? parseInt(capacity, 10) : null,
+      slot_duration: mode === 'booking' ? parseInt(slotDuration, 10) : null,
+      slot_capacity: mode === 'booking' && slotCapacity ? parseInt(slotCapacity, 10) : null,
       verification_method: verifMethod,
       address: address.trim(),
       city: city.trim(),
@@ -277,7 +280,9 @@ export default function CreateQueueScreen() {
         }
         if (mode === 'booking') {
           const dur = parseInt(slotDuration, 10);
-          if (isNaN(dur) || dur < 1) return t('queue.errSlotDuration');
+          if (isNaN(dur) || dur < 5 || dur % 5 !== 0) return t('queue.errSlotDuration');
+          const cap = slotCapacity ? parseInt(slotCapacity, 10) : 0;
+          if (cap < 0) return t('queue.errSlotCapacity');
         }
         return null;
       default:
@@ -496,9 +501,25 @@ export default function CreateQueueScreen() {
               <>
                 <ThemedText type="smallBold">{t('queue.slotConfig')}</ThemedText>
                 <ThemedText type="small">{t('queue.slotDuration')}</ThemedText>
+                <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+                  <Pressable
+                    style={styles.stepBtn}
+                    onPress={() => setSlotDuration(String(Math.max(5, parseInt(slotDuration, 10) - 5)))}
+                  >
+                    <ThemedText style={styles.stepBtnText}>−</ThemedText>
+                  </Pressable>
+                  <ThemedText style={{ minWidth: 40, textAlign: 'center', fontSize: 16 }}>{slotDuration}</ThemedText>
+                  <Pressable
+                    style={styles.stepBtn}
+                    onPress={() => setSlotDuration(String(parseInt(slotDuration, 10) + 5))}
+                  >
+                    <ThemedText style={styles.stepBtnText}>+</ThemedText>
+                  </Pressable>
+                </ThemedView>
+                <ThemedText type="small">{t('queue.slotCapacity')}</ThemedText>
                 <ThemedInput
-                  value={slotDuration}
-                  onChangeText={setSlotDuration}
+                  value={slotCapacity}
+                  onChangeText={setSlotCapacity}
                   keyboardType="number-pad"
                 />
               </>
@@ -627,6 +648,15 @@ const styles = StyleSheet.create({
   },
   navRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: Spacing.two },
   error: { color: 'red' },
+  stepBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: AppColors.inputBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepBtnText: { fontSize: 20, fontWeight: '600', color: '#333' },
   reviewItem: { gap: Spacing.half },
   whRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   whToggleText: { fontWeight: '600', fontSize: 13 },

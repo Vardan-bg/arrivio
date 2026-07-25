@@ -89,6 +89,7 @@ export default function QueueManageScreen() {
   const [longitude, setLongitude] = useState('');
   const [verifMethod, setVerifMethod] = useState<'none' | 'qr' | 'geolocation' | 'otp'>('none');
   const [slotDuration, setSlotDuration] = useState('30');
+  const [slotCapacity, setSlotCapacity] = useState('');
   const [mode, setMode] = useState<string>('queue');
   const [workingHours, setWorkingHours] = useState<Record<DayKey, DayHours>>(DEFAULT_WH);
 
@@ -167,7 +168,8 @@ export default function QueueManageScreen() {
           setLatitude(q.latitude ? String(q.latitude) : '');
           setLongitude(q.longitude ? String(q.longitude) : '');
           setVerifMethod((q.verification_method as any) ?? 'none');
-          setSlotDuration('');
+          setSlotDuration(q.slot_duration ? String(q.slot_duration) : '');
+          setSlotCapacity(q.slot_capacity ? String(q.slot_capacity) : '');
           setMode(q.mode);
           setMonitorTheme((q as any).monitor_theme ?? 'auto');
           setMonitorSound((q as any).monitor_sound ?? 'notification-announcement');
@@ -232,6 +234,8 @@ export default function QueueManageScreen() {
       latitude: latitude ? parseFloat(latitude) : null,
       longitude: longitude ? parseFloat(longitude) : null,
       verification_method: verifMethod,
+      slot_duration: mode === 'booking' && slotDuration ? parseInt(slotDuration, 10) : null,
+      slot_capacity: mode === 'booking' && slotCapacity ? parseInt(slotCapacity, 10) : null,
       monitor_theme: monitorTheme,
       monitor_sound: monitorSound,
       working_hours: wh as any,
@@ -335,7 +339,23 @@ export default function QueueManageScreen() {
       {mode === 'booking' && (
         <CollapsibleSection title={t('queue.slotConfig')}>
           <ThemedText type="small">{t('queue.slotDuration')}</ThemedText>
-          <ThemedInput value={slotDuration} onChangeText={setSlotDuration} keyboardType="number-pad" />
+          <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+            <Pressable
+              style={styles.stepBtn}
+              onPress={() => setSlotDuration(String(Math.max(5, parseInt(slotDuration || '30', 10) - 5)))}
+            >
+              <ThemedText style={styles.stepBtnText}>−</ThemedText>
+            </Pressable>
+            <ThemedText style={{ minWidth: 40, textAlign: 'center', fontSize: 16 }}>{slotDuration || '30'}</ThemedText>
+            <Pressable
+              style={styles.stepBtn}
+              onPress={() => setSlotDuration(String(parseInt(slotDuration || '30', 10) + 5))}
+            >
+              <ThemedText style={styles.stepBtnText}>+</ThemedText>
+            </Pressable>
+          </ThemedView>
+          <ThemedText type="small">{t('queue.slotCapacity')}</ThemedText>
+          <ThemedInput value={slotCapacity} onChangeText={setSlotCapacity} keyboardType="number-pad" />
         </CollapsibleSection>
       )}
 
@@ -499,4 +519,13 @@ const styles = StyleSheet.create({
   previewBtn: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 8, borderWidth: 1 },
   credRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
   changePassRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
+  stepBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: AppColors.inputBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepBtnText: { fontSize: 20, fontWeight: '600', color: '#333' },
 });

@@ -88,7 +88,7 @@
     "country": "País",
     "workingHours": "Horario laboral",
     "slotConfig": "Configuración de turnos",
-    "slotDuration": "Duración del turno (min)",
+    "slotDuration": "Duración promedio del turno (min)",
     "slotCapacity": "Capacidad por turno",
     "basicInfo": "Información básica",
     "name": "Nombre de la cola",
@@ -228,7 +228,7 @@
       "customerService": "Atención al Cliente",
       "other": "Otros"
     },
-    "errSlotDuration": "La duración del turno debe ser al menos 1 minuto.",
+    "errSlotDuration": "La duración del turno debe ser al menos 5 minutos (múltiplos de 5).",
     "errSlotCapacity": "La capacidad del turno debe ser al menos 1.",
     "errRequired": "{{field}} es obligatorio.",
     "ticketStatus": {
@@ -324,6 +324,7 @@
     "when": "Cuándo",
     "confirm": "Confirmar reserva",
     "errActiveTicket": "Ya tienes un ticket activo en esta cola.",
+    "errSlotFull": "Este turno está lleno. Elija otro horario.",
     "errBookingFailed": "Error al reservar. Intenta de nuevo."
   }
 }

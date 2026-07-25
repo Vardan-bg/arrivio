@@ -143,6 +143,26 @@ export async function checkActiveTicket(
 
 export async function bookTicket(input: BookTicketInput): Promise<Ticket | null> {
   const { queueId, userId, assignmentId = null, slotStart = null, slotEnd = null } = input;
+
+  // Check slot capacity if slot_start is set
+  if (slotStart) {
+    const { data: queue } = await supabase
+      .from('queues')
+      .select('slot_capacity, slot_duration')
+      .eq('id', queueId)
+      .maybeSingle();
+    if (queue?.slot_capacity) {
+      const slotStartStr = slotStart.toISOString();
+      const { count } = await supabase
+        .from('tickets')
+        .select('id', { count: 'exact', head: true })
+        .eq('queue_id', queueId)
+        .eq('slot_start', slotStartStr)
+        .in('status', ['waiting', 'called', 'in_progress']);
+      if ((count ?? 0) >= queue.slot_capacity) return null;
+    }
+  }
+
   const { data: nextData } = await supabase.rpc('get_next_ticket_number', { q_id: queueId });
   const next = nextData as { count: number; max_pos: number } | null;
   const seq = (next?.count ?? 0) + 1;

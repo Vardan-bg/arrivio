@@ -88,7 +88,7 @@
     "country": "Country",
     "workingHours": "Working hours",
     "slotConfig": "Time slot settings",
-    "slotDuration": "Slot duration (min)",
+    "slotDuration": "Average slot duration (min)",
     "slotCapacity": "Capacity per slot",
     "basicInfo": "Basic info",
     "name": "Queue name",
@@ -188,7 +188,7 @@
     "errNoName": "Queue name is required.",
     "errTimeFormat": "Invalid time format for {{day}} (use HH:MM).",
     "errDateFormat": "Invalid date format (use YYYY-MM-DD).",
-    "errSlotDuration": "Slot duration must be at least 1 minute.",
+    "errSlotDuration": "Slot duration must be at least 5 minutes (multiples of 5).",
     "errSlotCapacity": "Slot capacity must be at least 1.",
     "errRequired": "{{field}} is required.",
     "manage": {
@@ -325,6 +325,7 @@
     "when": "When",
     "confirm": "Confirm booking",
     "errActiveTicket": "You already have an active ticket in this queue.",
+    "errSlotFull": "This time slot is full. Please choose another time.",
     "errBookingFailed": "Booking failed. Please try again."
   }
 }
