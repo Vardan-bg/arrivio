@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,6 +41,7 @@ export default function BookQueueScreen() {
   const [selectedSlot, setSelectedSlot] = useState<Date | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fullSlots, setFullSlots] = useState<Set<number>>(new Set());
 
   useFocusEffect(
     useCallback(() => {
@@ -106,6 +107,45 @@ export default function BookQueueScreen() {
     return slots;
   }, [selectedDate, hours, hasConfiguredHours, queue?.slot_duration]);
 
+  // Pre-fetch slot capacity so full slots show as disabled from step 3 entry
+  useEffect(() => {
+    if (!selectedDate || !queue) return;
+    let cancelled = false;
+    (async () => {
+      const { data: crew } = await supabase.rpc('get_queue_operator_count', { p_queue_id: queue.id });
+      const maxCrew = Math.max(crew ?? 1, 1);
+
+      const dayStart = new Date(selectedDate);
+      dayStart.setHours(0, 0, 0, 0);
+      const dayEnd = new Date(selectedDate);
+      dayEnd.setHours(23, 59, 59, 999);
+
+      const { data: tickets } = await supabase
+        .from('tickets')
+        .select('slot_start')
+        .eq('queue_id', queue.id)
+        .in('status', ['waiting', 'called', 'in_progress'])
+        .gte('slot_start', dayStart.toISOString())
+        .lt('slot_start', dayEnd.toISOString());
+
+      const counts: Record<string, number> = {};
+      for (const t of tickets ?? []) {
+        if (t.slot_start) {
+          const key = new Date(t.slot_start).toISOString();
+          counts[key] = (counts[key] ?? 0) + 1;
+        }
+      }
+      if (cancelled) return;
+      const full = new Set<number>(
+        Object.entries(counts)
+          .filter(([, c]) => c >= maxCrew)
+          .map(([s]) => new Date(s).getTime()),
+      );
+      setFullSlots(full);
+    })();
+    return () => { cancelled = true; };
+  }, [selectedDate, queue]);
+
   function handleSelectNode(a: Assignment) {
     if (hasChildren(a)) {
       setPath((p) => [...p, a]);
@@ -134,15 +174,18 @@ export default function BookQueueScreen() {
     const slotStep = queue?.slot_duration ?? 30;
     const slotEnd = new Date(selectedSlot.getTime() + slotStep * 60000);
 
-    // Check slot capacity before booking
-    if (queue.slot_capacity) {
-      const { count: bookingCount } = await supabase
+    // Check operator availability (queue-wide)
+    if (queue.id) {
+      const { data: crew } = await supabase.rpc('get_queue_operator_count', { p_queue_id: queue.id });
+      const maxCrew = Math.max(crew ?? 1, 1);
+
+      const { count: ticketCount } = await supabase
         .from('tickets')
         .select('id', { count: 'exact', head: true })
         .eq('queue_id', queue.id)
-        .eq('slot_start', selectedSlot.toISOString())
-        .in('status', ['waiting', 'called', 'in_progress']);
-      if ((bookingCount ?? 0) >= queue.slot_capacity) {
+        .in('status', ['waiting', 'called', 'in_progress'])
+        .eq('slot_start', selectedSlot.toISOString());
+      if ((ticketCount ?? 0) >= maxCrew) {
         setError(t('book.errSlotFull'));
         setSubmitting(false);
         return;
@@ -274,10 +317,12 @@ export default function BookQueueScreen() {
             <ThemedView style={styles.chipGrid}>
               {timeSlots.map((slot) => {
                 const selected = selectedSlot?.getTime() === slot.getTime();
+                const full = fullSlots.has(slot.getTime());
                 return (
                   <Pressable
                     key={slot.toISOString()}
-                    style={[styles.chip, { borderColor: theme.border }, selected && { backgroundColor: theme.backgroundSelected }]}
+                    disabled={full}
+                    style={[styles.chip, { borderColor: theme.border }, selected && { backgroundColor: theme.backgroundSelected }, full && { opacity: 0.35 }]}
                     onPress={() => setSelectedSlot(slot)}
                   >
                     <ThemedText type="small">

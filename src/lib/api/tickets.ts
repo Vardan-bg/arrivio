@@ -144,23 +144,34 @@ export async function checkActiveTicket(
 export async function bookTicket(input: BookTicketInput): Promise<Ticket | null> {
   const { queueId, userId, assignmentId = null, slotStart = null, slotEnd = null } = input;
 
-  // Check slot capacity if slot_start is set
+  // Server-side validations
+
+  // 1. Past time check
+  if (slotStart && slotStart <= new Date()) return null;
+
+  // 2. Double-booking prevention
+  const { count: activeCount } = await supabase
+    .from('tickets')
+    .select('id', { count: 'exact', head: true })
+    .eq('queue_id', queueId)
+    .eq('user_id', userId)
+    .in('status', ['waiting', 'called', 'in_progress']);
+  if ((activeCount ?? 0) > 0) return null;
+
+  // 3. Operator-availability capacity check (queue-wide)
   if (slotStart) {
-    const { data: queue } = await supabase
-      .from('queues')
-      .select('slot_capacity, slot_duration')
-      .eq('id', queueId)
-      .maybeSingle();
-    if (queue?.slot_capacity) {
-      const slotStartStr = slotStart.toISOString();
-      const { count } = await supabase
-        .from('tickets')
-        .select('id', { count: 'exact', head: true })
-        .eq('queue_id', queueId)
-        .eq('slot_start', slotStartStr)
-        .in('status', ['waiting', 'called', 'in_progress']);
-      if ((count ?? 0) >= queue.slot_capacity) return null;
-    }
+    const slotStartStr = slotStart.toISOString();
+
+    const { data: crew } = await supabase.rpc('get_queue_operator_count', { p_queue_id: queueId });
+    const maxCrew = Math.max(crew ?? 1, 1);
+
+    const { count } = await supabase
+      .from('tickets')
+      .select('id', { count: 'exact', head: true })
+      .eq('queue_id', queueId)
+      .in('status', ['waiting', 'called', 'in_progress'])
+      .eq('slot_start', slotStartStr);
+    if ((count ?? 0) >= maxCrew) return null;
   }
 
   const { data: nextData } = await supabase.rpc('get_next_ticket_number', { q_id: queueId });
@@ -200,6 +211,68 @@ export async function registerWalkin(
   const nextPos = (next?.max_pos ?? 0) + 1;
   const ticketNumber = `TKT-${String(seq).padStart(3, '0')}`;
 
+  const checkedInAt = new Date();
+
+  let slotStart: string | null = null;
+  const { data: queue } = await supabase
+    .from('queues')
+    .select('slot_duration, working_hours')
+    .eq('id', queueId)
+    .single();
+
+  if (queue?.slot_duration && queue?.working_hours) {
+    const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][checkedInAt.getDay()];
+    const hours = (queue.working_hours as Record<string, { start?: string; end?: string }>)[todayKey];
+
+    if (hours?.start && hours?.end) {
+      const [sh, sm] = hours.start.split(':').map(Number);
+      const [eh, em] = hours.end.split(':').map(Number);
+      const dayStart = new Date(checkedInAt.getFullYear(), checkedInAt.getMonth(), checkedInAt.getDate());
+      dayStart.setHours(sh, sm, 0, 0);
+      const dayEnd = new Date(checkedInAt.getFullYear(), checkedInAt.getMonth(), checkedInAt.getDate());
+      dayEnd.setHours(eh, em, 0, 0);
+
+      // Generate all future slots for today
+      const slots: Date[] = [];
+      const cur = new Date(dayStart);
+      while (cur < dayEnd) {
+        if (cur > checkedInAt) slots.push(new Date(cur));
+        cur.setMinutes(cur.getMinutes() + queue.slot_duration);
+      }
+
+      if (slots.length > 0) {
+        // Count ALL active tickets per slot (any assignment — operator has work)
+        const { data: tickets } = await supabase
+          .from('tickets')
+          .select('slot_start')
+          .eq('queue_id', queueId)
+          .in('status', ['waiting', 'called', 'in_progress'])
+          .gte('slot_start', dayStart.toISOString())
+          .lt('slot_start', dayEnd.toISOString());
+
+        const counts: Record<string, number> = {};
+        for (const t of tickets ?? []) {
+          if (t.slot_start) {
+            const key = new Date(t.slot_start).toISOString();
+            counts[key] = (counts[key] ?? 0) + 1;
+          }
+        }
+        // Get total operators in queue as capacity threshold
+        const { data: crew } = await supabase.rpc('get_queue_operator_count', { p_queue_id: queueId });
+        const maxCrew = Math.max(crew ?? 1, 1);
+        // Find first slot with capacity
+        slotStart = slots[0].toISOString();
+        for (const slot of slots) {
+          const s = slot.toISOString();
+          if ((counts[s] ?? 0) < maxCrew) {
+            slotStart = s;
+            break;
+          }
+        }
+      }
+    }
+  }
+
   const { data } = await supabase
     .from('tickets')
     .insert({
@@ -210,7 +283,9 @@ export async function registerWalkin(
       booking_time: new Date().toISOString(),
       ticket_number: ticketNumber,
       assignment_id: assignmentId ?? null,
-      checked_in_at: new Date().toISOString(),
+      slot_start: slotStart,
+      check_in_deadline: slotStart,
+      checked_in_at: checkedInAt.toISOString(),
     })
     .select()
     .single();
@@ -223,7 +298,7 @@ export async function extendCheckInDeadline(
 ): Promise<Ticket | null> {
   const { data: ticket } = await supabase
     .from('tickets')
-    .select('check_in_deadline')
+    .select('check_in_deadline, queue_id')
     .eq('id', ticketId)
     .single();
   if (!ticket) return null;
@@ -235,5 +310,20 @@ export async function extendCheckInDeadline(
     .eq('id', ticketId)
     .select()
     .single();
+  // Reorder waiting list by check_in_deadline ASC
+  if (data && ticket.queue_id) {
+    const { data: waiting } = await supabase
+      .from('tickets')
+      .select('id')
+      .eq('queue_id', ticket.queue_id)
+      .in('status', ['waiting', 'called', 'in_progress'])
+      .order('check_in_deadline', { ascending: true, nullsFirst: true })
+      .order('position', { ascending: true });
+    if (waiting) {
+      for (let i = 0; i < waiting.length; i++) {
+        await supabase.from('tickets').update({ position: i + 1 }).eq('id', waiting[i].id);
+      }
+    }
+  }
   return data;
 }
