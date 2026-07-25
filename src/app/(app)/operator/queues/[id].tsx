@@ -53,12 +53,13 @@ export default function OperatorQueueScreen() {
     const filtered = scoped.filter((tk) => showHistory ? HISTORY_STATUSES.includes(tk.status) : ACTIVE_STATUSES.includes(tk.status));
 
     return filtered.filter((tk) => {
-      // Filter out tickets from previous days
-      const ticketDate = tk.slot_start ? new Date(tk.slot_start) : (tk.created_at ? new Date(tk.created_at) : new Date(tk.booking_time));
-      if (ticketDate < today) return false;
-      // For active view, also hide future-day tickets (e.g. tomorrow's bookings)
-      if (!showHistory && ticketDate >= tomorrow) return false;
-      return !(tk.status === 'waiting' && (tk.checked_in_at == null && (!tk.slot_start || new Date(tk.slot_start) <= new Date())));
+      if (!tk.slot_start) return false;
+      if (tk.status === 'in_progress' || tk.status === 'called') return true;
+      const d = new Date(tk.slot_start);
+      d.setHours(0, 0, 0, 0);
+      if (d < today) return false;
+      if (!showHistory && d >= tomorrow) return false;
+      return !(tk.status === 'waiting' && tk.checked_in_at == null && new Date(tk.slot_start) <= new Date());
     });
   }, [tickets, myAssignmentIds, showHistory]);
 
