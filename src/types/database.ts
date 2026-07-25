@@ -256,32 +256,47 @@ export type Database = {
       organizations: {
         Row: {
           address: string | null
+          commission_rate: number | null
           created_at: string
           description: string | null
+          flat_fee: number | null
           id: string
           logo_svg: string | null
           name: string
           owner_id: string
+          subscription_end: string | null
+          subscription_start: string | null
+          subscription_tier: string
           updated_at: string
         }
         Insert: {
           address?: string | null
+          commission_rate?: number | null
           created_at?: string
           description?: string | null
+          flat_fee?: number | null
           id?: string
           logo_svg?: string | null
           name: string
           owner_id: string
+          subscription_end?: string | null
+          subscription_start?: string | null
+          subscription_tier?: string
           updated_at?: string
         }
         Update: {
           address?: string | null
+          commission_rate?: number | null
           created_at?: string
           description?: string | null
+          flat_fee?: number | null
           id?: string
           logo_svg?: string | null
           name?: string
           owner_id?: string
+          subscription_end?: string | null
+          subscription_start?: string | null
+          subscription_tier?: string
           updated_at?: string
         }
         Relationships: [
@@ -290,6 +305,59 @@ export type Database = {
             columns: ["owner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payouts: {
+        Row: {
+          created_at: string
+          id: string
+          net_payout: number
+          organization_id: string
+          paid_at: string | null
+          period_end: string
+          period_start: string
+          status: string
+          total_commission: number
+          total_revenue: number
+          total_tickets: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          net_payout?: number
+          organization_id: string
+          paid_at?: string | null
+          period_end: string
+          period_start: string
+          status?: string
+          total_commission?: number
+          total_revenue?: number
+          total_tickets?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          net_payout?: number
+          organization_id?: string
+          paid_at?: string | null
+          period_end?: string
+          period_start?: string
+          status?: string
+          total_commission?: number
+          total_revenue?: number
+          total_tickets?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payouts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -480,21 +548,24 @@ export type Database = {
           country: string | null
           country_code: string | null
           created_at: string
+          currency: string
           description: string | null
           id: string
+          is_paid: boolean
           latitude: number | null
           longitude: number | null
           mode: Database["public"]["Enums"]["queue_mode"]
-          slot_duration: number | null
-          slot_capacity: number | null
-          monitor_theme: string
           monitor_sound: string
+          monitor_theme: string
           name: string
           organization_id: string
           owner_id: string
           postcode: string | null
+          slot_capacity: number | null
+          slot_duration: number | null
           state_region: string | null
           status: Database["public"]["Enums"]["queue_status"]
+          ticket_price: number | null
           updated_at: string
           verification_method: Database["public"]["Enums"]["verification_method"]
           working_hours: Json
@@ -507,21 +578,24 @@ export type Database = {
           country?: string | null
           country_code?: string | null
           created_at?: string
+          currency?: string
           description?: string | null
           id?: string
+          is_paid?: boolean
           latitude?: number | null
           longitude?: number | null
           mode: Database["public"]["Enums"]["queue_mode"]
-          slot_duration?: number | null
-          slot_capacity?: number | null
-          monitor_theme?: string
           monitor_sound?: string
+          monitor_theme?: string
           name: string
           organization_id: string
           owner_id: string
           postcode?: string | null
+          slot_capacity?: number | null
+          slot_duration?: number | null
           state_region?: string | null
           status?: Database["public"]["Enums"]["queue_status"]
+          ticket_price?: number | null
           updated_at?: string
           verification_method?: Database["public"]["Enums"]["verification_method"]
           working_hours?: Json
@@ -534,21 +608,24 @@ export type Database = {
           country?: string | null
           country_code?: string | null
           created_at?: string
+          currency?: string
           description?: string | null
           id?: string
+          is_paid?: boolean
           latitude?: number | null
           longitude?: number | null
           mode?: Database["public"]["Enums"]["queue_mode"]
-          slot_duration?: number | null
-          slot_capacity?: number | null
-          monitor_theme?: string
           monitor_sound?: string
+          monitor_theme?: string
           name?: string
           organization_id?: string
           owner_id?: string
           postcode?: string | null
+          slot_capacity?: number | null
+          slot_duration?: number | null
           state_region?: string | null
           status?: Database["public"]["Enums"]["queue_status"]
+          ticket_price?: number | null
           updated_at?: string
           verification_method?: Database["public"]["Enums"]["verification_method"]
           working_hours?: Json
@@ -570,8 +647,48 @@ export type Database = {
           },
         ]
       }
+      subscription_plans: {
+        Row: {
+          commission_rate: number
+          created_at: string
+          description: string | null
+          features: Json
+          flat_fee: number
+          id: string
+          max_queues: number | null
+          name: string
+          price_monthly: number
+          sort_order: number
+        }
+        Insert: {
+          commission_rate: number
+          created_at?: string
+          description?: string | null
+          features?: Json
+          flat_fee: number
+          id: string
+          max_queues?: number | null
+          name: string
+          price_monthly: number
+          sort_order?: number
+        }
+        Update: {
+          commission_rate?: number
+          created_at?: string
+          description?: string | null
+          features?: Json
+          flat_fee?: number
+          id?: string
+          max_queues?: number | null
+          name?: string
+          price_monthly?: number
+          sort_order?: number
+        }
+        Relationships: []
+      }
       tickets: {
         Row: {
+          amount_paid: number | null
           assignment_id: string | null
           booking_time: string
           category_id: string | null
@@ -580,7 +697,12 @@ export type Database = {
           completion_time: string | null
           confirmation_code: string | null
           created_at: string
+          currency: string | null
           id: string
+          org_payout: number | null
+          payment_id: string | null
+          payment_status: string
+          platform_fee: number | null
           position: number | null
           queue_id: string
           service_start_time: string | null
@@ -593,6 +715,7 @@ export type Database = {
           verification_method: Database["public"]["Enums"]["verification_method"]
         }
         Insert: {
+          amount_paid?: number | null
           assignment_id?: string | null
           booking_time?: string
           category_id?: string | null
@@ -601,7 +724,12 @@ export type Database = {
           completion_time?: string | null
           confirmation_code?: string | null
           created_at?: string
+          currency?: string | null
           id?: string
+          org_payout?: number | null
+          payment_id?: string | null
+          payment_status?: string
+          platform_fee?: number | null
           position?: number | null
           queue_id: string
           service_start_time?: string | null
@@ -614,6 +742,7 @@ export type Database = {
           verification_method?: Database["public"]["Enums"]["verification_method"]
         }
         Update: {
+          amount_paid?: number | null
           assignment_id?: string | null
           booking_time?: string
           category_id?: string | null
@@ -622,7 +751,12 @@ export type Database = {
           completion_time?: string | null
           confirmation_code?: string | null
           created_at?: string
+          currency?: string | null
           id?: string
+          org_payout?: number | null
+          payment_id?: string | null
+          payment_status?: string
+          platform_fee?: number | null
           position?: number | null
           queue_id?: string
           service_start_time?: string | null
@@ -678,11 +812,13 @@ export type Database = {
         }
         Returns: undefined
       }
+      any_queue_access: { Args: { q_id: string }; Returns: boolean }
       check_email_exists: { Args: { p_email: string }; Returns: boolean }
       check_queue_invitation: {
         Args: { p_email: string; p_queue_id: string }
         Returns: boolean
       }
+      count_queue_tickets: { Args: { q_id: string }; Returns: number }
       get_invitation_by_token: {
         Args: { p_token: string }
         Returns: {
@@ -693,6 +829,7 @@ export type Database = {
           status: Database["public"]["Enums"]["invitation_status"]
         }[]
       }
+      get_next_ticket_number: { Args: { q_id: string }; Returns: Json }
       get_pending_invitations: {
         Args: { p_email: string }
         Returns: {
@@ -712,10 +849,15 @@ export type Database = {
           password: string
         }[]
       }
+      get_queue_operator_count: {
+        Args: { p_queue_id: string }
+        Returns: number
+      }
       is_admin: { Args: never; Returns: boolean }
       is_queue_operator: { Args: { target_queue_id: string }; Returns: boolean }
       is_queue_owner: { Args: { target_queue_id: string }; Returns: boolean }
       is_queue_staff: { Args: { target_queue_id: string }; Returns: boolean }
+      owner_can_select_own_queue: { Args: { q_id: string }; Returns: boolean }
       redeem_invitation: { Args: { p_token: string }; Returns: string }
       set_operator_assignments: {
         Args: {
@@ -803,6 +945,31 @@ export type TablesInsert<
       : never
     : never
 
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
@@ -818,6 +985,23 @@ export type Enums<
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
     : never
 
 export const Constants = {

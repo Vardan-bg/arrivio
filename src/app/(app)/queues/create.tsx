@@ -32,12 +32,12 @@ interface ModeOption {
   value: QueueMode;
   labelKey: string;
   descKey: string;
+  disabled?: boolean;
 }
 
 const MODES: ModeOption[] = [
-  { value: 'queue', labelKey: 'queue.modeQueue', descKey: 'queue.modeQueueDesc' },
   { value: 'booking', labelKey: 'queue.modeBooking', descKey: 'queue.modeBookingDesc' },
-  { value: 'attendance', labelKey: 'queue.modeAttendance', descKey: 'queue.modeAttendanceDesc' },
+  { value: 'attendance', labelKey: 'queue.modeAttendance', descKey: 'queue.modeAttendanceDesc', disabled: true },
 ];
 
 const VERIF_METHODS: { value: VerifMethod; labelKey: string }[] = [
@@ -84,8 +84,13 @@ export default function CreateQueueScreen() {
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(orgId ?? null);
 
-  // Step 2: mode
-  const [mode, setMode] = useState<QueueMode | null>(null);
+  // Step 2: mode (booking is the only active option)
+  const [mode, setMode] = useState<QueueMode>('booking');
+
+  // Paid queue
+  const [isPaid, setIsPaid] = useState(false);
+  const [ticketPrice, setTicketPrice] = useState('');
+  const [currency, setCurrency] = useState('USD');
 
   // Step 3: info
   const [name, setName] = useState('');
@@ -219,6 +224,7 @@ export default function CreateQueueScreen() {
     if (!user) return;
     setLoading(true);
     setError(null);
+    const parsedPrice = ticketPrice ? parseFloat(ticketPrice) : null;
     const queue = await createQueue({
       organization_id: selectedOrgId!,
       owner_id: user.id,
@@ -228,6 +234,9 @@ export default function CreateQueueScreen() {
       status: 'active',
       category: category || 'other',
       capacity: capacity ? parseInt(capacity, 10) : null,
+      is_paid: isPaid,
+      ticket_price: isPaid && parsedPrice && parsedPrice > 0 ? parsedPrice : null,
+      currency: isPaid ? currency : 'USD',
       slot_duration: mode === 'booking' ? parseInt(slotDuration, 10) : null,
       slot_capacity: mode === 'booking' && slotCapacity ? parseInt(slotCapacity, 10) : null,
       verification_method: verifMethod,
@@ -333,16 +342,29 @@ export default function CreateQueueScreen() {
         return (
           <ThemedView style={styles.step}>
             <ThemedText type="title">{t('queue.pickMode')}</ThemedText>
-            {MODES.map((m) => (
-              <Pressable
-                key={m.value}
-                style={[styles.card, mode === m.value && { borderColor: theme.border, backgroundColor: theme.backgroundSelected }]}
-                onPress={() => { setMode(m.value); setStep(3); }}
-              >
-                <ThemedText type="subtitle">{t(m.labelKey)}</ThemedText>
-                <ThemedText>{t(m.descKey)}</ThemedText>
-              </Pressable>
-            ))}
+            {MODES.map((m) =>
+              m.disabled ? (
+                <ThemedView
+                  key={m.value}
+                  style={[styles.card, styles.cardDisabled]}
+                >
+                  <ThemedView style={styles.comingSoonRow}>
+                    <ThemedText type="subtitle" style={{ opacity: 0.4 }}>{t(m.labelKey)}</ThemedText>
+                    <ThemedText type="small" style={styles.comingSoonBadge}>{t('queue.comingSoon')}</ThemedText>
+                  </ThemedView>
+                  <ThemedText style={{ opacity: 0.4 }}>{t(m.descKey)}</ThemedText>
+                </ThemedView>
+              ) : (
+                <Pressable
+                  key={m.value}
+                  style={[styles.card, mode === m.value && { borderColor: theme.border, backgroundColor: theme.backgroundSelected }]}
+                  onPress={() => { setMode(m.value); setStep(3); }}
+                >
+                  <ThemedText type="subtitle">{t(m.labelKey)}</ThemedText>
+                  <ThemedText>{t(m.descKey)}</ThemedText>
+                </Pressable>
+              ),
+            )}
           </ThemedView>
         );
 
@@ -387,6 +409,44 @@ export default function CreateQueueScreen() {
                   keyboardType="number-pad"
                 />
               </>
+            )}
+
+            <ThemedView style={styles.paidToggle}>
+              <ThemedText type="smallBold">{t('queue.paidQueue')}</ThemedText>
+              <Pressable
+                style={[styles.toggle, isPaid && styles.toggleActive]}
+                onPress={() => setIsPaid(!isPaid)}
+              >
+                <ThemedView style={[styles.toggleKnob, isPaid && styles.toggleKnobActive]} />
+              </Pressable>
+            </ThemedView>
+
+            {isPaid && (
+              <ThemedView style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-end' }}>
+                <ThemedView style={{ flex: 1 }}>
+                  <ThemedText type="small">{t('queue.ticketPrice')}</ThemedText>
+                  <ThemedInput
+                    value={ticketPrice}
+                    onChangeText={setTicketPrice}
+                    keyboardType="decimal-pad"
+                    placeholder="0.00"
+                  />
+                </ThemedView>
+                <ThemedView style={{ width: 100 }}>
+                  <ThemedText type="small">{t('queue.currency')}</ThemedText>
+                  <PickerModal
+                    value={currency}
+                    options={[
+                      { label: 'USD', value: 'USD' },
+                      { label: 'EUR', value: 'EUR' },
+                      { label: 'AMD', value: 'AMD' },
+                      { label: 'GBP', value: 'GBP' },
+                    ]}
+                    onSelect={setCurrency}
+                    placeholder={t('queue.currency')}
+                  />
+                </ThemedView>
+              </ThemedView>
             )}
 
             <ThemedText type="smallBold">{t('queue.location')}</ThemedText>
@@ -662,4 +722,41 @@ const styles = StyleSheet.create({
   whToggleText: { fontWeight: '600', fontSize: 13 },
   overrideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   removeBtn: { color: AppColors.danger, fontSize: 18, padding: Spacing.one, marginTop: Spacing.one },
+  cardDisabled: { opacity: 0.6 },
+  comingSoonRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  comingSoonBadge: {
+    backgroundColor: AppColors.inputBorder,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    overflow: 'hidden',
+    fontSize: 11,
+  },
+  paidToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.two,
+    marginTop: Spacing.one,
+  },
+  toggle: {
+    width: 48,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: AppColors.inputBorder,
+    padding: 2,
+    justifyContent: 'center',
+  },
+  toggleActive: {
+    backgroundColor: AppColors.primary,
+  },
+  toggleKnob: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#fff',
+  },
+  toggleKnobActive: {
+    alignSelf: 'flex-end',
+  },
 });

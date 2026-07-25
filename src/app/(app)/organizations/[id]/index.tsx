@@ -141,8 +141,16 @@ export default function OrgDetailScreen() {
                 <ThemedText type="title">{org.name}</ThemedText>
                 {org.description && <ThemedText>{org.description}</ThemedText>}
                 {org.address && <ThemedText type="small">{org.address}</ThemedText>}
+                <ThemedText type="small" style={{ marginTop: Spacing.half }}>
+                  {(org.subscription_tier ?? 'free') === 'premium' ? '⭐ Premium' : 'Free'} — {((org.commission_rate ?? 0.03) * 100).toFixed(0)}% + ${(org.flat_fee ?? 0.5).toFixed(2)}/ticket
+                </ThemedText>
               </ThemedView>
-              <Button title={t('common.edit')} variant="secondary" onPress={() => setEditing(true)} />
+              <ThemedView style={{ gap: Spacing.one }}>
+                <Button title={t('common.edit')} variant="secondary" onPress={() => setEditing(true)} />
+                <Button title={t('org.subscription')} variant="secondary" onPress={() => router.push(`/(app)/organizations/${org.id}/subscription` as any)} />
+                <Button title={t('org.payments')} variant="secondary" onPress={() => router.push(`/(app)/organizations/${org.id}/payments` as any)} />
+                <Button title={t('org.analytics')} variant="secondary" onPress={() => router.push(`/(app)/organizations/${org.id}/analytics` as any)} />
+              </ThemedView>
             </ThemedView>
           </>
         )}
