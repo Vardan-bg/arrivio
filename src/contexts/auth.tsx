@@ -150,11 +150,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   async function signOut(dest?: string) {
     const wasOwner = activeView === 'owner';
+    const wasOperator = activeView === 'operator';
     await supabase.auth.signOut();
     setProfile(null);
     setActiveView('user');
     pendingSavedRole.current = null;
-    router.replace((dest ?? (wasOwner ? '/(auth)/owner/sign-in' : '/(app)')) as any);
+    const fallback = wasOwner ? '/(auth)/owner/sign-in' : wasOperator ? '/(auth)/operator/sign-in' : '/(app)';
+    router.replace((dest ?? fallback) as any);
   }
 
   return (

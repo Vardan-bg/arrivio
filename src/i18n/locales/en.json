@@ -39,6 +39,8 @@
     "user": "User",
     "registerAsOwner": "Register as business owner",
     "ownerHint": "Create and manage organizations, queues, and events. Invite operators to help run your business.",
+    "operatorOnly": "This account is not an operator.",
+    "operatorSignInHint": "Sign in with your operator account to manage and serve queues.",
     "adminAccess": "Admin / Owner access",
     "adminHint": "Sign in with an account that has owner or admin privileges to manage your organizations and queues.",
     "runningBusiness": "Running a business?",

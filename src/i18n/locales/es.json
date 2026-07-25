@@ -38,6 +38,8 @@
     "operator": "Operador",
     "user": "Usuario",
     "registerAsOwner": "Registrarse como propietario",
+    "operatorOnly": "Esta cuenta no es un operador.",
+    "operatorSignInHint": "Inicia sesión con tu cuenta de operador para gestionar y atender colas.",
     "ownerHint": "Crea y gestiona organizaciones, colas y eventos. Invita operadores para administrar tu negocio.",
     "adminAccess": "Acceso de administrador / propietario",
     "adminHint": "Inicia sesión con una cuenta que tenga permisos de propietario o administrador para gestionar tus organizaciones y colas.",
