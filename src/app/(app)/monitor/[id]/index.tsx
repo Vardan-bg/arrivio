@@ -13,7 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
-import { getQueueAssignments } from '@/lib/api/queue-assignments';
+import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { registerWalkin, verifyTicket } from '@/lib/api/tickets';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
@@ -57,11 +57,17 @@ export default function MonitorConsoleScreen() {
     useCallback(() => {
       if (!id) return;
       setLoading(true);
-      Promise.all([getQueueById(id), getQueueAssignments(id)]).then(([q, asgns]) => {
+      (async () => {
+        const q = await getQueueById(id);
         setQueue(q as QueueRow | null);
-        setAssignments(asgns);
+        const orgId = (q as any)?.organization_id;
+        const [queueAsgns, orgAsgns] = await Promise.all([
+          getQueueAssignments(id),
+          orgId ? getOrgAssignments(orgId) : Promise.resolve([]),
+        ]);
+        setAssignments([...orgAsgns, ...queueAsgns]);
         setLoading(false);
-      });
+      })();
     }, [id])
   );
 

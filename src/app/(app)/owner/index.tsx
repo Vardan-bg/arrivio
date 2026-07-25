@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useAuth, type UserRole } from '@/contexts/auth';
+import { useAuth } from '@/contexts/auth';
 import { getMyOrganizations } from '@/lib/api/organizations';
 import { getMyQueues } from '@/lib/api/queues';
 import type { Tables } from '@/types/database';
@@ -17,23 +17,13 @@ import type { Tables } from '@/types/database';
 type Organization = Tables<'organizations'>;
 type Queue = Tables<'queues'>;
 
-const DASHBOARDS: Record<UserRole, string> = {
-  owner: '/(app)/owner',
-  user: '/(app)/user',
-  operator: '/(app)/operator',
-  monitor: '/(app)/user',
-};
-
 export default function OwnerDashboard() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { user, profile, availableRoles, switchView, activeView } = useAuth();
-  const [showSwitcher, setShowSwitcher] = useState(false);
+  const { user, profile } = useAuth();
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [queues, setQueues] = useState<Queue[]>([]);
   const [loading, setLoading] = useState(true);
-
-  const switchableRoles = useMemo(() => availableRoles.filter((r) => r !== 'operator'), [availableRoles]);
 
   useFocusEffect(
     useCallback(() => {
@@ -50,12 +40,6 @@ export default function OwnerDashboard() {
     }, [user])
   );
 
-  function handleSwitch(r: UserRole) {
-    switchView(r);
-    setShowSwitcher(false);
-    router.replace(DASHBOARDS[r] as any);
-  }
-
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
@@ -69,27 +53,8 @@ export default function OwnerDashboard() {
       <ThemedView style={styles.header}>
         <ThemedView style={styles.headerRow}>
           <ThemedText type="title">{t('common.appName')}</ThemedText>
-          <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-            <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
-              <ThemedText style={styles.roleBadgeText}>{t('role.owner')} ▽</ThemedText>
-            </Pressable>
-          </ThemedView>
         </ThemedView>
         <ThemedText>{t('home.welcome')}{profile?.first_name ? `, ${profile.first_name}` : ''}!</ThemedText>
-
-        {showSwitcher && switchableRoles.length > 1 && (
-          <ThemedView type="backgroundSelected" style={styles.switcher}>
-            {switchableRoles.map((r) => (
-              <Pressable
-                key={r}
-                style={[styles.switcherItem, r === activeView && { backgroundColor: theme.backgroundSelected }]}
-                onPress={() => handleSwitch(r)}
-              >
-                <ThemedText>{t(`role.${r}`)}{r === activeView ? ' ✓' : ''}</ThemedText>
-              </Pressable>
-            ))}
-          </ThemedView>
-        )}
       </ThemedView>
 
       <FlatList
@@ -148,15 +113,6 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
   header: { padding: Spacing.four, paddingBottom: Spacing.two, gap: Spacing.one },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  roleBadge: {
-    backgroundColor: '#444',
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.half,
-    borderRadius: 16,
-  },
-  roleBadgeText: { color: '#fff', fontSize: 13 },
-  switcher: { padding: Spacing.two, borderRadius: 8, gap: Spacing.one },
-  switcherItem: { padding: Spacing.two, borderRadius: 6 },
   list: { padding: Spacing.four, gap: Spacing.three },
   orgCard: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, marginBottom: Spacing.two, borderWidth: 1 },
   queueList: { marginTop: Spacing.two, gap: Spacing.one, paddingLeft: Spacing.two },

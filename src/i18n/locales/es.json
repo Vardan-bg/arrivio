@@ -2,6 +2,7 @@
   "common": {
     "appName": "Arrivio",
     "loading": "Cargando…",
+    "settings": "Ajustes",
     "retry": "Reintentar",
     "cancel": "Cancelar",
     "save": "Guardar",
@@ -143,6 +144,7 @@
     "monitorPending": "Creando cuenta de monitor…",
     "changePassword": "Cambiar contraseña",
     "monitorConsoleUrl": "URL de la consola (copiar y abrir en ventana privada):",
+    "monitorOpen": "Abrir",
     "newPasswordPlaceholder": "Nueva contraseña (mín 6 caracteres)",
     "createMonitor": "Crear cuenta de monitor",
     "monitorTheme": "Tema del monitor",
@@ -356,7 +358,10 @@
     "avgTimes": "Tiempos Promedio",
     "avgBookingToCheckin": "Reserva → check-in: {{min}} min",
     "avgCheckinToService": "Check-in → servicio: {{min}} min",
-    "busiestQueues": "Colas Más Ocupadas"
+    "busiestQueues": "Colas Más Ocupadas",
+    "assignments": "Asignaciones Globales",
+    "noGlobalAssignments": "Aún no hay asignaciones globales.",
+    "newGlobalAssignmentPlaceholder": "Nombre de nueva asignación global"
   },
   "location": {
     "choose": "Elegir ubicación",

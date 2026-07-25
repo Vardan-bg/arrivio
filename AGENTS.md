@@ -69,3 +69,63 @@ full shared schema to the user directly.
 Enabled for this project (terse output). `/caveman <level>` to change level,
 "normal mode" to pause. Once we have more instruction files worth shrinking,
 run `/caveman-compress` on them for permanent input-token savings.
+
+## Session work
+
+### Monetization + Analytics + Global Assignments (current session)
+
+**Objectives**: Paid queues (commission per ticket), premium subscription ($99/mo lower rates), mock payment service (swappable), refund flow, analytics dashboard (free/premium), global org-scoped assignments.
+
+### Done
+
+- DB migration `20260725221700_paid_queues.sql`: paid_queue flag + price/currency on queues, payment tracking on tickets, subscription on orgs, subscription_plans + payouts tables.
+- DB migration `20260725233800_global_assignments.sql`: scope + organization_id on queue_assignments, nullable queue_id on queue_assignments + operator_assignments.
+- TypeScript types (`src/types/database.ts`) regenerated from Supabase.
+- Mock payment service: `mock.ts` (processPayment, refundPayment), `fees.ts` (calculateFees), `index.ts`.
+- Paid queue toggle + price/currency in create queue wizard (step 3).
+- Booking flow (`book.tsx`): uses `payAndBook` for paid queues.
+- Refund flow: `refundTicket()` API + refund button (danger variant, confirm dialog) in payments page.
+- Org subscription page (`organizations/[id]/subscription/`): plan cards, upgrade/downgrade.
+- Org detail page: Payments + Analytics buttons in header.
+- Payments page (`organizations/[id]/payments/`): payout history + paid tickets with refund.
+- Analytics dashboard (`organizations/[id]/analytics/`):
+  - Free: queue summary (status, mode), ticket status breakdown, top 5 queues.
+  - Premium: revenue/fees/payout cards, 7d/30d volume, daily bar chart (14d), check-in rate + avg times, service popularity (top + unused), operator workload, queue performance (completion/no-show), category usage.
+  - Global assignments included: `queue_assignments` query uses `.or()` for scope=org + queue-level. operator_assignments includes null queue_id. Names labeled "Global" when scope=org. UI shows 🌐 icon.
+- Operators screen (`owner/queues/[id]/operators.tsx`): two-list tree (Global + Queue), uses `getAllAssignments()` + `setOperatorAssignments()` (direct delete+insert).
+- `src/lib/api/operators.ts`: `getQueueOperators`, `getMyOperatorAssignmentIds` accept optional orgId to include global assignments; `setOperatorAssignments` uses direct delete+insert.
+- `src/lib/api/queue-assignments.ts`: `getOrgAssignments`, `getAllAssignments`, `createOrgAssignment`.
+- `src/app/(app)/operator/index.tsx`: passes orgId to `getMyOperatorAssignmentIds` for ticket counts.
+- `src/app/(app)/operator/queues/[id].tsx`: loads queue first, passes orgId for global assignments in ticket filtering + operator list.
+- i18n (en + es): refund, analytics, global assignment keys.
+- All commits pushed to `origin/main`.
+
+### Active
+
+(none)
+
+### Blocked
+
+- Pre-existing tsc errors in `book.tsx` + `tickets.ts`: RPC `get_queue_operator_count` + `get_next_ticket_number` not in generated types. Not caused by this work.
+
+### Next
+
+1. (none — all requested work done)
+2. Future: real bank API swap, attendance mode enable, E2E tests, new feature.
+
+### Relevant files
+
+- `supabase/migrations/20260725221700_paid_queues.sql`
+- `supabase/migrations/20260725233800_global_assignments.sql`
+- `src/types/database.ts`
+- `src/lib/payment/mock.ts`, `fees.ts`, `index.ts`
+- `src/lib/api/payment.ts`, `analytics.ts`, `queue-assignments.ts`, `operators.ts`
+- `src/app/(app)/organizations/[id]/payments/index.tsx`
+- `src/app/(app)/organizations/[id]/analytics/index.tsx`
+- `src/app/(app)/organizations/[id]/subscription/index.tsx`
+- `src/app/(app)/owner/queues/[id]/operators.tsx`
+- `src/app/(app)/queues/create.tsx`
+- `src/app/(app)/user/queues/[id]/book.tsx`
+- `src/app/(app)/operator/index.tsx`
+- `src/app/(app)/operator/queues/[id].tsx`
+- `src/i18n/locales/en.json`, `es.json`

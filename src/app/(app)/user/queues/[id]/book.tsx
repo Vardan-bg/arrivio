@@ -11,7 +11,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { getQueueById } from '@/lib/api/queues';
-import { getQueueAssignments } from '@/lib/api/queue-assignments';
+import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { supabase } from '@/lib/supabase';
 import { bookTicket, checkActiveTicket } from '@/lib/api/tickets';
 import { payAndBook } from '@/lib/api/payment';
@@ -48,11 +48,17 @@ export default function BookQueueScreen() {
     useCallback(() => {
       if (!id) return;
       setLoading(true);
-      Promise.all([getQueueById(id), getQueueAssignments(id)]).then(([q, asgns]) => {
+      (async () => {
+        const q = await getQueueById(id);
         setQueue(q as QueueRow | null);
-        setAssignments(asgns);
+        const orgId = (q as any)?.organization_id;
+        const [queueAsgns, orgAsgns] = await Promise.all([
+          getQueueAssignments(id),
+          orgId ? getOrgAssignments(orgId) : Promise.resolve([]),
+        ]);
+        setAssignments([...orgAsgns, ...queueAsgns]);
         setLoading(false);
-      });
+      })();
     }, [id])
   );
 

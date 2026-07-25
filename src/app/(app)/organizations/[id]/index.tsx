@@ -150,6 +150,7 @@ export default function OrgDetailScreen() {
                 <Button title={t('org.subscription')} variant="secondary" onPress={() => router.push(`/(app)/organizations/${org.id}/subscription` as any)} />
                 <Button title={t('org.payments')} variant="secondary" onPress={() => router.push(`/(app)/organizations/${org.id}/payments` as any)} />
                 <Button title={t('org.analytics')} variant="secondary" onPress={() => router.push(`/(app)/organizations/${org.id}/analytics` as any)} />
+                <Button title={t('org.assignments')} variant="secondary" onPress={() => router.push(`/(app)/organizations/${org.id}/assignments` as any)} />
               </ThemedView>
             </ThemedView>
           </>

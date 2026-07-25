@@ -3,6 +3,34 @@ import type { Tables } from '@/types/database';
 
 type TicketStatus = Tables<'tickets'>['status'];
 
+export type AnalyticsPeriod = '24h' | '7d' | '30d' | '90d' | '1y' | 'all';
+
+export function periodToMs(period: AnalyticsPeriod): number | null {
+  if (period === 'all') return null;
+  const map: Record<AnalyticsPeriod, number> = {
+    '24h': 86400000,
+    '7d': 7 * 86400000,
+    '30d': 30 * 86400000,
+    '90d': 90 * 86400000,
+    '1y': 365 * 86400000,
+    'all': 0,
+  };
+  return map[period];
+}
+
+export function periodLabel(period: AnalyticsPeriod): string {
+  if (period === 'all') return 'All time';
+  const map: Record<AnalyticsPeriod, string> = {
+    '24h': '24h',
+    '7d': '7 days',
+    '30d': '30 days',
+    '90d': '90 days',
+    '1y': '1 year',
+    'all': 'All',
+  };
+  return map[period];
+}
+
 export type FreeAnalytics = {
   queues: {
     total: number;
@@ -24,51 +52,66 @@ export type FreeAnalytics = {
 };
 
 export type PremiumAnalytics = {
+  period: AnalyticsPeriod;
+  periodLabel: string;
   revenue: {
     total: number;
     fees: number;
     netPayout: number;
     paidTickets: number;
   };
+  ticketVolume: number;
   trends: {
     daily: { date: string; tickets: number; revenue: number }[];
-    last7: { amount: number; tickets: number };
-    last30: { amount: number; tickets: number };
-  };
-  operations: {
-    checkInRate: number | null;
-    completedWithCheckIn: number;
-    completedTotal: number;
-    avgBookingToCheckinMin: number | null;
-    avgCheckinToServiceMin: number | null;
   };
   categories: { name: string; tickets: number }[];
-  assignments: {
+  globalAssignments: {
     id: string;
     name: string;
-    queueName: string;
     tickets: number;
     operatorCount: number;
+    operators: { id: string; name: string }[];
   }[];
-  operators: {
-    operatorId: string;
-    name: string;
-    assignmentCount: number;
-    ticketsHandled: number;
-    queueNames: string[];
-  }[];
-  queuePerformance: {
+  queueDetails: {
     id: string;
     name: string;
-    total: number;
-    completed: number;
-    noShow: number;
-    completionRate: number;
-    noShowRate: number;
+    ticketStats: {
+      total: number;
+      waiting: number;
+      called: number;
+      inProgress: number;
+      completed: number;
+      cancelled: number;
+      noShow: number;
+    };
+    performance: {
+      completed: number;
+      noShow: number;
+      completionRate: number;
+      noShowRate: number;
+    };
+    assignments: {
+      id: string;
+      name: string;
+      tickets: number;
+      operators: { id: string; name: string }[];
+    }[];
+    operators: {
+      operatorId: string;
+      name: string;
+      ticketsHandled: number;
+    }[];
   }[];
 };
 
-export async function getFreeAnalytics(orgId: string): Promise<FreeAnalytics> {
+function filterByPeriod<T extends { created_at: string }>(rows: T[], period: AnalyticsPeriod): T[] {
+  const ms = periodToMs(period);
+  if (ms === null) return rows;
+  const cutoff = new Date(Date.now() - ms).toISOString();
+  return rows.filter((r) => r.created_at >= cutoff);
+}
+
+export async function getFreeAnalytics(orgId: string, period: AnalyticsPeriod): Promise<FreeAnalytics> {
   const { data: queues } = await supabase
     .from('queues')
     .select('id, name, status, mode')
@@ -95,9 +138,9 @@ export async function getFreeAnalytics(orgId: string): Promise<FreeAnalytics> {
   const queueIds = q.map((r) => r.id);
   const { data: tickets } = await supabase
     .from('tickets')
-    .select('status, queue_id')
+    .select('status, queue_id, created_at')
     .in('queue_id', queueIds);
-  const t = tickets ?? [];
+  const t = filterByPeriod(tickets ?? [], period);
 
   const countStatus = (s: TicketStatus) => t.filter((r) => r.status === s).length;
 
@@ -125,7 +168,7 @@ export async function getFreeAnalytics(orgId: string): Promise<FreeAnalytics> {
   };
 }
 
-export async function getPremiumAnalytics(orgId: string): Promise<PremiumAnalytics> {
+export async function getPremiumAnalytics(orgId: string, period: AnalyticsPeriod): Promise<PremiumAnalytics> {
   const { data: queues } = await supabase
     .from('queues')
     .select('id, name')
@@ -133,18 +176,18 @@ export async function getPremiumAnalytics(orgId: string): Promise<PremiumAnalyti
   const q = queues ?? [];
   if (q.length === 0) {
     return {
+      period,
+      periodLabel: periodLabel(period),
       revenue: { total: 0, fees: 0, netPayout: 0, paidTickets: 0 },
-      trends: { daily: [], last7: { amount: 0, tickets: 0 }, last30: { amount: 0, tickets: 0 } },
-      operations: { checkInRate: null, completedWithCheckIn: 0, completedTotal: 0, avgBookingToCheckinMin: null, avgCheckinToServiceMin: null },
+      ticketVolume: 0,
+      trends: { daily: [] },
       categories: [],
-      assignments: [],
-      operators: [],
-      queuePerformance: [],
+      globalAssignments: [],
+      queueDetails: [],
     };
   }
 
   const queueIds = q.map((r) => r.id);
-  const queueNameMap = new Map(q.map((r) => [r.id, r.name]));
 
   const [ticketsRes, catsRes, assignRes, opAssignRes, queueOpRes, profilesRes] = await Promise.all([
     supabase
@@ -157,12 +200,12 @@ export async function getPremiumAnalytics(orgId: string): Promise<PremiumAnalyti
       .in('queue_id', queueIds),
     supabase
       .from('queue_assignments')
-      .select('id, name, queue_id')
-      .in('queue_id', queueIds),
+      .select('id, name, queue_id, scope, organization_id')
+      .or(`queue_id.in.(${queueIds.map((q) => `"${q}"`).join(',')}),and(organization_id.eq.${orgId},scope.eq.org)`),
     supabase
       .from('operator_assignments')
       .select('operator_id, assignment_id')
-      .in('queue_id', queueIds),
+      .or(`queue_id.in.(${queueIds.map((q) => `"${q}"`).join(',')}),queue_id.is.null`),
     supabase
       .from('queue_operators')
       .select('queue_id, operator_id')
@@ -172,70 +215,69 @@ export async function getPremiumAnalytics(orgId: string): Promise<PremiumAnalyti
       .select('id, first_name, last_name'),
   ]);
 
-  const tickets = ticketsRes.data ?? [];
   const categories = catsRes.data ?? [];
   const assignments = assignRes.data ?? [];
   const operatorAssignments = opAssignRes.data ?? [];
   const queueOps = queueOpRes.data ?? [];
   const profiles = profilesRes.data ?? [];
+  const profileMap = new Map(profiles.map((p) => [p.id, `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() || p.id.slice(0, 8)]));
 
-  // === Revenue (existing) ===
-  const paid = tickets.filter((r) => r.payment_status === 'paid');
-  const totalRevenue = paid.reduce((s, r) => s + (r.amount_paid ?? 0), 0);
-  const totalFees = paid.reduce((s, r) => s + (r.platform_fee ?? 0), 0);
-  const netPayout = paid.reduce((s, r) => s + (r.org_payout ?? 0), 0);
+  // Filter tickets by period
+  const tickets = filterByPeriod(ticketsRes.data ?? [], period);
 
-  // === Trends (existing) ===
+  // === Trend chart ===
   const now = Date.now();
-  const day30 = new Date(now - 30 * 86400000).toISOString();
-  const recentPaid = tickets.filter((r) => r.created_at >= day30 && r.payment_status === 'paid');
-  const dailyMap = new Map<string, { tickets: number; revenue: number }>();
-  for (let i = 0; i < 30; i++) {
-    const d = new Date(now - i * 86400000).toISOString().slice(0, 10);
-    dailyMap.set(d, { tickets: 0, revenue: 0 });
-  }
-  for (const r of recentPaid) {
-    const d = r.created_at.slice(0, 10);
-    const entry = dailyMap.get(d);
-    if (entry) {
-      entry.tickets += 1;
-      entry.revenue += r.amount_paid ?? 0;
+  const periodMs = periodToMs(period);
+  let dailyMap: Map<string, { tickets: number; revenue: number }>;
+
+  if (period === 'all') {
+    dailyMap = new Map();
+    for (const r of tickets) {
+      const d = r.created_at.slice(0, 7);
+      if (!dailyMap.has(d)) dailyMap.set(d, { tickets: 0, revenue: 0 });
+      const e = dailyMap.get(d)!;
+      e.tickets += 1;
+      if (r.payment_status === 'paid') e.revenue += r.amount_paid ?? 0;
+    }
+  } else if (period === '1y') {
+    dailyMap = new Map();
+    for (const r of tickets) {
+      const d = new Date(r.created_at);
+      const weekStart = new Date(d);
+      weekStart.setDate(d.getDate() - d.getDay());
+      const key = weekStart.toISOString().slice(0, 10);
+      if (!dailyMap.has(key)) dailyMap.set(key, { tickets: 0, revenue: 0 });
+      const e = dailyMap.get(key)!;
+      e.tickets += 1;
+      if (r.payment_status === 'paid') e.revenue += r.amount_paid ?? 0;
+    }
+  } else {
+    dailyMap = new Map();
+    const rangeDays = periodMs !== null ? periodMs / 86400000 : 30;
+    for (let i = 0; i < rangeDays; i++) {
+      const d = new Date(now - i * 86400000).toISOString().slice(0, 10);
+      dailyMap.set(d, { tickets: 0, revenue: 0 });
+    }
+    for (const r of tickets) {
+      const d = r.created_at.slice(0, 10);
+      if (dailyMap.has(d)) {
+        const e = dailyMap.get(d)!;
+        e.tickets += 1;
+        if (r.payment_status === 'paid') e.revenue += r.amount_paid ?? 0;
+      }
     }
   }
   const daily = Array.from(dailyMap.entries())
     .map(([date, v]) => ({ date, tickets: v.tickets, revenue: v.revenue }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const day7 = new Date(now - 7 * 86400000).toISOString();
-  const last7 = paid.filter((r) => r.created_at >= day7);
-  const last30Paid = paid.filter((r) => r.created_at >= day30);
-  const last7Revenue = last7.reduce((s, r) => s + (r.amount_paid ?? 0), 0);
-  const last30Revenue = last30Paid.reduce((s, r) => s + (r.amount_paid ?? 0), 0);
+  // === Revenue (period-filtered) ===
+  const paid = tickets.filter((r) => r.payment_status === 'paid');
+  const totalRevenue = paid.reduce((s, r) => s + (r.amount_paid ?? 0), 0);
+  const totalFees = paid.reduce((s, r) => s + (r.platform_fee ?? 0), 0);
+  const netPayout = paid.reduce((s, r) => s + (r.org_payout ?? 0), 0);
 
-  // === Operations (check-in) ===
-  const completed = tickets.filter((r) => r.status === 'completed');
-  const completedWithCheckIn = completed.filter((r) => r.checked_in_at !== null).length;
-  const checkInRate = completed.length > 0 ? completedWithCheckIn / completed.length : null;
-
-  // Avg times
-  let avgBookingToCheckinMin: number | null = null;
-  let avgCheckinToServiceMin: number | null = null;
-  const withCheckin = completed.filter((r) => r.checked_in_at !== null && r.created_at);
-  if (withCheckin.length > 0) {
-    const totalBookingToCheckin = withCheckin.reduce((s, r) => {
-      return s + (new Date(r.checked_in_at!).getTime() - new Date(r.created_at).getTime());
-    }, 0);
-    avgBookingToCheckinMin = Math.round(totalBookingToCheckin / withCheckin.length / 60000);
-  }
-  const withServiceTime = completed.filter((r) => r.service_start_time !== null && r.checked_in_at !== null);
-  if (withServiceTime.length > 0) {
-    const totalCheckinToService = withServiceTime.reduce((s, r) => {
-      return s + (new Date(r.service_start_time!).getTime() - new Date(r.checked_in_at!).getTime());
-    }, 0);
-    avgCheckinToServiceMin = Math.round(totalCheckinToService / withServiceTime.length / 60000);
-  }
-
-  // === Categories (existing) ===
+  // === Categories ===
   const catMap = new Map<string, { name: string; tickets: number }>();
   for (const c of categories) {
     catMap.set(c.id, { name: c.name, tickets: 0 });
@@ -249,92 +291,102 @@ export async function getPremiumAnalytics(orgId: string): Promise<PremiumAnalyti
   const categoryStats = Array.from(catMap.values())
     .sort((a, b) => b.tickets - a.tickets);
 
-  // === Assignment popularity ===
+  // === Per-queue breakdown ===
+  const globalAsgns = assignments.filter((a) => a.scope === 'org');
+  const localAsgns = assignments.filter((a) => a.scope === 'queue');
+
+  const opAssignmentMap = new Map<string, Set<string>>();
+  for (const oa of operatorAssignments) {
+    if (!opAssignmentMap.has(oa.assignment_id)) opAssignmentMap.set(oa.assignment_id, new Set());
+    opAssignmentMap.get(oa.assignment_id)!.add(oa.operator_id);
+  }
+
   const ticketCountByAssignment: Record<string, number> = {};
   for (const r of tickets) {
     if (r.assignment_id) {
       ticketCountByAssignment[r.assignment_id] = (ticketCountByAssignment[r.assignment_id] ?? 0) + 1;
     }
   }
-  const operatorCountByAssignment: Record<string, Set<string>> = {};
-  for (const oa of operatorAssignments) {
-    if (!operatorCountByAssignment[oa.assignment_id]) operatorCountByAssignment[oa.assignment_id] = new Set();
-    operatorCountByAssignment[oa.assignment_id].add(oa.operator_id);
-  }
-  const assignmentStats = assignments
-    .map((a) => ({
+
+  const globalAssignmentStats = globalAsgns.map((a) => {
+    const opIds = [...(opAssignmentMap.get(a.id) ?? [])];
+    return {
       id: a.id,
       name: a.name,
-      queueName: queueNameMap.get(a.queue_id) ?? 'Unknown',
       tickets: ticketCountByAssignment[a.id] ?? 0,
-      operatorCount: operatorCountByAssignment[a.id]?.size ?? 0,
-    }))
-    .sort((a, b) => b.tickets - a.tickets);
+      operatorCount: opIds.length,
+      operators: opIds.map((oid) => ({ id: oid, name: profileMap.get(oid) ?? 'Unknown' })),
+    };
+  }).sort((a, b) => b.tickets - a.tickets);
 
-  // === Operator workload ===
-  const profileMap = new Map(profiles.map((p) => [p.id, `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() || p.id.slice(0, 8)]));
-  const queueNamesByOperator: Record<string, Set<string>> = {};
-  for (const qo of queueOps) {
-    if (!queueNamesByOperator[qo.operator_id]) queueNamesByOperator[qo.operator_id] = new Set();
-    const qn = queueNameMap.get(qo.queue_id);
-    if (qn) queueNamesByOperator[qo.operator_id].add(qn);
-  }
-  const assignmentCountByOperator: Record<string, number> = {};
-  for (const oa of operatorAssignments) {
-    assignmentCountByOperator[oa.operator_id] = (assignmentCountByOperator[oa.operator_id] ?? 0) + 1;
-  }
-  // Tickets per assignment → per operator
-  const ticketsByOperator: Record<string, number> = {};
-  const operatorAssignmentSet = new Map<string, Set<string>>();
-  for (const oa of operatorAssignments) {
-    if (!operatorAssignmentSet.has(oa.operator_id)) operatorAssignmentSet.set(oa.operator_id, new Set());
-    operatorAssignmentSet.get(oa.operator_id)!.add(oa.assignment_id);
-  }
-  for (const [opId, asnSet] of operatorAssignmentSet) {
-    let count = 0;
-    for (const asnId of asnSet) {
-      count += ticketCountByAssignment[asnId] ?? 0;
-    }
-    ticketsByOperator[opId] = count;
-  }
-  const operatorStats = Array.from(new Set(queueOps.map((r) => r.operator_id)))
-    .map((opId) => ({
-      operatorId: opId,
-      name: profileMap.get(opId) ?? 'Unknown',
-      assignmentCount: assignmentCountByOperator[opId] ?? 0,
-      ticketsHandled: ticketsByOperator[opId] ?? 0,
-      queueNames: Array.from(queueNamesByOperator[opId] ?? []),
-    }))
-    .sort((a, b) => b.ticketsHandled - a.ticketsHandled);
-
-  // === Queue performance ===
-  const queuePerformance = q.map((queue) => {
+  const queueDetails = q.map((queue) => {
     const qTickets = tickets.filter((r) => r.queue_id === queue.id);
-    const total = qTickets.length;
+    const qLocalAsgns = localAsgns.filter((a) => a.queue_id === queue.id);
+
+    const countStatus = (s: TicketStatus) => qTickets.filter((r) => r.status === s).length;
+
     const completedCount = qTickets.filter((r) => r.status === 'completed').length;
     const noShowCount = qTickets.filter((r) => r.status === 'no_show').length;
+    const total = qTickets.length;
+
+    const asgnStats = qLocalAsgns.map((a) => {
+      const opIds = [...(opAssignmentMap.get(a.id) ?? [])];
+      return {
+        id: a.id,
+        name: a.name,
+        tickets: ticketCountByAssignment[a.id] ?? 0,
+        operators: opIds.map((oid) => ({ id: oid, name: profileMap.get(oid) ?? 'Unknown' })),
+      };
+    }).sort((a, b) => b.tickets - a.tickets);
+
+    const queueOpIds = new Set(queueOps.filter((qo) => qo.queue_id === queue.id).map((qo) => qo.operator_id));
+    const opStats = [...queueOpIds].map((opId) => {
+      const opAsgnIds = [...(opAssignmentMap.entries() ?? [])]
+        .filter(([, set]) => set.has(opId))
+        .map(([asgnId]) => asgnId);
+      const localOpAsgnIds = opAsgnIds.filter((asgnId) => qLocalAsgns.some((a) => a.id === asgnId));
+      let ticketsHandled = 0;
+      for (const asgnId of localOpAsgnIds) {
+        ticketsHandled += ticketCountByAssignment[asgnId] ?? 0;
+      }
+      return {
+        operatorId: opId,
+        name: profileMap.get(opId) ?? 'Unknown',
+        ticketsHandled,
+      };
+    }).sort((a, b) => b.ticketsHandled - a.ticketsHandled);
+
     return {
       id: queue.id,
       name: queue.name,
-      total,
-      completed: completedCount,
-      noShow: noShowCount,
-      completionRate: total > 0 ? Math.round((completedCount / total) * 100) : 0,
-      noShowRate: total > 0 ? Math.round((noShowCount / total) * 100) : 0,
+      ticketStats: {
+        total,
+        waiting: countStatus('waiting'),
+        called: countStatus('called'),
+        inProgress: countStatus('in_progress'),
+        completed: completedCount,
+        cancelled: countStatus('cancelled'),
+        noShow: noShowCount,
+      },
+      performance: {
+        completed: completedCount,
+        noShow: noShowCount,
+        completionRate: total > 0 ? Math.round((completedCount / total) * 100) : 0,
+        noShowRate: total > 0 ? Math.round((noShowCount / total) * 100) : 0,
+      },
+      assignments: asgnStats,
+      operators: opStats,
     };
   });
 
   return {
+    period,
+    periodLabel: periodLabel(period),
     revenue: { total: totalRevenue, fees: totalFees, netPayout, paidTickets: paid.length },
-    trends: {
-      daily,
-      last7: { amount: last7Revenue, tickets: last7.length },
-      last30: { amount: last30Revenue, tickets: last30Paid.length },
-    },
-    operations: { checkInRate, completedWithCheckIn, completedTotal: completed.length, avgBookingToCheckinMin, avgCheckinToServiceMin },
+    ticketVolume: tickets.length,
+    trends: { daily },
     categories: categoryStats,
-    assignments: assignmentStats,
-    operators: operatorStats,
-    queuePerformance,
+    globalAssignments: globalAssignmentStats,
+    queueDetails,
   };
 }

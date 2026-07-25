@@ -45,7 +45,7 @@ export default function OperatorDashboard() {
     setQueues(d);
     const counts: Record<string, number> = {};
     for (const q of d) {
-      const myAsgnIds = await getMyOperatorAssignmentIds(q.id, profile.id);
+      const myAsgnIds = await getMyOperatorAssignmentIds(q.id, profile.id, q.organization_id ?? undefined);
       let total = 0;
       if (myAsgnIds.length > 0) {
         const [{ count: c1 }, { count: c2 }] = await Promise.all([
@@ -84,7 +84,8 @@ export default function OperatorDashboard() {
       const ch = supabase
         .channel(`dash-tickets:${qid}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'tickets', filter: `queue_id=eq.${qid}` }, () => {
-          getMyOperatorAssignmentIds(qid, profile.id).then((myAsgnIds) => {
+          const queue = queues.find((q) => q.id === qid);
+          getMyOperatorAssignmentIds(qid, profile.id, queue?.organization_id ?? undefined).then((myAsgnIds) => {
             const p = myAsgnIds.length > 0
               ? Promise.all([
                   supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', qid).in('status', ['waiting', 'called', 'in_progress']).is('assignment_id', null),

@@ -2,6 +2,7 @@
   "common": {
     "appName": "Arrivio",
     "loading": "Loading…",
+    "settings": "Settings",
     "retry": "Retry",
     "cancel": "Cancel",
     "save": "Save",
@@ -143,6 +144,7 @@
     "monitorPending": "Monitor account being created…",
     "changePassword": "Change password",
     "monitorConsoleUrl": "Console URL (copy & open in private window):",
+    "monitorOpen": "Open",
     "newPasswordPlaceholder": "New password (min 6 chars)",
     "createMonitor": "Create monitor account",
     "monitorTheme": "Monitor theme",
@@ -357,7 +359,10 @@
     "avgTimes": "Average Times",
     "avgBookingToCheckin": "Booking → check-in: {{min}} min",
     "avgCheckinToService": "Check-in → service: {{min}} min",
-    "busiestQueues": "Busiest Queues"
+    "busiestQueues": "Busiest Queues",
+    "assignments": "Global Assignments",
+    "noGlobalAssignments": "No global assignments yet.",
+    "newGlobalAssignmentPlaceholder": "New global assignment name"
   },
   "location": {
     "choose": "Choose location",

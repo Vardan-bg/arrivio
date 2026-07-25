@@ -389,11 +389,22 @@ export default function QueueManageScreen() {
               </Pressable>
             </ThemedView>
             <ThemedText type="small">{t('queue.monitorConsoleUrl')}</ThemedText>
-            <ThemedInput
-              value={`${Platform.OS === 'web' ? window.location.origin : ''}/monitor/${id}/sign-in`}
-              editable={false}
-              selectTextOnFocus
-            />
+            <ThemedView style={{ flexDirection: 'row', gap: Spacing.one, alignItems: 'center' }}>
+              <ThemedInput
+                value={`${Platform.OS === 'web' ? window.location.origin : ''}/monitor/${id}/sign-in`}
+                editable={false}
+                selectTextOnFocus
+                style={{ flex: 1 }}
+              />
+              <Pressable
+                onPress={() => {
+                  const url = `${Platform.OS === 'web' ? window.location.origin : ''}/monitor/${id}/sign-in`;
+                  if (Platform.OS === 'web') window.open(url, '_blank');
+                }}
+              >
+                <ThemedText style={{ color: AppColors.primary, textDecorationLine: 'underline' }}>{t('queue.monitorOpen')}</ThemedText>
+              </Pressable>
+            </ThemedView>
             <ThemedText type="small">{t('queue.changePassword')}</ThemedText>
             <ThemedView style={styles.changePassRow}>
               <ThemedInput

@@ -13,6 +13,7 @@ import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
+import { supabase } from '@/lib/supabase';
 import {
   getQueueOperators,
   inviteOperator,
@@ -23,7 +24,7 @@ import {
   setInvitationAssignments,
   removePendingInvitation,
 } from '@/lib/api/operators';
-import { getQueueAssignments } from '@/lib/api/queue-assignments';
+import { getAllAssignments } from '@/lib/api/queue-assignments';
 
 type OperatorRow = Awaited<ReturnType<typeof getQueueOperators>>[number];
 type PendingInvitation = Awaited<ReturnType<typeof getPendingInvitations>>[number];
@@ -37,8 +38,10 @@ export default function QueueOperatorsScreen() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
 
+  const [orgId, setOrgId] = useState<string | null>(null);
   const [operators, setOperators] = useState<OperatorRow[]>([]);
-  const [assignments, setAssignments] = useState<Awaited<ReturnType<typeof getQueueAssignments>>>([]);
+  const [globalAssignments, setGlobalAssignments] = useState<Awaited<ReturnType<typeof getAllAssignments>>['global']>([]);
+  const [queueAssignments, setQueueAssignments] = useState<Awaited<ReturnType<typeof getAllAssignments>>['local']>([]);
   const [pendingInvites, setPendingInvites] = useState<PendingInvitation[]>([]);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteResult, setInviteResult] = useState<string | null>(null);
@@ -47,6 +50,8 @@ export default function QueueOperatorsScreen() {
   const [inviteEditId, setInviteEditId] = useState<string | null>(null);
   const [inviteEditAssignments, setInviteEditAssignments] = useState<string[]>([]);
   const [shareOpen, setShareOpen] = useState<string | null>(null);
+
+  const allAssignments = [...globalAssignments, ...queueAssignments];
 
   const inviteUrl = useCallback((inviteEmail: string, token?: string) => {
     const base = typeof window !== 'undefined' && window.location
@@ -75,23 +80,28 @@ export default function QueueOperatorsScreen() {
     useCallback(() => {
       if (!id || !user) return;
       setLoading(true);
-      Promise.all([
-        getQueueOperators(id),
-        getQueueAssignments(id),
-        getPendingInvitations(id),
-      ]).then(([ops, asgns, invites]) => {
+      (async () => {
+        const { data: queue } = await supabase.from('queues').select('organization_id').eq('id', id).single();
+        const oid = queue?.organization_id ?? null;
+        setOrgId(oid);
+        const [ops, allAsgns, invites] = await Promise.all([
+          getQueueOperators(id, oid ?? undefined),
+          getAllAssignments(id, oid ?? ''),
+          getPendingInvitations(id),
+        ]);
         setOperators(ops);
-        setAssignments(asgns);
+        setGlobalAssignments(allAsgns.global);
+        setQueueAssignments(allAsgns.local);
         setPendingInvites(invites);
         setLoading(false);
-      });
+      })();
     }, [id, user]),
   );
 
   // --- Tree helpers ---
 
   function leafIds(asgnId: string): string[] {
-    const children = assignments.filter((a) => a.parent_id === asgnId);
+    const children = allAssignments.filter((a) => a.parent_id === asgnId);
     if (children.length === 0) return [asgnId];
     return children.flatMap((c) => leafIds(c.id));
   }
@@ -131,10 +141,9 @@ export default function QueueOperatorsScreen() {
   // --- Operator edit/remove ---
 
   async function handleEditAssignments(opId: string) {
-    if (!id) return;
-    await setOperatorAssignments(id, opId, editAssignments);
+    await setOperatorAssignments(opId, editAssignments, id!, orgId ?? undefined);
     setEditOpId(null);
-    const ops = await getQueueOperators(id);
+    const ops = await getQueueOperators(id!, orgId ?? undefined);
     setOperators(ops);
   }
 
@@ -185,6 +194,7 @@ export default function QueueOperatorsScreen() {
               <ThemedText style={styles.navLink}>{t('common.edit')}</ThemedText>
             </Pressable>
           </ThemedView>
+          <ThemedText type="small">Global: {globalAssignments.length} · Queue: {queueAssignments.length}</ThemedText>
         </ThemedView>
 
         {/* Invite form */}
@@ -222,13 +232,28 @@ export default function QueueOperatorsScreen() {
                 <ThemedText type="small">{person.data.assignments.length} {t('queue.manage.sectionAssignments')}</ThemedText>
                 {editOpId === person.data.operator_id && (
                   <ThemedView style={{ gap: Spacing.one }}>
-                    <ThemedText type="small">{t('queue.manage.assignments')}</ThemedText>
-                    <AssignmentsCheckTree
-                      all={assignments}
-                      selected={editAssignments}
-                      toggle={(id) => toggleBranch(id, editAssignments, setEditAssignments)}
-                      t={t}
-                    />
+                    <ThemedText type="smallBold">Global Assignments</ThemedText>
+                    {globalAssignments.length > 0 ? (
+                      <AssignmentsCheckTree
+                        all={globalAssignments}
+                        selected={editAssignments}
+                        toggle={(id) => toggleBranch(id, editAssignments, setEditAssignments)}
+                        t={t}
+                      />
+                    ) : (
+                      <ThemedText type="small">None</ThemedText>
+                    )}
+                    <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>Queue Assignments</ThemedText>
+                    {queueAssignments.length > 0 ? (
+                      <AssignmentsCheckTree
+                        all={queueAssignments}
+                        selected={editAssignments}
+                        toggle={(id) => toggleBranch(id, editAssignments, setEditAssignments)}
+                        t={t}
+                      />
+                    ) : (
+                      <ThemedText type="small">None</ThemedText>
+                    )}
                     <Button title={t('common.save')} onPress={() => handleEditAssignments(person.data.operator_id)} />
                   </ThemedView>
                 )}
@@ -271,15 +296,28 @@ export default function QueueOperatorsScreen() {
                 )}
                 {inviteEditId === person.data.id && (
                   <ThemedView style={{ gap: Spacing.one }}>
-                    <ThemedText type="small">{t('queue.manage.assignments')}</ThemedText>
-                    <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
+                    <ThemedText type="smallBold">Global Assignments</ThemedText>
+                    {globalAssignments.length > 0 ? (
                       <AssignmentsCheckTree
-                        all={assignments}
+                        all={globalAssignments}
                         selected={inviteEditAssignments}
                         toggle={(id) => toggleBranch(id, inviteEditAssignments, setInviteEditAssignments)}
                         t={t}
                       />
-                    </ThemedView>
+                    ) : (
+                      <ThemedText type="small">None</ThemedText>
+                    )}
+                    <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>Queue Assignments</ThemedText>
+                    {queueAssignments.length > 0 ? (
+                      <AssignmentsCheckTree
+                        all={queueAssignments}
+                        selected={inviteEditAssignments}
+                        toggle={(id) => toggleBranch(id, inviteEditAssignments, setInviteEditAssignments)}
+                        t={t}
+                      />
+                    ) : (
+                      <ThemedText type="small">None</ThemedText>
+                    )}
                     <Button title={t('common.save')} onPress={() => handleEditInvite(person.data.id)} />
                   </ThemedView>
                 )}

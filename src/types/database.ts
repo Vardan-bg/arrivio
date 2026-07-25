@@ -149,21 +149,21 @@ export type Database = {
           created_at: string
           id: string
           operator_id: string
-          queue_id: string
+          queue_id: string | null
         }
         Insert: {
           assignment_id: string
           created_at?: string
           id?: string
           operator_id: string
-          queue_id: string
+          queue_id?: string | null
         }
         Update: {
           assignment_id?: string
           created_at?: string
           id?: string
           operator_id?: string
-          queue_id?: string
+          queue_id?: string | null
         }
         Relationships: [
           {
@@ -413,8 +413,10 @@ export type Database = {
           description: string | null
           id: string
           name: string
+          organization_id: string | null
           parent_id: string | null
-          queue_id: string
+          queue_id: string | null
+          scope: string
           sort_order: number
           updated_at: string
         }
@@ -423,8 +425,10 @@ export type Database = {
           description?: string | null
           id?: string
           name: string
+          organization_id?: string | null
           parent_id?: string | null
-          queue_id: string
+          queue_id?: string | null
+          scope?: string
           sort_order?: number
           updated_at?: string
         }
@@ -433,12 +437,21 @@ export type Database = {
           description?: string | null
           id?: string
           name?: string
+          organization_id?: string | null
           parent_id?: string | null
-          queue_id?: string
+          queue_id?: string | null
+          scope?: string
           sort_order?: number
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "queue_assignments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "queue_assignments_parent_id_fkey"
             columns: ["parent_id"]

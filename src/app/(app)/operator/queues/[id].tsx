@@ -73,14 +73,16 @@ export default function OperatorQueueScreen() {
     useCallback(() => {
       if (!id || !profile) return;
       setLoading(true);
-      Promise.all([
-        getQueueById(id),
-        getQueueAssignments(id),
-        getMyOperatorAssignmentIds(id, profile.id),
-        refresh(),
-        getQueueOperators(id),
-      ]).then(([q, asgns, myAsgnIds, , ops]) => {
+      (async () => {
+        const q = await getQueueById(id);
         setQueue(q as QueueRow | null);
+        const orgId = q?.organization_id ?? undefined;
+        const [asgns, myAsgnIds, , ops] = await Promise.all([
+          getQueueAssignments(id),
+          getMyOperatorAssignmentIds(id, profile.id, orgId),
+          refresh(),
+          getQueueOperators(id, orgId),
+        ]);
         const asgnMap = Object.fromEntries(asgns.map((a: Assignment) => [a.id, a]));
         setAssignmentNames(Object.fromEntries(asgns.map((a: Assignment) => {
           const parts = [a.name];
@@ -95,7 +97,7 @@ export default function OperatorQueueScreen() {
         })));
         setMyAssignmentIds(myAsgnIds);
         setOperators(ops.filter((op) => op.operator_id !== profile.id && op.assignments.length > 0));
-      }).finally(() => setLoading(false));
+      })().finally(() => setLoading(false));
     }, [id, profile, refresh])
   );
 
