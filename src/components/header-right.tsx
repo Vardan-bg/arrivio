@@ -21,7 +21,7 @@ export function HeaderRight() {
   const { availableRoles, switchView, signOut, activeView } = useAuth();
   const [showSwitcher, setShowSwitcher] = useState(false);
 
-  const switchableRoles = availableRoles.filter((r) => r !== 'operator');
+  const switchableRoles = availableRoles;
 
   function handleSwitch(r: UserRole) {
     switchView(r);
