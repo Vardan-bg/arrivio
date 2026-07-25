@@ -175,10 +175,8 @@ export default function AnalyticsScreen() {
                   {p.trends.daily.filter((d) => d.tickets > 0 || d.revenue > 0).slice(-14).map((d) => (
                     <ThemedView key={d.date} style={styles.trendRow}>
                       <ThemedText type="small">{d.date.slice(5)}</ThemedText>
-                      <ThemedView style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center', flex: 1, justifyContent: 'flex-end' }}>
-                        <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.half }}>
-                          <ThemedView style={[styles.bar, { width: Math.max(4, d.tickets * 8), backgroundColor: theme.textSecondary }]} />
-                        </ThemedView>
+                      <ThemedView style={{ flex: 1, flexDirection: 'row', gap: Spacing.two, alignItems: 'center', justifyContent: 'flex-end' }}>
+                        <ThemedView style={[styles.bar, { width: Math.max(4, d.tickets * 8), backgroundColor: theme.textSecondary }]} />
                         <ThemedText type="small">{d.tickets}</ThemedText>
                         <ThemedText type="small">${d.revenue.toFixed(0)}</ThemedText>
                       </ThemedView>
@@ -187,21 +185,81 @@ export default function AnalyticsScreen() {
                 </ThemedView>
               )}
 
-              {/* Check-in Rate */}
+              {/* Check-in + Avg Times */}
               <ThemedView style={[styles.section, { borderColor: theme.border }]}>
                 <ThemedText type="subtitle">{t('org.checkInRate')}</ThemedText>
                 {p.operations.completedTotal > 0 ? (
-                  <ThemedText type="small">
-                    {t('org.checkInDetail', {
-                      checked: p.operations.completedWithCheckIn,
-                      total: p.operations.completedTotal,
-                      rate: ((p.operations.checkInRate ?? 0) * 100).toFixed(0),
-                    })}
-                  </ThemedText>
+                  <>
+                    <ThemedText type="small">
+                      {t('org.checkInDetail', {
+                        checked: p.operations.completedWithCheckIn,
+                        total: p.operations.completedTotal,
+                        rate: ((p.operations.checkInRate ?? 0) * 100).toFixed(0),
+                      })}
+                    </ThemedText>
+                    {p.operations.avgBookingToCheckinMin !== null && (
+                      <ThemedText type="small">{t('org.avgBookingToCheckin', { min: p.operations.avgBookingToCheckinMin })}</ThemedText>
+                    )}
+                    {p.operations.avgCheckinToServiceMin !== null && (
+                      <ThemedText type="small">{t('org.avgCheckinToService', { min: p.operations.avgCheckinToServiceMin })}</ThemedText>
+                    )}
+                  </>
                 ) : (
                   <ThemedText type="small">{t('org.analyticsNoData')}</ThemedText>
                 )}
               </ThemedView>
+
+              {/* Service/Assignment Popularity */}
+              {p.assignments.length > 0 && (
+                <ThemedView style={[styles.section, { borderColor: theme.border }]}>
+                  <ThemedText type="subtitle">{t('org.assignmentPopularity')}</ThemedText>
+                  {p.assignments.slice(0, 5).filter((a) => a.tickets > 0).map((a) => (
+                    <ThemedView key={a.id} style={styles.topQueueRow}>
+                      <ThemedText type="small">{a.name} ({a.queueName})</ThemedText>
+                      <ThemedText type="smallBold">{a.tickets} ({a.operatorCount} ops)</ThemedText>
+                    </ThemedView>
+                  ))}
+                  {p.assignments.filter((a) => a.tickets === 0).length > 0 && (
+                    <>
+                      <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>{t('org.unusedAssignments')}</ThemedText>
+                      {p.assignments.filter((a) => a.tickets === 0).map((a) => (
+                        <ThemedText key={a.id} type="small">{a.name} ({a.queueName})</ThemedText>
+                      ))}
+                    </>
+                  )}
+                </ThemedView>
+              )}
+
+              {/* Operator Workload */}
+              {p.operators.length > 0 && (
+                <ThemedView style={[styles.section, { borderColor: theme.border }]}>
+                  <ThemedText type="subtitle">{t('org.operatorWorkload')}</ThemedText>
+                  {p.operators.map((op) => (
+                    <ThemedView key={op.operatorId} style={styles.topQueueRow}>
+                      <ThemedView style={{ flex: 1 }}>
+                        <ThemedText type="smallBold">{op.name}</ThemedText>
+                        <ThemedText type="small">{op.queueNames.join(', ')}</ThemedText>
+                      </ThemedView>
+                      <ThemedText type="small">{op.ticketsHandled} tickets</ThemedText>
+                    </ThemedView>
+                  ))}
+                </ThemedView>
+              )}
+
+              {/* Queue Performance */}
+              {p.queuePerformance.length > 0 && (
+                <ThemedView style={[styles.section, { borderColor: theme.border }]}>
+                  <ThemedText type="subtitle">{t('org.queuePerformance')}</ThemedText>
+                  {p.queuePerformance.map((qp) => (
+                    <ThemedView key={qp.id} style={styles.topQueueRow}>
+                      <ThemedText type="smallBold">{qp.name}</ThemedText>
+                      <ThemedText type="small">
+                        {t('org.queuePerfRow', { completed: qp.completed, total: qp.total, rate: qp.completionRate, noShow: qp.noShowRate })}
+                      </ThemedText>
+                    </ThemedView>
+                  ))}
+                </ThemedView>
+              )}
 
               {/* Category Usage */}
               {p.categories.filter((c) => c.tickets > 0).length > 0 && (

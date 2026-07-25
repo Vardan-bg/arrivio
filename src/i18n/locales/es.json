@@ -341,7 +341,22 @@
     "checkInDetail": "{{checked}} de {{total}} verificados ({{rate}}%)",
     "categoryUsage": "Uso de Categorías",
     "categoryRow": "{{name}}: {{count}} tickets",
-    "analyticsNoData": "Aún no hay datos para este período."
+    "analyticsNoData": "Aún no hay datos para este período.",
+    "assignmentPopularity": "Popularidad de Servicios",
+    "assignmentPopular": "Más reservado: {{name}} ({{count}} tickets)",
+    "assignmentUnused": "Sin uso: {{name}} ({{queue}})",
+    "topAssignments": "Servicios Principales",
+    "unusedAssignments": "Servicios Sin Uso",
+    "operatorWorkload": "Carga de Operadores",
+    "operatorRow": "{{name}} — {{tickets}} tickets en {{count}} servicios: {{queues}}",
+    "overloaded": "Alta carga",
+    "underutilized": "Baja carga",
+    "queuePerformance": "Rendimiento de Colas",
+    "queuePerfRow": "{{completed}}/{{total}} completados ({{rate}}%), {{noShow}} no-show",
+    "avgTimes": "Tiempos Promedio",
+    "avgBookingToCheckin": "Reserva → check-in: {{min}} min",
+    "avgCheckinToService": "Check-in → servicio: {{min}} min",
+    "busiestQueues": "Colas Más Ocupadas"
   },
   "location": {
     "choose": "Elegir ubicación",

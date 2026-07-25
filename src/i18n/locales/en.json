@@ -342,7 +342,22 @@
     "checkInDetail": "{{checked}} of {{total}} checked in ({{rate}}%)",
     "categoryUsage": "Category Usage",
     "categoryRow": "{{name}}: {{count}} tickets",
-    "analyticsNoData": "No data yet for this period."
+    "analyticsNoData": "No data yet for this period.",
+    "assignmentPopularity": "Service Popularity",
+    "assignmentPopular": "Most booked: {{name}} ({{count}} tickets)",
+    "assignmentUnused": "Unused: {{name}} ({{queue}})",
+    "topAssignments": "Top Services",
+    "unusedAssignments": "Unused Services",
+    "operatorWorkload": "Operator Workload",
+    "operatorRow": "{{name}} — {{tickets}} tickets across {{count}} services: {{queues}}",
+    "overloaded": "Heavy load",
+    "underutilized": "Light load",
+    "queuePerformance": "Queue Performance",
+    "queuePerfRow": "{{completed}}/{{total}} completed ({{rate}}%), {{noShow}} no-show",
+    "avgTimes": "Average Times",
+    "avgBookingToCheckin": "Booking → check-in: {{min}} min",
+    "avgCheckinToService": "Check-in → service: {{min}} min",
+    "busiestQueues": "Busiest Queues"
   },
   "location": {
     "choose": "Choose location",
