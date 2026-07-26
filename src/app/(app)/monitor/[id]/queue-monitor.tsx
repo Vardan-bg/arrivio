@@ -95,7 +95,7 @@ export default function QueueMonitorScreen() {
   const [monitorTheme, setMonitorTheme] = useState('auto');
   const monitorSoundRef = useRef('notification-announcement');
   const [loading, setLoading] = useState(true);
-  const [callLog, setCallLog] = useState<{ ticketNumber: string }[]>([]);
+  const [callLog, setCallLog] = useState<{ ticketId: string; ticketNumber: string }[]>([]);
   const [flash, setFlash] = useState(false);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastCallTime = useRef<Map<string, string>>(new Map());
@@ -134,10 +134,10 @@ export default function QueueMonitorScreen() {
       })
       .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
     for (const t of existing) {
-      lastCallTime.current.set(t.id, t.updated_at);
+      if (t.status === 'called') lastCallTime.current.set(t.id, t.updated_at);
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCallLog(existing.map((t) => ({ ticketNumber: t.ticket_number ?? '—' })).slice(0, 50));
+    setCallLog(existing.map((t) => ({ ticketId: t.id, ticketNumber: t.ticket_number ?? '—' })).slice(0, 50));
     synced.current = true;
   }, [id, tickets]);
 
@@ -153,17 +153,19 @@ export default function QueueMonitorScreen() {
         (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
           const newData = payload.new as Record<string, unknown>;
           const ticketId = newData.id as string;
-          if (newData?.status === 'called') {
-            const ts = newData.updated_at as string;
-            if (lastCallTime.current.get(ticketId) !== ts) {
-              lastCallTime.current.set(ticketId, ts);
-              const ticketNumber = (newData.ticket_number as string) ?? '—';
-              setCallLog((prev) => [{ ticketNumber }, ...prev].slice(0, 50));
-              playCallSound(monitorSoundRef.current);
-              setFlash(true);
-              if (flashTimer.current) clearTimeout(flashTimer.current);
-              flashTimer.current = setTimeout(() => setFlash(false), 2000);
-            }
+          const status = newData?.status as string;
+          const ts = newData.updated_at as string;
+
+          if (status === 'called' && lastCallTime.current.get(ticketId) !== ts) {
+            lastCallTime.current.set(ticketId, ts);
+            const ticketNumber = (newData.ticket_number as string) ?? '—';
+            setCallLog((prev) => [{ ticketId, ticketNumber }, ...prev].slice(0, 50));
+            playCallSound(monitorSoundRef.current);
+            setFlash(true);
+            if (flashTimer.current) clearTimeout(flashTimer.current);
+            flashTimer.current = setTimeout(() => setFlash(false), 2000);
+          } else if (status !== 'called' && lastCallTime.current.has(ticketId)) {
+            setCallLog((prev) => prev.filter((e) => e.ticketId !== ticketId));
           }
         },
       )
@@ -198,7 +200,7 @@ export default function QueueMonitorScreen() {
       today.setHours(0, 0, 0, 0);
       return tickets
         .filter((t) => {
-          if (t.status !== 'completed') return false;
+          if (t.status !== 'in_progress' && t.status !== 'completed') return false;
           const d = t.slot_start ? new Date(t.slot_start) : (t.created_at ? new Date(t.created_at) : new Date(t.booking_time));
           d.setHours(0, 0, 0, 0);
           return d.getTime() === today.getTime();
@@ -259,8 +261,8 @@ export default function QueueMonitorScreen() {
         <View style={{ flex: 1 }}>
           <ColumnHeader label={t('monitor.callLog')} count={callLog.length} style={{ bg: T.colHeaderBg, textMuted: T.textMuted, text: T.text }} />
           <ScrollView showsVerticalScrollIndicator={false}>
-            {callLog.map((entry, i) => (
-              <Card key={i} number={entry.ticketNumber} bg={T.call.bg} border={T.call.border} textColor={T.call.number} />
+            {callLog.map((entry) => (
+              <Card key={entry.ticketId} number={entry.ticketNumber} bg={T.call.bg} border={T.call.border} textColor={T.call.number} />
             ))}
           </ScrollView>
         </View>

@@ -10,8 +10,8 @@ type Ticket = import('@/types/database').Tables<'tickets'> & {
 
 let instCounter = 0;
 
-function isTicketRow(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && 'id' in v && 'queue_id' in v;
+function hasId(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && 'id' in v;
 }
 
 export function useQueueTicketsRealtime(queueId: string) {
@@ -44,16 +44,16 @@ export function useQueueTicketsRealtime(queueId: string) {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'tickets', filter: `queue_id=eq.${queueId}` },
         (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
-          if (payload.eventType === 'INSERT' && isTicketRow(payload.new)) {
+          if (payload.eventType === 'INSERT' && hasId(payload.new)) {
             const inserted = payload.new as unknown as Ticket;
             setTickets((prev) => {
               if (prev.some((t) => t.id === inserted.id)) return prev;
               return [...prev, inserted];
             });
-          } else if (payload.eventType === 'UPDATE' && isTicketRow(payload.new)) {
+          } else if (payload.eventType === 'UPDATE' && hasId(payload.new)) {
             const updated = payload.new as unknown as Ticket;
             setTickets((prev) => prev.map((t) => (t.id === updated.id ? { ...t, ...updated } : t)));
-          } else if (payload.eventType === 'DELETE' && isTicketRow(payload.old)) {
+          } else if (payload.eventType === 'DELETE' && hasId(payload.old)) {
             const deleted = payload.old as unknown as Ticket;
             setTickets((prev) => prev.filter((t) => t.id !== deleted.id));
           }

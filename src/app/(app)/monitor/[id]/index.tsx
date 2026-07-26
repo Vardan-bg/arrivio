@@ -7,6 +7,7 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { QRScanner } from '@/components/qr-scanner';
 import { AppColors } from '@/constants/colors';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -137,6 +138,7 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
   const [code, setCode] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; msg: string; ticket?: Tables<'tickets'> } | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
 
   function pressKey(k: string) {
     if (code.length >= 4) return;
@@ -177,8 +179,36 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
     setCode('');
   }
 
+  async function handleScanResult(data: string) {
+    setShowScanner(false);
+    const match = data.match(/^arrivio:\/\/verify\/([^/]+)\/(.+)$/);
+    if (!match || match[1] !== queueId) {
+      setResult({ ok: false, msg: t('queue.verifyFail') });
+      return;
+    }
+    const scanCode = match[2];
+    setVerifying(true);
+    setResult(null);
+    const { data: matchTicket } = await supabase
+      .from('tickets')
+      .select('id,confirmation_code,ticket_number,position,assignment_id')
+      .eq('queue_id', queueId)
+      .eq('confirmation_code', scanCode)
+      .in('status', ['waiting', 'called', 'in_progress'])
+      .maybeSingle();
+    if (!matchTicket) {
+      setResult({ ok: false, msg: t('queue.verifyFail') });
+      setVerifying(false);
+      return;
+    }
+    const res = await verifyTicket(matchTicket.id, scanCode);
+    setResult(res.valid ? { ok: true, msg: t('queue.verifySuccess'), ticket: matchTicket as Tables<'tickets'> } : { ok: false, msg: t('queue.verifyFail') });
+    setVerifying(false);
+  }
+
   return (
     <ThemedView style={styles.tabBody}>
+      {showScanner && <QRScanner onScan={handleScanResult} onClose={() => setShowScanner(false)} />}
       <ThemedView style={styles.codeCol}>
           <ThemedView style={styles.codeDisplay}>
             {[0, 1, 2, 3].map((i) => (
@@ -200,6 +230,7 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
             ))}
           </ThemedView>
           <Button title={verifying ? t('common.loading') : t('queue.verify')} onPress={handleVerify} loading={verifying} disabled={code.length < 4} />
+          <Button title={t('monitor.scanQr')} variant="secondary" onPress={() => setShowScanner(true)} />
         </ThemedView>
 
       {result && (

@@ -1,5 +1,3 @@
-import { Audio } from 'expo-av';
-
 const SOUND_FILES: Record<string, any> = {
   chime: require('../../assets/sounds/chime.mp3'),
   'bong-chime-1': require('../../assets/sounds/bong-chime-1.mp3'),
@@ -19,18 +17,33 @@ const SOUND_FILES: Record<string, any> = {
 
 export const SOUND_NAMES = Object.keys(SOUND_FILES);
 
-let _sound: Audio.Sound | null = null;
+let _sound: any = null;
 let _currentName: string | null = null;
 let _init = false;
+let _audioModule: any = null;
+
+async function getAudio() {
+  if (_audioModule) return _audioModule;
+  try {
+    _audioModule = require('expo-av').Audio;
+  } catch {
+    return null;
+  }
+  return _audioModule;
+}
 
 async function ensureInit() {
   if (_init) return;
+  const Audio = await getAudio();
+  if (!Audio) return;
   _init = true;
   await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
 }
 
 export async function playCallSound(name: string = 'notification-announcement') {
   try {
+    const Audio = await getAudio();
+    if (!Audio) return;
     await ensureInit();
     const source = SOUND_FILES[name] ?? SOUND_FILES.chime;
     if (!source) return;
@@ -46,7 +59,7 @@ export async function playCallSound(name: string = 'notification-announcement') 
     const { sound } = await Audio.Sound.createAsync(source, { shouldPlay: true });
     _sound = sound;
     _currentName = name;
-    sound.setOnPlaybackStatusUpdate((status) => {
+    sound.setOnPlaybackStatusUpdate((status: any) => {
       if (status.isLoaded && status.didJustFinish) {
         sound.unloadAsync();
         _sound = null;

@@ -6,6 +6,7 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { QRScanner } from '@/components/qr-scanner';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
@@ -39,6 +40,8 @@ export default function OperatorQueueScreen() {
   const [showHistory, setShowHistory] = useState(false);
   const [operators, setOperators] = useState<QueueOperator[]>([]);
   const [redirectTarget, setRedirectTarget] = useState<string | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
+  const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const visibleTickets = useMemo(() => {
@@ -125,6 +128,34 @@ export default function OperatorQueueScreen() {
     await supabase.from('tickets').update({ assignment_id: target.assignments[0].id }).eq('id', ticketId);
   }
 
+  async function handleScan(data: string) {
+    setShowScanner(false);
+    setScanMsg(null);
+    const match = data.match(/^arrivio:\/\/verify\/([^/]+)\/(.+)$/);
+    if (!match || match[1] !== id) {
+      setScanMsg(t('queue.verifyFail'));
+      return;
+    }
+    const code = match[2];
+    const { data: ticket } = await supabase
+      .from('tickets')
+      .select('id')
+      .eq('queue_id', id)
+      .eq('confirmation_code', code)
+      .in('status', ['waiting', 'called', 'in_progress'])
+      .maybeSingle();
+    if (!ticket) {
+      setScanMsg(t('queue.verifyFail'));
+      return;
+    }
+    try {
+      await updateTicketStatus(ticket.id, 'in_progress');
+      setScanMsg(t('queue.verifySuccess'));
+    } catch {
+      setScanMsg(t('queue.verifyFail'));
+    }
+  }
+
   function handleCallNext() {
     if (nextPending) handleTicketAction(nextPending.id, 'called');
   }
@@ -176,8 +207,17 @@ export default function OperatorQueueScreen() {
             </Pressable>
           </View>
         )}
+        <Pressable style={styles.scanBtn} onPress={() => setShowScanner(true)}>
+          <ThemedText style={styles.btnText}>{t('monitor.scanQr')}</ThemedText>
+        </Pressable>
       </ThemedView>
 
+      {showScanner && <QRScanner onScan={handleScan} onClose={() => setShowScanner(false)} />}
+      {scanMsg && (
+        <ThemedView style={{ padding: Spacing.two, marginHorizontal: Spacing.four, backgroundColor: scanMsg === t('queue.verifySuccess') ? '#d4edda' : '#f8d7da', borderRadius: 8 }}>
+          <ThemedText style={{ color: scanMsg === t('queue.verifySuccess') ? 'green' : 'red', textAlign: 'center', fontWeight: '600' }}>{scanMsg}</ThemedText>
+        </ThemedView>
+      )}
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.historyRow}>
           <ThemedText type="small">
@@ -336,6 +376,7 @@ const styles = StyleSheet.create({
   verifyRow: { marginTop: Spacing.one },
   verifyInline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   verifyInput: { borderWidth: 1, borderRadius: 6, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, fontSize: 16, width: 80, textAlign: 'center' },
+  scanBtn: { backgroundColor: '#2563eb', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6, alignSelf: 'flex-start', marginTop: Spacing.one },
   historyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.four, marginTop: Spacing.two },
   filterHint: { paddingHorizontal: Spacing.four, opacity: 0.7 },
   statusBadge: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, borderRadius: 12 },

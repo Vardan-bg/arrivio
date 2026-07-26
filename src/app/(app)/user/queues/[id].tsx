@@ -7,6 +7,7 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { QRCodeDisplay } from '@/components/qr-code';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
@@ -125,9 +126,10 @@ export default function UserQueueScreen() {
             )}
 
             {myTicket.confirmation_code && (
-              <ThemedText type="smallBold">
-                {t('queue.confirmationCode')}: {myTicket.confirmation_code}
-              </ThemedText>
+              <ThemedView style={{ alignItems: 'center', gap: Spacing.one }}>
+                <QRCodeDisplay data={`arrivio://verify/${myTicket.queue_id}/${myTicket.confirmation_code}`} size={180} />
+                <ThemedText type="small" style={{ opacity: 0.5 }}>{t('queue.confirmationCode')}</ThemedText>
+              </ThemedView>
             )}
 
             {(myTicket.status === 'waiting' || myTicket.status === 'called') && (
