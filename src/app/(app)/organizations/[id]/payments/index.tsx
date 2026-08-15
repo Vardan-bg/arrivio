@@ -50,7 +50,7 @@ export default function PaymentsScreen() {
         onPress: async () => {
           if (!ticket.payment_id) return;
           setRefundingId(ticket.id);
-          const result = await refundTicket(ticket.id, ticket.payment_id);
+          const result = await refundTicket(ticket.id, ticket.payment_id, ticket.amount_paid ?? undefined);
           setRefundingId(null);
           if (result.success) {
             setTickets((prev) => prev.map((t) =>

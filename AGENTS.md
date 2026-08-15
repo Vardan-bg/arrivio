@@ -72,9 +72,9 @@ run `/caveman-compress` on them for permanent input-token savings.
 
 ## Session work
 
-### Monetization + Analytics + Global Assignments (current session)
+### Monetization + Analytics + Global Assignments + vPOS (current session)
 
-**Objectives**: Paid queues (commission per ticket), premium subscription ($99/mo lower rates), mock payment service (swappable), refund flow, analytics dashboard (free/premium), global org-scoped assignments.
+**Objectives**: Paid queues (commission per ticket), premium subscription ($99/mo lower rates), mock payment service (swappable), refund flow, analytics dashboard (free/premium), global org-scoped assignments. Payment provider abstraction: mock / vPOS sandbox / vPOS live. `EXPO_PUBLIC_PAYMENT_PROVIDER` = `mock` (default) | `vpos-test` | `vpos-live`. Details in `src/lib/payment/index.ts`.
 
 ### Done
 
@@ -98,6 +98,11 @@ run `/caveman-compress` on them for permanent input-token savings.
 - `src/app/(app)/operator/index.tsx`: passes orgId to `getMyOperatorAssignmentIds` for ticket counts.
 - `src/app/(app)/operator/queues/[id].tsx`: loads queue first, passes orgId for global assignments in ticket filtering + operator list.
 - i18n (en + es): refund, analytics, global assignment keys.
+- vPOS provider layer (`src/lib/payment/`): `types.ts` (PaymentProvider iface: sync vs redirect modes), `mock.ts` (sync), `vpos.ts` (AmeriaBank vPOS 3.1 REST: InitPayment → hosted pay page `/Payments/Pay?id=` → BackURL callback → GetPaymentDetails confirm; RefundPayment needs amount; CancelPayment within 72h), `index.ts` (env selector `EXPO_PUBLIC_PAYMENT_PROVIDER`), `pending-booking.ts` (AsyncStorage booking intent), `redirect.ts` (back URL / open hosted page).
+- Booking redirect flow: `startRedirectBooking()` stashes intent + InitPayment; `src/app/(app)/payment/callback.tsx` route (BackURL target) → `completeRedirectBooking()` → GetPaymentDetails → `finalizePaidBooking()` (shared with mock `payAndBook`).
+- `refundTicket(ticketId, paymentId, amount?)` now passes amount (vPOS requires it); payments page passes `amount_paid`.
+- vPOS test creds (sandbox defaults in code, from PDF): ClientID `04bb81c0-cc5f-4953-abd1-304e84948d55`, user `3d19541048`, pass `lazY2k`; test card `4083060013681818` 05/28 CVV 233; OrderID range 4542001-4543000; amount 10 AMD. Test gateway currently returns HTTP 500 on InitPayment even with wrong creds — merchant likely not activated (bank asked to confirm receipt by email). Do NOT burn sandbox requests until user confirms.
+- `.env.example` documents all `EXPO_PUBLIC_VPOS_*` vars.
 - All commits pushed to `origin/main`.
 
 ### Active
@@ -106,20 +111,22 @@ run `/caveman-compress` on them for permanent input-token savings.
 
 ### Blocked
 
+- vPOS sandbox verification: test gateway returns HTTP 500 on InitPayment (even with deliberately wrong creds) — likely test merchant not activated. Bank asked to confirm receipt by email; user must confirm + ask bank to activate before sandbox testing (budget: ≤2 successful requests; need ≥5 successful payments for bank to consider testing complete).
 - Pre-existing tsc errors in `book.tsx` + `tickets.ts`: RPC `get_queue_operator_count` + `get_next_ticket_number` not in generated types. Not caused by this work.
 
 ### Next
 
-1. (none — all requested work done)
-2. Future: real bank API swap, attendance mode enable, E2E tests, new feature.
+1. Confirm test merchant activation with bank, then 1-2 sandbox calls (InitPayment, then full pay flow via Playwright w/ test card if InitPayment works).
+2. Future: move vPOS creds to server-side proxy (Supabase Edge Function) for production; attendance mode enable; E2E tests; new feature.
 
 ### Relevant files
 
 - `supabase/migrations/20260725221700_paid_queues.sql`
 - `supabase/migrations/20260725233800_global_assignments.sql`
 - `src/types/database.ts`
-- `src/lib/payment/mock.ts`, `fees.ts`, `index.ts`
+- `src/lib/payment/` — `types.ts`, `mock.ts`, `vpos.ts`, `index.ts`, `fees.ts`, `pending-booking.ts`, `redirect.ts`
 - `src/lib/api/payment.ts`, `analytics.ts`, `queue-assignments.ts`, `operators.ts`
+- `src/app/(app)/payment/callback.tsx`
 - `src/app/(app)/organizations/[id]/payments/index.tsx`
 - `src/app/(app)/organizations/[id]/analytics/index.tsx`
 - `src/app/(app)/organizations/[id]/subscription/index.tsx`

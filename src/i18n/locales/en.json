@@ -409,5 +409,17 @@
     "errActiveTicket": "You already have an active ticket in this queue.",
     "errSlotFull": "This time slot is full. Please choose another time.",
     "errBookingFailed": "Booking failed. Please try again."
+  },
+  "payment": {
+    "title": "Payment",
+    "processing": "Confirming your payment…",
+    "success": "Payment successful",
+    "successHint": "Your ticket has been booked. See you soon!",
+    "goToQueue": "Go to my ticket",
+    "failed": "Payment failed",
+    "declined": "Payment was not completed.",
+    "callbackMissing": "Missing payment information. Please contact support.",
+    "callbackUnknown": "Could not confirm the payment. Please contact support.",
+    "callbackUnsupported": "Payment confirmation is not available in mock mode."
   }
 }

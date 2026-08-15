@@ -408,5 +408,17 @@
     "errActiveTicket": "Ya tienes un ticket activo en esta cola.",
     "errSlotFull": "Este turno está lleno. Elija otro horario.",
     "errBookingFailed": "Error al reservar. Intenta de nuevo."
+  },
+  "payment": {
+    "title": "Pago",
+    "processing": "Confirmando tu pago…",
+    "success": "Pago exitoso",
+    "successHint": "Tu ticket ha sido reservado. ¡Te esperamos!",
+    "goToQueue": "Ver mi ticket",
+    "failed": "Pago fallido",
+    "declined": "El pago no se completó.",
+    "callbackMissing": "Falta información del pago. Contacta con soporte.",
+    "callbackUnknown": "No se pudo confirmar el pago. Contacta con soporte.",
+    "callbackUnsupported": "La confirmación de pago no está disponible en modo mock."
   }
 }
