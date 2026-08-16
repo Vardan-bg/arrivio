@@ -37,3 +37,11 @@ export async function updateOrganization(id: string, updates: Partial<Organizati
 export async function deleteOrganization(id: string): Promise<void> {
   await apiFetch(`/api/orgs/${id}`, { method: 'DELETE' });
 }
+
+export async function changeSubscription(id: string, planId: string): Promise<Organization | null> {
+  const { org } = await apiFetch<{ org: Organization }>(`/api/orgs/${id}/subscription`, {
+    method: 'POST',
+    body: { planId },
+  });
+  return org;
+}

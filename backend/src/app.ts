@@ -8,6 +8,7 @@ import { ticketRoutes } from './routes/tickets';
 import { orgRoutes } from './routes/orgs';
 import { operatorRoutes } from './routes/operators';
 import { monitorRoutes } from './routes/monitors';
+import { analyticsRoutes } from './routes/analytics';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: true });
@@ -25,6 +26,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(orgRoutes);
   await app.register(operatorRoutes);
   await app.register(monitorRoutes);
+  await app.register(analyticsRoutes);
 
   return app;
 }

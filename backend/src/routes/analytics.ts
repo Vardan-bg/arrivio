@@ -1,0 +1,335 @@
+import type { FastifyInstance } from 'fastify';
+import { sql } from '../db';
+import { getOrgRole } from '../lib/orgs';
+
+export type AnalyticsPeriod = '24h' | '7d' | '30d' | '90d' | '1y' | 'all';
+
+const PERIOD_MS: Record<AnalyticsPeriod, number> = {
+  '24h': 86400000,
+  '7d': 7 * 86400000,
+  '30d': 30 * 86400000,
+  '90d': 90 * 86400000,
+  '1y': 365 * 86400000,
+  all: 0,
+};
+
+type TicketStats = {
+  total: number;
+  waiting: number;
+  called: number;
+  inProgress: number;
+  completed: number;
+  cancelled: number;
+  noShow: number;
+};
+
+type FreeAnalytics = {
+  queues: { total: number; active: number; paused: number; closed: number; byMode: Record<string, number> };
+  tickets: TicketStats;
+  topQueues: { id: string; name: string; tickets: number }[];
+};
+
+type AssignmentStat = {
+  id: string;
+  name: string;
+  tickets: number;
+  operatorCount: number;
+  operators: { id: string; name: string }[];
+};
+
+type PremiumAnalytics = {
+  period: AnalyticsPeriod;
+  revenue: { total: number; fees: number; netPayout: number; paidTickets: number };
+  ticketVolume: number;
+  trends: { daily: { date: string; tickets: number; revenue: number }[] };
+  categories: { name: string; tickets: number }[];
+  globalAssignments: AssignmentStat[];
+  queueDetails: {
+    id: string;
+    name: string;
+    ticketStats: TicketStats;
+    performance: { completed: number; noShow: number; completionRate: number; noShowRate: number };
+    assignments: AssignmentStat[];
+    operators: { operatorId: string; name: string; ticketsHandled: number }[];
+  }[];
+};
+
+const EMPTY_TICKETS: TicketStats = {
+  total: 0,
+  waiting: 0,
+  called: 0,
+  inProgress: 0,
+  completed: 0,
+  cancelled: 0,
+  noShow: 0,
+};
+
+const STATUS_FIELD: Record<string, keyof Omit<TicketStats, 'total'>> = {
+  waiting: 'waiting',
+  called: 'called',
+  in_progress: 'inProgress',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  no_show: 'noShow',
+};
+
+function countStats(rows: { status: string }[]): Omit<TicketStats, 'total'> {
+  const stats: Omit<TicketStats, 'total'> = { waiting: 0, called: 0, inProgress: 0, completed: 0, cancelled: 0, noShow: 0 };
+  for (const r of rows) {
+    const field = STATUS_FIELD[r.status];
+    if (field) stats[field] += 1;
+  }
+  return stats;
+}
+
+export async function analyticsRoutes(app: FastifyInstance) {
+  app.get<{ Params: { orgId: string }; Querystring: { period?: AnalyticsPeriod } }>(
+    '/api/orgs/:orgId/analytics/free',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const { orgId } = request.params;
+      if ((await getOrgRole(orgId, request.userId)) !== 'owner') {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const period: AnalyticsPeriod = request.query.period ?? '30d';
+      const cutoff = PERIOD_MS[period] ? new Date(Date.now() - PERIOD_MS[period]).toISOString() : null;
+
+      const queues = await sql<{ id: string; name: string; status: string; mode: string }[]>`
+        select id, name, status, mode from queues where organization_id = ${orgId}`;
+      if (queues.length === 0) {
+        return {
+          queues: { total: 0, active: 0, paused: 0, closed: 0, byMode: { queue: 0, booking: 0, attendance: 0 } },
+          tickets: EMPTY_TICKETS,
+          topQueues: [],
+        };
+      }
+      const queueIds = queues.map((q) => q.id);
+      const rows = cutoff
+        ? await sql<{ status: string; queue_id: string; created_at: string }[]>`
+            select status, queue_id, created_at from tickets
+            where queue_id = any(${queueIds}) and created_at >= ${cutoff}`
+        : await sql<{ status: string; queue_id: string; created_at: string }[]>`
+            select status, queue_id, created_at from tickets
+            where queue_id = any(${queueIds})`;
+
+      const active = queues.filter((q) => q.status === 'active').length;
+      const paused = queues.filter((q) => q.status === 'paused').length;
+      const closed = queues.filter((q) => q.status === 'closed').length;
+      const byMode: Record<string, number> = { queue: 0, booking: 0, attendance: 0 };
+      for (const q of queues) byMode[q.mode] = (byMode[q.mode] ?? 0) + 1;
+
+      const buckets: Record<string, number> = {};
+      for (const r of rows) buckets[r.queue_id] = (buckets[r.queue_id] ?? 0) + 1;
+      const topQueues = queues
+        .map((q) => ({ id: q.id, name: q.name, tickets: buckets[q.id] ?? 0 }))
+        .sort((a, b) => b.tickets - a.tickets)
+        .slice(0, 5);
+
+      return {
+        queues: { total: queues.length, active, paused, closed, byMode },
+        tickets: { ...EMPTY_TICKETS, total: rows.length, ...countStats(rows) },
+        topQueues,
+      };
+    },
+  );
+
+  app.get<{ Params: { orgId: string }; Querystring: { period?: AnalyticsPeriod } }>(
+    '/api/orgs/:orgId/analytics/premium',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const { orgId } = request.params;
+      if ((await getOrgRole(orgId, request.userId)) !== 'owner') {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const period: AnalyticsPeriod = request.query.period ?? '30d';
+      const cutoff = PERIOD_MS[period] ? new Date(Date.now() - PERIOD_MS[period]).toISOString() : null;
+
+      const queues = await sql<{ id: string; name: string }[]>`
+        select id, name from queues where organization_id = ${orgId}`;
+      if (queues.length === 0) {
+        return {
+          period,
+          revenue: { total: 0, fees: 0, netPayout: 0, paidTickets: 0 },
+          ticketVolume: 0,
+          trends: { daily: [] },
+          categories: [],
+          globalAssignments: [],
+          queueDetails: [],
+        };
+      }
+      const queueIds = queues.map((q) => q.id);
+
+      const ticketRows = cutoff
+        ? await sql`
+            select status, payment_status, amount_paid, platform_fee, org_payout, created_at, category_id, assignment_id, queue_id
+            from tickets where queue_id = any(${queueIds}) and created_at >= ${cutoff}`
+        : await sql`
+            select status, payment_status, amount_paid, platform_fee, org_payout, created_at, category_id, assignment_id, queue_id
+            from tickets where queue_id = any(${queueIds})`;
+
+      const tickets = (ticketRows as Array<Record<string, unknown>>).map((r) => ({
+        status: String(r.status),
+        payment_status: String(r.payment_status ?? ''),
+        amount_paid: Number(r.amount_paid ?? 0),
+        platform_fee: Number(r.platform_fee ?? 0),
+        org_payout: Number(r.org_payout ?? 0),
+        created_at: new Date(r.created_at as string),
+        category_id: (r.category_id as string) ?? null,
+        assignment_id: (r.assignment_id as string) ?? null,
+        queue_id: r.queue_id as string,
+      }));
+
+      const categories = await sql<{ id: string; name: string }[]>`
+        select id, name from categories where queue_id = any(${queueIds})`;
+
+      const assignments = await sql<{ id: string; name: string; scope: string; queue_id: string | null }[]>`
+        select id, name, scope, queue_id from queue_assignments
+        where queue_id = any(${queueIds}) or (organization_id = ${orgId} and scope = 'org')`;
+
+  const asnIds = assignments.map((a) => a.id);
+      const opAssignments = asnIds.length
+        ? await sql<{ operator_id: string; assignment_id: string }[]>`
+            select operator_id, assignment_id from operator_assignments where assignment_id = any(${asnIds})`
+        : [];
+      const queueOps = await sql<{ queue_id: string; operator_id: string }[]>`
+        select queue_id, operator_id from queue_operators where queue_id = any(${queueIds})`;
+
+      const profileIds = [...new Set([...opAssignments.map((o) => o.operator_id), ...queueOps.map((o) => o.operator_id)])];
+      const profiles = profileIds.length
+        ? await sql<{ id: string; first_name: string | null; last_name: string | null }[]>`
+            select id, first_name, last_name from profiles where id = any(${profileIds})`
+        : [];
+      const profileMap = new Map(profiles.map((p) => [p.id, `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() || p.id.slice(0, 8)]));
+
+      const paid = tickets.filter((t) => t.payment_status === 'paid');
+      const revenue = {
+        total: paid.reduce((s, r) => s + r.amount_paid, 0),
+        fees: paid.reduce((s, r) => s + r.platform_fee, 0),
+        netPayout: paid.reduce((s, r) => s + r.org_payout, 0),
+        paidTickets: paid.length,
+      };
+
+      let daily: { date: string; tickets: number; revenue: number }[];
+      if (period === 'all') {
+        const map = new Map<string, { tickets: number; revenue: number }>();
+        for (const r of tickets) {
+          const d = r.created_at.toISOString().slice(0, 7);
+          const e = map.get(d) ?? { tickets: 0, revenue: 0 };
+          e.tickets += 1;
+          if (r.payment_status === 'paid') e.revenue += r.amount_paid;
+          map.set(d, e);
+        }
+        daily = [...map.entries()].map(([date, v]) => ({ date, tickets: v.tickets, revenue: v.revenue }));
+      } else if (period === '1y') {
+        const map = new Map<string, { tickets: number; revenue: number }>();
+        for (const r of tickets) {
+          const d = r.created_at;
+          const weekStart = new Date(d);
+          weekStart.setDate(d.getDate() - d.getDay());
+          const key = weekStart.toISOString().slice(0, 10);
+          const e = map.get(key) ?? { tickets: 0, revenue: 0 };
+          e.tickets += 1;
+          if (r.payment_status === 'paid') e.revenue += r.amount_paid;
+          map.set(key, e);
+        }
+        daily = [...map.entries()].map(([date, v]) => ({ date, tickets: v.tickets, revenue: v.revenue }));
+      } else {
+        const rangeDays = PERIOD_MS[period] / 86400000;
+        const map = new Map<string, { tickets: number; revenue: number }>();
+        for (let i = 0; i < rangeDays; i++) {
+          map.set(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10), { tickets: 0, revenue: 0 });
+        }
+        for (const r of tickets) {
+          const d = r.created_at.toISOString().slice(0, 10);
+          const e = map.get(d);
+          if (e) {
+            e.tickets += 1;
+            if (r.payment_status === 'paid') e.revenue += r.amount_paid;
+          }
+        }
+        daily = [...map.entries()].map(([date, v]) => ({ date, tickets: v.tickets, revenue: v.revenue }));
+      }
+      daily.sort((a, b) => a.date.localeCompare(b.date));
+
+      const catMap = new Map<string, { name: string; tickets: number }>();
+      for (const c of categories) catMap.set(c.id, { name: c.name, tickets: 0 });
+      for (const r of tickets) {
+        if (r.category_id) {
+          const e = catMap.get(r.category_id);
+          if (e) e.tickets += 1;
+        }
+      }
+      const categoryStats = [...catMap.values()].sort((a, b) => b.tickets - a.tickets);
+
+      const globalAsgns = assignments.filter((a) => a.scope === 'org');
+      const localAsgns = assignments.filter((a) => a.scope === 'queue');
+      const opAssignmentMap = new Map<string, Set<string>>();
+      for (const oa of opAssignments) {
+        if (!opAssignmentMap.has(oa.assignment_id)) opAssignmentMap.set(oa.assignment_id, new Set());
+        opAssignmentMap.get(oa.assignment_id)!.add(oa.operator_id);
+      }
+      const ticketCountByAssignment: Record<string, number> = {};
+      for (const r of tickets) {
+        if (r.assignment_id) ticketCountByAssignment[r.assignment_id] = (ticketCountByAssignment[r.assignment_id] ?? 0) + 1;
+      }
+      const buildStat = (a: { id: string; name: string }): AssignmentStat => {
+        const opIds = [...(opAssignmentMap.get(a.id) ?? [])];
+        return {
+          id: a.id,
+          name: a.name,
+          tickets: ticketCountByAssignment[a.id] ?? 0,
+          operatorCount: opIds.length,
+          operators: opIds.map((oid) => ({ id: oid, name: profileMap.get(oid) ?? 'Unknown' })),
+        };
+      };
+      const globalAssignmentStats = globalAsgns.map(buildStat).sort((a, b) => b.tickets - a.tickets);
+
+      const queueDetails = queues.map((queue) => {
+        const qTickets = tickets.filter((r) => r.queue_id === queue.id);
+        const qLocalAsgns = localAsgns.filter((a) => a.queue_id === queue.id);
+        const countStatus = (s: string) => qTickets.filter((r) => r.status === s).length;
+        const completed = countStatus('completed');
+        const noShow = countStatus('no_show');
+        const total = qTickets.length;
+        const asgnStats = qLocalAsgns.map(buildStat).sort((a, b) => b.tickets - a.tickets);
+const queueOpIds = new Set(queueOps.filter((qo) => qo.queue_id === queue.id).map((qo) => qo.operator_id));
+    const opStats = [...queueOpIds]
+      .map((opId) => {
+        const opAsgnIds = [...opAssignmentMap.entries()]
+          .filter(([, set]) => set.has(opId))
+          .map(([asgnId]) => asgnId);
+        const localOpAsgnIds = opAsgnIds.filter((asgnId) => qLocalAsgns.some((a) => a.id === asgnId));
+        let ticketsHandled = 0;
+        for (const asgnId of localOpAsgnIds) {
+          ticketsHandled += ticketCountByAssignment[asgnId] ?? 0;
+        }
+        return { operatorId: opId, name: profileMap.get(opId) ?? 'Unknown', ticketsHandled };
+      })
+      .sort((a, b) => b.ticketsHandled - a.ticketsHandled);
+        return {
+          id: queue.id,
+          name: queue.name,
+          ticketStats: { ...EMPTY_TICKETS, total, ...countStats(qTickets) },
+          performance: {
+            completed,
+            noShow,
+            completionRate: total ? completed / total : 0,
+            noShowRate: total ? noShow / total : 0,
+          },
+          assignments: asgnStats,
+          operators: opStats,
+        };
+      });
+
+      return {
+        period,
+        revenue,
+        ticketVolume: tickets.length,
+        trends: { daily },
+        categories: categoryStats,
+        globalAssignments: globalAssignmentStats,
+        queueDetails,
+      };
+    },
+  );
+}

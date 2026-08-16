@@ -10,7 +10,7 @@ import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { AppColors } from '@/constants/colors';
 import { useTheme } from '@/hooks/use-theme';
-import { getOrganizationById, updateOrganization } from '@/lib/api/organizations';
+import { getOrganizationById, changeSubscription } from '@/lib/api/organizations';
 import { supabase } from '@/lib/supabase';
 import { RequireRole } from '@/lib/guards';
 import type { Tables } from '@/types/database';
@@ -46,15 +46,7 @@ export default function SubscriptionScreen() {
     setUpgrading(true);
     const plan = plans.find((p) => p.id === planId);
     if (!plan) return;
-    const now = new Date();
-    const end = new Date(now.getTime() + 30 * 86400000);
-    await updateOrganization(org.id, {
-      subscription_tier: planId,
-      commission_rate: plan.commission_rate,
-      flat_fee: plan.flat_fee,
-      subscription_start: now.toISOString(),
-      subscription_end: planId === 'free' ? null : end.toISOString(),
-    });
+    await changeSubscription(org.id, planId);
     const updated = await getOrganizationById(id!);
     if (updated) setOrg(updated);
     setUpgrading(false);

@@ -88,6 +88,38 @@ export async function orgRoutes(app: FastifyInstance) {
     },
   );
 
+  app.post<{ Params: { id: string }; Body: { planId?: string } }>(
+    '/api/orgs/:id/subscription',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const { id } = request.params;
+      if ((await getOrgRole(id, request.userId)) !== 'owner') {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const planId = request.body?.planId;
+      if (!planId) {
+        return reply.code(400).send({ error: 'plan_required' });
+      }
+      const plans = await sql<{ id: string; commission_rate: number | null; flat_fee: number | null }[]>`
+        select id, commission_rate, flat_fee from subscription_plans where id = ${planId}`;
+      if (!plans[0]) {
+        return reply.code(400).send({ error: 'invalid_plan' });
+      }
+      const now = new Date();
+      const end = planId === 'free' ? null : new Date(now.getTime() + 30 * 86400000);
+      const rows = await sql`
+        update organizations
+        set subscription_tier = ${planId},
+            commission_rate = ${plans[0].commission_rate},
+            flat_fee = ${plans[0].flat_fee},
+            subscription_start = ${now.toISOString()},
+            subscription_end = ${end ? end.toISOString() : null}
+        where id = ${id}
+        returning *`;
+      return { org: rows[0] };
+    },
+  );
+
   app.delete<{ Params: { id: string } }>(
     '/api/orgs/:id',
     { preHandler: app.requireAuth },

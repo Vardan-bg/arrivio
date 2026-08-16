@@ -162,17 +162,29 @@ payments move to `backend/`.
   Requires SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (backend-only env). Gotrue quirk:
   admin ?email= and ?filter=email&keyword= return wrong/empty results — fetch
   per_page=1000 + exact match in JS.
+- `src/routes/analytics.ts` — GET /api/orgs/:orgId/analytics/free|premium (owner-only,
+  period 24h|7d|30d|90d|1y|all). Free: queue summary + ticket status counts + top 5
+  queues. Premium: revenue/fees/netPayout, ticket volume, daily/weekly trends, category
+  stats, global + per-queue assignment stats (tickets via ticketCountByAssignment),
+  per-operator ticketsHandled (assignment-based — tickets table has NO operator_id).
+  `countStats` returns Omit<TicketStats,'total'> (spread + explicit total).
+- `POST /api/orgs/:id/subscription` — owner-only, planId must exist in
+  subscription_plans; sets subscription_tier/start/end AND commission_rate/flat_fee
+  from plan row; free → end=null. Invalid plan → 400 invalid_plan.
+- Client rewired: `src/lib/api/analytics.ts` (getFreeAnalytics/getPremiumAnalytics via
+  apiFetch, periodLabel attached client-side), `changeSubscription` in organizations.ts,
+  subscription screen uses it (server sets rates from plan).
 Migration plan phases: 0 skeleton ✅, 1 payments ✅, 2 booking/ticket writes ✅,
 2 booking/ticket writes ✅, 3 org/operator mgmt + invitations ✅ (smoke-tested via
 minted HS256 token + Playwright UI: owner dashboard reads, invite→pending→remove),
-4 monitors (kill Edge Functions), 5 analytics/subscriptions, 6 auth off
+4 monitors ✅ (kill Edge Functions), 5 analytics/subscriptions ✅, 6 auth off
 4 monitors (kill Edge Functions), 5 analytics/subscriptions, 6 auth off
 Supabase, 7 realtime → SSE/WS. Known security holes found in analysis (to fix
 in later phases): client-side role-flag self-grant, org rates self-editable,
 Edge Functions lack caller authz, queue_monitors plaintext passwords.
 
 Verify status: backend tsc build ✅, boots + /health ✅, client tsc ✅,
-eslint ✅, jest ✅. Phase 3 smoke-tested live via minted HS256 token +
+eslint ✅, jest ✅. Phase 3-5 smoke-tested live via minted HS256 token +
 Playwright UI. Backend running: `backend/server.pid` (dist/server.js,
 localhost:3000). Web dev: expo start port 8081.
 
