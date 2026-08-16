@@ -375,9 +375,16 @@ tickets → backend sql.listen → ws server on /ws, subscribe msg with Bearer t
 change signal only — clients refetch via RLS-filtered PostgREST; client hook
 useQueueTicketsRealtime rewritten (WS + reconnect, no supabase.channel); live
 UI update verified via Playwright: external booking appeared without reload).
-Known security holes found in analysis (to fix
-in later phases): client-side role-flag self-grant, org rates self-editable,
-Edge Functions lack caller authz, queue_monitors plaintext passwords.
+Phase 8 hardening (security holes closed):
+- Migration `20260816130000_harden_privileged_fields.sql` — BEFORE UPDATE triggers on
+  profiles (is_queue_owner/is_operator) and organizations (commission_rate, flat_fee,
+  subscription_*) raise for PostgREST roles (authenticated/anon); backend service-role
+  connections exempt (current_setting('role')). Verified live: self-grant 400 P0001,
+  self-edit rates 400, benign profile edits + backend subscription route still 200.
+- Edge Functions: already removed from repo (only supabase/functions/.gitkeep left);
+  queue_monitors plaintext passwords already dropped in phase 4.
+- e2e/home.spec.ts: real sign-in round-trip smoke (needs backend + test user);
+  test.setTimeout(120s) because Metro dev bundle rebuilds on first hit.
 
 Verify status: backend tsc build ✅, boots + /health ✅, client tsc ✅,
 eslint ✅, jest ✅. Phase 3-5 smoke-tested live via minted HS256 token +
