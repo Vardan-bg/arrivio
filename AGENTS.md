@@ -381,6 +381,7 @@ Phase 8 hardening (security holes closed):
   subscription_*) raise for PostgREST roles (authenticated/anon); backend service-role
   connections exempt (current_setting('role')). Verified live: self-grant 400 P0001,
   self-edit rates 400, benign profile edits + backend subscription route still 200.
+- Migration 20260816140000_narrow_rls_read_leaks.sql (applied live): profiles select policy narrowed to own row (+is_admin); any_queue_access rewritten - ticket-holder clause dropped (was: any customer could read the whole queue's tickets), global is_queue_owner flag replaced with per-queue check; monitors keep ticket reads (verify screen). Guarded by backend/tests/rls.test.ts (policy qual + function body assertions).
 - Edge Functions: already removed from repo (only supabase/functions/.gitkeep left);
   queue_monitors plaintext passwords already dropped in phase 4.
 - e2e/home.spec.ts: real sign-in round-trip smoke (needs backend + test user);
