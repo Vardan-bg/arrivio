@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { getAuthUserId } from '@/lib/token-store';
 import type { Tables, TablesInsert } from '@/types/database';
 
 type Queue = Tables<'queues'>;
@@ -63,12 +64,12 @@ export async function getActiveQueues(): Promise<Queue[]> {
 }
 
 export async function getMyOperatorQueues(): Promise<(Queue & { organization: { name: string } | null })[]> {
-  const { data: user } = await supabase.auth.getUser();
-  if (!user.user) return [];
+  const operatorId = await getAuthUserId();
+  if (!operatorId) return [];
   const { data: ops } = await supabase
     .from('queue_operators')
     .select('queue_id')
-    .eq('operator_id', user.user.id)
+    .eq('operator_id', operatorId)
     .eq('status', 'active');
   if (!ops || ops.length === 0) return [];
   const queueIds = ops.map((o) => o.queue_id);

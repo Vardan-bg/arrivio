@@ -23,7 +23,6 @@ export default function MonitorLayout() {
   }
 
   const isMonitor = activeView === 'monitor' ||
-    user.user_metadata?.app_role === 'monitor' ||
     !!(user.email?.startsWith('qm-') && user.email?.endsWith('@arrivio.app'));
 
   if (!isMonitor) {

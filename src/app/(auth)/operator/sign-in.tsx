@@ -8,12 +8,11 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
-import { supabase } from '@/lib/supabase';
 import { router } from 'expo-router';
 
 export default function OperatorSignInScreen() {
   const { t } = useTranslation();
-  const { signIn, refreshProfile } = useAuth();
+  const { signIn, refreshProfile, profile } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -26,11 +25,6 @@ export default function OperatorSignInScreen() {
     const { error } = await signIn(email, password);
     if (error) { setError(error.message); setLoading(false); return; }
     await refreshProfile();
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('is_operator')
-      .eq('id', (await supabase.auth.getUser()).data.user?.id ?? '')
-      .single();
     if (profile?.is_operator) {
       router.replace('/(app)/operator' as any);
     } else {

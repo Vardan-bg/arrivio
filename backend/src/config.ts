@@ -24,6 +24,9 @@ export const config = {
   databaseUrl: required('DATABASE_URL'),
   /** HS256 fallback for legacy tokens; primary verification is ES256 via JWKS. */
   supabaseJwtSecret: required('SUPABASE_JWT_SECRET'),
+  /** Secret used to sign app-issued tokens (phase 6: auth off Supabase).
+   *  Defaults to SUPABASE_JWT_SECRET so PostgREST accepts the same token. */
+  authJwtSecret: optional('AUTH_JWT_SECRET', process.env.SUPABASE_JWT_SECRET ?? ''),
   /** GoTrue JWKS endpoint; when set, ES256 tokens are verified against it. */
   supabaseJwksUrl: optional('SUPABASE_JWKS_URL', ''),
 

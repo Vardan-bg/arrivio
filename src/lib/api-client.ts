@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getToken } from '@/lib/token-store';
 
 /**
  * HTTP client for the Arrivio backend (Fastify). Sends the Supabase Auth
@@ -23,16 +23,14 @@ type ApiFetchOptions = {
 };
 
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
+  const token = await getToken();
 
   const hasBody = options.body !== undefined;
   const res = await fetch(`${API_URL}${path}`, {
     method: options.method ?? 'GET',
     headers: {
       ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
-      ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
   });

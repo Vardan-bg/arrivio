@@ -17,10 +17,12 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 // Web relies on the browser's own storage/session handling; native needs
 // AsyncStorage explicitly plus a manual refresh loop (no window focus events).
+// autoRefreshToken is off: tokens now come from the Arrivio backend
+// (phase 6) and are seeded here only so PostgREST reads keep working.
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
     storage: Platform.OS === 'web' ? undefined : AsyncStorage,
-    autoRefreshToken: true,
+    autoRefreshToken: false,
     persistSession: true,
     detectSessionInUrl: Platform.OS === 'web',
   },

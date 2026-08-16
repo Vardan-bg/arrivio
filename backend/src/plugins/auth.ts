@@ -36,10 +36,10 @@ export const authPlugin = fp(async (app: FastifyInstance) => {
         tokenOrHeader && typeof tokenOrHeader === 'object' && 'header' in tokenOrHeader
           ? tokenOrHeader.header.kid
           : undefined;
-      if (kid && config.supabaseJwksUrl) {
-        return getJwkPem(config.supabaseJwksUrl, kid);
-      }
-      return config.supabaseJwtSecret;
+ if (kid && config.supabaseJwksUrl) {
+   return getJwkPem(config.supabaseJwksUrl, kid);
+ }
+ return config.authJwtSecret || config.supabaseJwtSecret;
     },
   });
 

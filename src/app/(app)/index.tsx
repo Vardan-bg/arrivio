@@ -25,7 +25,7 @@ export default function AppIndex() {
     );
   }
 
-  const qid = monitorQueueId ?? user?.user_metadata?.queue_id ?? fallbackQueueId;
+  const qid = monitorQueueId ?? fallbackQueueId;
   if (activeView === 'monitor' && qid) {
     return <Redirect href={`/(app)/monitor/${qid}` as any} />;
   }

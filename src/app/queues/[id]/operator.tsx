@@ -10,7 +10,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { checkQueueInvitation, redeemInvitation } from '@/lib/api/invitations';
-import { supabase } from '@/lib/supabase';
+import { emailExists } from '@/lib/api/auth';
 
 export default function OperatorEntryPage() {
   const { t } = useTranslation();
@@ -44,15 +44,14 @@ export default function OperatorEntryPage() {
         router.replace(`/queues/${id}/operator/sign-in?error=not_invited`);
         return;
       }
-      (supabase.rpc as any)('check_email_exists', { p_email: e }).then((r: any) => {
-        const exists = !!r.data;
-        const tokenParam = t ? `&token=${encodeURIComponent(t)}` : '';
-        if (exists) {
-          router.replace(`/queues/${id}/operator/sign-in?email=${encodeURIComponent(e)}${tokenParam}`);
-        } else {
-          router.replace(`/queues/${id}/operator/sign-up?email=${encodeURIComponent(e)}${tokenParam}`);
-        }
-      });
+      emailExists(e).then((exists) => {
+      const tokenParam = t ? `&token=${encodeURIComponent(t)}` : '';
+      if (exists) {
+        router.replace(`/queues/${id}/operator/sign-in?email=${encodeURIComponent(e)}${tokenParam}`);
+      } else {
+        router.replace(`/queues/${id}/operator/sign-up?email=${encodeURIComponent(e)}${tokenParam}`);
+      }
+    });
     });
   }, [isLoading, user, id, urlEmail, urlToken, refreshProfile]);
 

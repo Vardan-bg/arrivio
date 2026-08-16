@@ -10,8 +10,8 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
+import { signOutLocal } from '@/lib/auth-utils';
 import { checkQueueInvitation, redeemInvitation } from '@/lib/api/invitations';
-import { supabase } from '@/lib/supabase';
 
 export default function OperatorSignUpPage() {
   const { t } = useTranslation();
@@ -44,7 +44,7 @@ export default function OperatorSignUpPage() {
     setSubmitting(true);
 
     if (user && user.email !== urlEmail) {
-      await supabase.auth.signOut();
+      await signOutLocal();
     }
 
     const { error: err } = await signUp(urlEmail, password, firstName, lastName, false, true);
