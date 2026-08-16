@@ -97,7 +97,7 @@ export default function SubscriptionScreen() {
                 {plan.description && <ThemedText type="small">{plan.description}</ThemedText>}
                 {plan.price_monthly > 0 && (
                   <ThemedText type="small">
-                    Commission: {(plan.commission_rate * 100).toFixed(0)}% + ${plan.flat_fee.toFixed(2)}/ticket
+                    Commission: {(Number(plan.commission_rate) * 100).toFixed(0)}% + ${Number(plan.flat_fee).toFixed(2)}/ticket
                   </ThemedText>
                 )}
                 <ThemedView style={{ gap: Spacing.half, marginTop: Spacing.one }}>

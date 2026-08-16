@@ -355,7 +355,7 @@ export default function BookQueueScreen() {
                 </ThemedText>
                 {queue.is_paid && queue.ticket_price && (
                   <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>
-                    {queue.ticket_price.toFixed(2)} {queue.currency}
+                    {Number(queue.ticket_price).toFixed(2)} {queue.currency}
                   </ThemedText>
                 )}
               </ThemedView>

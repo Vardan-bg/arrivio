@@ -102,9 +102,9 @@ export default function PaymentsScreen() {
                     <ThemedText type="small">
                       {t('org.payoutTotal', {
                         count: p.total_tickets,
-                        revenue: p.total_revenue.toFixed(2),
-                        commission: p.total_commission.toFixed(2),
-                        payout: p.net_payout.toFixed(2),
+                        revenue: Number(p.total_revenue).toFixed(2),
+                        commission: Number(p.total_commission).toFixed(2),
+                        payout: Number(p.net_payout).toFixed(2),
                       })}
                     </ThemedText>
                   </ThemedView>
@@ -121,7 +121,7 @@ export default function PaymentsScreen() {
               <ThemedView style={{ flex: 1 }}>
                 <ThemedText type="small">
                   {t('org.ticketPaid', {
-                    amount: (item.amount_paid ?? 0).toFixed(2),
+                    amount: Number(item.amount_paid ?? 0).toFixed(2),
                     queue: item.queue?.name ?? '-',
                     date: formatDate(item.created_at),
                   })}

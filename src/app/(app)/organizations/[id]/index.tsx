@@ -142,7 +142,7 @@ export default function OrgDetailScreen() {
                 {org.description && <ThemedText>{org.description}</ThemedText>}
                 {org.address && <ThemedText type="small">{org.address}</ThemedText>}
                 <ThemedText type="small" style={{ marginTop: Spacing.half }}>
-                  {(org.subscription_tier ?? 'free') === 'premium' ? '⭐ Premium' : 'Free'} — {((org.commission_rate ?? 0.03) * 100).toFixed(0)}% + ${(org.flat_fee ?? 0.5).toFixed(2)}/ticket
+                  {(org.subscription_tier ?? 'free') === 'premium' ? '⭐ Premium' : 'Free'} — {((Number(org.commission_rate) ?? 0.03) * 100).toFixed(0)}% + ${Number(org.flat_fee ?? 0.5).toFixed(2)}/ticket
                 </ThemedText>
               </ThemedView>
               <ThemedView style={{ gap: Spacing.one }}>
