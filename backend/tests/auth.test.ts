@@ -1,0 +1,100 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { auth, cleanupFixture, closeApp, createUser, getApp, login } from './helpers';
+
+const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
+
+describe('auth', () => {
+  let email = '';
+  let password = 'testpass123';
+  let token = '';
+  let userId = '';
+
+  beforeAll(async () => {
+    await getApp();
+    email = `auth-${Date.now()}@arrivio.test`;
+  });
+
+  afterAll(async () => {
+    await cleanupFixture(ids);
+    await closeApp();
+  });
+
+  it('signup requires email and password', async () => {
+    const app = await getApp();
+    const noBody = await app.inject({ method: 'POST', url: '/api/auth/signup', payload: {} });
+    expect(noBody.statusCode).toBe(400);
+
+    const short = await app.inject({ method: 'POST', url: '/api/auth/signup', payload: { email: 'x@y.test', password: '123' } });
+    expect(short.statusCode).toBe(400);
+  });
+
+  it('signup creates a user and returns a token', async () => {
+    const user = await createUser(email, { isOwner: true });
+    expect(user.id).toMatch(/^[0-9a-f-]{36}$/);
+    userId = user.id;
+    ids.userIds.push(userId);
+  });
+
+  it('signup rejects duplicate email with 409', async () => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/signup',
+      payload: { email, password },
+    });
+    expect(res.statusCode).toBe(409);
+  });
+
+  it('login rejects wrong password and unknown email', async () => {
+    const app = await getApp();
+    const wrongPass = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email, password: 'wrongpass' },
+    });
+    expect(wrongPass.statusCode).toBe(401);
+
+    const unknown = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: `nope-${Date.now()}@arrivio.test`, password },
+    });
+    expect(unknown.statusCode).toBe(401);
+  });
+
+  it('login returns a token and user', async () => {
+    token = await login(email);
+    expect(token.split('.')).toHaveLength(3);
+  });
+
+  it('me requires auth and returns the profile', async () => {
+    const app = await getApp();
+    const unauth = await app.inject({ method: 'GET', url: '/api/auth/me' });
+    expect(unauth.statusCode).toBe(401);
+
+    const ok = await app.inject({ method: 'GET', url: '/api/auth/me', headers: auth(token) });
+    expect(ok.statusCode).toBe(200);
+    const body = ok.json() as { user: { id: string }; profile: { is_queue_owner: boolean } };
+    expect(body.user.id).toBe(userId);
+    expect(body.profile.is_queue_owner).toBe(true);
+  });
+
+  it('email-exists detects existing and missing emails', async () => {
+    const app = await getApp();
+    const exists = await app.inject({
+      method: 'POST',
+      url: '/api/auth/email-exists',
+      payload: { email },
+    });
+    expect(exists.statusCode).toBe(200);
+    expect((exists.json() as { exists: boolean }).exists).toBe(true);
+
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/api/auth/email-exists',
+      payload: { email: `nope-${Date.now()}@arrivio.test` },
+    });
+    expect((missing.json() as { exists: boolean }).exists).toBe(false);
+  });
+});

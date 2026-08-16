@@ -1,0 +1,257 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, login, auth } from './helpers';
+
+const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
+
+async function freshUser(prefix: string): Promise<{ id: string; token: string }> {
+  const u = await createUser(`${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@arrivio.test`);
+  ids.userIds.push(u.id);
+  return { id: u.id, token: await login(u.email) };
+}
+
+describe('tickets', () => {
+  let ownerToken = '';
+  let strangerToken = '';
+  let freeQueueId = '';
+  let paidQueueId = '';
+  let closedQueueId = '';
+
+  beforeAll(async () => {
+    await getApp();
+    const owner = await createUser(`owner-t-${Date.now()}@arrivio.test`, { isOwner: true });
+    const stranger = await createUser(`stranger-t-${Date.now()}@arrivio.test`);
+    ids.userIds.push(owner.id, stranger.id);
+    ownerToken = await login(owner.email);
+    strangerToken = await login(stranger.email);
+    const orgId = await createOrg(ownerToken, `org-t-${Date.now()}`);
+    ids.orgIds.push(orgId);
+    const free = await createQueue(orgId, owner.id, { mode: 'queue', name: 't-free' });
+    const paid = await createQueue(orgId, owner.id, { mode: 'booking', name: 't-paid', isPaid: true, price: 25, currency: 'USD' });
+    const closed = await createQueue(orgId, owner.id, { mode: 'queue', name: 't-closed', status: 'closed' });
+    freeQueueId = free.id;
+    paidQueueId = paid.id;
+    closedQueueId = closed.id;
+    ids.queueIds.push(freeQueueId, paidQueueId, closedQueueId);
+  });
+
+  afterAll(async () => {
+    await cleanupFixture(ids);
+    await closeApp();
+  });
+
+  it('book requires auth', async () => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: { queueId: freeQueueId },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('book rejects missing queueId', async () => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: {},
+      headers: auth(ownerToken),
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('book on closed queue is 400', async () => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: { queueId: closedQueueId },
+      headers: auth(strangerToken),
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('book on paid queue is refused (cannot bypass payment)', async () => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: { queueId: paidQueueId },
+      headers: auth(strangerToken),
+    });
+    expect(res.statusCode).toBe(400);
+    expect((res.json() as { error: string }).error).toBe('Queue requires payment');
+  });
+
+  it('book free queue creates a waiting ticket with position', async () => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: { queueId: freeQueueId },
+      headers: auth(strangerToken),
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { ticket: { id: string; status: string; position: number; ticket_number: string } };
+    expect(body.ticket.status).toBe('waiting');
+    expect(body.ticket.position).toBeGreaterThanOrEqual(1);
+    expect(body.ticket.ticket_number).toMatch(/^TKT-/);
+
+    const dup = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: { queueId: freeQueueId },
+      headers: auth(strangerToken),
+    });
+    expect(dup.statusCode).toBe(409);
+  });
+
+  it('cancel own ticket works; stranger is forbidden', async () => {
+    const app = await getApp();
+    const booker = await freshUser('canceler');
+    const booked = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: { queueId: freeQueueId },
+      headers: auth(booker.token),
+    });
+    const ticketId = (booked.json() as { ticket: { id: string } }).ticket.id;
+
+    const forbidden = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/cancel`,
+      headers: auth(strangerToken),
+    });
+    expect(forbidden.statusCode).toBe(403);
+
+    const ok = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/cancel`,
+      headers: auth(booker.token),
+    });
+    expect(ok.statusCode).toBe(200);
+  });
+
+  it('status update requires staff and valid status', async () => {
+    const app = await getApp();
+    const booker = await freshUser('stu');
+    const booked = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: { queueId: freeQueueId },
+      headers: auth(booker.token),
+    });
+    const ticketId = (booked.json() as { ticket: { id: string } }).ticket.id;
+
+    const nonStaff = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/status`,
+      payload: { status: 'called' },
+      headers: auth(booker.token),
+    });
+    expect(nonStaff.statusCode).toBe(403);
+
+    const invalid = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/status`,
+      payload: { status: 'nope' },
+      headers: auth(ownerToken),
+    });
+    expect(invalid.statusCode).toBe(400);
+
+    const ok = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/status`,
+      payload: { status: 'called' },
+      headers: auth(ownerToken),
+    });
+    expect(ok.statusCode).toBe(200);
+    expect((ok.json() as { ticket: { status: string } }).ticket.status).toBe('called');
+  });
+
+  it('verify rejects non-staff, wrong code, and accepts the right code', async () => {
+    const app = await getApp();
+    const booker = await freshUser('verifier');
+    const booked = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: { queueId: freeQueueId },
+      headers: auth(booker.token),
+    });
+    const ticket = (booked.json() as { ticket: { id: string; confirmation_code: string } }).ticket;
+
+    const nonStaff = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/verify',
+      payload: { queueId: freeQueueId, code: ticket.confirmation_code },
+      headers: auth(booker.token),
+    });
+    expect(nonStaff.statusCode).toBe(403);
+
+    const wrong = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/verify',
+      payload: { queueId: freeQueueId, code: '0000' },
+      headers: auth(ownerToken),
+    });
+    expect(wrong.statusCode).toBeGreaterThanOrEqual(400);
+
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/verify',
+      payload: { queueId: freeQueueId, code: ticket.confirmation_code },
+      headers: auth(ownerToken),
+    });
+    expect(ok.statusCode).toBe(200);
+    expect((ok.json() as { ticket: { id: string } }).ticket.id).toBe(ticket.id);
+  });
+
+  it('walkin requires staff', async () => {
+    const app = await getApp();
+    const walkee = await freshUser('walkee');
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/walkin',
+      payload: { queueId: freeQueueId, userId: walkee.id, assignmentId: null },
+      headers: auth(strangerToken),
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('extend deadline: bad minutes 400, owner ok, ticket owner ok', async () => {
+    const app = await getApp();
+    const booker = await freshUser('extender');
+    const booked = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: { queueId: freeQueueId },
+      headers: auth(booker.token),
+    });
+    const ticketId = (booked.json() as { ticket: { id: string } }).ticket.id;
+
+    const bad = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/extend`,
+      payload: { minutes: -5 },
+      headers: auth(ownerToken),
+    });
+    expect(bad.statusCode).toBe(400);
+
+    const ownerOfTicket = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/extend`,
+      payload: { minutes: 30 },
+      headers: auth(booker.token),
+    });
+    expect(ownerOfTicket.statusCode).toBe(200);
+
+    const ok = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/extend`,
+      payload: { minutes: 30 },
+      headers: auth(ownerToken),
+    });
+    expect(ok.statusCode).toBe(200);
+  });
+});

@@ -386,6 +386,15 @@ Phase 8 hardening (security holes closed):
 - e2e/home.spec.ts: real sign-in round-trip smoke (needs backend + test user);
   test.setTimeout(120s) because Metro dev bundle rebuilds on first hit.
 
+**Backend tests** (`backend/tests/`, vitest 4, `npm test` in `backend/`):
+- Integration tests via Fastify `app.inject()` against the LIVE DB - fixtures created through real routes (signup/login) + direct SQL for queues; cleaned up in afterAll (tickets -> payment_intents -> assignments -> queues -> orgs -> auth.users).
+- `tests/helpers.ts` - `getApp`/`closeApp` (app singleton), `createUser`/`login`/`createOrg` (real routes), `createQueue` (direct SQL), `auth()` header helper, `freshUser` per-test pattern (one active ticket per user!), `cleanupFixture`.
+- `auth.test.ts` (7) - signup/login/me/email-exists incl. 401/400/409/duplicates.
+- `tickets.test.ts` (10) - book (auth/closed/paid-bypass/double-book 409), cancel authz, status transitions, verify, walkin staff-only, extend.
+- `payments.test.ts` (13) - ameria lib mocked (vi.mock) with `paid: true` + amount; initiate (free-queue 400, provider failure 502, intent row + seq), mock-pay atomic fees (25 -> 1.25 fee / 23.75 payout), callback (paid/amount-mismatch/idempotent/unknown 404), status (payer-only, 404 others), refund authz.
+- Gotchas: numerics come back as STRINGS from postgres.js - `Number()` before assertions; mock-pay response ticket lacks payment cols (query DB instead); status/:orderId is payer-only (404 for everyone else); duplicate pending intents are ALLOWED (409 only on active tickets); `logger: true` pino output pollutes test stdout (expected).
+- Config `tests/vitest.config.ts`: root resolved to backend, `pool: forks`, `fileParallelism: false`, PAYMENT_PROVIDER=mock. ~100s (bcrypt hashing dominates).
+
 Verify status: backend tsc build ✅, boots + /health ✅, client tsc ✅,
 eslint ✅, jest ✅. Phase 3-5 smoke-tested live via minted HS256 token +
 Playwright UI. Backend running: `backend/server.pid` (dist/server.js,

@@ -1,0 +1,119 @@
+import type { FastifyInstance } from 'fastify';
+
+import { buildApp } from '../src/app';
+import { sql } from '../src/db';
+
+export interface TestIds {
+  orgIds: string[];
+  queueIds: string[];
+  userIds: string[];
+}
+
+let app: FastifyInstance | null = null;
+
+export async function getApp(): Promise<FastifyInstance> {
+  if (!app) {
+    app = await buildApp();
+  }
+  return app;
+}
+
+export async function closeApp(): Promise<void> {
+  if (app) {
+    await app.close();
+    app = null;
+  }
+}
+
+export function auth(token: string): Record<string, string> {
+  return { authorization: `Bearer ${token}` };
+}
+
+export async function createUser(
+  email: string,
+  opts: { isOwner?: boolean; isOperator?: boolean } = {},
+): Promise<{ id: string; email: string }> {
+  const app = await getApp();
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/auth/signup',
+    payload: { email, password: 'testpass123', isOwner: opts.isOwner ?? false, isOperator: opts.isOperator ?? false },
+  });
+  if (res.statusCode !== 201 && res.statusCode !== 200) {
+    throw new Error(`signup failed (${res.statusCode}): ${res.body}`);
+  }
+  const body = res.json() as { user: { id: string; email: string } };
+  return body.user;
+}
+
+export async function login(email: string): Promise<string> {
+  const app = await getApp();
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/auth/login',
+    payload: { email, password: 'testpass123' },
+  });
+  if (res.statusCode !== 200) {
+    throw new Error(`login failed (${res.statusCode}): ${res.body}`);
+  }
+  return (res.json() as { token: string }).token;
+}
+
+export async function createOrg(token: string, name: string): Promise<string> {
+  const app = await getApp();
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/orgs',
+    payload: { name },
+    headers: auth(token),
+  });
+  if (res.statusCode !== 200) {
+    throw new Error(`createOrg failed (${res.statusCode}): ${res.body}`);
+  }
+  return (res.json() as { org: { id: string } }).org.id;
+}
+
+export async function createQueue(
+  orgId: string,
+  ownerId: string,
+  opts: {
+    mode?: string;
+    name: string;
+    status?: string;
+    isPaid?: boolean;
+    price?: number;
+    currency?: string;
+    capacity?: number;
+  } = { name: 'q' },
+): Promise<{ id: string }> {
+  const rows = await sql`
+    insert into queues (organization_id, owner_id, name, mode, status, is_paid, ticket_price, currency, capacity)
+    values (
+      ${orgId},
+      ${ownerId},
+      ${opts.name},
+      ${opts.mode ?? 'queue'},
+      ${opts.status ?? 'active'},
+      ${opts.isPaid ?? false},
+      ${opts.price ?? null},
+      ${opts.currency ?? 'USD'},
+      ${opts.capacity ?? null}
+    )
+    returning id`;
+  return rows[0] as { id: string };
+}
+
+export async function cleanupFixture(ids: TestIds): Promise<void> {
+  if (ids.queueIds.length) {
+    await sql`delete from payment_intents where queue_id in ${sql(ids.queueIds)}`;
+    await sql`delete from tickets where queue_id in ${sql(ids.queueIds)}`;
+    await sql`delete from queue_assignments where queue_id in ${sql(ids.queueIds)}`;
+    await sql`delete from queues where id in ${sql(ids.queueIds)}`;
+  }
+  if (ids.orgIds.length) {
+    await sql`delete from organizations where id in ${sql(ids.orgIds)}`;
+  }
+  if (ids.userIds.length) {
+    await sql`delete from auth.users where id in ${sql(ids.userIds)}`;
+  }
+}
