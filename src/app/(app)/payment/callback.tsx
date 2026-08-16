@@ -9,40 +9,44 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { completeRedirectBooking } from '@/lib/api/payment';
-import { getPaymentProviderName } from '@/lib/payment';
 
 type Status = 'processing' | 'success' | 'failed';
 
+/**
+ * Landing route after a vPOS payment. The backend has already verified the
+ * payment with Ameria and finalized the booking; it redirects here with
+ * `status`, `orderId`, `queueId`, `ticketId`, `error`. The client only
+ * displays the outcome — it is never the source of truth for payment status.
+ */
 export default function PaymentCallbackScreen() {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{
-    paymentID?: string;
-    orderID?: string;
-    resposneCode?: string;
-    opaque?: string;
+    status?: string;
+    orderId?: string;
+    queueId?: string;
+    ticketId?: string;
+    error?: string;
   }>();
-  const paymentId = params.paymentID ?? params.opaque ?? '';
-  const bankCode = params.resposneCode ?? '';
 
-  const [status, setStatus] = useState<Status>('processing');
-  const [message, setMessage] = useState<string | null>(null);
-  const [ticketQueueId, setTicketQueueId] = useState<string | null>(null);
-
-  const providerName = useMemo(() => getPaymentProviderName(), []);
-
-  // Sync validation derived at render time (no setState in effect).
-  const validationError = useMemo(() => {
-    if (providerName === 'mock') {
-      return t('payment.callbackUnsupported');
+  // Outcome already decided by the backend redirect (derived at render time,
+  // no setState in effects — route params are stable for this screen).
+  const initial = useMemo(() => {
+    if (params.status === 'success' && params.queueId) {
+      return { status: 'success' as const, queueId: params.queueId };
     }
-    if (!paymentId) {
-      return t('payment.callbackMissing');
-    }
-    if (bankCode && bankCode !== '00') {
-      return t('payment.declined');
+    if (params.status === 'failed') {
+      return { status: 'failed' as const, error: params.error ?? null };
     }
     return null;
-  }, [providerName, paymentId, bankCode, t]);
+  }, [params.status, params.queueId, params.error]);
+
+  const [status, setStatus] = useState<Status>(initial?.status ?? 'processing');
+  const [message, setMessage] = useState<string | null>(
+    initial?.status === 'failed' ? (initial.error ?? null) : null,
+  );
+  const [ticketQueueId, setTicketQueueId] = useState<string | null>(
+    initial?.status === 'success' ? initial.queueId : null,
+  );
 
   const handleDone = useCallback(() => {
     if (ticketQueueId) {
@@ -52,12 +56,13 @@ export default function PaymentCallbackScreen() {
     }
   }, [ticketQueueId]);
 
+  // Fallback: orderId present but no decided status (e.g. deep link opened
+  // before the backend finished). Poll the backend for the outcome.
   useEffect(() => {
-    if (validationError) return;
-
+    if (initial || !params.orderId) return;
     let cancelled = false;
     (async () => {
-      const result = await completeRedirectBooking(paymentId);
+      const result = await completeRedirectBooking(params.orderId!);
       if (cancelled) return;
       if (result.success && result.ticket) {
         setStatus('success');
@@ -70,15 +75,13 @@ export default function PaymentCallbackScreen() {
     return () => {
       cancelled = true;
     };
-  }, [paymentId, validationError, t]);
-
-  const failedMessage = message ?? validationError;
+  }, [initial, params.orderId, t]);
 
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ title: t('payment.title'), headerBackTitle: t('common.back') }} />
       <ThemedView style={styles.center}>
-        {status === 'processing' && !validationError && (
+        {status === 'processing' && (
           <>
             <ThemedText type="subtitle">{t('common.loading')}</ThemedText>
             <ThemedText type="small">{t('payment.processing')}</ThemedText>
@@ -95,11 +98,11 @@ export default function PaymentCallbackScreen() {
           </>
         )}
 
-        {(status === 'failed' || validationError) && (
+        {status === 'failed' && (
           <>
             <ThemedText type="subtitle">{t('payment.failed')}</ThemedText>
             <ThemedText type="small" style={{ textAlign: 'center' }}>
-              {failedMessage ?? t('payment.failed')}
+              {message ?? t('payment.failed')}
             </ThemedText>
             <Button title={t('common.back')} fullWidth onPress={handleDone} style={styles.button} />
           </>

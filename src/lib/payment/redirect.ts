@@ -2,20 +2,10 @@ import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 
 /**
- * URL the bank redirects the user back to after the hosted payment page.
- * Web: current origin + route. Native: app deep link (expo-linking scheme).
- */
-export function getPaymentBackUrl(): string {
-  if (Platform.OS === 'web') {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    return `${origin}/payment/callback`;
-  }
-  return Linking.createURL('payment/callback');
-}
-
-/**
  * Sends the user to the hosted payment page. Web: full navigation (the
- * browser leaves the SPA and comes back via BackURL). Native: external URL.
+ * browser leaves the SPA; the bank redirects to the backend callback, which
+ * redirects back into the app). Native: external browser; the backend
+ * callback deep-links back into the app.
  */
 export function openPaymentUrl(url: string): void {
   if (Platform.OS === 'web') {

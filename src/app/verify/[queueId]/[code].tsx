@@ -9,7 +9,6 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { verifyTicket } from '@/lib/api/tickets';
-import { supabase } from '@/lib/supabase';
 
 export default function VerifyDeepLinkScreen() {
   const { t } = useTranslation();
@@ -21,23 +20,10 @@ export default function VerifyDeepLinkScreen() {
   useEffect(() => {
     if (!user || !queueId || !code) return;
     (async () => {
-      const { data: match } = await supabase
-        .from('tickets')
-        .select('id, ticket_number, position')
-        .eq('queue_id', queueId)
-        .eq('confirmation_code', code)
-        .in('status', ['waiting', 'called', 'in_progress'])
-        .maybeSingle();
-
-      if (!match) {
-        setState('fail');
-        return;
-      }
-
-      const res = await verifyTicket(match.id, code);
-      if (res.valid) {
+      const res = await verifyTicket(queueId, code);
+      if (res.valid && res.ticket) {
         setState('success');
-        setTicketInfo({ number: match.ticket_number, position: match.position });
+        setTicketInfo({ number: res.ticket.ticket_number, position: res.ticket.position });
       } else {
         setState('fail');
       }

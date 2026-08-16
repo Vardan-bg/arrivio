@@ -1,82 +1,72 @@
-import { supabase } from '@/lib/supabase';
-import type { Tables, TablesInsert } from '@/types/database';
+import type { Tables } from '@/types/database';
+import { apiFetch } from '@/lib/api-client';
 
 export type QueueAssignment = Tables<'queue_assignments'>;
-export type QueueAssignmentInsert = TablesInsert<'queue_assignments'>;
-export type QueueAssignmentUpdate = Partial<TablesInsert<'queue_assignments'>>;
 
-/** Get queue-scoped (local) assignments */
 export async function getQueueAssignments(queueId: string): Promise<QueueAssignment[]> {
-  const { data } = await supabase
-    .from('queue_assignments')
-    .select('*')
-    .eq('queue_id', queueId)
-    .eq('scope', 'queue')
-    .order('sort_order');
-  return data ?? [];
+  const { assignments } = await apiFetch<{ assignments: QueueAssignment[] }>(
+    `/api/queues/${queueId}/assignments`,
+  );
+  return assignments;
 }
 
-/** Get org-scoped (global) assignments */
 export async function getOrgAssignments(orgId: string): Promise<QueueAssignment[]> {
-  const { data } = await supabase
-    .from('queue_assignments')
-    .select('*')
-    .eq('organization_id', orgId)
-    .eq('scope', 'org')
-    .order('sort_order');
-  return data ?? [];
+  const { assignments } = await apiFetch<{ assignments: QueueAssignment[] }>(
+    `/api/orgs/${orgId}/assignments`,
+  );
+  return assignments;
 }
 
-/** Get both global + local assignments for a queue's org */
-export async function getAllAssignments(queueId: string, orgId: string): Promise<{ global: QueueAssignment[]; local: QueueAssignment[] }> {
-  const [global, local] = await Promise.all([
-    getOrgAssignments(orgId),
-    getQueueAssignments(queueId),
-  ]);
-  return { global, local };
+export async function getAllAssignments(
+  queueId: string,
+  orgId: string,
+): Promise<{ global: QueueAssignment[]; local: QueueAssignment[] }> {
+  return apiFetch(`/api/assignments?queueId=${queueId}&orgId=${orgId}`);
 }
 
-/** Create a queue-scoped (local) assignment */
 export async function createAssignment(
   queueId: string,
   name: string,
   parentId?: string | null,
 ): Promise<QueueAssignment | null> {
-  const { data } = await supabase
-    .from('queue_assignments')
-    .insert({ queue_id: queueId, name, parent_id: parentId ?? null, scope: 'queue' } satisfies QueueAssignmentInsert)
-    .select()
-    .single();
-  return data;
+  const { assignment } = await apiFetch<{ assignment: QueueAssignment }>('/api/assignments', {
+    method: 'POST',
+    body: {
+      queueId,
+      name,
+      ...(parentId ? { parentId } : {}),
+    },
+  });
+  return assignment;
 }
 
-/** Create an org-scoped (global) assignment */
 export async function createOrgAssignment(
   orgId: string,
   name: string,
   parentId?: string | null,
 ): Promise<QueueAssignment | null> {
-  const { data } = await supabase
-    .from('queue_assignments')
-    .insert({ organization_id: orgId, name, parent_id: parentId ?? null, scope: 'org' } satisfies QueueAssignmentInsert)
-    .select()
-    .single();
-  return data;
+  const { assignment } = await apiFetch<{ assignment: QueueAssignment }>('/api/assignments', {
+    method: 'POST',
+    body: {
+      orgId,
+      name,
+      ...(parentId ? { parentId } : {}),
+    },
+  });
+  return assignment;
 }
 
 export async function updateAssignment(
   id: string,
-  updates: Partial<QueueAssignmentUpdate>,
+  updates: Partial<QueueAssignment>,
 ): Promise<QueueAssignment | null> {
-  const { data } = await supabase
-    .from('queue_assignments')
-    .update(updates)
-    .eq('id', id)
-    .select()
-    .single();
-  return data;
+  const { assignment } = await apiFetch<{ assignment: QueueAssignment }>(`/api/assignments/${id}`, {
+    method: 'PATCH',
+    body: updates,
+  });
+  return assignment;
 }
 
 export async function deleteAssignment(id: string): Promise<void> {
-  await supabase.from('queue_assignments').delete().eq('id', id);
+  await apiFetch(`/api/assignments/${id}`, { method: 'DELETE' });
 }

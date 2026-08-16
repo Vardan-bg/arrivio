@@ -64,15 +64,111 @@ full shared schema to the user directly.
   `opencode.json` — flip to `true` and fill in `--project-ref` +
   `SUPABASE_ACCESS_TOKEN` once a Supabase project exists.
 
-## Caveman mode
-
-Enabled for this project (terse output). `/caveman <level>` to change level,
-"normal mode" to pause. Once we have more instruction files worth shrinking,
-run `/caveman-compress` on them for permanent input-token savings.
-
 ## Session work
 
-### Monetization + Analytics + Global Assignments + vPOS (current session)
+### Backend migration: Supabase → Node.js/Fastify (current session)
+
+Goal: Expo → Node.js/Fastify → PostgreSQL (Supabase-hosted) → Ameria vPOS.
+Supabase Auth kept temporarily (backend verifies GoTrue HS256 JWTs via
+SUPABASE_JWT_SECRET); Supabase DB kept as PostgreSQL host; business logic +
+payments move to `backend/`.
+
+**Backend** (`backend/`, own package.json, pnpm, TS strict, CJS, Fastify 5):
+- `src/config.ts` env (DATABASE_URL, SUPABASE_JWT_SECRET, AMERIA_VPOS_* —
+  creds backend-only), `src/db.ts` (postgres.js, service creds, RLS bypassed
+  → authz enforced in routes), `src/plugins/auth.ts` (@fastify/jwt,
+  `requireAuth` preHandler, userId from `sub`), `src/app.ts`/`server.ts`,
+  Dockerfile (node:22-alpine multi-stage, pnpm).
+- `src/lib/ameria.ts` — InitPayment/GetPaymentDetails/RefundPayment, creds
+  from env, AMERIA_TEST_OVERRIDE for sandbox (amount 10 AMD).
+- `src/lib/booking.ts` — `bookTicketTx` (port of client bookTicket) runs in
+  caller's transaction + `pg_advisory_xact_lock(hashtextextended(queue_id,0))`
+  serializes per-queue bookings (fixes overbooking race). Uses existing RPCs
+  `get_queue_operator_count` / `get_next_ticket_number`.
+- `src/routes/payments.ts`:
+  - `POST /api/payments/initiate` (auth): price/currency read from queues
+    server-side; order_id from `ameria_order_id_seq`; inserts payment_intents;
+    returns Ameria redirectUrl. platform web|native stored for callback redirect.
+  - `GET /api/payments/ameria/callback` (Ameria BackURL): idempotent
+    (pending→processing claim), GetPaymentDetails verify, amount check,
+    finalize in one tx (fees + bookTicketTx + payment cols + intent), auto
+    compensating refund on booking failure; 302 → app (web URL or
+    `arrivio://` deep link) with status/orderId/queueId/error.
+  - `GET /api/payments/status/:orderId` (auth, owner-only).
+  - `POST /api/payments/refund` (auth): server-side org/queue-owner check.
+- `src/lib/tickets.ts` — server-side ticket ops: `getStaffRole` (port of RLS
+  `is_queue_staff`: queue owner or active operator), `cancelTicket`,
+  `updateTicketStatus`, `verifyTicket` (code lookup server-side),
+  `registerWalkin` (slot scan + advisory lock + bookTicketTx),
+  `extendCheckInDeadline`, position recompute as single row_number() UPDATE.
+- `src/routes/tickets.ts` — `POST /api/tickets/book` (free queues only;
+  paid refused → cannot bypass payment), `/walkin`, `/verify`, `/:id/cancel`,
+  `/:id/status`, `/:id/extend`. All requireAuth; authz enforced server-side.
+- `POST /api/payments/mock-pay` (PAYMENT_PROVIDER=mock only) — dev mock
+  payment + atomic bookTicketTx + payment columns; refund route skips the
+  bank call under mock.
+- Migration `20260815000000_payment_intents.sql`: payment_intents table (RLS
+  enabled, NO policies → PostgREST denied; backend-only) +
+  `ameria_order_id_seq` (start 4542001 sandbox range). **Must be applied to
+  live DB** (`supabase db push` or paste in SQL editor).
+
+**Client**:
+- `src/lib/api-client.ts` — fetch wrapper, attaches Supabase access_token,
+  base `EXPO_PUBLIC_API_URL`.
+- `src/lib/api/payment.ts` — `startRedirectBooking(queueId/slot/assignment)`
+  → backend initiate; `completeRedirectBooking(orderId)` → backend status;
+  `payAndBook` (mock) → backend `/api/payments/mock-pay`; `refundTicket` →
+  backend refund for ALL providers (mock skips bank call server-side).
+  finalizePaidBooking/getOrgRates deleted.
+- `src/lib/api/tickets.ts` — mutations (bookTicket/cancelTicket/
+  updateTicketStatus/verifyTicket/registerWalkin/extendCheckInDeadline) are
+  now backend calls via apiFetch; only reads (getQueueTickets/getMyTickets/
+  checkActiveTicket) stay on PostgREST. verifyTicket now takes
+  (queueId, code) — lookup is server-side. Dead `joinQueue` deleted.
+- `src/lib/payment/vpos.ts` — now `backendVposProvider` placeholder (throws);
+  all Ameria code removed from client. `index.ts` — hardcoded sandbox creds
+  + EXPO_PUBLIC_VPOS_* config deleted.
+- `callback.tsx` — consumes backend redirect params (status/orderId/queueId/
+  error), polls status endpoint only as fallback. `book.tsx` passes no
+  price/userId/backUrl. `redirect.ts` — getPaymentBackUrl removed.
+  `pending-booking.ts` + `scripts/vpos-proxy.mjs` deleted.
+- verify deep-link + monitor VerifyTab no longer pre-query tickets by code —
+  single backend verify call.
+- `.env.example`: EXPO_PUBLIC_API_URL added; all VPOS creds removed.
+
+- `src/routes/orgs.ts` — POST/GET /api/orgs, GET/PATCH/DELETE /api/orgs/:id. `getOrgRole` in
+  `src/lib/orgs.ts` (owner|staff|null). PATCH whitelist — protected: commission_rate,
+  flat_fee, subscription fields (403 field_not_editable). DELETE 409 on FK.
+- `src/routes/operators.ts` — operators list (GET /api/queues/:queueId/operators?orgId=),
+  invite (409 already_invited), pending list, PUT /api/operators/:operatorId/assignments,
+  PATCH queue-operators/:id/status, DELETE queue-operators/:id + invitations/:id,
+  invitations mine (enriched queue_name/org_name/invited_by_name)/check/redeem,
+  assignments GET (queue/org/all with global+local) + POST/PATCH/DELETE (409
+  assignment_in_use). All requireAuth; authz via orgRole/getStaffRole.
+- Client rewired: `src/lib/api/organizations.ts`, `operators.ts`, `invitations.ts`,
+  `queue-assignments.ts` → backend apiFetch (reads+mutations). inviteOperator returns
+  PendingInvitation, call sites try/catch.
+- **Fixes found in verify**: `src/lib/api-client.ts` only sends Content-Type when body
+  present (Fastify v5 400 FST_ERR_CTP_EMPTY_JSON_BODY on bodyless DELETE); ApiFetchOptions
+  method gained 'PUT'; @fastify/cors v11 default methods GET,HEAD,POST → explicit
+  GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS in `backend/src/app.ts`; jwks.ts JsonWebKey
+  import (node:crypto has none) → local interface.
+
+Migration plan phases: 0 skeleton ✅, 1 payments ✅, 2 booking/ticket writes ✅,
+2 booking/ticket writes ✅, 3 org/operator mgmt + invitations ✅ (smoke-tested via
+minted HS256 token + Playwright UI: owner dashboard reads, invite→pending→remove),
+4 monitors (kill Edge Functions), 5 analytics/subscriptions, 6 auth off
+4 monitors (kill Edge Functions), 5 analytics/subscriptions, 6 auth off
+Supabase, 7 realtime → SSE/WS. Known security holes found in analysis (to fix
+in later phases): client-side role-flag self-grant, org rates self-editable,
+Edge Functions lack caller authz, queue_monitors plaintext passwords.
+
+Verify status: backend tsc build ✅, boots + /health ✅, client tsc ✅,
+eslint ✅, jest ✅. Phase 3 smoke-tested live via minted HS256 token +
+Playwright UI. Backend running: `backend/server.pid` (dist/server.js,
+localhost:3000). Web dev: expo start port 8081.
+
+### Monetization + Analytics + Global Assignments + vPOS (prior session)
 
 **Objectives**: Paid queues (commission per ticket), premium subscription ($99/mo lower rates), mock payment service (swappable), refund flow, analytics dashboard (free/premium), global org-scoped assignments. Payment provider abstraction: mock / vPOS sandbox / vPOS live. `EXPO_PUBLIC_PAYMENT_PROVIDER` = `mock` (default) | `vpos-test` | `vpos-live`. Details in `src/lib/payment/index.ts`.
 
@@ -124,7 +220,7 @@ run `/caveman-compress` on them for permanent input-token savings.
 - `supabase/migrations/20260725221700_paid_queues.sql`
 - `supabase/migrations/20260725233800_global_assignments.sql`
 - `src/types/database.ts`
-- `src/lib/payment/` — `types.ts`, `mock.ts`, `vpos.ts`, `index.ts`, `fees.ts`, `pending-booking.ts`, `redirect.ts`
+- `src/lib/payment/` — `types.ts`, `mock.ts`, `vpos.ts` (backend placeholder), `index.ts`, `fees.ts`, `redirect.ts`
 - `src/lib/api/payment.ts`, `analytics.ts`, `queue-assignments.ts`, `operators.ts`
 - `src/app/(app)/payment/callback.tsx`
 - `src/app/(app)/organizations/[id]/payments/index.tsx`

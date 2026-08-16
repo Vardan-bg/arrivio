@@ -1,0 +1,28 @@
+import Fastify, { type FastifyInstance } from 'fastify';
+import cors from '@fastify/cors';
+
+import { config } from './config';
+import { authPlugin } from './plugins/auth';
+import { paymentRoutes } from './routes/payments';
+import { ticketRoutes } from './routes/tickets';
+import { orgRoutes } from './routes/orgs';
+import { operatorRoutes } from './routes/operators';
+
+export async function buildApp(): Promise<FastifyInstance> {
+  const app = Fastify({ logger: true });
+
+  await app.register(cors, {
+    origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(','),
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  });
+  await app.register(authPlugin);
+
+  app.get('/health', async () => ({ ok: true }));
+
+  await app.register(paymentRoutes);
+  await app.register(ticketRoutes);
+  await app.register(orgRoutes);
+  await app.register(operatorRoutes);
+
+  return app;
+}

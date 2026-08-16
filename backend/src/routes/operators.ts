@@ -1,0 +1,490 @@
+import { FastifyInstance } from 'fastify';
+import { sql } from '../db';
+import { getStaffRole } from '../lib/tickets';
+import { getOrgRole } from '../lib/orgs';
+
+async function staffOnQueue(queueId: string, userId: string): Promise<boolean> {
+  return (await getStaffRole(queueId, userId)) !== null;
+}
+
+export async function operatorRoutes(app: FastifyInstance) {
+  app.get<{ Params: { queueId: string }; Querystring: { orgId?: string } }>(
+    '/api/queues/:queueId/operators',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const { queueId } = request.params;
+      if (!(await staffOnQueue(queueId, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const orgId = request.query.orgId || null;
+      const ops = await sql`
+        select qo.*, p.first_name, p.last_name, p.email
+        from queue_operators qo
+        join profiles p on p.id = qo.operator_id
+        where qo.queue_id = ${queueId}
+        order by qo.created_at`;
+      if (ops.length === 0) {
+        return { operators: [] };
+      }
+      const operatorIds = ops.map((o) => o.operator_id);
+      const queueRels = await sql`
+        select operator_id, assignment_id from operator_assignments
+        where queue_id = ${queueId} and operator_id = any(${operatorIds})`;
+      let allRels = [...queueRels];
+      if (orgId) {
+        const globalIds = await sql`
+          select id from queue_assignments
+          where organization_id = ${orgId} and scope = 'org'`;
+        if (globalIds.length > 0) {
+          const gids = globalIds.map((g) => g.id);
+          const globalRels = await sql`
+            select operator_id, assignment_id from operator_assignments
+            where operator_id = any(${operatorIds}) and assignment_id = any(${gids})`;
+          allRels = [...allRels, ...globalRels];
+        }
+      }
+      const assignmentIds = [...new Set(allRels.map((r) => r.assignment_id))];
+      const names =
+        assignmentIds.length > 0
+          ? await sql`select id, name from queue_assignments where id = any(${assignmentIds})`
+          : [];
+      const nameMap = new Map(names.map((n) => [n.id, n.name]));
+      const byOp = new Map<string, { id: string; name: string }[]>();
+      for (const r of allRels) {
+        const arr = byOp.get(r.operator_id) ?? [];
+        arr.push({ id: r.assignment_id, name: nameMap.get(r.assignment_id) ?? '' });
+        byOp.set(r.operator_id, arr);
+      }
+      return { operators: ops.map((o) => ({ ...o, assignments: byOp.get(o.operator_id) ?? [] })) };
+    },
+  );
+
+  app.get<{ Querystring: { queueId?: string; orgId?: string } }>(
+    '/api/operators/me/assignments',
+    { preHandler: app.requireAuth },
+    async (request) => {
+      const { queueId, orgId } = request.query;
+      const ids = new Set<string>();
+      if (queueId) {
+        const r = await sql`
+          select assignment_id from operator_assignments
+          where operator_id = ${request.userId} and queue_id = ${queueId}`;
+        for (const row of r) ids.add(row.assignment_id);
+      }
+      if (orgId) {
+        const gids = await sql`
+          select id from queue_assignments where organization_id = ${orgId} and scope = 'org'`;
+        if (gids.length > 0) {
+          const arr = gids.map((g) => g.id);
+          const r = await sql`
+            select assignment_id from operator_assignments
+            where operator_id = ${request.userId} and assignment_id = any(${arr})`;
+          for (const row of r) ids.add(row.assignment_id);
+        }
+      }
+      return { assignmentIds: [...ids] };
+    },
+  );
+
+  app.post<{
+    Params: { queueId: string };
+    Body: { email?: string; assignmentIds?: string[] };
+  }>(
+    '/api/queues/:queueId/operators/invite',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const { queueId } = request.params;
+      if (!(await staffOnQueue(queueId, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const email = request.body?.email?.trim().toLowerCase();
+      const assignmentIds = request.body?.assignmentIds ?? [];
+      if (!email || !email.includes('@')) {
+        return reply.code(400).send({ error: 'email is required' });
+      }
+      const existing = await sql`
+        select id from operator_invitations
+        where queue_id = ${queueId} and lower(email) = ${email} and status = 'pending'`;
+      if (existing[0]) {
+        return reply.code(409).send({ error: 'already_invited' });
+      }
+      const metadata = assignmentIds.length > 0 ? { assignment_ids: assignmentIds } : {};
+      const rows = await sql`
+        insert into operator_invitations (queue_id, email, invited_by, metadata)
+        values (${queueId}, ${email}, ${request.userId}, ${JSON.stringify(metadata)}::jsonb)
+        returning *`;
+      return { invitation: rows[0] };
+    },
+  );
+
+  app.get<{ Params: { queueId: string } }>(
+    '/api/queues/:queueId/invitations/pending',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const { queueId } = request.params;
+      if (!(await staffOnQueue(queueId, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const rows = await sql`
+        select id, queue_id, email, token, metadata, created_at
+        from operator_invitations
+        where queue_id = ${queueId} and status = 'pending'
+        order by created_at`;
+      return { invitations: rows };
+    },
+  );
+
+  app.put<{
+    Params: { operatorId: string };
+    Body: { assignmentIds?: string[]; queueId?: string; orgId?: string };
+  }>(
+    '/api/operators/:operatorId/assignments',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const { operatorId } = request.params;
+      const { assignmentIds = [], queueId, orgId } = request.body ?? {};
+      if (orgId) {
+        if (!(await getOrgRole(orgId, request.userId))) {
+          return reply.code(403).send({ error: 'forbidden' });
+        }
+      } else if (queueId) {
+        if (!(await staffOnQueue(queueId, request.userId))) {
+          return reply.code(403).send({ error: 'forbidden' });
+        }
+      } else {
+        return reply.code(400).send({ error: 'queueId or orgId is required' });
+      }
+      await sql.begin(async (tx) => {
+        let globalIds: string[] = [];
+        if (orgId) {
+          const g = await tx`
+            select id from queue_assignments
+            where organization_id = ${orgId} and scope = 'org'`;
+          globalIds = g.map((x) => x.id);
+        }
+        if (queueId) {
+          await tx`
+            delete from operator_assignments
+            where operator_id = ${operatorId} and queue_id = ${queueId}`;
+        }
+        if (globalIds.length > 0) {
+          await tx`
+            delete from operator_assignments
+            where operator_id = ${operatorId} and assignment_id = any(${globalIds})`;
+        }
+        if (assignmentIds.length === 0) return;
+        const assignments = await tx`
+          select id, scope, queue_id from queue_assignments where id = any(${assignmentIds})`;
+        const rows = assignments.map((a) => ({
+          operator_id: operatorId,
+          assignment_id: a.id,
+          queue_id: a.scope === 'queue' ? a.queue_id : null,
+        }));
+        await tx`insert into operator_assignments ${tx(rows, 'operator_id', 'assignment_id', 'queue_id')}`;
+      });
+      return { success: true };
+    },
+  );
+
+  app.patch<{ Params: { id: string }; Body: { status?: string } }>(
+    '/api/queue-operators/:id/status',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const status = request.body?.status?.trim();
+      if (!status) {
+        return reply.code(400).send({ error: 'status is required' });
+      }
+      const rows = await sql`select queue_id from queue_operators where id = ${request.params.id}`;
+      const row = rows[0];
+      if (!row) {
+        return reply.code(404).send({ error: 'not_found' });
+      }
+      if (!(await staffOnQueue(row.queue_id, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const updated = await sql`
+        update queue_operators set status = ${status}
+        where id = ${request.params.id} returning *`;
+      return { operator: updated[0] };
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    '/api/queue-operators/:id',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const rows = await sql`select queue_id from queue_operators where id = ${request.params.id}`;
+      const row = rows[0];
+      if (!row) {
+        return reply.code(404).send({ error: 'not_found' });
+      }
+      if (!(await staffOnQueue(row.queue_id, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      await sql`delete from queue_operators where id = ${request.params.id}`;
+      return { success: true };
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    '/api/invitations/:id',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const rows = await sql`select queue_id from operator_invitations where id = ${request.params.id}`;
+      const row = rows[0];
+      if (!row) {
+        return reply.code(404).send({ error: 'not_found' });
+      }
+      if (!(await staffOnQueue(row.queue_id, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      await sql`delete from operator_invitations where id = ${request.params.id}`;
+      return { success: true };
+    },
+  );
+
+  app.put<{ Params: { id: string }; Body: { assignmentIds?: string[] } }>(
+    '/api/invitations/:id/assignments',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const rows = await sql`select queue_id from operator_invitations where id = ${request.params.id}`;
+      const row = rows[0];
+      if (!row) {
+        return reply.code(404).send({ error: 'not_found' });
+      }
+      if (!(await staffOnQueue(row.queue_id, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const assignmentIds = request.body?.assignmentIds ?? [];
+      const metadata = assignmentIds.length > 0 ? { assignment_ids: assignmentIds } : {};
+      await sql`update operator_invitations set metadata = ${JSON.stringify(metadata)}::jsonb where id = ${request.params.id}`;
+      return { success: true };
+    },
+  );
+
+  app.get('/api/invitations/mine', { preHandler: app.requireAuth }, async (request) => {
+    const me = await sql`select email from profiles where id = ${request.userId}`;
+    const email = me[0]?.email;
+    if (!email) {
+      return { invitations: [] };
+    }
+    const rows = await sql`
+      select oi.id, oi.queue_id, oi.token, oi.created_at, q.name as queue_name,
+             o.name as org_name, p.first_name, p.last_name
+      from operator_invitations oi
+      join queues q on q.id = oi.queue_id
+      join organizations o on o.id = q.organization_id
+      left join profiles p on p.id = oi.invited_by
+      where oi.email = ${email} and oi.status = 'pending' and oi.expires_at > now()
+      order by oi.created_at desc`;
+    return {
+      invitations: rows.map((r) => ({
+        id: r.id,
+        queue_id: r.queue_id,
+        queue_name: r.queue_name,
+        org_name: r.org_name,
+        invited_by_name: r.first_name && r.last_name ? `${r.first_name} ${r.last_name}` : null,
+        token: r.token,
+        created_at: r.created_at,
+      })),
+    };
+  });
+
+  app.get<{ Querystring: { email?: string; queueId?: string } }>(
+    '/api/invitations/check',
+    { preHandler: app.requireAuth },
+    async (request) => {
+      const email = request.query.email?.trim().toLowerCase();
+      const queueId = request.query.queueId;
+      if (!email || !queueId) {
+        return { invited: false };
+      }
+      const r = await sql`
+        select 1 from operator_invitations
+        where queue_id = ${queueId} and lower(email) = ${email}
+          and status = 'pending' and expires_at > now()`;
+      return { invited: !!r[0] };
+    },
+  );
+
+  app.post<{ Body: { token?: string } }>(
+    '/api/invitations/redeem',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const token = request.body?.token?.trim();
+      if (!token) {
+        return reply.code(400).send({ error: 'token is required' });
+      }
+      const found = await sql`
+        select id, queue_id, invited_by, status, expires_at from operator_invitations
+        where token::text = ${token}`;
+      const inv = found[0];
+      if (!inv || inv.status !== 'pending' || new Date(inv.expires_at) < new Date()) {
+        return reply.code(400).send({ error: 'invitation not found, already used, or expired' });
+      }
+      await sql.begin(async (tx) => {
+        await tx`
+          update operator_invitations set status = 'accepted', used_by = ${request.userId}, used_at = now()
+          where id = ${inv.id}`;
+        await tx`
+          insert into queue_operators (queue_id, operator_id, invited_by, status)
+          values (${inv.queue_id}, ${request.userId}, ${inv.invited_by}, 'active')
+          on conflict (queue_id, operator_id) do update set status = 'active'`;
+        await tx`update profiles set is_operator = true where id = ${request.userId}`;
+      });
+      return { ok: true, queueId: inv.queue_id };
+    },
+  );
+
+  app.get<{ Params: { queueId: string } }>(
+    '/api/queues/:queueId/assignments',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const { queueId } = request.params;
+      if (!(await staffOnQueue(queueId, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const rows = await sql`
+        select * from queue_assignments
+        where queue_id = ${queueId} and scope = 'queue'
+        order by sort_order`;
+      return { assignments: rows };
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/orgs/:id/assignments',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!(await getOrgRole(request.params.id, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const rows = await sql`
+        select * from queue_assignments
+        where organization_id = ${request.params.id} and scope = 'org'
+        order by sort_order`;
+      return { assignments: rows };
+    },
+  );
+
+  app.get<{ Querystring: { queueId?: string; orgId?: string } }>(
+    '/api/assignments',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const { queueId, orgId } = request.query;
+      if (queueId && !(await staffOnQueue(queueId, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      if (orgId && !(await getOrgRole(orgId, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const [global, local] = await Promise.all([
+        orgId
+          ? sql`select * from queue_assignments where organization_id = ${orgId} and scope = 'org' order by sort_order`
+          : Promise.resolve([]),
+        queueId
+          ? sql`select * from queue_assignments where queue_id = ${queueId} and scope = 'queue' order by sort_order`
+          : Promise.resolve([]),
+      ]);
+      return { global, local };
+    },
+  );
+
+  app.post<{
+    Body: {
+      name?: string;
+      queueId?: string;
+      orgId?: string;
+      parentId?: string | null;
+      description?: string | null;
+      sortOrder?: number;
+    };
+  }>('/api/assignments', { preHandler: app.requireAuth }, async (request, reply) => {
+    const { name, queueId, orgId, parentId, description, sortOrder } = request.body ?? {};
+    if (!name || !name.trim()) {
+      return reply.code(400).send({ error: 'name is required' });
+    }
+    if (orgId) {
+      if (!(await getOrgRole(orgId, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const rows = await sql`
+        insert into queue_assignments (organization_id, name, parent_id, description, sort_order, scope)
+        values (${orgId}, ${name.trim()}, ${parentId ?? null}, ${description ?? null}, ${sortOrder ?? 0}, 'org')
+        returning *`;
+      return { assignment: rows[0] };
+    }
+    if (!queueId) {
+      return reply.code(400).send({ error: 'queueId or orgId is required' });
+    }
+    if (!(await staffOnQueue(queueId, request.userId))) {
+      return reply.code(403).send({ error: 'forbidden' });
+    }
+    const rows = await sql`
+      insert into queue_assignments (queue_id, name, parent_id, description, sort_order, scope)
+      values (${queueId}, ${name.trim()}, ${parentId ?? null}, ${description ?? null}, ${sortOrder ?? 0}, 'queue')
+      returning *`;
+    return { assignment: rows[0] };
+  });
+
+  app.patch<{ Params: { id: string }; Body: Record<string, unknown> }>(
+    '/api/assignments/:id',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const rows = await sql`
+        select id, scope, queue_id, organization_id from queue_assignments where id = ${request.params.id}`;
+      const row = rows[0];
+      if (!row) {
+        return reply.code(404).send({ error: 'not_found' });
+      }
+      if (row.scope === 'queue') {
+        if (!(await staffOnQueue(row.queue_id, request.userId))) {
+          return reply.code(403).send({ error: 'forbidden' });
+        }
+      } else if (!(await getOrgRole(row.organization_id, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const body = request.body ?? {};
+      const data: Record<string, unknown> = {};
+      for (const k of ['name', 'description', 'sort_order', 'parent_id']) {
+        if (body[k] !== undefined) data[k] = body[k];
+      }
+      if (Object.keys(data).length === 0) {
+        return reply.code(400).send({ error: 'no_editable_fields' });
+      }
+      const updated = await sql`
+        update queue_assignments set ${sql(data)}
+        where id = ${request.params.id} returning *`;
+      return { assignment: updated[0] };
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    '/api/assignments/:id',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const rows = await sql`
+        select id, scope, queue_id, organization_id from queue_assignments where id = ${request.params.id}`;
+      const row = rows[0];
+      if (!row) {
+        return reply.code(404).send({ error: 'not_found' });
+      }
+      if (row.scope === 'queue') {
+        if (!(await staffOnQueue(row.queue_id, request.userId))) {
+          return reply.code(403).send({ error: 'forbidden' });
+        }
+      } else if (!(await getOrgRole(row.organization_id, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      try {
+        await sql`delete from queue_assignments where id = ${request.params.id}`;
+      } catch (e) {
+        if ((e as { code?: string }).code === '23503') {
+          return reply.code(409).send({ error: 'assignment_in_use' });
+        }
+        throw e;
+      }
+      return { success: true };
+    },
+  );
+}

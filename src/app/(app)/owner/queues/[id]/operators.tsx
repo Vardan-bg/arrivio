@@ -127,13 +127,13 @@ export default function QueueOperatorsScreen() {
 
   async function handleInvite() {
     if (!id || !inviteEmail.trim()) return;
-    const result = await inviteOperator(id, inviteEmail.trim(), []);
-    if (result === 'ok') {
+    try {
+      await inviteOperator(id, inviteEmail.trim(), []);
       setInviteEmail('');
       setInviteResult(null);
       const invites = await getPendingInvitations(id);
       setPendingInvites(invites);
-    } else {
+    } catch {
       setInviteResult(t('queue.manage.inviteAlreadyOp'));
     }
   }

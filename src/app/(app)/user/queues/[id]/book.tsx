@@ -16,7 +16,7 @@ import { supabase } from '@/lib/supabase';
 import { bookTicket, checkActiveTicket } from '@/lib/api/tickets';
 import { payAndBook, startRedirectBooking } from '@/lib/api/payment';
 import { isRedirectProvider } from '@/lib/payment';
-import { getPaymentBackUrl, openPaymentUrl } from '@/lib/payment/redirect';
+import { openPaymentUrl } from '@/lib/payment/redirect';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'>;
@@ -205,14 +205,9 @@ export default function BookQueueScreen() {
       if (isRedirectProvider()) {
         const result = await startRedirectBooking({
           queueId: queue.id,
-          userId: user.id,
-          orgId: queue.organization_id,
-          ticketPrice: queue.ticket_price,
-          currency: queue.currency,
           assignmentId: selectedLeaf?.id ?? null,
           slotStart: selectedSlot,
           slotEnd,
-          backUrl: getPaymentBackUrl(),
         });
         setSubmitting(false);
         if (result.success && result.redirectUrl) {

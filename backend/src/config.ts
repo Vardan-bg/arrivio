@@ -1,0 +1,49 @@
+import 'dotenv/config';
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return value;
+}
+
+function optional(name: string, fallback: string): string {
+  return process.env[name] || fallback;
+}
+
+export const config = {
+  port: Number(optional('PORT', '3000')),
+  host: optional('HOST', '0.0.0.0'),
+  publicApiUrl: optional('PUBLIC_API_URL', 'http://localhost:3000').replace(/\/$/, ''),
+  corsOrigin: optional('CORS_ORIGIN', '*'),
+
+  appWebUrl: optional('APP_WEB_URL', 'http://localhost:8081').replace(/\/$/, ''),
+  appDeepLinkScheme: optional('APP_DEEP_LINK_SCHEME', 'arrivio'),
+
+  databaseUrl: required('DATABASE_URL'),
+  /** HS256 fallback for legacy tokens; primary verification is ES256 via JWKS. */
+  supabaseJwtSecret: required('SUPABASE_JWT_SECRET'),
+  /** GoTrue JWKS endpoint; when set, ES256 tokens are verified against it. */
+  supabaseJwksUrl: optional('SUPABASE_JWKS_URL', ''),
+
+  /** 'ameria' (default, production) or 'mock' (dev; enables /api/payments/mock-pay). */
+  paymentProvider: optional('PAYMENT_PROVIDER', 'ameria'),
+
+  ameria: {
+    clientId: required('AMERIA_VPOS_CLIENT_ID'),
+    username: required('AMERIA_VPOS_USERNAME'),
+    password: required('AMERIA_VPOS_PASSWORD'),
+    baseUrl: optional('AMERIA_VPOS_BASE_URL', 'https://servicestest.ameriabank.am/VPOS').replace(
+      /\/$/,
+      '',
+    ),
+    payPageBaseUrl: optional(
+      'AMERIA_VPOS_PAY_PAGE_BASE_URL',
+      'https://servicestest.ameriabank.am/VPOS',
+    ).replace(/\/$/, ''),
+    lang: optional('AMERIA_VPOS_LANG', 'en'),
+    /** Sandbox: force amount 10 AMD on InitPayment and skip amount verification. */
+    testOverride: optional('AMERIA_TEST_OVERRIDE', 'false') === 'true',
+  },
+} as const;

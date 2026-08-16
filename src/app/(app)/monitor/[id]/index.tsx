@@ -16,7 +16,6 @@ import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
 import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { registerWalkin, verifyTicket } from '@/lib/api/tickets';
-import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
@@ -154,27 +153,13 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
     setVerifying(true);
     setResult(null);
 
-    const { data: match } = await supabase
-      .from('tickets')
-      .select('id,confirmation_code,ticket_number,position,assignment_id')
-      .eq('queue_id', queueId)
-      .eq('confirmation_code', code)
-      .in('status', ['waiting', 'called', 'in_progress'])
-      .maybeSingle();
-
-    if (!match) {
-      setResult({ ok: false, msg: t('queue.verifyFail') });
-      setVerifying(false);
-      return;
-    }
-
-    const res = await verifyTicket(match.id, code);
-    if (!res.valid) {
+    const res = await verifyTicket(queueId, code);
+    if (!res.valid || !res.ticket) {
       setResult({ ok: false, msg: res.message === 'Expired' ? t('queue.ticketExpired') : t('queue.verifyFail'), ticket: undefined });
       setVerifying(false);
       return;
     }
-    setResult({ ok: true, msg: t('queue.verifySuccess'), ticket: match as Tables<'tickets'> });
+    setResult({ ok: true, msg: t('queue.verifySuccess'), ticket: res.ticket });
     setVerifying(false);
     setCode('');
   }
@@ -189,20 +174,8 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
     const scanCode = match[2];
     setVerifying(true);
     setResult(null);
-    const { data: matchTicket } = await supabase
-      .from('tickets')
-      .select('id,confirmation_code,ticket_number,position,assignment_id')
-      .eq('queue_id', queueId)
-      .eq('confirmation_code', scanCode)
-      .in('status', ['waiting', 'called', 'in_progress'])
-      .maybeSingle();
-    if (!matchTicket) {
-      setResult({ ok: false, msg: t('queue.verifyFail') });
-      setVerifying(false);
-      return;
-    }
-    const res = await verifyTicket(matchTicket.id, scanCode);
-    setResult(res.valid ? { ok: true, msg: t('queue.verifySuccess'), ticket: matchTicket as Tables<'tickets'> } : { ok: false, msg: t('queue.verifyFail') });
+    const res = await verifyTicket(queueId, scanCode);
+    setResult(res.valid && res.ticket ? { ok: true, msg: t('queue.verifySuccess'), ticket: res.ticket } : { ok: false, msg: t('queue.verifyFail') });
     setVerifying(false);
   }
 

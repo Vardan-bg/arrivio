@@ -1,0 +1,317 @@
+import type { TransactionSql } from 'postgres';
+
+import { sql } from '../db';
+
+import { bookTicketTx, type TicketRow } from './booking';
+
+export type StaffRole = 'owner' | 'operator' | null;
+
+/**
+ * Server-side equivalent of the RLS helper is_queue_staff(): queue owner or
+ * active queue operator. The backend bypasses RLS, so every staff-gated
+ * route must run this check explicitly.
+ */
+export async function getStaffRole(queueId: string, userId: string): Promise<StaffRole> {
+  const rows = await sql<{ role: 'owner' | 'operator' }[]>`
+    select case
+             when q.owner_id = ${userId} then 'owner'
+             else 'operator'
+           end as role
+    from queues q
+    left join queue_operators qo
+      on qo.queue_id = q.id and qo.operator_id = ${userId} and qo.status = 'active'
+    where q.id = ${queueId}
+      and (q.owner_id = ${userId} or qo.operator_id is not null)`;
+  return rows[0]?.role ?? null;
+}
+
+async function recomputePositions(queueId: string): Promise<void> {
+  await sql`
+    update tickets t
+    set position = s.rn
+    from (
+      select id, row_number() over (order by position asc) as rn
+      from tickets
+      where queue_id = ${queueId} and status in ('waiting', 'called', 'in_progress')
+    ) s
+    where t.id = s.id and t.position is distinct from s.rn`;
+}
+
+function makeConfirmationCode(): string {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+export type CancelResult =
+  | { ok: true }
+  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid_state'; error: string };
+
+/** Cancel a ticket. Allowed for the ticket owner or queue staff. */
+export async function cancelTicket(ticketId: string, userId: string): Promise<CancelResult> {
+  const rows = await sql<{ id: string; queue_id: string; user_id: string; status: string }[]>`
+    select id, queue_id, user_id, status from tickets where id = ${ticketId}`;
+  const ticket = rows[0];
+  if (!ticket) {
+    return { ok: false, code: 'not_found', error: 'Ticket not found' };
+  }
+  if (ticket.user_id !== userId && !(await getStaffRole(ticket.queue_id, userId))) {
+    return { ok: false, code: 'forbidden', error: 'Not allowed to cancel this ticket' };
+  }
+  if (ticket.status === 'cancelled') {
+    return { ok: true };
+  }
+  if (ticket.status === 'completed' || ticket.status === 'no_show') {
+    return { ok: false, code: 'invalid_state', error: `Ticket is already ${ticket.status}` };
+  }
+  await sql`update tickets set status = 'cancelled' where id = ${ticketId}`;
+  await recomputePositions(ticket.queue_id);
+  return { ok: true };
+}
+
+const ACTIONABLE_STATUSES = ['called', 'in_progress', 'completed', 'cancelled', 'no_show'] as const;
+export type ActionableStatus = (typeof ACTIONABLE_STATUSES)[number];
+
+export type StatusResult =
+  | { ok: true; ticket: TicketRow }
+  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid_status'; error: string };
+
+/** Staff status transition (call / start / complete / cancel / no-show). */
+export async function updateTicketStatus(
+  ticketId: string,
+  status: ActionableStatus,
+  userId: string,
+): Promise<StatusResult> {
+  if (!ACTIONABLE_STATUSES.includes(status)) {
+    return { ok: false, code: 'invalid_status', error: 'Invalid status' };
+  }
+  const rows = await sql<{ id: string; queue_id: string }[]>`
+    select id, queue_id from tickets where id = ${ticketId}`;
+  const ticket = rows[0];
+  if (!ticket) {
+    return { ok: false, code: 'not_found', error: 'Ticket not found' };
+  }
+  if (!(await getStaffRole(ticket.queue_id, userId))) {
+    return { ok: false, code: 'forbidden', error: 'Only queue staff can update ticket status' };
+  }
+
+  const now = new Date().toISOString();
+  const updated = await sql<TicketRow[]>`
+    update tickets set
+      status = ${status},
+      service_start_time = case when ${status} = 'in_progress' then ${now}::timestamptz else service_start_time end,
+      completion_time = case when ${status} = 'completed' then ${now}::timestamptz else completion_time end,
+      checked_in_at = case when ${status} = 'called' then ${now}::timestamptz else checked_in_at end
+    where id = ${ticketId}
+    returning *`;
+  const result = updated[0];
+  if (!result) {
+    return { ok: false, code: 'not_found', error: 'Ticket not found' };
+  }
+  if (status === 'cancelled' || status === 'no_show') {
+    await recomputePositions(result.queue_id);
+  }
+  return { ok: true, ticket: result };
+}
+
+export type VerifyResult =
+  | { ok: true; ticket: TicketRow }
+  | { ok: false; code: 'forbidden' | 'invalid' | 'expired'; error: string };
+
+/**
+ * Verify a confirmation code for a queue and check the ticket in. Staff-only.
+ * Lookup by (queue_id, code) happens server-side so the code is never
+ * cross-checked against client-supplied ticket ids.
+ */
+export async function verifyTicket(
+  queueId: string,
+  code: string,
+  userId: string,
+): Promise<VerifyResult> {
+  if (!(await getStaffRole(queueId, userId))) {
+    return { ok: false, code: 'forbidden', error: 'Only queue staff can verify tickets' };
+  }
+  const rows = await sql<TicketRow[]>`
+    select * from tickets
+    where queue_id = ${queueId}
+      and confirmation_code = ${code}
+      and status in ('waiting', 'called', 'in_progress')`;
+  const ticket = rows[0];
+  if (!ticket) {
+    return { ok: false, code: 'invalid', error: 'Ticket not found or code mismatch' };
+  }
+  if (ticket.check_in_deadline && new Date(ticket.check_in_deadline) < new Date()) {
+    await sql`update tickets set status = 'cancelled' where id = ${ticket.id}`;
+    await recomputePositions(queueId);
+    return { ok: false, code: 'expired', error: 'Ticket expired' };
+  }
+  const now = new Date();
+  const checkedInAt =
+    ticket.slot_start && now < new Date(ticket.slot_start)
+      ? (ticket.check_in_deadline ?? ticket.slot_start)
+      : now.toISOString();
+  const updated = await sql<TicketRow[]>`
+    update tickets set checked_in_at = ${checkedInAt}
+    where id = ${ticket.id}
+    returning *`;
+  return { ok: true, ticket: updated[0] ?? ticket };
+}
+
+export type WalkinResult =
+  | { ok: true; ticket: TicketRow }
+  | { ok: false; code: 'forbidden' | 'not_found' | 'failed'; error: string };
+
+/**
+ * Register a walk-in: staff checks the customer in immediately, assigning
+ * the first slot today with spare operator capacity (port of the client
+ * registerWalkin). Serialized per queue with an advisory lock, same as
+ * bookTicketTx, so the slot-capacity scan cannot race.
+ */
+export async function registerWalkin(
+  queueId: string,
+  userId: string,
+  assignmentId: string | null,
+  staffUserId: string,
+): Promise<WalkinResult> {
+  if (!(await getStaffRole(queueId, staffUserId))) {
+    return { ok: false, code: 'forbidden', error: 'Only queue staff can register walk-ins' };
+  }
+
+  try {
+    return await sql.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtextextended(${queueId}, 0))`;
+
+      const checkedInAt = new Date();
+      let slotStart: string | null = null;
+
+      const queueRows = await tx<{
+        slot_duration: number | null;
+        working_hours: Record<string, { start?: string; end?: string }> | null;
+      }[]>`
+        select slot_duration, working_hours from queues where id = ${queueId}`;
+      const queue = queueRows[0];
+      if (!queue) {
+        return { ok: false, code: 'not_found', error: 'Queue not found' };
+      }
+
+      if (queue.slot_duration && queue.working_hours) {
+        const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][checkedInAt.getDay()];
+        const hours = queue.working_hours[todayKey];
+
+        if (hours?.start && hours?.end) {
+          const [sh, sm] = hours.start.split(':').map(Number);
+          const [eh, em] = hours.end.split(':').map(Number);
+          const dayStart = new Date(checkedInAt.getFullYear(), checkedInAt.getMonth(), checkedInAt.getDate());
+          dayStart.setHours(sh, sm, 0, 0);
+          const dayEnd = new Date(checkedInAt.getFullYear(), checkedInAt.getMonth(), checkedInAt.getDate());
+          dayEnd.setHours(eh, em, 0, 0);
+
+          const slots: Date[] = [];
+          const cur = new Date(dayStart);
+          while (cur < dayEnd) {
+            if (cur > checkedInAt) slots.push(new Date(cur));
+            cur.setMinutes(cur.getMinutes() + queue.slot_duration);
+          }
+
+          if (slots.length > 0) {
+            const countRows = await tx<{ slot_start: string; c: number }[]>`
+              select slot_start, count(*)::int as c from tickets
+              where queue_id = ${queueId}
+                and status in ('waiting', 'called', 'in_progress')
+                and slot_start >= ${dayStart.toISOString()}
+                and slot_start < ${dayEnd.toISOString()}
+              group by slot_start`;
+            const counts: Record<string, number> = {};
+            for (const r of countRows) {
+              counts[new Date(r.slot_start).toISOString()] = r.c;
+            }
+            const crewRows = await tx`select get_queue_operator_count(${queueId}) as n`;
+            const maxCrew = Math.max(Number(crewRows[0]?.n ?? 1), 1);
+
+            slotStart = slots[0].toISOString();
+            for (const slot of slots) {
+              const s = slot.toISOString();
+              if ((counts[s] ?? 0) < maxCrew) {
+                slotStart = s;
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      const booked = await bookTicketTx(tx, {
+        queueId,
+        userId,
+        assignmentId,
+        slotStart: slotStart ? new Date(slotStart) : null,
+        slotEnd: null,
+      });
+      if (!booked.ok) {
+        return { ok: false, code: 'failed', error: booked.error };
+      }
+
+      const updated = await tx<TicketRow[]>`
+        update tickets set checked_in_at = ${checkedInAt.toISOString()}
+        where id = ${booked.ticket.id}
+        returning *`;
+      return { ok: true, ticket: updated[0] ?? booked.ticket };
+    });
+  } catch (e) {
+    return { ok: false, code: 'failed', error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export type ExtendResult =
+  | { ok: true; ticket: TicketRow }
+  | { ok: false; code: 'not_found' | 'forbidden'; error: string };
+
+/**
+ * Extend a ticket's check-in deadline. Allowed for the ticket owner or queue
+ * staff. Afterwards the active list is re-ordered by check-in deadline
+ * (nulls first), then position — same as the client version.
+ */
+export async function extendCheckInDeadline(
+  ticketId: string,
+  minutes: number,
+  userId: string,
+): Promise<ExtendResult> {
+  const rows = await sql<{
+    id: string;
+    queue_id: string;
+    user_id: string;
+    check_in_deadline: string | null;
+  }[]>`
+    select id, queue_id, user_id, check_in_deadline from tickets where id = ${ticketId}`;
+  const ticket = rows[0];
+  if (!ticket) {
+    return { ok: false, code: 'not_found', error: 'Ticket not found' };
+  }
+  if (ticket.user_id !== userId && !(await getStaffRole(ticket.queue_id, userId))) {
+    return { ok: false, code: 'forbidden', error: 'Not allowed to extend this ticket' };
+  }
+
+  const current = ticket.check_in_deadline ? new Date(ticket.check_in_deadline) : new Date();
+  const updated = new Date(current.getTime() + minutes * 60000);
+
+  const result = await sql<TicketRow[]>`
+    update tickets set check_in_deadline = ${updated.toISOString()}
+    where id = ${ticketId}
+    returning *`;
+  const out = result[0];
+  if (!out) {
+    return { ok: false, code: 'not_found', error: 'Ticket not found' };
+  }
+
+  await sql`
+    update tickets t
+    set position = s.rn
+    from (
+      select id, row_number() over (
+        order by check_in_deadline asc nulls first, position asc
+      ) as rn
+      from tickets
+      where queue_id = ${ticket.queue_id} and status in ('waiting', 'called', 'in_progress')
+    ) s
+    where t.id = s.id and t.position is distinct from s.rn`;
+
+  return { ok: true, ticket: out };
+}
