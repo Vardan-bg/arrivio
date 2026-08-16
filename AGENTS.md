@@ -370,7 +370,12 @@ Migration plan phases: 0 skeleton ✅, 1 payments ✅, 2 booking/ticket writes �
 minted HS256 token + Playwright UI: owner dashboard reads, invite→pending→remove),
 4 monitors ✅ (kill Edge Functions), 5 analytics/subscriptions ✅,
 6 auth off Supabase ✅ (backend login/signup/me/email-exists; UI login/signout
-round-trip verified via Playwright), 7 realtime → SSE/WS. Known security holes found in analysis (to fix
+round-trip verified via Playwright), 7 realtime → WS ✅ (pg_notify trigger on
+tickets → backend sql.listen → ws server on /ws, subscribe msg with Bearer token,
+change signal only — clients refetch via RLS-filtered PostgREST; client hook
+useQueueTicketsRealtime rewritten (WS + reconnect, no supabase.channel); live
+UI update verified via Playwright: external booking appeared without reload).
+Known security holes found in analysis (to fix
 in later phases): client-side role-flag self-grant, org rates self-editable,
 Edge Functions lack caller authz, queue_monitors plaintext passwords.
 

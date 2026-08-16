@@ -1,24 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { getQueueTickets } from '@/lib/api/tickets';
-import { supabase } from '@/lib/supabase';
-import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
+import { getToken } from '@/lib/token-store';
 
 type Ticket = import('@/types/database').Tables<'tickets'> & {
-  profile?: { first_name: string | null; last_name: string | null } | null;
+ profile?: { first_name: string|null; last_name: string|null }|null;
 };
 
-let instCounter = 0;
+const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+const WS_URL = `${API_URL.replace(/^http/, 'ws')}/ws`;
 
-function hasId(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && 'id' in v;
-}
+const RECONNECT_MS = 3000;
 
 export function useQueueTicketsRealtime(queueId: string) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
-  const instRef = useRef(++instCounter);
-  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   const refresh = useCallback(async () => {
     if (!queueId) return;
@@ -30,45 +26,67 @@ export function useQueueTicketsRealtime(queueId: string) {
     if (!queueId) return;
 
     let cancelled = false;
-    const inst = instRef.current;
+    let ws: WebSocket | null = null;
+    let retry: ReturnType<typeof setTimeout> | null = null;
 
-    getQueueTickets(queueId).then((data) => {
+    const connect = () => {
       if (cancelled) return;
-      setTickets(data as Ticket[]);
-      setLoading(false);
-    });
-
-    const channel = supabase
-      .channel(`tickets:${queueId}:${inst}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'tickets', filter: `queue_id=eq.${queueId}` },
-        (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
-          if (payload.eventType === 'INSERT' && hasId(payload.new)) {
-            const inserted = payload.new as unknown as Ticket;
-            setTickets((prev) => {
-              if (prev.some((t) => t.id === inserted.id)) return prev;
-              return [...prev, inserted];
-            });
-          } else if (payload.eventType === 'UPDATE' && hasId(payload.new)) {
-            const updated = payload.new as unknown as Ticket;
-            setTickets((prev) => prev.map((t) => (t.id === updated.id ? { ...t, ...updated } : t)));
-          } else if (payload.eventType === 'DELETE' && hasId(payload.old)) {
-            const deleted = payload.old as unknown as Ticket;
-            setTickets((prev) => prev.filter((t) => t.id !== deleted.id));
+      try {
+        ws = new WebSocket(WS_URL);
+      } catch {
+        retry = setTimeout(connect, RECONNECT_MS);
+        return;
+      }
+      ws.onopen = () => {
+        getToken().then((token) => {
+          if (token && ws?.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'subscribe', queueId, token }));
           }
-        },
-      )
-      .subscribe();
+        });
+      };
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(String(event.data)) as { type?: string };
+          if (msg.type === 'ticket') void refresh();
+        } catch {
+          // ignore malformed frames
+        }
+      };
+      ws.onclose = () => {
+        if (!cancelled) retry = setTimeout(connect, RECONNECT_MS);
+      };
+      ws.onerror = () => {
+        try {
+          ws?.close();
+        } catch {
+          // already closed
+        }
+      };
+    };
 
-    channelRef.current = channel;
+    connect();
+
+    getQueueTickets(queueId)
+      .then((data) => {
+        if (!cancelled) {
+          setTickets(data as Ticket[]);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoading(false);
+      });
 
     return () => {
       cancelled = true;
-      supabase.removeChannel(channel);
-      channelRef.current = null;
+      if (retry) clearTimeout(retry);
+      try {
+        ws?.close();
+      } catch {
+        // already closed
+      }
     };
-  }, [queueId]);
+  }, [queueId, refresh]);
 
   return { tickets, loading, refresh };
 }

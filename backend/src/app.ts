@@ -10,6 +10,7 @@ import { operatorRoutes } from './routes/operators';
 import { monitorRoutes } from './routes/monitors';
 import { analyticsRoutes } from './routes/analytics';
 import { authRoutes } from './routes/auth';
+import { realtime } from './plugins/realtime';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: true });
@@ -29,6 +30,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(monitorRoutes);
   await app.register(analyticsRoutes);
   await app.register(authRoutes);
+  await app.register(realtime);
 
   return app;
 }
