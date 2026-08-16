@@ -1,30 +1,25 @@
-import { supabase } from '@/lib/supabase';
+import { apiFetch } from '@/lib/api-client';
 
-type MonitorCredentials = { email: string; password: string };
+export type MonitorCredentials = { email: string; password?: string };
 
-export async function createQueueMonitor(queueId: string, password: string): Promise<MonitorCredentials | null> {
-  const { data, error } = await supabase.functions.invoke('create-queue-monitor', {
-    body: { queue_id: queueId, password },
+export async function createQueueMonitor(queueId: string): Promise<MonitorCredentials | null> {
+  const { email, password } = await apiFetch<MonitorCredentials>(`/api/queues/${queueId}/monitors`, {
+    method: 'POST',
   });
-  if (error) { console.error('createQueueMonitor err', error); throw error; }
-  return data as MonitorCredentials | null;
+  return { email, password };
 }
 
 export async function changeMonitorPassword(queueId: string, newPassword: string): Promise<MonitorCredentials | null> {
-  const { data, error } = await supabase.functions.invoke('change-monitor-password', {
-    body: { queue_id: queueId, new_password: newPassword },
+  const creds = await apiFetch<MonitorCredentials>(`/api/queues/${queueId}/monitors/password`, {
+    method: 'PATCH',
+    body: { password: newPassword },
   });
-  if (error) { console.error('changeMonitorPassword err', error); throw error; }
-  return data as MonitorCredentials | null;
+  return creds;
 }
 
 export async function getQueueMonitorCredentials(queueId: string): Promise<MonitorCredentials | null> {
-  const { data, error } = await supabase.rpc('get_queue_monitor_credentials', { p_queue_id: queueId });
-  if (error) throw error;
-  return (data ?? [])[0] ?? null;
-}
-
-export async function hasQueueMonitor(queueId: string): Promise<boolean> {
-  const { data } = await supabase.rpc('get_queue_monitor_credentials', { p_queue_id: queueId });
-  return (data ?? []).length > 0;
+  const { monitor } = await apiFetch<{ monitor: MonitorCredentials | null }>(
+    `/api/queues/${queueId}/monitors`,
+  );
+  return monitor;
 }

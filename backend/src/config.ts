@@ -27,6 +27,10 @@ export const config = {
   /** GoTrue JWKS endpoint; when set, ES256 tokens are verified against it. */
   supabaseJwksUrl: optional('SUPABASE_JWKS_URL', ''),
 
+  /** GoTrue admin API (monitor management). Both required for monitor routes. */
+  supabaseUrl: optional('SUPABASE_URL', ''),
+  supabaseServiceRoleKey: optional('SUPABASE_SERVICE_ROLE_KEY', ''),
+
   /** 'ameria' (default, production) or 'mock' (dev; enables /api/payments/mock-pay). */
   paymentProvider: optional('PAYMENT_PROVIDER', 'ameria'),
 

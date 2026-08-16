@@ -188,7 +188,7 @@ export default function QueueManageScreen() {
         setLoading(false);
       });
       getQueueMonitorCredentials(id!).then((creds) => {
-        if (creds) { setMonitorEmail(creds.email); setMonitorPassword(creds.password); }
+        if (creds) { setMonitorEmail(creds.email); setMonitorPassword(creds.password ?? ''); }
       }).catch(() => {});
     }, [id, user]),
   );
@@ -197,10 +197,11 @@ export default function QueueManageScreen() {
     if (!id) return;
     setCreatingMonitor(true);
     try {
-      const pass = String(Math.floor(10000000 + Math.random() * 90000000));
-      const creds = await createQueueMonitor(id, pass);
-      if (creds) { setMonitorEmail(creds.email); setMonitorPassword(creds.password); }
-    } catch { }
+      const creds = await createQueueMonitor(id);
+      if (creds) { setMonitorEmail(creds.email); setMonitorPassword(creds.password ?? ''); }
+    } catch {
+      getQueueMonitorCredentials(id!).then((c) => { if (c) setMonitorEmail(c.email); }).catch(() => {});
+    }
     setCreatingMonitor(false);
   }
 
@@ -209,7 +210,7 @@ export default function QueueManageScreen() {
     setChangingMonPass(true);
     try {
       const creds = await changeMonitorPassword(id, newMonPassword);
-      if (creds) { setMonitorPassword(creds.password); setNewMonPassword(''); }
+      if (creds) { setMonitorPassword(creds.password ?? ''); setNewMonPassword(''); }
     } catch { }
     setChangingMonPass(false);
   }
@@ -381,13 +382,15 @@ export default function QueueManageScreen() {
               <ThemedText type="smallBold">{t('queue.monitorEmail')}:</ThemedText>
               <ThemedText selectable>{monitorEmail}</ThemedText>
             </ThemedView>
-            <ThemedView style={styles.credRow}>
-              <ThemedText type="smallBold">{t('queue.monitorPassword')}:</ThemedText>
-              <ThemedText selectable>{showMonPassword ? monitorPassword : '••••••••'}</ThemedText>
-              <Pressable onPress={() => setShowMonPassword(!showMonPassword)}>
-                <ThemedText>{showMonPassword ? '🙈' : '👁️'}</ThemedText>
-              </Pressable>
-            </ThemedView>
+            {monitorPassword ? (
+              <ThemedView style={styles.credRow}>
+                <ThemedText type="smallBold">{t('queue.monitorPassword')}:</ThemedText>
+                <ThemedText selectable>{showMonPassword ? monitorPassword : '••••••••'}</ThemedText>
+                <Pressable onPress={() => setShowMonPassword(!showMonPassword)}>
+                  <ThemedText>{showMonPassword ? '🙈' : '👁️'}</ThemedText>
+                </Pressable>
+              </ThemedView>
+            ) : null}
             <ThemedText type="small">{t('queue.monitorConsoleUrl')}</ThemedText>
             <ThemedView style={{ flexDirection: 'row', gap: Spacing.one, alignItems: 'center' }}>
               <ThemedInput

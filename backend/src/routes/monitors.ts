@@ -1,0 +1,82 @@
+import { randomBytes } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import { sql } from '../db';
+import { getStaffRole } from '../lib/tickets';
+import { gotrueCreateUser, gotrueDeleteUser, gotrueUpdateUserPassword } from '../lib/gotrue';
+
+const MONITOR_DOMAIN = '@arrivio.app';
+
+function monitorEmail(queueId: string): string {
+  return `qm-${queueId.slice(0, 8)}${MONITOR_DOMAIN}`;
+}
+
+async function ownerOnQueue(queueId: string, userId: string): Promise<boolean> {
+  return (await getStaffRole(queueId, userId)) === 'owner';
+}
+
+async function staffOnQueue(queueId: string, userId: string): Promise<boolean> {
+  return (await getStaffRole(queueId, userId)) !== null;
+}
+
+export async function monitorRoutes(app: FastifyInstance) {
+  app.get<{ Params: { queueId: string } }>(
+    '/api/queues/:queueId/monitors',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const { queueId } = request.params;
+      if (!(await staffOnQueue(queueId, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const row = await sql<{ email: string }[]>`
+        select email from queue_monitors where queue_id = ${queueId}`;
+      return { monitor: row[0] ?? null };
+    },
+  );
+
+  app.post<{ Params: { queueId: string } }>(
+    '/api/queues/:queueId/monitors',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const { queueId } = request.params;
+      if (!(await ownerOnQueue(queueId, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const existing = await sql`select email from queue_monitors where queue_id = ${queueId}`;
+      if (existing[0]) {
+        return reply.code(409).send({ error: 'already_exists' });
+      }
+      const email = monitorEmail(queueId);
+      const password = randomBytes(8).toString('base64url').slice(0, 12);
+      const created = await gotrueCreateUser(email, password);
+      try {
+        await sql`insert into queue_monitors (queue_id, email) values (${queueId}, ${email})`;
+      } catch (err) {
+        await gotrueDeleteUser(created.id);
+        throw err;
+      }
+      return { email, password };
+    },
+  );
+
+  app.patch<{ Params: { queueId: string }; Body: { password?: string } }>(
+    '/api/queues/:queueId/monitors/password',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const { queueId } = request.params;
+      if (!(await ownerOnQueue(queueId, request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const row = await sql<{ email: string }[]>`
+        select email from queue_monitors where queue_id = ${queueId}`;
+      if (!row[0]) {
+        return reply.code(404).send({ error: 'no_monitor' });
+      }
+      const password = request.body?.password;
+      if (!password || password.length < 6) {
+        return reply.code(400).send({ error: 'password too short' });
+      }
+      await gotrueUpdateUserPassword(row[0].email, password);
+      return { email: row[0].email, password };
+    },
+  );
+}

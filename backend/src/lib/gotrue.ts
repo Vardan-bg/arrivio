@@ -1,0 +1,54 @@
+import { config } from '../config';
+
+function adminHeaders(): Record<string, string> {
+  if (!config.supabaseUrl || !config.supabaseServiceRoleKey) {
+    throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for monitor management');
+  }
+  return {
+    apikey: config.supabaseServiceRoleKey,
+    Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
+    'Content-Type': 'application/json',
+  };
+}
+
+export async function gotrueCreateUser(email: string, password: string): Promise<{ id: string }> {
+  const res = await fetch(`${config.supabaseUrl}/auth/v1/admin/users`, {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: JSON.stringify({ email, password, email_confirm: true }),
+  });
+  if (!res.ok) {
+    throw new Error(`GoTrue createUser failed (${res.status}): ${await res.text()}`);
+  }
+  const body = (await res.json()) as { id: string };
+  return body;
+}
+
+export async function gotrueDeleteUser(id: string): Promise<void> {
+  await fetch(`${config.supabaseUrl}/auth/v1/admin/users/${id}`, {
+    method: 'DELETE',
+    headers: adminHeaders(),
+  });
+}
+
+export async function gotrueUpdateUserPassword(email: string, password: string): Promise<void> {
+  const res = await fetch(`${config.supabaseUrl}/auth/v1/admin/users?per_page=1000`, {
+    headers: adminHeaders(),
+  });
+  if (!res.ok) {
+    throw new Error(`GoTrue lookup failed (${res.status})`);
+  }
+  const body = (await res.json()) as { users?: { id: string; email: string }[] };
+  const user = body.users?.find((u) => u.email.toLowerCase() === email.toLowerCase());
+  if (!user) {
+    throw new Error('GoTrue user not found');
+  }
+  const upd = await fetch(`${config.supabaseUrl}/auth/v1/admin/users/${user.id}`, {
+    method: 'PUT',
+    headers: adminHeaders(),
+    body: JSON.stringify({ password }),
+  });
+  if (!upd.ok) {
+    throw new Error(`GoTrue updateUser failed (${upd.status}): ${await upd.text()}`);
+  }
+}

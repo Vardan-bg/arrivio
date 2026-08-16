@@ -154,6 +154,14 @@ payments move to `backend/`.
   GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS in `backend/src/app.ts`; jwks.ts JsonWebKey
   import (node:crypto has none) → local interface.
 
+- src/routes/monitors.ts — GET /api/queues/:queueId/monitors (staff), POST (owner, 409
+  already_exists, creates GoTrue user via src/lib/gotrue.ts admin API, returns
+  email+password ONCE), PATCH .../monitors/password (owner, min 6 chars). Password
+  NEVER stored — migration 20260816000000_monitor_credentials.sql dropped
+  queue_monitors.password + get_queue_monitor_credentials RPC (plaintext leak fix).
+  Requires SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (backend-only env). Gotrue quirk:
+  admin ?email= and ?filter=email&keyword= return wrong/empty results — fetch
+  per_page=1000 + exact match in JS.
 Migration plan phases: 0 skeleton ✅, 1 payments ✅, 2 booking/ticket writes ✅,
 2 booking/ticket writes ✅, 3 org/operator mgmt + invitations ✅ (smoke-tested via
 minted HS256 token + Playwright UI: owner dashboard reads, invite→pending→remove),

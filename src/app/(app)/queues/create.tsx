@@ -251,8 +251,7 @@ export default function CreateQueueScreen() {
       working_hours: buildWorkingHoursJson() as any,
     });
     if (!queue) { setError(t('common.error')); setLoading(false); return; }
-    const monPass = String(Math.floor(10000000 + Math.random() * 90000000));
-    createQueueMonitor(queue.id, monPass).catch(() => {});
+    createQueueMonitor(queue.id).catch(() => {});
     if (router.canGoBack()) router.back();
     else if (selectedOrgId) router.replace(`/(app)/organizations/${selectedOrgId}` as any);
     else router.replace('/(app)/owner' as any);
