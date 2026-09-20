@@ -72,7 +72,7 @@ describe('tickets', () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it('book on paid queue is refused (cannot bypass payment)', async () => {
+  it('book on a paid queue works without payment (price is informational)', async () => {
     const app = await getApp();
     const res = await app.inject({
       method: 'POST',
@@ -80,8 +80,9 @@ describe('tickets', () => {
       payload: { queueId: paidQueueId },
       headers: auth(strangerToken),
     });
-    expect(res.statusCode).toBe(400);
-    expect((res.json() as { error: string }).error).toBe('Queue requires payment');
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { ticket: { id: string; payment_status: string } };
+    expect(body.ticket.payment_status).not.toBe('paid');
   });
 
   it('book free queue creates a waiting ticket with position', async () => {

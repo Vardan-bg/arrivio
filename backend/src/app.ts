@@ -6,11 +6,13 @@ import { authPlugin } from './plugins/auth';
 import { paymentRoutes } from './routes/payments';
 import { ticketRoutes } from './routes/tickets';
 import { orgRoutes } from './routes/orgs';
+import { accountRoutes } from './routes/account';
 import { operatorRoutes } from './routes/operators';
 import { monitorRoutes } from './routes/monitors';
 import { analyticsRoutes } from './routes/analytics';
 import { authRoutes } from './routes/auth';
 import { realtime } from './plugins/realtime';
+import { attendanceRoutes } from './routes/attendance';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: true });
@@ -26,10 +28,12 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(paymentRoutes);
   await app.register(ticketRoutes);
   await app.register(orgRoutes);
+  await app.register(accountRoutes);
   await app.register(operatorRoutes);
   await app.register(monitorRoutes);
   await app.register(analyticsRoutes);
   await app.register(authRoutes);
+  await app.register(attendanceRoutes);
   await app.register(realtime);
 
   return app;

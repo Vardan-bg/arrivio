@@ -1,0 +1,359 @@
+import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Platform, Pressable, ScrollView, Share, StyleSheet } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
+
+import { Button } from '@/components/button';
+import { QRScanner } from '@/components/qr-scanner';
+import { ThemedInput } from '@/components/themed-input';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { useAttendanceRealtime } from '@/hooks/use-attendance-realtime';
+import {
+  checkInAttendance,
+  exportAttendanceRoster,
+  getAttendanceAnalytics,
+  getAttendanceRoster,
+  getNextAttendanceOccurrence,
+  markAttendanceNoShow,
+  manualRegisterAttendance,
+  undoAttendanceCheckIn,
+  type AttendanceOccurrence,
+  type AttendanceRoster,
+  type AttendanceRosterEntry,
+} from '@/lib/api/attendance';
+
+export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const [occurrence, setOccurrence] = useState<AttendanceOccurrence | null>(null);
+  const [roster, setRoster] = useState<AttendanceRoster | null>(null);
+  const [analytics, setAnalytics] = useState<Awaited<
+    ReturnType<typeof getAttendanceAnalytics>
+  > | null>(null);
+  const [query, setQuery] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [manualName, setManualName] = useState('');
+  const [manualEmail, setManualEmail] = useState('');
+  const [manualPhone, setManualPhone] = useState('');
+  const [showScanner, setShowScanner] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [workingId, setWorkingId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const next = await getNextAttendanceOccurrence(queueId);
+      setOccurrence(next);
+      if (next) {
+        setRoster(await getAttendanceRoster(next.id));
+        try {
+          setAnalytics(await getAttendanceAnalytics(next.id));
+        } catch {
+          setAnalytics(null);
+        }
+      } else {
+        setRoster(null);
+        setAnalytics(null);
+      }
+    } catch (e) {
+      setResult({ ok: false, message: e instanceof Error ? e.message : t('common.error') });
+    } finally {
+      setLoading(false);
+    }
+  }, [queueId, t]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  useAttendanceRealtime(queueId, load);
+
+  const filtered = useMemo(() => {
+    if (!roster) return [];
+    const needle = query.trim().toLowerCase();
+    if (!needle) return roster.registrations;
+    return roster.registrations.filter((entry) =>
+      [entry.firstName, entry.lastName, entry.guestName, entry.guestEmail, entry.guestPhone]
+        .filter(Boolean)
+        .some((value) => value!.toLowerCase().includes(needle)),
+    );
+  }, [query, roster]);
+
+  async function runCheckIn(input: {
+    qrSecret?: string;
+    recoveryCode?: string;
+    registrationId?: string;
+  }) {
+    if (!occurrence) return;
+    setResult(null);
+    try {
+      const response = await checkInAttendance(occurrence.id, input);
+      setResult({
+        ok: true,
+        message: response.duplicate
+          ? t('attendance.duplicateCheckIn')
+          : t('attendance.checkInSuccess'),
+      });
+      setRecoveryCode('');
+      await load();
+    } catch (e) {
+      setResult({
+        ok: false,
+        message: e instanceof Error ? e.message : t('attendance.checkInFailed'),
+      });
+    }
+  }
+
+  async function handleScan(data: string) {
+    setShowScanner(false);
+    const match = data.match(/^arrivio:\/\/attendance\/([^/]+)\/(.+)$/);
+    if (!match || match[1] !== occurrence?.id) {
+      setResult({ ok: false, message: t('attendance.invalidQr') });
+      return;
+    }
+    await runCheckIn({ qrSecret: match[2] });
+  }
+
+  async function handleRowAction(
+    entry: AttendanceRosterEntry,
+    action: 'checkIn' | 'undo' | 'noShow',
+  ) {
+    setWorkingId(entry.id);
+    try {
+      if (action === 'checkIn') await runCheckIn({ registrationId: entry.id });
+      if (action === 'undo') {
+        await undoAttendanceCheckIn(entry.id, 'Staff correction');
+        await load();
+      }
+      if (action === 'noShow') {
+        await markAttendanceNoShow(entry.id);
+        await load();
+      }
+    } catch (e) {
+      setResult({ ok: false, message: e instanceof Error ? e.message : t('common.error') });
+    } finally {
+      setWorkingId(null);
+    }
+  }
+
+  async function handleExport() {
+    if (!occurrence) return;
+    try {
+      const { filename, csv } = await exportAttendanceRoster(occurrence.id);
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.click();
+        URL.revokeObjectURL(url);
+      } else {
+        await Share.share({ title: filename, message: csv });
+      }
+    } catch (e) {
+      setResult({ ok: false, message: e instanceof Error ? e.message : t('common.error') });
+    }
+  }
+
+  async function handleManualRegistration() {
+    if (!occurrence || !manualName.trim() || !manualEmail.trim()) return;
+    try {
+      const response = await manualRegisterAttendance(occurrence.id, {
+        firstName: manualName.trim(),
+        email: manualEmail.trim(),
+        phone: manualPhone.trim() || undefined,
+      });
+      setResult({ ok: true, message: t(`attendance.rsvp.${response.registration.rsvpStatus}`) });
+      setManualName('');
+      setManualEmail('');
+      setManualPhone('');
+      await load();
+    } catch (e) {
+      setResult({ ok: false, message: e instanceof Error ? e.message : t('common.error') });
+    }
+  }
+
+  if (loading && !roster) {
+    return (
+      <ThemedView style={styles.center}>
+        <ThemedText>{t('common.loading')}</ThemedText>
+      </ThemedView>
+    );
+  }
+
+  if (!occurrence || !roster) {
+    return (
+      <ThemedView style={styles.center}>
+        <ThemedText>{t('attendance.noOccurrence')}</ThemedText>
+      </ThemedView>
+    );
+  }
+
+  return (
+    <ThemedView style={styles.container}>
+      {showScanner && <QRScanner onScan={handleScan} onClose={() => setShowScanner(false)} />}
+      <ThemedView style={styles.header}>
+        <ThemedText type="title">{t('attendance.staffTitle')}</ThemedText>
+        <ThemedText type="small">
+          {occurrence.queueName} · {new Date(occurrence.startsAt).toLocaleString()}
+        </ThemedText>
+        <ThemedText type="small">
+          {t('attendance.rosterSummary', {
+            registered: roster.counts.going + roster.counts.maybe,
+            checkedIn: roster.counts.checkedIn,
+          })}
+        </ThemedText>
+        {analytics && (
+          <ThemedText type="small">
+            {t('attendance.analyticsSummary', {
+              total: analytics.registrations.total,
+              noShow: analytics.attendance.noShow,
+              rate: Math.round(analytics.attendance.checkInRate * 100),
+            })}
+          </ThemedText>
+        )}
+        <Button
+          title={t('attendance.copyLink')}
+          variant="secondary"
+          onPress={() => {
+            const link =
+              Platform.OS === 'web' && typeof window !== 'undefined'
+                ? `${window.location.origin}/attendance/${occurrence.id}`
+                : `arrivio://attendance/${occurrence.id}`;
+            Clipboard.setStringAsync(link);
+          }}
+        />
+        <Button title={t('attendance.exportRoster')} variant="secondary" onPress={handleExport} />
+      </ThemedView>
+
+      <ThemedView style={styles.actions}>
+        <Button title={t('attendance.scanQr')} onPress={() => setShowScanner(true)} />
+        <ThemedView style={styles.recoveryRow}>
+          <ThemedInput
+            value={recoveryCode}
+            onChangeText={setRecoveryCode}
+            placeholder={t('attendance.recoveryCode')}
+            autoCapitalize="characters"
+            style={styles.recoveryInput}
+          />
+          <Button
+            title={t('attendance.checkIn')}
+            variant="secondary"
+            disabled={!recoveryCode.trim()}
+            onPress={() => runCheckIn({ recoveryCode })}
+          />
+        </ThemedView>
+        <ThemedText type="smallBold">{t('attendance.manualRegistration')}</ThemedText>
+        <ThemedInput
+          value={manualName}
+          onChangeText={setManualName}
+          placeholder={t('common.firstName')}
+        />
+        <ThemedInput
+          value={manualEmail}
+          onChangeText={setManualEmail}
+          placeholder={t('auth.email')}
+          keyboardType="email-address"
+          autoCapitalize="none"
+        />
+        <ThemedInput
+          value={manualPhone}
+          onChangeText={setManualPhone}
+          placeholder={t('attendance.phoneOptional')}
+          keyboardType="phone-pad"
+        />
+        <Button
+          title={t('attendance.addAttendee')}
+          variant="secondary"
+          disabled={!manualName.trim() || !manualEmail.trim()}
+          onPress={handleManualRegistration}
+        />
+      </ThemedView>
+
+      {result && (
+        <ThemedText style={[styles.result, { color: result.ok ? '#15803d' : '#b91c1c' }]}>
+          {result.message}
+        </ThemedText>
+      )}
+
+      <ThemedInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder={t('attendance.searchRoster')}
+      />
+      <ScrollView contentContainerStyle={styles.list}>
+        {filtered.map((entry) => {
+          const displayName =
+            entry.guestName ||
+            [entry.firstName, entry.lastName].filter(Boolean).join(' ') ||
+            entry.guestEmail ||
+            t('attendance.unnamedGuest');
+          const canCheckIn = entry.rsvpStatus === 'going' || entry.rsvpStatus === 'maybe';
+          return (
+            <ThemedView key={entry.id} style={[styles.entry, { borderColor: theme.border }]}>
+              <ThemedView style={styles.entryHeader}>
+                <ThemedView style={{ flex: 1 }}>
+                  <ThemedText type="subtitle">{displayName}</ThemedText>
+                  {entry.guestEmail && <ThemedText type="small">{entry.guestEmail}</ThemedText>}
+                </ThemedView>
+                <ThemedText type="smallBold">{t(`attendance.rsvp.${entry.rsvpStatus}`)}</ThemedText>
+              </ThemedView>
+              <ThemedText type="small">
+                {t(`attendance.status.${entry.attendanceStatus}`)}
+              </ThemedText>
+              <ThemedView style={styles.entryActions}>
+                {canCheckIn && entry.attendanceStatus === 'not_checked_in' && (
+                  <Pressable
+                    disabled={workingId === entry.id}
+                    onPress={() => handleRowAction(entry, 'checkIn')}
+                  >
+                    <ThemedText type="link">{t('attendance.checkIn')}</ThemedText>
+                  </Pressable>
+                )}
+                {entry.attendanceStatus === 'checked_in' && (
+                  <Pressable
+                    disabled={workingId === entry.id}
+                    onPress={() => handleRowAction(entry, 'undo')}
+                  >
+                    <ThemedText type="link">{t('attendance.undoCheckIn')}</ThemedText>
+                  </Pressable>
+                )}
+                {canCheckIn && entry.attendanceStatus === 'not_checked_in' && (
+                  <Pressable
+                    disabled={workingId === entry.id}
+                    onPress={() => handleRowAction(entry, 'noShow')}
+                  >
+                    <ThemedText style={styles.dangerText}>{t('attendance.markNoShow')}</ThemedText>
+                  </Pressable>
+                )}
+              </ThemedView>
+            </ThemedView>
+          );
+        })}
+        {filtered.length === 0 && <ThemedText>{t('attendance.noRosterMatches')}</ThemedText>}
+      </ScrollView>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, padding: Spacing.four, gap: Spacing.two },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
+  header: { gap: Spacing.half },
+  actions: { gap: Spacing.two },
+  recoveryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  recoveryInput: { flex: 1 },
+  result: { fontWeight: '600' },
+  list: { gap: Spacing.two, paddingBottom: Spacing.four },
+  entry: { borderWidth: 1, borderRadius: 10, padding: Spacing.two, gap: Spacing.one },
+  entryHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
+  entryActions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  dangerText: { color: '#b91c1c', fontWeight: '600' },
+});

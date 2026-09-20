@@ -33,12 +33,39 @@ async function startDbListener(app: FastifyInstance) {
       const ev = JSON.parse(payload) as { queue_id?: string; ticket_id?: string; event?: string };
       if (!ev.queue_id) return;
       app.log.debug({ queueId: ev.queue_id, event: ev.event }, 'ticket change');
-      broadcast(ev.queue_id, { type: 'ticket', queueId: ev.queue_id, ticketId: ev.ticket_id ?? null, event: ev.event ?? 'change' });
+      broadcast(ev.queue_id, {
+        type: 'ticket',
+        queueId: ev.queue_id,
+        ticketId: ev.ticket_id ?? null,
+        event: ev.event ?? 'change',
+      });
     } catch (err) {
       app.log.warn({ err }, 'bad notify payload');
     }
   });
-  app.log.info('listening for ticket changes (pg_notify)');
+  await sql.listen('arrivio_attendance_change', (payload) => {
+    try {
+      const ev = JSON.parse(payload) as {
+        queue_id?: string;
+        occurrence_id?: string;
+        event?: string;
+      };
+      if (!ev.queue_id) return;
+      app.log.debug(
+        { queueId: ev.queue_id, occurrenceId: ev.occurrence_id, event: ev.event },
+        'attendance change',
+      );
+      broadcast(ev.queue_id, {
+        type: 'attendance',
+        queueId: ev.queue_id,
+        occurrenceId: ev.occurrence_id ?? null,
+        event: ev.event ?? 'change',
+      });
+    } catch (err) {
+      app.log.warn({ err }, 'bad attendance notify payload');
+    }
+  });
+  app.log.info('listening for ticket and attendance changes (pg_notify)');
 }
 
 let listenerStarted = false;
@@ -57,7 +84,7 @@ async function realtimePlugin(app: FastifyInstance) {
         }
       }, 5000);
 
-      ws.on('message', (raw) => {
+      ws.on('message', async (raw) => {
         let msg: { type?: string; queueId?: string; token?: string };
         try {
           msg = JSON.parse(String(raw));
@@ -70,15 +97,55 @@ async function realtimePlugin(app: FastifyInstance) {
           ws.close();
           return;
         }
-        let verified = false;
+        let userId = '';
         try {
-          app.jwt.verify(msg.token);
-          verified = true;
+          const payload = app.jwt.verify<{ sub?: string }>(msg.token);
+          userId = payload.sub ?? '';
         } catch {
-          verified = false;
+          userId = '';
         }
-        if (!verified) {
+        if (!userId) {
           ws.send(JSON.stringify({ type: 'error', message: 'invalid token' }));
+          ws.close();
+          return;
+        }
+        try {
+          const access = await sql<{ allowed: boolean }[]>`
+            select exists (
+              select 1
+              from queues q
+              where q.id = ${msg.queueId}
+                and (
+                  q.owner_id = ${userId}
+                  or exists (
+                    select 1
+                    from queue_operators qo
+                    where qo.queue_id = q.id
+                      and qo.operator_id = ${userId}
+                      and qo.status = 'active'
+                  )
+                  or exists (
+                    select 1
+                    from queue_monitors qm
+                    join profiles monitor_profile on monitor_profile.email = qm.email
+                    where qm.queue_id = q.id and monitor_profile.id = ${userId}
+                  )
+                  or exists (
+                    select 1
+                    from tickets t
+                    where t.queue_id = q.id
+                      and t.user_id = ${userId}
+                      and t.status not in ('cancelled', 'completed', 'no_show')
+                  )
+                )
+            ) as allowed`;
+          if (!access[0]?.allowed) {
+            ws.send(JSON.stringify({ type: 'error', message: 'queue access denied' }));
+            ws.close();
+            return;
+          }
+        } catch {
+          ws.send(JSON.stringify({ type: 'error', message: 'subscription failed' }));
           ws.close();
           return;
         }

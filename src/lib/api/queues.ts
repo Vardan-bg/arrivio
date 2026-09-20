@@ -50,17 +50,15 @@ export async function updateQueue(id: string, updates: Partial<TablesInsert<'que
   return data;
 }
 
-export async function deleteQueue(id: string): Promise<void> {
-  await supabase.from('queues').delete().eq('id', id);
-}
-
 export async function getActiveQueues(): Promise<Queue[]> {
   const { data } = await supabase
     .from('queues')
-    .select('*, organization:organizations(name)')
+    .select('*, organization:organizations!inner(name, status)')
     .eq('status', 'active')
+    .eq('visibility', 'listed')
+    .eq('organization.status', 'confirmed')
     .order('created_at', { ascending: false });
-  return data ?? [];
+  return (data ?? []).map(({ organization: _organization, ...queue }) => queue as Queue);
 }
 
 export async function getMyOperatorQueues(): Promise<(Queue & { organization: { name: string } | null })[]> {
@@ -80,6 +78,29 @@ export async function getMyOperatorQueues(): Promise<(Queue & { organization: { 
     .eq('status', 'active')
     .order('created_at', { ascending: false });
   return data ?? [];
+}
+
+export type QueueLiveCounts = {
+  waiting: number;
+  called: number;
+  inProgress: number;
+};
+
+export async function getQueuesLiveCounts(queueIds: string[]): Promise<Record<string, QueueLiveCounts>> {
+  if (queueIds.length === 0) return {};
+  const { data } = await supabase
+    .from('tickets')
+    .select('queue_id,status')
+    .in('queue_id', queueIds)
+    .in('status', ['waiting', 'called', 'in_progress']);
+  const counts: Record<string, QueueLiveCounts> = {};
+  for (const row of data ?? []) {
+    const entry = counts[row.queue_id] ?? (counts[row.queue_id] = { waiting: 0, called: 0, inProgress: 0 });
+    if (row.status === 'waiting') entry.waiting += 1;
+    else if (row.status === 'called') entry.called += 1;
+    else if (row.status === 'in_progress') entry.inProgress += 1;
+  }
+  return counts;
 }
 
 export type QueueReport = {

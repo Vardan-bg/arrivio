@@ -33,7 +33,7 @@ const styles = StyleSheet.create({
     padding: Spacing.two,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: 'rgba(128,128,128,0.45)',
     alignItems: 'center',
   },
 });

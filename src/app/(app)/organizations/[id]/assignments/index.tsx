@@ -77,14 +77,14 @@ export default function OrgAssignmentsScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
       <Stack.Screen options={{ title: t('org.assignments'), headerBackTitle: t('common.back') }} />
 
       <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}>

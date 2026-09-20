@@ -4,7 +4,7 @@ import { sql } from '../db';
 
 import { bookTicketTx, type TicketRow } from './booking';
 
-export type StaffRole = 'owner' | 'operator' | null;
+export type StaffRole = 'owner' | 'operator' | 'monitor' | null;
 
 /**
  * Server-side equivalent of the RLS helper is_queue_staff(): queue owner or
@@ -12,16 +12,26 @@ export type StaffRole = 'owner' | 'operator' | null;
  * route must run this check explicitly.
  */
 export async function getStaffRole(queueId: string, userId: string): Promise<StaffRole> {
-  const rows = await sql<{ role: 'owner' | 'operator' }[]>`
+  const rows = await sql<{ role: 'owner' | 'operator' | 'monitor' }[]>`
     select case
              when q.owner_id = ${userId} then 'owner'
-             else 'operator'
+             when qo.operator_id is not null then 'operator'
+             else 'monitor'
            end as role
     from queues q
     left join queue_operators qo
       on qo.queue_id = q.id and qo.operator_id = ${userId} and qo.status = 'active'
     where q.id = ${queueId}
-      and (q.owner_id = ${userId} or qo.operator_id is not null)`;
+      and (
+        q.owner_id = ${userId}
+        or qo.operator_id is not null
+        or exists (
+          select 1
+          from queue_monitors qm
+          join profiles monitor_profile on monitor_profile.email = qm.email
+          where qm.queue_id = q.id and monitor_profile.id = ${userId}
+        )
+      )`;
   return rows[0]?.role ?? null;
 }
 

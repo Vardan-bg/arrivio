@@ -2,6 +2,18 @@ import { sql } from '../db';
 
 export type OrgRole = 'owner' | 'staff' | null;
 
+export async function getMyOrganization(userId: string): Promise<{ id: string } | null> {
+  const rows = await sql<{ id: string }[]>`
+    select id from organizations where owner_id = ${userId} limit 1`;
+  return rows[0] ?? null;
+}
+
+export async function isAdmin(userId: string): Promise<boolean> {
+  const rows = await sql<{ is_admin: boolean }[]>`
+    select is_admin from profiles where id = ${userId}`;
+  return rows[0]?.is_admin === true;
+}
+
 export async function getOrgRole(orgId: string, userId: string): Promise<OrgRole> {
   const rows = await sql<{ role: 'owner' | 'staff' }[]>`
     select case

@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { QRScanner } from '@/components/qr-scanner';
-import { AppColors } from '@/constants/colors';
+import { AttendanceStaffConsole } from '@/components/attendance-staff-console';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
@@ -47,7 +47,11 @@ export default function MonitorConsoleScreen() {
         return ticketDate.getTime() === today.getTime();
       }
       // For queue mode, filter by created_at/booking_time date
-      const created = t.created_at ? new Date(t.created_at) : (t.booking_time ? new Date(t.booking_time) : new Date());
+      const created = t.created_at
+        ? new Date(t.created_at)
+        : t.booking_time
+          ? new Date(t.booking_time)
+          : new Date();
       created.setHours(0, 0, 0, 0);
       return created.getTime() === today.getTime();
     }).length;
@@ -68,13 +72,15 @@ export default function MonitorConsoleScreen() {
         setAssignments([...orgAsgns, ...queueAsgns]);
         setLoading(false);
       })();
-    }, [id])
+    }, [id]),
   );
 
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
@@ -82,17 +88,35 @@ export default function MonitorConsoleScreen() {
   if (!queue) {
     return (
       <SafeAreaView style={styles.container}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.notFound')}</ThemedText>
+        </ThemedView>
+      </SafeAreaView>
+    );
+  }
+
+  if (queue.mode === 'attendance') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <Stack.Screen options={{ title: `${queue.name} — ${t('attendance.staffTitle')}` }} />
+        <AttendanceStaffConsole queueId={id!} />
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.container}>
-      <Stack.Screen options={{ title: `${queue.name} — ${t('monitor.title')}`, headerBackTitle: t('common.back') }} />
+      <Stack.Screen
+        options={{
+          title: `${queue.name} — ${t('monitor.title')}`,
+          headerBackTitle: t('common.back'),
+        }}
+      />
       <ThemedView style={styles.header}>
         <ThemedText type="title">{queue.name}</ThemedText>
-        {queue.organization?.name && <ThemedText type="small">{queue.organization.name}</ThemedText>}
+        {queue.organization?.name && (
+          <ThemedText type="small">{queue.organization.name}</ThemedText>
+        )}
         <ThemedText type="small">{t('queue.waiting', { count: waitingCount })}</ThemedText>
       </ThemedView>
 
@@ -106,16 +130,26 @@ export default function MonitorConsoleScreen() {
               setTab(tabKey);
             }}
           >
-            <ThemedText>{t(`monitor.${tabKey === 'verify' ? 'verifyQr' : 'registerWalkin'}`)}</ThemedText>
+            <ThemedText>
+              {t(`monitor.${tabKey === 'verify' ? 'verifyQr' : 'registerWalkin'}`)}
+            </ThemedText>
           </Pressable>
         ))}
       </ThemedView>
 
       <ScrollView contentContainerStyle={styles.scroll}>
         {tab === 'verify' && <VerifyTab queueId={id!} assignments={assignments} />}
-        {tab === 'walkin' && <WalkinTab key={walkinKey} queueId={id!} assignments={assignments} userId={user?.id} waitingCount={waitingCount} onHome={() => setTab('verify')} />}
+        {tab === 'walkin' && (
+          <WalkinTab
+            key={walkinKey}
+            queueId={id!}
+            assignments={assignments}
+            userId={user?.id}
+            waitingCount={waitingCount}
+            onHome={() => setTab('verify')}
+          />
+        )}
       </ScrollView>
-
     </SafeAreaView>
   );
 }
@@ -136,7 +170,11 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
   const { t } = useTranslation();
   const [code, setCode] = useState('');
   const [verifying, setVerifying] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; msg: string; ticket?: Tables<'tickets'> } | null>(null);
+  const [result, setResult] = useState<{
+    ok: boolean;
+    msg: string;
+    ticket?: Tables<'tickets'>;
+  } | null>(null);
   const [showScanner, setShowScanner] = useState(false);
 
   function pressKey(k: string) {
@@ -155,7 +193,11 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
 
     const res = await verifyTicket(queueId, code);
     if (!res.valid || !res.ticket) {
-      setResult({ ok: false, msg: res.message === 'Expired' ? t('queue.ticketExpired') : t('queue.verifyFail'), ticket: undefined });
+      setResult({
+        ok: false,
+        msg: res.message === 'Expired' ? t('queue.ticketExpired') : t('queue.verifyFail'),
+        ticket: undefined,
+      });
       setVerifying(false);
       return;
     }
@@ -175,7 +217,11 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
     setVerifying(true);
     setResult(null);
     const res = await verifyTicket(queueId, scanCode);
-    setResult(res.valid && res.ticket ? { ok: true, msg: t('queue.verifySuccess'), ticket: res.ticket } : { ok: false, msg: t('queue.verifyFail') });
+    setResult(
+      res.valid && res.ticket
+        ? { ok: true, msg: t('queue.verifySuccess'), ticket: res.ticket }
+        : { ok: false, msg: t('queue.verifyFail') },
+    );
     setVerifying(false);
   }
 
@@ -183,32 +229,61 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
     <ThemedView style={styles.tabBody}>
       {showScanner && <QRScanner onScan={handleScanResult} onClose={() => setShowScanner(false)} />}
       <ThemedView style={styles.codeCol}>
-          <ThemedView style={styles.codeDisplay}>
-            {[0, 1, 2, 3].map((i) => (
-              <ThemedView key={i} style={[styles.codeDot, { borderColor: AppColors.inputBorder }, code[i] && { backgroundColor: AppColors.inputBorder }]}>
-                <ThemedText style={{ fontSize: 28, fontWeight: '700' }}>{code[i] || ''}</ThemedText>
-              </ThemedView>
-            ))}
-          </ThemedView>
-          <ThemedView style={styles.keypad}>
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) => (
-              <Pressable
-                key={k}
-                style={[styles.keyTile, { borderColor: AppColors.inputBorder }, k === '' && { borderColor: 'transparent' }]}
-                onPress={() => { if (k === '⌫') pressBack(); else if (k) pressKey(k); }}
-                disabled={k === ''}
-              >
-                <ThemedText style={{ fontSize: 24, fontWeight: '600' }}>{k}</ThemedText>
-              </Pressable>
-            ))}
-          </ThemedView>
-          <Button title={verifying ? t('common.loading') : t('queue.verify')} onPress={handleVerify} loading={verifying} disabled={code.length < 4} />
-          <Button title={t('monitor.scanQr')} variant="secondary" onPress={() => setShowScanner(true)} />
+        <ThemedView style={styles.codeDisplay}>
+          {[0, 1, 2, 3].map((i) => (
+            <ThemedView
+              key={i}
+              style={[
+                styles.codeDot,
+                { borderColor: 'rgba(128,128,128,0.45)' },
+                code[i] && { backgroundColor: 'rgba(128,128,128,0.45)' },
+              ]}
+            >
+              <ThemedText style={{ fontSize: 28, fontWeight: '700' }}>{code[i] || ''}</ThemedText>
+            </ThemedView>
+          ))}
         </ThemedView>
+        <ThemedView style={styles.keypad}>
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) => (
+            <Pressable
+              key={k}
+              style={[
+                styles.keyTile,
+                { borderColor: 'rgba(128,128,128,0.45)' },
+                k === '' && { borderColor: 'transparent' },
+              ]}
+              onPress={() => {
+                if (k === '⌫') pressBack();
+                else if (k) pressKey(k);
+              }}
+              disabled={k === ''}
+            >
+              <ThemedText style={{ fontSize: 24, fontWeight: '600' }}>{k}</ThemedText>
+            </Pressable>
+          ))}
+        </ThemedView>
+        <Button
+          title={verifying ? t('common.loading') : t('queue.verify')}
+          onPress={handleVerify}
+          loading={verifying}
+          disabled={code.length < 4}
+        />
+        <Button
+          title={t('monitor.scanQr')}
+          variant="secondary"
+          onPress={() => setShowScanner(true)}
+        />
+      </ThemedView>
 
       {result && (
-        <ThemedView style={[styles.resultBanner, { backgroundColor: result.ok ? '#d4edda' : '#f8d7da' }]}>
-          <ThemedText style={{ color: result.ok ? 'green' : 'red', textAlign: 'center', fontWeight: '600' }}>{result.msg}</ThemedText>
+        <ThemedView
+          style={[styles.resultBanner, { backgroundColor: result.ok ? '#d4edda' : '#f8d7da' }]}
+        >
+          <ThemedText
+            style={{ color: result.ok ? 'green' : 'red', textAlign: 'center', fontWeight: '600' }}
+          >
+            {result.msg}
+          </ThemedText>
           {result.ticket && (
             <ThemedView style={{ marginTop: Spacing.one, gap: Spacing.half }}>
               <ThemedText style={{ textAlign: 'center', fontWeight: '600' }}>
@@ -216,7 +291,10 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
               </ThemedText>
               {result.ticket.assignment_id && (
                 <ThemedText style={{ textAlign: 'center' }}>
-                  {t('queue.service')}: {result.ticket.assignment_id ? assignmentPath(result.ticket.assignment_id, assignments) : '—'}
+                  {t('queue.service')}:{' '}
+                  {result.ticket.assignment_id
+                    ? assignmentPath(result.ticket.assignment_id, assignments)
+                    : '—'}
                 </ThemedText>
               )}
             </ThemedView>
@@ -227,7 +305,19 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
   );
 }
 
-function WalkinTab({ queueId, assignments, userId, waitingCount, onHome }: { queueId: string; assignments: Assignment[]; userId?: string; waitingCount: number; onHome: () => void }) {
+function WalkinTab({
+  queueId,
+  assignments,
+  userId,
+  waitingCount,
+  onHome,
+}: {
+  queueId: string;
+  assignments: Assignment[];
+  userId?: string;
+  waitingCount: number;
+  onHome: () => void;
+}) {
   const { t } = useTranslation();
   const [selectedLeaf, setSelectedLeaf] = useState<Assignment | null>(null);
   const [path, setPath] = useState<Assignment[]>([]);
@@ -269,9 +359,15 @@ function WalkinTab({ queueId, assignments, userId, waitingCount, onHome }: { que
   if (done) {
     return (
       <ThemedView style={styles.tabBody}>
-        <ThemedText type="title" style={{ textAlign: 'center' }}>{t('monitor.joined')}</ThemedText>
-        <ThemedText type="title" style={{ textAlign: 'center' }}>{done.ticketNumber}</ThemedText>
-        <ThemedText type="small" style={{ textAlign: 'center' }}>{t('monitor.checkedInNow')}</ThemedText>
+        <ThemedText type="title" style={{ textAlign: 'center' }}>
+          {t('monitor.joined')}
+        </ThemedText>
+        <ThemedText type="title" style={{ textAlign: 'center' }}>
+          {done.ticketNumber}
+        </ThemedText>
+        <ThemedText type="small" style={{ textAlign: 'center' }}>
+          {t('monitor.checkedInNow')}
+        </ThemedText>
         <Button title="⌂ Home" onPress={onHome} />
       </ThemedView>
     );
@@ -285,7 +381,10 @@ function WalkinTab({ queueId, assignments, userId, waitingCount, onHome }: { que
       </ThemedView>
 
       {path.length > 0 && (
-        <Pressable onPress={goBack} style={[styles.optionRow, { borderColor: AppColors.inputBorder }]}>
+        <Pressable
+          onPress={goBack}
+          style={[styles.optionRow, { borderColor: 'rgba(128,128,128,0.45)' }]}
+        >
           <ThemedText>← {t('common.back')}</ThemedText>
         </Pressable>
       )}
@@ -295,7 +394,11 @@ function WalkinTab({ queueId, assignments, userId, waitingCount, onHome }: { que
         return (
           <Pressable
             key={a.id}
-            style={[styles.optionRow, { borderColor: AppColors.inputBorder }, selected && { backgroundColor: '#e5e7eb' }]}
+            style={[
+              styles.optionRow,
+              { borderColor: 'rgba(128,128,128,0.45)' },
+              selected && { backgroundColor: '#e5e7eb' },
+            ]}
             onPress={() => handleSelect(a)}
           >
             <ThemedText>{a.name}</ThemedText>
@@ -325,9 +428,31 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: 'row', justifyContent: 'space-between' },
   codeCol: { alignItems: 'center', gap: Spacing.two },
   codeDisplay: { flexDirection: 'row', gap: 8 },
-  codeDot: { width: 48, height: 56, borderRadius: 8, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
+  codeDot: {
+    width: 48,
+    height: 56,
+    borderRadius: 8,
+    borderWidth: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   keypad: { flexDirection: 'row', flexWrap: 'wrap', width: 180, justifyContent: 'center' },
-  keyTile: { width: 56, height: 56, borderRadius: 8, borderWidth: 1, justifyContent: 'center', alignItems: 'center', margin: 2 },
-  optionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderRadius: 8, padding: Spacing.three },
+  keyTile: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    margin: 2,
+  },
+  optionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: Spacing.three,
+  },
   resultBanner: { padding: Spacing.three, borderRadius: 8 },
 });

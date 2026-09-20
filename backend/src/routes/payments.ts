@@ -11,7 +11,9 @@ type IntentStatus = 'pending' | 'processing' | 'completed' | 'failed';
 type PaymentIntentRow = {
   id: string;
   user_id: string;
-  queue_id: string;
+  queue_id: string | null;
+  org_id: string | null;
+  plan_id: string | null;
   assignment_id: string | null;
   slot_start: string | null;
   slot_end: string | null;
@@ -27,8 +29,10 @@ type PaymentIntentRow = {
 
 function appRedirect(intent: PaymentIntentRow, status: 'success' | 'failed', error?: string): string {
   const params = new URLSearchParams({ status, orderId: String(intent.order_id) });
-  params.set('queueId', intent.queue_id);
+  if (intent.queue_id) params.set('queueId', intent.queue_id);
   if (intent.ticket_id) params.set('ticketId', intent.ticket_id);
+  if (intent.org_id) params.set('orgId', intent.org_id);
+  if (intent.plan_id && !intent.queue_id) params.set('planId', intent.plan_id);
   if (error) params.set('error', error);
   const base =
     intent.platform === 'native'
@@ -37,7 +41,36 @@ function appRedirect(intent: PaymentIntentRow, status: 'success' | 'failed', err
   return `${base}?${params.toString()}`;
 }
 
+/**
+ * H3: fees come from the queue owner's account subscription, so personal
+ * (org-less) queues get the same rates as the rest of the account.
+ */
+async function accountRates(ownerId: string | null): Promise<{ commissionRate: number; flatFee: number }> {
+  if (!ownerId) return { commissionRate: 0.03, flatFee: 0.5 };
+  const rows = await sql<{ commission_rate: number | null; flat_fee: number | null }[]>`
+    select commission_rate, flat_fee from account_subscriptions where owner_id = ${ownerId}`;
+  return {
+    commissionRate: Number(rows[0]?.commission_rate ?? 0.03),
+    flatFee: Number(rows[0]?.flat_fee ?? 0.5),
+  };
+}
+
 export async function paymentRoutes(app: FastifyInstance) {
+  /*
+   * FROZEN: ticket payments.
+   *
+   * A paid queue is informational — the customer pays the organizer at the
+   * venue, and the platform collects no ticket money. The ticket endpoints
+   * below (`/initiate`, `/mock-pay`, `/refund`) are therefore unused by the
+   * app and kept only as a starting point for a future payout model
+   * (sub-merchant / holdback). Do not wire client code back to them without
+   * that decision; see TASKS.md §J and the payout notes.
+   *
+   * Still live here: `/ameria/callback` (subscription finalize) and
+   * `/status/:orderId` (subscription checkout polling). Account-subscription
+   * checkout itself lives in routes/account.ts.
+   */
+
   /**
    * Start a paid booking. Server is the source of truth for price/currency:
    * they are read from the queues table, never from the client.
@@ -194,23 +227,63 @@ export async function paymentRoutes(app: FastifyInstance) {
       }
     }
 
-    // Finalize: fees + ticket + payment columns + intent, one transaction.
-    const orgRows = await sql`
-      select commission_rate, flat_fee from organizations
-      where id = (select organization_id from queues where id = ${current.queue_id})`;
-    const commissionRate = Number(orgRows[0]?.commission_rate ?? 0.03);
-    const flatFee = Number(orgRows[0]?.flat_fee ?? 0.5);
+    // Finalize: fees + ticket (or subscription) + payment columns + intent, one transaction.
+    if (current.plan_id && !current.queue_id) {
+      // Account subscription finalize: apply the plan to the account atomically.
+      const planRows = await sql<{ commission_rate: number | null; flat_fee: number | null }[]>`
+        select commission_rate, flat_fee from subscription_plans where id = ${current.plan_id}`;
+      const plan = planRows[0];
+      if (!plan) {
+        await sql`update payment_intents set status = 'failed', error = 'Invalid plan' where id = ${current.id}`;
+        return reply.redirect(appRedirect(current, 'failed', 'Invalid plan'));
+      }
+      try {
+        await sql.begin(async (tx) => {
+          const now = new Date();
+          const end = new Date(now.getTime() + 30 * 86400000);
+          await tx`
+            insert into account_subscriptions
+              (owner_id, plan_id, tier, commission_rate, flat_fee, started_at, expires_at)
+            values
+              (${current.user_id}, ${current.plan_id}, ${current.plan_id}, ${plan.commission_rate},
+               ${plan.flat_fee}, ${now.toISOString()}, ${end.toISOString()})
+            on conflict (owner_id) do update set
+              plan_id = excluded.plan_id,
+              tier = excluded.tier,
+              commission_rate = excluded.commission_rate,
+              flat_fee = excluded.flat_fee,
+              started_at = excluded.started_at,
+              expires_at = excluded.expires_at`;
+          await tx`
+            update payment_intents set status = 'completed', payment_id = ${paymentId}, updated_at = now()
+            where id = ${current.id}`;
+        });
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        await sql`update payment_intents set status = 'failed', error = ${msg} where id = ${current.id}`;
+        return reply.redirect(appRedirect(current, 'failed', msg));
+      }
+      const doneRows = await sql<PaymentIntentRow[]>`
+        select * from payment_intents where id = ${current.id}`;
+      return reply.redirect(appRedirect(doneRows[0] ?? current, 'success'));
+    }
+
+    // Ticket payment finalize.
+    const rates = await accountRates(
+      (await sql<{ owner_id: string }[]>`select owner_id from queues where id = ${current.queue_id}`)[0]
+        ?.owner_id ?? null,
+    );
     const { platformFee, orgPayout } = calculateFeesStatic(
       Number(current.amount),
-      commissionRate,
-      flatFee,
+      rates.commissionRate,
+      rates.flatFee,
     );
 
     let finalized: { ticket: TicketRow } | { error: string };
     try {
       finalized = await sql.begin(async (tx) => {
         const booked = await bookTicketTx(tx, {
-          queueId: current.queue_id,
+          queueId: current.queue_id!,
           userId: current.user_id,
           assignmentId: current.assignment_id,
           slotStart: current.slot_start ? new Date(current.slot_start) : null,
@@ -274,10 +347,17 @@ export async function paymentRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: 'queueId is required' });
     }
 
-    const queues = await sql`
-      select id, organization_id, is_paid, ticket_price, currency, status
+    const queueRows = await sql<{
+      organization_id: string | null;
+      owner_id: string;
+      is_paid: boolean;
+      ticket_price: number | null;
+      currency: string;
+      status: string;
+    }[]>`
+      select organization_id, owner_id, is_paid, ticket_price, currency, status
       from queues where id = ${queueId}`;
-    const queue = queues[0];
+    const queue = queueRows[0];
     if (!queue || queue.status !== 'active') {
       return reply.code(400).send({ error: 'Queue is not active' });
     }
@@ -285,12 +365,9 @@ export async function paymentRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: 'Queue is not a paid queue' });
     }
 
-    const orgRows = await sql`
-      select commission_rate, flat_fee from organizations where id = ${queue.organization_id}`;
-    const commissionRate = Number(orgRows[0]?.commission_rate ?? 0.03);
-    const flatFee = Number(orgRows[0]?.flat_fee ?? 0.5);
+    const rates = await accountRates(queue.owner_id);
     const amount = Number(queue.ticket_price);
-    const { platformFee, orgPayout } = calculateFeesStatic(amount, commissionRate, flatFee);
+    const { platformFee, orgPayout } = calculateFeesStatic(amount, rates.commissionRate, rates.flatFee);
 
     try {
       const booked = await sql.begin(async (tx) => {
@@ -336,12 +413,14 @@ export async function paymentRoutes(app: FastifyInstance) {
       if (!intent || intent.user_id !== request.userId) {
         return reply.code(404).send({ error: 'Not found' });
       }
-      return {
-        status: intent.status,
-        ticketId: intent.ticket_id,
-        queueId: intent.queue_id,
-        error: intent.error,
-      };
+    return {
+      status: intent.status,
+      ticketId: intent.ticket_id,
+      queueId: intent.queue_id,
+      orgId: intent.org_id,
+      planId: intent.plan_id,
+      error: intent.error,
+    };
     },
   );
 
@@ -362,7 +441,7 @@ export async function paymentRoutes(app: FastifyInstance) {
                q.owner_id as queue_owner_id, o.owner_id as org_owner_id
         from tickets t
         join queues q on q.id = t.queue_id
-        join organizations o on o.id = q.organization_id
+        left join organizations o on o.id = q.organization_id
         where t.id = ${ticketId}`;
       const row = rows[0];
       if (!row) {

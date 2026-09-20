@@ -13,6 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
+import { getNextAttendanceOccurrence } from '@/lib/api/attendance';
 import { cancelTicket, extendCheckInDeadline } from '@/lib/api/tickets';
 import type { Tables } from '@/types/database';
 
@@ -57,8 +58,15 @@ export default function UserQueueScreen() {
     useCallback(() => {
       if (!id || !user) return;
       setPageLoading(true);
-      getQueueById(id).then((q) => {
+      getQueueById(id).then(async (q) => {
         setQueue(q as QueueRow | null);
+        if (q?.mode === 'attendance') {
+          const occurrence = await getNextAttendanceOccurrence(q.id);
+          if (occurrence) {
+            router.replace(`/attendance/${occurrence.id}` as any);
+            return;
+          }
+        }
         setPageLoading(false);
       });
     }, [id, user]),
@@ -67,7 +75,9 @@ export default function UserQueueScreen() {
   if (pageLoading && ticketsLoading) {
     return (
       <SafeAreaView style={styles.container}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
@@ -75,7 +85,9 @@ export default function UserQueueScreen() {
   if (!queue) {
     return (
       <SafeAreaView style={styles.container}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.notFound')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
@@ -89,70 +101,127 @@ export default function UserQueueScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <ThemedView style={[styles.compactHeader, { borderColor: theme.border }]}>
           <ThemedText type="title">{queue.name}</ThemedText>
-          {queue.organization?.name && <ThemedText type="smallBold">{queue.organization.name}</ThemedText>}
+          {queue.organization?.name && (
+            <ThemedText type="smallBold">{queue.organization.name}</ThemedText>
+          )}
           {address.length > 0 && <ThemedText type="small">{address}</ThemedText>}
+          {queue.is_paid && queue.ticket_price ? (
+            <ThemedText type="smallBold" themeColor="textSecondary">
+              {t('queue.paidPrice', {
+                amount: Number(queue.ticket_price).toFixed(2),
+                currency: queue.currency,
+              })}
+            </ThemedText>
+          ) : null}
         </ThemedView>
 
         {myTicket ? (
           <ThemedView style={[styles.ticketCard, { borderColor: theme.border }]}>
             <ThemedView style={styles.ticketTop}>
               <ThemedView>
-                <ThemedText type="smallBold">{myTicket.ticket_number ?? t('queue.yourTicket')}</ThemedText>
+                <ThemedText type="smallBold">
+                  {myTicket.ticket_number ?? t('queue.yourTicket')}
+                </ThemedText>
                 <ThemedText type="title">#{myTicket.position}</ThemedText>
               </ThemedView>
-              <ThemedView style={[
-                styles.badge,
-                myTicket.status === 'waiting' && { backgroundColor: '#f59e0b' },
-                myTicket.status === 'called' && { backgroundColor: '#3b82f6' },
-                myTicket.status === 'in_progress' && { backgroundColor: '#8b5cf6' },
-              ]}>
-                <ThemedText style={styles.badgeText}>{t(`queue.ticketStatus.${myTicket.status}`)}</ThemedText>
+              <ThemedView
+                style={[
+                  styles.badge,
+                  myTicket.status === 'waiting' && { backgroundColor: '#f59e0b' },
+                  myTicket.status === 'called' && { backgroundColor: '#3b82f6' },
+                  myTicket.status === 'in_progress' && { backgroundColor: '#8b5cf6' },
+                ]}
+              >
+                <ThemedText style={styles.badgeText}>
+                  {t(`queue.ticketStatus.${myTicket.status}`)}
+                </ThemedText>
               </ThemedView>
             </ThemedView>
 
             {myTicket.slot_start && (
               <ThemedText type="small">
                 {new Date(myTicket.slot_start).toLocaleDateString()}{' '}
-                {new Date(myTicket.slot_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                {myTicket.check_in_deadline && myTicket.check_in_deadline !== myTicket.slot_start && (
-                  <>
-                    {' '}
-                    <ThemedText style={{ color: '#f59e0b', fontWeight: '600' }}>
-                      {t('queue.delayMinutes', { minutes: Math.round((new Date(myTicket.check_in_deadline).getTime() - new Date(myTicket.slot_start).getTime()) / 60000) })}
-                    </ThemedText>
-                  </>
-                )}
+                {new Date(myTicket.slot_start).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+                {myTicket.check_in_deadline &&
+                  myTicket.check_in_deadline !== myTicket.slot_start && (
+                    <>
+                      {' '}
+                      <ThemedText style={{ color: '#f59e0b', fontWeight: '600' }}>
+                        {t('queue.delayMinutes', {
+                          minutes: Math.round(
+                            (new Date(myTicket.check_in_deadline).getTime() -
+                              new Date(myTicket.slot_start).getTime()) /
+                              60000,
+                          ),
+                        })}
+                      </ThemedText>
+                    </>
+                  )}
               </ThemedText>
             )}
 
             {myTicket.confirmation_code && (
               <ThemedView style={{ alignItems: 'center', gap: Spacing.one }}>
-                <QRCodeDisplay data={`arrivio://verify/${myTicket.queue_id}/${myTicket.confirmation_code}`} size={180} />
-                <ThemedText type="small" style={{ opacity: 0.5 }}>{t('queue.confirmationCode')}</ThemedText>
+                <QRCodeDisplay
+                  data={`arrivio://verify/${myTicket.queue_id}/${myTicket.confirmation_code}`}
+                  size={180}
+                />
+                <ThemedText type="small" style={{ opacity: 0.5 }}>
+                  {t('queue.confirmationCode')}
+                </ThemedText>
               </ThemedView>
             )}
 
             {(myTicket.status === 'waiting' || myTicket.status === 'called') && (
               <ThemedView style={{ gap: Spacing.one }}>
-                {myTicket.check_in_deadline == null || myTicket.check_in_deadline === myTicket.slot_start ? (
+                {myTicket.check_in_deadline == null ||
+                myTicket.check_in_deadline === myTicket.slot_start ? (
                   !showLatePicker ? (
-                    <Button title={t('queue.imLate')} variant="secondary" disabled={extendingLate} onPress={() => setShowLatePicker(true)} />
+                    <Button
+                      title={t('queue.imLate')}
+                      variant="secondary"
+                      disabled={extendingLate}
+                      onPress={() => setShowLatePicker(true)}
+                    />
                   ) : (
                     <ThemedView style={styles.latePicker}>
                       {[5, 10, 15].map((m) => (
-                        <Button key={m} title={t('queue.lateMinutes', { minutes: m })} variant="secondary" disabled={extendingLate} onPress={() => handleExtendLate(m)} />
+                        <Button
+                          key={m}
+                          title={t('queue.lateMinutes', { minutes: m })}
+                          variant="secondary"
+                          disabled={extendingLate}
+                          onPress={() => handleExtendLate(m)}
+                        />
                       ))}
-                      <Button title={t('common.cancel')} variant="secondary" onPress={() => setShowLatePicker(false)} />
+                      <Button
+                        title={t('common.cancel')}
+                        variant="secondary"
+                        onPress={() => setShowLatePicker(false)}
+                      />
                     </ThemedView>
                   )
                 ) : null}
-                <Button title={cancelling ? t('common.loading') : t('queue.cancelBooking')} variant="danger" disabled={cancelling} onPress={handleCancel} />
+                <Button
+                  title={cancelling ? t('common.loading') : t('queue.cancelBooking')}
+                  variant="danger"
+                  disabled={cancelling}
+                  onPress={handleCancel}
+                />
               </ThemedView>
             )}
           </ThemedView>
         ) : (
           <ThemedView style={styles.bookCta}>
-            <Button title={isDisabled ? t('queue.closed') : t('queue.bookNow')} fullWidth disabled={isDisabled} onPress={() => router.push(`/(app)/user/queues/${queue.id}/book` as any)} />
+            <Button
+              title={isDisabled ? t('queue.closed') : t('queue.bookNow')}
+              fullWidth
+              disabled={isDisabled}
+              onPress={() => router.push(`/(app)/user/queues/${queue.id}/book` as any)}
+            />
           </ThemedView>
         )}
       </ScrollView>
@@ -162,10 +231,26 @@ export default function UserQueueScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.four,
+  },
   scroll: { padding: Spacing.four, gap: Spacing.three },
-  compactHeader: { padding: Spacing.three, gap: Spacing.half, borderWidth: 1, borderRadius: Spacing.three },
-  ticketCard: { padding: Spacing.three, gap: Spacing.two, borderWidth: 1, borderRadius: Spacing.three },
+  compactHeader: {
+    padding: Spacing.three,
+    gap: Spacing.half,
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+  },
+  ticketCard: {
+    padding: Spacing.three,
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+  },
   ticketTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   badge: { paddingHorizontal: Spacing.two, paddingVertical: 2, borderRadius: 12 },
   badgeText: { color: '#fff', fontSize: 12, fontWeight: '600' },

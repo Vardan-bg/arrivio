@@ -10,7 +10,6 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
-import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
 import { supabase } from '@/lib/supabase';
@@ -175,14 +174,14 @@ export default function QueueOperatorsScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
       <Stack.Screen options={{ title: t('queue.manage.sectionOperators'), headerBackTitle: t('common.back') }} />
 
       <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}>
@@ -191,7 +190,7 @@ export default function QueueOperatorsScreen() {
           <ThemedView style={styles.row}>
             <ThemedText type="subtitle">{t('queue.manage.sectionAssignments')}</ThemedText>
             <Pressable onPress={() => router.push(`/owner/queues/${id}/assignments` as any)}>
-              <ThemedText style={styles.navLink}>{t('common.edit')}</ThemedText>
+              <ThemedText style={[styles.navLink, { color: theme.primary }]}>{t('common.edit')}</ThemedText>
             </Pressable>
           </ThemedView>
           <ThemedText type="small">Global: {globalAssignments.length} · Queue: {queueAssignments.length}</ThemedText>
@@ -220,10 +219,10 @@ export default function QueueOperatorsScreen() {
                     <ThemedText type="small" style={{ color: person.data.status === 'active' ? 'green' : 'orange' }}>({person.data.status})</ThemedText>
                   </ThemedView>
                   <Pressable onPress={() => handleToggleStatus(person.data.id, person.data.status)}>
-                    <ThemedText style={styles.navLink}>{person.data.status === 'active' ? 'Deactivate' : 'Activate'}</ThemedText>
+                    <ThemedText style={[styles.navLink, { color: theme.primary }]}>{person.data.status === 'active' ? 'Deactivate' : 'Activate'}</ThemedText>
                   </Pressable>
                   <Pressable onPress={() => { setEditOpId(person.data.operator_id); setEditAssignments(expandToLeaves(person.data.assignments.map((a) => a.id))); }}>
-                    <ThemedText style={styles.navLink}>{t('queue.manage.editAssignments')}</ThemedText>
+                    <ThemedText style={[styles.navLink, { color: theme.primary }]}>{t('queue.manage.editAssignments')}</ThemedText>
                   </Pressable>
                   <Pressable onPress={() => handleRemoveOperator(person.data.id)}>
                     <ThemedText style={{ color: 'red' }}>{t('common.remove')}</ThemedText>
@@ -266,10 +265,10 @@ export default function QueueOperatorsScreen() {
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>({t('queue.manage.pending')})</ThemedText>
                   </ThemedView>
                   <Pressable onPress={() => { setInviteEditId(person.data.id); setInviteEditAssignments(expandToLeaves((person.data.metadata as any)?.assignment_ids ?? [])); }}>
-                    <ThemedText style={styles.navLink}>{t('queue.manage.editAssignments')}</ThemedText>
+                    <ThemedText style={[styles.navLink, { color: theme.primary }]}>{t('queue.manage.editAssignments')}</ThemedText>
                   </Pressable>
                   <Pressable onPress={() => setShareOpen(shareOpen === person.data.id ? null : person.data.id)}>
-                    <ThemedText style={styles.navLink}>Share</ThemedText>
+                    <ThemedText style={[styles.navLink, { color: theme.primary }]}>Share</ThemedText>
                   </Pressable>
                   <Pressable onPress={() => handleRemoveInvite(person.data.id)}>
                     <ThemedText style={{ color: 'red' }}>{t('common.remove')}</ThemedText>
@@ -282,13 +281,13 @@ export default function QueueOperatorsScreen() {
                       const url = inviteUrl(person.data.email, person.type === 'inv' ? person.data.token : undefined);
                       return (<>
                         <Pressable onPress={() => openShareLink(`https://t.me/share/url?url=${encodeURIComponent(url)}`)}>
-                          <ThemedText style={styles.navLink}>Telegram</ThemedText>
+                          <ThemedText style={[styles.navLink, { color: theme.primary }]}>Telegram</ThemedText>
                         </Pressable>
                         <Pressable onPress={() => openShareLink(`https://wa.me/?text=${encodeURIComponent(url)}`)}>
-                          <ThemedText style={styles.navLink}>WhatsApp</ThemedText>
+                          <ThemedText style={[styles.navLink, { color: theme.primary }]}>WhatsApp</ThemedText>
                         </Pressable>
                         <Pressable onPress={() => { Clipboard.setStringAsync(url); setShareOpen(null); }}>
-                          <ThemedText style={styles.navLink}>{t('common.copy')}</ThemedText>
+                          <ThemedText style={[styles.navLink, { color: theme.primary }]}>{t('common.copy')}</ThemedText>
                         </Pressable>
                       </>);
                     })()}
@@ -388,6 +387,6 @@ const styles = StyleSheet.create({
   section: { gap: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   checkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, gap: Spacing.one },
-  navLink: { color: AppColors.primary, textDecorationLine: 'underline' },
+  navLink: { textDecorationLine: 'underline' },
   shareRow: { flexDirection: 'row', gap: Spacing.two, paddingLeft: Spacing.two },
 });

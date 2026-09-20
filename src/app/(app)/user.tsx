@@ -57,6 +57,12 @@ export default function UserDashboard() {
           </Pressable>
         </ThemedView>
         <ThemedText>{t('home.welcome')}{profile?.first_name ? `, ${profile.first_name}` : ''}!</ThemedText>
+        <Button
+          title={t('queue.create')}
+          variant="secondary"
+          style={{ marginTop: Spacing.two, alignSelf: 'flex-start' }}
+          onPress={() => router.push('/(app)/queues/create' as any)}
+        />
       </ThemedView>
 
       <ThemedView style={styles.tabRow}>

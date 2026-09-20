@@ -1,0 +1,312 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ScrollView, Share, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Stack, useLocalSearchParams } from 'expo-router';
+
+import { Button } from '@/components/button';
+import { QRCodeDisplay } from '@/components/qr-code';
+import { ThemedInput } from '@/components/themed-input';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { useAuth } from '@/contexts/auth';
+import {
+  cancelAttendanceRegistration,
+  getAttendanceRegistration,
+  getAttendanceOccurrence,
+  getMyAttendanceRegistration,
+  rsvpAttendance,
+  type AttendanceOccurrence,
+  type AttendanceRegistration,
+} from '@/lib/api/attendance';
+
+type Confirmation = {
+  registration: AttendanceRegistration;
+  qrData?: string;
+  recoveryCode?: string;
+  manageToken?: string;
+};
+
+function formatEventDate(occurrence: AttendanceOccurrence): string {
+  return `${new Date(occurrence.startsAt).toLocaleString([], {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })} - ${new Date(occurrence.endsAt).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`;
+}
+
+function buildCalendarText(occurrence: AttendanceOccurrence): string {
+  const stamp = (value: string) =>
+    new Date(value)
+      .toISOString()
+      .replace(/[-:]/g, '')
+      .replace(/\.\d{3}Z$/, 'Z');
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Arrivio//Attendance//EN',
+    'BEGIN:VEVENT',
+    `UID:${occurrence.id}@arrivio`,
+    `DTSTAMP:${stamp(new Date().toISOString())}`,
+    `DTSTART:${stamp(occurrence.startsAt)}`,
+    `DTEND:${stamp(occurrence.endsAt)}`,
+    `SUMMARY:${occurrence.queueName.replace(/[,;\\]/g, '\\$&')}`,
+    occurrence.address
+      ? `LOCATION:${[occurrence.address, occurrence.city, occurrence.country]
+          .filter(Boolean)
+          .join(', ')
+          .replace(/[,;\\]/g, '\\$&')}`
+      : '',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ]
+    .filter(Boolean)
+    .join('\r\n');
+}
+
+export default function AttendanceEventScreen() {
+  const { t } = useTranslation();
+  const { id, registrationId, manageToken } = useLocalSearchParams<{
+    id: string;
+    registrationId?: string;
+    manageToken?: string;
+  }>();
+  const { user, isLoading: authLoading } = useAuth();
+  const [occurrence, setOccurrence] = useState<AttendanceOccurrence | null>(null);
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [rsvpStatus, setRsvpStatus] = useState<'going' | 'maybe'>('going');
+
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    async function load() {
+      try {
+        const event = await getAttendanceOccurrence(id);
+        if (cancelled) return;
+        setOccurrence(event);
+        const restored = registrationId
+          ? await getAttendanceRegistration(registrationId, manageToken)
+          : user
+            ? await getMyAttendanceRegistration(event.id)
+            : null;
+        if (cancelled || !restored) return;
+        setConfirmation({
+          registration: restored.registration,
+          qrData: restored.qrData,
+          recoveryCode: restored.recoveryCode,
+          manageToken,
+        });
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : t('common.error'));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, manageToken, registrationId, t, user]);
+
+  async function handleRsvp() {
+    if (!occurrence || submitting) return;
+    if (!user && (!firstName.trim() || !email.trim())) {
+      setError(t('attendance.guestRequired'));
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const result = await rsvpAttendance(occurrence.id, {
+        rsvpStatus,
+        firstName: firstName.trim() || undefined,
+        lastName: lastName.trim() || undefined,
+        email: email.trim() || undefined,
+        phone: phone.trim() || undefined,
+      });
+      setConfirmation(result);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t('common.error'));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function shareCalendar() {
+    if (!occurrence) return;
+    await Share.share({ message: buildCalendarText(occurrence) });
+  }
+
+  async function handleCancel() {
+    if (!confirmation || confirmation.registration.rsvpStatus === 'cancelled') return;
+    try {
+      await cancelAttendanceRegistration(confirmation.registration.id, confirmation.manageToken);
+      setConfirmation((current) =>
+        current
+          ? {
+              ...current,
+              registration: { ...current.registration, rsvpStatus: 'cancelled' },
+            }
+          : current,
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t('common.error'));
+    }
+  }
+
+  if (authLoading || loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
+      </SafeAreaView>
+    );
+  }
+
+  if (!occurrence) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ThemedView style={styles.center}>
+          <ThemedText>{error ?? t('common.notFound')}</ThemedText>
+        </ThemedView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <Stack.Screen options={{ title: occurrence.queueName }} />
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <ThemedView style={styles.header}>
+          <ThemedText type="title">{occurrence.queueName}</ThemedText>
+          <ThemedText type="smallBold">{occurrence.organizationName}</ThemedText>
+          <ThemedText>{formatEventDate(occurrence)}</ThemedText>
+          {occurrence.description && <ThemedText>{occurrence.description}</ThemedText>}
+          {(occurrence.address || occurrence.city || occurrence.country) && (
+            <ThemedText type="small">
+              {[occurrence.address, occurrence.city, occurrence.country].filter(Boolean).join(', ')}
+            </ThemedText>
+          )}
+          {occurrence.capacity !== null && (
+            <ThemedText type="small">
+              {t('attendance.capacity', { count: occurrence.capacity })}
+            </ThemedText>
+          )}
+        </ThemedView>
+
+        {confirmation ? (
+          <ThemedView style={styles.card}>
+            <ThemedText type="title">{t('attendance.confirmed')}</ThemedText>
+            <ThemedText>{t(`attendance.rsvp.${confirmation.registration.rsvpStatus}`)}</ThemedText>
+            {confirmation.qrData && (
+              <ThemedView style={styles.qrBlock}>
+                <QRCodeDisplay data={confirmation.qrData} size={220} />
+                <ThemedText type="small">{t('attendance.showQr')}</ThemedText>
+              </ThemedView>
+            )}
+            {confirmation.recoveryCode && (
+              <ThemedView style={styles.recovery}>
+                <ThemedText type="small">{t('attendance.recoveryCode')}</ThemedText>
+                <ThemedText type="title" selectable>
+                  {confirmation.recoveryCode}
+                </ThemedText>
+              </ThemedView>
+            )}
+            <Button
+              title={t('attendance.addCalendar')}
+              variant="secondary"
+              onPress={shareCalendar}
+            />
+            {confirmation.registration.rsvpStatus !== 'cancelled' && (
+              <Button title={t('attendance.cancelRsvp')} variant="danger" onPress={handleCancel} />
+            )}
+            <ThemedText type="small">{t('attendance.saveCodeHint')}</ThemedText>
+          </ThemedView>
+        ) : (
+          <ThemedView style={styles.card}>
+            <ThemedText type="subtitle">{t('attendance.rsvpTitle')}</ThemedText>
+            <ThemedView style={styles.choiceRow}>
+              {(['going', 'maybe'] as const).map((value) => (
+                <Button
+                  key={value}
+                  title={t(`attendance.rsvp.${value}`)}
+                  variant={rsvpStatus === value ? 'primary' : 'secondary'}
+                  onPress={() => setRsvpStatus(value)}
+                />
+              ))}
+            </ThemedView>
+            {!user && (
+              <>
+                <ThemedInput
+                  value={firstName}
+                  onChangeText={setFirstName}
+                  placeholder={t('common.firstName')}
+                />
+                <ThemedInput
+                  value={lastName}
+                  onChangeText={setLastName}
+                  placeholder={t('common.lastName')}
+                />
+                <ThemedInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder={t('auth.email')}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+                <ThemedInput
+                  value={phone}
+                  onChangeText={setPhone}
+                  placeholder={t('attendance.phoneOptional')}
+                  keyboardType="phone-pad"
+                />
+              </>
+            )}
+            {error && <ThemedText style={styles.error}>{error}</ThemedText>}
+            <Button
+              title={submitting ? t('common.loading') : t('attendance.rsvpButton')}
+              onPress={handleRsvp}
+              loading={submitting}
+            />
+            {!user && <ThemedText type="small">{t('attendance.guestHint')}</ThemedText>}
+          </ThemedView>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.four },
+  scroll: {
+    padding: Spacing.four,
+    gap: Spacing.three,
+    maxWidth: 720,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  header: { gap: Spacing.one },
+  card: {
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+  },
+  choiceRow: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
+  qrBlock: { alignItems: 'center', gap: Spacing.one },
+  recovery: { alignItems: 'center', gap: Spacing.half },
+  error: { color: '#b91c1c' },
+});

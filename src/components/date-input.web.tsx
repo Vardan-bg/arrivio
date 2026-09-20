@@ -24,7 +24,7 @@ export function DateInput({ value, onChange }: Props) {
 const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: 'rgba(128,128,128,0.45)',
     borderRadius: 8,
     padding: 8,
     fontSize: 16,

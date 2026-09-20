@@ -1,0 +1,1142 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  randomInt,
+  timingSafeEqual,
+} from 'node:crypto';
+import type { TransactionSql } from 'postgres';
+
+import { sql } from '../db';
+import { config } from '../config';
+
+import { getStaffRole } from './tickets';
+
+export type RsvpStatus = 'going' | 'maybe' | 'declined' | 'waitlisted' | 'cancelled';
+export type RequestedRsvpStatus = Exclude<RsvpStatus, 'waitlisted' | 'cancelled'>;
+export type AttendanceStatus = 'not_checked_in' | 'checked_in' | 'checked_out' | 'no_show';
+
+export type AttendanceOccurrence = {
+  id: string;
+  queueId: string;
+  queueName: string;
+  description: string | null;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  organizationId: string;
+  organizationName: string;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  capacity: number | null;
+  registrationOpenAt: string | null;
+  registrationCloseAt: string | null;
+  status: 'active' | 'closed' | 'cancelled';
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AttendanceRegistration = {
+  id: string;
+  occurrenceId: string;
+  userId: string | null;
+  guestName: string | null;
+  guestEmail: string | null;
+  guestPhone: string | null;
+  rsvpStatus: RsvpStatus;
+  attendanceStatus: AttendanceStatus;
+  checkedInAt: string | null;
+  checkedOutAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AttendanceRegistrationPayload = {
+  registration: AttendanceRegistration;
+  qrData?: string;
+  recoveryCode?: string;
+  manageToken?: string;
+};
+
+export type CreateOccurrenceInput = {
+  startsAt: string;
+  endsAt: string;
+  timezone?: string;
+  capacity?: number | null;
+  registrationOpenAt?: string | null;
+  registrationCloseAt?: string | null;
+};
+
+export type RsvpInput = {
+  userId: string | null;
+  rsvpStatus?: RequestedRsvpStatus;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+};
+
+type DateValue = string | Date;
+
+type OccurrenceDbRow = {
+  id: string;
+  queue_id: string;
+  queue_name: string;
+  description: string | null;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  organization_id: string;
+  organization_name: string;
+  starts_at: DateValue;
+  ends_at: DateValue;
+  timezone: string;
+  capacity: number | string | null;
+  registration_open_at: DateValue | null;
+  registration_close_at: DateValue | null;
+  status: 'active' | 'closed' | 'cancelled';
+  created_at: DateValue;
+  updated_at: DateValue;
+};
+
+type RegistrationDbRow = {
+  id: string;
+  occurrence_id: string;
+  user_id: string | null;
+  guest_name: string | null;
+  guest_email: string | null;
+  guest_phone: string | null;
+  rsvp_status: RsvpStatus;
+  attendance_status: AttendanceStatus;
+  qr_secret_hash: string;
+  manage_token_hash: string;
+  recovery_code_hash: string;
+  qr_secret_encrypted: string | null;
+  recovery_code_encrypted: string | null;
+  checked_in_at: DateValue | null;
+  checked_out_at: DateValue | null;
+  created_at: DateValue;
+  updated_at: DateValue;
+};
+
+type RosterDbRow = RegistrationDbRow & {
+  first_name: string | null;
+  last_name: string | null;
+};
+
+type RegistrationWithOccurrenceDbRow = RegistrationDbRow & {
+  queue_id: string;
+  queue_name: string;
+  description: string | null;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  organization_id: string;
+  organization_name: string;
+  starts_at: DateValue;
+  ends_at: DateValue;
+  timezone: string;
+  capacity: number | string | null;
+  registration_open_at: DateValue | null;
+  registration_close_at: DateValue | null;
+  status: 'active' | 'closed' | 'cancelled';
+  occurrence_created_at: DateValue;
+  occurrence_updated_at: DateValue;
+};
+
+type OperationResult =
+  | { ok: true; registration: AttendanceRegistration; duplicate: boolean; operationId: string }
+  | {
+      ok: false;
+      code: 'not_found' | 'forbidden' | 'invalid' | 'invalid_state' | 'conflict';
+      error: string;
+    };
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function isUuid(value: string): boolean {
+  return UUID_PATTERN.test(value);
+}
+
+function toIso(value: DateValue | null): string | null {
+  return value === null ? null : new Date(value).toISOString();
+}
+
+function hashSecret(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+function encryptionKey(): Buffer {
+  return createHash('sha256').update(config.attendanceEncryptionKey, 'utf8').digest();
+}
+
+function encryptSecret(value: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', encryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+  return [iv, cipher.getAuthTag(), encrypted].map((part) => part.toString('base64url')).join('.');
+}
+
+function decryptSecret(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const [ivEncoded, tagEncoded, dataEncoded] = value.split('.');
+    if (!ivEncoded || !tagEncoded || !dataEncoded) return null;
+    const decipher = createDecipheriv(
+      'aes-256-gcm',
+      encryptionKey(),
+      Buffer.from(ivEncoded, 'base64url'),
+    );
+    decipher.setAuthTag(Buffer.from(tagEncoded, 'base64url'));
+    return Buffer.concat([
+      decipher.update(Buffer.from(dataEncoded, 'base64url')),
+      decipher.final(),
+    ]).toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
+function randomSecret(bytes = 32): string {
+  return randomBytes(bytes).toString('base64url');
+}
+
+function randomRecoveryCode(): string {
+  let code = '';
+  for (let i = 0; i < 8; i += 1) code += RECOVERY_ALPHABET[randomInt(RECOVERY_ALPHABET.length)];
+  return code;
+}
+
+function operationId(): string {
+  return randomBytes(16).toString('hex');
+}
+
+function normalizedEmail(value: string | undefined): string | null {
+  const email = value?.trim().toLowerCase() ?? '';
+  return email ? email : null;
+}
+
+function normalizedText(value: string | undefined, maxLength: number): string | null {
+  const text = value?.trim() ?? '';
+  return text ? text.slice(0, maxLength) : null;
+}
+
+function mapOccurrence(row: OccurrenceDbRow): AttendanceOccurrence {
+  return {
+    id: row.id,
+    queueId: row.queue_id,
+    queueName: row.queue_name,
+    description: row.description,
+    address: row.address,
+    city: row.city,
+    country: row.country,
+    organizationId: row.organization_id,
+    organizationName: row.organization_name,
+    startsAt: new Date(row.starts_at).toISOString(),
+    endsAt: new Date(row.ends_at).toISOString(),
+    timezone: row.timezone,
+    capacity: row.capacity === null ? null : Number(row.capacity),
+    registrationOpenAt: toIso(row.registration_open_at),
+    registrationCloseAt: toIso(row.registration_close_at),
+    status: row.status,
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString(),
+  };
+}
+
+function mapRegistration(row: RegistrationDbRow): AttendanceRegistration {
+  return {
+    id: row.id,
+    occurrenceId: row.occurrence_id,
+    userId: row.user_id,
+    guestName: row.guest_name,
+    guestEmail: row.guest_email,
+    guestPhone: row.guest_phone,
+    rsvpStatus: row.rsvp_status,
+    attendanceStatus: row.attendance_status,
+    checkedInAt: toIso(row.checked_in_at),
+    checkedOutAt: toIso(row.checked_out_at),
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString(),
+  };
+}
+
+function sameSecret(hash: string, value: string): boolean {
+  const candidate = Buffer.from(hashSecret(value), 'hex');
+  const stored = Buffer.from(hash, 'hex');
+  return candidate.length === stored.length && timingSafeEqual(candidate, stored);
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === '23505';
+}
+
+function invalidDate(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+async function occurrenceRows(id: string): Promise<OccurrenceDbRow[]> {
+  return sql<OccurrenceDbRow[]>`
+    select ao.id, ao.queue_id, q.name as queue_name, q.organization_id,
+           q.description, q.address, q.city, q.country,
+           o.name as organization_name, ao.starts_at, ao.ends_at, ao.timezone,
+           ao.capacity, ao.registration_open_at, ao.registration_close_at,
+           ao.status, ao.created_at, ao.updated_at
+    from attendance_occurrences ao
+    join queues q on q.id = ao.queue_id
+    join organizations o on o.id = q.organization_id
+    where ao.id = ${id} and q.mode = 'attendance'`;
+}
+
+export type CreateOccurrenceResult =
+  | { ok: true; occurrence: AttendanceOccurrence }
+  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid'; error: string };
+
+export async function createOccurrence(
+  queueId: string,
+  userId: string,
+  input: CreateOccurrenceInput,
+): Promise<CreateOccurrenceResult> {
+  if (!isUuid(queueId) || !isUuid(userId))
+    return { ok: false, code: 'not_found', error: 'Queue not found' };
+
+  const startsAt = invalidDate(input.startsAt);
+  const endsAt = invalidDate(input.endsAt);
+  const openAt =
+    input.registrationOpenAt === undefined ? null : invalidDate(input.registrationOpenAt);
+  const closeAt =
+    input.registrationCloseAt === undefined ? null : invalidDate(input.registrationCloseAt);
+  if (
+    !startsAt ||
+    !endsAt ||
+    endsAt <= startsAt ||
+    (input.registrationOpenAt !== undefined && !openAt) ||
+    (input.registrationCloseAt !== undefined && !closeAt)
+  ) {
+    return { ok: false, code: 'invalid', error: 'Invalid occurrence dates' };
+  }
+  if (openAt && closeAt && closeAt <= openAt) {
+    return {
+      ok: false,
+      code: 'invalid',
+      error: 'Registration close must be after registration open',
+    };
+  }
+  if (openAt && openAt > startsAt) {
+    return {
+      ok: false,
+      code: 'invalid',
+      error: 'Registration open must not be after the occurrence starts',
+    };
+  }
+  if (closeAt && closeAt > startsAt) {
+    return {
+      ok: false,
+      code: 'invalid',
+      error: 'Registration close must not be after the occurrence starts',
+    };
+  }
+  if (
+    input.capacity !== undefined &&
+    input.capacity !== null &&
+    (!Number.isInteger(input.capacity) || input.capacity <= 0)
+  ) {
+    return { ok: false, code: 'invalid', error: 'Capacity must be a positive integer' };
+  }
+  const timezone = input.timezone?.trim() || 'UTC';
+  if (timezone.length > 100) return { ok: false, code: 'invalid', error: 'Timezone is too long' };
+
+  const queues = await sql<{ owner_id: string; mode: string; is_paid: boolean }[]>`
+    select owner_id, mode, is_paid from queues where id = ${queueId}`;
+  const queue = queues[0];
+  if (!queue) return { ok: false, code: 'not_found', error: 'Queue not found' };
+  if (queue.owner_id !== userId)
+    return { ok: false, code: 'forbidden', error: 'Only the queue owner can create occurrences' };
+  if (queue.mode !== 'attendance')
+    return { ok: false, code: 'invalid', error: 'Queue is not an attendance queue' };
+  if (queue.is_paid)
+    return { ok: false, code: 'invalid', error: 'Paid attendance is not supported yet' };
+
+  const inserted = await sql<{ id: string }[]>`
+    insert into attendance_occurrences (
+      queue_id, starts_at, ends_at, timezone, capacity, registration_open_at, registration_close_at
+    ) values (
+      ${queueId}, ${startsAt.toISOString()}, ${endsAt.toISOString()}, ${timezone},
+      ${input.capacity ?? null}, ${openAt?.toISOString() ?? null}, ${closeAt?.toISOString() ?? null}
+    )
+    returning id`;
+  const row = inserted[0];
+  if (!row) return { ok: false, code: 'invalid', error: 'Occurrence insert failed' };
+  const full = await occurrenceRows(row.id);
+  return full[0]
+    ? { ok: true, occurrence: mapOccurrence(full[0]) }
+    : { ok: false, code: 'invalid', error: 'Occurrence insert failed' };
+}
+
+export async function getPublicOccurrence(id: string): Promise<AttendanceOccurrence | null> {
+  if (!isUuid(id)) return null;
+  const rows = await occurrenceRows(id);
+  return rows[0] ? mapOccurrence(rows[0]) : null;
+}
+
+export async function getNextOccurrenceForQueue(
+  queueId: string,
+): Promise<AttendanceOccurrence | null> {
+  if (!isUuid(queueId)) return null;
+  const rows = await sql<OccurrenceDbRow[]>`
+    select ao.id, ao.queue_id, q.name as queue_name, q.organization_id,
+           q.description, q.address, q.city, q.country,
+           o.name as organization_name, ao.starts_at, ao.ends_at, ao.timezone,
+           ao.capacity, ao.registration_open_at, ao.registration_close_at,
+           ao.status, ao.created_at, ao.updated_at
+    from attendance_occurrences ao
+    join queues q on q.id = ao.queue_id
+    join organizations o on o.id = q.organization_id
+    where ao.queue_id = ${queueId}
+      and q.mode = 'attendance'
+      and ao.status = 'active'
+      and ao.ends_at > now()
+    order by ao.starts_at asc
+    limit 1`;
+  return rows[0] ? mapOccurrence(rows[0]) : null;
+}
+
+export type OccurrenceForUser = {
+  occurrence: AttendanceOccurrence;
+  registration: AttendanceRegistration | null;
+};
+
+export async function getOccurrenceForUser(
+  id: string,
+  userId: string,
+): Promise<OccurrenceForUser | null> {
+  if (!isUuid(id) || !isUuid(userId)) return null;
+  const occurrence = await getPublicOccurrence(id);
+  if (!occurrence) return null;
+  const rows = await sql<RegistrationDbRow[]>`
+    select id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+           rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+           recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at
+    from attendance_registrations
+    where occurrence_id = ${id} and user_id = ${userId}
+      and rsvp_status in ('going', 'maybe', 'waitlisted')
+    order by created_at desc limit 1`;
+  return { occurrence, registration: rows[0] ? mapRegistration(rows[0]) : null };
+}
+
+export async function getRegistrationForOccurrence(
+  occurrenceId: string,
+  userId: string,
+): Promise<RegistrationAccessResult | null> {
+  if (!isUuid(occurrenceId) || !isUuid(userId)) return null;
+  const rows = await sql<{ id: string }[]>`
+    select id
+    from attendance_registrations
+    where occurrence_id = ${occurrenceId}
+      and user_id = ${userId}
+      and rsvp_status in ('going', 'maybe', 'waitlisted')
+    order by created_at desc
+    limit 1`;
+  return rows[0] ? getRegistration(rows[0].id, userId) : null;
+}
+
+export type RegistrationAccessResult =
+  | {
+      ok: true;
+      occurrence: AttendanceOccurrence;
+      registration: AttendanceRegistration;
+      qrData?: string;
+      recoveryCode?: string;
+    }
+  | { ok: false; code: 'not_found' | 'forbidden'; error: string };
+
+export async function getRegistration(
+  registrationId: string,
+  userId: string | null,
+  manageToken?: string,
+): Promise<RegistrationAccessResult> {
+  if (!isUuid(registrationId))
+    return { ok: false, code: 'not_found', error: 'Registration not found' };
+  const rows = await sql<RegistrationWithOccurrenceDbRow[]>`
+    select r.id, r.occurrence_id, r.user_id, r.guest_name, r.guest_email, r.guest_phone,
+           r.rsvp_status, r.attendance_status, r.qr_secret_hash, r.manage_token_hash,
+           r.recovery_code_hash, r.qr_secret_encrypted, r.recovery_code_encrypted,
+           r.checked_in_at, r.checked_out_at, r.created_at, r.updated_at,
+           ao.queue_id, q.name as queue_name, q.description, q.address, q.city, q.country,
+           q.organization_id,
+           o.name as organization_name, ao.starts_at, ao.ends_at, ao.timezone,
+           ao.capacity, ao.registration_open_at, ao.registration_close_at,
+           ao.status, ao.created_at as occurrence_created_at, ao.updated_at as occurrence_updated_at
+    from attendance_registrations r
+    join attendance_occurrences ao on ao.id = r.occurrence_id
+    join queues q on q.id = ao.queue_id
+    join organizations o on o.id = q.organization_id
+    where r.id = ${registrationId} and q.mode = 'attendance'`;
+  const row = rows[0];
+  if (!row) return { ok: false, code: 'not_found', error: 'Registration not found' };
+  const authorized =
+    (userId !== null && row.user_id === userId) ||
+    (!!manageToken && sameSecret(row.manage_token_hash, manageToken));
+  if (!authorized)
+    return { ok: false, code: 'forbidden', error: 'Not allowed to view this registration' };
+
+  const occurrence: AttendanceOccurrence = {
+    id: row.occurrence_id,
+    queueId: row.queue_id,
+    queueName: row.queue_name,
+    description: row.description,
+    address: row.address,
+    city: row.city,
+    country: row.country,
+    organizationId: row.organization_id,
+    organizationName: row.organization_name,
+    startsAt: new Date(row.starts_at).toISOString(),
+    endsAt: new Date(row.ends_at).toISOString(),
+    timezone: row.timezone,
+    capacity: row.capacity === null ? null : Number(row.capacity),
+    registrationOpenAt: toIso(row.registration_open_at),
+    registrationCloseAt: toIso(row.registration_close_at),
+    status: row.status,
+    createdAt: new Date(row.occurrence_created_at).toISOString(),
+    updatedAt: new Date(row.occurrence_updated_at).toISOString(),
+  };
+  const qrSecret = decryptSecret(row.qr_secret_encrypted);
+  const recoveryCode = decryptSecret(row.recovery_code_encrypted);
+  return {
+    ok: true,
+    occurrence,
+    registration: mapRegistration(row),
+    qrData: qrSecret ? `arrivio://attendance/${row.occurrence_id}/${qrSecret}` : undefined,
+    recoveryCode: recoveryCode ?? undefined,
+  };
+}
+
+export type RsvpResult =
+  | { ok: true; occurrence: AttendanceOccurrence; payload: AttendanceRegistrationPayload }
+  | {
+      ok: false;
+      code: 'not_found' | 'invalid' | 'registration_not_open' | 'registration_closed' | 'conflict';
+      error: string;
+    };
+
+export async function rsvp(
+  occurrenceId: string,
+  input: RsvpInput,
+  options: { allowAfterStart?: boolean } = {},
+): Promise<RsvpResult> {
+  if (!isUuid(occurrenceId)) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+  if (input.userId !== null && !isUuid(input.userId))
+    return { ok: false, code: 'invalid', error: 'Invalid user id' };
+  const requested = input.rsvpStatus ?? 'going';
+  if (!['going', 'maybe', 'declined'].includes(requested)) {
+    return { ok: false, code: 'invalid', error: 'Invalid RSVP status' };
+  }
+
+  const guestName = input.userId
+    ? null
+    : normalizedText([input.firstName, input.lastName].filter(Boolean).join(' '), 200);
+  const guestEmail = input.userId ? null : normalizedEmail(input.email);
+  const guestPhone = input.userId ? null : normalizedText(input.phone, 50);
+  if (!input.userId && !guestName)
+    return { ok: false, code: 'invalid', error: 'Guest name is required' };
+  if (!input.userId && !guestEmail)
+    return { ok: false, code: 'invalid', error: 'Guest email is required' };
+
+  const qrSecret = randomSecret();
+  const manageToken = randomSecret(24);
+  const recoveryCode = randomRecoveryCode();
+  const qrSecretEncrypted = encryptSecret(qrSecret);
+  const recoveryCodeEncrypted = encryptSecret(recoveryCode);
+
+  try {
+    return await sql.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtextextended(${occurrenceId}, 0))`;
+      const occurrenceRowsInTx = await tx<OccurrenceDbRow[]>`
+        select ao.id, ao.queue_id, q.name as queue_name, q.organization_id,
+               o.name as organization_name, ao.starts_at, ao.ends_at, ao.timezone,
+               ao.capacity, ao.registration_open_at, ao.registration_close_at,
+               ao.status, ao.created_at, ao.updated_at
+        from attendance_occurrences ao
+        join queues q on q.id = ao.queue_id
+        join organizations o on o.id = q.organization_id
+        where ao.id = ${occurrenceId} and q.mode = 'attendance'
+        for update of ao`;
+      const occurrenceRow = occurrenceRowsInTx[0];
+      if (!occurrenceRow) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+      const occurrence = mapOccurrence(occurrenceRow);
+      const now = new Date();
+      if (occurrence.status === 'cancelled')
+        return { ok: false, code: 'registration_closed', error: 'Occurrence is cancelled' };
+      if (occurrence.status !== 'active' || now >= new Date(occurrence.endsAt)) {
+        return { ok: false, code: 'registration_closed', error: 'Registration is closed' };
+      }
+      if (!options.allowAfterStart && now >= new Date(occurrence.startsAt)) {
+        return { ok: false, code: 'registration_closed', error: 'Registration is closed' };
+      }
+      if (
+        !options.allowAfterStart &&
+        occurrence.registrationOpenAt &&
+        now < new Date(occurrence.registrationOpenAt)
+      ) {
+        return { ok: false, code: 'registration_not_open', error: 'Registration is not open' };
+      }
+      if (
+        !options.allowAfterStart &&
+        occurrence.registrationCloseAt &&
+        now >= new Date(occurrence.registrationCloseAt)
+      ) {
+        return { ok: false, code: 'registration_closed', error: 'Registration is closed' };
+      }
+
+      const existingRows = input.userId
+        ? await tx<RegistrationDbRow[]>`
+            select id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+                   rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+                   recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at
+            from attendance_registrations
+            where occurrence_id = ${occurrenceId} and user_id = ${input.userId}
+              and rsvp_status in ('going', 'maybe', 'waitlisted')
+            order by created_at desc limit 1 for update`
+        : guestEmail
+          ? await tx<RegistrationDbRow[]>`
+              select id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+                     rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+                     recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at
+              from attendance_registrations
+              where occurrence_id = ${occurrenceId} and user_id is null
+                and lower(btrim(guest_email)) = ${guestEmail}
+                and rsvp_status in ('going', 'maybe', 'waitlisted')
+              order by created_at desc limit 1 for update`
+          : [];
+      const existing = existingRows[0] ?? null;
+
+      let actualStatus: RsvpStatus = requested;
+      if (requested === 'going' && occurrence.capacity !== null) {
+        const countRows = await tx<{ count: number | string }[]>`
+          select count(*)::int as count from attendance_registrations
+          where occurrence_id = ${occurrenceId} and rsvp_status = 'going'
+            and (${existing?.id ?? null}::uuid is null or id <> ${existing?.id ?? null})`;
+        if (Number(countRows[0]?.count ?? 0) >= occurrence.capacity) actualStatus = 'waitlisted';
+      }
+
+      const values = [
+        occurrenceId,
+        input.userId,
+        guestName,
+        guestEmail,
+        guestPhone,
+        actualStatus,
+        hashSecret(qrSecret),
+        hashSecret(manageToken),
+        hashSecret(recoveryCode),
+        qrSecretEncrypted,
+        recoveryCodeEncrypted,
+      ] as const;
+      const saved = existing
+        ? await tx<RegistrationDbRow[]>`
+            update attendance_registrations set
+              guest_name = ${values[2]}, guest_email = ${values[3]}, guest_phone = ${values[4]},
+              rsvp_status = ${values[5]}, attendance_status = case when ${values[5]} in ('going', 'maybe')
+                then 'not_checked_in' else attendance_status end,
+               qr_secret_hash = ${values[6]}, manage_token_hash = ${values[7]}, recovery_code_hash = ${values[8]},
+               qr_secret_encrypted = ${values[9]}, recovery_code_encrypted = ${values[10]}
+            where id = ${existing.id}
+            returning id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+              rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+              recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at`
+        : await tx<RegistrationDbRow[]>`
+            insert into attendance_registrations (
+              occurrence_id, user_id, guest_name, guest_email, guest_phone, rsvp_status,
+               qr_secret_hash, manage_token_hash, recovery_code_hash,
+               qr_secret_encrypted, recovery_code_encrypted
+             ) values (${values[0]}, ${values[1]}, ${values[2]}, ${values[3]}, ${values[4]}, ${values[5]},
+               ${values[6]}, ${values[7]}, ${values[8]}, ${values[9]}, ${values[10]})
+            returning id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+              rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+              recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at`;
+      const registration = saved[0];
+      if (!registration) return { ok: false, code: 'invalid', error: 'Registration failed' };
+      return {
+        ok: true,
+        occurrence,
+        payload: {
+          registration: mapRegistration(registration),
+          qrData: `arrivio://attendance/${occurrenceId}/${qrSecret}`,
+          recoveryCode,
+          ...(input.userId ? {} : { manageToken }),
+        },
+      };
+    });
+  } catch (error) {
+    if (isUniqueViolation(error))
+      return { ok: false, code: 'conflict', error: 'Registration already exists' };
+    throw error;
+  }
+}
+
+export type CancelResult =
+  | { ok: true; registration: AttendanceRegistration; promoted: AttendanceRegistration | null }
+  | { ok: false; code: 'not_found' | 'forbidden' | 'conflict'; error: string };
+
+async function promoteWaitlisted(
+  tx: TransactionSql,
+  occurrenceId: string,
+  capacity: number | null,
+): Promise<AttendanceRegistration | null> {
+  if (capacity === null) return null;
+  const countRows = await tx<{ count: number | string }[]>`
+    select count(*)::int as count from attendance_registrations
+    where occurrence_id = ${occurrenceId} and rsvp_status = 'going'`;
+  if (Number(countRows[0]?.count ?? 0) >= capacity) return null;
+  const rows = await tx<RegistrationDbRow[]>`
+    select id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+           rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+           recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at
+    from attendance_registrations
+    where occurrence_id = ${occurrenceId} and rsvp_status = 'waitlisted'
+    order by created_at asc, id asc limit 1 for update`;
+  if (!rows[0]) return null;
+  const updated = await tx<RegistrationDbRow[]>`
+    update attendance_registrations set rsvp_status = 'going'
+    where id = ${rows[0].id}
+    returning id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+      rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+      recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at`;
+  return updated[0] ? mapRegistration(updated[0]) : null;
+}
+
+export async function cancelRegistration(
+  registrationId: string,
+  userId: string | null,
+  manageToken?: string,
+): Promise<CancelResult> {
+  if (!isUuid(registrationId))
+    return { ok: false, code: 'not_found', error: 'Registration not found' };
+  const initial = await sql<{ occurrence_id: string; queue_id: string }[]>`
+    select r.occurrence_id, ao.queue_id
+    from attendance_registrations r
+    join attendance_occurrences ao on ao.id = r.occurrence_id
+    where r.id = ${registrationId}`;
+  if (!initial[0]) return { ok: false, code: 'not_found', error: 'Registration not found' };
+  const staff = userId ? await getStaffRole(initial[0].queue_id, userId) : null;
+
+  try {
+    return await sql.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtextextended(${initial[0].occurrence_id}, 0))`;
+      const rows = await tx<(RegistrationDbRow & { capacity: number | string | null })[]>`
+        select r.id, r.occurrence_id, r.user_id, r.guest_name, r.guest_email, r.guest_phone,
+               r.rsvp_status, r.attendance_status, r.qr_secret_hash, r.manage_token_hash,
+               r.recovery_code_hash, r.checked_in_at, r.checked_out_at, r.created_at, r.updated_at,
+               ao.capacity
+        from attendance_registrations r
+        join attendance_occurrences ao on ao.id = r.occurrence_id
+        where r.id = ${registrationId}
+        for update of r`;
+      const row = rows[0];
+      if (!row) return { ok: false, code: 'not_found', error: 'Registration not found' };
+      const authorized =
+        (userId !== null && row.user_id === userId) ||
+        (!!manageToken && sameSecret(row.manage_token_hash, manageToken)) ||
+        staff !== null;
+      if (!authorized)
+        return { ok: false, code: 'forbidden', error: 'Not allowed to cancel this registration' };
+      if (row.rsvp_status === 'cancelled')
+        return { ok: true, registration: mapRegistration(row), promoted: null };
+
+      const cancelled = await tx<RegistrationDbRow[]>`
+        update attendance_registrations set rsvp_status = 'cancelled'
+        where id = ${registrationId}
+        returning id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+          rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+          recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at`;
+      const promoted = await promoteWaitlisted(
+        tx,
+        initial[0].occurrence_id,
+        row.capacity === null ? null : Number(row.capacity),
+      );
+      return cancelled[0]
+        ? { ok: true, registration: mapRegistration(cancelled[0]), promoted }
+        : { ok: false, code: 'conflict', error: 'Registration could not be cancelled' };
+    });
+  } catch (error) {
+    if (isUniqueViolation(error))
+      return { ok: false, code: 'conflict', error: 'Registration update conflicted' };
+    throw error;
+  }
+}
+
+export type RosterEntry = AttendanceRegistration & {
+  firstName: string | null;
+  lastName: string | null;
+};
+
+export type RosterResult =
+  | {
+      ok: true;
+      occurrence: AttendanceOccurrence;
+      registrations: RosterEntry[];
+      counts: Record<RsvpStatus | 'checkedIn', number>;
+    }
+  | { ok: false; code: 'not_found' | 'forbidden'; error: string };
+
+export async function getRoster(occurrenceId: string, userId: string): Promise<RosterResult> {
+  if (!isUuid(occurrenceId)) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+  const occurrence = await getPublicOccurrence(occurrenceId);
+  if (!occurrence) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+  if (!(await getStaffRole(occurrence.queueId, userId)))
+    return { ok: false, code: 'forbidden', error: 'Only queue staff can view the roster' };
+  const rows = await sql<RosterDbRow[]>`
+    select r.id, r.occurrence_id, r.user_id, r.guest_name, r.guest_email, r.guest_phone,
+           r.rsvp_status, r.attendance_status, r.qr_secret_hash, r.manage_token_hash,
+           r.recovery_code_hash, r.checked_in_at, r.checked_out_at, r.created_at, r.updated_at,
+           p.first_name, p.last_name
+    from attendance_registrations r
+    left join profiles p on p.id = r.user_id
+    where r.occurrence_id = ${occurrenceId}
+    order by r.created_at asc`;
+  const registrations = rows.map((row) => ({
+    ...mapRegistration(row),
+    firstName: row.first_name,
+    lastName: row.last_name,
+  }));
+  const counts: Record<RsvpStatus | 'checkedIn', number> = {
+    going: 0,
+    maybe: 0,
+    declined: 0,
+    waitlisted: 0,
+    cancelled: 0,
+    checkedIn: 0,
+  };
+  for (const registration of registrations) {
+    counts[registration.rsvpStatus] += 1;
+    if (registration.attendanceStatus === 'checked_in') counts.checkedIn += 1;
+  }
+  return { ok: true, occurrence, registrations, counts };
+}
+
+export type CheckInInput = {
+  qrSecret?: string;
+  recoveryCode?: string;
+  registrationId?: string;
+  operationId?: string;
+};
+
+export async function checkIn(
+  occurrenceId: string,
+  actorId: string,
+  input: CheckInInput,
+): Promise<OperationResult> {
+  if (!isUuid(occurrenceId)) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+  const occurrence = await getPublicOccurrence(occurrenceId);
+  if (!occurrence) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+  if (occurrence.status === 'cancelled') {
+    return { ok: false, code: 'invalid_state', error: 'Occurrence is cancelled' };
+  }
+  if (!(await getStaffRole(occurrence.queueId, actorId)))
+    return { ok: false, code: 'forbidden', error: 'Only queue staff can check in attendees' };
+  if (input.registrationId && !isUuid(input.registrationId))
+    return { ok: false, code: 'invalid', error: 'Invalid registration id' };
+  if (!input.registrationId && !input.qrSecret && !input.recoveryCode)
+    return {
+      ok: false,
+      code: 'invalid',
+      error: 'A QR secret, recovery code, or registration id is required',
+    };
+  const opId = input.operationId?.trim() || operationId();
+  if (opId.length > 128) return { ok: false, code: 'invalid', error: 'Operation id is too long' };
+
+  return sql
+    .begin(async (tx): Promise<OperationResult> => {
+      await tx`select pg_advisory_xact_lock(hashtextextended(${occurrenceId}, 0))`;
+      const prior = await tx<{ registration_id: string }[]>`
+      select registration_id from attendance_checkin_events where operation_id = ${opId}`;
+      if (prior[0]) {
+        if (prior[0].registration_id !== input.registrationId && input.registrationId) {
+          return { ok: false, code: 'conflict', error: 'Operation id was already used' };
+        }
+        const priorRows = await tx<RegistrationDbRow[]>`
+        select id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+               rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+               recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at
+        from attendance_registrations where id = ${prior[0].registration_id}`;
+        return priorRows[0]
+          ? {
+              ok: true,
+              registration: mapRegistration(priorRows[0]),
+              duplicate: true,
+              operationId: opId,
+            }
+          : { ok: false, code: 'not_found', error: 'Registration not found' };
+      }
+
+      let rows: RegistrationDbRow[];
+      if (input.registrationId) {
+        rows = await tx<RegistrationDbRow[]>`
+        select id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+               rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+               recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at
+        from attendance_registrations
+        where id = ${input.registrationId} and occurrence_id = ${occurrenceId}
+        for update`;
+      } else if (input.qrSecret) {
+        const secretHash = hashSecret(input.qrSecret);
+        rows = await tx<RegistrationDbRow[]>`
+        select id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+               rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+               recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at
+        from attendance_registrations
+        where occurrence_id = ${occurrenceId} and qr_secret_hash = ${secretHash}
+        for update`;
+      } else {
+        const recoveryHash = hashSecret(input.recoveryCode!.trim().toUpperCase());
+        rows = await tx<RegistrationDbRow[]>`
+        select id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+               rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+               recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at
+        from attendance_registrations
+        where occurrence_id = ${occurrenceId} and recovery_code_hash = ${recoveryHash}
+        for update`;
+      }
+      const row = rows[0];
+      if (!row) return { ok: false, code: 'not_found', error: 'Registration not found' };
+      if (row.attendance_status === 'checked_in') {
+        return { ok: true, registration: mapRegistration(row), duplicate: true, operationId: opId };
+      }
+      if (
+        row.rsvp_status === 'cancelled' ||
+        row.rsvp_status === 'waitlisted' ||
+        row.rsvp_status === 'declined' ||
+        row.attendance_status === 'no_show'
+      ) {
+        return { ok: false, code: 'invalid_state', error: 'Registration cannot be checked in' };
+      }
+      if (row.attendance_status === 'checked_out')
+        return { ok: false, code: 'invalid_state', error: 'Attendee has already checked out' };
+
+      const updated = await tx<RegistrationDbRow[]>`
+      update attendance_registrations
+      set attendance_status = 'checked_in', checked_in_at = now()
+      where id = ${row.id}
+      returning id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+        rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+        recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at`;
+      const registration = updated[0];
+      if (!registration) return { ok: false, code: 'conflict', error: 'Check-in failed' };
+      await tx`
+      insert into attendance_checkin_events (registration_id, occurrence_id, actor_id, action, method, operation_id, metadata)
+      values (${row.id}, ${occurrenceId}, ${actorId}, 'entry', ${input.qrSecret ? 'qr' : 'manual'}, ${opId}, ${JSON.stringify({ source: input.recoveryCode ? 'recovery_code' : input.registrationId ? 'registration_id' : 'qr' })}::jsonb)`;
+      return {
+        ok: true,
+        registration: mapRegistration(registration),
+        duplicate: false,
+        operationId: opId,
+      };
+    })
+    .catch((error: unknown) => {
+      if (isUniqueViolation(error))
+        return { ok: false, code: 'conflict', error: 'Operation id was already used' };
+      throw error;
+    });
+}
+
+export type UndoResult =
+  | { ok: true; registration: AttendanceRegistration; duplicate: boolean }
+  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid_state' | 'conflict'; error: string };
+
+export async function undoCheckIn(
+  registrationId: string,
+  actorId: string,
+  reason?: string,
+): Promise<UndoResult> {
+  if (!isUuid(registrationId))
+    return { ok: false, code: 'not_found', error: 'Registration not found' };
+  const initial = await sql<{ occurrence_id: string; queue_id: string }[]>`
+    select r.occurrence_id, ao.queue_id
+    from attendance_registrations r join attendance_occurrences ao on ao.id = r.occurrence_id
+    where r.id = ${registrationId}`;
+  if (!initial[0]) return { ok: false, code: 'not_found', error: 'Registration not found' };
+  if (!(await getStaffRole(initial[0].queue_id, actorId)))
+    return { ok: false, code: 'forbidden', error: 'Only queue staff can undo check-in' };
+  return sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtextextended(${initial[0].occurrence_id}, 0))`;
+    const rows = await tx<RegistrationDbRow[]>`
+      select id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+             rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+             recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at
+      from attendance_registrations where id = ${registrationId} for update`;
+    const row = rows[0];
+    if (!row) return { ok: false, code: 'not_found', error: 'Registration not found' };
+    if (row.attendance_status === 'not_checked_in')
+      return { ok: true, registration: mapRegistration(row), duplicate: true };
+    if (row.attendance_status !== 'checked_in')
+      return {
+        ok: false,
+        code: 'invalid_state',
+        error: 'Check-in cannot be undone from this state',
+      };
+    const updated = await tx<RegistrationDbRow[]>`
+      update attendance_registrations set attendance_status = 'not_checked_in', checked_in_at = null
+      where id = ${registrationId}
+      returning id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+        rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+        recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at`;
+    await tx`
+      insert into attendance_checkin_events (registration_id, occurrence_id, actor_id, action, method, operation_id, metadata)
+      values (${registrationId}, ${initial[0].occurrence_id}, ${actorId}, 'undo', 'manual', ${operationId()}, ${JSON.stringify({ reason: normalizedText(reason, 500) })}::jsonb)`;
+    return updated[0]
+      ? { ok: true, registration: mapRegistration(updated[0]), duplicate: false }
+      : { ok: false, code: 'conflict', error: 'Undo failed' };
+  });
+}
+
+export type NoShowResult =
+  | { ok: true; registration: AttendanceRegistration; duplicate: boolean }
+  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid_state' | 'conflict'; error: string };
+
+export async function markNoShow(registrationId: string, actorId: string): Promise<NoShowResult> {
+  if (!isUuid(registrationId))
+    return { ok: false, code: 'not_found', error: 'Registration not found' };
+  const initial = await sql<{ occurrence_id: string; queue_id: string; ends_at: DateValue }[]>`
+    select r.occurrence_id, ao.queue_id, ao.ends_at
+    from attendance_registrations r join attendance_occurrences ao on ao.id = r.occurrence_id
+    where r.id = ${registrationId}`;
+  if (!initial[0]) return { ok: false, code: 'not_found', error: 'Registration not found' };
+  if (new Date() < new Date(initial[0].ends_at)) {
+    return {
+      ok: false,
+      code: 'invalid_state',
+      error: 'No-show can only be marked after the event ends',
+    };
+  }
+  if (!(await getStaffRole(initial[0].queue_id, actorId)))
+    return { ok: false, code: 'forbidden', error: 'Only queue staff can mark no-show' };
+  return sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtextextended(${initial[0].occurrence_id}, 0))`;
+    const rows = await tx<RegistrationDbRow[]>`
+      select id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+             rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+             recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at
+      from attendance_registrations where id = ${registrationId} for update`;
+    const row = rows[0];
+    if (!row) return { ok: false, code: 'not_found', error: 'Registration not found' };
+    if (row.attendance_status === 'no_show')
+      return { ok: true, registration: mapRegistration(row), duplicate: true };
+    if (
+      row.rsvp_status === 'cancelled' ||
+      row.rsvp_status === 'waitlisted' ||
+      row.rsvp_status === 'declined' ||
+      row.attendance_status === 'checked_in' ||
+      row.attendance_status === 'checked_out'
+    ) {
+      return { ok: false, code: 'invalid_state', error: 'Registration cannot be marked no-show' };
+    }
+    const updated = await tx<RegistrationDbRow[]>`
+        update attendance_registrations set attendance_status = 'no_show'
+      where id = ${registrationId}
+      returning id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
+        rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
+        recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at`;
+    if (!updated[0]) return { ok: false, code: 'conflict', error: 'No-show update failed' };
+    await tx`
+      insert into attendance_checkin_events (registration_id, occurrence_id, actor_id, action, method, operation_id, metadata)
+      values (${registrationId}, ${initial[0].occurrence_id}, ${actorId}, 'no_show', 'manual', ${operationId()}, '{}'::jsonb)`;
+    return { ok: true, registration: mapRegistration(updated[0]), duplicate: false };
+  });
+}
+
+export type AttendanceAnalytics = {
+  occurrence: AttendanceOccurrence;
+  registrations: {
+    total: number;
+    going: number;
+    maybe: number;
+    waitlisted: number;
+    declined: number;
+    cancelled: number;
+  };
+  attendance: {
+    checkedIn: number;
+    checkedOut: number;
+    noShow: number;
+    notCheckedIn: number;
+    checkInRate: number;
+  };
+  checkInEvents: number;
+};
+
+export type AnalyticsResult =
+  | { ok: true; analytics: AttendanceAnalytics }
+  | { ok: false; code: 'not_found' | 'forbidden'; error: string };
+
+export async function getAttendanceAnalytics(
+  occurrenceId: string,
+  userId: string,
+): Promise<AnalyticsResult> {
+  if (!isUuid(occurrenceId)) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+  const occurrence = await getPublicOccurrence(occurrenceId);
+  if (!occurrence) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+  if (!(await getStaffRole(occurrence.queueId, userId)))
+    return {
+      ok: false,
+      code: 'forbidden',
+      error: 'Only queue staff can view attendance analytics',
+    };
+  const rows = await sql<
+    {
+      total: number | string;
+      going: number | string;
+      maybe: number | string;
+      waitlisted: number | string;
+      declined: number | string;
+      cancelled: number | string;
+      checked_in: number | string;
+      checked_out: number | string;
+      no_show: number | string;
+      not_checked_in: number | string;
+    }[]
+  >`
+    select count(*)::int as total,
+      count(*) filter (where rsvp_status = 'going')::int as going,
+      count(*) filter (where rsvp_status = 'maybe')::int as maybe,
+      count(*) filter (where rsvp_status = 'waitlisted')::int as waitlisted,
+      count(*) filter (where rsvp_status = 'declined')::int as declined,
+      count(*) filter (where rsvp_status = 'cancelled')::int as cancelled,
+      count(*) filter (where attendance_status = 'checked_in')::int as checked_in,
+      count(*) filter (where attendance_status = 'checked_out')::int as checked_out,
+      count(*) filter (where attendance_status = 'no_show')::int as no_show,
+      count(*) filter (where attendance_status = 'not_checked_in')::int as not_checked_in
+    from attendance_registrations where occurrence_id = ${occurrenceId}`;
+  const events = await sql<{ count: number | string }[]>`
+    select count(*)::int as count from attendance_checkin_events
+    where occurrence_id = ${occurrenceId} and action = 'entry'`;
+  const row = rows[0];
+  const total = Number(row?.total ?? 0);
+  const checkedIn = Number(row?.checked_in ?? 0);
+  return {
+    ok: true,
+    analytics: {
+      occurrence,
+      registrations: {
+        total,
+        going: Number(row?.going ?? 0),
+        maybe: Number(row?.maybe ?? 0),
+        waitlisted: Number(row?.waitlisted ?? 0),
+        declined: Number(row?.declined ?? 0),
+        cancelled: Number(row?.cancelled ?? 0),
+      },
+      attendance: {
+        checkedIn,
+        checkedOut: Number(row?.checked_out ?? 0),
+        noShow: Number(row?.no_show ?? 0),
+        notCheckedIn: Number(row?.not_checked_in ?? 0),
+        checkInRate: total ? checkedIn / total : 0,
+      },
+      checkInEvents: Number(events[0]?.count ?? 0),
+    },
+  };
+}

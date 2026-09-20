@@ -34,6 +34,16 @@ export const config = {
   supabaseUrl: optional('SUPABASE_URL', ''),
   supabaseServiceRoleKey: optional('SUPABASE_SERVICE_ROLE_KEY', ''),
 
+  email: {
+    provider: optional('EMAIL_PROVIDER', 'none'),
+    resendApiKey: optional('RESEND_API_KEY', ''),
+    from: optional('EMAIL_FROM', 'Arrivio <noreply@arrivio.app>'),
+  },
+  attendanceEncryptionKey: optional(
+    'ATTENDANCE_ENCRYPTION_KEY',
+    process.env.AUTH_JWT_SECRET ?? process.env.SUPABASE_JWT_SECRET ?? '',
+  ),
+
   /** 'ameria' (default, production) or 'mock' (dev; enables /api/payments/mock-pay). */
   paymentProvider: optional('PAYMENT_PROVIDER', 'ameria'),
 

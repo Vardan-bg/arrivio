@@ -25,6 +25,8 @@ export default function PaymentCallbackScreen() {
     orderId?: string;
     queueId?: string;
     ticketId?: string;
+    orgId?: string;
+    planId?: string;
     error?: string;
   }>();
 
@@ -34,27 +36,35 @@ export default function PaymentCallbackScreen() {
     if (params.status === 'success' && params.queueId) {
       return { status: 'success' as const, queueId: params.queueId };
     }
+    if (params.status === 'success' && params.planId) {
+      return { status: 'success' as const, planId: params.planId };
+    }
     if (params.status === 'failed') {
       return { status: 'failed' as const, error: params.error ?? null };
     }
     return null;
-  }, [params.status, params.queueId, params.error]);
+  }, [params.status, params.queueId, params.planId, params.error]);
 
   const [status, setStatus] = useState<Status>(initial?.status ?? 'processing');
   const [message, setMessage] = useState<string | null>(
-    initial?.status === 'failed' ? (initial.error ?? null) : null,
+    initial?.status === 'failed' ? initial.error ?? null : null,
   );
   const [ticketQueueId, setTicketQueueId] = useState<string | null>(
-    initial?.status === 'success' ? initial.queueId : null,
+    initial?.status === 'success' && 'queueId' in initial ? initial.queueId ?? null : null,
+  );
+  const [subscriptionPlanId, setSubscriptionPlanId] = useState<string | null>(
+    initial?.status === 'success' && 'planId' in initial ? initial.planId ?? null : null,
   );
 
   const handleDone = useCallback(() => {
-    if (ticketQueueId) {
+    if (subscriptionPlanId) {
+      router.replace('/(app)/account/subscription' as any);
+    } else if (ticketQueueId) {
       router.replace(`/(app)/user/queues/${ticketQueueId}` as any);
     } else {
       router.replace('/(app)' as any);
     }
-  }, [ticketQueueId]);
+  }, [ticketQueueId, subscriptionPlanId]);
 
   // Fallback: orderId present but no decided status (e.g. deep link opened
   // before the backend finished). Poll the backend for the outcome.
@@ -64,7 +74,10 @@ export default function PaymentCallbackScreen() {
     (async () => {
       const result = await completeRedirectBooking(params.orderId!);
       if (cancelled) return;
-      if (result.success && result.ticket) {
+      if (result.success && result.planId) {
+        setStatus('success');
+        setSubscriptionPlanId(result.planId);
+      } else if (result.success && result.ticket) {
         setStatus('success');
         setTicketQueueId(result.ticket.queue_id);
       } else {

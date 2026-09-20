@@ -56,7 +56,7 @@ export default function OperatorEntryPage() {
   }, [isLoading, user, id, urlEmail, urlToken, refreshProfile]);
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
       <Stack.Screen options={{ title: t('common.appName'), headerShown: false }} />
       <ThemedView style={styles.center}><ActivityIndicator /><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
     </SafeAreaView>

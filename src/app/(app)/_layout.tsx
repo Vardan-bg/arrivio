@@ -40,6 +40,8 @@ export default function AppLayout() {
       <Stack.Screen name="operator" options={{ headerShown: false }} />
       <Stack.Screen name="monitor" options={{ headerShown: false }} />
       <Stack.Screen name="invitations" options={{ title: t('queue.manage.pendingInvites'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen name="admin/orgs" options={{ title: t('admin.title'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen name="account/subscription" options={{ title: t('account.subscription'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="user/browse/[category]" options={{ title: '', headerBackTitle: t('common.back') }} />
       <Stack.Screen name="user/browse/org/[id]" options={{ title: t('browse.queuesTitle'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="user/queues/[id]" options={{ title: '', headerBackTitle: t('common.back') }} />

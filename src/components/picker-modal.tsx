@@ -63,5 +63,5 @@ const styles = StyleSheet.create({
   },
   overlay: { flex: 1, justifyContent: 'center', padding: Spacing.four, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { maxHeight: 400, borderRadius: 12, overflow: 'hidden' },
-  option: { padding: Spacing.three, borderBottomWidth: 0.5, borderBottomColor: '#ccc' },
+  option: { padding: Spacing.three, borderBottomWidth: 0.5, borderBottomColor: 'rgba(128,128,128,0.45)' },
 });

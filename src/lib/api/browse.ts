@@ -28,22 +28,31 @@ export async function getOrgsByCategory(
     .from('queues')
     .select('organization_id, latitude, longitude')
     .eq('category', category)
-    .eq('status', 'active');
+    .eq('status', 'active')
+    .eq('visibility', 'listed')
+    .not('organization_id', 'is', null);
   if (!queues || queues.length === 0) return [];
 
   const byOrg = new Map<string, { count: number; bestKm: number | null }>();
   for (const q of queues) {
-    const entry = byOrg.get(q.organization_id) ?? { count: 0, bestKm: null };
+    const orgId = q.organization_id;
+    if (!orgId) continue;
+    const entry = byOrg.get(orgId) ?? { count: 0, bestKm: null };
     entry.count += 1;
     if (userLat != null && userLng != null && q.latitude != null && q.longitude != null) {
       const km = haversineKm(userLat, userLng, q.latitude, q.longitude);
       if (entry.bestKm == null || km < entry.bestKm) entry.bestKm = km;
     }
-    byOrg.set(q.organization_id, entry);
+    byOrg.set(orgId, entry);
   }
 
   const orgIds = [...byOrg.keys()];
-  const { data: orgs } = await supabase.from('organizations').select('*').in('id', orgIds);
+  // Only confirmed organizations are discoverable in search/browse.
+  const { data: orgs } = await supabase
+    .from('organizations')
+    .select('*')
+    .in('id', orgIds)
+    .eq('status', 'confirmed');
   if (!orgs) return [];
 
   const result: OrgWithDistance[] = orgs.map((o) => ({

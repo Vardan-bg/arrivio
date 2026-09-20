@@ -1,0 +1,244 @@
+# Arrivio — Task Tracker
+
+> Canonical actionable backlog. Phased narrative lives in `DEVELOPMENT_PLAN.md`;
+> detailed attendance scope in `ATTENDANCE_MODE_PLAN.md`.
+> Status: open `[ ]` / done `[x]` / blocked `[!]`. `❓` = decision needed.
+> Refines/replaces the `DEVELOPMENT_PLAN.md` Phase F draft.
+
+Legend: each task lists **files** to touch and **acceptance** where useful.
+
+---
+
+## F — Account ↔ Organization (1:1) + verification
+
+Model: every account owns exactly one organization, created at registration.
+Account has no multi-org UI or API surface. Orgs must be confirmed before they
+appear in global search.
+
+- [x] **F1 — Auto-create org at registration (1 org per account)**
+  - Migration `account_org_1to1`: `status/submitted_at/reviewed_at/review_note`,
+    dedupe of multi-org owners, `organizations_owner_id_uidx`, trigger
+    `profiles_create_org` creating a draft org when `is_queue_owner` flips true.
+  - Existing orgs backfilled to `confirmed`; only multi-org owner (test account) merged.
+  - `POST /api/orgs` now 409s `org_exists`; `GET /api/orgs` returns `{ org, orgs }`.
+  - Client: `getMyOrganization()`; dashboard passes a single org through.
+  - ✅ verified live: signup → draft org auto-created; second create → 409.
+- [x] **F2 — Remove multi-org surfaces (core paths)**
+  - Backend single-org guards + `DELETE /api/orgs/:id` → 409 `org_not_deletable`.
+  - Client: `getMyOrganization()`; **dashboard reworked as a single-account workspace** —
+    org strip (name/status → org page) + "Organization queues" and "Direct-link queues"
+    sections, single global Create Queue, per-section empty states. "Create Organization" removed.
+  - Deprecated multi-org array helper kept for compat.
+- [x] **F3 — Org profile + submit for confirmation**
+  - `POST /api/orgs/:id/submit` (owner, draft/rejected → pending); `status/submitted_at/
+    reviewed_at/review_note` protected from PATCH.
+  - Client: status badge + submit box on the org page (`org.status.*` i18n, en/es).
+  - Existing confirmed orgs stay confirmed on edit (no forced re-review).
+- [x] **F4 — Admin confirmation flow**
+  - `GET /api/admin/orgs?status=` + `PATCH /api/admin/orgs/:id/status`, guarded by `is_admin`.
+  - Admin review screen `src/app/(app)/admin/orgs.tsx`, gated in the header menu.
+  - `is_admin` plumbed through `AuthProfile`/`toProfile` (was hardcoded false).
+  - ✅ verified live: pending list, confirm with note, 400 invalid status, 403 non-admin.
+- [x] **F5 — Org visibility in global search + "not confirmed" marks**
+  - Browse lists only `status='confirmed'` orgs (`getOrgsByCategory`; `getActiveQueues` uses
+    an `organizations!inner` filter on `organization.status`).
+  - Wizard now derives visibility: `listed` only when the org is confirmed, else `unlisted`
+    (with a hint in the org scope option).
+  - "Not confirmed" badge on dashboard + org header; pending hint on the dashboard.
+- [x] **F6 — Org deletion policy — DECIDED**
+  - Organizations are never deleted on their own (endpoint returns 409 `org_not_deletable`);
+    they go away only together with the account. Account deletion cascades (verified live:
+    profile, org, queues, subscription all removed).
+  - Subscription policy on account deletion: cancel, **no refund** (the decision not to use
+    the remaining period is the customer's).
+  - ⚠️ Still open in spirit: `tickets.user_id` / `payment_intents.user_id` are
+    `ON DELETE CASCADE`, so account deletion erases financial rows (including paid tickets
+    bought in *other* orgs' queues). Change to `SET NULL` before launch — see I11.
+
+---
+
+## G — Personal (org-less) queues + visibility
+
+"Everyone can create a queue" is a base capability. Discovery is a separate,
+earned state. First wizard step chooses scope, with inline descriptions.
+
+- [x] **G1 — Remove creation gates**
+  - RLS insert policy replaced by `queues_insert_authenticated` (`auth.uid() = owner_id`
+    only); `is_queue_owner` no longer required.
+  - Wizard wrapped in `RequireRole role="authenticated"` (new guard mode).
+  - ✅ verified: non-owner account inserted a queue via PostgREST (201); spoofed
+    `owner_id` rejected (403 RLS).
+- [x] **G2 — Wizard step 1 = scope chooser (replaces org picker)**
+  - Two cards with descriptions: **My organization** (listed when confirmed) vs
+    **Direct link only** (instant, link/QR only).
+  - Removed the silent auto-skip; Next is explicit (`disabled` until a scope is valid).
+  - ✅ verified in browser.
+- [x] **G3 — Schema for scope + visibility**
+  - `queues.organization_id` nullable; FK `on delete set null`; `visibility`
+    (`listed`|`unlisted`, default `listed`); `listed → organization_id NOT NULL`.
+  - ✅ verified: unlisted + null org works; listed + null org → 400 check violation.
+- [x] **G4 — Personal queue public page + branding (partial)**
+  - Browse excludes unlisted/org-less (`getActiveQueues` confirmed-org filter, `getOrgsByCategory` confirmed-only).
+  - User home header now offers **Create Queue**, so non-owners can reach the wizard.
+  - ⬜ remaining: public queue page branding fallback; audit other `organization_id` reads.
+- [x] **G5 — Attach a personal queue to the org later**
+  - Queue manage screen gained a **Scope & visibility** section: attach to the account org
+    (`unlisted`→`listed` only when the org is confirmed) or make it direct-link only.
+  - RLS hardening migration `queue_org_ownership_guard`: insert/update now require
+    `is_org_owner(organization_id)` (or admin), closing an org-injection hole.
+  - ✅ verified via PostgREST: own-org attach 200, foreign-org attach 403, detach 200,
+    `listed` without org 400; browser round-trip attach → detach.
+- [ ] **G6 — Personal-queue analytics scope** (not started)
+- [ ] **G7 — Paid queues for personal scope — CANCELLED / moot**
+  - The platform no longer collects ticket money at all: a paid queue is an informational
+    flag ("pay at the venue"), so there is nothing to pay out and no org requirement.
+  - Replaced by the payout-model discussion in §J; `payouts`, per-ticket fees and refunds
+    are frozen until a sub-merchant/holdback decision is made.
+- [ ] **G8 — Unlisted = listing-only or truly private?**
+  - Interim: listing-only. Verified a direct-link queue is still readable by id (RLS `status='active'`).
+- [ ] **G9 — Public identifier (optional)**
+
+---
+
+## H — Subscription moves from org → account
+
+Plan applies to every queue in the account.
+
+- [x] **H1 — Move subscription state to the account**
+  - New `account_subscriptions` (owner_id PK, plan_id, tier, commission_rate, flat_fee,
+    started_at, expires_at); RLS on with no policies (backend-only, read via API).
+  - Trigger `profiles_create_subscription` gives every account a free row; backfilled from
+    each owner's org subscription (premium rates carried over).
+- [x] **H2 — API surface**
+  - New `backend/src/routes/account.ts`: `GET /api/account/subscription`,
+    `POST /api/account/subscription` (free switch; 400 `payment_required` for paid),
+    `/initiate` (hosted pay page), `/mock-pay` (dev).
+  - Removed the org-scoped subscription endpoints; `payment_intents_kind_check` extended so
+    an intent can be an account subscription (`org_id null + plan_id`).
+  - Callback finalizes account subscriptions (was `if (current.org_id)`), redirect carries `planId`.
+- [x] **H3 — Fees from account, not org**
+  - `payments.ts` reads rates from `account_subscriptions` via the queue **owner**
+    (`accountRates()`), so personal queues are covered; refund join is now a LEFT JOIN so
+    org-less queues are refundable by their owner.
+- [x] **H4 — Premium gating from account**
+  - Analytics screen reads `getAccountSubscription()` instead of `org.subscription_tier`.
+- [x] **H5 — Subscription UI relocation**
+  - New `src/app/(app)/account/subscription.tsx`; entry in the header menu; org page
+    Subscription chip removed; old org route deleted; `payment/callback` → account screen.
+- [x] **H6 — Payouts — CANCELLED (no payouts exist any more)**
+  - The platform is not in the ticket money flow, so per-ticket fees/payout rows are unused.
+    `payouts` stays in the schema but nothing writes to it; the org payments screen was
+    removed. If a payout model returns (sub-merchant/holdback), re-open this as a new task.
+- [ ] **H7 — Tier/plan data cleanup**
+  - `plan_id` and `tier` are both still set from the plan id; decide whether `tier` is
+    needed at all, and regenerate `src/types/database.ts` to include `account_subscriptions`.
+
+**Tests:** `backend/tests/subscription.test.ts` (4) covers free default, paid-without-payment
+guard, premium checkout + premium fee application ($25 → $0.80 fee), and downgrade.
+
+---
+
+## I — Carry-over / existing open work
+
+- [ ] **I1 — Attendance pending items** (`ATTENDANCE_MODE_PLAN.md`)
+  - Configure email provider in deployment (`:192`), mobile E2E (`:202`), remove legacy direct client writes (`:182`).
+  - Event visibility private/unlisted/public (`:40`) — align vocabulary with queue `visibility` (G3).
+- [ ] **I2 — Phase B leftovers** (`DEVELOPMENT_PLAN.md:19-28`): operator duty actions + category-filtered view; realtime replaces polling; walk-in one-tap; booking policies (double-book + per-slot capacity); position recompute on cancel.
+- [ ] **I3 — Phase C** (`DEVELOPMENT_PLAN.md:30-36`): QR check-in, geolocation, OTP fallback, notifications.
+- [ ] **I4 — Phase E** (`DEVELOPMENT_PLAN.md:48-54`): payments hardening, multi-tenant RLS audit, offline/PWA + kiosk, print (low prio), admin dashboard (overlaps F4).
+- [ ] **I5 — Tech debt** (`DEVELOPMENT_PLAN.md:56-64`): deprecate legacy `categories` table; `pending` → `waiting` status rename; unify dashboard headers; e2e coverage gaps.
+- [ ] **I6 — Root Jest picks up backend vitest specs**
+  - `npm test` fails on `backend/tests/*`; add `/backend/` to `testPathIgnorePatterns` (pre-existing).
+- [x] **I10 — Backend payments test env dependency (fixed)**
+  - Pinned `AMERIA_TEST_OVERRIDE: 'false'` in `tests/vitest.config.ts` `env`; suite now
+    deterministic (35 passed / 3 skipped) regardless of `backend/.env`.
+  - `payments.test.ts` cleans its intents in `afterEach` (leaked pending intents could
+    finalize against the wrong queue).
+- [ ] **I7 — vPOS/Ameria sandbox (blocked)** — awaiting merchant activation from the bank; then 1–2 sandbox calls. Only the **subscription** checkout uses it now.
+- [ ] **I11 — Keep financial history on account deletion**
+  - `tickets.user_id` and `payment_intents.user_id` are `ON DELETE CASCADE` → deleting an
+    account removes paid tickets (even in other orgs' queues) and payment audit rows.
+  - Change to `ON DELETE SET NULL` (columns become nullable; render "deleted user"),
+    keep amounts/dates, blank personal fields. `attendance_registrations.user_id` already
+    uses this pattern.
+- [ ] **I8 — Token cleanup** — ~47 hardcoded colors remain (`'red'` errors, `#333` buttons/`#fff` labels in auth/operator screens, monitor console theme by design).
+- [ ] **I9 — Styling system decision** — NativeWind installed but used in 2 files; either adopt (tailwind tokens mirroring `Colors`) or remove the dependency.
+
+---
+
+## J — Monetization (decided) + user-facing (B2C) ideas
+
+**Decided model (current):**
+- Paid queues are **informational only**: the customer sees the price and pays the organizer
+  at the venue. The platform collects nothing per ticket → no chargebacks, no KYC, no payouts,
+  no third-party APIs. `queues.is_paid` + `ticket_price` are display fields; booking never
+  charges (implemented: `/api/tickets/book` accepts paid queues, `book.tsx` no longer calls
+  payments, price shown as "pay at the venue").
+- Platform revenue = **organization/account subscriptions only** (account-scoped, H1–H5).
+- Frozen/unused for tickets: `/api/payments/initiate`, `/api/payments/mock-pay`, ticket
+  refunds, `payouts`, commission fields in plans. Re-enable only if a payout model lands
+  (sub-merchant / holdback — see Open decisions).
+- Never sell: queue priority / "pay to skip the line" (that is splitting value with orgs).
+
+**B2C service ideas (platform sells its own value, never splits money with orgs):**
+
+- [ ] **J1 — Smart reminders ("time to leave")** ★★★★★ / hard
+  - Push at 60/30/10 min before a booking; "you are #3, leave now"; "you are being called".
+  - SMS/WhatsApp for premium when the app is closed. Needs notification infra (I3) + a paid
+    messaging provider (that cost is the natural subscription justification).
+- [ ] **J2 — Wait-time forecast / "best time to come"** ★★★★★ / cheap
+  - "Now ~35 min, better after 11:30 (~5–10 min)" from historical ticket data; per-place
+    best windows; subscribe to "when it frees up".
+  - Data already exists; needs an aggregation endpoint + public UI.
+  - **Algorithm note (future):** a "come at X" window is a *prediction*, not a reservation:
+    queue growth and service-time drift shift it. Re-estimate continuously (moving average of
+    service time per operator/queue). If a ticket is not served inside its window, shift the
+    free windows by one slot. Handle explicitly when we build it.
+- [ ] **J3 — "Slot freed" alerts** ★★★★☆ / medium  ← strong, needs a fairness policy
+  - Subscribe to a full slot/queue; instant push when someone cancels.
+  - **Open policy question:** one slot frees, two subscribers. Options:
+    (a) first-to-book wins (simple; favours whoever holds the phone — MVP),
+    (b) short claim window (e.g. 10 min) + random draw among responders, loser gets "already
+        taken" and stays subscribed (fairer, needs a claim state machine),
+    (c) tiered head start (premium+ gets the first N minutes, then everyone) — monetizable.
+  - Always claim atomically in the DB (advisory lock / `for update`) like booking already does.
+- [ ] **J4 — Pro users (assistants, drivers, agents)** ★★★★★ / high
+  - Workspace to book on behalf of others: client list, bookings for them, reminders,
+    "paid/not paid" note (off-platform), export. Most likely to pay; separate tier.
+- [ ] **J5 — "All my places" panel** ★★★☆☆ / cheap — one list of active queues/bookings;
+  strengthens J1/J3, not a product on its own.
+- **J6 — Account-wide entitlement** (not a feature to sell): premium applies to the *person*
+  everywhere, which is exactly why the subscription is account-scoped, not per queue.
+- Free (do not sell): personal archive/receipts (J7), family profiles (J8) — they improve
+  retention, but charging for them is not worth the friction.
+
+_Order if we build any: J2 → J3 → J1 → J4._
+
+---
+
+## Next up
+
+Model/creation/monetization model work is done (F1–F5, G1–G5, H1–H5; ticket money removed).
+Remaining is mostly product work and hygiene.
+
+- **Money model (blocked on the bank):** ask Ameria about **sub-merchants / marketplace split
+  payments** and about **mass payouts / Visa Direct**. That single answer decides whether we
+  ever re-enable ticket payments (split at sale, org refunds itself — recommended) or keep
+  the current "pay at the venue" model forever.
+- **Cheap wins:** G6 (personal analytics), H7 (types regen + tier cleanup), I6 (root jest
+  config), I11 (keep financial history on account deletion).
+- **Product (B2C monetization):** J2 → J3 → J1 → J4.
+
+## Open decisions summary
+
+1. ~~Editing a confirmed org → re-review?~~ **Decided:** confirmed stays confirmed on edit.
+2. How admins are created / who confirms orgs. — currently manual (`is_admin` in SQL). (F4)
+3. ~~Pending orgs: direct-link reachable or hidden?~~ **Decided:** reachable by link, never listed.
+4. ~~Org delete policy~~ **Decided:** never deleted standalone; only with the account (F6).
+5. ~~`queues.organization_id` FK on delete~~ **Decided:** `on delete set null`.
+6. ~~Explicit `visibility` column vs derive from org~~ **Decided:** explicit `visibility` column.
+7. ~~Paid queues / payouts~~ **Decided:** platform takes no ticket money; paid = informational
+   flag; revenue is account subscriptions only. Payout model deferred to the bank answer (§J).
+8. Unlisted = not-listed-only vs truly private. — interim: listing-only. (G8)
+9. Short public queue id (`q-xxxx`) vs UUID. (G9)
+10. Canonical `plan_id` vs `tier` storage. (H7)

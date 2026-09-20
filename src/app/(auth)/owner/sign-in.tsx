@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   inner: { paddingHorizontal: Spacing.four, gap: Spacing.three },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: 'rgba(128,128,128,0.45)',
     borderRadius: 8,
     padding: Spacing.two,
     fontSize: 16,

@@ -8,6 +8,7 @@ export type AuthProfile = {
   last_name: string | null;
   is_queue_owner: boolean;
   is_operator: boolean;
+  is_admin: boolean;
 };
 export type AuthResponse = { token: string; user: AuthUser; profile: AuthProfile };
 

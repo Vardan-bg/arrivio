@@ -7,6 +7,8 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "14.5"
   }
@@ -46,6 +48,189 @@ export type Database = {
             columns: ["queue_id"]
             isOneToOne: false
             referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_checkin_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          id: string
+          metadata: Json
+          method: string
+          occurred_at: string
+          occurrence_id: string
+          operation_id: string
+          registration_id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          id?: string
+          metadata?: Json
+          method: string
+          occurred_at?: string
+          occurrence_id: string
+          operation_id?: string
+          registration_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          id?: string
+          metadata?: Json
+          method?: string
+          occurred_at?: string
+          occurrence_id?: string
+          operation_id?: string
+          registration_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_checkin_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_checkin_events_occurrence_id_fkey"
+            columns: ["occurrence_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_occurrences"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_checkin_events_registration_id_fkey"
+            columns: ["registration_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_registrations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_occurrences: {
+        Row: {
+          capacity: number | null
+          created_at: string
+          ends_at: string
+          id: string
+          queue_id: string
+          registration_close_at: string | null
+          registration_open_at: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          updated_at: string
+        }
+        Insert: {
+          capacity?: number | null
+          created_at?: string
+          ends_at: string
+          id?: string
+          queue_id: string
+          registration_close_at?: string | null
+          registration_open_at?: string | null
+          starts_at: string
+          status?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Update: {
+          capacity?: number | null
+          created_at?: string
+          ends_at?: string
+          id?: string
+          queue_id?: string
+          registration_close_at?: string | null
+          registration_open_at?: string | null
+          starts_at?: string
+          status?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_occurrences_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_registrations: {
+        Row: {
+          attendance_status: string
+          checked_in_at: string | null
+          checked_out_at: string | null
+          created_at: string
+          guest_email: string | null
+          guest_name: string | null
+          guest_phone: string | null
+          id: string
+          manage_token_hash: string
+          occurrence_id: string
+          qr_secret_encrypted: string | null
+          qr_secret_hash: string
+          recovery_code_encrypted: string | null
+          recovery_code_hash: string
+          rsvp_status: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          attendance_status?: string
+          checked_in_at?: string | null
+          checked_out_at?: string | null
+          created_at?: string
+          guest_email?: string | null
+          guest_name?: string | null
+          guest_phone?: string | null
+          id?: string
+          manage_token_hash: string
+          occurrence_id: string
+          qr_secret_encrypted?: string | null
+          qr_secret_hash: string
+          recovery_code_encrypted?: string | null
+          recovery_code_hash: string
+          rsvp_status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          attendance_status?: string
+          checked_in_at?: string | null
+          checked_out_at?: string | null
+          created_at?: string
+          guest_email?: string | null
+          guest_name?: string | null
+          guest_phone?: string | null
+          id?: string
+          manage_token_hash?: string
+          occurrence_id?: string
+          qr_secret_encrypted?: string | null
+          qr_secret_hash?: string
+          recovery_code_encrypted?: string | null
+          recovery_code_hash?: string
+          rsvp_status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_registrations_occurrence_id_fkey"
+            columns: ["occurrence_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_occurrences"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_registrations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -264,6 +449,10 @@ export type Database = {
           logo_svg: string | null
           name: string
           owner_id: string
+          review_note: string | null
+          reviewed_at: string | null
+          status: string
+          submitted_at: string | null
           subscription_end: string | null
           subscription_start: string | null
           subscription_tier: string
@@ -279,6 +468,10 @@ export type Database = {
           logo_svg?: string | null
           name: string
           owner_id: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          status?: string
+          submitted_at?: string | null
           subscription_end?: string | null
           subscription_start?: string | null
           subscription_tier?: string
@@ -294,6 +487,10 @@ export type Database = {
           logo_svg?: string | null
           name?: string
           owner_id?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          status?: string
+          submitted_at?: string | null
           subscription_end?: string | null
           subscription_start?: string | null
           subscription_tier?: string
@@ -303,6 +500,105 @@ export type Database = {
           {
             foreignKeyName: "organizations_owner_id_fkey"
             columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_intents: {
+        Row: {
+          amount: number
+          assignment_id: string | null
+          created_at: string
+          currency: string
+          error: string | null
+          id: string
+          order_id: number
+          org_id: string | null
+          payment_id: string | null
+          plan_id: string | null
+          platform: string
+          queue_id: string | null
+          slot_end: string | null
+          slot_start: string | null
+          status: string
+          ticket_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          assignment_id?: string | null
+          created_at?: string
+          currency?: string
+          error?: string | null
+          id?: string
+          order_id: number
+          org_id?: string | null
+          payment_id?: string | null
+          plan_id?: string | null
+          platform?: string
+          queue_id?: string | null
+          slot_end?: string | null
+          slot_start?: string | null
+          status?: string
+          ticket_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          assignment_id?: string | null
+          created_at?: string
+          currency?: string
+          error?: string | null
+          id?: string
+          order_id?: number
+          org_id?: string | null
+          payment_id?: string | null
+          plan_id?: string | null
+          platform?: string
+          queue_id?: string | null
+          slot_end?: string | null
+          slot_start?: string | null
+          status?: string
+          ticket_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_intents_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "queue_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_intents_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_intents_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_intents_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "tickets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_intents_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -473,7 +769,6 @@ export type Database = {
           created_at: string
           email: string
           id: string
-          password: string
           queue_id: string
           updated_at: string
         }
@@ -481,7 +776,6 @@ export type Database = {
           created_at?: string
           email: string
           id?: string
-          password: string
           queue_id: string
           updated_at?: string
         }
@@ -489,7 +783,6 @@ export type Database = {
           created_at?: string
           email?: string
           id?: string
-          password?: string
           queue_id?: string
           updated_at?: string
         }
@@ -571,7 +864,7 @@ export type Database = {
           monitor_sound: string
           monitor_theme: string
           name: string
-          organization_id: string
+          organization_id: string | null
           owner_id: string
           postcode: string | null
           slot_capacity: number | null
@@ -581,6 +874,7 @@ export type Database = {
           ticket_price: number | null
           updated_at: string
           verification_method: Database["public"]["Enums"]["verification_method"]
+          visibility: string
           working_hours: Json
         }
         Insert: {
@@ -601,7 +895,7 @@ export type Database = {
           monitor_sound?: string
           monitor_theme?: string
           name: string
-          organization_id: string
+          organization_id?: string | null
           owner_id: string
           postcode?: string | null
           slot_capacity?: number | null
@@ -611,6 +905,7 @@ export type Database = {
           ticket_price?: number | null
           updated_at?: string
           verification_method?: Database["public"]["Enums"]["verification_method"]
+          visibility?: string
           working_hours?: Json
         }
         Update: {
@@ -631,7 +926,7 @@ export type Database = {
           monitor_sound?: string
           monitor_theme?: string
           name?: string
-          organization_id?: string
+          organization_id?: string | null
           owner_id?: string
           postcode?: string | null
           slot_capacity?: number | null
@@ -641,6 +936,7 @@ export type Database = {
           ticket_price?: number | null
           updated_at?: string
           verification_method?: Database["public"]["Enums"]["verification_method"]
+          visibility?: string
           working_hours?: Json
         }
         Relationships: [
@@ -855,18 +1151,12 @@ export type Database = {
           token: string
         }[]
       }
-      get_queue_monitor_credentials: {
-        Args: { p_queue_id: string }
-        Returns: {
-          email: string
-          password: string
-        }[]
-      }
       get_queue_operator_count: {
         Args: { p_queue_id: string }
         Returns: number
       }
       is_admin: { Args: never; Returns: boolean }
+      is_org_owner: { Args: { target_org_id: string }; Returns: boolean }
       is_queue_operator: { Args: { target_queue_id: string }; Returns: boolean }
       is_queue_owner: { Args: { target_queue_id: string }; Returns: boolean }
       is_queue_staff: { Args: { target_queue_id: string }; Returns: boolean }
@@ -1012,10 +1302,8 @@ export type CompositeTypes<
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
-  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never
+  ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : never
 
 export const Constants = {
   public: {

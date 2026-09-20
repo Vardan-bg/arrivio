@@ -66,3 +66,15 @@ signin-page.yml
 expo.err
 
 dist-test/
+
+# local dev scratch (pid files, smoke logs, one-off scripts)
+server.pid
+*.log
+sub-smoke.cjs
+test-vpos.cjs
+test-init.cjs
+plan-prices.cjs
+backend/sub-smoke.cjs
+
+# local agent config (contains Supabase access token)
+opencode.json

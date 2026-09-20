@@ -13,6 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { RequireRole } from '@/lib/guards';
 import { getFreeAnalytics, getPremiumAnalytics, periodLabel } from '@/lib/api/analytics';
 import { getOrganizationById } from '@/lib/api/organizations';
+import { getAccountSubscription } from '@/lib/api/account';
 import type { Tables } from '@/types/database';
 import type { FreeAnalytics, PremiumAnalytics, AnalyticsPeriod } from '@/lib/api/analytics';
 
@@ -25,6 +26,7 @@ export default function AnalyticsScreen() {
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [org, setOrg] = useState<Tables<'organizations'> | null>(null);
+  const [isPremium, setIsPremium] = useState(false);
   const [free, setFree] = useState<FreeAnalytics | null>(null);
   const [premium, setPremium] = useState<PremiumAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -33,13 +35,18 @@ export default function AnalyticsScreen() {
 
   const fetchData = useCallback((orgId: string, p: AnalyticsPeriod) => {
     setLoading(true);
-    getOrganizationById(orgId).then((orgData) => {
+    // H4: premium access comes from the account subscription, not the org.
+    Promise.all([
+      getOrganizationById(orgId),
+      getAccountSubscription(),
+    ]).then(([orgData, subscription]) => {
       setOrg(orgData);
       if (!orgData) { setLoading(false); return; }
-      const isPremium = orgData.subscription_tier === 'premium';
+      const premiumTier = subscription?.tier === 'premium';
+      setIsPremium(premiumTier);
       Promise.all([
         getFreeAnalytics(orgId, p),
-        isPremium ? getPremiumAnalytics(orgId, p) : Promise.resolve(null),
+        premiumTier ? getPremiumAnalytics(orgId, p) : Promise.resolve(null),
       ]).then(([f, prem]) => {
         setFree(f);
         setPremium(prem);
@@ -75,7 +82,6 @@ export default function AnalyticsScreen() {
     );
   }
 
-  const isPremium = org.subscription_tier === 'premium';
   const p = premium;
 
   return (

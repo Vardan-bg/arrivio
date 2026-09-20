@@ -1,7 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/hooks/use-theme';
-import { AppColors } from '@/constants/colors';
 
 export type SegmentOption<T extends string> = { value: T; label: string };
 
@@ -26,7 +25,7 @@ export function Segmented<T extends string>({ options, value, onChange }: Segmen
             ]}
             onPress={() => onChange(opt.value)}
           >
-            <Text style={[styles.label, { color: theme.textSecondary }, active && { color: AppColors.primary, fontWeight: '700' }]}>
+            <Text style={[styles.label, { color: theme.textSecondary }, active && { color: theme.primary, fontWeight: '700' }]}>
               {opt.label}
             </Text>
           </Pressable>

@@ -84,10 +84,10 @@ export async function checkActiveTicket(
 }
 
 /**
- * Book a ticket on a free queue. Paid queues must go through the payment
- * flow (payAndBook / startRedirectBooking); the backend refuses paid queues
- * here so payment cannot be bypassed. The user is taken from the auth
- * token; booking is atomic (advisory-locked per queue).
+ * Book a ticket. Paid queues work the same way — the price is informational
+ * (the customer pays the organizer at the venue) and the platform never
+ * collects ticket money. The user is taken from the auth token; booking is
+ * atomic (advisory-locked per queue).
  */
 export async function bookTicket(input: BookTicketInput): Promise<Ticket | null> {
   const res = await apiFetch<{ ticket: Ticket }>('/api/tickets/book', {

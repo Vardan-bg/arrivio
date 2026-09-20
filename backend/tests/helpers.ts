@@ -59,18 +59,30 @@ export async function login(email: string): Promise<string> {
   return (res.json() as { token: string }).token;
 }
 
+/**
+ * One account = one organization, created automatically at signup. This
+ * returns that organization, renaming it for readability in test data.
+ */
 export async function createOrg(token: string, name: string): Promise<string> {
   const app = await getApp();
-  const res = await app.inject({
-    method: 'POST',
-    url: '/api/orgs',
+  const meRes = await app.inject({ method: 'GET', url: '/api/orgs', headers: auth(token) });
+  if (meRes.statusCode !== 200) {
+    throw new Error(`getOrg failed (${meRes.statusCode}): ${meRes.body}`);
+  }
+  const org = (meRes.json() as { org: { id: string } | null }).org;
+  if (!org) {
+    throw new Error('no organization auto-created for account');
+  }
+  const patch = await app.inject({
+    method: 'PATCH',
+    url: `/api/orgs/${org.id}`,
     payload: { name },
     headers: auth(token),
   });
-  if (res.statusCode !== 200) {
-    throw new Error(`createOrg failed (${res.statusCode}): ${res.body}`);
+  if (patch.statusCode !== 200) {
+    throw new Error(`renameOrg failed (${patch.statusCode}): ${patch.body}`);
   }
-  return (res.json() as { org: { id: string } }).org.id;
+  return org.id;
 }
 
 export async function createQueue(

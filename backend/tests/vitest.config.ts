@@ -11,6 +11,9 @@ export default defineConfig({
     hookTimeout: 30_000,
     env: {
       PAYMENT_PROVIDER: 'mock',
+      // Keep the amount-verification path active in tests; backend/.env sets
+      // AMERIA_TEST_OVERRIDE=true for local sandbox runs, which skips it.
+      AMERIA_TEST_OVERRIDE: 'false',
     },
   },
 });

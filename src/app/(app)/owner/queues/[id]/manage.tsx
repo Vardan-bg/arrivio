@@ -14,13 +14,17 @@ import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
 import { Button } from '@/components/button';
 import { SOUND_NAMES, playCallSound } from '@/lib/sound';
-import { AppColors } from '@/constants/colors';
 
 import { getQueueById, updateQueue } from '@/lib/api/queues';
-import { createQueueMonitor, getQueueMonitorCredentials, changeMonitorPassword } from '@/lib/api/monitors';
+import { getMyOrganization } from '@/lib/api/organizations';
+import {
+  createQueueMonitor,
+  getQueueMonitorCredentials,
+  changeMonitorPassword,
+} from '@/lib/api/monitors';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
-
+import type { Tables } from '@/types/database';
 type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 type DayHours = { enabled: boolean; start: string; end: string };
 
@@ -72,6 +76,10 @@ export default function QueueManageScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
+  const [visibility, setVisibility] = useState<string>('listed');
+  const [myOrg, setMyOrg] = useState<Tables<'organizations'> | null>(null);
+  const [scopeBusy, setScopeBusy] = useState(false);
 
   // Queue fields
   const [name, setName] = useState('');
@@ -102,7 +110,7 @@ export default function QueueManageScreen() {
   const [monitorTheme, setMonitorTheme] = useState('auto');
   const [monitorSound, setMonitorSound] = useState('notification-announcement');
 
-  const countryCities = countryCode ? getCountry(countryCode)?.cities ?? [] : [];
+  const countryCities = countryCode ? (getCountry(countryCode)?.cities ?? []) : [];
   const countryOptions = (() => {
     const opts = COUNTRIES.map((c) => ({ label: c.name, value: c.code }));
     if (countryCode && !opts.some((o) => o.value === countryCode)) {
@@ -110,14 +118,21 @@ export default function QueueManageScreen() {
     }
     return opts;
   })();
-  const cityOptions = countryCode && countryCities.length > 0
-    ? [...new Set([...countryCities, city])]
-    : (city ? [city] : []);
+  const cityOptions =
+    countryCode && countryCities.length > 0
+      ? [...new Set([...countryCities, city])]
+      : city
+        ? [city]
+        : [];
 
   function buildWorkingHoursJson(): Record<string, unknown> {
     const wh: Record<string, unknown> = {};
     for (const d of DAYS) {
-      wh[d.key] = { enabled: workingHours[d.key].enabled, start: workingHours[d.key].start, end: workingHours[d.key].end };
+      wh[d.key] = {
+        enabled: workingHours[d.key].enabled,
+        start: workingHours[d.key].start,
+        end: workingHours[d.key].end,
+      };
     }
     return wh;
   }
@@ -130,7 +145,18 @@ export default function QueueManageScreen() {
     setWorkingHours((prev) => ({ ...prev, [key]: { ...prev[key], [field]: val } }));
   }
 
-  function handleLocationSelect(lat: number, lng: number, addr: { address: string; city: string; postcode: string; stateRegion: string; country: string; countryCode: string }) {
+  function handleLocationSelect(
+    lat: number,
+    lng: number,
+    addr: {
+      address: string;
+      city: string;
+      postcode: string;
+      stateRegion: string;
+      country: string;
+      countryCode: string;
+    },
+  ) {
     setLatitude(String(lat));
     setLongitude(String(lng));
     setAddress(addr.address || '');
@@ -154,10 +180,15 @@ export default function QueueManageScreen() {
     useCallback(() => {
       if (!id || !user) return;
       setLoading(true);
+      getMyOrganization()
+        .then((o) => setMyOrg(o))
+        .catch(() => setMyOrg(null));
       getQueueById(id).then((q) => {
         if (q) {
           setName(q.name);
           setDescription(q.description ?? '');
+          setOrganizationId(q.organization_id ?? null);
+          setVisibility(q.visibility ?? 'listed');
           setCapacity(q.capacity ? String(q.capacity) : '');
           setStatus(q.status as 'active' | 'paused' | 'closed');
           setCategory(q.category ?? 'other');
@@ -174,8 +205,15 @@ export default function QueueManageScreen() {
           setMonitorTheme((q as any).monitor_theme ?? 'auto');
           setMonitorSound((q as any).monitor_sound ?? 'notification-announcement');
 
-          if (q.working_hours && typeof q.working_hours === 'object' && !Array.isArray(q.working_hours)) {
-            const wh = q.working_hours as Record<string, { enabled: boolean; start: string; end: string }>;
+          if (
+            q.working_hours &&
+            typeof q.working_hours === 'object' &&
+            !Array.isArray(q.working_hours)
+          ) {
+            const wh = q.working_hours as Record<
+              string,
+              { enabled: boolean; start: string; end: string }
+            >;
             setWorkingHours((prev) => {
               const next = { ...prev };
               for (const d of DAYS) {
@@ -187,9 +225,14 @@ export default function QueueManageScreen() {
         }
         setLoading(false);
       });
-      getQueueMonitorCredentials(id!).then((creds) => {
-        if (creds) { setMonitorEmail(creds.email); setMonitorPassword(creds.password ?? ''); }
-      }).catch(() => {});
+      getQueueMonitorCredentials(id!)
+        .then((creds) => {
+          if (creds) {
+            setMonitorEmail(creds.email);
+            setMonitorPassword(creds.password ?? '');
+          }
+        })
+        .catch(() => {});
     }, [id, user]),
   );
 
@@ -198,9 +241,16 @@ export default function QueueManageScreen() {
     setCreatingMonitor(true);
     try {
       const creds = await createQueueMonitor(id);
-      if (creds) { setMonitorEmail(creds.email); setMonitorPassword(creds.password ?? ''); }
+      if (creds) {
+        setMonitorEmail(creds.email);
+        setMonitorPassword(creds.password ?? '');
+      }
     } catch {
-      getQueueMonitorCredentials(id!).then((c) => { if (c) setMonitorEmail(c.email); }).catch(() => {});
+      getQueueMonitorCredentials(id!)
+        .then((c) => {
+          if (c) setMonitorEmail(c.email);
+        })
+        .catch(() => {});
     }
     setCreatingMonitor(false);
   }
@@ -210,13 +260,41 @@ export default function QueueManageScreen() {
     setChangingMonPass(true);
     try {
       const creds = await changeMonitorPassword(id, newMonPassword);
-      if (creds) { setMonitorPassword(creds.password ?? ''); setNewMonPassword(''); }
-    } catch { }
+      if (creds) {
+        setMonitorPassword(creds.password ?? '');
+        setNewMonPassword('');
+      }
+    } catch {}
     setChangingMonPass(false);
   }
 
+  async function handleScopeChange(attach: boolean) {
+    if (!id) return;
+    if (attach && !myOrg) return;
+    setScopeBusy(true);
+    setError(null);
+    // A queue is only listed in search while it is attached to a confirmed
+    // organization; direct-link queues always stay unlisted.
+    const nextOrgId = attach ? myOrg?.id ?? null : null;
+    const nextVisibility = attach && myOrg?.status === 'confirmed' ? 'listed' : 'unlisted';
+    const updated = await updateQueue(id, {
+      organization_id: nextOrgId,
+      visibility: nextVisibility,
+    });
+    if (updated) {
+      setOrganizationId(updated.organization_id ?? null);
+      setVisibility(updated.visibility ?? 'unlisted');
+    } else {
+      setError(t('common.error'));
+    }
+    setScopeBusy(false);
+  }
+
   async function handleSave() {
-    if (!id || !name.trim()) { setError(t('queue.errNoName')); return; }
+    if (!id || !name.trim()) {
+      setError(t('queue.errNoName'));
+      return;
+    }
     setSaving(true);
     setError(null);
     const wh = buildWorkingHoursJson();
@@ -245,14 +323,61 @@ export default function QueueManageScreen() {
     setSaving(false);
   }
 
-
-
   const sections = (
     <>
       <ThemedView type="backgroundElement" style={styles.section}>
         <ThemedText type="title">{name || t('common.loading')}</ThemedText>
-        <ThemedText type="small">{t(`queue.modeName.${mode}`)} · {t(`queue.statusName.${status}`)}</ThemedText>
+        <ThemedText type="small">
+          {t(`queue.modeName.${mode}`)} · {t(`queue.statusName.${status}`)}
+        </ThemedText>
+        <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
+          <Button
+            title={t('queue.manage.sectionOperators')}
+            variant="secondary"
+            onPress={() => router.push(`/(app)/owner/queues/${id}/operators` as any)}
+          />
+          <Button
+            title={t('queue.manage.sectionAssignments')}
+            variant="secondary"
+            onPress={() => router.push(`/(app)/owner/queues/${id}/assignments` as any)}
+          />
+          {mode === 'attendance' && id && (
+            <Button
+              title={t('attendance.openRoster')}
+              variant="secondary"
+              onPress={() => router.push(`/(app)/owner/queues/${id}/attendance` as any)}
+            />
+          )}
+        </ThemedView>
       </ThemedView>
+
+      <CollapsibleSection title={t('queue.scopeSection')} defaultOpen={!organizationId}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {organizationId ? t('queue.scopeAttached') : t('queue.scopeDetached')}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {visibility === 'listed' ? t('queue.visListed') : t('queue.visUnlisted')}
+        </ThemedText>
+        {!organizationId && myOrg && (
+          <Button
+            title={scopeBusy ? t('common.saving') : t('queue.attachToOrg', { name: myOrg.name })}
+            variant="secondary"
+            disabled={scopeBusy}
+            onPress={() => handleScopeChange(true)}
+          />
+        )}
+        {!organizationId && !myOrg && (
+          <ThemedText type="small" themeColor="textSecondary">{t('queue.noOrgToAttach')}</ThemedText>
+        )}
+        {organizationId && (
+          <Button
+            title={scopeBusy ? t('common.saving') : t('queue.detachFromOrg')}
+            variant="secondary"
+            disabled={scopeBusy}
+            onPress={() => handleScopeChange(false)}
+          />
+        )}
+      </CollapsibleSection>
 
       <CollapsibleSection title={t('queue.basicInfo')} defaultOpen>
         <ThemedText type="small">{t('queue.name')}</ThemedText>
@@ -285,12 +410,17 @@ export default function QueueManageScreen() {
         <ThemedView style={styles.row}>
           <ThemedView style={styles.half}>
             <ThemedText type="small">{t('queue.country')}</ThemedText>
-                <PickerModal
-                  value={countryCode}
-                  options={countryOptions}
-                  onSelect={(code) => { setCountryCode(code); setCity(''); const c = countryOptions.find((x) => x.value === code); if (c) setCountry(c.label); }}
-                  placeholder={t('queue.selectCountry')}
-                />
+            <PickerModal
+              value={countryCode}
+              options={countryOptions}
+              onSelect={(code) => {
+                setCountryCode(code);
+                setCity('');
+                const c = countryOptions.find((x) => x.value === code);
+                if (c) setCountry(c.label);
+              }}
+              placeholder={t('queue.selectCountry')}
+            />
           </ThemedView>
           <ThemedView style={styles.half}>
             <ThemedText type="small">{t('queue.postcode')}</ThemedText>
@@ -321,16 +451,29 @@ export default function QueueManageScreen() {
         {DAYS.map((d) => (
           <ThemedView key={d.key} style={styles.dayRow}>
             <Pressable
-              style={[styles.dayToggle, { backgroundColor: workingHours[d.key].enabled ? theme.backgroundSelected : theme.backgroundElement }]}
+              style={[
+                styles.dayToggle,
+                {
+                  backgroundColor: workingHours[d.key].enabled
+                    ? theme.backgroundSelected
+                    : theme.backgroundElement,
+                },
+              ]}
               onPress={() => toggleDay(d.key)}
             >
               <ThemedText>{t(d.labelKey)}</ThemedText>
             </Pressable>
             {workingHours[d.key].enabled && (
               <ThemedView style={styles.timeRow}>
-                <TimeInput value={workingHours[d.key].start} onChange={(v) => updateDayTime(d.key, 'start', v)} />
+                <TimeInput
+                  value={workingHours[d.key].start}
+                  onChange={(v) => updateDayTime(d.key, 'start', v)}
+                />
                 <ThemedText> – </ThemedText>
-                <TimeInput value={workingHours[d.key].end} onChange={(v) => updateDayTime(d.key, 'end', v)} />
+                <TimeInput
+                  value={workingHours[d.key].end}
+                  onChange={(v) => updateDayTime(d.key, 'end', v)}
+                />
               </ThemedView>
             )}
           </ThemedView>
@@ -343,11 +486,15 @@ export default function QueueManageScreen() {
           <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
             <Pressable
               style={styles.stepBtn}
-              onPress={() => setSlotDuration(String(Math.max(5, parseInt(slotDuration || '30', 10) - 5)))}
+              onPress={() =>
+                setSlotDuration(String(Math.max(5, parseInt(slotDuration || '30', 10) - 5)))
+              }
             >
               <ThemedText style={styles.stepBtnText}>−</ThemedText>
             </Pressable>
-            <ThemedText style={{ minWidth: 40, textAlign: 'center', fontSize: 16 }}>{slotDuration || '30'}</ThemedText>
+            <ThemedText style={{ minWidth: 40, textAlign: 'center', fontSize: 16 }}>
+              {slotDuration || '30'}
+            </ThemedText>
             <Pressable
               style={styles.stepBtn}
               onPress={() => setSlotDuration(String(parseInt(slotDuration || '30', 10) + 5))}
@@ -356,7 +503,11 @@ export default function QueueManageScreen() {
             </Pressable>
           </ThemedView>
           <ThemedText type="small">{t('queue.slotCapacity')}</ThemedText>
-          <ThemedInput value={slotCapacity} onChangeText={setSlotCapacity} keyboardType="number-pad" />
+          <ThemedInput
+            value={slotCapacity}
+            onChangeText={setSlotCapacity}
+            keyboardType="number-pad"
+          />
         </CollapsibleSection>
       )}
 
@@ -365,10 +516,17 @@ export default function QueueManageScreen() {
           {(['none', 'qr', 'geolocation', 'otp'] as const).map((m) => (
             <Pressable
               key={m}
-              style={[styles.chip, verifMethod === m && { backgroundColor: theme.backgroundSelected }]}
+              style={[
+                styles.chip,
+                verifMethod === m && { backgroundColor: theme.backgroundSelected },
+              ]}
               onPress={() => setVerifMethod(m)}
             >
-              <ThemedText>{t(`queue.verif${m === 'geolocation' ? 'Geo' : m.charAt(0).toUpperCase() + m.slice(1)}`)}</ThemedText>
+              <ThemedText>
+                {t(
+                  `queue.verif${m === 'geolocation' ? 'Geo' : m.charAt(0).toUpperCase() + m.slice(1)}`,
+                )}
+              </ThemedText>
             </Pressable>
           ))}
         </ThemedView>
@@ -405,7 +563,9 @@ export default function QueueManageScreen() {
                   if (Platform.OS === 'web') window.open(url, '_blank');
                 }}
               >
-                <ThemedText style={{ color: AppColors.primary, textDecorationLine: 'underline' }}>{t('queue.monitorOpen')}</ThemedText>
+                <ThemedText style={{ color: theme.primary, textDecorationLine: 'underline' }}>
+                  {t('queue.monitorOpen')}
+                </ThemedText>
               </Pressable>
             </ThemedView>
             <ThemedText type="small">{t('queue.changePassword')}</ThemedText>
@@ -423,30 +583,46 @@ export default function QueueManageScreen() {
                 onPress={handleChangeMonitorPassword}
               />
             </ThemedView>
-            <ThemedText type="small" style={{ marginTop: Spacing.two }}>{t('queue.monitorTheme')}</ThemedText>
+            <ThemedText type="small" style={{ marginTop: Spacing.two }}>
+              {t('queue.monitorTheme')}
+            </ThemedText>
             <ThemedView style={{ flexDirection: 'row', gap: Spacing.two }}>
               {(['auto', 'light', 'dark'] as const).map((opt) => (
                 <Pressable
                   key={opt}
-                  style={[styles.chip, monitorTheme === opt && { backgroundColor: theme.backgroundSelected }]}
+                  style={[
+                    styles.chip,
+                    monitorTheme === opt && { backgroundColor: theme.backgroundSelected },
+                  ]}
                   onPress={() => setMonitorTheme(opt)}
                 >
                   <ThemedText>{t(`queue.monitorThemeOption.${opt}`)}</ThemedText>
                 </Pressable>
               ))}
             </ThemedView>
-            <ThemedText type="small" style={{ marginTop: Spacing.two }}>{t('queue.monitorSound')}</ThemedText>
+            <ThemedText type="small" style={{ marginTop: Spacing.two }}>
+              {t('queue.monitorSound')}
+            </ThemedText>
             <ThemedView style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
               <ThemedView style={{ flex: 1 }}>
                 <PickerModal
                   value={monitorSound}
-                  options={SOUND_NAMES.map((s) => ({ label: t(`queue.monitorSoundOption.${s}`, s), value: s }))}
-                  onSelect={(value) => { setMonitorSound(value); playCallSound(value); }}
+                  options={SOUND_NAMES.map((s) => ({
+                    label: t(`queue.monitorSoundOption.${s}`, s),
+                    value: s,
+                  }))}
+                  onSelect={(value) => {
+                    setMonitorSound(value);
+                    playCallSound(value);
+                  }}
                   placeholder={t('queue.selectSound')}
                 />
               </ThemedView>
               <Pressable
-                style={[styles.previewBtn, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}
+                style={[
+                  styles.previewBtn,
+                  { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+                ]}
                 onPress={() => playCallSound(monitorSound)}
               >
                 <ThemedText>{t('queue.soundPreview')}</ThemedText>
@@ -456,7 +632,11 @@ export default function QueueManageScreen() {
         ) : (
           <ThemedView style={{ gap: Spacing.two }}>
             <ThemedText type="small">{t('queue.monitorPending')}</ThemedText>
-            <Button title={creatingMonitor ? t('common.loading') : t('queue.createMonitor')} onPress={handleCreateMonitor} loading={creatingMonitor} />
+            <Button
+              title={creatingMonitor ? t('common.loading') : t('queue.createMonitor')}
+              onPress={handleCreateMonitor}
+              loading={creatingMonitor}
+            />
           </ThemedView>
         )}
       </CollapsibleSection>
@@ -466,7 +646,11 @@ export default function QueueManageScreen() {
           {QUEUE_CATEGORIES.map((cat) => (
             <Pressable
               key={cat.value}
-              style={[styles.categoryChip, { borderColor: cat.color }, category === cat.value && { backgroundColor: cat.color }]}
+              style={[
+                styles.categoryChip,
+                { borderColor: cat.color },
+                category === cat.value && { backgroundColor: cat.color },
+              ]}
               onPress={() => setCategory(cat.value)}
             >
               <ThemedText style={category === cat.value ? { color: '#fff' } : {}}>
@@ -481,14 +665,16 @@ export default function QueueManageScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
       <Stack.Screen options={{ title: t('queue.manage.title') }} />
 
       <Pressable style={styles.backBtn} onPress={() => router.back()}>
@@ -500,19 +686,25 @@ export default function QueueManageScreen() {
 
         {sections}
 
-        <Button title={saving ? t('common.loading') : t('common.save')} onPress={handleSave} loading={saving} />
+        <Button
+          title={saving ? t('common.loading') : t('common.save')}
+          onPress={handleSave}
+          loading={saving}
+        />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-
-
-
-
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  categoryChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: AppColors.inputBorder },
+  categoryChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(128,128,128,0.45)',
+  },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: Spacing.three, gap: Spacing.three, alignSelf: 'center', width: '100%' },
   backBtn: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
@@ -526,18 +718,34 @@ const styles = StyleSheet.create({
   sectionBody: { padding: Spacing.three, paddingTop: 0, gap: Spacing.two },
   row: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
   half: { flex: 1 },
-  dayRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center', paddingVertical: Spacing.one },
+  dayRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    alignItems: 'center',
+    paddingVertical: Spacing.one,
+  },
   dayToggle: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 20, borderWidth: 1, borderColor: AppColors.inputBorder },
-  previewBtn: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 8, borderWidth: 1 },
+  chip: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(128,128,128,0.45)',
+  },
+  previewBtn: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
   credRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
   changePassRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
   stepBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: AppColors.inputBorder,
+    backgroundColor: 'rgba(128,128,128,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },

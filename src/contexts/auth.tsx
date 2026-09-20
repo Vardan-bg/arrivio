@@ -42,7 +42,7 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function toProfile(p: { id: string; email: string | null; first_name: string | null; last_name: string | null; is_queue_owner: boolean; is_operator: boolean }): Profile {
+function toProfile(p: { id: string; email: string | null; first_name: string | null; last_name: string | null; is_queue_owner: boolean; is_operator: boolean; is_admin?: boolean }): Profile {
   return {
     id: p.id,
     email: p.email,
@@ -53,7 +53,7 @@ function toProfile(p: { id: string; email: string | null; first_name: string | n
     locale: 'en',
     is_queue_owner: p.is_queue_owner,
     is_operator: p.is_operator,
-    is_admin: false,
+    is_admin: p.is_admin ?? false,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   } as Profile;

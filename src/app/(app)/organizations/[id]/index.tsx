@@ -1,24 +1,32 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
+import { BarChart3, Pencil, Users } from 'lucide-react-native';
 
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Segmented } from '@/components/segmented';
-import { Spacing } from '@/constants/theme';
+import { StatCard } from '@/components/stat-card';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { AppColors } from '@/constants/colors';
 import {
   getOrganizationById,
+  submitOrganizationForConfirmation,
   updateOrganization,
 } from '@/lib/api/organizations';
 import { RequireRole } from '@/lib/guards';
-import { getOrganizationQueues, getQueueReport, type QueueReport } from '@/lib/api/queues';
+import {
+  getOrganizationQueues,
+  getQueueReport,
+  getQueuesLiveCounts,
+  type QueueLiveCounts,
+  type QueueReport,
+} from '@/lib/api/queues';
 import type { Tables } from '@/types/database';
 
 type Organization = Tables<'organizations'>;
@@ -26,12 +34,31 @@ type Queue = Tables<'queues'>;
 
 type QueueTab = 'open' | 'closed';
 
+function ActionChip({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.actionChip, { borderColor: theme.border }]}>
+      {icon}
+      <ThemedText type="small">{label}</ThemedText>
+    </Pressable>
+  );
+}
+
 export default function OrgDetailScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [org, setOrg] = useState<Organization | null>(null);
   const [queues, setQueues] = useState<Queue[]>([]);
+  const [counts, setCounts] = useState<Record<string, QueueLiveCounts>>({});
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<QueueTab>('open');
   const [reports, setReports] = useState<Record<string, QueueReport>>({});
@@ -41,9 +68,23 @@ export default function OrgDetailScreen() {
   const [editDesc, setEditDesc] = useState('');
   const [editAddress, setEditAddress] = useState('');
   const [saving, setSaving] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const openQueues = useMemo(() => queues.filter((q) => q.status !== 'closed'), [queues]);
   const closedQueues = useMemo(() => queues.filter((q) => q.status === 'closed'), [queues]);
+
+  const totals = useMemo(() => {
+    const active = queues.filter((q) => q.status === 'active').length;
+    let waiting = 0;
+    let serving = 0;
+    for (const q of queues) {
+      const c = counts[q.id];
+      if (!c) continue;
+      waiting += c.waiting;
+      serving += c.called + c.inProgress;
+    }
+    return { active, waiting, serving };
+  }, [queues, counts]);
 
   const loadReports = useCallback((list: Queue[]) => {
     list.forEach((q) => {
@@ -60,16 +101,21 @@ export default function OrgDetailScreen() {
       Promise.all([
         getOrganizationById(id),
         getOrganizationQueues(id),
-      ]).then(([orgData, queuesData]) => {
-        setOrg(orgData);
-        setQueues(queuesData);
-        if (orgData) {
-          setEditName(orgData.name ?? '');
-          setEditDesc(orgData.description ?? '');
-          setEditAddress(orgData.address ?? '');
-        }
-        setLoading(false);
-      });
+      ])
+        .then(async ([orgData, queuesData]) => {
+          setOrg(orgData);
+          setQueues(queuesData);
+          if (orgData) {
+            setEditName(orgData.name ?? '');
+            setEditDesc(orgData.description ?? '');
+            setEditAddress(orgData.address ?? '');
+          }
+          if (queuesData.length > 0) {
+            setCounts(await getQueuesLiveCounts(queuesData.map((q) => q.id)));
+          }
+        })
+        .catch(() => {})
+        .finally(() => setLoading(false));
     }, [id])
   );
 
@@ -84,6 +130,18 @@ export default function OrgDetailScreen() {
     if (updated) setOrg(updated);
     setSaving(false);
     setEditing(false);
+  }
+
+  async function handleSubmit() {
+    if (!org) return;
+    setSubmitting(true);
+    try {
+      const updated = await submitOrganizationForConfirmation(org.id);
+      if (updated) setOrg(updated);
+    } catch {
+      // keep current state; the button stays available for a retry
+    }
+    setSubmitting(false);
   }
 
   if (loading) {
@@ -107,134 +165,147 @@ export default function OrgDetailScreen() {
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ title: org.name }} />
 
-      <ThemedView style={styles.orgHeader}>
-        {editing ? (
-          <ThemedView style={{ gap: Spacing.two }}>
-            <ThemedInput
-              style={styles.input}
-              value={editName}
-              onChangeText={setEditName}
-              placeholder={t('org.name')}
-            />
-            <ThemedInput
-              style={styles.input}
-              value={editDesc}
-              onChangeText={setEditDesc}
-              placeholder={t('org.description')}
-              multiline
-            />
-            <ThemedInput
-              style={styles.input}
-              value={editAddress}
-              onChangeText={setEditAddress}
-              placeholder={t('org.address')}
-            />
-            <ThemedView style={{ flexDirection: 'row', gap: Spacing.two }}>
-              <Button title={saving ? t('common.saving') : t('common.save')} onPress={handleSave} disabled={saving || !editName.trim()} />
-              <Button title={t('common.cancel')} variant="secondary" onPress={() => setEditing(false)} />
-            </ThemedView>
-          </ThemedView>
-        ) : (
-          <>
-            <ThemedView style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <ThemedView style={{ flex: 1 }}>
-                <ThemedText type="title">{org.name}</ThemedText>
-                {org.description && <ThemedText>{org.description}</ThemedText>}
-                {org.address && <ThemedText type="small">{org.address}</ThemedText>}
-                <ThemedText type="small" style={{ marginTop: Spacing.half }}>
-                  {(org.subscription_tier ?? 'free') === 'premium' ? '⭐ Premium' : 'Free'} — {((Number(org.commission_rate) ?? 0.03) * 100).toFixed(0)}% + ${Number(org.flat_fee ?? 0.5).toFixed(2)}/ticket
-                </ThemedText>
-              </ThemedView>
-              <ThemedView style={{ gap: Spacing.one }}>
-                <Button title={t('common.edit')} variant="secondary" onPress={() => setEditing(true)} />
-                <Button title={t('org.subscription')} variant="secondary" onPress={() => router.push(`/(app)/organizations/${org.id}/subscription` as any)} />
-                <Button title={t('org.payments')} variant="secondary" onPress={() => router.push(`/(app)/organizations/${org.id}/payments` as any)} />
-                <Button title={t('org.analytics')} variant="secondary" onPress={() => router.push(`/(app)/organizations/${org.id}/analytics` as any)} />
-                <Button title={t('org.assignments')} variant="secondary" onPress={() => router.push(`/(app)/organizations/${org.id}/assignments` as any)} />
-              </ThemedView>
-            </ThemedView>
-          </>
-        )}
-      </ThemedView>
+        <FlatList
+          data={tab === 'open' ? openQueues : closedQueues}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.list}
+          ListHeaderComponent={
+            <View style={styles.headerBlock}>
+              {editing ? (
+                <View style={{ gap: Spacing.two }}>
+                  <ThemedInput value={editName} onChangeText={setEditName} placeholder={t('org.name')} />
+                  <ThemedInput value={editDesc} onChangeText={setEditDesc} placeholder={t('org.description')} multiline />
+                  <ThemedInput value={editAddress} onChangeText={setEditAddress} placeholder={t('org.address')} />
+                  <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+                    <Button title={saving ? t('common.saving') : t('common.save')} onPress={handleSave} disabled={saving || !editName.trim()} />
+                    <Button title={t('common.cancel')} variant="secondary" onPress={() => setEditing(false)} />
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <View style={styles.titleRow}>
+                    <ThemedText style={styles.orgTitle} numberOfLines={1}>{org.name}</ThemedText>
+                    {org.status !== 'confirmed' && (
+                      <View style={[styles.planBadge, { borderColor: theme.warning }]}>
+                        <ThemedText type="small" style={{ color: theme.warning }}>{t(`org.status.${org.status}`)}</ThemedText>
+                      </View>
+                    )}
+                  </View>
 
-      <ThemedView style={styles.sectionHeader}>
-        <ThemedText type="subtitle">{t('org.queues')}</ThemedText>
-        <Button title={t('queue.create')} onPress={() => router.push(`/(app)/queues/create?orgId=${org.id}` as any)} />
-      </ThemedView>
-
-      <Segmented
-        options={[
-          { value: 'open', label: t('org.tabOpen', { count: openQueues.length }) },
-          { value: 'closed', label: t('org.tabClosed', { count: closedQueues.length }) },
-        ]}
-        value={tab}
-        onChange={(v) => { setTab(v); if (v === 'closed') loadReports(closedQueues); }}
-      />
-
-      <FlatList
-        data={tab === 'open' ? openQueues : closedQueues}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <ThemedView style={styles.center}>
-            <ThemedText>{tab === 'open' ? t('org.noQueues') : t('org.noClosedQueues')}</ThemedText>
-          </ThemedView>
-        }
-        renderItem={({ item }) => (
-          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-            <Pressable onPress={() => router.push(`/(app)/owner/queues/${item.id}` as any)}>
-              <ThemedView style={styles.cardMain}>
-                <ThemedText type="subtitle">{item.name}</ThemedText>
-                {item.description && <ThemedText>{item.description}</ThemedText>}
-                <ThemedText type="small">
-                  {t(`queue.modeName.${item.mode}`)} · {t(`queue.statusName.${item.status}`)}
-                </ThemedText>
-              </ThemedView>
-            </Pressable>
-            {tab === 'closed' && (() => {
-              const r = reports[item.id];
-              return (
-                <ThemedView style={styles.reportRow}>
-                  <ThemedText type="small">{t('org.reportTotal', { count: r?.total ?? 0 })}</ThemedText>
-                  <ThemedText type="small">
-                    {t('org.reportCompleted', { count: r?.completed ?? 0 })} · {t('org.reportCancelled', { count: r?.cancelled ?? 0 })}
-                  </ThemedText>
-                  {r?.lastActivity && (
-                    <ThemedText type="small">{t('org.reportLast', { date: new Date(r.lastActivity).toLocaleString() })}</ThemedText>
+                  {(org.description || org.address) && (
+                    <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                      {[org.description, org.address].filter(Boolean).join(' · ')}
+                    </ThemedText>
                   )}
-                </ThemedView>
-              );
-            })()}
-            <ThemedView style={styles.cardActions}>
-              <Button
-                title={t('queue.manage.sectionOperators')}
-                variant="secondary"
-                onPress={() => router.push(`/(app)/owner/queues/${item.id}/operators` as any)}
+
+                  <View style={styles.actionsRow}>
+                    <ActionChip icon={<Pencil size={14} color={theme.primary} />} label={t('common.edit')} onPress={() => setEditing(true)} />
+                    <ActionChip icon={<BarChart3 size={14} color={theme.primary} />} label={t('org.analytics')} onPress={() => router.push(`/(app)/organizations/${org.id}/analytics` as any)} />
+                    <ActionChip icon={<Users size={14} color={theme.primary} />} label={t('org.assignments')} onPress={() => router.push(`/(app)/organizations/${org.id}/assignments` as any)} />
+                  </View>
+
+                  <View style={styles.statsRow}>
+                    <StatCard value={queues.length} label={t('home.statsQueues', { count: queues.length })} sub={t('home.activeCount', { count: totals.active })} />
+                    <StatCard value={totals.waiting} label={t('home.statsWaiting')} />
+                    <StatCard value={totals.serving} label={t('home.statsServing')} />
+                  </View>
+
+                  {org.status !== 'confirmed' && (
+                    <ThemedView style={[styles.confirmBox, { borderColor: theme.warning }]}>
+                      <ThemedText type="smallBold">{t(`org.status.${org.status}`)}</ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {org.status === 'pending'
+                          ? t('org.submitPending')
+                          : org.status === 'rejected'
+                            ? org.review_note || t('org.submitRejected')
+                            : t('org.submitHint')}
+                      </ThemedText>
+                      {(org.status === 'draft' || org.status === 'rejected') && (
+                        <Button
+                          title={submitting ? t('common.saving') : t('org.submit')}
+                          onPress={handleSubmit}
+                          disabled={submitting}
+                        />
+                      )}
+                    </ThemedView>
+                  )}
+                </>
+              )}
+
+              <View style={styles.sectionHeader}>
+                <ThemedText type="smallBold" themeColor="textSecondary">{t('org.queues')}</ThemedText>
+                <Button title={t('queue.create')} onPress={() => router.push(`/(app)/queues/create?orgId=${org.id}` as any)} />
+              </View>
+
+              <Segmented
+                options={[
+                  { value: 'open', label: t('org.tabOpen', { count: openQueues.length }) },
+                  { value: 'closed', label: t('org.tabClosed', { count: closedQueues.length }) },
+                ]}
+                value={tab}
+                onChange={(v) => { setTab(v); if (v === 'closed') loadReports(closedQueues); }}
               />
-              <Button
-                title={t('queue.manage.sectionAssignments')}
-                variant="secondary"
-                onPress={() => router.push(`/(app)/owner/queues/${item.id}/assignments` as any)}
-              />
-            </ThemedView>
-            <ThemedView style={styles.cardActions}>
-              <Button
-                title={t('common.copyLink')}
-                variant="ghost"
-                onPress={async () => {
-                  const base = typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.host}` : '';
-                  await Clipboard.setStringAsync(`${base}/queues/${item.id}/operator/sign-in`);
-                }}
-              />
-              <Button
-                title={t('common.open')}
-                variant="ghost"
-                onPress={() => router.push(`/(app)/user/queues/${item.id}` as any)}
-              />
-            </ThemedView>
-          </ThemedView>
-        )}
-      />
+            </View>
+          }
+          ListEmptyComponent={
+            <View style={styles.center}>
+              <ThemedText>{tab === 'open' ? t('org.noQueues') : t('org.noClosedQueues')}</ThemedText>
+            </View>
+          }
+          renderItem={({ item }) => {
+            const live = counts[item.id];
+            const waitingNow = live?.waiting ?? 0;
+            const servingNow = (live?.called ?? 0) + (live?.inProgress ?? 0);
+            return (
+              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+                <Pressable
+                  onPress={() => router.push(`/(app)/owner/queues/${item.id}/manage` as any)}
+                  accessibilityRole="button"
+                >
+                  <ThemedText style={styles.queueTitle}>{item.name}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t(`queue.modeName.${item.mode}`)} · {t(`queue.statusName.${item.status}`)}
+                    {waitingNow > 0 ? ` · ${t('queue.waiting', { count: waitingNow })}` : ''}
+                    {servingNow > 0 ? ` · ${t('home.statsServing')} ${servingNow}` : ''}
+                  </ThemedText>
+                  {tab === 'closed' && (() => {
+                    const r = reports[item.id];
+                    return (
+                      <View style={styles.reportRow}>
+                        <ThemedText type="small">{t('org.reportTotal', { count: r?.total ?? 0 })}</ThemedText>
+                        <ThemedText type="small">
+                          {t('org.reportCompleted', { count: r?.completed ?? 0 })} · {t('org.reportCancelled', { count: r?.cancelled ?? 0 })}
+                        </ThemedText>
+                        {r?.lastActivity && (
+                          <ThemedText type="small">{t('org.reportLast', { date: new Date(r.lastActivity).toLocaleString() })}</ThemedText>
+                        )}
+                      </View>
+                    );
+                  })()}
+                </Pressable>
+                <View style={styles.cardActions}>
+                  <Button
+                    title={t('queue.manage.title')}
+                    onPress={() => router.push(`/(app)/owner/queues/${item.id}/manage` as any)}
+                  />
+                  <Button
+                    title={t('common.open')}
+                    variant="secondary"
+                    onPress={() => router.push(`/(app)/user/queues/${item.id}` as any)}
+                  />
+                  <Button
+                    title={t('common.copyLink')}
+                    variant="ghost"
+                    onPress={async () => {
+                      const base = typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.host}` : '';
+                      await Clipboard.setStringAsync(`${base}/queues/${item.id}/operator/sign-in`);
+                    }}
+                  />
+                </View>
+              </ThemedView>
+            );
+          }}
+        />
       </SafeAreaView>
     </RequireRole>
   );
@@ -242,25 +313,19 @@ export default function OrgDetailScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
-  orgHeader: { padding: Spacing.four, borderBottomWidth: 1, borderBottomColor: AppColors.border, gap: Spacing.two },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-  },
-  list: { padding: Spacing.four, gap: Spacing.two },
-  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two, borderWidth: 1 },
-  cardMain: { gap: Spacing.one },
-  cardActions: { flexDirection: 'row', gap: Spacing.two },
-  reportRow: { gap: Spacing.half },
-  input: {
-    borderWidth: 1,
-    borderColor: AppColors.inputBorder,
-    borderRadius: 8,
-    padding: Spacing.two,
-    fontSize: 16,
-  },
+  center: { justifyContent: 'center', alignItems: 'center', gap: Spacing.two, padding: Spacing.four },
+  list: { padding: Spacing.four, gap: Spacing.three, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  headerBlock: { gap: Spacing.three },
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
+  orgTitle: { flex: 1, fontSize: 24, fontWeight: '700', lineHeight: 30 },
+  planBadge: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, borderRadius: 999, borderWidth: 1 },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  actionChip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 999, borderWidth: 1 },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  confirmBox: { padding: Spacing.three, borderRadius: Spacing.three, borderWidth: 1, gap: Spacing.two },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
+  card: { padding: Spacing.three, borderRadius: Spacing.three, borderWidth: 1, gap: Spacing.two },
+  queueTitle: { fontSize: 18, fontWeight: '700', lineHeight: 24 },
+  reportRow: { gap: Spacing.half, marginTop: Spacing.one },
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
 });

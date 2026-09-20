@@ -59,7 +59,7 @@ export default function OperatorSignUpPage() {
 
   if (checking) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
         <ThemedView style={styles.center}><ActivityIndicator /><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
       </SafeAreaView>
     );
@@ -67,7 +67,7 @@ export default function OperatorSignUpPage() {
 
   if (done) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
         <Stack.Screen options={{ title: t('common.appName'), headerShown: false }} />
         <ThemedView style={styles.center}>
           <ThemedText type="title">{t('common.appName')}</ThemedText>
@@ -89,7 +89,7 @@ export default function OperatorSignUpPage() {
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
       <Stack.Screen options={{ title: t('common.appName'), headerShown: false }} />
       <ThemedView style={styles.form}>
         <ThemedText type="title">{t('common.appName')}</ThemedText>

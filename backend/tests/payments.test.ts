@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, login, auth } from './helpers';
 import { sql } from '../src/db';
@@ -16,10 +16,21 @@ const mockedDetails = vi.mocked(getPaymentDetails);
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
+// Payment intents created by a test must not survive it: `initiate` resolves
+// the queue by price only, so a leaked pending intent for the same amount
+// makes a later callback test finalize against the wrong queue.
+const createdIntentIds: string[] = [];
+
 async function freshUser(prefix: string): Promise<{ id: string; token: string }> {
   const u = await createUser(`${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@arrivio.test`);
   ids.userIds.push(u.id);
   return { id: u.id, token: await login(u.email) };
+}
+
+async function freshIntentId(orderId: number): Promise<string> {
+  const intent = (await sql<{ id: string }[]>`select id from payment_intents where order_id = ${orderId}`)[0];
+  createdIntentIds.push(intent.id);
+  return intent.id;
 }
 
 describe('payments', () => {
@@ -44,6 +55,13 @@ describe('payments', () => {
   afterAll(async () => {
     await cleanupFixture(ids);
     await closeApp();
+  });
+
+  afterEach(async () => {
+    if (createdIntentIds.length) {
+      await sql`delete from payment_intents where id in ${sql(createdIntentIds)}`;
+      createdIntentIds.length = 0;
+    }
   });
 
   beforeEach(() => {
@@ -181,11 +199,11 @@ describe('payments', () => {
       headers: auth(user.token),
     });
     const { orderId } = started.json() as { orderId: number };
-    const intent = (await sql`select id from payment_intents where order_id = ${orderId}`)[0];
+    const intentId = await freshIntentId(orderId);
 
     const res = await app.inject({
       method: 'GET',
-      url: `/api/payments/ameria/callback?paymentID=MOCK-PAY-1&orderID=${orderId}&resposneCode=00&opaque=${intent.id}`,
+      url: `/api/payments/ameria/callback?paymentID=MOCK-PAY-1&orderID=${orderId}&resposneCode=00&opaque=${intentId}`,
     });
     expect(res.statusCode).toBe(302);
     const location = res.headers.location ?? '';
@@ -210,8 +228,8 @@ describe('payments', () => {
       headers: auth(user.token),
     });
     const { orderId } = started.json() as { orderId: number };
-    const intent = (await sql`select id from payment_intents where order_id = ${orderId}`)[0];
-    const url = `/api/payments/ameria/callback?paymentID=MOCK-PAY-1&orderID=${orderId}&resposneCode=00&opaque=${intent.id}`;
+    const intentId = await freshIntentId(orderId);
+    const url = `/api/payments/ameria/callback?paymentID=MOCK-PAY-1&orderID=${orderId}&resposneCode=00&opaque=${intentId}`;
     const first = await app.inject({ method: 'GET', url });
     expect(first.statusCode).toBe(302);
     const second = await app.inject({ method: 'GET', url });
@@ -233,11 +251,11 @@ describe('payments', () => {
       headers: auth(user.token),
     });
     const { orderId } = started.json() as { orderId: number };
-    const intent = (await sql`select id from payment_intents where order_id = ${orderId}`)[0];
+    const intentId = await freshIntentId(orderId);
 
     const res = await app.inject({
       method: 'GET',
-      url: `/api/payments/ameria/callback?paymentID=MOCK-PAY-1&orderID=${orderId}&resposneCode=00&opaque=${intent.id}`,
+      url: `/api/payments/ameria/callback?paymentID=MOCK-PAY-1&orderID=${orderId}&resposneCode=00&opaque=${intentId}`,
     });
     expect(res.statusCode).toBe(302);
     expect(res.headers.location ?? '').toContain('status=failed');

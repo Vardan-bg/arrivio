@@ -11,7 +11,9 @@ import {
 } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
-import { AppColors, type ButtonVariant } from '@/constants/colors';
+import { useTheme } from '@/hooks/use-theme';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 type ButtonProps = Omit<PressableProps, 'style'> & {
   title: string;
@@ -33,15 +35,16 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const [pressed, setPressed] = useState(false);
+  const theme = useTheme();
 
   const palette =
     variant === 'primary'
-      ? { bg: AppColors.primary, bgPressed: AppColors.primaryPressed, color: AppColors.textOnPrimary, border: 'transparent' }
+      ? { bg: theme.primary, bgPressed: theme.primaryPressed, color: theme.textOnPrimary, border: 'transparent' }
       : variant === 'danger'
-        ? { bg: AppColors.danger, bgPressed: AppColors.dangerPressed, color: AppColors.textOnDanger, border: 'transparent' }
+        ? { bg: theme.danger, bgPressed: theme.dangerPressed, color: theme.textOnDanger, border: 'transparent' }
         : variant === 'secondary'
-          ? { bg: 'transparent', bgPressed: AppColors.border, color: AppColors.primary, border: AppColors.border }
-          : { bg: 'transparent', bgPressed: AppColors.border, color: '#ffffff', border: 'transparent' };
+          ? { bg: 'transparent', bgPressed: theme.backgroundSelected, color: theme.primary, border: theme.border }
+          : { bg: 'transparent', bgPressed: theme.backgroundSelected, color: theme.primary, border: 'transparent' };
 
   const bg = pressed ? palette.bgPressed : palette.bg;
 

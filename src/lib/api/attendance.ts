@@ -1,0 +1,237 @@
+import { apiFetch } from '@/lib/api-client';
+
+export type AttendanceRsvpStatus = 'going' | 'maybe' | 'declined' | 'waitlisted' | 'cancelled';
+export type AttendanceStatus = 'not_checked_in' | 'checked_in' | 'checked_out' | 'no_show';
+
+export type AttendanceOccurrence = {
+  id: string;
+  queueId: string;
+  queueName: string;
+  description: string | null;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  organizationId: string;
+  organizationName: string;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  capacity: number | null;
+  registrationOpenAt: string | null;
+  registrationCloseAt: string | null;
+  status: 'active' | 'closed' | 'cancelled';
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AttendanceRegistration = {
+  id: string;
+  occurrenceId: string;
+  userId: string | null;
+  guestName: string | null;
+  guestEmail: string | null;
+  guestPhone: string | null;
+  rsvpStatus: AttendanceRsvpStatus;
+  attendanceStatus: AttendanceStatus;
+  checkedInAt: string | null;
+  checkedOutAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AttendanceRegistrationPayload = {
+  registration: AttendanceRegistration;
+  qrData?: string;
+  recoveryCode?: string;
+  manageToken?: string;
+};
+
+export type AttendanceRosterEntry = AttendanceRegistration & {
+  firstName: string | null;
+  lastName: string | null;
+};
+
+export type AttendanceRoster = {
+  occurrence: AttendanceOccurrence;
+  registrations: AttendanceRosterEntry[];
+  counts: Record<AttendanceRsvpStatus | 'checkedIn', number>;
+};
+
+export type AttendanceAnalytics = {
+  occurrence: AttendanceOccurrence;
+  registrations: {
+    total: number;
+    going: number;
+    maybe: number;
+    waitlisted: number;
+    declined: number;
+    cancelled: number;
+  };
+  attendance: {
+    checkedIn: number;
+    checkedOut: number;
+    noShow: number;
+    notCheckedIn: number;
+    checkInRate: number;
+  };
+  checkInEvents: number;
+};
+
+export async function getAttendanceOccurrence(id: string): Promise<AttendanceOccurrence> {
+  const { occurrence } = await apiFetch<{ occurrence: AttendanceOccurrence }>(
+    `/api/attendance/occurrences/${id}`,
+  );
+  return occurrence;
+}
+
+export async function getNextAttendanceOccurrence(
+  queueId: string,
+): Promise<AttendanceOccurrence | null> {
+  try {
+    const { occurrence } = await apiFetch<{ occurrence: AttendanceOccurrence }>(
+      `/api/attendance/queues/${queueId}/occurrences/next`,
+    );
+    return occurrence;
+  } catch {
+    return null;
+  }
+}
+
+export async function createAttendanceOccurrence(
+  queueId: string,
+  input: {
+    startsAt: string;
+    endsAt: string;
+    timezone?: string;
+    capacity?: number | null;
+  },
+): Promise<AttendanceOccurrence> {
+  const { occurrence } = await apiFetch<{ occurrence: AttendanceOccurrence }>(
+    `/api/attendance/queues/${queueId}/occurrences`,
+    { method: 'POST', body: input },
+  );
+  return occurrence;
+}
+
+export async function rsvpAttendance(
+  occurrenceId: string,
+  input: {
+    rsvpStatus?: 'going' | 'maybe' | 'declined';
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phone?: string;
+  } = {},
+): Promise<{ occurrence: AttendanceOccurrence } & AttendanceRegistrationPayload> {
+  return apiFetch(`/api/attendance/occurrences/${occurrenceId}/rsvp`, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export async function getAttendanceRegistration(
+  registrationId: string,
+  manageToken?: string,
+): Promise<{
+  occurrence: AttendanceOccurrence;
+  registration: AttendanceRegistration;
+  qrData?: string;
+  recoveryCode?: string;
+}> {
+  const query = manageToken ? `?manageToken=${encodeURIComponent(manageToken)}` : '';
+  return apiFetch(`/api/attendance/registrations/${registrationId}${query}`);
+}
+
+export async function getMyAttendanceRegistration(occurrenceId: string): Promise<{
+  occurrence: AttendanceOccurrence;
+  registration: AttendanceRegistration;
+  qrData?: string;
+  recoveryCode?: string;
+} | null> {
+  const response = await apiFetch<{
+    occurrence?: AttendanceOccurrence;
+    registration: AttendanceRegistration | null;
+    qrData?: string;
+    recoveryCode?: string;
+  }>(`/api/attendance/occurrences/${occurrenceId}/my-registration`);
+  if (!response.registration || !response.occurrence) return null;
+  return {
+    occurrence: response.occurrence,
+    registration: response.registration,
+    qrData: response.qrData,
+    recoveryCode: response.recoveryCode,
+  };
+}
+
+export async function cancelAttendanceRegistration(
+  registrationId: string,
+  manageToken?: string,
+): Promise<void> {
+  await apiFetch(`/api/attendance/registrations/${registrationId}/cancel`, {
+    method: 'POST',
+    body: manageToken ? { manageToken } : undefined,
+  });
+}
+
+export async function getAttendanceRoster(occurrenceId: string): Promise<AttendanceRoster> {
+  return apiFetch(`/api/attendance/occurrences/${occurrenceId}/roster`);
+}
+
+export async function manualRegisterAttendance(
+  occurrenceId: string,
+  input: { firstName: string; lastName?: string; email: string; phone?: string },
+): Promise<{ occurrence: AttendanceOccurrence } & AttendanceRegistrationPayload> {
+  return apiFetch(`/api/attendance/occurrences/${occurrenceId}/manual-registration`, {
+    method: 'POST',
+    body: { ...input, rsvpStatus: 'going' },
+  });
+}
+
+export async function checkInAttendance(
+  occurrenceId: string,
+  input: {
+    qrSecret?: string;
+    recoveryCode?: string;
+    registrationId?: string;
+    operationId?: string;
+  },
+): Promise<{ registration: AttendanceRegistration; duplicate: boolean; operationId: string }> {
+  return apiFetch(`/api/attendance/occurrences/${occurrenceId}/check-in`, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export async function undoAttendanceCheckIn(
+  registrationId: string,
+  reason?: string,
+): Promise<AttendanceRegistration> {
+  const { registration } = await apiFetch<{ registration: AttendanceRegistration }>(
+    `/api/attendance/registrations/${registrationId}/undo-check-in`,
+    { method: 'POST', body: { reason } },
+  );
+  return registration;
+}
+
+export async function markAttendanceNoShow(
+  registrationId: string,
+): Promise<AttendanceRegistration> {
+  const { registration } = await apiFetch<{ registration: AttendanceRegistration }>(
+    `/api/attendance/registrations/${registrationId}/no-show`,
+    { method: 'POST' },
+  );
+  return registration;
+}
+
+export async function getAttendanceAnalytics(occurrenceId: string): Promise<AttendanceAnalytics> {
+  const { analytics } = await apiFetch<{ analytics: AttendanceAnalytics }>(
+    `/api/attendance/occurrences/${occurrenceId}/analytics`,
+  );
+  return analytics;
+}
+
+export async function exportAttendanceRoster(
+  occurrenceId: string,
+): Promise<{ filename: string; csv: string }> {
+  return apiFetch(`/api/attendance/occurrences/${occurrenceId}/export`);
+}

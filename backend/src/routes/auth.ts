@@ -21,6 +21,7 @@ type Profile = {
  last_name: string | null;
  is_queue_owner: boolean;
  is_operator: boolean;
+ is_admin: boolean;
 };
 
 function signToken(app: FastifyInstance, userId: string): string {
@@ -95,6 +96,8 @@ export const authRoutes = async (app: FastifyInstance) => {
       const userId = crypto.randomUUID();
       const now = new Date().toISOString();
       const hash = await bcrypt.hash(password, 10);
+      // The `profiles_create_org` trigger creates the account's organization
+      // as soon as the profile row is marked as a queue owner.
       await sql`
         insert into auth.users (
           instance_id, id, aud, role, email, encrypted_password,
@@ -143,7 +146,7 @@ export const authRoutes = async (app: FastifyInstance) => {
 
 async function getProfile(userId: string): Promise<Profile | null> {
   const rows = await sql<Profile[]>`
-    select id, email, first_name, last_name, is_queue_owner, is_operator
+    select id, email, first_name, last_name, is_queue_owner, is_operator, is_admin
     from profiles where id = ${userId}`;
   return rows[0] ?? null;
 }

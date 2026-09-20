@@ -2,7 +2,6 @@ import { mockPaymentProvider } from './mock';
 import { backendVposProvider } from './vpos';
 import type { PaymentProvider } from './types';
 
-export { calculateFees, type FeeBreakdown } from './fees';
 export { mockPaymentProvider } from './mock';
 export { backendVposProvider } from './vpos';
 export type {

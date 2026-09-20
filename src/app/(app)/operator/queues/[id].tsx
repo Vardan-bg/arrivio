@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { QRScanner } from '@/components/qr-scanner';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -50,10 +51,15 @@ export default function OperatorQueueScreen() {
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    const scoped = myAssignmentIds.length > 0
-      ? tickets.filter((tk) => tk.assignment_id == null || myAssignmentIds.includes(tk.assignment_id))
-      : [];
-    const filtered = scoped.filter((tk) => showHistory ? HISTORY_STATUSES.includes(tk.status) : ACTIVE_STATUSES.includes(tk.status));
+    const scoped =
+      myAssignmentIds.length > 0
+        ? tickets.filter(
+            (tk) => tk.assignment_id == null || myAssignmentIds.includes(tk.assignment_id),
+          )
+        : [];
+    const filtered = scoped.filter((tk) =>
+      showHistory ? HISTORY_STATUSES.includes(tk.status) : ACTIVE_STATUSES.includes(tk.status),
+    );
 
     return filtered.filter((tk) => {
       if (!tk.slot_start) return false;
@@ -62,13 +68,17 @@ export default function OperatorQueueScreen() {
       d.setHours(0, 0, 0, 0);
       if (d < today) return false;
       if (!showHistory && d >= tomorrow) return false;
-      return !(tk.status === 'waiting' && tk.checked_in_at == null && new Date(tk.slot_start) <= new Date());
+      return !(
+        tk.status === 'waiting' &&
+        tk.checked_in_at == null &&
+        new Date(tk.slot_start) <= new Date()
+      );
     });
   }, [tickets, myAssignmentIds, showHistory]);
 
   const waiting = useMemo(
     () => visibleTickets.filter((t) => t.status === 'waiting'),
-    [visibleTickets]
+    [visibleTickets],
   );
   const nextPending = waiting[0];
 
@@ -87,32 +97,49 @@ export default function OperatorQueueScreen() {
           getQueueOperators(id, orgId),
         ]);
         const asgnMap = Object.fromEntries(asgns.map((a: Assignment) => [a.id, a]));
-        setAssignmentNames(Object.fromEntries(asgns.map((a: Assignment) => {
-          const parts = [a.name];
-          let pid = a.parent_id;
-          while (pid) {
-            const p = asgnMap[pid];
-            if (!p) break;
-            parts.unshift(p.name);
-            pid = p.parent_id;
-          }
-          return [a.id, parts.join(' → ')];
-        })));
+        setAssignmentNames(
+          Object.fromEntries(
+            asgns.map((a: Assignment) => {
+              const parts = [a.name];
+              let pid = a.parent_id;
+              while (pid) {
+                const p = asgnMap[pid];
+                if (!p) break;
+                parts.unshift(p.name);
+                pid = p.parent_id;
+              }
+              return [a.id, parts.join(' → ')];
+            }),
+          ),
+        );
         setMyAssignmentIds(myAsgnIds);
-        setOperators(ops.filter((op) => op.operator_id !== profile.id && op.assignments.length > 0));
+        setOperators(
+          ops.filter((op) => op.operator_id !== profile.id && op.assignments.length > 0),
+        );
       })().finally(() => setLoading(false));
-    }, [id, profile, refresh])
+    }, [id, profile, refresh]),
   );
 
   useEffect(() => {
     if (!id || !profile) return;
     const ch = supabase
       .channel(`op-asgn:${id}:${profile.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'operator_assignments', filter: `queue_id=eq.${id}` }, () => {
-        getMyOperatorAssignmentIds(id, profile.id).then(setMyAssignmentIds);
-      })
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'operator_assignments',
+          filter: `queue_id=eq.${id}`,
+        },
+        () => {
+          getMyOperatorAssignmentIds(id, profile.id).then(setMyAssignmentIds);
+        },
+      )
       .subscribe();
-    return () => { supabase.removeChannel(ch); };
+    return () => {
+      supabase.removeChannel(ch);
+    };
   }, [id, profile]);
 
   async function handleTicketAction(ticketId: string, status: ActionableStatus) {
@@ -125,7 +152,10 @@ export default function OperatorQueueScreen() {
     if (!id) return;
     const target = operators.find((o) => o.operator_id === targetOpId);
     if (!target || target.assignments.length === 0) return;
-    await supabase.from('tickets').update({ assignment_id: target.assignments[0].id }).eq('id', ticketId);
+    await supabase
+      .from('tickets')
+      .update({ assignment_id: target.assignments[0].id })
+      .eq('id', ticketId);
   }
 
   async function handleScan(data: string) {
@@ -165,7 +195,9 @@ export default function OperatorQueueScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
-        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
@@ -174,7 +206,9 @@ export default function OperatorQueueScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
-        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
@@ -183,26 +217,31 @@ export default function OperatorQueueScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
-        <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.notFound')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.container}>
-      <Stack.Screen options={{ title: queue.name, headerShown: true, headerBackTitle: t('common.back') }} />
+      <Stack.Screen
+        options={{ title: queue.name, headerShown: true, headerBackTitle: t('common.back') }}
+      />
       <ThemedView style={[styles.infoCard, { borderBottomColor: theme.border }]}>
         <ThemedText type="title">{queue.name}</ThemedText>
-        {queue.organization?.name && <ThemedText type="small">{queue.organization.name}</ThemedText>}
-        <ThemedText type="small">{t(`queue.modeName.${queue.mode}`)} · {t(`queue.statusName.${queue.status}`)}</ThemedText>
+        {queue.organization?.name && (
+          <ThemedText type="small">{queue.organization.name}</ThemedText>
+        )}
+        <ThemedText type="small">
+          {t(`queue.modeName.${queue.mode}`)} · {t(`queue.statusName.${queue.status}`)}
+        </ThemedText>
 
         {queue.mode === 'queue' && (
           <View style={styles.callNextRow}>
             <ThemedText type="small">{t('queue.waiting', { count: waiting.length })}</ThemedText>
-            <Pressable
-              style={styles.callNextBtn}
-              onPress={handleCallNext}
-            >
+            <Pressable style={styles.callNextBtn} onPress={handleCallNext}>
               <ThemedText style={styles.btnText}>{t('queue.callNext')}</ThemedText>
             </Pressable>
           </View>
@@ -210,34 +249,60 @@ export default function OperatorQueueScreen() {
         <Pressable style={styles.scanBtn} onPress={() => setShowScanner(true)}>
           <ThemedText style={styles.btnText}>{t('monitor.scanQr')}</ThemedText>
         </Pressable>
+        {queue.mode === 'attendance' && (
+          <Button
+            title={t('attendance.openRoster')}
+            onPress={() => router.push(`/(app)/operator/queues/${queue.id}/attendance` as any)}
+          />
+        )}
       </ThemedView>
 
       {showScanner && <QRScanner onScan={handleScan} onClose={() => setShowScanner(false)} />}
       {scanMsg && (
-        <ThemedView style={{ padding: Spacing.two, marginHorizontal: Spacing.four, backgroundColor: scanMsg === t('queue.verifySuccess') ? '#d4edda' : '#f8d7da', borderRadius: 8 }}>
-          <ThemedText style={{ color: scanMsg === t('queue.verifySuccess') ? 'green' : 'red', textAlign: 'center', fontWeight: '600' }}>{scanMsg}</ThemedText>
+        <ThemedView
+          style={{
+            padding: Spacing.two,
+            marginHorizontal: Spacing.four,
+            backgroundColor: scanMsg === t('queue.verifySuccess') ? '#d4edda' : '#f8d7da',
+            borderRadius: 8,
+          }}
+        >
+          <ThemedText
+            style={{
+              color: scanMsg === t('queue.verifySuccess') ? 'green' : 'red',
+              textAlign: 'center',
+              fontWeight: '600',
+            }}
+          >
+            {scanMsg}
+          </ThemedText>
         </ThemedView>
       )}
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.historyRow}>
-          <ThemedText type="small">
-            {t('queue.waiting', { count: waiting.length })}
-          </ThemedText>
+          <ThemedText type="small">{t('queue.waiting', { count: waiting.length })}</ThemedText>
           <Pressable onPress={() => setShowHistory((s) => !s)}>
-            <ThemedText type="link">{showHistory ? t('queue.showQueue') : t('queue.showHistory')}</ThemedText>
+            <ThemedText type="link">
+              {showHistory ? t('queue.showQueue') : t('queue.showHistory')}
+            </ThemedText>
           </Pressable>
         </View>
         {myAssignmentIds.length > 0 && (
           <ThemedText type="small" style={styles.filterHint}>
             {t('queue.filteredByServices', {
-              names: myAssignmentIds.map((aid) => assignmentNames[aid]).filter(Boolean).join(', '),
+              names: myAssignmentIds
+                .map((aid) => assignmentNames[aid])
+                .filter(Boolean)
+                .join(', '),
             })}
           </ThemedText>
         )}
         {visibleTickets.length === 0 && (
           <ThemedView style={styles.center}>
             <ThemedText>{t('queue.noTickets')}</ThemedText>
-            {queue.mode === 'queue' && <ThemedText type="small">{t('queue.shareLinkHint')}</ThemedText>}
+            {queue.mode === 'queue' && (
+              <ThemedText type="small">{t('queue.shareLinkHint')}</ThemedText>
+            )}
           </ThemedView>
         )}
         {visibleTickets.map((item) => (
@@ -245,10 +310,15 @@ export default function OperatorQueueScreen() {
             <ThemedView style={styles.ticketRow}>
               <ThemedView>
                 <ThemedText type="subtitle">
-                  {item.ticket_number ?? (item.checked_in_at && !item.profile?.first_name && !item.profile?.last_name ? t('queue.walkIn') : t('queue.yourTicket'))}
+                  {item.ticket_number ??
+                    (item.checked_in_at && !item.profile?.first_name && !item.profile?.last_name
+                      ? t('queue.walkIn')
+                      : t('queue.yourTicket'))}
                 </ThemedText>
                 {item.position != null && (
-                  <ThemedText type="small">{t('queue.positionLabel', { position: item.position })}</ThemedText>
+                  <ThemedText type="small">
+                    {t('queue.positionLabel', { position: item.position })}
+                  </ThemedText>
                 )}
               </ThemedView>
               <ThemedView
@@ -262,15 +332,23 @@ export default function OperatorQueueScreen() {
                   item.status === 'no_show' && styles.badgeNoShow,
                 ]}
               >
-                <ThemedText style={styles.statusText}>{t(`queue.ticketStatus.${item.status}`)}</ThemedText>
+                <ThemedText style={styles.statusText}>
+                  {t(`queue.ticketStatus.${item.status}`)}
+                </ThemedText>
               </ThemedView>
             </ThemedView>
             {item.status === 'waiting' && !item.checked_in_at && (
-              <ThemedText type="small" style={{ color: '#dc2626' }}>{t('queue.notCheckedIn')}</ThemedText>
+              <ThemedText type="small" style={{ color: '#dc2626' }}>
+                {t('queue.notCheckedIn')}
+              </ThemedText>
             )}
             {item.checked_in_at && (
               <ThemedText type="small" style={{ color: '#16a34a' }}>
-                {t('queue.checkedIn')} {new Date(item.checked_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {t('queue.checkedIn')}{' '}
+                {new Date(item.checked_in_at).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
               </ThemedText>
             )}
             {item.assignment_id && assignmentNames[item.assignment_id] && (
@@ -283,52 +361,87 @@ export default function OperatorQueueScreen() {
             )}
             {item.slot_start && (
               <ThemedText type="small">
-                {new Date(item.slot_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                {item.slot_end ? ` - ${new Date(item.slot_end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                {new Date(item.slot_start).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+                {item.slot_end
+                  ? ` - ${new Date(item.slot_end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                  : ''}
               </ThemedText>
             )}
 
             {item.status === 'waiting' && (
               <ThemedView style={styles.ticketActions}>
-                <Pressable style={styles.smallBtn} onPress={() => handleTicketAction(item.id, 'called')}>
+                <Pressable
+                  style={styles.smallBtn}
+                  onPress={() => handleTicketAction(item.id, 'called')}
+                >
                   <ThemedText style={styles.btnText}>{t('queue.call')}</ThemedText>
                 </Pressable>
                 {operators.length > 0 && (
-                  <Pressable style={styles.smallBtnNeutral} onPress={() => setRedirectTarget(redirectTarget === item.id ? null : item.id)}>
+                  <Pressable
+                    style={styles.smallBtnNeutral}
+                    onPress={() => setRedirectTarget(redirectTarget === item.id ? null : item.id)}
+                  >
                     <ThemedText style={styles.btnText}>{t('queue.redirect')}</ThemedText>
                   </Pressable>
                 )}
-                <Pressable style={styles.smallBtnDanger} onPress={() => handleTicketAction(item.id, 'cancelled')}>
+                <Pressable
+                  style={styles.smallBtnDanger}
+                  onPress={() => handleTicketAction(item.id, 'cancelled')}
+                >
                   <ThemedText style={styles.btnText}>{t('common.cancel')}</ThemedText>
                 </Pressable>
               </ThemedView>
             )}
             {item.status === 'called' && (
               <ThemedView style={styles.ticketActions}>
-                <Pressable style={styles.smallBtn} onPress={() => handleTicketAction(item.id, 'called')}>
+                <Pressable
+                  style={styles.smallBtn}
+                  onPress={() => handleTicketAction(item.id, 'called')}
+                >
                   <ThemedText style={styles.btnText}>{t('queue.call')}</ThemedText>
                 </Pressable>
-                <Pressable style={styles.smallBtn} onPress={() => handleTicketAction(item.id, 'in_progress')}>
+                <Pressable
+                  style={styles.smallBtn}
+                  onPress={() => handleTicketAction(item.id, 'in_progress')}
+                >
                   <ThemedText style={styles.btnText}>{t('queue.start')}</ThemedText>
                 </Pressable>
                 {operators.length > 0 && (
-                  <Pressable style={styles.smallBtnNeutral} onPress={() => setRedirectTarget(redirectTarget === item.id ? null : item.id)}>
+                  <Pressable
+                    style={styles.smallBtnNeutral}
+                    onPress={() => setRedirectTarget(redirectTarget === item.id ? null : item.id)}
+                  >
                     <ThemedText style={styles.btnText}>{t('queue.redirect')}</ThemedText>
                   </Pressable>
                 )}
-                <Pressable style={styles.smallBtnNeutral} onPress={() => handleTicketAction(item.id, 'no_show')}>
+                <Pressable
+                  style={styles.smallBtnNeutral}
+                  onPress={() => handleTicketAction(item.id, 'no_show')}
+                >
                   <ThemedText style={styles.btnText}>{t('queue.noShow')}</ThemedText>
                 </Pressable>
-                <Pressable style={styles.smallBtnDanger} onPress={() => handleTicketAction(item.id, 'cancelled')}>
+                <Pressable
+                  style={styles.smallBtnDanger}
+                  onPress={() => handleTicketAction(item.id, 'cancelled')}
+                >
                   <ThemedText style={styles.btnText}>{t('common.cancel')}</ThemedText>
                 </Pressable>
               </ThemedView>
             )}
             {redirectTarget === item.id && operators.length > 0 && (
               <ThemedView style={styles.redirectPicker}>
-                <ThemedText type="small" style={styles.redirectLabel}>{t('queue.redirectTo')}</ThemedText>
+                <ThemedText type="small" style={styles.redirectLabel}>
+                  {t('queue.redirectTo')}
+                </ThemedText>
                 {operators.map((op) => (
-                  <Pressable key={op.operator_id} style={styles.redirectOpBtn} onPress={() => handleRedirect(item.id, op.operator_id)}>
+                  <Pressable
+                    key={op.operator_id}
+                    style={styles.redirectOpBtn}
+                    onPress={() => handleRedirect(item.id, op.operator_id)}
+                  >
                     <ThemedText style={styles.btnText}>
                       {op.profile?.first_name ?? ''} {op.profile?.last_name ?? ''}
                     </ThemedText>
@@ -338,11 +451,17 @@ export default function OperatorQueueScreen() {
             )}
             {item.status === 'in_progress' && (
               <ThemedView style={styles.ticketActions}>
-                <Pressable style={styles.smallBtn} onPress={() => handleTicketAction(item.id, 'completed')}>
+                <Pressable
+                  style={styles.smallBtn}
+                  onPress={() => handleTicketAction(item.id, 'completed')}
+                >
                   <ThemedText style={styles.btnText}>{t('queue.complete')}</ThemedText>
                 </Pressable>
                 {operators.length > 0 && (
-                  <Pressable style={styles.smallBtnNeutral} onPress={() => setRedirectTarget(redirectTarget === item.id ? null : item.id)}>
+                  <Pressable
+                    style={styles.smallBtnNeutral}
+                    onPress={() => setRedirectTarget(redirectTarget === item.id ? null : item.id)}
+                  >
                     <ThemedText style={styles.btnText}>{t('queue.redirect')}</ThemedText>
                   </Pressable>
                 )}
@@ -357,27 +476,92 @@ export default function OperatorQueueScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.four,
+  },
   scrollContent: { paddingBottom: Spacing.four },
   infoCard: { padding: Spacing.four, gap: Spacing.one, borderBottomWidth: 1 },
-  callNextRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.two },
-  callNextBtn: { backgroundColor: '#2563eb', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 8 },
+  callNextRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: Spacing.two,
+  },
+  callNextBtn: {
+    backgroundColor: '#2563eb',
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.two,
+    borderRadius: 8,
+  },
   btnDisabled: { opacity: 0.4 },
-  ticketCard: { padding: Spacing.three, borderRadius: Spacing.two, gap: Spacing.one, marginHorizontal: Spacing.four, marginTop: Spacing.two, borderWidth: 1 },
+  ticketCard: {
+    padding: Spacing.three,
+    borderRadius: Spacing.two,
+    gap: Spacing.one,
+    marginHorizontal: Spacing.four,
+    marginTop: Spacing.two,
+    borderWidth: 1,
+  },
   ticketRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   ticketActions: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.one },
   btnText: { color: '#fff', fontWeight: '600' },
-  smallBtn: { backgroundColor: '#333', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
-  smallBtnDanger: { backgroundColor: '#b91c1c', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
-  smallBtnNeutral: { backgroundColor: '#6b7280', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
+  smallBtn: {
+    backgroundColor: '#333',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+    borderRadius: 6,
+  },
+  smallBtnDanger: {
+    backgroundColor: '#b91c1c',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+    borderRadius: 6,
+  },
+  smallBtnNeutral: {
+    backgroundColor: '#6b7280',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+    borderRadius: 6,
+  },
   redirectPicker: { marginTop: Spacing.one, gap: Spacing.one },
   redirectLabel: { opacity: 0.6, marginBottom: Spacing.half },
-  redirectOpBtn: { backgroundColor: '#475569', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6, alignSelf: 'flex-start' },
+  redirectOpBtn: {
+    backgroundColor: '#475569',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+    borderRadius: 6,
+    alignSelf: 'flex-start',
+  },
   verifyRow: { marginTop: Spacing.one },
   verifyInline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  verifyInput: { borderWidth: 1, borderRadius: 6, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, fontSize: 16, width: 80, textAlign: 'center' },
-  scanBtn: { backgroundColor: '#2563eb', paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6, alignSelf: 'flex-start', marginTop: Spacing.one },
-  historyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.four, marginTop: Spacing.two },
+  verifyInput: {
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
+    fontSize: 16,
+    width: 80,
+    textAlign: 'center',
+  },
+  scanBtn: {
+    backgroundColor: '#2563eb',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+    borderRadius: 6,
+    alignSelf: 'flex-start',
+    marginTop: Spacing.one,
+  },
+  historyRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.four,
+    marginTop: Spacing.two,
+  },
   filterHint: { paddingHorizontal: Spacing.four, opacity: 0.7 },
   statusBadge: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, borderRadius: 12 },
   statusText: { color: '#fff', fontSize: 12, fontWeight: '600' },

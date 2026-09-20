@@ -35,9 +35,8 @@ export async function ticketRoutes(app: FastifyInstance) {
     if (!queue || queue.status !== 'active') {
       return reply.code(400).send({ error: 'Queue is not active' });
     }
-    if (queue.is_paid && queue.ticket_price && queue.ticket_price > 0) {
-      return reply.code(400).send({ error: 'Queue requires payment' });
-    }
+    // Paid queues are informational: the price is shown to the customer and
+    // settled with the organizer at the venue — the platform collects nothing.
 
     const result = await bookTicket({
       queueId,

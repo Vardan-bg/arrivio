@@ -1,0 +1,335 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+
+import { config } from '../config';
+import { sql } from '../db';
+import {
+  cancelRegistration,
+  checkIn,
+  createOccurrence,
+  getAttendanceAnalytics,
+  getNextOccurrenceForQueue,
+  getPublicOccurrence,
+  getRegistration,
+  getRegistrationForOccurrence,
+  getRoster,
+  markNoShow,
+  rsvp,
+  undoCheckIn,
+  type RequestedRsvpStatus,
+} from '../lib/attendance';
+import { getStaffRole } from '../lib/tickets';
+import { sendAttendanceConfirmation } from '../lib/email';
+
+type OccurrenceBody = {
+  startsAt?: string;
+  endsAt?: string;
+  timezone?: string;
+  capacity?: number | null;
+  registrationOpenAt?: string | null;
+  registrationCloseAt?: string | null;
+};
+
+type RsvpBody = {
+  rsvpStatus?: RequestedRsvpStatus;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+};
+
+type TokenBody = { manageToken?: string };
+type TokenQuery = { manageToken?: string };
+type CheckInBody = {
+  qrSecret?: string;
+  recoveryCode?: string;
+  registrationId?: string;
+  operationId?: string;
+};
+
+async function optionalUserId(request: FastifyRequest): Promise<string | null> {
+  if (!request.headers.authorization) return null;
+  try {
+    await request.jwtVerify();
+    return request.user?.sub ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function errorStatus(code: string): number {
+  if (code === 'forbidden') return 403;
+  if (code === 'not_found') return 404;
+  if (code === 'registration_closed') return 410;
+  if (code === 'registration_not_open') return 400;
+  if (code === 'conflict' || code === 'invalid_state') return 409;
+  return 400;
+}
+
+function csvCell(value: string | number | null): string {
+  const text = value === null ? '' : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+async function profileEmail(userId: string | null): Promise<string | null> {
+  if (!userId) return null;
+  const rows = await sql<
+    { email: string | null }[]
+  >`select email from profiles where id = ${userId}`;
+  return rows[0]?.email ?? null;
+}
+
+export async function attendanceRoutes(app: FastifyInstance) {
+  app.post<{ Params: { queueId: string }; Body: OccurrenceBody }>(
+    '/api/attendance/queues/:queueId/occurrences',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const body = request.body ?? {};
+      if (!body.startsAt || !body.endsAt)
+        return reply.code(400).send({ error: 'startsAt and endsAt are required' });
+      const result = await createOccurrence(request.params.queueId, request.userId, {
+        startsAt: body.startsAt,
+        endsAt: body.endsAt,
+        timezone: body.timezone,
+        capacity: body.capacity,
+        registrationOpenAt: body.registrationOpenAt,
+        registrationCloseAt: body.registrationCloseAt,
+      });
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.get<{ Params: { id: string } }>('/api/attendance/occurrences/:id', async (request, reply) => {
+    const occurrence = await getPublicOccurrence(request.params.id);
+    if (!occurrence) return reply.code(404).send({ error: 'Occurrence not found' });
+    return { occurrence };
+  });
+
+  app.get<{ Params: { queueId: string } }>(
+    '/api/attendance/queues/:queueId/occurrences/next',
+    async (request, reply) => {
+      const occurrence = await getNextOccurrenceForQueue(request.params.queueId);
+      if (!occurrence) return reply.code(404).send({ error: 'Occurrence not found' });
+      return { occurrence };
+    },
+  );
+
+  app.get<{ Params: { id: string }; Querystring: TokenQuery }>(
+    '/api/attendance/registrations/:id',
+    async (request, reply) => {
+      const userId = await optionalUserId(request);
+      const result = await getRegistration(request.params.id, userId, request.query.manageToken);
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/attendance/occurrences/:id/my-registration',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await getRegistrationForOccurrence(request.params.id, request.userId);
+      if (!result) return { registration: null };
+      if (!result.ok) {
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      }
+      return result;
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: RsvpBody }>(
+    '/api/attendance/occurrences/:id/rsvp',
+    async (request, reply) => {
+      const userId = await optionalUserId(request);
+      const body = request.body ?? {};
+      const result = await rsvp(request.params.id, {
+        userId,
+        rsvpStatus: body.rsvpStatus,
+        firstName: body.firstName,
+        lastName: body.lastName,
+        email: body.email,
+        phone: body.phone,
+      });
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      void sendAttendanceConfirmation({
+        to: result.payload.registration.guestEmail ?? (await profileEmail(userId)),
+        eventName: result.occurrence.queueName,
+        organizationName: result.occurrence.organizationName,
+        startsAt: result.occurrence.startsAt,
+        endsAt: result.occurrence.endsAt,
+        location: [result.occurrence.address, result.occurrence.city, result.occurrence.country]
+          .filter(Boolean)
+          .join(', '),
+        recoveryCode: result.payload.recoveryCode,
+        eventUrl: `${config.appWebUrl}/attendance/${result.occurrence.id}?registrationId=${result.payload.registration.id}${result.payload.manageToken ? `&manageToken=${encodeURIComponent(result.payload.manageToken)}` : ''}`,
+      }).catch(() => {});
+      return { occurrence: result.occurrence, ...result.payload };
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: TokenBody; Querystring: TokenQuery }>(
+    '/api/attendance/registrations/:id/cancel',
+    async (request, reply) => {
+      const userId = await optionalUserId(request);
+      const manageToken = request.body?.manageToken ?? request.query.manageToken;
+      const result = await cancelRegistration(request.params.id, userId, manageToken);
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/attendance/occurrences/:id/roster',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await getRoster(request.params.id, request.userId);
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: RsvpBody }>(
+    '/api/attendance/occurrences/:id/manual-registration',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const occurrence = await getPublicOccurrence(request.params.id);
+      if (!occurrence) return reply.code(404).send({ error: 'Occurrence not found' });
+      if (!(await getStaffRole(occurrence.queueId, request.userId))) {
+        return reply.code(403).send({ error: 'Only queue staff can add registrations' });
+      }
+      const body = request.body ?? {};
+      const result = await rsvp(
+        request.params.id,
+        {
+          userId: null,
+          rsvpStatus: body.rsvpStatus ?? 'going',
+          firstName: body.firstName,
+          lastName: body.lastName,
+          email: body.email,
+          phone: body.phone,
+        },
+        { allowAfterStart: true },
+      );
+      if (!result.ok) {
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      }
+      void sendAttendanceConfirmation({
+        to: result.payload.registration.guestEmail,
+        eventName: result.occurrence.queueName,
+        organizationName: result.occurrence.organizationName,
+        startsAt: result.occurrence.startsAt,
+        endsAt: result.occurrence.endsAt,
+        location: [result.occurrence.address, result.occurrence.city, result.occurrence.country]
+          .filter(Boolean)
+          .join(', '),
+        recoveryCode: result.payload.recoveryCode,
+        eventUrl: `${config.appWebUrl}/attendance/${result.occurrence.id}?registrationId=${result.payload.registration.id}${result.payload.manageToken ? `&manageToken=${encodeURIComponent(result.payload.manageToken)}` : ''}`,
+      }).catch(() => {});
+      return { occurrence: result.occurrence, ...result.payload };
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: CheckInBody }>(
+    '/api/attendance/occurrences/:id/check-in',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await checkIn(request.params.id, request.userId, request.body ?? {});
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: { reason?: string } }>(
+    '/api/attendance/registrations/:id/undo-check-in',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await undoCheckIn(request.params.id, request.userId, request.body?.reason);
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/attendance/registrations/:id/no-show',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await markNoShow(request.params.id, request.userId);
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/attendance/occurrences/:id/analytics',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await getAttendanceAnalytics(request.params.id, request.userId);
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/attendance/occurrences/:id/export',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await getRoster(request.params.id, request.userId);
+      if (!result.ok) {
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      }
+      const lines = [
+        ['name', 'email', 'phone', 'rsvp_status', 'attendance_status', 'checked_in_at'].join(','),
+        ...result.registrations.map((entry) =>
+          [
+            entry.guestName ??
+              ([entry.firstName, entry.lastName].filter(Boolean).join(' ') || null),
+            entry.guestEmail,
+            entry.guestPhone,
+            entry.rsvpStatus,
+            entry.attendanceStatus,
+            entry.checkedInAt,
+          ]
+            .map(csvCell)
+            .join(','),
+        ),
+      ];
+      return {
+        filename: `${result.occurrence.queueName.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-roster.csv`,
+        csv: lines.join('\n'),
+      };
+    },
+  );
+}

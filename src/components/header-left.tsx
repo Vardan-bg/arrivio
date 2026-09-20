@@ -1,8 +1,9 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
+import { ChevronLeft, House } from 'lucide-react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 function homeForPath(pathname: string): string {
   if (pathname.startsWith('/(app)/owner') || pathname.startsWith('/owner')) return '/(app)/owner';
@@ -11,16 +12,17 @@ function homeForPath(pathname: string): string {
 }
 
 export function HeaderLeft() {
+  const theme = useTheme();
   const pathname = usePathname();
   return (
     <View style={styles.row}>
       {router.canGoBack() && (
         <Pressable onPress={() => router.back()} hitSlop={8} style={styles.btn}>
-          <ThemedText style={styles.backGlyph}>‹</ThemedText>
+          <ChevronLeft size={24} color={theme.text} />
         </Pressable>
       )}
       <Pressable onPress={() => router.replace(homeForPath(pathname) as any)} hitSlop={8} style={styles.btn}>
-        <ThemedText style={styles.homeGlyph}>⌂</ThemedText>
+        <House size={19} color={theme.text} />
       </Pressable>
     </View>
   );
@@ -29,6 +31,4 @@ export function HeaderLeft() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingRight: Spacing.two },
   btn: { padding: Spacing.one },
-  backGlyph: { fontSize: 28, lineHeight: 30 },
-  homeGlyph: { fontSize: 20, lineHeight: 24 },
 });

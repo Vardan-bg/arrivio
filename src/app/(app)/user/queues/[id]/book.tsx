@@ -14,9 +14,6 @@ import { getQueueById } from '@/lib/api/queues';
 import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { supabase } from '@/lib/supabase';
 import { bookTicket, checkActiveTicket } from '@/lib/api/tickets';
-import { payAndBook, startRedirectBooking } from '@/lib/api/payment';
-import { isRedirectProvider } from '@/lib/payment';
-import { openPaymentUrl } from '@/lib/payment/redirect';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'>;
@@ -201,53 +198,20 @@ export default function BookQueueScreen() {
       }
     }
 
-    if (queue.is_paid && queue.ticket_price) {
-      if (isRedirectProvider()) {
-        const result = await startRedirectBooking({
-          queueId: queue.id,
-          assignmentId: selectedLeaf?.id ?? null,
-          slotStart: selectedSlot,
-          slotEnd,
-        });
-        setSubmitting(false);
-        if (result.success && result.redirectUrl) {
-          openPaymentUrl(result.redirectUrl);
-        } else {
-          setError(result.error ?? t('book.errBookingFailed'));
-        }
-        return;
-      }
-
-      const result = await payAndBook({
-        queueId: queue.id,
-        userId: user.id,
-        orgId: queue.organization_id,
-        ticketPrice: queue.ticket_price,
-        currency: queue.currency,
-        assignmentId: selectedLeaf?.id ?? null,
-        slotStart: selectedSlot,
-        slotEnd,
-      });
-      setSubmitting(false);
-      if (result.success && result.ticket) {
-        router.replace(`/(app)/user/queues/${queue.id}` as any);
-      } else {
-        setError(result.error ?? t('book.errBookingFailed'));
-      }
+    // Paid queues are informational only: the platform does not collect
+    // ticket money, the customer pays the organizer at the venue.
+    const ticket = await bookTicket({
+      queueId: queue.id,
+      userId: user.id,
+      assignmentId: selectedLeaf?.id ?? null,
+      slotStart: selectedSlot,
+      slotEnd,
+    });
+    setSubmitting(false);
+    if (ticket) {
+      router.replace(`/(app)/user/queues/${queue.id}` as any);
     } else {
-      const ticket = await bookTicket({
-        queueId: queue.id,
-        userId: user.id,
-        assignmentId: selectedLeaf?.id ?? null,
-        slotStart: selectedSlot,
-        slotEnd,
-      });
-      setSubmitting(false);
-      if (ticket) {
-        router.replace(`/(app)/user/queues/${queue.id}` as any);
-      } else {
-        setError(t('book.errBookingFailed'));
-      }
+      setError(t('book.errBookingFailed'));
     }
   }
 
@@ -355,7 +319,10 @@ export default function BookQueueScreen() {
                 </ThemedText>
                 {queue.is_paid && queue.ticket_price && (
                   <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>
-                    {Number(queue.ticket_price).toFixed(2)} {queue.currency}
+                    {t('book.payAtVenue', {
+                      amount: Number(queue.ticket_price).toFixed(2),
+                      currency: queue.currency,
+                    })}
                   </ThemedText>
                 )}
               </ThemedView>
@@ -415,8 +382,8 @@ export default function BookQueueScreen() {
           />
         )}
         {step === 3 && (
-          <Button
-            title={submitting ? t('common.loading') : (queue.is_paid ? t('book.payNow') : t('book.confirm'))}
+            <Button
+              title={submitting ? t('common.loading') : t('book.confirm')}
             fullWidth
             disabled={!selectedSlot || submitting}
             onPress={handleConfirm}

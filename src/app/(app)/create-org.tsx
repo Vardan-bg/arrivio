@@ -9,7 +9,6 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
-import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/auth';
 import { createOrganization } from '@/lib/api/organizations';
 import { RequireRole } from '@/lib/guards';
@@ -76,7 +75,7 @@ const styles = StyleSheet.create({
   inner: { padding: Spacing.four, gap: Spacing.three },
   input: {
     borderWidth: 1,
-    borderColor: AppColors.inputBorder,
+    borderColor: 'rgba(128,128,128,0.45)',
     borderRadius: 8,
     padding: Spacing.two,
     fontSize: 16,
