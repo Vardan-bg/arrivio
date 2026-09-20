@@ -7,6 +7,7 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { QueueForecastCard } from '@/components/queue-forecast-card';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
@@ -48,15 +49,24 @@ export default function BookQueueScreen() {
       if (!id) return;
       setLoading(true);
       (async () => {
-        const q = await getQueueById(id);
-        setQueue(q as QueueRow | null);
-        const orgId = (q as any)?.organization_id;
-        const [queueAsgns, orgAsgns] = await Promise.all([
-          getQueueAssignments(id),
-          orgId ? getOrgAssignments(orgId) : Promise.resolve([]),
-        ]);
-        setAssignments([...orgAsgns, ...queueAsgns]);
-        setLoading(false);
+        try {
+          const q = await getQueueById(id);
+          setQueue(q as QueueRow | null);
+          const orgId = (q as any)?.organization_id;
+          // The service list is best-effort: if it fails, booking still works
+          // (the queue may simply have no services), so never block on it.
+          const [queueAsgns, orgAsgns] = await Promise.all([
+            getQueueAssignments(id).catch(() => [] as Assignment[]),
+            orgId ? getOrgAssignments(orgId).catch(() => [] as Assignment[]) : Promise.resolve([]),
+          ]);
+          setAssignments([...orgAsgns, ...queueAsgns]);
+          // No service list → nothing to pick on step 1; go straight to the date.
+          if (orgAsgns.length + queueAsgns.length === 0) setStep(2);
+        } catch {
+          setQueue(null);
+        } finally {
+          setLoading(false);
+        }
       })();
     }, [id])
   );
@@ -217,7 +227,7 @@ export default function BookQueueScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
       </SafeAreaView>
     );
@@ -225,14 +235,14 @@ export default function BookQueueScreen() {
 
   if (!queue) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('book.title'), headerBackTitle: t('common.back') }} />
       <ThemedView style={styles.stepRow}>
         {[1, 2, 3].map((s) => (
@@ -247,7 +257,7 @@ export default function BookQueueScreen() {
 
       <ScrollView contentContainerStyle={styles.scroll}>
         {step === 1 && (
-          <ThemedView style={styles.stepBody}>
+          <ThemedView style={[styles.stepBody, { borderColor: theme.border }]}>
             <ThemedText type="subtitle">{t('book.selectService')}</ThemedText>
             {path.length > 0 && (
               <ThemedView style={styles.breadcrumb}>
@@ -285,8 +295,9 @@ export default function BookQueueScreen() {
         )}
 
         {step === 2 && (
-          <ThemedView style={styles.stepBody}>
+          <ThemedView style={[styles.stepBody, { borderColor: theme.border }]}>
             <ThemedText type="subtitle">{t('book.selectDate')}</ThemedText>
+            <QueueForecastCard queueId={queue.id} />
             {dateOptions.length === 0 && <ThemedText type="small">{t('book.noDates')}</ThemedText>}
             <ThemedView style={styles.chipGrid}>
               {dateOptions.map((d) => {
@@ -295,7 +306,13 @@ export default function BookQueueScreen() {
                   <Pressable
                     key={d.toISOString()}
                     style={[styles.chip, { borderColor: theme.border }, selected && { backgroundColor: theme.backgroundSelected }]}
-                    onPress={() => { setSelectedDate(d); setSelectedSlot(null); }}
+                    onPress={() => {
+                      setSelectedDate(d);
+                      setSelectedSlot(null);
+                      // Picking a date advances straight to time selection; only
+                      // the final confirmation keeps a button.
+                      setStep(3);
+                    }}
                   >
                     <ThemedText type="small">
                       {t(`days.${JS_DAY_TO_KEY[d.getDay()]}`)} {d.getDate()}/{d.getMonth() + 1}
@@ -308,7 +325,7 @@ export default function BookQueueScreen() {
         )}
 
         {step === 3 && (
-          <ThemedView style={styles.stepBody}>
+          <ThemedView style={[styles.stepBody, { borderColor: theme.border }]}>
             {selectedSlot && (
               <ThemedView style={[styles.summaryCard, { borderColor: theme.border }]}>
                 <ThemedText style={{ fontSize: 15, fontWeight: '600' }}>
@@ -365,25 +382,9 @@ export default function BookQueueScreen() {
             onPress={() => setStep((s) => (s === 3 ? 2 : 1))}
           />
         )}
-        {step === 1 && (
-          <Button
-            title={t('common.next')}
-            fullWidth
-            disabled={assignments.length > 0 && !selectedLeaf}
-            onPress={() => setStep(2)}
-          />
-        )}
-        {step === 2 && (
-          <Button
-            title={t('common.next')}
-            fullWidth
-            disabled={!selectedDate}
-            onPress={() => setStep(3)}
-          />
-        )}
         {step === 3 && (
-            <Button
-              title={submitting ? t('common.loading') : t('book.confirm')}
+          <Button
+            title={submitting ? t('common.loading') : t('book.confirm')}
             fullWidth
             disabled={!selectedSlot || submitting}
             onPress={handleConfirm}
@@ -407,7 +408,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: { padding: Spacing.four, gap: Spacing.three },
-  stepBody: { gap: Spacing.two },
+  stepBody: { gap: Spacing.two, padding: Spacing.three, borderWidth: 1, borderRadius: Spacing.three },
   breadcrumb: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   optionRow: {
     flexDirection: 'row',

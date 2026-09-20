@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
@@ -174,14 +175,14 @@ export default function QueueOperatorsScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]} edges={['left', 'right', 'bottom']}>
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('queue.manage.sectionOperators'), headerBackTitle: t('common.back') }} />
 
       <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}>

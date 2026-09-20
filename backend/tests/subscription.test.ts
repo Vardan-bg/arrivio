@@ -100,7 +100,39 @@ describe('account subscription (H1-H3)', () => {
     expect((res.json() as { subscription: { tier: string } }).subscription.tier).toBe('free');
 
     const rows = await sql<{ tier: string }[]>`
-      select tier from account_subscriptions where owner_id = ${ownerId}`;
+      select tier from account_subscriptions where owner_id = ${ownerId} and kind = 'owner'`;
     expect(rows[0].tier).toBe('free');
+  });
+
+  it('consumer subscription is separate from the owner one', async () => {
+    const app = await getApp();
+    // Fresh account: both kinds start free.
+    const free = await app.inject({
+      method: 'GET',
+      url: '/api/account/subscription?kind=consumer',
+      headers: auth(ownerToken),
+    });
+    expect(free.statusCode).toBe(200);
+    const freeBody = free.json() as { subscription: { plan_id: string; kind: string } };
+    expect(freeBody.subscription.kind).toBe('consumer');
+    expect(freeBody.subscription.plan_id).toBe('consumer_free');
+
+    // Buying the consumer plan must not touch the owner subscription.
+    const upgrade = await app.inject({
+      method: 'POST',
+      url: '/api/account/subscription/mock-pay',
+      payload: { planId: 'consumer_premium' },
+      headers: auth(ownerToken),
+    });
+    expect(upgrade.statusCode, upgrade.body).toBe(200);
+    expect((upgrade.json() as { subscription: { kind: string; plan_id: string } }).subscription.plan_id)
+      .toBe('consumer_premium');
+
+    const kindRows = await sql<{ kind: string; plan_id: string }[]>`
+      select kind, plan_id from account_subscriptions
+      where owner_id = ${ownerId} order by kind`;
+    expect(kindRows).toHaveLength(2);
+    expect(kindRows.find((r) => r.kind === 'consumer')?.plan_id).toBe('consumer_premium');
+    expect(kindRows.find((r) => r.kind === 'owner')?.plan_id).toBe('free');
   });
 });

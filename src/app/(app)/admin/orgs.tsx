@@ -55,7 +55,7 @@ export default function AdminOrgsScreen() {
   if (!profile?.is_admin) return <Redirect href={'/(app)/user' as any} />;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('admin.title'), headerBackTitle: t('common.back') }} />
       <FlatList
         data={orgs}

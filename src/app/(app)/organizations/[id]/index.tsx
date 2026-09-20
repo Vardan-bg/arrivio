@@ -146,7 +146,7 @@ export default function OrgDetailScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
       </SafeAreaView>
     );
@@ -154,7 +154,7 @@ export default function OrgDetailScreen() {
 
   if (!org) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
       </SafeAreaView>
     );
@@ -162,7 +162,7 @@ export default function OrgDetailScreen() {
 
   return (
     <RequireRole role="owner">
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: org.name }} />
 
         <FlatList

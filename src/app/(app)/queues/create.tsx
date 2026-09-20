@@ -832,8 +832,8 @@ export default function CreateQueueScreen() {
   }
 
   return (
-    <RequireRole role="authenticated">
-      <SafeAreaView style={styles.container}>
+    <RequireRole role="owner">
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <ThemedView style={styles.progress}>
           {[1, 2, 3, 4, 5].map((s) => (
             <ThemedView key={s} style={[styles.dot, s <= step && { backgroundColor: theme.primary }]} />

@@ -14,6 +14,53 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_subscriptions: {
+        Row: {
+          commission_rate: number | null
+          created_at: string
+          expires_at: string | null
+          flat_fee: number | null
+          kind: string
+          owner_id: string
+          plan_id: string
+          started_at: string | null
+          tier: string
+          updated_at: string
+        }
+        Insert: {
+          commission_rate?: number | null
+          created_at?: string
+          expires_at?: string | null
+          flat_fee?: number | null
+          kind?: string
+          owner_id: string
+          plan_id?: string
+          started_at?: string | null
+          tier?: string
+          updated_at?: string
+        }
+        Update: {
+          commission_rate?: number | null
+          created_at?: string
+          expires_at?: string | null
+          flat_fee?: number | null
+          kind?: string
+          owner_id?: string
+          plan_id?: string
+          started_at?: string | null
+          tier?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_subscriptions_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       analytics_snapshots: {
         Row: {
           avg_wait_seconds: number | null
@@ -280,34 +327,84 @@ export type Database = {
           },
         ]
       }
-      notifications: {
+      device_tokens: {
         Row: {
-          content: string | null
           created_at: string
           id: string
+          platform: string
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          platform?: string
+          token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          platform?: string
+          token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "device_tokens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          channel: string
+          content: string | null
+          created_at: string
+          dedupe_key: string | null
+          dispatched_at: string | null
+          id: string
           sent_at: string | null
+          sent_error: string | null
           status: string
           ticket_id: string | null
+          title: string | null
           type: string
           user_id: string
         }
         Insert: {
+          channel?: string
           content?: string | null
           created_at?: string
+          dedupe_key?: string | null
+          dispatched_at?: string | null
           id?: string
           sent_at?: string | null
+          sent_error?: string | null
           status?: string
           ticket_id?: string | null
+          title?: string | null
           type: string
           user_id: string
         }
         Update: {
+          channel?: string
           content?: string | null
           created_at?: string
+          dedupe_key?: string | null
+          dispatched_at?: string | null
           id?: string
           sent_at?: string | null
+          sent_error?: string | null
           status?: string
           ticket_id?: string | null
+          title?: string | null
           type?: string
           user_id?: string
         }
@@ -523,6 +620,7 @@ export type Database = {
           slot_end: string | null
           slot_start: string | null
           status: string
+          subscription_kind: string | null
           ticket_id: string | null
           updated_at: string
           user_id: string
@@ -543,6 +641,7 @@ export type Database = {
           slot_end?: string | null
           slot_start?: string | null
           status?: string
+          subscription_kind?: string | null
           ticket_id?: string | null
           updated_at?: string
           user_id: string
@@ -554,7 +653,6 @@ export type Database = {
           currency?: string
           error?: string | null
           id?: string
-          order_id?: number
           org_id?: string | null
           payment_id?: string | null
           plan_id?: string | null
@@ -563,6 +661,7 @@ export type Database = {
           slot_end?: string | null
           slot_start?: string | null
           status?: string
+          subscription_kind?: string | null
           ticket_id?: string | null
           updated_at?: string
           user_id?: string
@@ -872,6 +971,7 @@ export type Database = {
           state_region: string | null
           status: Database["public"]["Enums"]["queue_status"]
           ticket_price: number | null
+          timezone: string
           updated_at: string
           verification_method: Database["public"]["Enums"]["verification_method"]
           visibility: string
@@ -903,6 +1003,7 @@ export type Database = {
           state_region?: string | null
           status?: Database["public"]["Enums"]["queue_status"]
           ticket_price?: number | null
+          timezone?: string
           updated_at?: string
           verification_method?: Database["public"]["Enums"]["verification_method"]
           visibility?: string
@@ -934,6 +1035,7 @@ export type Database = {
           state_region?: string | null
           status?: Database["public"]["Enums"]["queue_status"]
           ticket_price?: number | null
+          timezone?: string
           updated_at?: string
           verification_method?: Database["public"]["Enums"]["verification_method"]
           visibility?: string
@@ -958,36 +1060,42 @@ export type Database = {
       }
       subscription_plans: {
         Row: {
-          commission_rate: number
+          commission_rate: number | null
           created_at: string
           description: string | null
+          feature_list: Json
           features: Json
-          flat_fee: number
+          flat_fee: number | null
           id: string
+          kind: string
           max_queues: number | null
           name: string
           price_monthly: number
           sort_order: number
         }
         Insert: {
-          commission_rate: number
+          commission_rate?: number | null
           created_at?: string
           description?: string | null
+          feature_list?: Json
           features?: Json
-          flat_fee: number
+          flat_fee?: number | null
           id: string
+          kind?: string
           max_queues?: number | null
           name: string
           price_monthly: number
           sort_order?: number
         }
         Update: {
-          commission_rate?: number
+          commission_rate?: number | null
           created_at?: string
           description?: string | null
+          feature_list?: Json
           features?: Json
-          flat_fee?: number
+          flat_fee?: number | null
           id?: string
+          kind?: string
           max_queues?: number | null
           name?: string
           price_monthly?: number
@@ -1302,8 +1410,10 @@ export type CompositeTypes<
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
-  : never
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
 
 export const Constants = {
   public: {

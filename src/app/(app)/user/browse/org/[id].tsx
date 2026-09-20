@@ -33,7 +33,7 @@ export default function OrgQueuesScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('browse.queuesTitle'), headerBackTitle: t('common.back') }} />
       {loading ? (
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>

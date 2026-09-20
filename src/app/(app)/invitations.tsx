@@ -44,7 +44,7 @@ export default function InvitationsPage() {
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('queue.manage.pendingInvites'), headerBackTitle: t('common.back') }} />
       <FlatList
         data={invitations}

@@ -1,3 +1,5 @@
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+
 const SOUND_FILES: Record<string, any> = {
   chime: require('../../assets/sounds/chime.mp3'),
   'bong-chime-1': require('../../assets/sounds/bong-chime-1.mp3'),
@@ -17,55 +19,49 @@ const SOUND_FILES: Record<string, any> = {
 
 export const SOUND_NAMES = Object.keys(SOUND_FILES);
 
-let _sound: any = null;
+let _player: AudioPlayer | null = null;
 let _currentName: string | null = null;
 let _init = false;
-let _audioModule: any = null;
-
-async function getAudio() {
-  if (_audioModule) return _audioModule;
-  try {
-    _audioModule = require('expo-av').Audio;
-  } catch {
-    return null;
-  }
-  return _audioModule;
-}
 
 async function ensureInit() {
   if (_init) return;
-  const Audio = await getAudio();
-  if (!Audio) return;
   _init = true;
-  await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
+  try {
+    await setAudioModeAsync({ playsInSilentMode: true });
+  } catch {
+    // silent
+  }
+}
+
+function releasePlayer() {
+  if (!_player) return;
+  try {
+    _player.release();
+  } catch {
+    // silent
+  }
+  _player = null;
+  _currentName = null;
 }
 
 export async function playCallSound(name: string = 'notification-announcement') {
   try {
-    const Audio = await getAudio();
-    if (!Audio) return;
     await ensureInit();
     const source = SOUND_FILES[name] ?? SOUND_FILES.chime;
     if (!source) return;
-    if (_sound) {
-      if (_currentName === name) {
-        await _sound.replayAsync();
-        return;
-      }
-      await _sound.unloadAsync();
-      _sound = null;
-      _currentName = null;
+    if (_player && _currentName === name) {
+      await _player.seekTo(0);
+      _player.play();
+      return;
     }
-    const { sound } = await Audio.Sound.createAsync(source, { shouldPlay: true });
-    _sound = sound;
+    releasePlayer();
+    const player = createAudioPlayer(source);
+    _player = player;
     _currentName = name;
-    sound.setOnPlaybackStatusUpdate((status: any) => {
-      if (status.isLoaded && status.didJustFinish) {
-        sound.unloadAsync();
-        _sound = null;
-        _currentName = null;
-      }
+    player.addListener('playbackStatusUpdate', (status) => {
+      if (status.didJustFinish) releasePlayer();
     });
+    player.play();
   } catch {
     // silent
   }

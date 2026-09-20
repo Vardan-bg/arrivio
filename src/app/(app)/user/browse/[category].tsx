@@ -36,7 +36,7 @@ export default function CategoryOrgsScreen() {
   const title = catMeta ? t(catMeta.labelKey) : (category ?? '');
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title, headerBackTitle: t('common.back') }} />
       {loading ? (
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>

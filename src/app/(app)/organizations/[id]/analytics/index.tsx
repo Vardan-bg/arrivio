@@ -38,11 +38,11 @@ export default function AnalyticsScreen() {
     // H4: premium access comes from the account subscription, not the org.
     Promise.all([
       getOrganizationById(orgId),
-      getAccountSubscription(),
-    ]).then(([orgData, subscription]) => {
+      getAccountSubscription('owner'),
+    ]).then(([orgData, account]) => {
       setOrg(orgData);
       if (!orgData) { setLoading(false); return; }
-      const premiumTier = subscription?.tier === 'premium';
+      const premiumTier = account.subscription?.tier === 'premium';
       setIsPremium(premiumTier);
       Promise.all([
         getFreeAnalytics(orgId, p),
@@ -68,7 +68,7 @@ export default function AnalyticsScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
       </SafeAreaView>
     );
@@ -76,7 +76,7 @@ export default function AnalyticsScreen() {
 
   if (!org || !free) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
       </SafeAreaView>
     );
@@ -86,7 +86,7 @@ export default function AnalyticsScreen() {
 
   return (
     <RequireRole role="owner">
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: t('org.analytics') }} />
         <ScrollView contentContainerStyle={styles.scroll}>
           {/* Period selector */}

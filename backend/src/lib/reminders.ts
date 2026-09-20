@@ -1,0 +1,166 @@
+import { config } from '../config';
+import { sql } from '../db';
+import { dispatchNotification } from './notify';
+
+/**
+ * Booking reminders (J1).
+ *
+ * A booking ticket has a `slot_start`; reminders fire at a fixed number of
+ * minutes before it (`config.reminderOffsetsMinutes`, default 60/30/10). The
+ * client cannot be trusted to run a timer while closed, so the backend scans:
+ *
+ *   scanAndSend()  — enqueue a reminder row for every booking inside an offset
+ *                    window (idempotent via `dedupe_key`), then dispatch every
+ *                    pending row.
+ *
+ * The scan window is slightly wider than the tick interval so a short restart
+ * cannot skip a reminder; the dedupe key makes the extra width harmless.
+ */
+
+/** How often the scheduler runs. */
+const TICK_MS = 60_000;
+/** Reminder only for bookings that have not started/no-showed. */
+const ACTIVE_STATUSES = ['waiting', 'called'] as const;
+
+export type ReminderCandidate = {
+  ticket_id: string;
+  user_id: string;
+  offset: number;
+  slot_start: string;
+  queue_name: string;
+};
+
+/**
+ * Pure selection helper (exported for tests): given a ticket's slot start and
+ * the configured offsets, which offsets are inside their firing window at
+ * `now`? An offset fires during [slot - offset, slot - offset + window).
+ */
+export function dueOffsets(
+  slotStart: Date,
+  now: Date,
+  offsets: number[],
+  windowMinutes: number,
+): number[] {
+  return offsets.filter((offset) => {
+    const fireAt = slotStart.getTime() - offset * 60_000;
+    const delta = now.getTime() - fireAt;
+    return delta >= 0 && delta < windowMinutes * 60_000;
+  });
+}
+
+export async function enqueueDueReminders(now = new Date()): Promise<number> {
+  const offsets = config.reminderOffsetsMinutes;
+  if (offsets.length === 0) return 0;
+
+  // Fetch bookings whose slot is within the widest offset, still active.
+  const widest = Math.max(...offsets);
+  const horizon = new Date(now.getTime() + (widest + 2) * 60_000).toISOString();
+
+  const candidates = await sql<
+    { id: string; user_id: string; slot_start: string; queue_name: string; ahead: number }[]
+  >`
+    select
+      t.id, t.user_id, t.slot_start, q.name as queue_name,
+      (
+        select count(*)::int from tickets a
+        where a.queue_id = t.queue_id
+          and a.status::text = any(${sql.array(ACTIVE_STATUSES as unknown as string[])})
+          and a.id <> t.id
+          and (a.position is not null and t.position is not null and a.position < t.position)
+      ) as ahead
+    from tickets t
+    join queues q on q.id = t.queue_id
+    where t.slot_start is not null
+      and t.slot_start > ${now.toISOString()}
+      and t.slot_start <= ${horizon}
+      and t.status::text = any(${sql.array(ACTIVE_STATUSES as unknown as string[])})
+      and t.payment_status <> 'refunded'`;
+
+  let inserted = 0;
+  for (const c of candidates) {
+    const slotStart = new Date(c.slot_start);
+    const due = dueOffsets(slotStart, now, offsets, 2);
+    for (const offset of due) {
+      const dedupeKey = `booking:${c.id}:${offset}`;
+      const time = slotStart.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      // Scheduled booking: the customer has a fixed slot, so the useful signal
+      // is when to attend and how many people are still ahead — never a
+      // suggestion to come at another time.
+      const aheadText = c.ahead > 0 ? `${c.ahead} ahead of you` : 'nobody ahead of you';
+      const result = await sql`
+        insert into notifications (user_id, ticket_id, type, title, content, channel, dedupe_key)
+        values (
+          ${c.user_id}, ${c.id}, 'booking_reminder',
+          ${`${c.queue_name} — in ${offset} min`},
+          ${`Time to attend: your booking is at ${time}. ${aheadText} in the queue.`},
+          'push', ${dedupeKey}
+        )
+        on conflict (dedupe_key) do nothing
+        returning id`;
+      if (result[0]) inserted += 1;
+    }
+  }
+  return inserted;
+}
+
+export async function dispatchPending(limit = 50): Promise<{ sent: number; failed: number }> {
+  const rows = await sql<
+    { id: string; user_id: string; channel: string; title: string | null; content: string | null; ticket_id: string | null }[]
+  >`
+    select id, user_id, channel, title, content, ticket_id
+    from notifications
+    where status = 'pending'
+    order by created_at asc
+    limit ${limit}`;
+
+  let sent = 0;
+  let failed = 0;
+  for (const row of rows) {
+    const result = await dispatchNotification(row);
+    if (result === 'sent') sent += 1;
+    else if (result === 'failed') failed += 1;
+  }
+  return { sent, failed };
+}
+
+/** One scheduler pass: enqueue then dispatch. Exported for tests. */
+export async function runReminderPass(now = new Date()): Promise<{
+  enqueued: number;
+  sent: number;
+  failed: number;
+}> {
+  const enqueued = await enqueueDueReminders(now);
+  const { sent, failed } = await dispatchPending();
+  return { enqueued, sent, failed };
+}
+
+let timer: ReturnType<typeof setInterval> | null = null;
+
+/** Start the background scheduler. Idempotent. */
+export function startReminderScheduler(log: { info: (o: unknown, m?: string) => void; warn: (o: unknown, m?: string) => void }): void {
+  if (timer) return;
+  const tick = async () => {
+    try {
+      const result = await runReminderPass();
+      if (result.enqueued || result.sent || result.failed) {
+        log.info(result, 'reminder pass');
+      }
+    } catch (error) {
+      log.warn({ error }, 'reminder pass failed');
+    }
+  };
+  timer = setInterval(() => void tick(), TICK_MS);
+  // Do not hold the event loop open on shutdown.
+  if (typeof timer.unref === 'function') timer.unref();
+  void tick();
+}
+
+export function stopReminderScheduler(): void {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+}

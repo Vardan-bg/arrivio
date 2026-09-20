@@ -14,6 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { getMyOrganization } from '@/lib/api/organizations';
 import { getMyQueues, getQueuesLiveCounts, type QueueLiveCounts } from '@/lib/api/queues';
+import { RequireRole } from '@/lib/guards';
 import type { Tables } from '@/types/database';
 
 type Organization = Tables<'organizations'>;
@@ -134,11 +135,12 @@ export default function OwnerDashboard() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      >
+    <RequireRole role="owner">
+      <SafeAreaView style={styles.container}>
+        <ScrollView
+          contentContainerStyle={styles.list}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
         <View style={styles.headerRow}>
           <View style={styles.greetingBlock}>
             <ThemedText type="small" themeColor="textSecondary">{t('home.welcome')}</ThemedText>
@@ -227,7 +229,8 @@ export default function OwnerDashboard() {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </RequireRole>
   );
 }
 

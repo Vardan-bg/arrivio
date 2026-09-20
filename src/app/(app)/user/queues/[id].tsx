@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { QRCodeDisplay } from '@/components/qr-code';
+import { QueueForecastCard } from '@/components/queue-forecast-card';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
@@ -15,6 +16,7 @@ import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
 import { getNextAttendanceOccurrence } from '@/lib/api/attendance';
 import { cancelTicket, extendCheckInDeadline } from '@/lib/api/tickets';
+import { registerForPush } from '@/lib/push';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
@@ -27,12 +29,13 @@ export default function UserQueueScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
 
-  const { tickets, loading: ticketsLoading } = useQueueTicketsRealtime(id ?? '');
+  const { tickets, loading: ticketsLoading, refresh } = useQueueTicketsRealtime(id ?? '');
   const [queue, setQueue] = useState<QueueRow | null>(null);
   const [pageLoading, setPageLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
   const [extendingLate, setExtendingLate] = useState(false);
   const [showLatePicker, setShowLatePicker] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
 
   const myTicket = useMemo(
     () => tickets.find((t) => t.user_id === user?.id && ACTIVE_STATUSES.includes(t.status)) ?? null,
@@ -43,7 +46,12 @@ export default function UserQueueScreen() {
     if (!myTicket) return;
     setCancelling(true);
     await cancelTicket(myTicket.id);
+    // Refresh immediately so the ticket card disappears and the page falls back
+    // to its start state (Book now); do not wait for the realtime echo.
+    await refresh();
     setCancelling(false);
+    setShowLatePicker(false);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
   }
 
   async function handleExtendLate(minutes: number) {
@@ -57,24 +65,33 @@ export default function UserQueueScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!id || !user) return;
+      // Self-heal device registration: if the startup attempt failed (e.g. the
+      // storage read raced sign-in), opening a queue registers it now so
+      // reminders for this booking can be delivered.
+      void registerForPush();
       setPageLoading(true);
-      getQueueById(id).then(async (q) => {
-        setQueue(q as QueueRow | null);
-        if (q?.mode === 'attendance') {
-          const occurrence = await getNextAttendanceOccurrence(q.id);
-          if (occurrence) {
-            router.replace(`/attendance/${occurrence.id}` as any);
-            return;
+      getQueueById(id)
+        .then(async (q) => {
+          setQueue(q as QueueRow | null);
+          if (q?.mode === 'attendance') {
+            const occurrence = await getNextAttendanceOccurrence(q.id).catch(() => null);
+            if (occurrence) {
+              router.replace(`/attendance/${occurrence.id}` as any);
+              return;
+            }
           }
-        }
-        setPageLoading(false);
-      });
+          setPageLoading(false);
+        })
+        .catch(() => {
+          setQueue(null);
+          setPageLoading(false);
+        });
     }, [id, user]),
   );
 
   if (pageLoading && ticketsLoading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
@@ -84,7 +101,7 @@ export default function UserQueueScreen() {
 
   if (!queue) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.notFound')}</ThemedText>
         </ThemedView>
@@ -96,9 +113,9 @@ export default function UserQueueScreen() {
   const address = [queue.address, queue.city, queue.country].filter(Boolean).join(', ');
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: queue.name }} />
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll}>
         <ThemedView style={[styles.compactHeader, { borderColor: theme.border }]}>
           <ThemedText type="title">{queue.name}</ThemedText>
           {queue.organization?.name && (
@@ -114,6 +131,8 @@ export default function UserQueueScreen() {
             </ThemedText>
           ) : null}
         </ThemedView>
+
+        <QueueForecastCard queueId={queue.id} />
 
         {myTicket ? (
           <ThemedView style={[styles.ticketCard, { borderColor: theme.border }]}>
@@ -215,14 +234,14 @@ export default function UserQueueScreen() {
             )}
           </ThemedView>
         ) : (
-          <ThemedView style={styles.bookCta}>
+          <View style={styles.bookCta}>
             <Button
               title={isDisabled ? t('queue.closed') : t('queue.bookNow')}
               fullWidth
               disabled={isDisabled}
               onPress={() => router.push(`/(app)/user/queues/${queue.id}/book` as any)}
             />
-          </ThemedView>
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>

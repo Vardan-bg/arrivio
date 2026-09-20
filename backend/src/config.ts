@@ -39,6 +39,22 @@ export const config = {
     resendApiKey: optional('RESEND_API_KEY', ''),
     from: optional('EMAIL_FROM', 'Arrivio <noreply@arrivio.app>'),
   },
+  /** Push reminders (J1). 'expo' sends via the Expo Push API (works in Expo Go);
+   *  'noop' logs and marks sent (dev without a device). */
+  push: {
+    provider: optional('PUSH_PROVIDER', 'noop'),
+  },
+  /** SMS/WhatsApp fallback for premium when the app is closed. Not wired yet:
+   *  'noop' never sends. Switch to a real provider when one is chosen. */
+  sms: {
+    provider: optional('SMS_PROVIDER', 'noop'),
+  },
+  /** Minutes before a booking slot to send each reminder tier. */
+  reminderOffsetsMinutes: optional('REMINDER_OFFSETS_MINUTES', '60,30,10')
+    .split(',')
+    .map((value) => Number(value.trim()))
+    .filter((value) => Number.isFinite(value) && value > 0)
+    .sort((a, b) => b - a),
   attendanceEncryptionKey: optional(
     'ATTENDANCE_ENCRYPTION_KEY',
     process.env.AUTH_JWT_SECRET ?? process.env.SUPABASE_JWT_SECRET ?? '',

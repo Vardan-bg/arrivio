@@ -22,4 +22,14 @@ describe('rls narrowing', () => {
     expect(def).not.toContain('from tickets');
     expect(def).not.toContain('user_id = auth.uid()');
   });
+
+  it('queue insert requires the owner role, not just authentication', async () => {
+    const rows = await sql`select policyname, with_check from pg_policies
+      where schemaname = 'public' and tablename = 'queues' and cmd = 'INSERT'`;
+    expect(rows.length).toBe(1);
+    const check = String(rows[0].with_check ?? '');
+    // Reverting to the G1 policy (any authenticated user) must fail this test.
+    expect(String(rows[0].policyname)).toBe('queues_insert_owner_role');
+    expect(check).toContain('is_queue_owner');
+  });
 });

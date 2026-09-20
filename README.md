@@ -1,56 +1,239 @@
-# Welcome to your Expo app 👋
+# Arrivio
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Cross-platform queue / event-booking / attendance app. One codebase (Expo Router:
+iOS + Android + Web + installable PWA). International from day one (i18n, multi-region).
 
-## Get started
+- **Frontend** — Expo Router (React Native + React Native Web), TypeScript strict.
+- **Backend** — Node.js / Fastify 5 → PostgreSQL (Supabase-hosted), own package under `backend/`.
 
-1. Install dependencies
+---
 
-   ```bash
-   npm install
-   ```
+## Versions
 
-2. Start the app
+| | Version |
+|---|---|
+| Node.js | ≥ 22 (tested on 24.11.1) |
+| npm | 11.x (frontend) |
+| pnpm | latest (backend) |
+| Expo SDK | 57 (`expo ~57.0.6`) |
+| React | 19.2.3 |
+| React Native | 0.86.0 |
+| Expo Router | ~57.0.6 |
+| TypeScript | ~6.0.3 (strict) |
+| Fastify | ^5.4 (backend) |
+| PostgreSQL | Supabase-hosted |
 
-   ```bash
-   npx expo start
-   ```
+> Frontend uses **npm** (`package-lock.json`); backend uses **pnpm** (`backend/pnpm-lock.yaml`).
 
-In the output, you'll find options to open the app in a
+---
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Project layout
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+src/            Expo Router app (screens in src/app, components, lib/api, i18n)
+assets/         images, sounds
+e2e/            Playwright web e2e specs
+backend/        Fastify API (src/, tests/, Dockerfile)
+supabase/       SQL migrations
+app.json        Expo config (scheme: arrivio, EAS projectId)
+eas.json        EAS build profiles (development / preview / production)
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+---
 
-### Other setup steps
+## 1. Frontend
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+### Install
 
-## Learn more
+```bash
+npm install
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+### Environment
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Copy the example and fill in values:
 
-## Join the community
+```bash
+cp .env.example .env
+```
 
-Join our community of developers creating universal apps.
+Frontend env vars (`EXPO_PUBLIC_*` are embedded in the client bundle — never put secrets here):
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+| Var | Meaning |
+|---|---|
+| `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key (public) |
+| `EXPO_PUBLIC_API_URL` | Backend base URL, e.g. `http://localhost:3000` |
+| `EXPO_PUBLIC_PAYMENT_PROVIDER` | `mock` \| `vpos-test` \| `vpos-live` |
+
+### Run
+
+| Command | What it does |
+|---|---|
+| `npm start` | Metro for **Expo Go** (`expo start --go`) → prints `exp://<LAN-IP>:8081` |
+| `npm run start:dev` | Metro for a **development build** (`expo start --dev-client`) |
+| `npm run web` | Web app at `http://localhost:8081` |
+| `npm run android` | Metro + open Android (`expo start --android`); add `-- --go` to force Expo Go |
+| `npm run ios` | Metro + open iOS simulator |
+| `npm start -- --port 8081` | Custom port |
+
+Force the LAN host if Metro shows `localhost` (physical device):
+
+```powershell
+$env:REACT_NATIVE_PACKAGER_HOSTNAME="192.168.10.13"
+npm start
+```
+
+While the CLI is running, press **`s`** to switch between Expo Go and the dev build.
+
+### Expo Go vs development build
+
+| Client on phone | `npm start` (`--go`) | `npm run start:dev` (`--dev-client`) | Push notifications |
+|---|---|---|---|
+| Expo Go | ✅ | ❌ | ❌ |
+| Development build | ❌ | ✅ | ✅ |
+
+- Expo Go is limited to JS/UI work.
+- **Remote push does not work in Expo Go** (removed in SDK 53) — it needs a development build + a physical device.
+- `expo-dev-client` is installed, so a **no-flag** `expo start` would auto-select dev-client; use `npm start` (which passes `--go`) for Expo Go.
+
+---
+
+## 2. Backend
+
+### Install
+
+```bash
+cd backend
+pnpm install
+```
+
+### Environment
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Key backend-only vars (never ship to the client):
+
+| Var | Meaning |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection (service-level; backend bypasses RLS and enforces authz itself) |
+| `SUPABASE_JWT_SECRET` | Supabase JWT secret (verifies user tokens) |
+| `AUTH_JWT_SECRET` | Signs app-issued tokens (defaults to `SUPABASE_JWT_SECRET`) |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | GoTrue admin API (monitor accounts) |
+| `PUBLIC_API_URL` / `CORS_ORIGIN` / `APP_WEB_URL` | Redirect + CORS config |
+| `EMAIL_PROVIDER` | `none` \| `resend` |
+| `PUSH_PROVIDER` | `noop` \| `expo` |
+| `REMINDER_OFFSETS_MINUTES` | Booking reminder offsets (default `60,30,10`) |
+| `AMERIA_VPOS_*` | Ameria vPOS merchant creds (backend-only) |
+
+See `backend/.env.example` for the full annotated list.
+
+### Run
+
+```bash
+pnpm dev        # tsx watch (hot reload) on PORT=3000
+pnpm build      # tsc → dist/
+pnpm start      # node dist/server.js
+pnpm typecheck  # tsc --noEmit
+pnpm test       # vitest (integration, hits the LIVE DB)
+```
+
+Health check: `GET http://localhost:3000/health`.
+
+### Docker
+
+```bash
+docker build -t arrivio-backend backend
+docker run --env-file backend/.env -p 3000:3000 arrivio-backend
+```
+
+---
+
+## 3. Build & install (Android / iOS) via EAS
+
+One-time setup:
+
+```bash
+npx eas-cli login      # log in with your Expo account
+npx eas-cli init       # links the project, writes extra.eas.projectId into app.json
+```
+
+Build profiles are in `eas.json`.
+
+### Android (no Apple account needed)
+
+```bash
+npx eas-cli build --profile development --platform android   # dev client, APK
+```
+
+- First run offers to generate an Android keystore → accept (stored on Expo's servers).
+- When done, EAS gives a URL/QR. Open it on the phone, download the **APK**, allow "install unknown apps", install.
+- Then run `npm run start:dev` and open the installed **arrivio** app.
+
+Other profiles:
+
+```bash
+npx eas-cli build --profile preview     --platform android   # internal preview APK
+npx eas-cli build --profile production  --platform android   # store build (AAB)
+```
+
+### iOS
+
+Requires an **Apple Developer account** ($99/yr) for a physical device. The `development`
+profile builds for the **simulator** only (no Apple account, but **no push**).
+
+```bash
+npx eas-cli build --profile development --platform ios       # simulator build
+```
+
+For a real iPhone, register the device UDID when EAS prompts and build with a device
+profile (adjust `eas.json` / add a `device` profile).
+
+### Local native builds (alternative to EAS)
+
+Needs Android Studio/SDK + JDK (Android) or Xcode (iOS):
+
+```bash
+npx expo run:android
+npx expo run:ios
+```
+
+### Rebuild rule
+
+Any change to native code or native dependencies (adding/removing a package like
+`expo-audio`, `expo-notifications`, permissions) requires a **new development build** —
+JS-only changes do not.
+
+---
+
+## 4. Testing & quality
+
+| Command | Scope |
+|---|---|
+| `npm test` | Frontend unit/component (Jest + jest-expo) |
+| `npm run test:e2e` | Web e2e (Playwright; starts `npm run web`) |
+| `npm run lint` | ESLint (expo) |
+| `npx tsc --noEmit` | Frontend typecheck |
+| `cd backend && pnpm test` | Backend integration tests (vitest, live DB) |
+
+> Backend tests create and clean up fixtures against the **live** database; make sure
+> `backend/.env` points to a dev database.
+
+---
+
+## 5. Notes & gotchas
+
+- **Payments:** ticket money is informational only — the customer pays the organizer at the
+  venue. Platform revenue = account subscriptions. The Ameria vPOS flow is used only for
+  subscription checkout (and is frozen for tickets).
+- **Push:** `PUSH_PROVIDER=expo` sends via the Expo Push API (no APNs/FCM keys needed);
+  `noop` logs and marks sent. SMS/WhatsApp are no-op stubs until a provider is chosen.
+- **Audio:** uses `expo-audio` (SDK 57). `expo-av` is deprecated/unsupported on SDK 57 and
+  was removed — do not re-add it.
+- **Lockfile:** keep `package-lock.json` committed. Regenerating it on Windows can drop
+  optional peer deps (`@emnapi/*`), which breaks EAS's `npm ci`; `@emnapi/core` and
+  `@emnapi/runtime` are pinned in `devDependencies` to prevent this.
+- **Timezone:** per-queue timezone for analytics/aggregation is tracked as task **I12**
+  (`queues.timezone`); aggregation is currently UTC.

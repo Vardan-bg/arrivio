@@ -11,6 +11,8 @@ import { operatorRoutes } from './routes/operators';
 import { monitorRoutes } from './routes/monitors';
 import { analyticsRoutes } from './routes/analytics';
 import { authRoutes } from './routes/auth';
+import { forecastRoutes } from './routes/forecast';
+import { deviceRoutes } from './routes/devices';
 import { realtime } from './plugins/realtime';
 import { attendanceRoutes } from './routes/attendance';
 
@@ -33,6 +35,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(monitorRoutes);
   await app.register(analyticsRoutes);
   await app.register(authRoutes);
+  await app.register(forecastRoutes);
+  await app.register(deviceRoutes);
   await app.register(attendanceRoutes);
   await app.register(realtime);
 

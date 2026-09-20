@@ -39,7 +39,7 @@ export default function CreateOrgScreen() {
 
   return (
     <RequireRole role="owner">
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <ThemedView style={styles.inner}>
           <ThemedText type="title">{t('org.createTitle')}</ThemedText>
 

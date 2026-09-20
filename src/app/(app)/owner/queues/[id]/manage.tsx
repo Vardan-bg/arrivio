@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, Pressable, SafeAreaView, ScrollView, StyleSheet } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { LocationPicker } from '@/components/location-picker';
@@ -665,7 +666,7 @@ export default function QueueManageScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]} edges={['left', 'right', 'bottom']}>
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
@@ -674,7 +675,7 @@ export default function QueueManageScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('queue.manage.title') }} />
 
       <Pressable style={styles.backBtn} onPress={() => router.back()}>

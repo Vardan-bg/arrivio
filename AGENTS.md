@@ -48,6 +48,29 @@ full shared schema to the user directly.
   matching existing pattern (`animated-icon.web.tsx`, `use-color-scheme.web.ts`).
 - Expo's API surface moves fast — when in doubt about a current Expo/RN API,
   use the Context7 MCP (see below) rather than assuming from memory.
+- **Layout under a native header:** screens that render inside the stack header
+  must use `<SafeAreaView edges={['left','right','bottom']}>` from
+  `react-native-safe-area-context`. The full inset double-pads on device (the
+  header already applies the top inset) — it looks fine on web because web has
+  no inset, which is exactly why this is easy to miss. Screens with
+  `headerShown: false` (owner/operator/monitor) keep the default full inset.
+- **All exported screens are `(app)`-scoped.** There is no anonymous route yet,
+  so "not signed in" currently means "signed-out app user".
+
+## Build / native config
+
+- `app.config.js` (dynamic) wraps `app.json` so env vars resolve at build time.
+  **Static `app.json` does NOT interpolate `${VAR}`** — putting one there made
+  EAS try to open a literal `"${GOOGLE_SERVICES_JSON}"` path and the Android
+  build failed in prebuild.
+- Android push (FCM) needs two *different* files:
+  1. `google-services.json` — app build config. Gitignored; supplied to EAS as a
+     **file** env var named `GOOGLE_SERVICES_JSON` (`eas env:set --type file`),
+     which `app.config.js` reads as either a path or contents.
+  2. the **FCM V1 service-account key** — uploaded to Expo via
+     `eas credentials` → Android → Google Service Account. Expo's push service
+     will not relay until this exists ("Unable to retrieve the FCM server key").
+- `eas.json` and `app.config.js` are build-critical and must stay committed.
 
 ## MCP tools available in this project (`opencode.json`)
 
@@ -60,11 +83,136 @@ full shared schema to the user directly.
   server). Prefer this over reading whole files once the codebase grows
   past a handful of files — jump to/edit a symbol directly instead of
   dumping full file contents.
-- **supabase** — direct DB/schema access. Currently `enabled: false` in
-  `opencode.json` — flip to `true` and fill in `--project-ref` +
-  `SUPABASE_ACCESS_TOKEN` once a Supabase project exists.
+- **supabase** — direct DB/schema access. **Enabled** in `opencode.json` with
+  `--project-ref=rovtsngskplyehdcfarr` + `SUPABASE_ACCESS_TOKEN`. Migrations marked
+  "applied live" were run through this MCP (`execute_sql`); use it for schema
+  inspection, ad-hoc SQL, and `generate_typescript_types`.
 
 ## Session work
+
+### B2C subscription + queue drift estimate (J2) — current session
+
+Product decision: besides the **owner** subscription (queues/analytics, commission rates),
+there is now a **consumer** (B2C) subscription selling platform value to ordinary people:
+personal windows, reminders, freed-slot claims. Same account can hold both.
+
+**J2 scope was corrected mid-session.** The original "best time to come" forecast assumed
+**walk-in** queues. The product has no walk-in mode (only scheduled booking + attendance), so
+the customer holds a fixed slot and a "come later" suggestion is wrong. The feature is now a
+subscriber-only **drift line** — "Queue may shift by ~N min due to load" — where N is the
+typical visit duration (`avgServiceSeconds`). The hourly `buckets` dataset is retained and
+documented in `backend/src/lib/forecast.ts` because the **J3 range picker needs it** for its
+density figure (`users applied / selected slots`). Do not delete `buckets`.
+
+**DB (applied live via supabase MCP + migration files):**
+- `20260901000000_queue_timezone.sql` — `queues.timezone` (IANA text, default 'UTC'). Postgres
+  forbids a subquery in CHECK, so IANA validity is enforced at the backend boundary; the
+  forecast query falls back to UTC.
+- `20260901000100_subscription_kinds.sql` — `subscription_plans.kind ('owner'|'consumer')`;
+  boolean feature gates in `features` (the old display array moved to `feature_list`);
+  `commission_rate`/`flat_fee` made nullable (consumer plans have none); seeds
+  `consumer_free` + `consumer_premium`; `account_subscriptions` gains `kind` and PK becomes
+  `(owner_id, kind)`; `handle_new_profile_subscription` now creates both free rows;
+  `payment_intents.subscription_kind` so a checkout intent knows which product it buys.
+- **Note:** `account_subscriptions` and its trigger had been created ad-hoc on the live DB with
+  no migration file; that migration now documents/extends them.
+
+**Backend:**
+- `src/lib/forecast.ts` — buckets completed tickets by (ISO weekday, hour) **in the queue's
+  timezone**; wait = `completion_time - coalesce(booking_time, slot_start)`; `MIN_SAMPLES = 3`;
+  90-day trailing window. Returns live estimate, best upcoming windows (next 24h), samples.
+- `src/lib/entitlements.ts` — `getEntitlements(userId, kind)` merges the plan's boolean
+  `features`; expired paid plans degrade to free; missing rows are treated as free.
+- `src/routes/forecast.ts` — public `GET /api/queues/:id/forecast` with `optionalAuth`: basic
+  block to everyone, `personal` windows only with `forecast_personal`, else `personalLocked`.
+- `src/plugins/auth.ts` — new `optionalAuth` decorator (sets empty `userId`, never rejects).
+- `src/routes/account.ts` — every route kind-aware (`?kind=`, `kind` from the chosen plan),
+  new `GET /api/account/plans?kind=`.
+- `src/routes/payments.ts` — `accountRates` filters `kind='owner'`; callback finalizes the
+  subscription row of `subscription_kind`.
+
+**Client:**
+- `src/lib/api/account.ts` — `getAccountSubscription(kind)` / `getAccountPlans(kind)`;
+  `AccountSubscription` gains `kind`.
+- `src/lib/api/forecast.ts` + `src/components/queue-forecast-card.tsx` — free block +
+  "Get Personal" CTA when locked; rendered on the queue page and the booking date step.
+- `src/types/database.ts` regenerated (now includes `account_subscriptions`, `kind`,
+  `subscription_kind`, `queues.timezone`).
+- i18n `forecast.*` in en/es.
+
+**Tests:** `backend/tests/forecast.test.ts` (3) + a consumer-separation test in
+`subscription.test.ts`; suite 43 passed / 3 skipped. Root jest now ignores `/backend/`
+(fixed I6). tsc (client+backend), eslint, jest clean. Verified live with a seeded
+slow(10:00)/fast(11:00) pattern: the fast window ranks first; Playwright confirms free
+account sees the CTA and a consumer subscriber sees personal windows.
+
+**Not done:** the window is a prediction, not a reservation — drift re-estimation and
+per-operator service times remain open. Public *anonymous* page does not exist yet (app has
+no un-authed route), so the free block is currently seen by signed-in users only.
+
+### J1 — smart reminders ("time to leave") — same session
+
+Booking reminders: at each configured offset before `slot_start` (default 60/30/10 min) a
+push goes out. Scoped to booking offsets; the walk-in "you are #3" alert belongs to J3.
+
+**DB (`20260902000000_reminders.sql`, applied live):**
+- `device_tokens` (user_id, token unique, platform; backend-only RLS) — where to reach a
+  closed app. Expo push token per install.
+- `notifications` (which already existed, empty) extended into an outbox: `title`, `channel`,
+  `dispatched_at`, `sent_error`, `dedupe_key` (unique — makes enqueue idempotent), plus
+  status/channel checks. **Gotcha:** the unique index on `dedupe_key` must be non-partial —
+  `on conflict (dedupe_key)` cannot infer a partial index (`where dedupe_key is not null`).
+
+**Backend:**
+- `src/lib/notify.ts` — provider seam: `sendPush` (Expo Push API `exp.host/--/api/v2/push/send`)
+  and SMS/WhatsApp no-op stubs; `dispatchNotification` records sent/failed/skipped per row.
+  A user with no token is `skipped`, not failed.
+- `src/lib/reminders.ts` — `dueOffsets` (pure, tested), `enqueueDueReminders` (idempotent),
+  `dispatchPending`, `runReminderPass`; in-process `setInterval` scheduler started from
+  `server.ts`. `sql.array(...)` on an enum column needs `t.status::text = any(${sql.array(...)})`.
+- `src/routes/devices.ts` — `POST/DELETE /api/device-tokens` (requireAuth).
+- `config`: `push.provider` (expo|noop, default noop), `sms.provider` (noop),
+  `reminderOffsetsMinutes` from `REMINDER_OFFSETS_MINUTES`.
+
+**Client:** `expo-notifications` (plugin added in `app.json`); `src/lib/push.ts` registers the
+token on sign-in/app-restore and unregisters on sign-out (called from `contexts/auth.tsx`);
+foreground banner handler in `app/_layout.tsx`.
+
+**Tests:** `backend/tests/reminders.test.ts` (3). Suite 46 passed / 3 skipped. Verified the
+live pipeline with a one-off script: the backend reached Expo and got a structured rejection
+for a fake token (proving the call goes out). To deliver to a real phone, set
+`PUSH_PROVIDER=expo` in `backend/.env` (done locally) and open the app in Expo Go.
+
+Reminder text (same session): every offset now says **"Time to attend: your booking is at
+HH:MM. N ahead of you in the queue."** — the people-ahead count replaced the vague "You are
+next". Computed with a correlated count over active tickets in the same queue.
+
+### UI/UX + security fixes (same session)
+
+- **Top bar** is now `home | location | ⚙`. The role label and the screen title were removed
+  (the title was `Stack.Screen options={{ title: t('role.user') }}`). The settings menu trigger
+  is a gear icon; the **signed-in email is the first line** of the menu.
+- The location chip lives **only on the main dashboard** (`showsLocationChip` = exact path
+  match). It truncates at 264px with the full `country / city` shown in the picker dialog.
+- The settings dropdown was an absolutely-positioned view inside the header and was invisible
+  on Android (separate native layer). It is now a **`Modal`**; backdrop is a *sibling* of the
+  menu because RN's `Pressable` `stopPropagation` is unreliable.
+- **Booking stepper:** only the final Confirm has a button; picking a service or a date
+  auto-advances; a queue with no service list skips step 1.
+- **Cancel booking** refreshes immediately (via the realtime hook's `refresh`) and scrolls to
+  top, instead of waiting for the WS echo.
+- **Subscription page** is kind-aware by **active UI** (`activeView`): user area → consumer
+  plans, owner area → owner plans, operator → no entry. Fixed a latent bug where the current
+  plan was detected by comparing a tier string to a plan id.
+- **Queue creation is owner-only again** — see TASKS.md G1-REV. Migration
+  `20260903000000_queue_insert_owner_role.sql`; guarded by `backend/tests/rls.test.ts`.
+- **Fixed a real 403 bug:** the booking and queue screens called staff-only assignment
+  endpoints, so ordinary customers got `forbidden`. Both assignment *reads* are now
+  `optionalAuth` (service list is public data); mutations stay staff-gated.
+- `ApiError` now carries `METHOD path → error (HTTP n)` — this is what made the 403 findable.
+- **`SafeAreaView` sweep:** screens under a native header use
+  `edges={['left','right','bottom']}`. Two screens imported `SafeAreaView` from `react-native`
+  (no `edges` prop) and had to switch to `react-native-safe-area-context`.
 
 ### Backend migration: Supabase → Node.js/Fastify (earlier sessions)
 

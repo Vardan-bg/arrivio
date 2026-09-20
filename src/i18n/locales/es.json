@@ -361,7 +361,18 @@
     "subscription": "Suscripción",
     "subscriptionDesc": "Se aplica a todas las colas de tu cuenta.",
     "currentPlan": "Plan actual",
-    "downgrade": "Cambiar a Gratis"
+    "downgrade": "Cambiar a Gratis",
+    "kind": {
+      "owner": "Negocio",
+      "consumer": "Personal"
+    },
+    "kindDesc": {
+      "owner": "Para organizaciones: colas ilimitadas, menor comisión, analíticas.",
+      "consumer": "Para ti: mejores horarios personales, recordatorios y avisos de huecos liberados."
+    }
+  },
+  "forecast": {
+    "drift": "La cola puede desviarse ~{{minutes}} min por carga."
   },
   "admin": {
     "title": "Revisión de organizaciones",
@@ -460,6 +471,7 @@
   },
   "location": {
     "choose": "Elegir ubicación",
+    "current": "Ubicación actual",
     "useGps": "Usar mi ubicación actual"
   },
   "browse": {

@@ -1,12 +1,17 @@
 import { buildApp } from './app';
 import { config } from './config';
 import { sql } from './db';
+import { startReminderScheduler, stopReminderScheduler } from './lib/reminders';
 
 async function main() {
   const app = await buildApp();
 
+  startReminderScheduler(app.log);
+  app.log.info({ offsets: config.reminderOffsetsMinutes }, 'reminder scheduler started');
+
   const shutdown = async (signal: string) => {
     app.log.info({ signal }, 'shutting down');
+    stopReminderScheduler();
     await app.close();
     await sql.end();
     process.exit(0);

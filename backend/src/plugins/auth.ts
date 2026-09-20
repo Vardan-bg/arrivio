@@ -15,6 +15,7 @@ declare module '@fastify/jwt' {
 declare module 'fastify' {
   interface FastifyInstance {
     requireAuth: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+    optionalAuth: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
   }
   interface FastifyRequest {
     userId: string;
@@ -54,5 +55,20 @@ export const authPlugin = fp(async (app: FastifyInstance) => {
       return reply.code(401).send({ error: 'Unauthorized' });
     }
     request.userId = sub;
+  });
+
+  /**
+   * For routes that serve both anonymous and signed-in callers: sets
+   * `request.userId` when a valid token is present, otherwise leaves it empty
+   * and continues. Never rejects.
+   */
+  app.decorate('optionalAuth', async (request: FastifyRequest) => {
+    try {
+      await request.jwtVerify();
+    } catch {
+      request.userId = '';
+      return;
+    }
+    request.userId = request.user?.sub ?? '';
   });
 });

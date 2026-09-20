@@ -336,17 +336,19 @@ export async function operatorRoutes(app: FastifyInstance) {
     },
   );
 
+  /**
+   * Public reads: the assignment tree is the SERVICE LIST a customer must see
+   * to book (name, hierarchy, order). It carries no personal data, so it is not
+   * staff-gated — the booking screen runs for ordinary customers and would
+   * otherwise 403. Mutations below remain staff-only.
+   */
   app.get<{ Params: { queueId: string } }>(
     '/api/queues/:queueId/assignments',
-    { preHandler: app.requireAuth },
-    async (request, reply) => {
-      const { queueId } = request.params;
-      if (!(await staffOnQueue(queueId, request.userId))) {
-        return reply.code(403).send({ error: 'forbidden' });
-      }
+    { preHandler: app.optionalAuth },
+    async (request) => {
       const rows = await sql`
         select * from queue_assignments
-        where queue_id = ${queueId} and scope = 'queue'
+        where queue_id = ${request.params.queueId} and scope = 'queue'
         order by sort_order`;
       return { assignments: rows };
     },
@@ -354,11 +356,8 @@ export async function operatorRoutes(app: FastifyInstance) {
 
   app.get<{ Params: { id: string } }>(
     '/api/orgs/:id/assignments',
-    { preHandler: app.requireAuth },
-    async (request, reply) => {
-      if (!(await getOrgRole(request.params.id, request.userId))) {
-        return reply.code(403).send({ error: 'forbidden' });
-      }
+    { preHandler: app.optionalAuth },
+    async (request) => {
       const rows = await sql`
         select * from queue_assignments
         where organization_id = ${request.params.id} and scope = 'org'

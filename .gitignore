@@ -17,6 +17,9 @@ expo-env.d.ts
 *.p12
 *.key
 *.mobileprovision
+# Firebase config (contains API keys); each dev/build supplies their own.
+google-services.json
+GoogleService-Info.plist
 
 # Metro
 .metro-health-check*
@@ -78,3 +81,6 @@ backend/sub-smoke.cjs
 
 # local agent config (contains Supabase access token)
 opencode.json
+
+# local agent scratch (serena memories, per-machine notes)
+.serena/

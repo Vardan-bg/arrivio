@@ -91,7 +91,7 @@ export default function PaymentCallbackScreen() {
   }, [initial, params.orderId, t]);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('payment.title'), headerBackTitle: t('common.back') }} />
       <ThemedView style={styles.center}>
         {status === 'processing' && (

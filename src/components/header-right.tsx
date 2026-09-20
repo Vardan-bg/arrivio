@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
-import { Check, ChevronDown, LogOut, Moon, ShieldCheck, Sparkles, Sun } from 'lucide-react-native';
+import { Check, LogOut, Moon, Settings, ShieldCheck, Sparkles, Sun } from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -20,7 +20,7 @@ const DASHBOARDS: Record<UserRole, string> = {
 export function HeaderRight() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { availableRoles, switchView, signOut, activeView, profile } = useAuth();
+  const { availableRoles, switchView, signOut, activeView, profile, user } = useAuth();
   const { preference, toggleTheme } = useThemeContext();
   const [showDropdown, setShowDropdown] = useState(false);
 
@@ -33,112 +33,168 @@ export function HeaderRight() {
     router.replace(DASHBOARDS[r] as any);
   }
 
+  const close = () => setShowDropdown(false);
+
   return (
     <View style={styles.wrapper}>
-      <Pressable onPress={() => setShowDropdown(!showDropdown)} style={styles.roleButton}>
-        <ThemedText style={styles.roleText}>{t(`role.${activeView}`)}</ThemedText>
-        <ChevronDown size={14} color={theme.text} />
+      <Pressable onPress={() => setShowDropdown(true)} style={styles.roleButton} hitSlop={8}>
+        <Settings size={20} color={theme.text} />
       </Pressable>
-      {showDropdown && (
-        <View
-          style={[styles.dropdown, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}
-        >
-          {switchableRoles.length > 1 && (
-            <>
-              <ThemedText style={styles.menuLabel}>{t('common.settings')}</ThemedText>
-              {switchableRoles.map((r) => (
+
+      {/*
+        The menu lives in a Modal, not an absolutely-positioned view: the header
+        is a separate native layer from the screen content, so a plain dropdown
+        was clipped or hidden behind the page (Android especially). A Modal
+        renders above everything on every platform; the transparent backdrop
+        also closes it on outside tap.
+      */}
+      <Modal
+        visible={showDropdown}
+        transparent
+        animationType="fade"
+        onRequestClose={close}
+      >
+        <View style={styles.backdrop}>
+          {/* Backdrop is a sibling of the menu, not its parent: a tap on the
+              menu must not bubble to the close handler (RN's stopPropagation
+              on Pressable is unreliable). */}
+          <Pressable style={StyleSheet.absoluteFill} onPress={close} />
+          <Pressable
+            style={[
+              styles.dropdown,
+              { backgroundColor: theme.backgroundSelected, borderColor: theme.border },
+            ]}
+          >
+            {/* Who is signed in — first line, so it is always answerable. */}
+            {user?.email && (
+              <>
+                <View style={styles.identity}>
+                  <ThemedText type="smallBold" numberOfLines={1}>
+                    {user.email}
+                  </ThemedText>
+                </View>
+                <View style={[styles.divider, { backgroundColor: theme.border }]} />
+              </>
+            )}
+            {switchableRoles.length > 1 && (
+              <>
+                <ThemedText style={styles.menuLabel}>{t('common.settings')}</ThemedText>
+                {switchableRoles.map((r) => (
+                  <Pressable
+                    key={r}
+                    accessibilityRole="button"
+                    style={styles.menuItem}
+                    onPress={() => handleSwitch(r)}
+                  >
+                    <ThemedText>{t(`role.${r}`)}</ThemedText>
+                    {r === activeView && <Check size={14} color={theme.text} />}
+                  </Pressable>
+                ))}
+                <View style={[styles.divider, { backgroundColor: theme.border }]} />
+              </>
+            )}
+            <Pressable accessibilityRole="button" onPress={toggleTheme} style={styles.menuItem}>
+              <View style={styles.menuItemLeft}>
+                {preference === 'light' ? (
+                  <Sun size={14} color={theme.text} />
+                ) : (
+                  <Moon size={14} color={theme.text} />
+                )}
+                <ThemedText>{t('common.theme')}</ThemedText>
+              </View>
+              <View style={[styles.switchTrack, { backgroundColor: theme.border }]}>
+                <View
+                  style={[
+                    styles.switchKnob,
+                    {
+                      backgroundColor: theme.text,
+                      alignSelf: preference === 'light' ? 'flex-start' : 'flex-end',
+                    },
+                  ]}
+                />
+              </View>
+            </Pressable>
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+            {/* User area → Personal plans, owner area → Business plans.
+                Operators have no subscription product, so the entry is hidden. */}
+            {activeView !== 'operator' && (
+              <>
                 <Pressable
-                  key={r}
                   accessibilityRole="button"
+                  onPress={() => {
+                    close();
+                    router.push('/(app)/account/subscription' as any);
+                  }}
                   style={styles.menuItem}
-                  onPress={() => handleSwitch(r)}
                 >
-                  <ThemedText>{t(`role.${r}`)}</ThemedText>
-                  {r === activeView && <Check size={14} color={theme.text} />}
+                  <View style={styles.menuItemLeft}>
+                    <Sparkles size={14} color={theme.text} />
+                    <ThemedText>{t('account.subscription')}</ThemedText>
+                  </View>
                 </Pressable>
-              ))}
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-            </>
-          )}
-          <Pressable
-            accessibilityRole="button"
-            onPress={toggleTheme}
-            style={styles.menuItem}
-          >
-            <View style={styles.menuItemLeft}>
-              {preference === 'light' ? <Sun size={14} color={theme.text} /> : <Moon size={14} color={theme.text} />}
-              <ThemedText>{t('common.theme')}</ThemedText>
-            </View>
-            <View style={[styles.switchTrack, { backgroundColor: theme.border }]}>
-              <View
-                style={[
-                  styles.switchKnob,
-                  { backgroundColor: theme.text, alignSelf: preference === 'light' ? 'flex-start' : 'flex-end' },
-                ]}
-              />
-            </View>
-          </Pressable>
-          <View style={[styles.divider, { backgroundColor: theme.border }]} />
-          {profile?.is_queue_owner && (
-            <>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => { setShowDropdown(false); router.push('/(app)/account/subscription' as any); }}
-                style={styles.menuItem}
-              >
-                <View style={styles.menuItemLeft}>
-                  <Sparkles size={14} color={theme.text} />
-                  <ThemedText>{t('account.subscription')}</ThemedText>
-                </View>
-              </Pressable>
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-            </>
-          )}
-          {isAdmin && (
-            <>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => { setShowDropdown(false); router.push('/(app)/admin/orgs' as any); }}
-                style={styles.menuItem}
-              >
-                <View style={styles.menuItemLeft}>
-                  <ShieldCheck size={14} color={theme.text} />
-                  <ThemedText>{t('admin.title')}</ThemedText>
-                </View>
-              </Pressable>
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-            </>
-          )}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => signOut()}
-            style={styles.menuItem}
-          >
-            <View style={styles.menuItemLeft}>
-              <LogOut size={14} color={theme.danger} />
-              <ThemedText themeColor="danger">{t('auth.signOut')}</ThemedText>
-            </View>
+                <View style={[styles.divider, { backgroundColor: theme.border }]} />
+              </>
+            )}
+            {isAdmin && (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    close();
+                    router.push('/(app)/admin/orgs' as any);
+                  }}
+                  style={styles.menuItem}
+                >
+                  <View style={styles.menuItemLeft}>
+                    <ShieldCheck size={14} color={theme.text} />
+                    <ThemedText>{t('admin.title')}</ThemedText>
+                  </View>
+                </Pressable>
+                <View style={[styles.divider, { backgroundColor: theme.border }]} />
+              </>
+            )}
+            <Pressable accessibilityRole="button" onPress={() => signOut()} style={styles.menuItem}>
+              <View style={styles.menuItemLeft}>
+                <LogOut size={14} color={theme.danger} />
+                <ThemedText themeColor="danger">{t('auth.signOut')}</ThemedText>
+              </View>
+            </Pressable>
           </Pressable>
         </View>
-      )}
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, position: 'relative', paddingRight: Spacing.three },
+  wrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingRight: Spacing.three,
+  },
   roleButton: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  backdrop: {
+    flex: 1,
+    alignItems: 'flex-end',
+    justifyContent: 'flex-start',
+    paddingTop: 44,
+    paddingRight: Spacing.three,
+  },
   dropdown: {
-    position: 'absolute',
-    top: 28,
-    right: 0,
     borderRadius: 10,
     borderWidth: 1,
     paddingVertical: Spacing.one,
-    zIndex: 100,
     minWidth: 190,
   },
-  menuLabel: { fontSize: 11, fontWeight: '600', paddingHorizontal: Spacing.two, paddingTop: Spacing.one, opacity: 0.6 },
+  menuLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    paddingHorizontal: Spacing.two,
+    paddingTop: Spacing.one,
+    opacity: 0.6,
+  },
+  identity: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.two, maxWidth: 260 },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -151,5 +207,4 @@ const styles = StyleSheet.create({
   divider: { height: 1, marginVertical: Spacing.one },
   switchTrack: { width: 28, height: 16, borderRadius: 8, justifyContent: 'center', paddingHorizontal: 2 },
   switchKnob: { width: 12, height: 12, borderRadius: 6 },
-  roleText: { fontSize: 13 },
 });

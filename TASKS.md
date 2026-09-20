@@ -62,12 +62,24 @@ appear in global search.
 "Everyone can create a queue" is a base capability. Discovery is a separate,
 earned state. First wizard step chooses scope, with inline descriptions.
 
-- [x] **G1 — Remove creation gates**
+- [x] **G1 — Remove creation gates** *(REVERSED — see G1-REV below)*
   - RLS insert policy replaced by `queues_insert_authenticated` (`auth.uid() = owner_id`
     only); `is_queue_owner` no longer required.
   - Wizard wrapped in `RequireRole role="authenticated"` (new guard mode).
   - ✅ verified: non-owner account inserted a queue via PostgREST (201); spoofed
     `owner_id` rejected (403 RLS).
+- [x] **G1-REV — Queue creation is owner-only again (this session)**
+  - Product decision reversed G1: Create Queue lives only in the owner area, so the
+    database must agree or the guard is cosmetic.
+  - Migration `20260903000000_queue_insert_owner_role.sql` (applied live): policy
+    `queues_insert_authenticated` dropped; `queues_insert_owner_role` requires
+    `auth.uid() = owner_id` **and** `profiles.is_queue_owner` (or admin), plus org ownership.
+  - Client: `queues/create.tsx` guard `authenticated` → `owner`; `owner/index.tsx`
+    wrapped in `RequireRole role="owner"`; Create Queue entry removed from the user page.
+  - Guarded by `backend/tests/rls.test.ts` — asserts the policy name and that it
+    mentions `is_queue_owner`, so a silent re-broadening fails the suite.
+  - ⚠️ Consequence: an account must have `profiles.is_queue_owner` to create a queue.
+    Flipping that flag is currently what "becoming an owner" means.
 - [x] **G2 — Wizard step 1 = scope chooser (replaces org picker)**
   - Two cards with descriptions: **My organization** (listed when confirmed) vs
     **Direct link only** (instant, link/QR only).
@@ -163,6 +175,15 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
     uses this pattern.
 - [ ] **I8 — Token cleanup** — ~47 hardcoded colors remain (`'red'` errors, `#333` buttons/`#fff` labels in auth/operator screens, monitor console theme by design).
 - [ ] **I9 — Styling system decision** — NativeWind installed but used in 2 files; either adopt (tailwind tokens mirroring `Colors`) or remove the dependency.
+- [ ] **I12 — Timezone-aware aggregation (`queues.timezone`)**
+  - Add `queues.timezone` (IANA, default `'UTC'`); value from location at creation
+    (single-zone country, else lat/lng lookup; fallback UTC). Show country + tz on the queue card.
+  - Analytics buckets each queue in its **own** tz; org charts sum by **local** day /
+    hour-of-day, not absolute UTC (no `organizations.timezone`). Attendance-occurrence tz
+    defaults to the queue tz (currently device tz).
+  - Backend: replace the JS `toISOString()` bucketing in `routes/analytics.ts` with SQL
+    (`created_at AT TIME ZONE q.timezone`). Exact queries to re-check at implementation time.
+  - Related, separate: booking slots in `book.tsx` are built from device-local hours — same root cause.
 
 ---
 
@@ -182,25 +203,56 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
 
 **B2C service ideas (platform sells its own value, never splits money with orgs):**
 
-- [ ] **J1 — Smart reminders ("time to leave")** ★★★★★ / hard
-  - Push at 60/30/10 min before a booking; "you are #3, leave now"; "you are being called".
-  - SMS/WhatsApp for premium when the app is closed. Needs notification infra (I3) + a paid
-    messaging provider (that cost is the natural subscription justification).
-- [ ] **J2 — Wait-time forecast / "best time to come"** ★★★★★ / cheap
-  - "Now ~35 min, better after 11:30 (~5–10 min)" from historical ticket data; per-place
-    best windows; subscribe to "when it frees up".
-  - Data already exists; needs an aggregation endpoint + public UI.
-  - **Algorithm note (future):** a "come at X" window is a *prediction*, not a reservation:
-    queue growth and service-time drift shift it. Re-estimate continuously (moving average of
-    service time per operator/queue). If a ticket is not served inside its window, shift the
-    free windows by one slot. Handle explicitly when we build it.
-- [ ] **J3 — "Slot freed" alerts** ★★★★☆ / medium  ← strong, needs a fairness policy
+- [x] **J1 — Smart reminders ("time to leave")** ★★★★★ / hard
+  - **Implemented (booking offsets).** Backend scheduler (`backend/src/lib/reminders.ts`)
+    scans active booking tickets and enqueues a reminder at each configured offset before
+    `slot_start` (default 60/30/10 min); idempotent via `notifications.dedupe_key`; a
+    single pass enqueues then dispatches.
+  - `notifications` extended into an outbox (title, channel, status, dispatched_at,
+    sent_error, dedupe_key); `device_tokens` added (Expo push token per install,
+    backend-only RLS). `backend/src/lib/notify.ts` is the provider seam: `push` (Expo Push
+    API) + SMS/WhatsApp no-op stubs. `POST/DELETE /api/device-tokens`.
+  - Client: `expo-notifications`, `src/lib/push.ts` registers on sign-in / app restore,
+    unregisters on sign-out; foreground handler in `_layout.tsx`.
+  - Verified: 3 backend tests (offset selection, device route, idempotent enqueue +
+    no-device → skipped); live smoke confirmed the backend reached the Expo Push API.
+  - **Not done:** SMS/WhatsApp fallback (no-op until a paid provider is chosen);
+    walk-in "you are #3, leave now" alerts (J3); the scheduler is in-process (a single
+    backend instance) — revisit if the backend is ever scaled horizontally.
+- [x] **J2 — Wait-time history → drift estimate** ★★★★★ / cheap *(scope corrected this session)*
+  - **Scope correction:** the original "best time to come" idea assumed **walk-in** queues. The
+    product has no walk-in mode (only scheduled booking + attendance), so a customer holds a
+    fixed slot and a "come later" suggestion is wrong. The feature was retired.
+  - **What shipped instead:** a subscriber-only **drift line** — "Queue may shift by ~N min due
+    to load" — where N is `avgServiceSeconds` (typical visit duration = the size of a slot slip).
+    Free users see nothing. `src/components/queue-forecast-card.tsx`.
+  - Data layer kept and documented for J3: `backend/src/lib/forecast.ts` buckets historical
+    tickets by (weekday, hour) **in the queue's own zone** (`MIN_SAMPLES = 3`, 90-day window).
+    `buckets` (hourly density) is the dataset the J3 range picker needs; `bestWindows` is
+    currently unused and reserved for J3. Both are marked in the module comment — do not delete
+    `buckets`.
+  - `queues.timezone` (IANA, migration `20260901000000`); `GET /api/queues/:id/forecast`
+    (`optionalAuth`) returns `driftSeconds` + `unlocked`.
+  - Product split landed here: `subscription_plans.kind ('owner'|'consumer')`,
+    `account_subscriptions` PK `(owner_id, kind)`, boolean `features` gates
+    (`forecast_basic`, `forecast_personal`, …) with display strings in `feature_list`
+    (migration `20260901000100`). Entitlements: `backend/src/lib/entitlements.ts`.
+  - **Still open:** the estimate is a prediction, not a reservation; per-operator service times
+    and drift re-estimation remain unimplemented.
+- [ ] **J3 — "Slot freed" alerts + subscriber range picker** ★★★★☆ / medium  ← NEXT
   - Subscribe to a full slot/queue; instant push when someone cancels.
-  - **Open policy question:** one slot frees, two subscribers. Options:
-    (a) first-to-book wins (simple; favours whoever holds the phone — MVP),
-    (b) short claim window (e.g. 10 min) + random draw among responders, loser gets "already
-        taken" and stays subscribed (fairer, needs a claim state machine),
-    (c) tiered head start (premium+ gets the first N minutes, then everyone) — monetizable.
+  - **Policy decided:** FIFO by subscription time — earlier subscriber gets the offer + a claim
+    window; on decline it cascades to the next; "auto-apply" flag for hands-off.
+  - **Range picker (the concrete ask):** the subscriber selects an hour/minute or day range with a
+    **grid view and two corner handles (start/end)**. On change, the UI shows a **recalculated
+    density**: `users applied / selected slots`, i.e. how contested their chosen range is — so
+    they can widen or move it themselves instead of waiting blind. This is exactly what
+    `forecast.ts` `buckets` (hourly load) is retained for.
+  - Locked freed slots propagate to the next paid subscriber; if all decline, the slot unlocks
+    for everyone. "Take a ticket now, swap to a freed slot later": on confirm the old spot is
+    re-drawn among subscribers.
+  - Slot availability must refresh live (grey out taken slots) while the picker is open — reuse
+    the existing WS/realtime transport.
   - Always claim atomically in the DB (advisory lock / `for update`) like booking already does.
 - [ ] **J4 — Pro users (assistants, drivers, agents)** ★★★★★ / high
   - Workspace to book on behalf of others: client list, bookings for them, reminders,
@@ -212,7 +264,7 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
 - Free (do not sell): personal archive/receipts (J7), family profiles (J8) — they improve
   retention, but charging for them is not worth the friction.
 
-_Order if we build any: J2 → J3 → J1 → J4._
+_Order: J2 done → J1 done → J3 next → J4._
 
 ---
 
@@ -225,9 +277,17 @@ Remaining is mostly product work and hygiene.
   payments** and about **mass payouts / Visa Direct**. That single answer decides whether we
   ever re-enable ticket payments (split at sale, org refunds itself — recommended) or keep
   the current "pay at the venue" model forever.
-- **Cheap wins:** G6 (personal analytics), H7 (types regen + tier cleanup), I6 (root jest
-  config), I11 (keep financial history on account deletion).
-- **Product (B2C monetization):** J2 → J3 → J1 → J4.
+- **Cheap wins:** G6 (personal analytics), H7 (tier cleanup), I11 (keep financial history on
+  account deletion). (I6 root-jest fixed this session.)
+- **Product (B2C monetization):** J2 done (reworked), J1 done → **J3 next** → J4.
+- **J1 activation:** push provider defaults to `noop`; set `PUSH_PROVIDER=expo` in
+  `backend/.env` to deliver real reminders (done locally). SMS/WhatsApp remain no-op
+  until a provider is chosen. Android push additionally needs, all now configured:
+  `google-services.json` (gitignored, supplied via the `GOOGLE_SERVICES_JSON` EAS **file**
+  env var read by `app.config.js`) and the FCM V1 service-account key uploaded to EAS.
+- **Public queue page:** the forecast endpoint is public-ready (`optionalAuth`, no login), but the
+  app currently has no anonymous route (everything is under `(app)`), so "not signed in" today
+  means "signed-out app user". A genuinely anonymous public page is a separate task.
 
 ## Open decisions summary
 
@@ -241,4 +301,9 @@ Remaining is mostly product work and hygiene.
    flag; revenue is account subscriptions only. Payout model deferred to the bank answer (§J).
 8. Unlisted = not-listed-only vs truly private. — interim: listing-only. (G8)
 9. Short public queue id (`q-xxxx`) vs UUID. (G9)
-10. Canonical `plan_id` vs `tier` storage. (H7)
+10. ~~Canonical `plan_id` vs `tier` storage.~~ **Partially decided:** product split via
+    `subscription_plans.kind`; `tier` still mirrors `plan_id` (H7 cleanup remains).
+11. ~~Owner vs consumer subscription storage~~ **Decided:** one table,
+    `account_subscriptions` PK `(owner_id, kind)`, separated by `kind` — not a second table.
+12. ~~Freed-slot fairness~~ **Decided:** FIFO by subscription time + claim window + cascade;
+    "auto-apply" opt-in. (J3)

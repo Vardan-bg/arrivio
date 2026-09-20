@@ -10,20 +10,26 @@ const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').rep
 
 export class ApiError extends Error {
   status: number;
+  path: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, path: string) {
     super(message);
+    this.name = 'ApiError';
     this.status = status;
+    this.path = path;
   }
 }
 
 type ApiFetchOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
+  /** Use this token instead of the stored one (e.g. right after sign-in, when
+   *  AsyncStorage may not have hydrated yet). */
+  token?: string | null;
 };
 
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
-  const token = await getToken();
+  const token = options.token !== undefined ? options.token : await getToken();
 
   const hasBody = options.body !== undefined;
   const res = await fetch(`${API_URL}${path}`, {
@@ -37,7 +43,12 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
 
   const json = (await res.json().catch(() => null)) as { error?: string } | null;
   if (!res.ok) {
-    throw new ApiError(json?.error ?? `Request failed (HTTP ${res.status})`, res.status);
+    const method = options.method ?? 'GET';
+    throw new ApiError(
+      `${method} ${path} → ${json?.error ?? 'request failed'} (HTTP ${res.status})`,
+      res.status,
+      path,
+    );
   }
   return json as T;
 }

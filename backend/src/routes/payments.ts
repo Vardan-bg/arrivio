@@ -14,6 +14,7 @@ type PaymentIntentRow = {
   queue_id: string | null;
   org_id: string | null;
   plan_id: string | null;
+  subscription_kind: string | null;
   assignment_id: string | null;
   slot_start: string | null;
   slot_end: string | null;
@@ -48,7 +49,8 @@ function appRedirect(intent: PaymentIntentRow, status: 'success' | 'failed', err
 async function accountRates(ownerId: string | null): Promise<{ commissionRate: number; flatFee: number }> {
   if (!ownerId) return { commissionRate: 0.03, flatFee: 0.5 };
   const rows = await sql<{ commission_rate: number | null; flat_fee: number | null }[]>`
-    select commission_rate, flat_fee from account_subscriptions where owner_id = ${ownerId}`;
+    select commission_rate, flat_fee from account_subscriptions
+    where owner_id = ${ownerId} and kind = 'owner'`;
   return {
     commissionRate: Number(rows[0]?.commission_rate ?? 0.03),
     flatFee: Number(rows[0]?.flat_fee ?? 0.5),
@@ -241,13 +243,14 @@ export async function paymentRoutes(app: FastifyInstance) {
         await sql.begin(async (tx) => {
           const now = new Date();
           const end = new Date(now.getTime() + 30 * 86400000);
+          const kind = current.subscription_kind === 'consumer' ? 'consumer' : 'owner';
           await tx`
             insert into account_subscriptions
-              (owner_id, plan_id, tier, commission_rate, flat_fee, started_at, expires_at)
+              (owner_id, kind, plan_id, tier, commission_rate, flat_fee, started_at, expires_at)
             values
-              (${current.user_id}, ${current.plan_id}, ${current.plan_id}, ${plan.commission_rate},
-               ${plan.flat_fee}, ${now.toISOString()}, ${end.toISOString()})
-            on conflict (owner_id) do update set
+              (${current.user_id}, ${kind}, ${current.plan_id}, ${current.plan_id},
+               ${plan.commission_rate}, ${plan.flat_fee}, ${now.toISOString()}, ${end.toISOString()})
+            on conflict (owner_id, kind) do update set
               plan_id = excluded.plan_id,
               tier = excluded.tier,
               commission_rate = excluded.commission_rate,

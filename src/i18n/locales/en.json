@@ -361,7 +361,18 @@
     "subscription": "Subscription",
     "subscriptionDesc": "Applies to every queue in your account.",
     "currentPlan": "Current plan",
-    "downgrade": "Switch to Free"
+    "downgrade": "Switch to Free",
+    "kind": {
+      "owner": "Business",
+      "consumer": "Personal"
+    },
+    "kindDesc": {
+      "owner": "For organizations: unlimited queues, lower commission, analytics.",
+      "consumer": "For you: personal best-time windows, reminders, and freed-slot alerts."
+    }
+  },
+  "forecast": {
+    "drift": "Queue may shift by ~{{minutes}} min due to load."
   },
   "admin": {
     "title": "Organization review",
@@ -460,6 +471,7 @@
   },
   "location": {
     "choose": "Choose location",
+    "current": "Current location",
     "useGps": "Use my current location"
   },
   "browse": {

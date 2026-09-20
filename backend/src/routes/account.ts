@@ -4,9 +4,12 @@ import crypto from 'node:crypto';
 import { sql } from '../db';
 import { config } from '../config';
 import { initPayment } from '../lib/ameria';
+import { getEntitlements, type SubscriptionKind } from '../lib/entitlements';
 
 type PlanRow = {
   id: string;
+  name: string;
+  kind: string;
   price_monthly: number | null;
   commission_rate: number | null;
   flat_fee: number | null;
@@ -14,6 +17,7 @@ type PlanRow = {
 
 type SubscriptionRow = {
   owner_id: string;
+  kind: string;
   plan_id: string;
   tier: string;
   commission_rate: number | null;
@@ -22,11 +26,18 @@ type SubscriptionRow = {
   expires_at: string | null;
 };
 
-function freeSubscription(ownerId: string): SubscriptionRow {
+const KINDS: SubscriptionKind[] = ['owner', 'consumer'];
+
+function parseKind(value: unknown): SubscriptionKind {
+  return value === 'consumer' ? 'consumer' : 'owner';
+}
+
+function freeSubscription(ownerId: string, kind: SubscriptionKind): SubscriptionRow {
   return {
     owner_id: ownerId,
-    plan_id: 'free',
-    tier: 'free',
+    kind,
+    plan_id: kind === 'consumer' ? 'consumer_free' : 'free',
+    tier: kind === 'consumer' ? 'consumer_free' : 'free',
     commission_rate: null,
     flat_fee: null,
     started_at: null,
@@ -34,21 +45,48 @@ function freeSubscription(ownerId: string): SubscriptionRow {
   };
 }
 
-/** H1/H2: subscription is account-scoped, shared by every queue the account owns. */
+/**
+ * Account subscriptions are split by product kind (H1+): `owner` sells the
+ * organization product (queues/analytics, carries commission rates), `consumer`
+ * sells platform value to an ordinary person (forecast windows, reminders,
+ * freed-slot claims). One account can hold both, so every route here is
+ * explicit about which one it touches — the default stays `owner` so existing
+ * clients keep working.
+ */
 export async function accountRoutes(app: FastifyInstance) {
-  app.get('/api/account/subscription', { preHandler: app.requireAuth }, async (request) => {
-    const rows = await sql<SubscriptionRow[]>`
-      select * from account_subscriptions where owner_id = ${request.userId}`;
-    if (rows[0]) return { subscription: rows[0] };
-    const created = await sql<SubscriptionRow[]>`
-      insert into account_subscriptions (owner_id, plan_id, tier)
-      values (${request.userId}, 'free', 'free')
-      on conflict (owner_id) do update set updated_at = now()
-      returning *`;
-    return { subscription: created[0] ?? freeSubscription(request.userId) };
-  });
+  /** List the plans of one kind (drives the plan cards + paywall CTA). */
+  app.get<{ Querystring: { kind?: string } }>(
+    '/api/account/plans',
+    { preHandler: app.requireAuth },
+    async (request) => {
+      const kind = parseKind(request.query.kind);
+      const plans = await sql<PlanRow[]>`
+        select id, name, kind, price_monthly, commission_rate, flat_fee
+        from subscription_plans where kind = ${kind} order by sort_order`;
+      return { plans };
+    },
+  );
 
-  /** Switch to a free plan (paid plans must go through a checkout). */
+  app.get<{ Querystring: { kind?: string } }>(
+    '/api/account/subscription',
+    { preHandler: app.requireAuth },
+    async (request) => {
+      const kind = parseKind(request.query.kind);
+      const rows = await sql<SubscriptionRow[]>`
+        select * from account_subscriptions where owner_id = ${request.userId} and kind = ${kind}`;
+      if (rows[0]) return { subscription: rows[0], features: (await getEntitlements(request.userId, kind)).features };
+      const planId = kind === 'consumer' ? 'consumer_free' : 'free';
+      const created = await sql<SubscriptionRow[]>`
+        insert into account_subscriptions (owner_id, kind, plan_id, tier)
+        values (${request.userId}, ${kind}, ${planId}, ${planId})
+        on conflict (owner_id, kind) do update set updated_at = now()
+        returning *`;
+      const subscription = created[0] ?? freeSubscription(request.userId, kind);
+      return { subscription, features: (await getEntitlements(request.userId, kind)).features };
+    },
+  );
+
+  /** Switch to a free plan of a kind (paid plans must go through a checkout). */
   app.post<{ Body: { planId?: string } }>(
     '/api/account/subscription',
     { preHandler: app.requireAuth },
@@ -56,9 +94,13 @@ export async function accountRoutes(app: FastifyInstance) {
       const planId = request.body?.planId;
       if (!planId) return reply.code(400).send({ error: 'plan_required' });
       const plans = await sql<PlanRow[]>`
-        select id, price_monthly, commission_rate, flat_fee from subscription_plans where id = ${planId}`;
+        select id, name, kind, price_monthly, commission_rate, flat_fee
+        from subscription_plans where id = ${planId}`;
       const plan = plans[0];
       if (!plan) return reply.code(400).send({ error: 'invalid_plan' });
+      if (!KINDS.includes(plan.kind as SubscriptionKind)) {
+        return reply.code(400).send({ error: 'invalid_plan_kind' });
+      }
       if (Number(plan.price_monthly ?? 0) > 0) {
         return reply.code(400).send({ error: 'payment_required' });
       }
@@ -70,7 +112,7 @@ export async function accountRoutes(app: FastifyInstance) {
           flat_fee = ${plan.flat_fee},
           started_at = now(),
           expires_at = null
-        where owner_id = ${request.userId}
+        where owner_id = ${request.userId} and kind = ${plan.kind}
         returning *`;
       if (!updated[0]) return reply.code(404).send({ error: 'subscription_not_found' });
       return { subscription: updated[0] };
@@ -86,9 +128,13 @@ export async function accountRoutes(app: FastifyInstance) {
       const platform = request.body?.platform ?? 'web';
       if (!planId) return reply.code(400).send({ error: 'plan_required' });
       const plans = await sql<PlanRow[]>`
-        select id, price_monthly, commission_rate, flat_fee from subscription_plans where id = ${planId}`;
+        select id, name, kind, price_monthly, commission_rate, flat_fee
+        from subscription_plans where id = ${planId}`;
       const plan = plans[0];
       if (!plan) return reply.code(400).send({ error: 'invalid_plan' });
+      if (!KINDS.includes(plan.kind as SubscriptionKind)) {
+        return reply.code(400).send({ error: 'invalid_plan_kind' });
+      }
       const amount = Number(plan.price_monthly ?? 0);
       if (amount <= 0) return reply.code(400).send({ error: 'plan_is_free' });
 
@@ -102,8 +148,11 @@ export async function accountRoutes(app: FastifyInstance) {
       const orderIdRows = await sql`select nextval('ameria_order_id_seq')::bigint as v`;
       const orderId = Number(orderIdRows[0].v);
       const intent = (await sql`
-        insert into payment_intents (user_id, plan_id, platform, amount, currency, order_id, status)
-        values (${request.userId}, ${planId}, ${platform === 'native' ? 'native' : 'web'}, ${amount}, 'USD', ${orderId}, 'pending')
+        insert into payment_intents
+          (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, status)
+        values
+          (${request.userId}, ${planId}, ${plan.kind},
+           ${platform === 'native' ? 'native' : 'web'}, ${amount}, 'USD', ${orderId}, 'pending')
         returning id`)[0] as { id: string };
       const init = await initPayment({
         amount,
@@ -133,9 +182,13 @@ export async function accountRoutes(app: FastifyInstance) {
       const planId = request.body?.planId;
       if (!planId) return reply.code(400).send({ error: 'plan_required' });
       const plans = await sql<PlanRow[]>`
-        select id, price_monthly, commission_rate, flat_fee from subscription_plans where id = ${planId}`;
+        select id, name, kind, price_monthly, commission_rate, flat_fee
+        from subscription_plans where id = ${planId}`;
       const plan = plans[0];
       if (!plan) return reply.code(400).send({ error: 'invalid_plan' });
+      if (!KINDS.includes(plan.kind as SubscriptionKind)) {
+        return reply.code(400).send({ error: 'invalid_plan_kind' });
+      }
       const amount = Number(plan.price_monthly ?? 0);
       const now = new Date();
       const end = new Date(now.getTime() + 30 * 86400000);
@@ -148,13 +201,13 @@ export async function accountRoutes(app: FastifyInstance) {
             flat_fee = ${plan.flat_fee},
             started_at = ${now.toISOString()},
             expires_at = ${end.toISOString()}
-          where owner_id = ${request.userId}
+          where owner_id = ${request.userId} and kind = ${plan.kind}
           returning *`;
         await tx`
           insert into payment_intents
-            (user_id, plan_id, platform, amount, currency, order_id, payment_id, status)
+            (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, payment_id, status)
           values
-            (${request.userId}, ${planId}, 'web', ${amount}, 'USD',
+            (${request.userId}, ${planId}, ${plan.kind}, 'web', ${amount}, 'USD',
              ${crypto.randomInt(1000000, 9999999)}, 'mock_' || gen_random_uuid()::text, 'completed')`;
         return rows[0];
       });

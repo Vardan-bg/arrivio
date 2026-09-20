@@ -12,6 +12,7 @@ import { router } from 'expo-router';
 
 import { supabase } from '@/lib/supabase';
 import { getToken, setToken } from '@/lib/token-store';
+import { registerForPush, unregisterPush } from '@/lib/push';
 import { login as apiLogin, signup as apiSignup, me as apiMe, type AuthUser } from '@/lib/api/auth';
 import type { Tables } from '@/types/database';
 
@@ -96,6 +97,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
             setUser(u);
             setProfile(toProfile(p));
             await detectMonitor(p.email);
+            void registerForPush(token);
           }
         } catch {
           await setToken(null);
@@ -140,6 +142,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setUser(res.user);
       setProfile(toProfile(res.profile));
       await detectMonitor(res.profile.email);
+      // Pass the token we just stored: AsyncStorage may not be readable yet.
+      void registerForPush(res.token);
       return { error: null };
     } catch (e) {
       return { error: e as Error };
@@ -168,6 +172,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setUser(res.user);
       setProfile(toProfile(res.profile));
       await detectMonitor(res.profile.email);
+      void registerForPush(res.token);
       return { error: null };
     } catch (e) {
       return { error: e as Error };
@@ -177,6 +182,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   async function signOut(dest?: string) {
     const wasOwner = activeView === 'owner';
     const wasOperator = activeView === 'operator';
+    await unregisterPush();
     await setToken(null);
     try {
       await supabase.auth.signOut({ scope: 'local' });
