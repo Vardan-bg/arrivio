@@ -12,7 +12,7 @@ import { router } from 'expo-router';
 
 export default function OperatorSignInScreen() {
   const { t } = useTranslation();
-  const { signIn, refreshProfile, profile } = useAuth();
+  const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -22,9 +22,8 @@ export default function OperatorSignInScreen() {
     if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
     setLoading(true);
     setError(null);
-    const { error } = await signIn(email, password);
+    const { error, profile } = await signIn(email, password, 'operator');
     if (error) { setError(error.message); setLoading(false); return; }
-    await refreshProfile();
     if (profile?.is_operator) {
       router.replace('/(app)/operator' as any);
     } else {

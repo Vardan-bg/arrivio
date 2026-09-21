@@ -27,6 +27,7 @@ export default function PaymentCallbackScreen() {
     ticketId?: string;
     orgId?: string;
     planId?: string;
+    kind?: string;
     error?: string;
   }>();
 
@@ -58,13 +59,14 @@ export default function PaymentCallbackScreen() {
 
   const handleDone = useCallback(() => {
     if (subscriptionPlanId) {
-      router.replace('/(app)/account/subscription' as any);
+      const kind = params.kind === 'owner' ? 'owner' : 'consumer';
+      router.replace(`/(app)/account/subscription?kind=${kind}` as any);
     } else if (ticketQueueId) {
       router.replace(`/(app)/user/queues/${ticketQueueId}` as any);
     } else {
       router.replace('/(app)' as any);
     }
-  }, [ticketQueueId, subscriptionPlanId]);
+  }, [ticketQueueId, subscriptionPlanId, params.kind]);
 
   // Fallback: orderId present but no decided status (e.g. deep link opened
   // before the backend finished). Poll the backend for the outcome.

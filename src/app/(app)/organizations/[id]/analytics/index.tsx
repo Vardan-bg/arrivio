@@ -42,7 +42,7 @@ export default function AnalyticsScreen() {
     ]).then(([orgData, account]) => {
       setOrg(orgData);
       if (!orgData) { setLoading(false); return; }
-      const premiumTier = account.subscription?.tier === 'premium';
+      const premiumTier = account.features.analytics_premium === true;
       setIsPremium(premiumTier);
       Promise.all([
         getFreeAnalytics(orgId, p),

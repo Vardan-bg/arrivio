@@ -12,7 +12,6 @@ export type AccountSubscription = {
   owner_id: string;
   kind: SubscriptionKind;
   plan_id: string;
-  tier: string;
   commission_rate: number | null;
   flat_fee: number | null;
   started_at: string | null;

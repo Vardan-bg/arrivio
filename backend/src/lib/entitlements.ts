@@ -5,7 +5,6 @@ export type SubscriptionKind = 'owner' | 'consumer';
 export type Entitlements = {
   kind: SubscriptionKind;
   planId: string;
-  tier: string;
   features: Record<string, boolean>;
   expiresAt: string | null;
 };
@@ -29,30 +28,28 @@ export async function getEntitlements(
   kind: SubscriptionKind,
 ): Promise<Entitlements> {
   if (!userId) {
-    return { kind, planId: `${kind}_free`, tier: 'free', features: FREE_FEATURES[kind], expiresAt: null };
+    return { kind, planId: `${kind}_free`, features: FREE_FEATURES[kind], expiresAt: null };
   }
   const rows = await sql<{
     plan_id: string;
-    tier: string;
     features: Record<string, boolean> | null;
     expires_at: string | null;
   }[]>`
-    select s.plan_id, s.tier, p.features, s.expires_at
+    select s.plan_id, p.features, s.expires_at
     from account_subscriptions s
     left join subscription_plans p on p.id = s.plan_id
     where s.owner_id = ${userId} and s.kind = ${kind}`;
   const row = rows[0];
   if (!row) {
-    return { kind, planId: `${kind}_free`, tier: 'free', features: FREE_FEATURES[kind], expiresAt: null };
+    return { kind, planId: `${kind}_free`, features: FREE_FEATURES[kind], expiresAt: null };
   }
   const expired = row.expires_at != null && new Date(row.expires_at) < new Date();
   if (expired) {
-    return { kind, planId: `${kind}_free`, tier: 'free', features: FREE_FEATURES[kind], expiresAt: row.expires_at };
+    return { kind, planId: `${kind}_free`, features: FREE_FEATURES[kind], expiresAt: row.expires_at };
   }
   return {
     kind,
     planId: row.plan_id,
-    tier: row.tier,
     features: { ...FREE_FEATURES[kind], ...(row.features ?? {}) },
     expiresAt: row.expires_at,
   };

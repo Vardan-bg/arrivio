@@ -169,7 +169,11 @@ push goes out. Scoped to booking offsets; the walk-in "you are #3" alert belongs
   A user with no token is `skipped`, not failed.
 - `src/lib/reminders.ts` — `dueOffsets` (pure, tested), `enqueueDueReminders` (idempotent),
   `dispatchPending`, `runReminderPass`; in-process `setInterval` scheduler started from
-  `server.ts`. `sql.array(...)` on an enum column needs `t.status::text = any(${sql.array(...)})`.
+  `server.ts`. **Never use `sql.array(...)` with built-in element types:** postgres.js only
+  fills `typeArrayMap` for custom types, so `sql.array(['waiting','called'])` is sent as
+  `text` (oid 25) and Postgres rejects it with `42809 op ANY/ALL (array) requires array on
+  right side`. Use a dynamic list instead — `t.status::text in ${sql(ACTIVE_STATUSES)}`
+  (posted as `($1,$2)`); a bare JS array param also works.
 - `src/routes/devices.ts` — `POST/DELETE /api/device-tokens` (requireAuth).
 - `config`: `push.provider` (expo|noop, default noop), `sms.provider` (noop),
   `reminderOffsetsMinutes` from `REMINDER_OFFSETS_MINUTES`.

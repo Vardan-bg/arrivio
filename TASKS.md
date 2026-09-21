@@ -141,9 +141,13 @@ Plan applies to every queue in the account.
   - The platform is not in the ticket money flow, so per-ticket fees/payout rows are unused.
     `payouts` stays in the schema but nothing writes to it; the org payments screen was
     removed. If a payout model returns (sub-merchant/holdback), re-open this as a new task.
-- [ ] **H7 — Tier/plan data cleanup**
-  - `plan_id` and `tier` are both still set from the plan id; decide whether `tier` is
-    needed at all, and regenerate `src/types/database.ts` to include `account_subscriptions`.
+- [x] **H7 — Tier/plan data cleanup**
+  - `tier` dropped from `account_subscriptions` (`20260904000000_drop_subscription_tier.sql`);
+    `plan_id` is now the single source of truth. `subscription_plans.tier` was already gone.
+    Premium analytics gates on the `analytics_premium` feature flag instead of `plan_id`.
+  - Subscription product is now chosen by the area the user opens it from
+    (`/account/subscription?kind=owner|consumer`), not by the persisted `activeView` role —
+    a reload could leave the role stale and show owner plans on a user page.
 
 **Tests:** `backend/tests/subscription.test.ts` (4) covers free default, paid-without-payment
 guard, premium checkout + premium fee application ($25 → $0.80 fee), and downgrade.
@@ -301,8 +305,8 @@ Remaining is mostly product work and hygiene.
    flag; revenue is account subscriptions only. Payout model deferred to the bank answer (§J).
 8. Unlisted = not-listed-only vs truly private. — interim: listing-only. (G8)
 9. Short public queue id (`q-xxxx`) vs UUID. (G9)
-10. ~~Canonical `plan_id` vs `tier` storage.~~ **Partially decided:** product split via
-    `subscription_plans.kind`; `tier` still mirrors `plan_id` (H7 cleanup remains).
+10. ~~Canonical `plan_id` vs `tier` storage.~~ **Decided:** `plan_id` is canonical; `tier` dropped
+    (H7). Product split via `subscription_plans.kind`; capability gates via `features` booleans.
 11. ~~Owner vs consumer subscription storage~~ **Decided:** one table,
     `account_subscriptions` PK `(owner_id, kind)`, separated by `kind` — not a second table.
 12. ~~Freed-slot fairness~~ **Decided:** FIFO by subscription time + claim window + cascade;

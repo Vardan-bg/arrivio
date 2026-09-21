@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { Check, LogOut, Moon, Settings, ShieldCheck, Sparkles, Sun } from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -22,10 +22,16 @@ export function HeaderRight() {
   const theme = useTheme();
   const { availableRoles, switchView, signOut, activeView, profile, user } = useAuth();
   const { preference, toggleTheme } = useThemeContext();
+  const pathname = usePathname();
   const [showDropdown, setShowDropdown] = useState(false);
 
   const switchableRoles = availableRoles;
   const isAdmin = !!profile?.is_admin;
+  // The area the user is actually looking at decides which subscription product
+  // the entry opens; the saved role can lag behind after a reload or a deep link
+  // into the other area, so it is not used here.
+  const inOwnerArea = pathname.startsWith('/owner') || pathname.startsWith('/organizations');
+  const subscriptionKind = inOwnerArea ? 'owner' : 'consumer';
 
   function handleSwitch(r: UserRole) {
     switchView(r);
@@ -123,7 +129,7 @@ export function HeaderRight() {
                   accessibilityRole="button"
                   onPress={() => {
                     close();
-                    router.push('/(app)/account/subscription' as any);
+                    router.push(`/(app)/account/subscription?kind=${subscriptionKind}` as any);
                   }}
                   style={styles.menuItem}
                 >

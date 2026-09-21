@@ -13,7 +13,13 @@ import { router } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { getToken, setToken } from '@/lib/token-store';
 import { registerForPush, unregisterPush } from '@/lib/push';
-import { login as apiLogin, signup as apiSignup, me as apiMe, type AuthUser } from '@/lib/api/auth';
+import {
+  login as apiLogin,
+  signup as apiSignup,
+  me as apiMe,
+  type AuthProfile,
+  type AuthUser,
+} from '@/lib/api/auth';
 import type { Tables } from '@/types/database';
 
 type Profile = Tables<'profiles'>;
@@ -29,7 +35,11 @@ type AuthContextValue = {
   availableRoles: UserRole[];
   switchView: (role: UserRole) => void;
   refreshProfile: () => Promise<void>;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  signIn: (
+    email: string,
+    password: string,
+    view?: UserRole,
+  ) => Promise<{ error: Error | null; profile: AuthProfile | null }>;
   signUp: (
     email: string,
     password: string,
@@ -58,6 +68,14 @@ function toProfile(p: { id: string; email: string | null; first_name: string | n
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   } as Profile;
+}
+
+/** Views a profile can open. `user` is always available. */
+function availableRolesFor(p: { is_queue_owner: boolean; is_operator: boolean }): UserRole[] {
+  const roles: UserRole[] = ['user'];
+  if (p.is_queue_owner) roles.push('owner');
+  if (p.is_operator) roles.push('operator');
+  return roles;
 }
 
 async function seedSupabaseSession(token: string): Promise<void> {
@@ -134,19 +152,25 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }
 
-  async function signIn(email: string, password: string) {
+  async function signIn(email: string, password: string, view?: UserRole) {
     try {
       const res = await apiLogin(email, password);
       await setToken(res.token);
       await seedSupabaseSession(res.token);
       setUser(res.user);
       setProfile(toProfile(res.profile));
+      // The sign-in entry point chooses the view; the persisted value from a
+      // previous session must not leak into this one.
+      if (view && availableRolesFor(res.profile).includes(view)) {
+        setActiveView(view);
+        void AsyncStorage.setItem('activeView', view);
+      }
       await detectMonitor(res.profile.email);
       // Pass the token we just stored: AsyncStorage may not be readable yet.
       void registerForPush(res.token);
-      return { error: null };
+      return { error: null, profile: res.profile };
     } catch (e) {
-      return { error: e as Error };
+      return { error: e as Error, profile: null };
     }
   }
 
@@ -194,6 +218,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setMonitorQueueId(null);
     setActiveView('user');
     pendingSavedRole.current = null;
+    void AsyncStorage.removeItem('activeView');
     const fallback = wasOwner
       ? '/(auth)/owner/sign-in'
       : wasOperator
@@ -204,10 +229,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const availableRoles = useMemo<UserRole[]>(() => {
     if (!profile) return ['user'];
-    const roles: UserRole[] = ['user'];
-    if (profile.is_queue_owner) roles.push('owner');
-    if (profile.is_operator) roles.push('operator');
-    return roles;
+    return availableRolesFor(profile);
   }, [profile]);
 
   function switchView(role: UserRole) {

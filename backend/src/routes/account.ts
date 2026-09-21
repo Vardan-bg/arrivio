@@ -19,7 +19,6 @@ type SubscriptionRow = {
   owner_id: string;
   kind: string;
   plan_id: string;
-  tier: string;
   commission_rate: number | null;
   flat_fee: number | null;
   started_at: string | null;
@@ -37,7 +36,6 @@ function freeSubscription(ownerId: string, kind: SubscriptionKind): Subscription
     owner_id: ownerId,
     kind,
     plan_id: kind === 'consumer' ? 'consumer_free' : 'free',
-    tier: kind === 'consumer' ? 'consumer_free' : 'free',
     commission_rate: null,
     flat_fee: null,
     started_at: null,
@@ -77,8 +75,8 @@ export async function accountRoutes(app: FastifyInstance) {
       if (rows[0]) return { subscription: rows[0], features: (await getEntitlements(request.userId, kind)).features };
       const planId = kind === 'consumer' ? 'consumer_free' : 'free';
       const created = await sql<SubscriptionRow[]>`
-        insert into account_subscriptions (owner_id, kind, plan_id, tier)
-        values (${request.userId}, ${kind}, ${planId}, ${planId})
+        insert into account_subscriptions (owner_id, kind, plan_id)
+        values (${request.userId}, ${kind}, ${planId})
         on conflict (owner_id, kind) do update set updated_at = now()
         returning *`;
       const subscription = created[0] ?? freeSubscription(request.userId, kind);
@@ -107,7 +105,6 @@ export async function accountRoutes(app: FastifyInstance) {
       const updated = await sql<SubscriptionRow[]>`
         update account_subscriptions set
           plan_id = ${planId},
-          tier = ${planId},
           commission_rate = ${plan.commission_rate},
           flat_fee = ${plan.flat_fee},
           started_at = now(),
@@ -196,7 +193,6 @@ export async function accountRoutes(app: FastifyInstance) {
         const rows = await tx<SubscriptionRow[]>`
           update account_subscriptions set
             plan_id = ${planId},
-            tier = ${planId},
             commission_rate = ${plan.commission_rate},
             flat_fee = ${plan.flat_fee},
             started_at = ${now.toISOString()},

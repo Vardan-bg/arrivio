@@ -33,7 +33,12 @@ function appRedirect(intent: PaymentIntentRow, status: 'success' | 'failed', err
   if (intent.queue_id) params.set('queueId', intent.queue_id);
   if (intent.ticket_id) params.set('ticketId', intent.ticket_id);
   if (intent.org_id) params.set('orgId', intent.org_id);
-  if (intent.plan_id && !intent.queue_id) params.set('planId', intent.plan_id);
+  if (intent.plan_id && !intent.queue_id) {
+    params.set('planId', intent.plan_id);
+    // Which product the checkout bought, so the app routes back to that area's
+    // subscription screen instead of guessing from the session role.
+    params.set('kind', intent.subscription_kind === 'consumer' ? 'consumer' : 'owner');
+  }
   if (error) params.set('error', error);
   const base =
     intent.platform === 'native'
@@ -246,13 +251,12 @@ export async function paymentRoutes(app: FastifyInstance) {
           const kind = current.subscription_kind === 'consumer' ? 'consumer' : 'owner';
           await tx`
             insert into account_subscriptions
-              (owner_id, kind, plan_id, tier, commission_rate, flat_fee, started_at, expires_at)
+              (owner_id, kind, plan_id, commission_rate, flat_fee, started_at, expires_at)
             values
-              (${current.user_id}, ${kind}, ${current.plan_id}, ${current.plan_id},
+              (${current.user_id}, ${kind}, ${current.plan_id},
                ${plan.commission_rate}, ${plan.flat_fee}, ${now.toISOString()}, ${end.toISOString()})
             on conflict (owner_id, kind) do update set
               plan_id = excluded.plan_id,
-              tier = excluded.tier,
               commission_rate = excluded.commission_rate,
               flat_fee = excluded.flat_fee,
               started_at = excluded.started_at,

@@ -34,9 +34,9 @@ export default function SignInScreen() {
     if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
     setLoading(true);
     setError(null);
-    const { error } = await signIn(email, password);
+    const { error } = await signIn(email, password, 'user');
     if (error) setError(error.message);
-    else router.replace('/(app)' as any);
+    else router.replace('/(app)/user' as any);
     setLoading(false);
   }
 

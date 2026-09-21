@@ -42,8 +42,7 @@ describe('account subscription (H1-H3)', () => {
       headers: auth(ownerToken),
     });
     expect(res.statusCode).toBe(200);
-    const { subscription } = res.json() as { subscription: { tier: string; plan_id: string } };
-    expect(subscription.tier).toBe('free');
+    const { subscription } = res.json() as { subscription: { plan_id: string } };
     expect(subscription.plan_id).toBe('free');
   });
 
@@ -68,7 +67,7 @@ describe('account subscription (H1-H3)', () => {
       headers: auth(ownerToken),
     });
     expect(upgrade.statusCode, upgrade.body).toBe(200);
-    expect((upgrade.json() as { subscription: { tier: string } }).subscription.tier).toBe('premium');
+    expect((upgrade.json() as { subscription: { plan_id: string } }).subscription.plan_id).toBe('premium');
 
     // Mock-pay a ticket: fees must come from the account (2% + 0.30),
     // not from the organization's platform default (3% + 0.50).
@@ -97,11 +96,11 @@ describe('account subscription (H1-H3)', () => {
       headers: auth(ownerToken),
     });
     expect(res.statusCode).toBe(200);
-    expect((res.json() as { subscription: { tier: string } }).subscription.tier).toBe('free');
+    expect((res.json() as { subscription: { plan_id: string } }).subscription.plan_id).toBe('free');
 
-    const rows = await sql<{ tier: string }[]>`
-      select tier from account_subscriptions where owner_id = ${ownerId} and kind = 'owner'`;
-    expect(rows[0].tier).toBe('free');
+    const rows = await sql<{ plan_id: string }[]>`
+      select plan_id from account_subscriptions where owner_id = ${ownerId} and kind = 'owner'`;
+    expect(rows[0].plan_id).toBe('free');
   });
 
   it('consumer subscription is separate from the owner one', async () => {

@@ -24,7 +24,6 @@ export type Database = {
           owner_id: string
           plan_id: string
           started_at: string | null
-          tier: string
           updated_at: string
         }
         Insert: {
@@ -36,7 +35,6 @@ export type Database = {
           owner_id: string
           plan_id?: string
           started_at?: string | null
-          tier?: string
           updated_at?: string
         }
         Update: {
@@ -48,7 +46,6 @@ export type Database = {
           owner_id?: string
           plan_id?: string
           started_at?: string | null
-          tier?: string
           updated_at?: string
         }
         Relationships: [

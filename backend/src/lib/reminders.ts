@@ -64,7 +64,7 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
       (
         select count(*)::int from tickets a
         where a.queue_id = t.queue_id
-          and a.status::text = any(${sql.array(ACTIVE_STATUSES as unknown as string[])})
+          and a.status::text in ${sql(ACTIVE_STATUSES)}
           and a.id <> t.id
           and (a.position is not null and t.position is not null and a.position < t.position)
       ) as ahead
@@ -73,7 +73,7 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
     where t.slot_start is not null
       and t.slot_start > ${now.toISOString()}
       and t.slot_start <= ${horizon}
-      and t.status::text = any(${sql.array(ACTIVE_STATUSES as unknown as string[])})
+      and t.status::text in ${sql(ACTIVE_STATUSES)}
       and t.payment_status <> 'refunded'`;
 
   let inserted = 0;

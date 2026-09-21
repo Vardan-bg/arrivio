@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useFocusEffect } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -24,16 +24,25 @@ import { openPaymentUrl } from '@/lib/payment/redirect';
 type Plan = Awaited<ReturnType<typeof getAccountPlans>>[number];
 
 /**
- * Which product the subscription page sells follows the ACTIVE UI, not the
- * account flags: one email can be user + operator + owner, and each area has its
- * own product. User area → Personal (forecast, reminders); Owner area →
- * Business (queues, analytics, commission). Operators have no subscription.
+ * Which product the subscription page sells is passed in by whoever opens it
+ * (`?kind=`), never inferred from the session role: one email can be user +
+ * operator + owner, and the persisted `activeView` flag can disagree with the
+ * area the user is actually looking at (e.g. a reload lands on a user page while
+ * the saved role is still 'owner'). User area → Personal (forecast, reminders);
+ * owner area → Business (queues, analytics, commission). Operators have no
+ * subscription. The session role is only a fallback for a bare deep link.
  */
 export default function AccountSubscriptionScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { activeView } = useAuth();
-  const kind: SubscriptionKind = activeView === 'owner' ? 'owner' : 'consumer';
+  const { kind: kindParam } = useLocalSearchParams<{ kind?: string }>();
+  const kind: SubscriptionKind =
+    kindParam === 'owner' || kindParam === 'consumer'
+      ? kindParam
+      : activeView === 'owner'
+        ? 'owner'
+        : 'consumer';
   const [subscription, setSubscription] = useState<AccountSubscription | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,7 +111,7 @@ export default function AccountSubscriptionScreen() {
         ) : (
           <>
             <ThemedText type="small" style={{ marginBottom: Spacing.two }}>
-              {t('org.currentPlan', { plan: subscription?.tier ?? 'free' })}
+              {t('org.currentPlan', { plan: subscription?.plan_id ?? 'free' })}
             </ThemedText>
             {error ? (
               <ThemedText type="small" style={{ color: theme.danger, marginBottom: Spacing.two }}>
