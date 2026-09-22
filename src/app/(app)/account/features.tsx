@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, router } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 
 import { ArrivioLogo } from '@/components/arrivio-logo';
 import { ThemedText } from '@/components/themed-text';
@@ -9,43 +9,29 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/contexts/auth';
 
 const CONSUMER_KEYS = ['forecast', 'reminders', 'freedSlots', 'autoApply', 'accountWide'] as const;
 const OWNER_KEYS = ['unlimitedQueues', 'analytics', 'rates', 'team', 'priority'] as const;
 
 /**
- * What each subscription includes, for both products: Personal (consumer) and
- * Business (owner). Reached from the Arrivio mark on any premium button/label
- * and from the subscription page, so the badge is always self-explaining.
+ * What each subscription includes. Follows the area the user is in (user area →
+ * Personal, owner area → Business), with `?kind=` as an explicit override.
+ * Reached from the Arrivio mark on any premium button/label and from the
+ * subscription page, so the badge is always self-explaining.
  */
 export default function FeaturesScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-
-  const renderGroup = (
-    kind: 'consumer' | 'owner',
-    keys: readonly string[],
-  ) => (
-    <ThemedView style={[styles.card, { borderColor: theme.premium }]}>
-      <View style={styles.cardHeader}>
-        <ArrivioLogo size={20} color={theme.premium} />
-        <ThemedText type="subtitle" style={{ color: theme.premium }}>
-          {t(`features.${kind}.title`)}
-        </ThemedText>
-      </View>
-      <ThemedText type="small" themeColor="textSecondary">
-        {t(`features.${kind}.intro`)}
-      </ThemedText>
-      {keys.map((key) => (
-        <View key={key} style={styles.item}>
-          <ThemedText type="smallBold">{t(`features.${kind}.${key}.title`)}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {t(`features.${kind}.${key}.desc`)}
-          </ThemedText>
-        </View>
-      ))}
-    </ThemedView>
-  );
+  const { activeView } = useAuth();
+  const { kind: kindParam } = useLocalSearchParams<{ kind?: string }>();
+  const kind: 'consumer' | 'owner' =
+    kindParam === 'owner' || kindParam === 'consumer'
+      ? kindParam
+      : activeView === 'owner'
+        ? 'owner'
+        : 'consumer';
+  const keys = kind === 'consumer' ? CONSUMER_KEYS : OWNER_KEYS;
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
@@ -59,12 +45,29 @@ export default function FeaturesScreen() {
           </ThemedText>
         </View>
 
-        {renderGroup('consumer', CONSUMER_KEYS)}
-        {renderGroup('owner', OWNER_KEYS)}
+        <ThemedView style={[styles.card, { borderColor: theme.premium }]}>
+          <View style={styles.cardHeader}>
+            <ArrivioLogo size={20} color={theme.premium} />
+            <ThemedText type="subtitle" style={{ color: theme.premium }}>
+              {t(`features.${kind}.title`)}
+            </ThemedText>
+          </View>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t(`features.${kind}.intro`)}
+          </ThemedText>
+          {keys.map((key) => (
+            <View key={key} style={styles.item}>
+              <ThemedText type="smallBold">{t(`features.${kind}.${key}.title`)}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t(`features.${kind}.${key}.desc`)}
+              </ThemedText>
+            </View>
+          ))}
+        </ThemedView>
 
         <Button
           title={t('features.cta')}
-          onPress={() => router.push('/(app)/account/subscription' as any)}
+          onPress={() => router.push(`/(app)/account/subscription?kind=${kind}` as any)}
         />
       </ScrollView>
     </SafeAreaView>

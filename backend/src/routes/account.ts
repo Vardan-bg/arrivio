@@ -13,6 +13,8 @@ type PlanRow = {
   price_monthly: number | null;
   commission_rate: number | null;
   flat_fee: number | null;
+  /** Human-readable feature list (the UI shows it as the plan's checklist). */
+  feature_list: string[] | null;
 };
 
 type SubscriptionRow = {
@@ -59,7 +61,7 @@ export async function accountRoutes(app: FastifyInstance) {
     async (request) => {
       const kind = parseKind(request.query.kind);
       const plans = await sql<PlanRow[]>`
-        select id, name, kind, price_monthly, commission_rate, flat_fee
+        select id, name, kind, price_monthly, commission_rate, flat_fee, feature_list
         from subscription_plans where kind = ${kind} order by sort_order`;
       return { plans };
     },

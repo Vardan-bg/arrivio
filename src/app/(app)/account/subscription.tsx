@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Check } from 'lucide-react-native';
 
 import { ArrivioLogo } from '@/components/arrivio-logo';
 import { PremiumButton } from '@/components/premium';
@@ -26,13 +27,10 @@ import { openPaymentUrl } from '@/lib/payment/redirect';
 type Plan = Awaited<ReturnType<typeof getAccountPlans>>[number];
 
 /**
- * Which product the subscription page sells is passed in by whoever opens it
- * (`?kind=`), never inferred from the session role: one email can be user +
- * operator + owner, and the persisted `activeView` flag can disagree with the
- * area the user is actually looking at (e.g. a reload lands on a user page while
- * the saved role is still 'owner'). User area → Personal (forecast, reminders);
- * owner area → Business (queues, analytics, commission). Operators have no
- * subscription. The session role is only a fallback for a bare deep link.
+ * The product this page sells follows the area the user is in — user area →
+ * Personal (consumer), owner area → Business (owner) — with `?kind=` as an
+ * explicit override (the header menu passes the area's kind). No in-page
+ * product tabs: each product lives under its own area/route.
  */
 export default function AccountSubscriptionScreen() {
   const { t } = useTranslation();
@@ -96,24 +94,26 @@ export default function AccountSubscriptionScreen() {
     }
   }
 
+  // The paid plan's feature list is the canonical set, shown on every card:
+  // ticked on the plan that includes it, unticked (but still visible, so the
+  // user sees what a paid plan would add) on the free one.
+  const paidPlan = plans.find((p) => Number(p.price_monthly ?? 0) > 0);
+  const featureList = (paidPlan?.feature_list as string[] | undefined) ?? [];
+  // Show the plan's display name, never its raw id (`consumer_free`).
+  const currentPlanName =
+    plans.find((p) => p.id === subscription?.plan_id)?.name ??
+    subscription?.plan_id ??
+    '';
+
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('account.subscription') }} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <ThemedView style={styles.hero}>
-          <ArrivioLogo size={56} gradient />
-          <ThemedText type="title">{t('account.subscription')}</ThemedText>
-        </ThemedView>
+        <ThemedText type="title">{t('account.subscription')}</ThemedText>
 
         <ThemedText type="small" themeColor="textSecondary">
           {t(`account.kindDesc.${kind}`)}
         </ThemedText>
-
-        <PremiumButton
-          title={t('features.learnMore')}
-          fullWidth
-          onPress={() => router.push('/(app)/account/features' as any)}
-        />
 
         {loading ? (
           <ThemedView style={styles.center}>
@@ -122,7 +122,7 @@ export default function AccountSubscriptionScreen() {
         ) : (
           <>
             <ThemedText type="small" style={{ marginBottom: Spacing.two }}>
-              {t('org.currentPlan', { plan: subscription?.plan_id ?? 'free' })}
+              {t('org.currentPlan', { plan: currentPlanName })}
             </ThemedText>
             {error ? (
               <ThemedText type="small" style={{ color: theme.danger, marginBottom: Spacing.two }}>
@@ -130,9 +130,9 @@ export default function AccountSubscriptionScreen() {
               </ThemedText>
             ) : null}
 
-            {plans.map((plan) => {
-              const isCurrent = plan.id === subscription?.plan_id;
-              const features = (plan.feature_list as string[]) ?? [];
+            <View style={styles.cards}>
+              {plans.map((plan) => {
+                const isCurrent = plan.id === subscription?.plan_id;
               const isPaid = Number(plan.price_monthly ?? 0) > 0;
               return (
                 <ThemedView
@@ -153,11 +153,9 @@ export default function AccountSubscriptionScreen() {
                       {isPaid && <ArrivioLogo size={20} color={theme.premium} />}
                       <ThemedText type="subtitle">{plan.name}</ThemedText>
                     </ThemedView>
-                    {isPaid ? (
-                      <ThemedText type="subtitle">${plan.price_monthly}/mo</ThemedText>
-                    ) : (
-                      <ThemedText type="smallBold">{t('home.planFree')}</ThemedText>
-                    )}
+                    <ThemedText type={isPaid ? 'subtitle' : 'smallBold'}>
+                      ${isPaid ? plan.price_monthly : 0}/mo
+                    </ThemedText>
                   </ThemedView>
                   {plan.description && <ThemedText type="small">{plan.description}</ThemedText>}
                   {/* Commission only exists on owner plans. */}
@@ -169,13 +167,31 @@ export default function AccountSubscriptionScreen() {
                       })}
                     </ThemedText>
                   )}
-                  <ThemedView style={{ gap: Spacing.half, marginTop: Spacing.one }}>
-                    {features.map((f, i) => (
-                      <ThemedText key={i} type="small" style={{ paddingLeft: Spacing.two }}>
-                        • {f}
-                      </ThemedText>
+
+                  <ThemedView style={styles.featureList}>
+                    {featureList.map((f, i) => (
+                      <View key={i} style={styles.featureRow}>
+                        <View
+                          style={[
+                            styles.checkBox,
+                            isPaid
+                              ? { borderColor: theme.premium, backgroundColor: theme.premium }
+                              : { borderColor: theme.border },
+                          ]}
+                        >
+                          {isPaid && <Check size={11} color={theme.textOnPrimary} />}
+                        </View>
+                        <ThemedText
+                          type="small"
+                          themeColor={isPaid ? undefined : 'textSecondary'}
+                          style={styles.featureText}
+                        >
+                          {f}
+                        </ThemedText>
+                      </View>
                     ))}
                   </ThemedView>
+
                   {!isCurrent ? (
                     isPaid ? (
                       <PremiumButton
@@ -200,8 +216,15 @@ export default function AccountSubscriptionScreen() {
                     </ThemedView>
                   )}
                 </ThemedView>
-              );
-            })}
+                );
+              })}
+            </View>
+
+            <PremiumButton
+              title={t('features.readDetails')}
+              fullWidth
+              onPress={() => router.push(`/(app)/account/features?kind=${kind}` as any)}
+            />
           </>
         )}
       </ScrollView>
@@ -213,21 +236,34 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
   scroll: { padding: Spacing.four, gap: Spacing.two, width: '100%', maxWidth: 800, alignSelf: 'center' },
-  tabRow: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two },
-  tab: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16, borderWidth: 1 },
+  // Plans flow side by side when each has room, and stack when the text/screen
+  // gets tight (flexBasis is the minimum comfortable card width).
+  cards: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   planCard: {
+    flexGrow: 1,
+    flexBasis: 300,
     padding: Spacing.three,
     borderRadius: Spacing.three,
     borderWidth: 2,
     gap: Spacing.one,
   },
-  hero: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
   planHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   planName: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
+  featureList: { gap: Spacing.one, marginTop: Spacing.one },
+  featureRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  checkBox: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  featureText: { flex: 1 },
   currentBadge: {
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.half,
