@@ -179,6 +179,13 @@
     "slotConfig": "Time slot settings",
     "slotDuration": "Average slot duration (min)",
     "slotCapacity": "Capacity per slot",
+    "horizon": {
+      "label": "Calendar horizon",
+      "hint": "How far ahead customers can book.",
+      "month": "1 month",
+      "quarter": "3 months",
+      "year": "1 year"
+    },
     "basicInfo": "Basic info",
     "name": "Queue name",
     "description": "Description",
@@ -371,6 +378,60 @@
       "consumer": "For you: personal best-time windows, reminders, and freed-slot alerts."
     }
   },
+  "features": {
+    "title": "Subscription features",
+    "subtitle": "What the Arrivio Personal and Business plans include.",
+    "learnMore": "What's included",
+    "cta": "See plans",
+    "consumer": {
+      "title": "Personal",
+      "intro": "For you as a customer, everywhere on the platform.",
+      "forecast": {
+        "title": "Personal forecast",
+        "desc": "See how much a queue is likely to run behind your slot."
+      },
+      "reminders": {
+        "title": "Smart reminders",
+        "desc": "A nudge before your booking, with how many people are ahead."
+      },
+      "freedSlots": {
+        "title": "Freed-slot alerts",
+        "desc": "Watch a range of times and get the first offer when a slot frees up."
+      },
+      "autoApply": {
+        "title": "Auto-apply",
+        "desc": "Claim the first freed slot in your range hands-off."
+      },
+      "accountWide": {
+        "title": "Account-wide",
+        "desc": "Your plan applies to you on every queue, not per queue."
+      }
+    },
+    "owner": {
+      "title": "Business",
+      "intro": "For organizations that run queues.",
+      "unlimitedQueues": {
+        "title": "Unlimited queues",
+        "desc": "Run as many queues and services as you need."
+      },
+      "analytics": {
+        "title": "Analytics",
+        "desc": "Volume, revenue, check-in rate and per-operator workload."
+      },
+      "rates": {
+        "title": "Lower commission",
+        "desc": "Reduced commission and flat fee on paid queues."
+      },
+      "team": {
+        "title": "Operators & assignments",
+        "desc": "Invite operators and scope their work per queue or org-wide."
+      },
+      "priority": {
+        "title": "Priority support",
+        "desc": "Faster help when something matters."
+      }
+    }
+  },
   "forecast": {
     "drift": "Queue may shift by ~{{minutes}} min due to load."
   },
@@ -514,7 +575,40 @@
     "payAtVenue": "Pay {{amount}} {{currency}} at the venue",
     "errActiveTicket": "You already have an active ticket in this queue.",
     "errSlotFull": "This time slot is full. Please choose another time.",
-    "errBookingFailed": "Booking failed. Please try again."
+    "errBookingFailed": "Booking failed. Please try again.",
+    "errSlotReserved": "This slot just freed up for another subscriber. Please pick another time.",
+    "selectThisDay": "{{day}}",
+    "bookFirstFree": "Book {{time}}",
+    "daysSelected": "{{free}} of {{total}} days free",
+    "slotsSelected": "{{count}} slots selected",
+    "allLockedHint": "Every slot here is full — save an alert and we'll notify you when one frees."
+  },
+  "freedSlots": {
+    "title": "Freed-slot alerts",
+    "cta": "Flexible range & freed-slot alerts",
+    "subtitle": "Pick a range of times you would accept. We alert you the moment a slot inside it frees up.",
+    "rangeLabel": "Your range",
+    "rangeHint": "Tap a cell or drag the two corner handles to choose a range.",
+    "noSlots": "No bookable slots in the next days.",
+    "slotsSelected": "{{count}} slots selected",
+    "density": "{{applied}} others want these {{slots}} slots",
+    "autoApply": "Claim automatically",
+    "autoApplyHint": "Hands-off: claim the first freed slot in range for me.",
+    "save": "Save alert",
+    "update": "Update alert",
+    "remove": "Stop watching",
+    "watching": "Currently watching",
+    "offerTitle": "A slot freed up for you",
+    "offerAt": "{{queue}} — {{date}} at {{time}}",
+    "offerExpires": "Claim by {{time}}.",
+    "claim": "Claim slot",
+    "decline": "Not this one",
+    "locked": "Freed-slot alerts are part of the Personal plan",
+    "lockedHint": "Subscribe to watch a range and be first in line when a slot frees up.",
+    "lockedCta": "See plans",
+    "errSave": "Could not save your alert. Please try again.",
+    "alertSaved": "Alert saved. We'll notify you the moment a slot in this range frees up.",
+    "subscriptionRequired": "Freed-slot alerts are part of the Personal plan."
   },
   "payment": {
     "title": "Payment",

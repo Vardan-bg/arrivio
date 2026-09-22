@@ -23,6 +23,9 @@ export const Colors = {
     success: '#22c55e',
     warning: '#f59e0b',
     info: '#3b82f6',
+    /** Amber accent for subscription / premium features (labels, buttons, borders). */
+    premium: '#D97706',
+    premiumSoft: 'rgba(217, 119, 6, 0.12)',
     textOnPrimary: '#ffffff',
     textOnDanger: '#ffffff',
   },
@@ -41,6 +44,9 @@ export const Colors = {
     success: '#6E56CF',
     warning: '#FFE35D',
     info: '#2288FF',
+    /** Amber accent for subscription / premium features (labels, buttons, borders). */
+    premium: '#FBBF24',
+    premiumSoft: 'rgba(251, 191, 36, 0.16)',
     textOnPrimary: '#FFFFFF',
     textOnDanger: '#FFFFFF',
   },

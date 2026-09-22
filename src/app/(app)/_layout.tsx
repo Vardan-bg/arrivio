@@ -2,6 +2,7 @@ import { Redirect, Stack, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { ArrivioLogo } from '@/components/arrivio-logo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { HeaderRight } from '@/components/header-right';
@@ -26,7 +27,8 @@ export default function AppLayout() {
 
   if (isLoading) {
     return (
-      <ThemedView style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+      <ThemedView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
+        <ArrivioLogo size={72} gradient />
         <ThemedText>{t('common.loading')}</ThemedText>
       </ThemedView>
     );
@@ -64,10 +66,12 @@ export default function AppLayout() {
       <Stack.Screen name="invitations" options={{ title: t('queue.manage.pendingInvites'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="admin/orgs" options={{ title: t('admin.title'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="account/subscription" options={{ title: t('account.subscription'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen name="account/features" options={{ title: t('features.title'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="user/browse/[category]" options={{ title: '', headerBackTitle: t('common.back') }} />
       <Stack.Screen name="user/browse/org/[id]" options={{ title: t('browse.queuesTitle'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="user/queues/[id]" options={{ title: '', headerBackTitle: t('common.back') }} />
       <Stack.Screen name="user/queues/[id]/book" options={{ title: t('book.title'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen name="user/queues/[id]/watch" options={{ title: t('freedSlots.title'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="payment/callback" options={{ title: t('payment.title'), headerBackTitle: t('common.back') }} />
     </Stack>
   );

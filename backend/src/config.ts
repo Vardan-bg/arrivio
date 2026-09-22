@@ -55,6 +55,9 @@ export const config = {
     .map((value) => Number(value.trim()))
     .filter((value) => Number.isFinite(value) && value > 0)
     .sort((a, b) => b - a),
+  /** How long a freed-slot offer is held for the chosen subscriber before it
+   *  cascades to the next one (J3). */
+  freedSlotClaimMinutes: Number(optional('FREED_SLOT_CLAIM_MINUTES', '10')),
   attendanceEncryptionKey: optional(
     'ATTENDANCE_ENCRYPTION_KEY',
     process.env.AUTH_JWT_SECRET ?? process.env.SUPABASE_JWT_SECRET ?? '',

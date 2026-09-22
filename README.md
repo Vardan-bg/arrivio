@@ -80,7 +80,7 @@ Frontend env vars (`EXPO_PUBLIC_*` are embedded in the client bundle — never p
 Force the LAN host if Metro shows `localhost` (physical device):
 
 ```powershell
-$env:REACT_NATIVE_PACKAGER_HOSTNAME="192.168.10.13"
+$env:REACT_NATIVE_PACKAGER_HOSTNAME="192.168.10.14"
 npm start
 ```
 

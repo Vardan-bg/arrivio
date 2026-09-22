@@ -29,7 +29,11 @@ export type BookTicketInput = {
 
 export type BookTicketResult =
   | { ok: true; ticket: TicketRow }
-  | { ok: false; code: 'past_slot' | 'active_ticket' | 'slot_full' | 'failed'; error: string };
+  | {
+      ok: false;
+      code: 'past_slot' | 'active_ticket' | 'slot_full' | 'slot_reserved' | 'failed';
+      error: string;
+    };
 
 function makeConfirmationCode(): string {
   return String(Math.floor(1000 + Math.random() * 9000));
@@ -70,6 +74,20 @@ export async function bookTicketTx(tx: TransactionSql, input: BookTicketInput): 
                                    and slot_start = ${slotStart.toISOString()}`;
     if ((countRows[0]?.c ?? 0) >= maxCrew) {
       return { ok: false, code: 'slot_full', error: 'This time slot is full' };
+    }
+
+    // A freed slot is first offered to subscribers (J3). While a pending offer
+    // holds it, only that subscriber may take it; everyone else waits for the
+    // cascade to finish and the slot to unlock.
+    const reserved = await tx`
+      select 1 from slot_offers
+      where queue_id = ${queueId}
+        and slot_start = ${slotStart.toISOString()}
+        and status = 'pending'
+        and user_id <> ${userId}
+      limit 1`;
+    if (reserved.length > 0) {
+      return { ok: false, code: 'slot_reserved', error: 'This slot is reserved for another subscriber' };
     }
   }
 

@@ -2,6 +2,7 @@ import { buildApp } from './app';
 import { config } from './config';
 import { sql } from './db';
 import { startReminderScheduler, stopReminderScheduler } from './lib/reminders';
+import { startFreedSlotScheduler, stopFreedSlotScheduler } from './lib/freedSlots';
 
 async function main() {
   const app = await buildApp();
@@ -9,9 +10,13 @@ async function main() {
   startReminderScheduler(app.log);
   app.log.info({ offsets: config.reminderOffsetsMinutes }, 'reminder scheduler started');
 
+  startFreedSlotScheduler(app.log);
+  app.log.info({ claimMinutes: config.freedSlotClaimMinutes }, 'freed-slot scheduler started');
+
   const shutdown = async (signal: string) => {
     app.log.info({ signal }, 'shutting down');
     stopReminderScheduler();
+    stopFreedSlotScheduler();
     await app.close();
     await sql.end();
     process.exit(0);

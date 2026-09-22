@@ -179,6 +179,13 @@
     "slotConfig": "Configuración de turnos",
     "slotDuration": "Duración promedio del turno (min)",
     "slotCapacity": "Capacidad por turno",
+    "horizon": {
+      "label": "Horizonte del calendario",
+      "hint": "Con cuánta antelación pueden reservar los clientes.",
+      "month": "1 mes",
+      "quarter": "3 meses",
+      "year": "1 año"
+    },
     "basicInfo": "Información básica",
     "name": "Nombre de la cola",
     "description": "Descripción",
@@ -371,6 +378,60 @@
       "consumer": "Para ti: mejores horarios personales, recordatorios y avisos de huecos liberados."
     }
   },
+  "features": {
+    "title": "Funciones de suscripción",
+    "subtitle": "Lo que incluyen los planes Personal y Business de Arrivio.",
+    "learnMore": "Qué incluye",
+    "cta": "Ver planes",
+    "consumer": {
+      "title": "Personal",
+      "intro": "Para ti como cliente, en toda la plataforma.",
+      "forecast": {
+        "title": "Pronóstico personal",
+        "desc": "Mira cuánto puede retrasarse una cola respecto a tu turno."
+      },
+      "reminders": {
+        "title": "Recordatorios inteligentes",
+        "desc": "Un aviso antes de tu reserva, con cuántas personas van delante."
+      },
+      "freedSlots": {
+        "title": "Alertas de turnos liberados",
+        "desc": "Vigila un rango de horas y recibe la primera oferta cuando se libere un turno."
+      },
+      "autoApply": {
+        "title": "Reclamación automática",
+        "desc": "Reclama el primer turno liberado de tu rango sin intervención."
+      },
+      "accountWide": {
+        "title": "En toda la cuenta",
+        "desc": "Tu plan se aplica a ti en todas las colas, no por cola."
+      }
+    },
+    "owner": {
+      "title": "Business",
+      "intro": "Para organizaciones que gestionan colas.",
+      "unlimitedQueues": {
+        "title": "Colas ilimitadas",
+        "desc": "Gestiona tantas colas y servicios como necesites."
+      },
+      "analytics": {
+        "title": "Analíticas",
+        "desc": "Volumen, ingresos, tasa de check-in y carga por operador."
+      },
+      "rates": {
+        "title": "Menor comisión",
+        "desc": "Comisión y tarifa fija reducidas en colas de pago."
+      },
+      "team": {
+        "title": "Operadores y asignaciones",
+        "desc": "Invita operadores y define su trabajo por cola o en toda la organización."
+      },
+      "priority": {
+        "title": "Soporte prioritario",
+        "desc": "Ayuda más rápida cuando algo es importante."
+      }
+    }
+  },
   "forecast": {
     "drift": "La cola puede desviarse ~{{minutes}} min por carga."
   },
@@ -514,7 +575,40 @@
     "payAtVenue": "Paga {{amount}} {{currency}} en el lugar",
     "errActiveTicket": "Ya tienes un ticket activo en esta cola.",
     "errSlotFull": "Este turno está lleno. Elija otro horario.",
-    "errBookingFailed": "Error al reservar. Intenta de nuevo."
+    "errBookingFailed": "Error al reservar. Intenta de nuevo.",
+    "errSlotReserved": "Este turno acaba de liberarse para otro suscriptor. Elige otro horario.",
+    "selectThisDay": "{{day}}",
+    "bookFirstFree": "Reservar {{time}}",
+    "daysSelected": "{{free}} de {{total}} días libres",
+    "slotsSelected": "{{count}} turnos seleccionados",
+    "allLockedHint": "Todos los turnos están llenos — guarda una alerta y te avisaremos cuando uno se libere."
+  },
+  "freedSlots": {
+    "title": "Alertas de turnos liberados",
+    "cta": "Rango flexible y alertas de turnos",
+    "subtitle": "Elige un rango de horas que aceptarías. Te avisamos en cuanto se libere un turno dentro de él.",
+    "rangeLabel": "Tu rango",
+    "rangeHint": "Toca una celda o arrastra los dos tiradores de esquina para elegir un rango.",
+    "noSlots": "No hay turnos disponibles en los próximos días.",
+    "slotsSelected": "{{count}} turnos seleccionados",
+    "density": "{{applied}} personas quieren estos {{slots}} turnos",
+    "autoApply": "Reclamar automáticamente",
+    "autoApplyHint": "Sin intervención: reclama el primer turno liberado del rango por mí.",
+    "save": "Guardar alerta",
+    "update": "Actualizar alerta",
+    "remove": "Dejar de vigilar",
+    "watching": "Vigilando actualmente",
+    "offerTitle": "Se liberó un turno para ti",
+    "offerAt": "{{queue}} — {{date}} a las {{time}}",
+    "offerExpires": "Reclama antes de las {{time}}.",
+    "claim": "Reclamar turno",
+    "decline": "Este no",
+    "locked": "Las alertas de turnos liberados son parte del plan Personal",
+    "lockedHint": "Suscríbete para vigilar un rango y ser el primero cuando se libere un turno.",
+    "lockedCta": "Ver planes",
+    "errSave": "No se pudo guardar tu alerta. Intenta de nuevo.",
+    "alertSaved": "Alerta guardada. Te avisaremos en cuanto se libere un turno en este rango.",
+    "subscriptionRequired": "Las alertas de turnos liberados son parte del plan Personal."
   },
   "payment": {
     "title": "Pago",

@@ -25,6 +25,7 @@ import {
 } from '@/lib/api/monitors';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
+import { CALENDAR_HORIZONS, type CalendarHorizon } from '@/lib/calendar-horizon';
 import type { Tables } from '@/types/database';
 type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 type DayHours = { enabled: boolean; start: string; end: string };
@@ -99,6 +100,7 @@ export default function QueueManageScreen() {
   const [verifMethod, setVerifMethod] = useState<'none' | 'qr' | 'geolocation' | 'otp'>('none');
   const [slotDuration, setSlotDuration] = useState('30');
   const [slotCapacity, setSlotCapacity] = useState('');
+  const [calendarHorizon, setCalendarHorizon] = useState<CalendarHorizon>('month');
   const [mode, setMode] = useState<string>('queue');
   const [workingHours, setWorkingHours] = useState<Record<DayKey, DayHours>>(DEFAULT_WH);
 
@@ -202,6 +204,7 @@ export default function QueueManageScreen() {
           setVerifMethod((q.verification_method as any) ?? 'none');
           setSlotDuration(q.slot_duration ? String(q.slot_duration) : '');
           setSlotCapacity(q.slot_capacity ? String(q.slot_capacity) : '');
+          setCalendarHorizon((q.calendar_horizon as CalendarHorizon) ?? 'month');
           setMode(q.mode);
           setMonitorTheme((q as any).monitor_theme ?? 'auto');
           setMonitorSound((q as any).monitor_sound ?? 'notification-announcement');
@@ -316,6 +319,7 @@ export default function QueueManageScreen() {
       verification_method: verifMethod,
       slot_duration: mode === 'booking' && slotDuration ? parseInt(slotDuration, 10) : null,
       slot_capacity: mode === 'booking' && slotCapacity ? parseInt(slotCapacity, 10) : null,
+      calendar_horizon: mode === 'booking' ? calendarHorizon : 'month',
       monitor_theme: monitorTheme,
       monitor_sound: monitorSound,
       working_hours: wh as any,
@@ -509,6 +513,24 @@ export default function QueueManageScreen() {
             onChangeText={setSlotCapacity}
             keyboardType="number-pad"
           />
+          <ThemedText type="small">{t('queue.horizon.label')}</ThemedText>
+          <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
+            {CALENDAR_HORIZONS.map((h) => (
+              <Pressable
+                key={h.value}
+                style={[
+                  styles.chip,
+                  calendarHorizon === h.value && { backgroundColor: theme.backgroundSelected },
+                ]}
+                onPress={() => setCalendarHorizon(h.value)}
+              >
+                <ThemedText>{t(h.labelKey)}</ThemedText>
+              </Pressable>
+            ))}
+          </ThemedView>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('queue.horizon.hint')}
+          </ThemedText>
         </CollapsibleSection>
       )}
 

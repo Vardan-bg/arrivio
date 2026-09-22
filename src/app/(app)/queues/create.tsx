@@ -19,6 +19,7 @@ import { useAuth } from '@/contexts/auth';
 import { RequireRole } from '@/lib/guards';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
+import { CALENDAR_HORIZONS, type CalendarHorizon } from '@/lib/calendar-horizon';
 import { getMyOrganization } from '@/lib/api/organizations';
 import { createQueue } from '@/lib/api/queues';
 import { createQueueMonitor } from '@/lib/api/monitors';
@@ -163,6 +164,7 @@ export default function CreateQueueScreen() {
   // Step 3b: booking slots (only for booking mode)
   const [slotDuration, setSlotDuration] = useState('30');
   const [slotCapacity, setSlotCapacity] = useState('');
+  const [calendarHorizon, setCalendarHorizon] = useState<CalendarHorizon>('month');
 
   // Attendance MVP: one event occurrence per created queue
   const defaultAttendanceDate = new Date();
@@ -266,6 +268,7 @@ export default function CreateQueueScreen() {
        currency: mode !== 'attendance' && isPaid ? currency : 'USD',
       slot_duration: mode === 'booking' ? parseInt(slotDuration, 10) : null,
       slot_capacity: mode === 'booking' && slotCapacity ? parseInt(slotCapacity, 10) : null,
+      calendar_horizon: mode === 'booking' ? calendarHorizon : 'month',
       verification_method: verifMethod,
       address: address.trim(),
       city: city.trim(),
@@ -710,6 +713,29 @@ export default function CreateQueueScreen() {
                   onChangeText={setSlotCapacity}
                   keyboardType="number-pad"
                 />
+                <ThemedText type="small">{t('queue.horizon.label')}</ThemedText>
+                <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
+                  {CALENDAR_HORIZONS.map((h) => (
+                    <Pressable
+                      key={h.value}
+                      style={[
+                        styles.categoryChip,
+                        calendarHorizon === h.value && {
+                          backgroundColor: theme.primary,
+                          borderColor: theme.primary,
+                        },
+                      ]}
+                      onPress={() => setCalendarHorizon(h.value)}
+                    >
+                      <ThemedText style={calendarHorizon === h.value ? { color: '#fff' } : {}}>
+                        {t(h.labelKey)}
+                      </ThemedText>
+                    </Pressable>
+                  ))}
+                </ThemedView>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('queue.horizon.hint')}
+                </ThemedText>
               </>
             )}
 

@@ -243,21 +243,45 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
     (migration `20260901000100`). Entitlements: `backend/src/lib/entitlements.ts`.
   - **Still open:** the estimate is a prediction, not a reservation; per-operator service times
     and drift re-estimation remain unimplemented.
-- [ ] **J3 — "Slot freed" alerts + subscriber range picker** ★★★★☆ / medium  ← NEXT
-  - Subscribe to a full slot/queue; instant push when someone cancels.
-  - **Policy decided:** FIFO by subscription time — earlier subscriber gets the offer + a claim
-    window; on decline it cascades to the next; "auto-apply" flag for hands-off.
-  - **Range picker (the concrete ask):** the subscriber selects an hour/minute or day range with a
-    **grid view and two corner handles (start/end)**. On change, the UI shows a **recalculated
-    density**: `users applied / selected slots`, i.e. how contested their chosen range is — so
-    they can widen or move it themselves instead of waiting blind. This is exactly what
-    `forecast.ts` `buckets` (hourly load) is retained for.
-  - Locked freed slots propagate to the next paid subscriber; if all decline, the slot unlocks
-    for everyone. "Take a ticket now, swap to a freed slot later": on confirm the old spot is
-    re-drawn among subscribers.
-  - Slot availability must refresh live (grey out taken slots) while the picker is open — reuse
-    the existing WS/realtime transport.
-  - Always claim atomically in the DB (advisory lock / `for update`) like booking already does.
+- [x] **J3 — "Slot freed" alerts + subscriber range picker** ★★★★☆ / medium
+  - **Implemented.** Consumer subscribers (`freed_slots`, `freed_slots_auto`) set a watch: a
+    contiguous range of slot instants they would accept. When a booked slot is given up the
+    server opens a FIFO cascade of offers; a pending offer holds the slot (normal bookings get
+    `slot_reserved`), decline/expiry promotes the next watcher, and if all decline the slot
+    unlocks. `auto_apply` claims on the user's behalf. Claiming with an existing ticket **swaps**
+    it to the freed slot; the old spot then frees and is re-drawn to the next subscriber.
+  - **DB** (`20260905000000_freed_slots.sql`, applied live): `slot_watches` (one active range per
+    queue+user, FIFO by `created_at`), `slot_offers` (partial unique index = one pending offer per
+    slot), `slot_releases` outbox written by the `tickets_release_slot` trigger, which also
+    `pg_notify`s `arrivio_slot_freed` for instant handling. All backend-only (RLS on, no policies).
+  - **Backend** `src/lib/freedSlots.ts`: occupancy, density (`users applied / selected slots`),
+    save/deactivate watch, `promoteNextLocked` cascade (entitlement-aware), atomic claim/decline
+    (`pg_advisory_xact_lock` + `for update`), `runFreedSlotPass` (releases + expiry), scheduler
+    started in `server.ts` (30s safety net + instant pg_notify listener). `src/routes/freed-slots.ts`
+    exposes watch/occupancy/density/offers/claim/decline. `bookTicketTx` gained the reservation
+    guard.
+  - **Client**: `src/lib/api/freed-slots.ts`, `src/components/slot-range-picker.tsx` (grid with
+    two draggable corner handles; taken slots greyed live), screen
+    `src/app/(app)/user/queues/[id]/watch.tsx`, entry points on the booking time step and the queue
+    page. WS transport extracted to `src/hooks/use-queue-realtime.ts`; the picker re-reads
+    occupancy + offers on every ticket signal.
+  - **Verified**: `backend/tests/freed-slots.test.ts` (5) — gate, density, FIFO cascade + reserve +
+    unlock, swap-on-claim, auto-apply; suite 52 passed / 3 skipped. tsc, eslint, jest clean. Live
+    Playwright: grid + handles, density recalc, save persisted, cancel → instant offer → claim →
+    ticket moved + watch fulfilled.
+  - **Not done:** density uses live watchers, not the `forecast.ts` `buckets` hourly load (buckets
+    kept, still unused); the watch is not itself a reservation; per-operator service times still
+    open (J2 note).
+  - **Follow-up (same session) — calendar horizon + in-flow pickers.** The booking date step no
+    longer hard-codes 14 days: owners choose a `queues.calendar_horizon` (`month` 30d / `quarter`
+    90d / `year` 365d) in the create wizard and the manage screen (migration
+    `20260906000000_queue_calendar_horizon.sql`, applied live). The date step is a **calendar grid**
+    (weekday columns, one row per week, day-of-month cells, a faint month-name watermark centred
+    across each month's rows) and the time step a single-day **slot** grid, each with an
+    adaptive CTA — a free cell in the selected range shows "Select this day" / "Book HH:MM" (first
+    free cell); an all-locked range shows "Save alert", which saves the watch inline (403 →
+    subscription CTA) and relies on the existing freed-slot notify. `POST
+    /api/queues/:id/day-occupancy` feeds the day cells so a year-long horizon stays one query.
 - [ ] **J4 — Pro users (assistants, drivers, agents)** ★★★★★ / high
   - Workspace to book on behalf of others: client list, bookings for them, reminders,
     "paid/not paid" note (off-platform), export. Most likely to pay; separate tier.
@@ -268,7 +292,7 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
 - Free (do not sell): personal archive/receipts (J7), family profiles (J8) — they improve
   retention, but charging for them is not worth the friction.
 
-_Order: J2 done → J1 done → J3 next → J4._
+_Order: J2 done → J1 done → J3 done → J4 next._
 
 ---
 
@@ -283,7 +307,7 @@ Remaining is mostly product work and hygiene.
   the current "pay at the venue" model forever.
 - **Cheap wins:** G6 (personal analytics), H7 (tier cleanup), I11 (keep financial history on
   account deletion). (I6 root-jest fixed this session.)
-- **Product (B2C monetization):** J2 done (reworked), J1 done → **J3 next** → J4.
+- **Product (B2C monetization):** J2 done (reworked), J1 done, J3 done → **J4 next**.
 - **J1 activation:** push provider defaults to `noop`; set `PUSH_PROVIDER=expo` in
   `backend/.env` to deliver real reminders (done locally). SMS/WhatsApp remain no-op
   until a provider is chosen. Android push additionally needs, all now configured:

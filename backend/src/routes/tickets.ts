@@ -46,8 +46,13 @@ export async function ticketRoutes(app: FastifyInstance) {
       slotEnd: slotEnd ? new Date(slotEnd) : null,
     });
     if (!result.ok) {
-      const code = result.code === 'failed' ? 500 : result.code === 'active_ticket' ? 409 : 400;
-      return reply.code(code).send({ error: result.error });
+      const code =
+        result.code === 'failed'
+          ? 500
+          : result.code === 'active_ticket' || result.code === 'slot_reserved'
+            ? 409
+            : 400;
+      return reply.code(code).send({ error: result.error, code: result.code });
     }
     return { ticket: result.ticket };
   });

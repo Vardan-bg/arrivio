@@ -944,6 +944,7 @@ export type Database = {
       queues: {
         Row: {
           address: string | null
+          calendar_horizon: string
           capacity: number | null
           category: string
           city: string | null
@@ -976,6 +977,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          calendar_horizon?: string
           capacity?: number | null
           category?: string
           city?: string | null
@@ -1008,6 +1010,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          calendar_horizon?: string
           capacity?: number | null
           category?: string
           city?: string | null

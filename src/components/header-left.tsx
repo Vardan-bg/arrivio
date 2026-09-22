@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
-import { ChevronLeft, House } from 'lucide-react-native';
+import { ChevronLeft } from 'lucide-react-native';
 
+import { ArrivioLogo } from '@/components/arrivio-logo';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -22,13 +23,14 @@ export function HeaderLeft() {
         </Pressable>
       )}
       <Pressable onPress={() => router.replace(homeForPath(pathname) as any)} hitSlop={8} style={styles.btn}>
-        <House size={19} color={theme.text} />
+        <ArrivioLogo size={24} gradient />
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingRight: Spacing.two },
+  // Match the settings icon's right inset so the home mark is not flush left.
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingLeft: Spacing.three, paddingRight: Spacing.two },
   btn: { padding: Spacing.one },
 });

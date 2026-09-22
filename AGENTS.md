@@ -90,7 +90,97 @@ full shared schema to the user directly.
 
 ## Session work
 
-### B2C subscription + queue drift estimate (J2) — current session
+### Premium branding — logo, amber accent, features page (current session)
+
+- **Logo**: the Arrivio mark is now a vector component `src/components/arrivio-logo.tsx`
+  (`ArrivioLogo`, `gradient` = brand teal→green for the home icon, `color` = tinted glyph). The
+  header home icon (`header-left.tsx`) is this gradient logo. Source assets copied to
+  `assets/images/arrivio-logo.svg` (+ `-color.jpg`/`-black.jpg` raster references). App/brand raster
+  set generated from the colored logo (`arrivio-icon.png` 1024, `-icon-foreground.png`,
+  `-icon-monochrome.png`, `-splash.png`, transparent `-favicon.png` 196 + `-favicon-48/32.png` +
+  `-favicon.ico` (16/32/48, PNG-in-ICO), `-apple-touch-180.png`, `-pwa-192/512.png`,
+  `-pwa-maskable-512.png`, `-android-legacy-512.png`, `-notification-96.png`) and wired into
+  `app.json` (icon, iOS icon, Android adaptive, web favicon, splash, notification icon). Every Expo
+  default icon/branding asset was removed (`assets/expo.icon`, `icon.png`, `android-icon-*`,
+  `expo-logo/badge`, `react-logo`, `tabIcons`, `ico/*`) along with the dead `app-tabs`,
+  `web-badge`, `explore` screen; the native splash overlay (`animated-icon.tsx`) now shows the
+  Arrivio mark on `#272528`. Regeneration is scripted with System.Drawing (crop → 60% + 20% margins
+  → alpha matte; source rasters in `assets/images/arrivio-logo-*`).
+- **Premium accent**: `theme.premium` (amber — light `#D97706`, dark `#FBBF24`) + `theme.premiumSoft`
+  in `src/constants/theme.ts`. Everything a paid plan unlocks wears it.
+- **Primitives** `src/components/premium.tsx`: `PremiumButton` (amber-outlined, carries the mark;
+  tapping the mark opens the info page) and `PremiumLabel` (amber-bordered chip for subscriber-
+  feature text). Applied to the subscription page (amber plan cards, "What's included", upgrade
+  CTA), the queue page + book "freed-slot" entry/CTA, and the forecast drift label.
+- **Info page** `src/app/(app)/account/features.tsx` (route `account/features`): describes what
+  Personal (consumer) and Business (owner) plans include; reached from the mark on any premium
+  button/label and from the subscription page. i18n `features.*`.
+
+### J3 — subscriber freed-slot alerts + range picker (current session)
+
+Consumer subscribers watch a **range of slots** and get the first offer when a slot frees.
+
+**DB (`20260905000000_freed_slots.sql`, applied live):** `slot_watches` (one active range per
+queue+user; FIFO by `created_at` — re-saving updates in place, preserving position),
+`slot_offers` (partial unique index `(queue_id, slot_start) where status='pending'` = one live
+claim per slot), `slot_releases` outbox written by the `tickets_release_slot` trigger (fires when
+an active ticket is cancelled / no-showed / moved to another slot; also `pg_notify`s
+`arrivio_slot_freed`). All three RLS-on/no-policies (backend-only). Entitlements:
+`freed_slots` (use the watch) and `freed_slots_auto` (hands-off claim), both already seeded on
+`consumer_premium`.
+
+**Backend** `src/lib/freedSlots.ts`: `getOccupancy`, `getDensity` (`users applied / selected
+slots`), `saveWatch`/`deactivateWatch`, `promoteNextLocked` (FIFO cascade, entitlement-aware,
+auto-claims when `freed_slots_auto`), `claimOffer`/`declineOffer` (atomic: `pg_advisory_xact_lock`
++ `for update`), `runFreedSlotPass` (releases + offer expiry). A claim **swaps** an existing
+ticket to the freed slot (its old slot's release is re-drawn to the next watcher) and deactivates
+the fulfilled watch. Scheduler in `server.ts`: 30s interval safety net + instant `sql.listen(
+'arrivio_slot_freed')`. `src/routes/freed-slots.ts`: `GET/PUT/DELETE /api/queues/:id/slot-watch`,
+`POST .../occupancy`, `POST .../slot-density`, `GET /api/offers`, `POST /api/offers/:id/claim|
+decline`. `bookTicketTx` now refuses a slot with a pending offer for another user (`slot_reserved`,
+409).
+
+**Client:** `src/lib/api/freed-slots.ts`; `src/components/slot-range-picker.tsx` (calendar + time
+grid, two draggable triangular corner handles with an active-handle state — the active one is full
+opacity and clicking a cell moves it; taken cells greyed; month watermarks; text-selection off; on
+web a transparent interaction layer above the cells handles mouse press-highlight, drag (both
+corners collapse onto the pointer; both handles show passive while pressed, cursor `grabbing`) and
+double-click-to-collapse, while the handles stay above it — on native the same is reachable via
+long-press to arm a drag (a plain swipe still scrolls; the grid responder only claims once armed)
+and double-tap to collapse). Cells are **memoised** (a year calendar is ~370 cells, so a drag must
+not re-render them all — this was the on-device lag) and each corner handle sits in a 44px touch
+target that captures and blocks the native responder so the ScrollView cannot steal it; screen
+`src/app/(app)/user/queues/[id]/watch.tsx` (density debounced, auto-apply switch, offer
+claim/decline, subscription gate); entry points on the booking time step and the queue page. WS
+boilerplate extracted to `src/hooks/use-queue-realtime.ts`; `useQueueTicketsRealtime` now consumes
+it, and the picker re-reads occupancy + offers on each ticket signal. i18n `freedSlots.*` en/es.
+
+**Tests:** `backend/tests/freed-slots.test.ts` (6) — free gate, density, FIFO cascade + reserve +
+unlock, swap-on-claim, auto-apply, day-occupancy. Suite 52 passed / 3 skipped; tsc/eslint/jest
+clean. Live Playwright confirmed grid + handles, save, and cancel → instant offer → claim.
+
+**Calendar horizon + in-flow pickers (follow-up).** `queues.calendar_horizon`
+(`month`|`quarter`|`year` = 30/90/365 days, migration `20260906000000`, applied live) is chosen in
+the create wizard + manage screen. `book.tsx` now uses the range picker on both steps: the date
+step is a **calendar grid** (weekday columns, one row per week, day-of-month in each cell, a faint
+month-name watermark centred across each month's block of rows) and the time step a single-day grid of **slot**
+cells. `SlotRangePicker` gained `order` (`'row'` for the calendar's row-major range vs the default
+column-major), `cellLabel` and `watermarks`. The CTA
+adapts: free cell in range → "Select this day" / "Book HH:MM" (books the first free slot); all
+locked → "Save alert" (inline `saveSlotWatch`, 403 → subscription CTA). `POST
+/api/queues/:id/day-occupancy` (comma-joined day list + `unnest`, not jsonb — postgres.js
+double-encodes a jsonb param) feeds day cells so a year horizon is one query. `horizonDays()` in
+`src/lib/calendar-horizon.ts`; `calendar_horizon` added to `src/types/database.ts` by hand.
+
+**Gotchas:** the `tickets_release_slot` trigger must cast `status::text` (enum vs text param);
+the backend process must be started detached (WMI `Win32_Process Create`) — `Start-Process` from
+the tool is killed when the shell command times out. `forecast.ts` `buckets` is still kept but
+unused (density uses live watchers, not hourly load). The `arrivio_slot_freed` listener
+**coalesces** passes (one running + at most one queued): a bulk cancellation fires one notify per
+slot, and an unguarded pass-per-notify stampedes the connection pool (login requests hang). Clear a
+stale `slot_releases` backlog directly if a bulk delete was done outside the app.
+
+### B2C subscription + queue drift estimate (J2) — previous session
 
 Product decision: besides the **owner** subscription (queues/analytics, commission rates),
 there is now a **consumer** (B2C) subscription selling platform value to ordinary people:

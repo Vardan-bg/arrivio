@@ -2,8 +2,10 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
+import { ArrivioLogo } from '@/components/arrivio-logo';
+import { PremiumButton } from '@/components/premium';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
@@ -98,11 +100,20 @@ export default function AccountSubscriptionScreen() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('account.subscription') }} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <ThemedText type="title">{t('account.subscription')}</ThemedText>
+        <ThemedView style={styles.hero}>
+          <ArrivioLogo size={56} gradient />
+          <ThemedText type="title">{t('account.subscription')}</ThemedText>
+        </ThemedView>
 
         <ThemedText type="small" themeColor="textSecondary">
           {t(`account.kindDesc.${kind}`)}
         </ThemedText>
+
+        <PremiumButton
+          title={t('features.learnMore')}
+          fullWidth
+          onPress={() => router.push('/(app)/account/features' as any)}
+        />
 
         {loading ? (
           <ThemedView style={styles.center}>
@@ -126,10 +137,22 @@ export default function AccountSubscriptionScreen() {
               return (
                 <ThemedView
                   key={plan.id}
-                  style={[styles.planCard, { borderColor: isCurrent ? theme.primary : theme.border }]}
+                  style={[
+                    styles.planCard,
+                    {
+                      borderColor: isCurrent
+                        ? theme.primary
+                        : isPaid
+                          ? theme.premium
+                          : theme.border,
+                    },
+                  ]}
                 >
                   <ThemedView style={styles.planHeader}>
-                    <ThemedText type="subtitle">{plan.name}</ThemedText>
+                    <ThemedView style={styles.planName}>
+                      {isPaid && <ArrivioLogo size={20} color={theme.premium} />}
+                      <ThemedText type="subtitle">{plan.name}</ThemedText>
+                    </ThemedView>
                     {isPaid ? (
                       <ThemedText type="subtitle">${plan.price_monthly}/mo</ThemedText>
                     ) : (
@@ -154,17 +177,21 @@ export default function AccountSubscriptionScreen() {
                     ))}
                   </ThemedView>
                   {!isCurrent ? (
-                    <Button
-                      title={
-                        upgrading
-                          ? t('common.loading')
-                          : isPaid
-                            ? t('org.upgrade')
-                            : t('account.downgrade')
-                      }
-                      disabled={upgrading}
-                      onPress={() => handleUpgrade(plan.id)}
-                    />
+                    isPaid ? (
+                      <PremiumButton
+                        title={t('org.upgrade')}
+                        loading={upgrading}
+                        disabled={upgrading}
+                        fullWidth
+                        onPress={() => handleUpgrade(plan.id)}
+                      />
+                    ) : (
+                      <Button
+                        title={t('account.downgrade')}
+                        disabled={upgrading}
+                        onPress={() => handleUpgrade(plan.id)}
+                      />
+                    )
                   ) : (
                     <ThemedView style={[styles.currentBadge, { backgroundColor: theme.primary }]}>
                       <ThemedText type="smallBold" style={{ color: theme.textOnPrimary }}>
@@ -194,11 +221,13 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     gap: Spacing.one,
   },
+  hero: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
   planHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  planName: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
   currentBadge: {
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.half,
