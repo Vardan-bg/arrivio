@@ -108,9 +108,17 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
 
 export async function dispatchPending(limit = 50): Promise<{ sent: number; failed: number }> {
   const rows = await sql<
-    { id: string; user_id: string; channel: string; title: string | null; content: string | null; ticket_id: string | null }[]
+    {
+      id: string;
+      user_id: string;
+      channel: string;
+      title: string | null;
+      content: string | null;
+      ticket_id: string | null;
+      data: Record<string, unknown> | null;
+    }[]
   >`
-    select id, user_id, channel, title, content, ticket_id
+    select id, user_id, channel, title, content, ticket_id, data
     from notifications
     where status = 'pending'
     order by created_at asc

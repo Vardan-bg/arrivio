@@ -7,36 +7,39 @@ import { getEntitlements } from './entitlements';
 import { dispatchNotification } from './notify';
 
 /**
- * Freed-slot alerts + subscriber range picker (J3).
+ * Freed-slot alerts + subscriber range picker (J3), scoped to a **service**.
  *
- * A consumer subscriber sets a WATCH: a contiguous range of slot instants they
- * would accept. When a booked slot frees up (`slot_releases`, written by the
- * `tickets_release_slot` trigger) the server opens a cascade of offers, FIFO by
- * watch age:
+ * A consumer subscriber watches a range of slots *for one service* (leaf
+ * assignment). When a booked slot frees up (`slot_releases`, written by the
+ * `tickets_release_slot` trigger, carrying the freed ticket's assignment) the
+ * server opens a cascade of offers to watchers of that service, FIFO by watch
+ * age:
  *
- *   release → offer to the oldest watch covering the slot
+ *   release → offer to the oldest watch for that service covering the slot
  *             pending offer expires or is declined
- *               → offer to the next oldest watch covering the slot
+ *               → offer to the next oldest watch for that service
  *                 nobody left → the slot stays open for everyone
  *
- * A "take a ticket now, swap later" user already holds a ticket: claiming an
- * offer moves their ticket to the freed slot and their old slot frees in turn
- * (the trigger enqueues that release, so it is offered to the next watcher).
+ * The offer window is the **slot's duration** (one operator serves one slot):
+ * for that window the slot is locked for the chosen subscriber, then it opens
+ * to everyone. A claim moves the caller's ticket onto the freed slot (same
+ * service) and marks the watch fulfilled.
  *
- * Every mutation runs under the same per-queue advisory lock as booking, so the
- * capacity/offer decisions cannot race. The partial unique index on
- * `slot_offers (queue_id, slot_start) where status='pending'` is the hard
- * guarantee that a slot is locked to one subscriber at a time.
+ * Every mutation runs under the same per-queue advisory lock as booking. The
+ * partial unique index on `slot_offers (queue_id, slot_start, assignment_id)
+ * where status='pending'` guarantees one live claim per service slot.
  */
 
 export type SlotWatch = {
   id: string;
   queue_id: string;
   user_id: string;
+  assignment_id: string | null;
   range_start: string;
   range_end: string;
   auto_apply: boolean;
   active: boolean;
+  fulfilled_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -46,6 +49,7 @@ export type SlotOffer = {
   queue_id: string;
   watch_id: string;
   user_id: string;
+  assignment_id: string | null;
   slot_start: string;
   slot_end: string | null;
   status: 'pending' | 'claimed' | 'declined' | 'expired';
@@ -56,50 +60,87 @@ export type SlotOffer = {
 };
 
 export type Occupancy = { slotStart: string; taken: number; capacity: number };
-
 export type Density = { applied: number; slots: number; density: number };
 
-/** A pending offer holds the slot for this long before cascading. */
-export const claimMinutes = config.freedSlotClaimMinutes;
-
 export const ACTIVE_STATUSES = ['waiting', 'called', 'in_progress'] as const;
+/** Freed-slot watches a subscriber may consume per calendar month. */
+export const WATCHES_PER_MONTH = 3;
 
-type Notify = {
-  id: string;
-  user_id: string;
-  channel: string;
-  title: string;
-  content: string;
-  ticket_id: string | null;
-};
-
-async function queueCapacity(tx: TransactionSql, queueId: string): Promise<number> {
-  const rows = await tx<{ n: number }[]>`
-    select greatest(get_queue_operator_count(${queueId}), 1)::int as n`;
-  return Math.max(Number(rows[0]?.n ?? 1), 1);
+function windowMinutes(queueSlotDuration: number | null): number {
+  return queueSlotDuration && queueSlotDuration > 0
+    ? queueSlotDuration
+    : config.freedSlotClaimMinutes;
 }
 
-async function takenAt(tx: TransactionSql, queueId: string, slotIso: string): Promise<number> {
-  const rows = await tx<{ c: number }[]>`
-    select count(*)::int as c from tickets
-    where queue_id = ${queueId}
-      and status::text in ${sql(ACTIVE_STATUSES)}
-      and slot_start = ${slotIso}`;
-  return rows[0]?.c ?? 0;
+/** Capacity of a service = its operators; service-less queues use the queue. */
+async function serviceCapacity(
+  tx: TransactionSql,
+  queueId: string,
+  assignmentId: string | null,
+): Promise<number> {
+  if (assignmentId) {
+    const rows = await tx<{ n: number }[]>`
+      select get_assignment_operator_count(${assignmentId}) as n`;
+    return Number(rows[0]?.n ?? 0);
+  }
+  const rows = await tx<{ n: number }[]>`
+    select greatest(get_queue_operator_count(${queueId}), 1) as n`;
+  return Math.max(Number(rows[0]?.n ?? 1), 1);
 }
 
 // ---------------------------------------------------------------------------
 // Reads
 // ---------------------------------------------------------------------------
 
-export async function getActiveWatch(queueId: string, userId: string): Promise<SlotWatch | null> {
+export async function getActiveWatch(
+  queueId: string,
+  userId: string,
+  assignmentId: string | null,
+): Promise<SlotWatch | null> {
   const rows = await sql<SlotWatch[]>`
     select * from slot_watches
-    where queue_id = ${queueId} and user_id = ${userId} and active`;
+    where queue_id = ${queueId} and user_id = ${userId}
+      and assignment_id is not distinct from ${assignmentId}
+      and active`;
   return rows[0] ?? null;
 }
 
+/**
+ * How much of the watch allowance this user has consumed. The allowance is
+ * bound to the **subscription period** — from the day the consumer plan started
+ * until it expires — not the calendar month, so a mid-month upgrade gets a full
+ * allowance. (Falls back to the calendar month when no period is recorded.)
+ */
+export async function watchQuotaUsed(userId: string): Promise<number> {
+  const rows = await sql<{ c: number }[]>`
+    with period as (
+      select started_at, expires_at
+      from account_subscriptions
+      where owner_id = ${userId} and kind = 'consumer'
+    )
+    select count(*)::int as c
+    from slot_watches w
+    where w.user_id = ${userId}
+      and (w.active or w.fulfilled_at is not null)
+      and w.created_at >= coalesce((select started_at from period), date_trunc('month', now()))
+      and w.created_at < coalesce((select expires_at from period), now() + interval '100 years')`;
+  return rows[0]?.c ?? 0;
+}
+
 export type SlotOfferWithQueue = SlotOffer & { queue_name: string };
+
+export type MyWatch = SlotWatch & { queue_name: string; assignment_name: string | null };
+
+/** All active watches of a user (one per service), for the manage screen. */
+export async function listMyWatches(userId: string): Promise<MyWatch[]> {
+  return sql<MyWatch[]>`
+    select w.*, q.name as queue_name, a.name as assignment_name
+    from slot_watches w
+    join queues q on q.id = w.queue_id
+    left join queue_assignments a on a.id = w.assignment_id
+    where w.user_id = ${userId} and w.active
+    order by w.created_at desc`;
+}
 
 export async function listMyOffers(userId: string): Promise<SlotOfferWithQueue[]> {
   return sql<SlotOfferWithQueue[]>`
@@ -110,40 +151,48 @@ export async function listMyOffers(userId: string): Promise<SlotOfferWithQueue[]
     order by o.expires_at asc`;
 }
 
-/** Occupancy of the given slot instants: how full each already is. */
-export async function getOccupancy(queueId: string, slots: string[]): Promise<Occupancy[]> {
+/** Occupancy of the given slot instants for one service. */
+export async function getOccupancy(
+  queueId: string,
+  assignmentId: string | null,
+  slots: string[],
+): Promise<Occupancy[]> {
   if (slots.length === 0) return [];
-  const [capacityRows, counts] = await Promise.all([
-    sql<{ n: number }[]>`select greatest(get_queue_operator_count(${queueId}), 1)::int as n`,
+  const [capacity, counts] = await Promise.all([
+    assignmentId
+      ? sql<{ n: number }[]>`select get_assignment_operator_count(${assignmentId}) as n`
+      : sql<{ n: number }[]>`select greatest(get_queue_operator_count(${queueId}), 1) as n`,
     sql<{ slot_start: string; c: number }[]>`
       select slot_start, count(*)::int as c from tickets
       where queue_id = ${queueId}
         and status::text in ${sql(ACTIVE_STATUSES)}
+        and assignment_id is not distinct from ${assignmentId}
         and slot_start in ${sql(slots)}
       group by slot_start`,
   ]);
-  const capacity = Math.max(Number(capacityRows[0]?.n ?? 1), 1);
-  const countsBySlot = new Map(counts.map((r) => [new Date(r.slot_start).toISOString(), r.c]));
-  return slots.map((s) => ({ slotStart: s, taken: countsBySlot.get(s) ?? 0, capacity }));
+  const cap = assignmentId
+    ? Number(capacity[0]?.n ?? 0)
+    : Math.max(Number(capacity[0]?.n ?? 1), 1);
+  const bySlot = new Map(counts.map((r) => [new Date(r.slot_start).toISOString(), r.c]));
+  return slots.map((s) => ({ slotStart: s, taken: bySlot.get(s) ?? 0, capacity: cap }));
 }
 
 export type DayOccupancy = { day: string; taken: number };
 
-/**
- * Active-ticket counts per calendar day (the caller supplies the day-start
- * instants). The day-level range picker uses this to grey out and detect fully
- * locked days without shipping every slot of a year-long horizon.
- */
-export async function getDayOccupancy(queueId: string, days: string[]): Promise<DayOccupancy[]> {
+/** Active-ticket counts per calendar day for one service. */
+export async function getDayOccupancy(
+  queueId: string,
+  assignmentId: string | null,
+  days: string[],
+): Promise<DayOccupancy[]> {
   if (days.length === 0) return [];
-  // Days are ISO instants (no commas), so a single joined text param + unnest
-  // avoids the array/json parameter-typing traps postgres.js has here.
   const rows = await sql<{ day: string; taken: number }[]>`
     select d.day::timestamptz as day,
       (
         select count(*)::int from tickets t
         where t.queue_id = ${queueId}
           and t.status::text in ${sql(ACTIVE_STATUSES)}
+          and t.assignment_id is not distinct from ${assignmentId}
           and t.slot_start >= d.day::timestamptz
           and t.slot_start < d.day::timestamptz + interval '1 day'
       ) as taken
@@ -151,15 +200,11 @@ export async function getDayOccupancy(queueId: string, days: string[]): Promise<
   return rows.map((r) => ({ day: new Date(r.day).toISOString(), taken: r.taken }));
 }
 
-/**
- * How contested the chosen range is: "users applied / selected slots". Applied
- * counts OTHER subscribers whose active watch overlaps the range — the people
- * competing for the same freed slots — so the picker can show the user they are
- * not alone and they can widen or move the range.
- */
+/** How contested the chosen range is, among watchers of the same service. */
 export async function getDensity(
   queueId: string,
   userId: string,
+  assignmentId: string | null,
   slots: string[],
 ): Promise<Density> {
   if (slots.length === 0) return { applied: 0, slots: 0, density: 0 };
@@ -168,6 +213,7 @@ export async function getDensity(
   const rows = await sql<{ c: number }[]>`
     select count(*)::int as c from slot_watches
     where queue_id = ${queueId}
+      and assignment_id is not distinct from ${assignmentId}
       and active
       and user_id <> ${userId}
       and range_start <= ${last}
@@ -180,22 +226,39 @@ export async function getDensity(
 // Watch mutations
 // ---------------------------------------------------------------------------
 
+export type SaveWatchResult =
+  | { ok: true; watch: SlotWatch }
+  | { ok: false; code: 'watch_limit'; error: string };
+
 /**
- * Create or update the caller's active watch. Updating in place preserves the
- * original `created_at`, so FIFO position is earned by when the user first
- * applied, not by the last time they tweaked the range.
+ * Create or update the caller's active watch for one service. Updating in place
+ * preserves `created_at`, so FIFO position and the monthly allowance are earned
+ * by when the user first applied. A *new* watch (another service) consumes the
+ * monthly allowance; cancelled watches and declined offers do not.
  */
 export async function saveWatch(
   queueId: string,
   userId: string,
+  assignmentId: string | null,
   rangeStart: Date,
   rangeEnd: Date,
   autoApply: boolean,
-): Promise<SlotWatch> {
+): Promise<SaveWatchResult> {
+  const existing = await getActiveWatch(queueId, userId, assignmentId);
+  if (!existing) {
+    const used = await watchQuotaUsed(userId);
+    if (used >= WATCHES_PER_MONTH) {
+      return {
+        ok: false,
+        code: 'watch_limit',
+        error: `You have used all ${WATCHES_PER_MONTH} freed-slot watches this month`,
+      };
+    }
+  }
   const rows = await sql<SlotWatch[]>`
-    insert into slot_watches (queue_id, user_id, range_start, range_end, auto_apply)
-    values (${queueId}, ${userId}, ${rangeStart.toISOString()}, ${rangeEnd.toISOString()}, ${autoApply})
-    on conflict (queue_id, user_id) where active
+    insert into slot_watches (queue_id, user_id, assignment_id, range_start, range_end, auto_apply)
+    values (${queueId}, ${userId}, ${assignmentId}, ${rangeStart.toISOString()}, ${rangeEnd.toISOString()}, ${autoApply})
+    on conflict (queue_id, user_id, assignment_id) where active
     do update set
       range_start = excluded.range_start,
       range_end = excluded.range_end,
@@ -204,13 +267,19 @@ export async function saveWatch(
     returning *`;
   const watch = rows[0];
   if (!watch) throw new Error('slot watch upsert returned no row');
-  return watch;
+  return { ok: true, watch };
 }
 
-export async function deactivateWatch(queueId: string, userId: string): Promise<void> {
+export async function deactivateWatch(
+  queueId: string,
+  userId: string,
+  assignmentId: string | null,
+): Promise<void> {
   await sql`
     update slot_watches set active = false, updated_at = now()
-    where queue_id = ${queueId} and user_id = ${userId} and active`;
+    where queue_id = ${queueId} and user_id = ${userId}
+      and assignment_id is not distinct from ${assignmentId}
+      and active`;
 }
 
 // ---------------------------------------------------------------------------
@@ -218,13 +287,13 @@ export async function deactivateWatch(queueId: string, userId: string): Promise<
 // ---------------------------------------------------------------------------
 
 /**
- * Pick the oldest eligible watcher for a freed slot and lock it to them.
- * Assumes the per-queue advisory lock is held. Returns the created offer plus
- * the notification to dispatch after commit (null when nothing was enqueued).
+ * Pick the oldest eligible watcher of a service for a freed slot and lock it to
+ * them. Assumes the per-queue advisory lock is held.
  */
 async function promoteNextLocked(
   tx: TransactionSql,
   queueId: string,
+  assignmentId: string | null,
   slotIso: string,
   slotEndIso: string | null,
   now: Date,
@@ -232,34 +301,51 @@ async function promoteNextLocked(
   if (new Date(slotIso) <= now) return null;
 
   const pending = await tx`select 1 from slot_offers
-    where queue_id = ${queueId} and slot_start = ${slotIso} and status = 'pending' limit 1`;
+    where queue_id = ${queueId} and slot_start = ${slotIso}
+      and assignment_id is not distinct from ${assignmentId} and status = 'pending' limit 1`;
   if (pending[0]) return null;
 
-  const capacity = await queueCapacity(tx, queueId);
-  if ((await takenAt(tx, queueId, slotIso)) >= capacity) return null;
+  const capacity = await serviceCapacity(tx, queueId, assignmentId);
+  if (capacity <= 0) return null;
+  const taken = await tx<{ c: number }[]>`
+    select count(*)::int as c from tickets
+    where queue_id = ${queueId} and status in ('waiting', 'called', 'in_progress')
+      and assignment_id is not distinct from ${assignmentId}
+      and slot_start = ${slotIso}`;
+  if ((taken[0]?.c ?? 0) >= capacity) return null;
 
   const candidates = await tx<SlotWatch[]>`
     select w.* from slot_watches w
     where w.queue_id = ${queueId}
+      and w.assignment_id is not distinct from ${assignmentId}
       and w.active
       and w.range_start <= ${slotIso}
       and w.range_end >= ${slotIso}
       and not exists (
         select 1 from slot_offers o
-        where o.queue_id = ${queueId} and o.slot_start = ${slotIso} and o.watch_id = w.id
+        where o.queue_id = ${queueId} and o.slot_start = ${slotIso}
+          and o.assignment_id is not distinct from ${assignmentId} and o.watch_id = w.id
+      )
+      -- One live offer per watch: a watcher already holding an offer is skipped
+      -- so a second freed slot goes to the next person in line, not the same one.
+      and not exists (
+        select 1 from slot_offers live
+        where live.watch_id = w.id and live.status = 'pending'
       )
       and not exists (
         select 1 from tickets t
         where t.queue_id = ${queueId} and t.user_id = w.user_id
-          and t.status::text in ${sql(ACTIVE_STATUSES)}
+          and t.status in ('waiting', 'called', 'in_progress')
           and t.slot_start = ${slotIso}
       )
     order by w.created_at asc, w.id asc`;
 
-  const queueRows = await tx<{ name: string }[]>`select name from queues where id = ${queueId}`;
+  const queueRows = await tx<{ name: string; slot_duration: number | null }[]>`
+    select name, slot_duration from queues where id = ${queueId}`;
   const queueName = queueRows[0]?.name ?? 'Queue';
+  const windowMin = windowMinutes(queueRows[0]?.slot_duration ?? null);
 
-  const expiresAt = new Date(now.getTime() + claimMinutes * 60_000);
+  const expiresAt = new Date(now.getTime() + windowMin * 60_000);
   const time = new Date(slotIso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
   for (const watch of candidates) {
@@ -269,9 +355,9 @@ async function promoteNextLocked(
     const auto = watch.auto_apply && ent.features.freed_slots_auto === true;
     const inserted = await tx<SlotOffer[]>`
       insert into slot_offers
-        (queue_id, watch_id, user_id, slot_start, slot_end, status, auto, expires_at)
+        (queue_id, watch_id, user_id, assignment_id, slot_start, slot_end, status, auto, expires_at)
       values
-        (${queueId}, ${watch.id}, ${watch.user_id}, ${slotIso}, ${slotEndIso},
+        (${queueId}, ${watch.id}, ${watch.user_id}, ${assignmentId}, ${slotIso}, ${slotEndIso},
          'pending', ${auto}, ${expiresAt.toISOString()})
       returning *`;
     const offer = inserted[0];
@@ -280,11 +366,18 @@ async function promoteNextLocked(
     const title = `${queueName} — slot freed`;
     const content = auto
       ? `A slot at ${time} opened and was claimed for you.`
-      : `A slot at ${time} opened. Claim it before ${claimMinutes} minutes pass.`;
+      : `A slot at ${time} opened. Claim it before ${windowMin} minutes pass.`;
+    // Routing data so tapping the push opens the watch screen (with the offer).
+    const routeData = {
+      type: 'freed_slot',
+      queueId,
+      assignmentId,
+      offerId: offer.id,
+    };
     const notified = await tx<{ id: string }[]>`
-      insert into notifications (user_id, type, title, content, channel, dedupe_key)
-      values (${watch.user_id}, 'freed_slot', ${title}, ${content}, 'push',
-              ${`freed:${offer.id}`})
+      insert into notifications (user_id, type, title, content, channel, dedupe_key, data)
+      values (${watch.user_id}, 'freed_slot', ${title}, ${content}, 'push', ${`freed:${offer.id}`},
+              ${JSON.stringify(routeData)}::jsonb)
       on conflict (dedupe_key) do nothing
       returning id`;
 
@@ -300,19 +393,29 @@ async function promoteNextLocked(
           title,
           content,
           ticket_id: null,
+          data: routeData,
         }
       : null;
-
     return { offer, notify };
   }
   return null;
 }
 
+type Notify = {
+  id: string;
+  user_id: string;
+  channel: string;
+  title: string;
+  content: string;
+  ticket_id: string | null;
+  data: Record<string, unknown>;
+};
+
 /**
- * Move the caller's ticket onto the offered slot (swap), or create one. The
- * offer is marked claimed so the booking capacity check no longer sees it as
- * reserved for someone else; the old slot's release is enqueued by the tickets
- * trigger and offered to the next watcher on the next pass.
+ * Move the caller's ticket onto the offered slot (same service), or create one.
+ * The offer is marked claimed first so the booking capacity check no longer
+ * sees it as reserved; the old slot's release is enqueued by the trigger and
+ * offered to the next watcher. The watch is marked fulfilled.
  */
 async function applyOfferLocked(
   tx: TransactionSql,
@@ -322,12 +425,13 @@ async function applyOfferLocked(
   const existing = await tx<{ id: string }[]>`
     select id from tickets
     where queue_id = ${offer.queue_id} and user_id = ${offer.user_id}
-      and status::text in ${sql(ACTIVE_STATUSES)}
+      and status in ('waiting', 'called', 'in_progress')
     order by created_at asc limit 1`;
 
   if (existing[0]) {
     await tx`
       update tickets set
+        assignment_id = ${offer.assignment_id},
         slot_start = ${offer.slot_start},
         slot_end = ${offer.slot_end},
         check_in_deadline = ${offer.slot_start}
@@ -336,7 +440,7 @@ async function applyOfferLocked(
     const booked = await bookTicketTx(tx, {
       queueId: offer.queue_id,
       userId: offer.user_id,
-      assignmentId: null,
+      assignmentId: offer.assignment_id,
       slotStart: new Date(offer.slot_start),
       slotEnd: offer.slot_end ? new Date(offer.slot_end) : null,
     });
@@ -348,11 +452,8 @@ async function applyOfferLocked(
   await tx`
     update slot_offers set status = 'claimed', resolved_at = now()
     where id = ${offer.id}`;
-
-  // The watch is fulfilled: deactivating it stops the user being offered the
-  // slot they just gave up in a swap (and any other slot).
   await tx`
-    update slot_watches set active = false, updated_at = now()
+    update slot_watches set active = false, fulfilled_at = now(), updated_at = now()
     where id = ${watch.id}`;
 }
 
@@ -366,7 +467,6 @@ type ClaimOutcome =
   | { kind: 'invalid_state' }
   | { kind: 'ok'; notify: Notify | null };
 
-/** Claim a pending offer: the caller's ticket is moved/created on the slot. */
 export async function claimOffer(userId: string, offerId: string): Promise<OfferResult> {
   const outcome = await sql.begin<ClaimOutcome>(async (tx) => {
     const head = await tx<SlotOffer[]>`select * from slot_offers where id = ${offerId}`;
@@ -383,7 +483,9 @@ export async function claimOffer(userId: string, offerId: string): Promise<Offer
     const now = new Date();
     if (new Date(offer.expires_at) <= now) {
       await tx`update slot_offers set status = 'expired', resolved_at = now() where id = ${offer.id}`;
-      const promoted = await promoteNextLocked(tx, offer.queue_id, offer.slot_start, offer.slot_end, now);
+      const promoted = await promoteNextLocked(
+        tx, offer.queue_id, offer.assignment_id, offer.slot_start, offer.slot_end, now,
+      );
       return { kind: 'ok', notify: promoted?.notify ?? null };
     }
 
@@ -404,7 +506,6 @@ export async function claimOffer(userId: string, offerId: string): Promise<Offer
   return { ok: true };
 }
 
-/** Decline a pending offer; the slot cascades to the next watcher. */
 export async function declineOffer(userId: string, offerId: string): Promise<OfferResult> {
   const outcome = await sql.begin<ClaimOutcome>(async (tx) => {
     const head = await tx<SlotOffer[]>`select * from slot_offers where id = ${offerId}`;
@@ -419,7 +520,9 @@ export async function declineOffer(userId: string, offerId: string): Promise<Off
     if (offer.status !== 'pending') return { kind: 'invalid_state' };
 
     await tx`update slot_offers set status = 'declined', resolved_at = now() where id = ${offer.id}`;
-    const promoted = await promoteNextLocked(tx, offer.queue_id, offer.slot_start, offer.slot_end, new Date());
+    const promoted = await promoteNextLocked(
+      tx, offer.queue_id, offer.assignment_id, offer.slot_start, offer.slot_end, new Date(),
+    );
     return { kind: 'ok', notify: promoted?.notify ?? null };
   });
 
@@ -434,10 +537,9 @@ export async function declineOffer(userId: string, offerId: string): Promise<Off
 
 type PassResult = { released: number; expired: number; enqueued: number };
 
-/** Consume unprocessed slot releases: open the offer cascade for each. */
 async function processReleases(now: Date): Promise<{ released: number; enqueued: number }> {
-  const rows = await sql<{ id: string; queue_id: string; slot_start: string }[]>`
-    select id, queue_id, slot_start from slot_releases
+  const rows = await sql<{ id: string; queue_id: string; slot_start: string; assignment_id: string | null }[]>`
+    select id, queue_id, slot_start, assignment_id from slot_releases
     where processed_at is null
     order by created_at asc
     limit 100`;
@@ -445,31 +547,29 @@ async function processReleases(now: Date): Promise<{ released: number; enqueued:
   let released = 0;
   let enqueued = 0;
   for (const release of rows) {
-    const result = await sql.begin<{ notify: Notify | null; done: boolean }>(async (tx) => {
+    const result = await sql.begin<{ notify: Notify | null }>(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtextextended(${release.queue_id}, 0))`;
       const fresh = await tx<{ id: string }[]>`
         select id from slot_releases
         where queue_id = ${release.queue_id} and slot_start = ${release.slot_start}
+          and assignment_id is not distinct from ${release.assignment_id}
           and processed_at is null
         limit 1`;
-      if (!fresh[0]) return { done: true, notify: null };
+      if (!fresh[0]) return { notify: null };
 
       const slotEnd = await tx<{ slot_end: string | null }[]>`
         select slot_end from tickets
         where queue_id = ${release.queue_id} and slot_start = ${release.slot_start}
         order by updated_at desc limit 1`;
       const promoted = await promoteNextLocked(
-        tx,
-        release.queue_id,
-        release.slot_start,
-        slotEnd[0]?.slot_end ?? null,
-        now,
+        tx, release.queue_id, release.assignment_id, release.slot_start, slotEnd[0]?.slot_end ?? null, now,
       );
       await tx`
         update slot_releases set processed_at = now()
         where queue_id = ${release.queue_id} and slot_start = ${release.slot_start}
+          and assignment_id is not distinct from ${release.assignment_id}
           and processed_at is null`;
-      return { done: true, notify: promoted?.notify ?? null };
+      return { notify: promoted?.notify ?? null };
     });
     released += 1;
     if (result.notify) {
@@ -480,7 +580,6 @@ async function processReleases(now: Date): Promise<{ released: number; enqueued:
   return { released, enqueued };
 }
 
-/** Expire stale pending offers; each expiry cascades to the next watcher. */
 async function expireOffers(now: Date): Promise<{ expired: number; enqueued: number }> {
   const stale = await sql<{ id: string }[]>`
     select id from slot_offers
@@ -500,7 +599,9 @@ async function expireOffers(now: Date): Promise<{ expired: number; enqueued: num
       const offer = rows[0];
       if (!offer || offer.status !== 'pending') return null;
       await tx`update slot_offers set status = 'expired', resolved_at = now() where id = ${offer.id}`;
-      const promoted = await promoteNextLocked(tx, offer.queue_id, offer.slot_start, offer.slot_end, now);
+      const promoted = await promoteNextLocked(
+        tx, offer.queue_id, offer.assignment_id, offer.slot_start, offer.slot_end, now,
+      );
       return promoted?.notify ?? null;
     });
     if (notify === null) continue;
@@ -511,7 +612,6 @@ async function expireOffers(now: Date): Promise<{ expired: number; enqueued: num
   return { expired, enqueued };
 }
 
-/** One pass: consume releases, expire stale offers, then deliver pushes. */
 export async function runFreedSlotPass(now = new Date()): Promise<PassResult> {
   const rel = await processReleases(now);
   const exp = await expireOffers(now);
@@ -520,20 +620,11 @@ export async function runFreedSlotPass(now = new Date()): Promise<PassResult> {
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
-/**
- * Start the freed-slot scheduler. The DB trigger notifies `arrivio_slot_freed`
- * the moment a slot is given up, so releases are handled immediately; the timer
- * is the safety net (and the only handler for offer expiry, which no event
- * announces).
- */
 export function startFreedSlotScheduler(log: {
   info: (o: unknown, m?: string) => void;
   warn: (o: unknown, m?: string) => void;
 }): void {
   if (timer) return;
-  // A bulk cancellation fires one notify per freed slot; running a full pass per
-  // notification would stampede the connection pool. Coalesce: at most one pass
-  // runs at a time, with a single queued follow-up.
   let running = false;
   let queued = false;
   const tick = async () => {

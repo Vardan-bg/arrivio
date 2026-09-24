@@ -805,6 +805,7 @@ export type Database = {
           description: string | null
           id: string
           name: string
+          operator_count: number
           organization_id: string | null
           parent_id: string | null
           queue_id: string | null
@@ -817,6 +818,7 @@ export type Database = {
           description?: string | null
           id?: string
           name: string
+          operator_count?: number
           organization_id?: string | null
           parent_id?: string | null
           queue_id?: string | null
@@ -829,6 +831,7 @@ export type Database = {
           description?: string | null
           id?: string
           name?: string
+          operator_count?: number
           organization_id?: string | null
           parent_id?: string | null
           queue_id?: string | null
@@ -964,7 +967,6 @@ export type Database = {
           organization_id: string | null
           owner_id: string
           postcode: string | null
-          slot_capacity: number | null
           slot_duration: number | null
           state_region: string | null
           status: Database["public"]["Enums"]["queue_status"]
@@ -997,7 +999,6 @@ export type Database = {
           organization_id?: string | null
           owner_id: string
           postcode?: string | null
-          slot_capacity?: number | null
           slot_duration?: number | null
           state_region?: string | null
           status?: Database["public"]["Enums"]["queue_status"]
@@ -1030,7 +1031,6 @@ export type Database = {
           organization_id?: string | null
           owner_id?: string
           postcode?: string | null
-          slot_capacity?: number | null
           slot_duration?: number | null
           state_region?: string | null
           status?: Database["public"]["Enums"]["queue_status"]

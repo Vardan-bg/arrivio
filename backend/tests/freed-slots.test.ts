@@ -279,6 +279,35 @@ describe('freed-slot alerts + range picker (J3)', () => {
     expect(new Date(rows[0].slot_start).toISOString()).toBe(at(2).toISOString());
   }, 60000);
 
+  it('spreads two freed slots across two watchers (one live offer each)', async () => {
+    const queueId = await newQueue('freed-spread');
+    const first = await premium(`spread-first-${Date.now()}@arrivio.test`);
+    const second = await premium(`spread-second-${Date.now()}@arrivio.test`);
+    const f1 = await newCustomer(`spread-f1-${Date.now()}@arrivio.test`);
+    const f2 = await newCustomer(`spread-f2-${Date.now()}@arrivio.test`);
+
+    expect(await saveWatch(first.token, queueId, at(0), at(4))).toBe(200);
+    expect(await saveWatch(second.token, queueId, at(0), at(4))).toBe(200);
+
+    const b1 = await book(f1.token, queueId, at(1), at(1.5));
+    const b2 = await book(f2.token, queueId, at(2), at(2.5));
+    expect(b1.statusCode, b1.body).toBe(200);
+    expect(b2.statusCode, b2.body).toBe(200);
+    expect(
+      (await cancel(f1.token, (b1.json() as { ticket: { id: string } }).ticket.id)).statusCode,
+    ).toBe(200);
+    expect(
+      (await cancel(f2.token, (b2.json() as { ticket: { id: string } }).ticket.id)).statusCode,
+    ).toBe(200);
+
+    await runFreedSlotPass();
+
+    // The older watcher would otherwise take both; the second freed slot must
+    // go to the next watcher in line.
+    expect((await myOffers(first.token)).filter((o) => o.queue_id === queueId)).toHaveLength(1);
+    expect((await myOffers(second.token)).filter((o) => o.queue_id === queueId)).toHaveLength(1);
+  }, 60000);
+
   it('reports per-day occupancy for the day-granularity picker', async () => {
     const queueId = await newQueue('freed-dayocc');
     const customer = await newCustomer(`dayocc-${Date.now()}@arrivio.test`);

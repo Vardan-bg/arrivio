@@ -90,6 +90,34 @@ full shared schema to the user directly.
 
 ## Session work
 
+### Per-service slots + assignment-scoped freed slots (current session)
+
+Capacity is **per service**, not per queue. `get_assignment_operator_count(assignment_id)` =
+operators assigned to that **leaf** assignment; `queue_assignments.operator_count` is a
+trigger-maintained denormalized copy (operator changes are rare). No tree inheritance — the operator
+assignment UI already stores **leaf ids only** (a parent checkbox is derived). Deleting a leaf
+cascades its `operator_assignments` away, by design.
+
+- `bookTicketTx`: when an `assignmentId` is given, capacity = that service's operators and the slot
+  count is filtered by `assignment_id` (index `tickets_active_assignment_slot_idx`); a service with
+  0 operators is `unstaffed` (409). Service-less queues keep the queue-wide fallback.
+- `queues.slot_capacity` was **dropped** (one operator = one slot = one slot duration); removed from
+  create/manage UI, i18n and `types/database.ts`.
+- Freed slots are **assignment-scoped**: `slot_watches` / `slot_offers` / `slot_releases` gained
+  `assignment_id`; unique indexes are `NULLS NOT DISTINCT` (PG17). The release trigger carries the
+  freed ticket's assignment. Watch/offer/occupancy/density routes take `assignmentId`.
+- **Offer window = the slot's duration** (was a fixed 10 min). Watch quota: **1 active per service,
+  3 consumed per calendar month**; a watch counts while active or once fulfilled (`fulfilled_at`),
+  and cancelling does not count.
+- **Guards**: booking queues cannot be `active` without a staffed service (`enforce_queue_activation`
+  trigger; new booking queues are created `paused`); customers only see services with an operator
+  (booking filter); operators/assignments can be **added** but not **removed** while the queue has
+  active tickets (backend 409 `queue_has_active_tickets`).
+- The freed-slot entry moved out of the queue page into the booking flow **after the service step**
+  (`/watch?assignment=<leaf>`); the watch screen is gated on a service (shows a picker otherwise).
+  The picker renders **non-selectable "closed" cells** for out-of-hours positions; a range may span
+  them.
+
 ### Premium branding — logo, amber accent, features page (current session)
 
 - **Logo**: the Arrivio mark is now a vector component `src/components/arrivio-logo.tsx`

@@ -26,6 +26,8 @@ export const Colors = {
     /** Amber accent for subscription / premium features (labels, buttons, borders). */
     premium: '#D97706',
     premiumSoft: 'rgba(217, 119, 6, 0.12)',
+    /** Brand teal-green (the Arrivio mark), for brand-marked chrome. */
+    brand: '#2FA98C',
     textOnPrimary: '#ffffff',
     textOnDanger: '#ffffff',
   },
@@ -47,6 +49,8 @@ export const Colors = {
     /** Amber accent for subscription / premium features (labels, buttons, borders). */
     premium: '#FBBF24',
     premiumSoft: 'rgba(251, 191, 36, 0.16)',
+    /** Brand teal-green (the Arrivio mark), for brand-marked chrome. */
+    brand: '#5BD98C',
     textOnPrimary: '#FFFFFF',
     textOnDanger: '#FFFFFF',
   },

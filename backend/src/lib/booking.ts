@@ -31,7 +31,7 @@ export type BookTicketResult =
   | { ok: true; ticket: TicketRow }
   | {
       ok: false;
-      code: 'past_slot' | 'active_ticket' | 'slot_full' | 'slot_reserved' | 'failed';
+      code: 'past_slot' | 'active_ticket' | 'slot_full' | 'slot_reserved' | 'unstaffed' | 'failed';
       error: string;
     };
 
@@ -64,27 +64,35 @@ export async function bookTicketTx(tx: TransactionSql, input: BookTicketInput): 
     return { ok: false, code: 'active_ticket', error: 'You already have an active ticket' };
   }
 
-  // Operator-availability capacity check for the slot.
+  // Capacity is per service: one operator serves one slot for one slot
+  // duration, so a service's capacity is the operators assigned to that leaf
+  // assignment. Service-less queues fall back to the queue-wide count.
   if (slotStart) {
-    const crewRows = await tx`select get_queue_operator_count(${queueId}) as n`;
-    const maxCrew = Math.max(Number(crewRows[0]?.n ?? 1), 1);
+    const capacity = assignmentId
+      ? Number((await tx`select get_assignment_operator_count(${assignmentId}) as n`)[0]?.n ?? 0)
+      : Math.max(Number((await tx`select get_queue_operator_count(${queueId}) as n`)[0]?.n ?? 1), 1);
+    if (capacity <= 0) {
+      return { ok: false, code: 'unstaffed', error: 'This service has no operators assigned' };
+    }
     const countRows = await tx`select count(*)::int as c from tickets
                                  where queue_id = ${queueId}
                                    and status in ('waiting', 'called', 'in_progress')
-                                   and slot_start = ${slotStart.toISOString()}`;
-    if ((countRows[0]?.c ?? 0) >= maxCrew) {
+                                   and slot_start = ${slotStart.toISOString()}
+                                   and assignment_id is not distinct from ${assignmentId}`;
+    if ((countRows[0]?.c ?? 0) >= capacity) {
       return { ok: false, code: 'slot_full', error: 'This time slot is full' };
     }
 
     // A freed slot is first offered to subscribers (J3). While a pending offer
     // holds it, only that subscriber may take it; everyone else waits for the
-    // cascade to finish and the slot to unlock.
+    // cascade to finish and the slot to unlock. Reservation is per service.
     const reserved = await tx`
       select 1 from slot_offers
       where queue_id = ${queueId}
         and slot_start = ${slotStart.toISOString()}
         and status = 'pending'
         and user_id <> ${userId}
+        and assignment_id is not distinct from ${assignmentId}
       limit 1`;
     if (reserved.length > 0) {
       return { ok: false, code: 'slot_reserved', error: 'This slot is reserved for another subscriber' };

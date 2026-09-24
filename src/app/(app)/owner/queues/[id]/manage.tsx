@@ -17,6 +17,7 @@ import { Button } from '@/components/button';
 import { SOUND_NAMES, playCallSound } from '@/lib/sound';
 
 import { getQueueById, updateQueue } from '@/lib/api/queues';
+import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { getMyOrganization } from '@/lib/api/organizations';
 import {
   createQueueMonitor,
@@ -99,9 +100,10 @@ export default function QueueManageScreen() {
   const [longitude, setLongitude] = useState('');
   const [verifMethod, setVerifMethod] = useState<'none' | 'qr' | 'geolocation' | 'otp'>('none');
   const [slotDuration, setSlotDuration] = useState('30');
-  const [slotCapacity, setSlotCapacity] = useState('');
   const [calendarHorizon, setCalendarHorizon] = useState<CalendarHorizon>('month');
   const [mode, setMode] = useState<string>('queue');
+  // A booking queue can only be active with a staffed service.
+  const [hasStaffedService, setHasStaffedService] = useState(false);
   const [workingHours, setWorkingHours] = useState<Record<DayKey, DayHours>>(DEFAULT_WH);
 
   const [monitorEmail, setMonitorEmail] = useState('');
@@ -186,7 +188,7 @@ export default function QueueManageScreen() {
       getMyOrganization()
         .then((o) => setMyOrg(o))
         .catch(() => setMyOrg(null));
-      getQueueById(id).then((q) => {
+      getQueueById(id).then(async (q) => {
         if (q) {
           setName(q.name);
           setDescription(q.description ?? '');
@@ -203,11 +205,18 @@ export default function QueueManageScreen() {
           setLongitude(q.longitude ? String(q.longitude) : '');
           setVerifMethod((q.verification_method as any) ?? 'none');
           setSlotDuration(q.slot_duration ? String(q.slot_duration) : '');
-          setSlotCapacity(q.slot_capacity ? String(q.slot_capacity) : '');
           setCalendarHorizon((q.calendar_horizon as CalendarHorizon) ?? 'month');
           setMode(q.mode);
           setMonitorTheme((q as any).monitor_theme ?? 'auto');
           setMonitorSound((q as any).monitor_sound ?? 'notification-announcement');
+
+          const [local, global] = await Promise.all([
+            getQueueAssignments(id!).catch(() => []),
+            q.organization_id
+              ? getOrgAssignments(q.organization_id).catch(() => [])
+              : Promise.resolve([]),
+          ]);
+          setHasStaffedService([...global, ...local].some((a) => (a.operator_count ?? 0) > 0));
 
           if (
             q.working_hours &&
@@ -318,7 +327,6 @@ export default function QueueManageScreen() {
       longitude: longitude ? parseFloat(longitude) : null,
       verification_method: verifMethod,
       slot_duration: mode === 'booking' && slotDuration ? parseInt(slotDuration, 10) : null,
-      slot_capacity: mode === 'booking' && slotCapacity ? parseInt(slotCapacity, 10) : null,
       calendar_horizon: mode === 'booking' ? calendarHorizon : 'month',
       monitor_theme: monitorTheme,
       monitor_sound: monitorSound,
@@ -396,16 +404,29 @@ export default function QueueManageScreen() {
 
         <ThemedText type="small">{t('queue.statusName.active')}</ThemedText>
         <ThemedView style={{ flexDirection: 'row', gap: Spacing.two }}>
-          {(['active', 'paused', 'closed'] as const).map((s) => (
-            <Pressable
-              key={s}
-              style={[styles.chip, status === s && { backgroundColor: theme.backgroundSelected }]}
-              onPress={() => setStatus(s)}
-            >
-              <ThemedText>{t(`queue.statusName.${s}`)}</ThemedText>
-            </Pressable>
-          ))}
+          {(['active', 'paused', 'closed'] as const).map((s) => {
+            const blocked = s === 'active' && mode === 'booking' && !hasStaffedService;
+            return (
+              <Pressable
+                key={s}
+                disabled={blocked}
+                style={[
+                  styles.chip,
+                  status === s && { backgroundColor: theme.backgroundSelected },
+                  blocked && { opacity: 0.4 },
+                ]}
+                onPress={() => setStatus(s)}
+              >
+                <ThemedText>{t(`queue.statusName.${s}`)}</ThemedText>
+              </Pressable>
+            );
+          })}
         </ThemedView>
+        {mode === 'booking' && !hasStaffedService && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('queue.activationHint')}
+          </ThemedText>
+        )}
       </CollapsibleSection>
 
       <CollapsibleSection title={t('queue.location')}>
@@ -507,12 +528,6 @@ export default function QueueManageScreen() {
               <ThemedText style={styles.stepBtnText}>+</ThemedText>
             </Pressable>
           </ThemedView>
-          <ThemedText type="small">{t('queue.slotCapacity')}</ThemedText>
-          <ThemedInput
-            value={slotCapacity}
-            onChangeText={setSlotCapacity}
-            keyboardType="number-pad"
-          />
           <ThemedText type="small">{t('queue.horizon.label')}</ThemedText>
           <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
             {CALENDAR_HORIZONS.map((h) => (

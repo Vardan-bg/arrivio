@@ -326,17 +326,23 @@ export default function BookQueueScreen() {
 
   const refreshAvailability = useCallback(async () => {
     if (!queue) return;
-    try {
-      const { data: crew } = await supabase.rpc('get_queue_operator_count', {
-        p_queue_id: queue.id,
-      });
-      setCapacity(Math.max(crew ?? 1, 1));
-    } catch {
-      // capacity defaults to 1
+    // Availability is per service: capacity = the selected leaf's operators.
+    const assignmentId = selectedLeaf?.id ?? null;
+    if (assignmentId) {
+      setCapacity(Math.max(selectedLeaf?.operator_count ?? 0, 0));
+    } else {
+      try {
+        const { data: crew } = await supabase.rpc('get_queue_operator_count', {
+          p_queue_id: queue.id,
+        });
+        setCapacity(Math.max(crew ?? 1, 1));
+      } catch {
+        setCapacity(1);
+      }
     }
     if (dayStarts.length > 0) {
       try {
-        const rows = await getDayOccupancy(queue.id, dayStarts);
+        const rows = await getDayOccupancy(queue.id, assignmentId, dayStarts);
         const map: Record<string, number> = {};
         for (const r of rows) map[r.day] = r.taken;
         setDayTaken(map);
@@ -346,13 +352,13 @@ export default function BookQueueScreen() {
     }
     if (selectedDate) {
       try {
-        const occ = await getSlotOccupancy(queue.id, slotsForDay(selectedDate));
+        const occ = await getSlotOccupancy(queue.id, assignmentId, slotsForDay(selectedDate));
         setSlotTaken(new Set(occ.filter((o) => o.taken >= o.capacity).map((o) => o.slotStart)));
       } catch {
         // availability is best-effort
       }
     }
-  }, [queue, dayStarts, selectedDate, slotsForDay]);
+  }, [queue, dayStarts, selectedDate, slotsForDay, selectedLeaf]);
 
   useQueueRealtimeSignal(queue?.id ?? '', () => void refreshAvailability());
 
@@ -377,17 +383,34 @@ export default function BookQueueScreen() {
     setSelectedLeaf(null);
   }
 
+  // Customers only see services that have an operator (directly, or somewhere in
+  // their subtree); unstaffed services are hidden.
+  const visibleAssignments = useMemo(() => {
+    const byId = new Map(assignments.map((a) => [a.id, a]));
+    const memo = new Map<string, boolean>();
+    const staffed = (id: string): boolean => {
+      const cached = memo.get(id);
+      if (cached !== undefined) return cached;
+      const self = (byId.get(id)?.operator_count ?? 0) > 0;
+      const child = assignments.some((c) => c.parent_id === id && staffed(c.id));
+      const res = self || child;
+      memo.set(id, res);
+      return res;
+    };
+    return assignments.filter((a) => staffed(a.id));
+  }, [assignments]);
+
   const currentParent = path.length > 0 ? path[path.length - 1] : null;
   const levelItems = useMemo(
     () =>
-      assignments
+      visibleAssignments
         .filter((a) => (currentParent ? a.parent_id === currentParent.id : !a.parent_id))
         .sort((a, b) => a.sort_order - b.sort_order),
-    [assignments, currentParent],
+    [visibleAssignments, currentParent],
   );
   const hasChildren = useCallback(
-    (a: Assignment) => assignments.some((c) => c.parent_id === a.id),
-    [assignments],
+    (a: Assignment) => visibleAssignments.some((c) => c.parent_id === a.id),
+    [visibleAssignments],
   );
 
   function chooseDay(date: Date) {
@@ -435,7 +458,12 @@ export default function BookQueueScreen() {
     setError(null);
     setAlertSaved(false);
     try {
-      await saveSlotWatch(queue.id, { start, end, autoApply: false });
+      await saveSlotWatch(queue.id, {
+        assignmentId: selectedLeaf?.id ?? null,
+        start,
+        end,
+        autoApply: false,
+      });
       setAlertSaved(true);
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) {
@@ -584,6 +612,17 @@ export default function BookQueueScreen() {
                   total: selectedDays.length,
                 })}
               </ThemedText>
+            )}
+            {selectedLeaf && (
+              <PremiumButton
+                title={t('freedSlots.cta')}
+                fullWidth
+                onPress={() =>
+                  router.push(
+                    `/(app)/user/queues/${queue.id}/watch?assignment=${selectedLeaf.id}` as any,
+                  )
+                }
+              />
             )}
           </ThemedView>
         )}

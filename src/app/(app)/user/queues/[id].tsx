@@ -7,7 +7,6 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
-import { PremiumButton } from '@/components/premium';
 import { QRCodeDisplay } from '@/components/qr-code';
 import { QueueForecastCard } from '@/components/queue-forecast-card';
 import { Spacing } from '@/constants/theme';
@@ -245,11 +244,6 @@ export default function UserQueueScreen() {
           </View>
         )}
 
-        <PremiumButton
-          title={t('freedSlots.cta')}
-          fullWidth
-          onPress={() => router.push(`/(app)/user/queues/${queue.id}/watch` as any)}
-        />
       </ScrollView>
     </SafeAreaView>
   );

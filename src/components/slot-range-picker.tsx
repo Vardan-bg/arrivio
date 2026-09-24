@@ -83,11 +83,13 @@ type CellProps = {
   selected: boolean;
   pressed: boolean;
   full: boolean;
+  active: boolean;
   label: string | null;
   border: string;
   baseBg: string;
   selectedBg: string;
-  primary: string;
+  accent: string;
+  activeBg: string;
   onPress: (col: number, row: number) => void;
   onPressIn: (col: number, row: number) => void;
   onLongPress: (col: number, row: number) => void;
@@ -107,11 +109,13 @@ const Cell = memo(function Cell({
   selected,
   pressed,
   full,
+  active,
   label,
   border,
   baseBg,
   selectedBg,
-  primary,
+  accent,
+  activeBg,
   onPress,
   onPressIn,
   onLongPress,
@@ -129,10 +133,12 @@ const Cell = memo(function Cell({
         {
           left,
           top,
-          borderColor: pressed ? primary : border,
-          borderWidth: pressed ? 2 : 1,
-          backgroundColor: selected ? selectedBg : baseBg,
-          opacity: full ? 0.35 : 1,
+          // Selected = the user's pick (accent border); active = a pending
+          // offer (amber tint only, no border); pressed = transient highlight.
+          borderColor: selected || pressed ? accent : border,
+          borderWidth: selected || pressed ? 2 : 1,
+          backgroundColor: active ? activeBg : selected ? selectedBg : baseBg,
+          opacity: full && !active ? 0.35 : 1,
         },
       ]}
     >
@@ -155,6 +161,20 @@ type Props = {
   cellLabel?: (col: number, row: number) => string | null;
   /** Faint labels painted across their block of cells (month watermarks). */
   watermarks?: SlotWatermark[];
+  /** Render positions with no slot (closed / past) as non-selectable cells so
+   *  the gap reads as "closed" instead of looking like a missing cell. A range
+   *  can still span across them; they are never part of the selection. */
+  showClosed?: boolean;
+  /** Only one cell may be selected at a time (no handles, no range drag). Used
+   *  by the watch view to pick a single offered slot. */
+  singleCell?: boolean;
+  /** ISO starts of "active" cells (e.g. slots with a pending freed-slot offer):
+   *  drawn with a primary border so they stand out from the plain grid. */
+  activeCells?: Set<string>;
+  /** Border colour of the selected cell(s). Defaults to the theme primary. */
+  accent?: string;
+  /** Background tint of "active" cells. Defaults to `backgroundSelected`. */
+  activeSoft?: string;
 };
 
 export function SlotRangePicker({
@@ -167,8 +187,15 @@ export function SlotRangePicker({
   order = 'col',
   cellLabel,
   watermarks,
+  showClosed = false,
+  singleCell = false,
+  activeCells,
+  accent,
+  activeSoft,
 }: Props) {
   const theme = useTheme();
+  const accentColor = accent ?? theme.primary;
+  const activeBg = activeSoft ?? theme.backgroundSelected;
   // Which handle the next single click moves; the end handle is active by
   // default so the first click extends the range.
   const [active, setActive] = useState<'start' | 'end'>('end');
@@ -230,33 +257,40 @@ export function SlotRangePicker({
   );
 
   // Stable cell handlers (used by the memoised cells).
-  const onCellPress = useCallback((col: number, row: number) => {
-    if (longPressed.current) {
-      longPressed.current = false;
-      return;
-    }
-    const now = nowMs();
-    const isDouble =
-      now - lastTap.current < DOUBLE_TAP_MS &&
-      lastTapCell.current?.col === col &&
-      lastTapCell.current?.row === row;
-    if (isDouble) {
-      lastTap.current = 0;
-      lastTapCell.current = null;
-      emit({ start: { col, row }, end: { col, row } });
-      return;
-    }
-    lastTap.current = now;
-    lastTapCell.current = { col, row };
-    const current = valueRef.current;
-    if (!current) {
-      emit({ start: { col, row }, end: { col, row } });
-    } else if (activeRef.current === 'start') {
-      emit({ start: { col, row }, end: current.end });
-    } else {
-      emit({ start: current.start, end: { col, row } });
-    }
-  }, [emit]);
+  const onCellPress = useCallback(
+    (col: number, row: number) => {
+      if (longPressed.current) {
+        longPressed.current = false;
+        return;
+      }
+      if (singleCell) {
+        emit({ start: { col, row }, end: { col, row } });
+        return;
+      }
+      const now = nowMs();
+      const isDouble =
+        now - lastTap.current < DOUBLE_TAP_MS &&
+        lastTapCell.current?.col === col &&
+        lastTapCell.current?.row === row;
+      if (isDouble) {
+        lastTap.current = 0;
+        lastTapCell.current = null;
+        emit({ start: { col, row }, end: { col, row } });
+        return;
+      }
+      lastTap.current = now;
+      lastTapCell.current = { col, row };
+      const current = valueRef.current;
+      if (!current) {
+        emit({ start: { col, row }, end: { col, row } });
+      } else if (activeRef.current === 'start') {
+        emit({ start: { col, row }, end: current.end });
+      } else {
+        emit({ start: current.start, end: { col, row } });
+      }
+    },
+    [emit, singleCell],
+  );
 
   const onCellPressIn = useCallback(() => {
     longPressed.current = false;
@@ -371,6 +405,12 @@ export function SlotRangePicker({
           const drag = cellDrag.current;
           cellDrag.current = null;
           if (!drag || drag.moved) return;
+          // Single-cell mode: a click is a pick, never a range (the cells'
+          // own onPress is unreachable on web — the layer sits above them).
+          if (singleCell) {
+            emit({ start: drag.start, end: drag.start });
+            return;
+          }
           const now = nowMs();
           const isDouble =
             now - lastTap.current < DOUBLE_TAP_MS &&
@@ -394,7 +434,7 @@ export function SlotRangePicker({
           }
         },
       }),
-    [cellFromPoint, emit],
+    [cellFromPoint, emit, singleCell],
   );
 
   // Native touch drag: only claims the gesture once a long-press has armed it
@@ -480,7 +520,19 @@ export function SlotRangePicker({
           {rows.map((_label, row) =>
             columns.map((c, col) => {
               const slot = slotAt(col, row);
-              if (!slot) return null;
+              if (!slot) {
+                if (!showClosed) return null;
+                return (
+                  <View
+                    key={`${c.key}:${row}:closed`}
+                    style={[
+                      styles.cell,
+                      styles.closed,
+                      { left: cellLeft(col), top: cellTop(row), borderColor: theme.border },
+                    ]}
+                  />
+                );
+              }
               return (
                 <Cell
                   key={`${c.key}:${row}`}
@@ -491,11 +543,13 @@ export function SlotRangePicker({
                   selected={inRange({ col, row })}
                   pressed={pressed?.col === col && pressed?.row === row}
                   full={taken?.has(slot.start.toISOString()) ?? false}
+                  active={activeCells?.has(slot.start.toISOString()) ?? false}
                   label={cellLabel?.(col, row) ?? null}
                   border={theme.border}
                   baseBg={theme.backgroundElement}
                   selectedBg={theme.backgroundSelected}
-                  primary={theme.primary}
+                  accent={accentColor}
+                  activeBg={activeBg}
                   onPress={onCellPress}
                   onPressIn={onCellPressIn}
                   onLongPress={onCellLongPress}
@@ -536,7 +590,7 @@ export function SlotRangePicker({
           {/* Right-triangle handles: legs = HANDLE, the 90° vertex sits exactly
               on the start cell's top-left / end cell's bottom-right corner, so
               the two hypotenuses face each other across the selected range. */}
-          {value && (
+          {!singleCell && value && (
             <>
               <View
                 {...startResponder.panHandlers}
@@ -634,6 +688,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cellLabel: { fontSize: 11, opacity: 0.7 },
+  closed: { opacity: 0.3, borderStyle: 'dashed' },
   watermark: {
     position: 'absolute',
     zIndex: 2,

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router, usePathname } from 'expo-router';
-import { Check, LogOut, Moon, Settings, ShieldCheck, Sparkles, Sun } from 'lucide-react-native';
+import { Bell, Check, LogOut, Moon, Settings, ShieldCheck, Sparkles, Sun } from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -125,6 +125,20 @@ export function HeaderRight() {
                 Operators have no subscription product, so the entry is hidden. */}
             {activeView !== 'operator' && (
               <>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    close();
+                    router.push('/(app)/user/watches' as any);
+                  }}
+                  style={styles.menuItem}
+                >
+                  <View style={styles.menuItemLeft}>
+                    <Bell size={14} color={theme.text} />
+                    <ThemedText>{t('freedSlots.myWatches')}</ThemedText>
+                  </View>
+                </Pressable>
+                <View style={[styles.divider, { backgroundColor: theme.border }]} />
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {

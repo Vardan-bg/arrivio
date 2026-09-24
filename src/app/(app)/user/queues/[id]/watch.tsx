@@ -7,26 +7,29 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { PremiumButton } from '@/components/premium';
 import { SlotRangePicker, type SlotCell, type SlotRange } from '@/components/slot-range-picker';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useQueueRealtimeSignal } from '@/hooks/use-queue-realtime';
+import { ApiError } from '@/lib/api-client';
 import { getQueueById } from '@/lib/api/queues';
+import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
+import { bookTicket } from '@/lib/api/tickets';
 import {
   claimFreedSlot,
-  declineFreedSlot,
-  getSlotDensity,
   getSlotOccupancy,
   getSlotWatch,
   removeSlotWatch,
   saveSlotWatch,
-  type SlotDensity,
   type SlotOffer,
   type SlotWatch,
+  type WatchQuota,
 } from '@/lib/api/freed-slots';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'>;
+type Assignment = Tables<'queue_assignments'>;
 type DayHours = { enabled?: boolean; start?: string; end?: string };
 
 const JS_DAY_TO_KEY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
@@ -39,20 +42,35 @@ function minutesOf(hhmm: string): number {
   return h * 60 + m;
 }
 
+/**
+ * Freed-slot view for one queue + service.
+ *
+ * A watch set at **day** granularity (from the booking calendar) opens the day
+ * of the freed slot with that slot preselected; a watch set at **time**
+ * granularity shows the range. Either way the grid is single-cell (pick the
+ * offered slot) and pending offers appear as active cells, so the whole thing
+ * is one tap to claim.
+ */
 export default function SlotWatchScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, assignment, mode } = useLocalSearchParams<{
+    id: string;
+    assignment?: string;
+    mode?: string;
+  }>();
   const queueId = id ?? '';
+  const assignmentId = assignment ?? null;
 
   const [queue, setQueue] = useState<QueueRow | null>(null);
+  const [services, setServices] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [locked, setLocked] = useState(false);
   const [watch, setWatch] = useState<SlotWatch | null>(null);
   const [offers, setOffers] = useState<SlotOffer[]>([]);
+  const [quota, setQuota] = useState<WatchQuota>({ used: 0, limit: 3 });
   const [selection, setSelection] = useState<SlotRange | null>(null);
   const [autoApply, setAutoApply] = useState(false);
-  const [density, setDensity] = useState<SlotDensity | null>(null);
   const [taken, setTaken] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,8 +80,35 @@ export default function SlotWatchScreen() {
   const hasConfiguredHours = useMemo(() => Object.values(hours).some((h) => h?.enabled), [hours]);
   const slotDuration = queue?.slot_duration ?? 30;
 
-  // Columns: the next days that are open, chronologically.
+  // Day-granularity watch = its range starts at local midnight.
+  const dayWatch = useMemo(() => {
+    if (!watch) return false;
+    const d = new Date(watch.range_start);
+    return d.getHours() === 0 && d.getMinutes() === 0;
+  }, [watch]);
+
+  // The day a day-granularity view focuses on: the offered slot's day, else the
+  // watch's first day.
+  const focusDate = useMemo(() => {
+    if (!dayWatch) return null;
+    const src = offers[0]?.slot_start ?? watch?.range_start;
+    if (!src) return null;
+    const d = new Date(src);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }, [dayWatch, offers, watch]);
+
   const columns = useMemo(() => {
+    if (dayWatch) {
+      if (!focusDate) return [] as { label: string; key: string; date: Date }[];
+      const key = JS_DAY_TO_KEY[focusDate.getDay()];
+      return [
+        {
+          key: focusDate.toISOString(),
+          date: focusDate,
+          label: `${t(`days.${key}`)} ${focusDate.getDate()}/${focusDate.getMonth() + 1}`,
+        },
+      ];
+    }
     const out: { label: string; key: string; date: Date }[] = [];
     const today = new Date();
     for (let i = 0; i < DAYS_AHEAD; i++) {
@@ -77,9 +122,8 @@ export default function SlotWatchScreen() {
       });
     }
     return out;
-  }, [hours, hasConfiguredHours, t]);
+  }, [dayWatch, focusDate, hours, hasConfiguredHours, t]);
 
-  // Rows: the union of slot start times across those days.
   const rows = useMemo(() => {
     const set = new Set<string>();
     for (const col of columns) {
@@ -94,9 +138,7 @@ export default function SlotWatchScreen() {
       let m = minutesOf(win.start);
       const end = minutesOf(win.end);
       while (m < end && set.size < MAX_ROWS) {
-        set.add(
-          `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`,
-        );
+        set.add(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
         m += slotDuration;
       }
     }
@@ -122,13 +164,11 @@ export default function SlotWatchScreen() {
       const start = new Date(column.date);
       start.setHours(Math.floor(m / 60), m % 60, 0, 0);
       if (start <= new Date()) return null;
-      const end = new Date(start.getTime() + slotDuration * 60000);
-      return { start, end };
+      return { start, end: new Date(start.getTime() + slotDuration * 60000) };
     },
     [columns, rows, hours, hasConfiguredHours, slotDuration],
   );
 
-  // Every bookable slot on the grid, for occupancy.
   const allSlots = useMemo(() => {
     const out: Date[] = [];
     for (let c = 0; c < columns.length; c++) {
@@ -140,65 +180,92 @@ export default function SlotWatchScreen() {
     return out;
   }, [columns.length, rows.length, slotAt]);
 
-  const selectedSlots = useMemo(() => {
-    if (!selection) return [];
-    const out: Date[] = [];
-    for (let c = selection.start.col; c <= selection.end.col; c++) {
-      for (let r = selection.start.row; r <= selection.end.row; r++) {
-        const cell = slotAt(c, r);
-        if (cell) out.push(cell.start);
-      }
-    }
-    return out.sort((a, b) => a.getTime() - b.getTime());
+  const activeOffers = useMemo(
+    () => new Set(offers.map((o) => new Date(o.slot_start).toISOString())),
+    [offers],
+  );
+
+  const selectedStart = useMemo(() => {
+    if (!selection) return null;
+    const cell = slotAt(selection.start.col, selection.start.row);
+    return cell ? cell.start.toISOString() : null;
   }, [selection, slotAt]);
+
+  const selectedOffer = useMemo(
+    () => offers.find((o) => new Date(o.slot_start).toISOString() === selectedStart) ?? null,
+    [offers, selectedStart],
+  );
+
+  const selectedCellObj = useMemo(
+    () => (selection ? slotAt(selection.start.col, selection.start.row) : null),
+    [selection, slotAt],
+  );
+
+  // A pending offer — or ?mode=claim from the watches tab — turns the screen
+  // into a claim view (no range editing): the offered slot is preselected,
+  // other free slots stay selectable, and the footer offers Stop / Claim
+  // instead of Save.
+  const offerMode = offers.length > 0;
+  const claimMode = offerMode || mode === 'claim';
+  const selectedTaken = selectedStart ? taken.has(selectedStart) : false;
+  const canAccept = !!selectedCellObj && (!!selectedOffer || !selectedTaken);
+  // One label for both cases — a reserved offer and a free slot are the same
+  // "claim it" action to the user.
+  const acceptLabel = t('freedSlots.claim');
+
+  // Ticking countdown to when the reservation lapses (the slot opens to
+  // everyone) — the soonest expiry across the pending offers.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (offers.length === 0) return;
+    const timer = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [offers.length]);
+
+  const remaining = useMemo(() => {
+    if (offers.length === 0) return '';
+    const expiry = offers.reduce(
+      (min, o) => Math.min(min, new Date(o.expires_at).getTime()),
+      Number.POSITIVE_INFINITY,
+    );
+    const ms = Math.max(0, expiry - nowTick);
+    return `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
+  }, [offers, nowTick]);
 
   const refreshOccupancy = useCallback(async () => {
     if (!queueId || allSlots.length === 0) return;
     try {
-      const occ = await getSlotOccupancy(queueId, allSlots);
+      const occ = await getSlotOccupancy(queueId, assignmentId, allSlots);
       setTaken(new Set(occ.filter((o) => o.taken >= o.capacity).map((o) => o.slotStart)));
     } catch {
-      // occupancy is best-effort; the picker still works without it
+      // occupancy is best-effort
     }
-  }, [queueId, allSlots]);
+  }, [queueId, assignmentId, allSlots]);
 
   const refreshOffers = useCallback(async () => {
     if (!queueId) return;
     try {
-      const { offers: o } = await getSlotWatch(queueId);
-      setOffers(o);
+      const res = await getSlotWatch(queueId, assignmentId);
+      setOffers(res.offers);
     } catch {
       // keep the offers we already have
     }
-  }, [queueId]);
+  }, [queueId, assignmentId]);
 
-  // Live: a ticket change on this queue re-reads availability and may have
-  // handed this user a freed slot, so re-check the offers too.
   useQueueRealtimeSignal(queueId, () => {
     void refreshOccupancy();
     void refreshOffers();
   });
 
-  // Map an existing watch back onto grid positions.
-  const selectionFromWatch = useCallback(
-    (w: SlotWatch): SlotRange | null => {
-      let start: { col: number; row: number } | null = null;
-      let end: { col: number; row: number } | null = null;
-      const from = new Date(w.range_start).getTime();
-      const to = new Date(w.range_end).getTime();
+  const cellForStart = useCallback(
+    (iso: string): SlotRange | null => {
       for (let c = 0; c < columns.length; c++) {
         for (let r = 0; r < rows.length; r++) {
           const cell = slotAt(c, r);
-          if (!cell) continue;
-          const s = cell.start.getTime();
-          if (s >= from && s < to) {
-            if (!start) start = { col: c, row: r };
-            end = { col: c, row: r };
-          }
+          if (cell && cell.start.toISOString() === iso) return { start: { col: c, row: r }, end: { col: c, row: r } };
         }
       }
-      if (!start || !end) return null;
-      return { start, end };
+      return null;
     },
     [columns.length, rows.length, slotAt],
   );
@@ -212,6 +279,17 @@ export default function SlotWatchScreen() {
     return null;
   }, [columns.length, rows.length, slotAt]);
 
+  const firstFree = useCallback((): SlotRange | null => {
+    for (let c = 0; c < columns.length; c++) {
+      for (let r = 0; r < rows.length; r++) {
+        const cell = slotAt(c, r);
+        if (cell && !taken.has(cell.start.toISOString()))
+          return { start: { col: c, row: r }, end: { col: c, row: r } };
+      }
+    }
+    return null;
+  }, [columns.length, rows.length, slotAt, taken]);
+
   useFocusEffect(
     useCallback(() => {
       if (!queueId) return;
@@ -221,14 +299,27 @@ export default function SlotWatchScreen() {
         try {
           const q = await getQueueById(queueId);
           setQueue(q as QueueRow | null);
+          const orgId = (q as QueueRow | null)?.organization_id ?? null;
+          const [local, global] = await Promise.all([
+            getQueueAssignments(queueId).catch(() => [] as Assignment[]),
+            orgId ? getOrgAssignments(orgId).catch(() => [] as Assignment[]) : Promise.resolve([] as Assignment[]),
+          ]);
+          const all = [...global, ...local];
+          const withChildren = new Set(all.filter((a) => a.parent_id).map((a) => a.parent_id!));
+          setServices(all.filter((a) => !withChildren.has(a.id) && (a.operator_count ?? 0) > 0));
         } catch {
           setQueue(null);
         }
+        if (!assignmentId) {
+          setLoading(false);
+          return;
+        }
         try {
-          const { watch: w, offers: o } = await getSlotWatch(queueId);
-          setWatch(w);
-          setOffers(o);
-          setAutoApply(w?.auto_apply ?? false);
+          const res = await getSlotWatch(queueId, assignmentId);
+          setWatch(res.watch);
+          setOffers(res.offers);
+          setQuota(res.quota);
+          setAutoApply(res.watch?.auto_apply ?? false);
           initialized.current = false;
         } catch {
           setLocked(true);
@@ -236,61 +327,55 @@ export default function SlotWatchScreen() {
           setLoading(false);
         }
       })();
-    }, [queueId]),
+    }, [queueId, assignmentId]),
   );
 
-  // Default the selection once the grid exists (existing watch range, else first
-  // bookable cell) so the two handles are visible immediately.
+  // Preselect: the offered slot first, else the watch's first cell, else the
+  // first bookable cell — so the user lands on something actionable.
   useEffect(() => {
     if (initialized.current || columns.length === 0 || rows.length === 0) return;
-    const fromWatch = watch ? selectionFromWatch(watch) : null;
-    setSelection(fromWatch ?? firstEnabled());
+    const fromOffer = offers[0] ? cellForStart(new Date(offers[0].slot_start).toISOString()) : null;
+    const fromWatch = watch ? cellForStart(new Date(watch.range_start).toISOString()) : null;
+    setSelection(fromOffer ?? fromWatch ?? firstEnabled());
     initialized.current = true;
-  }, [watch, columns.length, rows.length, selectionFromWatch, firstEnabled]);
+  }, [offers, watch, columns.length, rows.length, cellForStart, firstEnabled]);
 
   useEffect(() => {
-    // Async external sync (occupancy); the setState happens after the await.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refreshOccupancy();
   }, [refreshOccupancy]);
 
-  // Density: users applied / selected slots, debounced so dragging is smooth.
+  // In the claim view without an offer, land on a free cell — the first grid
+  // cell is often full, which would leave the footer disabled on arrival.
   useEffect(() => {
-    if (!queueId || locked || selectedSlots.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDensity(null);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const d = await getSlotDensity(queueId, selectedSlots);
-        if (!cancelled) setDensity(d);
-      } catch {
-        if (!cancelled) setDensity(null);
-      }
-    }, 250);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [queueId, locked, selectedSlots]);
+    if (!claimMode || offerMode || !initialized.current) return;
+    if (selectedCellObj && !taken.has(selectedCellObj.start.toISOString())) return;
+    const free = firstFree();
+    if (!free) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelection(free);
+  }, [claimMode, offerMode, selectedCellObj, taken, firstFree]);
 
   async function handleSave() {
-    if (!selectedSlots.length) return;
+    if (!selection) return;
+    const cell = slotAt(selection.start.col, selection.start.row);
+    if (!cell) return;
     setSaving(true);
     setError(null);
     try {
       const saved = await saveSlotWatch(queueId, {
-        start: selectedSlots[0],
-        end: selectedSlots[selectedSlots.length - 1],
+        assignmentId,
+        start: cell.start,
+        end: cell.end,
         autoApply,
       });
       setWatch(saved);
-      const { offers: o } = await getSlotWatch(queueId);
-      setOffers(o);
-    } catch {
-      setError(t('freedSlots.errSave'));
+      const res = await getSlotWatch(queueId, assignmentId);
+      setOffers(res.offers);
+      setQuota(res.quota);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      setError(/watch_limit/.test(msg) ? t('freedSlots.watchLimit') : t('freedSlots.errSave'));
     } finally {
       setSaving(false);
     }
@@ -299,26 +384,53 @@ export default function SlotWatchScreen() {
   async function handleRemove() {
     setSaving(true);
     try {
-      await removeSlotWatch(queueId);
+      await removeSlotWatch(queueId, assignmentId);
       setWatch(null);
+      const res = await getSlotWatch(queueId, assignmentId);
+      setQuota(res.quota);
     } finally {
       setSaving(false);
     }
   }
 
-  async function resolveOffer(offerId: string, action: 'claim' | 'decline') {
+  // Accept the selection: claim the offer if one is selected, otherwise book the
+  // free slot. Stop just leaves the screen (offers stay pending until expiry).
+  async function handleAccept() {
+    if (!queueId || !selectedCellObj) return;
+    setSaving(true);
+    setError(null);
     try {
-      if (action === 'claim') await claimFreedSlot(offerId);
-      else await declineFreedSlot(offerId);
-    } catch {
-      // another offer may have taken it first; refresh below anyway
+      if (selectedOffer) {
+        await claimFreedSlot(selectedOffer.id);
+      } else {
+        await bookTicket({
+          queueId,
+          assignmentId,
+          slotStart: selectedCellObj.start,
+          slotEnd: selectedCellObj.end,
+        });
+      }
+      router.replace(`/(app)/user/queues/${queueId}` as never);
+    } catch (e) {
+      const msg = e instanceof ApiError ? e.message : '';
+      setError(
+        /active/i.test(msg)
+          ? t('book.errActiveTicket')
+          : /reserved/i.test(msg)
+            ? t('book.errSlotReserved')
+            : t('freedSlots.errBook'),
+      );
+      await refreshOffers();
+      await refreshOccupancy();
+    } finally {
+      setSaving(false);
     }
-    try {
-      const { offers: o } = await getSlotWatch(queueId);
-      setOffers(o);
-    } catch {
-      setOffers([]);
-    }
+  }
+
+  function handleStop() {
+    // Opened cold from a notification there is nothing to go back to.
+    if (router.canGoBack()) router.back();
+    else router.replace('/(app)/user' as never);
   }
 
   if (loading) {
@@ -327,6 +439,30 @@ export default function SlotWatchScreen() {
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
+      </SafeAreaView>
+    );
+  }
+
+  if (!assignmentId) {
+    return (
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+        <Stack.Screen options={{ title: t('freedSlots.title') }} />
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <ThemedText type="subtitle">{t('freedSlots.pickService')}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('freedSlots.pickServiceHint')}
+          </ThemedText>
+          {services.length === 0 && <ThemedText type="small">{t('freedSlots.noServices')}</ThemedText>}
+          {services.map((s) => (
+            <Button
+              key={s.id}
+              title={s.name}
+              variant="secondary"
+              fullWidth
+              onPress={() => router.setParams({ assignment: s.id })}
+            />
+          ))}
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -351,93 +487,113 @@ export default function SlotWatchScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: t('freedSlots.title'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen
+        options={{
+          title: claimMode
+            ? offerMode
+              ? t('freedSlots.offerTitle')
+              : t('freedSlots.pickSlotTitle')
+            : t('freedSlots.title'),
+          headerBackTitle: t('common.back'),
+        }}
+      />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <ThemedText type="small" themeColor="textSecondary">
-          {t('freedSlots.subtitle')}
-        </ThemedText>
-
-        {offers.map((offer) => (
-          <ThemedView
-            key={offer.id}
-            style={[styles.offerCard, { borderColor: theme.primary }]}
-          >
-            <ThemedText type="smallBold">{t('freedSlots.offerTitle')}</ThemedText>
-            <ThemedText type="small">
-              {t('freedSlots.offerAt', {
-                queue: queue?.name ?? '',
-                time: new Date(offer.slot_start).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                }),
-                date: new Date(offer.slot_start).toLocaleDateString(),
-              })}
+        {claimMode ? (
+          <>
+            <ThemedText type="subtitle">
+              {offerMode ? t('freedSlots.offerTitle') : t('freedSlots.pickSlotTitle')}
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              {t('freedSlots.offerExpires', {
-                time: new Date(offer.expires_at).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                }),
-              })}
+              {offerMode ? t('freedSlots.tapActiveHint') : t('freedSlots.pickSlotHint')}
             </ThemedText>
-            <View style={styles.offerActions}>
-              <Button title={t('freedSlots.claim')} onPress={() => void resolveOffer(offer.id, 'claim')} />
-              <Button
-                title={t('freedSlots.decline')}
-                variant="secondary"
-                onPress={() => void resolveOffer(offer.id, 'decline')}
+            {offerMode && (
+              <>
+                <ThemedText type="smallBold" style={{ color: theme.premium }}>
+                  {t('freedSlots.expiresIn', { time: remaining })}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('freedSlots.reservedHint')}
+                </ThemedText>
+              </>
+            )}
+            {columns.length === 0 || rows.length === 0 ? (
+              <ThemedText type="small">{t('freedSlots.noSlots')}</ThemedText>
+            ) : (
+              <SlotRangePicker
+                columns={columns}
+                rows={rows}
+                slotAt={slotAt}
+                taken={taken}
+                activeCells={activeOffers}
+                value={selection}
+                onChange={setSelection}
+                showClosed
+                singleCell
+                accent={theme.brand}
+                activeSoft={theme.premiumSoft}
               />
-            </View>
-          </ThemedView>
-        ))}
+            )}
+          </>
+        ) : (
+          <>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('freedSlots.subtitle')}
+            </ThemedText>
 
-        <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-          <ThemedText type="subtitle">{t('freedSlots.rangeLabel')}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {t('freedSlots.rangeHint')}
-          </ThemedText>
-          {columns.length === 0 || rows.length === 0 ? (
-            <ThemedText type="small">{t('freedSlots.noSlots')}</ThemedText>
-          ) : (
-            <SlotRangePicker
-              columns={columns}
-              rows={rows}
-              slotAt={slotAt}
-              taken={taken}
-              value={selection}
-              onChange={setSelection}
-            />
-          )}
-          <ThemedText type="small" themeColor="textSecondary">
-            {density
-              ? t('freedSlots.density', { applied: density.applied, slots: density.slots })
-              : selectedSlots.length > 0
-                ? t('freedSlots.slotsSelected', { count: selectedSlots.length })
-                : t('freedSlots.rangeHint')}
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-          <View style={styles.switchRow}>
-            <ThemedView style={{ flex: 1 }}>
-              <ThemedText type="smallBold">{t('freedSlots.autoApply')}</ThemedText>
+            <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+              <ThemedText type="subtitle">{t('freedSlots.rangeLabel')}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                {t('freedSlots.autoApplyHint')}
+                {t('freedSlots.rangeHint')}
+              </ThemedText>
+              {columns.length === 0 || rows.length === 0 ? (
+                <ThemedText type="small">{t('freedSlots.noSlots')}</ThemedText>
+              ) : (
+                <SlotRangePicker
+                  columns={columns}
+                  rows={rows}
+                  slotAt={slotAt}
+                  taken={taken}
+                  activeCells={activeOffers}
+                  value={selection}
+                  onChange={setSelection}
+                  showClosed
+                  singleCell
+                  accent={theme.brand}
+                  activeSoft={theme.premiumSoft}
+                />
+              )}
+              <ThemedText type="small" themeColor="textSecondary">
+                {selectedStart
+                  ? new Date(selectedStart).toLocaleString()
+                  : t('freedSlots.rangeHint')}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('freedSlots.quota', { used: quota.used, limit: quota.limit })}
               </ThemedText>
             </ThemedView>
-            <Switch value={autoApply} onValueChange={setAutoApply} />
-          </View>
-        </ThemedView>
 
-        {watch && (
-          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-            <ThemedText type="small">{t('freedSlots.watching')}</ThemedText>
-            <ThemedText type="smallBold">
-              {new Date(watch.range_start).toLocaleString()} →{' '}
-              {new Date(watch.range_end).toLocaleString()}
-            </ThemedText>
-          </ThemedView>
+            <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+              <View style={styles.switchRow}>
+                <ThemedView style={{ flex: 1 }}>
+                  <ThemedText type="smallBold">{t('freedSlots.autoApply')}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('freedSlots.autoApplyHint')}
+                  </ThemedText>
+                </ThemedView>
+                <Switch value={autoApply} onValueChange={setAutoApply} />
+              </View>
+            </ThemedView>
+
+            {watch && (
+              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+                <ThemedText type="small">{t('freedSlots.watching')}</ThemedText>
+                <ThemedText type="smallBold">
+                  {new Date(watch.range_start).toLocaleString()} →{' '}
+                  {new Date(watch.range_end).toLocaleString()}
+                </ThemedText>
+              </ThemedView>
+            )}
+          </>
         )}
 
         {error && (
@@ -448,20 +604,43 @@ export default function SlotWatchScreen() {
       </ScrollView>
 
       <ThemedView style={styles.footer}>
-        {watch && (
-          <Button
-            title={t('freedSlots.remove')}
-            variant="secondary"
-            disabled={saving}
-            onPress={() => void handleRemove()}
-          />
+        {claimMode ? (
+          <>
+            <Button
+              title={t('freedSlots.stop')}
+              variant="secondary"
+              disabled={saving}
+              onPress={handleStop}
+            />
+            <PremiumButton
+              title={acceptLabel}
+              fullWidth
+              disabled={!canAccept || saving}
+              loading={saving}
+              onPress={() => void handleAccept()}
+              style={styles.accept}
+            />
+          </>
+        ) : (
+          <>
+            {watch && (
+              <Button
+                title={t('freedSlots.remove')}
+                variant="secondary"
+                disabled={saving}
+                onPress={() => void handleRemove()}
+              />
+            )}
+            <Button
+              title={
+                saving ? t('common.loading') : watch ? t('freedSlots.update') : t('freedSlots.save')
+              }
+              fullWidth
+              disabled={saving || !selection}
+              onPress={() => void handleSave()}
+            />
+          </>
         )}
-        <Button
-          title={saving ? t('common.loading') : watch ? t('freedSlots.update') : t('freedSlots.save')}
-          fullWidth
-          disabled={saving || selectedSlots.length === 0}
-          onPress={() => void handleSave()}
-        />
       </ThemedView>
     </SafeAreaView>
   );
@@ -478,8 +657,7 @@ const styles = StyleSheet.create({
   },
   scroll: { padding: Spacing.four, gap: Spacing.three },
   card: { gap: Spacing.two, padding: Spacing.three, borderWidth: 1, borderRadius: Spacing.three },
-  offerCard: { gap: Spacing.one, padding: Spacing.three, borderWidth: 2, borderRadius: Spacing.three },
-  offerActions: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.one },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   footer: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.four },
+  accept: { flex: 1 },
 });

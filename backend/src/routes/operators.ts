@@ -154,6 +154,39 @@ export async function operatorRoutes(app: FastifyInstance) {
       } else {
         return reply.code(400).send({ error: 'queueId or orgId is required' });
       }
+      // Registered users keep their operators: while the queue (or any queue of
+      // the org, for a global assignment) has active tickets, assignments can
+      // be added but not removed.
+      if (queueId) {
+        const active = await sql<{ c: number }[]>`
+          select count(*)::int as c from tickets
+          where queue_id = ${queueId} and status in ('waiting', 'called', 'in_progress')`;
+        if ((active[0]?.c ?? 0) > 0) {
+          const current = await sql<{ assignment_id: string }[]>`
+            select assignment_id from operator_assignments
+            where operator_id = ${operatorId} and queue_id = ${queueId}`;
+          if (current.some((r) => !assignmentIds.includes(r.assignment_id))) {
+            return reply.code(409).send({ error: 'queue_has_active_tickets' });
+          }
+        }
+      } else if (orgId) {
+        const active = await sql<{ c: number }[]>`
+          select count(*)::int as c
+          from tickets t join queues q on q.id = t.queue_id
+          where q.organization_id = ${orgId} and t.status in ('waiting', 'called', 'in_progress')`;
+        if ((active[0]?.c ?? 0) > 0) {
+          const current = await sql<{ assignment_id: string }[]>`
+            select assignment_id from operator_assignments
+            where operator_id = ${operatorId}
+              and assignment_id in (
+                select id from queue_assignments
+                where organization_id = ${orgId} and scope = 'org'
+              )`;
+          if (current.some((r) => !assignmentIds.includes(r.assignment_id))) {
+            return reply.code(409).send({ error: 'queue_has_active_tickets' });
+          }
+        }
+      }
       await sql.begin(async (tx) => {
         let globalIds: string[] = [];
         if (orgId) {
@@ -220,6 +253,13 @@ export async function operatorRoutes(app: FastifyInstance) {
       }
       if (!(await staffOnQueue(row.queue_id, request.userId))) {
         return reply.code(403).send({ error: 'forbidden' });
+      }
+      // Do not strand registered users by removing their operator.
+      const active = await sql<{ c: number }[]>`
+        select count(*)::int as c from tickets
+        where queue_id = ${row.queue_id} and status in ('waiting', 'called', 'in_progress')`;
+      if ((active[0]?.c ?? 0) > 0) {
+        return reply.code(409).send({ error: 'queue_has_active_tickets' });
       }
       await sql`delete from queue_operators where id = ${request.params.id}`;
       return { success: true };
@@ -474,6 +514,24 @@ export async function operatorRoutes(app: FastifyInstance) {
         }
       } else if (!(await getOrgRole(row.organization_id, request.userId))) {
         return reply.code(403).send({ error: 'forbidden' });
+      }
+      // A service with registered users cannot be deleted out from under them.
+      if (row.scope === 'queue' && row.queue_id) {
+        const active = await sql<{ c: number }[]>`
+          select count(*)::int as c from tickets
+          where queue_id = ${row.queue_id} and status in ('waiting', 'called', 'in_progress')`;
+        if ((active[0]?.c ?? 0) > 0) {
+          return reply.code(409).send({ error: 'queue_has_active_tickets' });
+        }
+      } else if (row.scope === 'org' && row.organization_id) {
+        const active = await sql<{ c: number }[]>`
+          select count(*)::int as c
+          from tickets t join queues q on q.id = t.queue_id
+          where q.organization_id = ${row.organization_id}
+            and t.status in ('waiting', 'called', 'in_progress')`;
+        if ((active[0]?.c ?? 0) > 0) {
+          return reply.code(409).send({ error: 'queue_has_active_tickets' });
+        }
       }
       try {
         await sql`delete from queue_assignments where id = ${request.params.id}`;

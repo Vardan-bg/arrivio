@@ -98,21 +98,35 @@ export async function createQueue(
     capacity?: number;
   } = { name: 'q' },
 ): Promise<{ id: string }> {
+  const mode = opts.mode ?? 'queue';
+  const status = opts.status ?? 'active';
+  // A booking queue can only be active with a staffed service (DB trigger), so
+  // create it paused, add a service + operator, then activate it.
   const rows = await sql`
     insert into queues (organization_id, owner_id, name, mode, status, is_paid, ticket_price, currency, capacity)
     values (
       ${orgId},
       ${ownerId},
       ${opts.name},
-      ${opts.mode ?? 'queue'},
-      ${opts.status ?? 'active'},
+      ${mode},
+      ${mode === 'booking' && status === 'active' ? 'paused' : status},
       ${opts.isPaid ?? false},
       ${opts.price ?? null},
       ${opts.currency ?? 'USD'},
       ${opts.capacity ?? null}
     )
     returning id`;
-  return rows[0] as { id: string };
+  const queue = rows[0] as { id: string };
+  if (mode === 'booking' && status === 'active') {
+    const asgn = await sql`
+      insert into queue_assignments (queue_id, name, scope, sort_order)
+      values (${queue.id}, 'Default', 'queue', 0) returning id`;
+    await sql`
+      insert into operator_assignments (operator_id, assignment_id, queue_id)
+      values (${ownerId}, ${asgn[0].id}, ${queue.id})`;
+    await sql`update queues set status = 'active' where id = ${queue.id}`;
+  }
+  return queue;
 }
 
 export async function cleanupFixture(ids: TestIds): Promise<void> {

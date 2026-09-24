@@ -1,4 +1,11 @@
-import { DarkTheme, DefaultTheme, Slot, ThemeProvider as NavThemeProvider } from 'expo-router';
+import { useEffect } from 'react';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Slot,
+  ThemeProvider as NavThemeProvider,
+  router,
+} from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -10,6 +17,13 @@ import { LocationProvider } from '@/contexts/location';
 import { ThemeProvider, useThemeContext } from '@/contexts/theme';
 import '@/global.css';
 import '@/i18n';
+
+/** Open the screen a notification points at (currently freed-slot offers). */
+function routeFromNotification(data: Record<string, unknown> | undefined | null): string | null {
+  if (!data || data.type !== 'freed_slot' || typeof data.queueId !== 'string') return null;
+  const assignment = typeof data.assignmentId === 'string' ? `?assignment=${data.assignmentId}` : '';
+  return `/(app)/user/queues/${data.queueId}/watch${assignment}`;
+}
 
 SplashScreen.preventAutoHideAsync();
 
@@ -42,8 +56,26 @@ const navTheme = (scheme: 'light' | 'dark') => {
   };
 };
 
+function useNotificationRouting() {
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const open = (response: Notifications.NotificationResponse | null) => {
+      const route = routeFromNotification(
+        response?.notification.request.content.data as Record<string, unknown> | undefined,
+      );
+      if (route) router.push(route as never);
+    };
+    // Tapping while the app is running.
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    // Cold start: the tap that launched the app.
+    void Notifications.getLastNotificationResponseAsync().then(open);
+    return () => sub.remove();
+  }, []);
+}
+
 function RootLayoutInner() {
   const { preference } = useThemeContext();
+  useNotificationRouting();
   return (
     <NavThemeProvider value={navTheme(preference)}>
       <Slot />

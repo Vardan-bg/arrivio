@@ -99,7 +99,9 @@ async function realtimePlugin(app: FastifyInstance) {
         }
         let userId = '';
         try {
-          const payload = app.jwt.verify<{ sub?: string }>(msg.token);
+          // The secret resolver is a function, so verify resolves async —
+          // without await, `sub` is a Promise and every subscribe is rejected.
+          const payload = await app.jwt.verify<{ sub?: string }>(msg.token);
           userId = payload.sub ?? '';
         } catch {
           userId = '';
@@ -136,6 +138,13 @@ async function realtimePlugin(app: FastifyInstance) {
                     where t.queue_id = q.id
                       and t.user_id = ${userId}
                       and t.status not in ('cancelled', 'completed', 'no_show')
+                  )
+                  or exists (
+                    select 1
+                    from slot_watches sw
+                    where sw.queue_id = q.id
+                      and sw.user_id = ${userId}
+                      and sw.active
                   )
                 )
             ) as allowed`;

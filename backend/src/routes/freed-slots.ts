@@ -10,7 +10,10 @@ import {
   getDensity,
   getOccupancy,
   listMyOffers,
+  listMyWatches,
   saveWatch,
+  WATCHES_PER_MONTH,
+  watchQuotaUsed,
 } from '../lib/freedSlots';
 
 /** A slot list from the client: the instants the picker generated. */
@@ -27,18 +30,18 @@ function parseSlots(value: unknown): string[] | null {
   return out;
 }
 
+function parseAssignment(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
 /**
- * Subscriber freed-slot alerts + range picker (J3).
+ * Subscriber freed-slot alerts + range picker (J3), scoped to a **service**
+ * (leaf assignment). Availability, watches and offers are all per service, so a
+ * slot can be full for one service while free for another.
  *
- * The picker lives in the booking flow. It needs three things: the occupancy of
- * the slots it draws (grey out the full ones), the density of the range the user
- * has selected ("N others want these same slots"), and a watch to persist the
- * range. The offer endpoints are where the FIFO cascade becomes visible to the
- * user: claim or decline the slot that freed up for them.
- *
- * Every route is requireAuth; the watch/offer tables are backend-only, so this
- * is the only way in. Whether the account may use any of it is the consumer
- * `freed_slots` entitlement.
+ * Every route is requireAuth; the watch/offer tables are backend-only. Whether
+ * the account may use any of it is the consumer `freed_slots` entitlement, and
+ * the number of watches is capped per month.
  */
 export async function freedSlotRoutes(app: FastifyInstance) {
   async function entitled(userId: string): Promise<boolean> {
@@ -46,24 +49,31 @@ export async function freedSlotRoutes(app: FastifyInstance) {
     return ent.features.freed_slots === true;
   }
 
-  app.get<{ Params: { queueId: string } }>(
+  app.get<{ Params: { queueId: string }; Querystring: { assignmentId?: string } }>(
     '/api/queues/:queueId/slot-watch',
     { preHandler: app.requireAuth },
     async (request, reply) => {
       if (!(await entitled(request.userId))) {
         return reply.code(403).send({ error: 'subscription_required' });
       }
-      const watch = await getActiveWatch(request.params.queueId, request.userId);
+      const assignmentId = parseAssignment(request.query.assignmentId);
+      const watch = await getActiveWatch(request.params.queueId, request.userId, assignmentId);
       const offers = (await listMyOffers(request.userId)).filter(
         (o) => o.queue_id === request.params.queueId,
       );
-      return { watch, offers };
+      const used = await watchQuotaUsed(request.userId);
+      return { watch, offers, quota: { used, limit: WATCHES_PER_MONTH } };
     },
   );
 
   app.put<{
     Params: { queueId: string };
-    Body: { rangeStart?: string; rangeEnd?: string; autoApply?: boolean };
+    Body: {
+      assignmentId?: string | null;
+      rangeStart?: string;
+      rangeEnd?: string;
+      autoApply?: boolean;
+    };
   }>('/api/queues/:queueId/slot-watch', { preHandler: app.requireAuth }, async (request, reply) => {
     if (!(await entitled(request.userId))) {
       return reply.code(403).send({ error: 'subscription_required' });
@@ -72,71 +82,99 @@ export async function freedSlotRoutes(app: FastifyInstance) {
     if (!rangeStart || !rangeEnd) return reply.code(400).send({ error: 'range_required' });
     const start = new Date(rangeStart);
     const end = new Date(rangeEnd);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
       return reply.code(400).send({ error: 'invalid_range' });
     }
-    if (end <= start) return reply.code(400).send({ error: 'invalid_range' });
     if (end.getTime() - start.getTime() > 60 * 86400000) {
       return reply.code(400).send({ error: 'range_too_large' });
     }
-    const watch = await saveWatch(
+    const result = await saveWatch(
       request.params.queueId,
       request.userId,
+      parseAssignment(request.body?.assignmentId),
       start,
       end,
       request.body?.autoApply === true,
     );
-    return { watch };
+    if (!result.ok) {
+      return reply.code(403).send({ error: result.code, message: result.error });
+    }
+    return { watch: result.watch };
   });
 
-  app.delete<{ Params: { queueId: string } }>(
+  app.delete<{ Params: { queueId: string }; Querystring: { assignmentId?: string } }>(
     '/api/queues/:queueId/slot-watch',
     { preHandler: app.requireAuth },
     async (request) => {
-      await deactivateWatch(request.params.queueId, request.userId);
+      await deactivateWatch(
+        request.params.queueId,
+        request.userId,
+        parseAssignment(request.query.assignmentId),
+      );
       return { success: true };
     },
   );
 
-  /** Live occupancy for the picker grid (full slots are greyed out). */
-  app.post<{ Params: { queueId: string }; Body: { slots?: unknown } }>(
-    '/api/queues/:queueId/occupancy',
-    { preHandler: app.requireAuth },
-    async (request, reply) => {
-      const slots = parseSlots(request.body?.slots);
-      if (!slots) return reply.code(400).send({ error: 'invalid_slots' });
-      return { slots: await getOccupancy(request.params.queueId, slots) };
-    },
-  );
+  /** Live occupancy for the picker grid (per service). */
+  app.post<{
+    Params: { queueId: string };
+    Body: { assignmentId?: string | null; slots?: unknown };
+  }>('/api/queues/:queueId/occupancy', { preHandler: app.requireAuth }, async (request, reply) => {
+    const slots = parseSlots(request.body?.slots);
+    if (!slots) return reply.code(400).send({ error: 'invalid_slots' });
+    return {
+      slots: await getOccupancy(
+        request.params.queueId,
+        parseAssignment(request.body?.assignmentId),
+        slots,
+      ),
+    };
+  });
 
-  /** Per-day active-ticket counts, for the day-granularity picker. */
-  app.post<{ Params: { queueId: string }; Body: { days?: unknown } }>(
-    '/api/queues/:queueId/day-occupancy',
-    { preHandler: app.requireAuth },
-    async (request, reply) => {
-      const days = parseSlots(request.body?.days);
-      if (!days) return reply.code(400).send({ error: 'invalid_days' });
-      return { days: await getDayOccupancy(request.params.queueId, days) };
-    },
-  );
+  /** Per-day active-ticket counts for one service. */
+  app.post<{
+    Params: { queueId: string };
+    Body: { assignmentId?: string | null; days?: unknown };
+  }>('/api/queues/:queueId/day-occupancy', { preHandler: app.requireAuth }, async (request, reply) => {
+    const days = parseSlots(request.body?.days);
+    if (!days) return reply.code(400).send({ error: 'invalid_days' });
+    return {
+      days: await getDayOccupancy(
+        request.params.queueId,
+        parseAssignment(request.body?.assignmentId),
+        days,
+      ),
+    };
+  });
 
   /** Density of the selected range: users applied / selected slots. */
-  app.post<{ Params: { queueId: string }; Body: { slots?: unknown } }>(
-    '/api/queues/:queueId/slot-density',
-    { preHandler: app.requireAuth },
-    async (request, reply) => {
-      if (!(await entitled(request.userId))) {
-        return reply.code(403).send({ error: 'subscription_required' });
-      }
-      const slots = parseSlots(request.body?.slots);
-      if (!slots) return reply.code(400).send({ error: 'invalid_slots' });
-      return getDensity(request.params.queueId, request.userId, slots);
-    },
-  );
+  app.post<{
+    Params: { queueId: string };
+    Body: { assignmentId?: string | null; slots?: unknown };
+  }>('/api/queues/:queueId/slot-density', { preHandler: app.requireAuth }, async (request, reply) => {
+    if (!(await entitled(request.userId))) {
+      return reply.code(403).send({ error: 'subscription_required' });
+    }
+    const slots = parseSlots(request.body?.slots);
+    if (!slots) return reply.code(400).send({ error: 'invalid_slots' });
+    return getDensity(
+      request.params.queueId,
+      request.userId,
+      parseAssignment(request.body?.assignmentId),
+      slots,
+    );
+  });
 
   app.get('/api/offers', { preHandler: app.requireAuth }, async (request) => {
     const offers = await listMyOffers(request.userId);
     return { offers };
+  });
+
+  /** All active watches + quota, for the "my watches" management screen. */
+  app.get('/api/watches', { preHandler: app.requireAuth }, async (request) => {
+    const watches = await listMyWatches(request.userId);
+    const used = await watchQuotaUsed(request.userId);
+    return { watches, quota: { used, limit: WATCHES_PER_MONTH } };
   });
 
   app.post<{ Params: { id: string } }>(

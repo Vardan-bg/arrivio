@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { ArrivioLogo } from '@/components/arrivio-logo';
+import { WatchesList } from '@/components/watches-list';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
@@ -17,18 +19,31 @@ export default function UserDashboard() {
   const { user } = useAuth();
   const [myTickets, setMyTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<'browse' | 'my'>('browse');
+  const [tab, setTab] = useState<'browse' | 'my' | 'watches'>('browse');
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const loadTickets = useCallback(() => {
+    if (!user) return;
+    setLoading(true);
+    getMyTickets(user.id).then((tk) => {
+      setMyTickets(tk);
+      setLoading(false);
+    });
+  }, [user]);
 
   useFocusEffect(
     useCallback(() => {
-      if (!user) return;
-      setLoading(true);
-      getMyTickets(user.id).then((tk) => {
-        setMyTickets(tk);
-        setLoading(false);
-      });
-    }, [user]),
+      loadTickets();
+    }, [loadTickets]),
   );
+
+  // Tabs don't refocus the screen, so reload on switch: tickets here, and the
+  // watches list via its `key` (a remount re-runs its focus load).
+  function switchTab(next: 'browse' | 'my' | 'watches') {
+    setTab(next);
+    setRefreshKey((k) => k + 1);
+    if (next === 'my') loadTickets();
+  }
 
   async function handleCancelTicket(ticketId: string) {
     if (!user) return;
@@ -45,15 +60,28 @@ export default function UserDashboard() {
       <ThemedView style={styles.tabRow}>
         <Pressable
           style={[styles.tab, tab === 'browse' && { backgroundColor: theme.backgroundSelected }]}
-          onPress={() => setTab('browse')}
+          onPress={() => switchTab('browse')}
         >
           <ThemedText>{t('home.browse')}</ThemedText>
         </Pressable>
         <Pressable
           style={[styles.tab, tab === 'my' && { backgroundColor: theme.backgroundSelected }]}
-          onPress={() => setTab('my')}
+          onPress={() => switchTab('my')}
         >
           <ThemedText>{t('home.myTickets')}</ThemedText>
+        </Pressable>
+        {/* Subscriber feature: premium-amber outline with the brand mark. */}
+        <Pressable
+          style={[
+            styles.tab,
+            styles.watchTab,
+            { borderColor: theme.premium },
+            tab === 'watches' && { backgroundColor: theme.backgroundSelected },
+          ]}
+          onPress={() => switchTab('watches')}
+        >
+          <ArrivioLogo size={16} color={theme.premium} />
+          <ThemedText>{t('freedSlots.myWatches')}</ThemedText>
         </Pressable>
       </ThemedView>
 
@@ -75,6 +103,8 @@ export default function UserDashboard() {
             </Pressable>
           )}
         />
+      ) : tab === 'watches' ? (
+        <WatchesList key={refreshKey} />
       ) : loading ? (
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
@@ -136,6 +166,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.two,
   },
   tab: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16 },
+  watchTab: { borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   categoryCard: {
     flex: 1,
     borderWidth: 1,

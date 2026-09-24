@@ -72,6 +72,7 @@ export default function AppLayout() {
       <Stack.Screen name="user/queues/[id]" options={{ title: '', headerBackTitle: t('common.back') }} />
       <Stack.Screen name="user/queues/[id]/book" options={{ title: t('book.title'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="user/queues/[id]/watch" options={{ title: t('freedSlots.title'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen name="user/watches" options={{ title: t('freedSlots.myWatches'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="payment/callback" options={{ title: t('payment.title'), headerBackTitle: t('common.back') }} />
     </Stack>
   );

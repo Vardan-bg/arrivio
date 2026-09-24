@@ -163,7 +163,6 @@ export default function CreateQueueScreen() {
 
   // Step 3b: booking slots (only for booking mode)
   const [slotDuration, setSlotDuration] = useState('30');
-  const [slotCapacity, setSlotCapacity] = useState('');
   const [calendarHorizon, setCalendarHorizon] = useState<CalendarHorizon>('month');
 
   // Attendance MVP: one event occurrence per created queue
@@ -260,14 +259,15 @@ export default function CreateQueueScreen() {
       name: name.trim(),
       description: description.trim() || null,
       mode: mode!,
-      status: 'active',
+      // Booking queues start paused: they can only be activated once a service
+      // has an operator (enforced in the DB).
+      status: mode === 'booking' ? 'paused' : 'active',
       category: category || 'other',
       capacity: capacity ? parseInt(capacity, 10) : null,
        is_paid: mode === 'attendance' ? false : isPaid,
        ticket_price: mode !== 'attendance' && isPaid && parsedPrice && parsedPrice > 0 ? parsedPrice : null,
        currency: mode !== 'attendance' && isPaid ? currency : 'USD',
       slot_duration: mode === 'booking' ? parseInt(slotDuration, 10) : null,
-      slot_capacity: mode === 'booking' && slotCapacity ? parseInt(slotCapacity, 10) : null,
       calendar_horizon: mode === 'booking' ? calendarHorizon : 'month',
       verification_method: verifMethod,
       address: address.trim(),
@@ -338,8 +338,6 @@ export default function CreateQueueScreen() {
         if (mode === 'booking') {
           const dur = parseInt(slotDuration, 10);
           if (isNaN(dur) || dur < 5 || dur % 5 !== 0) return t('queue.errSlotDuration');
-          const cap = slotCapacity ? parseInt(slotCapacity, 10) : 0;
-          if (cap < 0) return t('queue.errSlotCapacity');
         }
         if (capacity) {
           const cap = parseInt(capacity, 10);
@@ -707,12 +705,6 @@ export default function CreateQueueScreen() {
                     <ThemedText style={[styles.stepBtnText, { color: theme.text }]}>+</ThemedText>
                   </Pressable>
                 </ThemedView>
-                <ThemedText type="small">{t('queue.slotCapacity')}</ThemedText>
-                <ThemedInput
-                  value={slotCapacity}
-                  onChangeText={setSlotCapacity}
-                  keyboardType="number-pad"
-                />
                 <ThemedText type="small">{t('queue.horizon.label')}</ThemedText>
                 <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
                   {CALENDAR_HORIZONS.map((h) => (

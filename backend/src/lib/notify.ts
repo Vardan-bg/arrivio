@@ -87,6 +87,7 @@ export async function dispatchNotification(row: {
   title: string | null;
   content: string | null;
   ticket_id: string | null;
+  data?: Record<string, unknown> | null;
 }): Promise<DispatchResult> {
   let error: string | null = null;
   let delivered = false;
@@ -103,7 +104,10 @@ export async function dispatchNotification(row: {
         token,
         title: row.title,
         body: row.content ?? '',
-        data: row.ticket_id ? { ticketId: row.ticket_id } : {},
+        data: {
+          ...(row.data ?? {}),
+          ...(row.ticket_id ? { ticketId: row.ticket_id } : {}),
+        },
       });
       if (err) {
         error = err;
