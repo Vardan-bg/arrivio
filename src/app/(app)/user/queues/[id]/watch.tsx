@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { PremiumButton } from '@/components/premium';
-import { SlotRangePicker, type SlotCell, type SlotRange } from '@/components/slot-range-picker';
+import { SlotRangePicker, type GridPos, type SlotCell, type SlotRange } from '@/components/slot-range-picker';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useQueueRealtimeSignal } from '@/hooks/use-queue-realtime';
@@ -43,13 +43,14 @@ function minutesOf(hhmm: string): number {
 }
 
 /**
- * Freed-slot view for one queue + service.
+ * Freed-slot view for one queue + service — one screen, two states.
  *
- * A watch set at **day** granularity (from the booking calendar) opens the day
- * of the freed slot with that slot preselected; a watch set at **time**
- * granularity shows the range. Either way the grid is single-cell (pick the
- * offered slot) and pending offers appear as active cells, so the whole thing
- * is one tap to claim.
+ * - **claim**: a single-cell grid (the pending offer, or any open slot) with
+ *   Remove / Edit / Claim.
+ * - **edit**: the alert's range editor (two handles) with Remove / Update.
+ *
+ * `mode` picks the entry state (`claim` from "Find a slot", `edit` otherwise); a
+ * fresh service with no alert always opens the editor.
  */
 export default function SlotWatchScreen() {
   const { t } = useTranslation();
@@ -87,6 +88,12 @@ export default function SlotWatchScreen() {
   // where every cell reads as full (capacity 0 == everything taken).
   const assignmentValid = !assignmentId || services.some((s) => s.id === assignmentId);
 
+  // One screen, two states: claim (pick a slot) and edit (adjust the alert's
+  // range). `mode` picks the entry state; a pending offer keeps the claim view
+  // unless the user explicitly asked for edit.
+  const offerMode = offers.length > 0;
+  const [editing, setEditing] = useState(mode === 'edit');
+
   // Day-granularity watch = its range starts at local midnight.
   const dayWatch = useMemo(() => {
     if (!watch) return false;
@@ -94,18 +101,20 @@ export default function SlotWatchScreen() {
     return d.getHours() === 0 && d.getMinutes() === 0;
   }, [watch]);
 
-  // The day a day-granularity view focuses on: the offered slot's day, else the
-  // watch's first day.
+  // The claim view collapses the grid onto one day — the offered slot's day, or
+  // a day-granularity watch's first day — so the reserved slot is on screen. The
+  // range editor keeps the open days so both handles have room.
+  const focusDay = !editing && (offerMode || dayWatch);
   const focusDate = useMemo(() => {
-    if (!dayWatch) return null;
+    if (!focusDay) return null;
     const src = offers[0]?.slot_start ?? watch?.range_start;
     if (!src) return null;
     const d = new Date(src);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  }, [dayWatch, offers, watch]);
+  }, [focusDay, offers, watch]);
 
   const columns = useMemo(() => {
-    if (dayWatch) {
+    if (focusDay) {
       if (!focusDate) return [] as { label: string; key: string; date: Date }[];
       const key = JS_DAY_TO_KEY[focusDate.getDay()];
       return [
@@ -118,8 +127,20 @@ export default function SlotWatchScreen() {
     }
     const out: { label: string; key: string; date: Date }[] = [];
     const today = new Date();
-    for (let i = 0; i < DAYS_AHEAD; i++) {
-      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+    const startDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    // An existing watch may span further than the default window; keep its whole
+    // range representable so re-saving never silently shrinks it.
+    let dayCount = DAYS_AHEAD;
+    if (watch?.range_end) {
+      const end = new Date(watch.range_end);
+      const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+      dayCount = Math.max(
+        dayCount,
+        Math.round((endDay.getTime() - startDay.getTime()) / 86400000) + 1,
+      );
+    }
+    for (let i = 0; i < dayCount; i++) {
+      const d = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + i);
       const key = JS_DAY_TO_KEY[d.getDay()];
       if (hasConfiguredHours && !hours[key]?.enabled) continue;
       out.push({
@@ -129,7 +150,7 @@ export default function SlotWatchScreen() {
       });
     }
     return out;
-  }, [dayWatch, focusDate, hours, hasConfiguredHours, t]);
+  }, [focusDay, focusDate, hours, hasConfiguredHours, t, watch]);
 
   const rows = useMemo(() => {
     const set = new Set<string>();
@@ -208,12 +229,6 @@ export default function SlotWatchScreen() {
     [selection, slotAt],
   );
 
-  // A pending offer — or ?mode=claim from the watches tab — turns the screen
-  // into a claim view (no range editing): the offered slot is preselected,
-  // other free slots stay selectable, and the footer offers Stop / Claim
-  // instead of Save.
-  const offerMode = offers.length > 0;
-  const claimMode = offerMode || mode === 'claim';
   const selectedTaken = selectedStart ? taken.has(selectedStart) : false;
   const canAccept = !!selectedCellObj && (!!selectedOffer || !selectedTaken);
   // One label for both cases — a reserved offer and a free slot are the same
@@ -299,6 +314,47 @@ export default function SlotWatchScreen() {
     return null;
   }, [columns.length, rows.length, slotAt, taken]);
 
+  // Map an existing watch back onto grid positions so its range lands on the
+  // editor's two handles (first/last cell whose start falls inside the watch).
+  const selectionFromWatch = useCallback(
+    (w: SlotWatch): SlotRange | null => {
+      const from = new Date(w.range_start).getTime();
+      const to = new Date(w.range_end).getTime();
+      let start: GridPos | null = null;
+      let end: GridPos | null = null;
+      for (let c = 0; c < columns.length; c++) {
+        for (let r = 0; r < rows.length; r++) {
+          const cell = slotAt(c, r);
+          if (!cell) continue;
+          const s = cell.start.getTime();
+          if (s >= from && s < to) {
+            if (!start) start = { col: c, row: r };
+            end = { col: c, row: r };
+          }
+        }
+      }
+      return start && end ? { start, end } : null;
+    },
+    [columns.length, rows.length, slotAt],
+  );
+
+  // Every selectable slot inside the range, in grid reading order (columns are
+  // chronological days, so the endpoints are the range's first/last slot).
+  const selectedSlots = useMemo(() => {
+    if (!selection) return [] as Date[];
+    const cmp = (a: GridPos, b: GridPos) => a.col - b.col || a.row - b.row;
+    const out: Date[] = [];
+    for (let c = 0; c < columns.length; c++) {
+      for (let r = 0; r < rows.length; r++) {
+        const pos = { col: c, row: r };
+        if (cmp(selection.start, pos) > 0 || cmp(pos, selection.end) > 0) continue;
+        const cell = slotAt(c, r);
+        if (cell) out.push(cell.start);
+      }
+    }
+    return out;
+  }, [selection, columns.length, rows.length, slotAt]);
+
   useFocusEffect(
     useCallback(() => {
       if (!queueId) return;
@@ -326,6 +382,9 @@ export default function SlotWatchScreen() {
         try {
           const res = await getSlotWatch(queueId, assignmentId);
           setWatch(res.watch);
+          // Entry default: an explicit mode wins; otherwise a fresh service with
+          // no alert opens the editor, an existing alert opens the claim view.
+          if (mode !== 'claim' && mode !== 'edit') setEditing(res.watch == null);
           setOffers(res.offers);
           setQuota(res.quota);
           setAutoApply(res.watch?.auto_apply ?? false);
@@ -336,18 +395,24 @@ export default function SlotWatchScreen() {
           setLoading(false);
         }
       })();
-    }, [queueId, assignmentId, assignmentValid]),
+    }, [queueId, assignmentId, assignmentValid, mode]),
   );
 
-  // Preselect: the offered slot first, else the watch's first cell, else the
+  // Flipping between claim and edit re-picks the selection for that view.
+  useEffect(() => {
+    initialized.current = false;
+  }, [editing]);
+
+  // Preselect: the offered slot first, else the watch's whole range, else the
   // first bookable cell — so the user lands on something actionable.
   useEffect(() => {
     if (initialized.current || columns.length === 0 || rows.length === 0) return;
-    const fromOffer = offers[0] ? cellForStart(new Date(offers[0].slot_start).toISOString()) : null;
-    const fromWatch = watch ? cellForStart(new Date(watch.range_start).toISOString()) : null;
+    const fromOffer =
+      !editing && offers[0] ? cellForStart(new Date(offers[0].slot_start).toISOString()) : null;
+    const fromWatch = editing && watch ? selectionFromWatch(watch) : null;
     setSelection(fromOffer ?? fromWatch ?? firstEnabled());
     initialized.current = true;
-  }, [offers, watch, columns.length, rows.length, cellForStart, firstEnabled]);
+  }, [editing, offers, watch, columns.length, rows.length, cellForStart, selectionFromWatch, firstEnabled]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -357,25 +422,25 @@ export default function SlotWatchScreen() {
   // In the claim view without an offer, land on a free cell — the first grid
   // cell is often full, which would leave the footer disabled on arrival.
   useEffect(() => {
-    if (!claimMode || offerMode || !initialized.current) return;
+    if (editing || offerMode || !initialized.current) return;
     if (selectedCellObj && !taken.has(selectedCellObj.start.toISOString())) return;
     const free = firstFree();
     if (!free) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelection(free);
-  }, [claimMode, offerMode, selectedCellObj, taken, firstFree]);
+  }, [editing, offerMode, selectedCellObj, taken, firstFree]);
 
   async function handleSave() {
-    if (!selection) return;
-    const cell = slotAt(selection.start.col, selection.start.row);
-    if (!cell) return;
+    if (selectedSlots.length === 0) return;
+    const first = selectedSlots[0];
+    const last = selectedSlots[selectedSlots.length - 1];
     setSaving(true);
     setError(null);
     try {
       const saved = await saveSlotWatch(queueId, {
         assignmentId,
-        start: cell.start,
-        end: cell.end,
+        start: first,
+        end: new Date(last.getTime() + slotDuration * 60000),
         autoApply,
       });
       setWatch(saved);
@@ -395,6 +460,7 @@ export default function SlotWatchScreen() {
     try {
       await removeSlotWatch(queueId, assignmentId);
       setWatch(null);
+      setEditing(true);
       const res = await getSlotWatch(queueId, assignmentId);
       setQuota(res.quota);
     } finally {
@@ -434,12 +500,6 @@ export default function SlotWatchScreen() {
     } finally {
       setSaving(false);
     }
-  }
-
-  function handleStop() {
-    // Opened cold from a notification there is nothing to go back to.
-    if (router.canGoBack()) router.back();
-    else router.replace('/(app)/user' as never);
   }
 
   if (loading) {
@@ -498,16 +558,16 @@ export default function SlotWatchScreen() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen
         options={{
-          title: claimMode
-            ? offerMode
+          title: editing
+            ? t('freedSlots.title')
+            : offerMode
               ? t('freedSlots.offerTitle')
-              : t('freedSlots.pickSlotTitle')
-            : t('freedSlots.title'),
+              : t('freedSlots.pickSlotTitle'),
           headerBackTitle: t('common.back'),
         }}
       />
       <ScrollView contentContainerStyle={styles.scroll}>
-        {claimMode ? (
+        {!editing ? (
           // Same card container as the booking steps, so the grid sits on the
           // same background and cells read identically in both views.
           <ThemedView style={[styles.card, { borderColor: theme.border }]}>
@@ -570,14 +630,13 @@ export default function SlotWatchScreen() {
                   value={selection}
                   onChange={setSelection}
                   showClosed
-                  singleCell
-                  accent={theme.brand}
-                  activeSoft={theme.premiumSoft}
                 />
               )}
               <ThemedText type="small" themeColor="textSecondary">
-                {selectedStart
-                  ? new Date(selectedStart).toLocaleString()
+                {selectedSlots.length > 0
+                  ? `${selectedSlots[0].toLocaleString()} → ${new Date(
+                      selectedSlots[selectedSlots.length - 1].getTime() + slotDuration * 60000,
+                    ).toLocaleString()}`
                   : t('freedSlots.rangeHint')}
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
@@ -617,14 +676,24 @@ export default function SlotWatchScreen() {
       </ScrollView>
 
       <ThemedView style={styles.footer}>
-        {claimMode ? (
+        {!editing ? (
           <>
-            <Button
-              title={t('freedSlots.stop')}
-              variant="secondary"
-              disabled={saving}
-              onPress={handleStop}
-            />
+            {watch && (
+              <Button
+                title={t('freedSlots.remove')}
+                variant="secondary"
+                disabled={saving}
+                onPress={() => void handleRemove()}
+              />
+            )}
+            {watch && (
+              <Button
+                title={t('common.edit')}
+                variant="secondary"
+                disabled={saving}
+                onPress={() => setEditing(true)}
+              />
+            )}
             <PremiumButton
               title={acceptLabel}
               fullWidth
@@ -646,10 +715,10 @@ export default function SlotWatchScreen() {
             )}
             <Button
               title={
-                saving ? t('common.loading') : watch ? t('freedSlots.update') : t('freedSlots.save')
+                saving ? t('common.loading') : watch ? t('freedSlots.update') : t('common.save')
               }
               fullWidth
-              disabled={saving || !selection}
+              disabled={saving || selectedSlots.length === 0}
               onPress={() => void handleSave()}
             />
           </>

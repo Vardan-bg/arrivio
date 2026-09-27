@@ -15,9 +15,6 @@ jest.mock('@/hooks/use-theme', () => ({
 
 jest.mock('@/lib/api/freed-slots', () => ({
   listMyWatches: jest.fn(),
-  listMyOffers: jest.fn(),
-  claimFreedSlot: jest.fn(),
-  declineFreedSlot: jest.fn(),
   removeSlotWatch: jest.fn(),
 }));
 
@@ -27,7 +24,7 @@ describe('WatchesList (alerts tab)', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     api().listMyWatches.mockResolvedValue({ watches: [], quota: { used: 0, limit: 3 } });
-    api().listMyOffers.mockResolvedValue([]);
+    api().removeSlotWatch.mockResolvedValue(undefined);
   });
   afterEach(() => {
     jest.runOnlyPendingTimers();
@@ -40,28 +37,37 @@ describe('WatchesList (alerts tab)', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    const afterFocus = api().listMyOffers.mock.calls.length;
+    const afterFocus = api().listMyWatches.mock.calls.length;
     expect(afterFocus).toBeGreaterThan(0);
 
     await act(async () => {
       jest.advanceTimersByTime(10_000);
     });
-    expect(api().listMyOffers.mock.calls.length).toBeGreaterThan(afterFocus);
+    expect(api().listMyWatches.mock.calls.length).toBeGreaterThan(afterFocus);
   });
 
-  it('renders a pending offer with its claim actions', async () => {
-    api().listMyOffers.mockResolvedValue([
-      {
-        id: 'offer-1',
-        queue_id: 'q1',
-        slot_start: '2026-09-28T08:00:00.000Z',
-        expires_at: '2026-09-28T08:20:00.000Z',
-        queue_name: 'Pending offer',
-      },
-    ]);
-    const { findByText } = await render(<WatchesList />);
-    expect(await findByText('Pending offer')).toBeTruthy();
-    expect(await findByText('freedSlots.claim')).toBeTruthy();
-    expect(await findByText('freedSlots.decline')).toBeTruthy();
+  it('shows View and Remove for each alert', async () => {
+    api().listMyWatches.mockResolvedValue({
+      watches: [
+        {
+          id: 'w1',
+          queue_id: 'q1',
+          queue_name: 'Clinic',
+          assignment_id: null,
+          assignment_name: null,
+          range_start: '2026-09-28T00:00:00.000Z',
+          range_end: '2026-09-30T23:59:59.000Z',
+          auto_apply: false,
+        },
+      ],
+      quota: { used: 1, limit: 3 },
+    });
+    const { findByText, getByText, queryByText } = await render(<WatchesList />);
+
+    expect(await findByText('Clinic')).toBeTruthy();
+    expect(getByText('freedSlots.view')).toBeTruthy();
+    expect(getByText('freedSlots.remove')).toBeTruthy();
+    // The separate pending-offer claim card is gone.
+    expect(queryByText('freedSlots.openOffers')).toBeNull();
   });
 });

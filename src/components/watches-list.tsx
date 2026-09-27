@@ -8,27 +8,18 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import {
-  claimFreedSlot,
-  declineFreedSlot,
-  listMyOffers,
-  listMyWatches,
-  removeSlotWatch,
-  type MyWatch,
-  type SlotOffer,
-  type WatchQuota,
-} from '@/lib/api/freed-slots';
+import { listMyWatches, removeSlotWatch, type MyWatch, type WatchQuota } from '@/lib/api/freed-slots';
 
 /**
- * The subscriber's freed-slot watches: every active watch (one per service)
- * with edit / cancel, plus any pending offer to claim or decline, and the
- * quota. Shared by the dashboard "Watches" tab and the standalone screen.
+ * The subscriber's freed-slot alerts: every active alert (one per service) with
+ * View / Remove, plus the quota. Shared by the dashboard "Alerts" tab and the
+ * standalone screen. Claiming a freed slot and editing the range both live on
+ * the watch screen that View opens.
  */
 export function WatchesList() {
   const { t } = useTranslation();
   const theme = useTheme();
   const [watches, setWatches] = useState<MyWatch[]>([]);
-  const [offers, setOffers] = useState<SlotOffer[]>([]);
   const [quota, setQuota] = useState<WatchQuota>({ used: 0, limit: 3 });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -36,19 +27,18 @@ export function WatchesList() {
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [w, o] = await Promise.all([listMyWatches(), listMyOffers()]);
+      const w = await listMyWatches();
       setWatches(w.watches);
       setQuota(w.quota);
-      setOffers(o);
     } catch {
-      // not a subscriber, or offline — leave the lists empty
+      // not a subscriber, or offline — leave the list empty
     } finally {
       if (!silent) setLoading(false);
     }
   }, []);
 
-  // Load on focus, then poll while focused so a new offer (or an expiry) shows
-  // up without leaving the tab.
+  // Load on focus, then poll while focused so a freed-slot assignment shows up
+  // without leaving the tab.
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -56,18 +46,6 @@ export function WatchesList() {
       return () => clearInterval(timer);
     }, [load]),
   );
-
-  async function resolveOffer(offerId: string, action: 'claim' | 'decline') {
-    setBusy(true);
-    try {
-      if (action === 'claim') await claimFreedSlot(offerId);
-      else await declineFreedSlot(offerId);
-    } catch {
-      // someone may have taken it; reload below
-    }
-    await load();
-    setBusy(false);
-  }
 
   async function cancelWatch(w: MyWatch) {
     setBusy(true);
@@ -79,15 +57,12 @@ export function WatchesList() {
     }
   }
 
-  /** `claim` opens the pick-a-slot view instead of the range editor. */
-  function watchPath(w: MyWatch, claim = false): string {
-    const params = [
-      w.assignment_id ? `assignment=${w.assignment_id}` : '',
-      claim ? 'mode=claim' : '',
-    ]
+  /** View opens the watch screen: claim a freed slot, or edit the range. */
+  function watchPath(w: MyWatch): string {
+    const params = [w.assignment_id ? `assignment=${w.assignment_id}` : '', 'mode=claim']
       .filter(Boolean)
       .join('&');
-    return `/(app)/user/queues/${w.queue_id}/watch${params ? `?${params}` : ''}`;
+    return `/(app)/user/queues/${w.queue_id}/watch?${params}`;
   }
 
   return (
@@ -96,35 +71,6 @@ export function WatchesList() {
         <ThemedText>{t('common.loading')}</ThemedText>
       ) : (
         <>
-          {offers.length > 0 && <ThemedText type="subtitle">{t('freedSlots.openOffers')}</ThemedText>}
-          {offers.map((offer) => (
-            <ThemedView key={offer.id} style={[styles.card, { borderColor: theme.primary }]}>
-              <ThemedText type="smallBold">{offer.queue_name ?? t('freedSlots.offerTitle')}</ThemedText>
-              <ThemedText type="small">{new Date(offer.slot_start).toLocaleString()}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {t('freedSlots.offerExpires', {
-                  time: new Date(offer.expires_at).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  }),
-                })}
-              </ThemedText>
-              <View style={styles.row}>
-                <Button
-                  title={t('freedSlots.claim')}
-                  disabled={busy}
-                  onPress={() => void resolveOffer(offer.id, 'claim')}
-                />
-                <Button
-                  title={t('freedSlots.decline')}
-                  variant="secondary"
-                  disabled={busy}
-                  onPress={() => void resolveOffer(offer.id, 'decline')}
-                />
-              </View>
-            </ThemedView>
-          ))}
-
           <ThemedText type="subtitle">{t('freedSlots.myWatches')}</ThemedText>
           {watches.length === 0 && <ThemedText type="small">{t('freedSlots.noWatches')}</ThemedText>}
           {watches.map((w) => (
@@ -141,16 +87,8 @@ export function WatchesList() {
                   {t('freedSlots.autoApply')}
                 </ThemedText>
               )}
-              <Button
-                title={t('freedSlots.findSlot')}
-                onPress={() => router.push(watchPath(w, true) as never)}
-              />
               <View style={styles.row}>
-                <Button
-                  title={t('common.edit')}
-                  variant="secondary"
-                  onPress={() => router.push(watchPath(w) as never)}
-                />
+                <Button title={t('freedSlots.view')} onPress={() => router.push(watchPath(w) as never)} />
                 <Button
                   title={t('freedSlots.remove')}
                   variant="danger"

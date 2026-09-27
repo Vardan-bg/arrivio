@@ -163,8 +163,8 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
 - [ ] **I3 — Phase C** (`DEVELOPMENT_PLAN.md:30-36`): QR check-in, geolocation, OTP fallback, notifications.
 - [ ] **I4 — Phase E** (`DEVELOPMENT_PLAN.md:48-54`): payments hardening, multi-tenant RLS audit, offline/PWA + kiosk, print (low prio), admin dashboard (overlaps F4).
 - [ ] **I5 — Tech debt** (`DEVELOPMENT_PLAN.md:56-64`): deprecate legacy `categories` table; `pending` → `waiting` status rename; unify dashboard headers; e2e coverage gaps.
-- [ ] **I6 — Root Jest picks up backend vitest specs**
-  - `npm test` fails on `backend/tests/*`; add `/backend/` to `testPathIgnorePatterns` (pre-existing).
+- [x] **I6 — Root Jest picks up backend vitest specs (fixed this month)**
+  - `/backend/` added to root jest `testPathIgnorePatterns`, so `npm test` runs only client specs.
 - [x] **I10 — Backend payments test env dependency (fixed)**
   - Pinned `AMERIA_TEST_OVERRIDE: 'false'` in `tests/vitest.config.ts` `env`; suite now
     deterministic (35 passed / 3 skipped) regardless of `backend/.env`.
@@ -282,6 +282,13 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
     free cell); an all-locked range shows "Save alert", which saves the watch inline (403 →
     subscription CTA) and relies on the existing freed-slot notify. `POST
     /api/queues/:id/day-occupancy` feeds the day cells so a year-long horizon stays one query.
+  - **Follow-up 2 (this session) — one watch screen + slimmer alerts menu.** `/watch` is now a
+    single page with two states: **claim** (single-cell picker; Remove / Edit / Claim) and
+    **edit** (range picker with both handles; Remove / Update); a fresh service with no alert
+    opens the editor. Editing a range no longer regressed to a single cell, and the grid extends
+    to cover an existing alert so re-saving can't silently shrink it. The alerts list dropped its
+    separate "Open offers" card (offers are claimed inside the watch page); each alert row is
+    **View** (claim page) / **Remove**. CTA labels shortened (Remove / Update / Claim).
 - [ ] **J4 — Pro users (assistants, drivers, agents)** ★★★★★ / high
   - Workspace to book on behalf of others: client list, bookings for them, reminders,
     "paid/not paid" note (off-platform), export. Most likely to pay; separate tier.
@@ -293,6 +300,25 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
   retention, but charging for them is not worth the friction.
 
 _Order: J2 done → J1 done → J3 done → J4 next._
+
+---
+
+## K — Branding & premium surface (done this month)
+
+- [x] **K1 — Arrivio logo + app/brand assets**
+  - Vector `ArrivioLogo` (gradient header mark); icon / splash / favicon / PWA / Apple-touch /
+    notification set regenerated from the logo and wired into `app.json`; every Expo default
+    branding asset removed (native splash overlay now shows the Arrivio mark).
+- [x] **K2 — Premium accent + primitives**
+  - `theme.premium` (amber, light/dark) + `theme.premiumSoft`; `PremiumButton` / `PremiumLabel`
+    in `src/components/premium.tsx`, applied to the subscription page, the freed-slot entry/CTA
+    and the forecast drift label.
+- [x] **K3 — Features info page**
+  - `src/app/(app)/account/features.tsx` describes what the Personal (consumer) and Business
+    (owner) plans include; reached from the mark on any premium button/label.
+- [x] **K4 — Web availability polish**
+  - Booking / freed-slot grids stay locked until availability lands (no optimistic open cells);
+    nav progress bar for in-flight requests.
 
 ---
 
