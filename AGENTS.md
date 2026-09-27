@@ -25,6 +25,17 @@ Router: iOS + Android + Web + installable PWA). International from day one
   Promise (React 19 concurrent) — always `await render(...)`.
 - **Lint/format**: eslint-config-expo (flat config) + Prettier
   (prettier-plugin-tailwindcss sorts className strings). `npm run lint`.
+- **Checks before pushing (mandatory, for humans and AI alike)**: run
+  `npm run test:all` — `typecheck` (tsc) → `lint` → client jest → backend
+  vitest. Never push a red tree, never `--no-verify`. Git hooks are committed
+  in `.githooks/` and installed via `core.hooksPath` (automatically by
+  `npm install` through the `prepare` script, or manually with
+  `node scripts/install-hooks.mjs`): `pre-commit` runs `npm run check`
+  (typecheck + lint + jest), `pre-push` runs `npm run test:all`.
+  The backend suite needs `backend/.env` (live DB), so it only runs where that
+  env exists.
+- **Scratch artifacts** (screenshots, one-off scripts, temp files) go in
+  `.tmp/`, which is gitignored — never commit them to the repo root.
 
 ## Domain model (see chat history / product doc for full detail)
 

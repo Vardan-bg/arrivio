@@ -131,6 +131,13 @@ function nextMessage(ws: WebSocket, timeoutMs = 4000): Promise<Record<string, un
   });
 }
 
+async function myOffers(token: string) {
+  const app = await getApp();
+  const res = await app.inject({ method: 'GET', url: '/api/offers', headers: auth(token) });
+  expect(res.statusCode).toBe(200);
+  return (res.json() as { offers: { id: string; queue_id: string }[] }).offers;
+}
+
 describe('session fixes (per-service slots, realtime, guards)', () => {
   beforeAll(async () => {
     await getApp();
@@ -171,13 +178,22 @@ describe('session fixes (per-service slots, realtime, guards)', () => {
     expect(await nextMessage(b)).toMatchObject({ type: 'error', message: 'invalid token' });
     b.close();
 
-    // Valid token, but no relationship to the queue → denied.
+    // A signed-in stranger may subscribe to a public (listed + active) queue —
+    // the booking/browse flow needs live updates without a ticket or watch.
     const stranger = await newCustomer(`ws-stranger-${Date.now()}@arrivio.test`);
     const c = new WebSocket(url);
     await opened(c);
     c.send(JSON.stringify({ type: 'subscribe', queueId, token: stranger.token }));
-    expect(await nextMessage(c)).toMatchObject({ type: 'error', message: 'queue access denied' });
+    expect(await nextMessage(c)).toMatchObject({ type: 'subscribed', queueId });
     c.close();
+
+    // ...but an unlisted queue still requires a relationship to it.
+    await sql`update queues set visibility = 'unlisted' where id = ${queueId}`;
+    const d = new WebSocket(url);
+    await opened(d);
+    d.send(JSON.stringify({ type: 'subscribe', queueId, token: stranger.token }));
+    expect(await nextMessage(d)).toMatchObject({ type: 'error', message: 'queue access denied' });
+    d.close();
   }, 60000);
 
   it('locks a freed slot for exactly the slot duration', async () => {
@@ -198,6 +214,86 @@ describe('session fixes (per-service slots, realtime, guards)', () => {
       select (extract(epoch from (expires_at - created_at)) / 60)::int as window_min
       from slot_offers where user_id = ${watcher.id} and status = 'pending'`;
     expect(rows[0]?.window_min).toBe(25);
+  }, 60000);
+
+  it('caps active alerts per period and updates a service in place', async () => {
+    const queueId = await newQueue('fix-quota');
+    // The plan allows one active alert per service and 3 per period.
+    const services = await sql<{ id: string }[]>`
+      insert into queue_assignments (queue_id, name, scope, sort_order)
+      select ${queueId}, 'S' || g, 'queue', g from generate_series(1, 4) g
+      returning id`;
+    const watcher = await premium(`quota-${Date.now()}@arrivio.test`);
+
+    expect(await saveWatch(watcher.token, queueId, at(0), at(4), services[0].id)).toBe(200);
+    expect(await saveWatch(watcher.token, queueId, at(0), at(4), services[1].id)).toBe(200);
+    expect(await saveWatch(watcher.token, queueId, at(0), at(4), services[2].id)).toBe(200);
+    // Re-saving the same service updates in place and consumes no extra slot.
+    expect(await saveWatch(watcher.token, queueId, at(1), at(4), services[0].id)).toBe(200);
+    // A fourth distinct service exceeds the quota.
+    expect(await saveWatch(watcher.token, queueId, at(0), at(4), services[3].id)).toBe(403);
+  }, 60000);
+
+  it('offers are private: another user cannot see or claim them', async () => {
+    const queueId = await newQueue('fix-offerscope');
+    const staffed = (await sql<{ id: string }[]>`
+      select id from queue_assignments where queue_id = ${queueId} and name = 'Default'`)[0];
+    const watcher = await premium(`scope-watcher-${Date.now()}@arrivio.test`);
+    expect(await saveWatch(watcher.token, queueId, at(0), at(4), staffed.id)).toBe(200);
+    const filler = await newCustomer(`scope-filler-${Date.now()}@arrivio.test`);
+    const other = await newCustomer(`scope-other-${Date.now()}@arrivio.test`);
+
+    const booked = await book(filler.token, queueId, at(2), at(2.5), staffed.id);
+    const ticketId = (booked.json() as { ticket: { id: string } }).ticket.id;
+    expect((await cancel(filler.token, ticketId)).statusCode).toBe(200);
+    await runFreedSlotPass();
+
+    const offered = (await myOffers(watcher.token)).filter((o) => o.queue_id === queueId);
+    expect(offered).toHaveLength(1);
+    // The other user sees none of it...
+    expect((await myOffers(other.token)).filter((o) => o.queue_id === queueId)).toHaveLength(0);
+
+    // ...and cannot claim or decline someone else's offer.
+    const app = await getApp();
+    for (const action of ['claim', 'decline']) {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/offers/${offered[0].id}/${action}`,
+        headers: auth(other.token),
+      });
+      expect(res.statusCode, res.body).toBe(403);
+    }
+  }, 60000);
+
+  it('a slot held by a pending offer reads as taken to other users', async () => {
+    const queueId = await newQueue('fix-reserved');
+    const staffed = (await sql<{ id: string }[]>`
+      select id from queue_assignments where queue_id = ${queueId} and name = 'Default'`)[0];
+    const watcher = await premium(`res-watcher-${Date.now()}@arrivio.test`);
+    expect(await saveWatch(watcher.token, queueId, at(0), at(4), staffed.id)).toBe(200);
+    const filler = await newCustomer(`res-filler-${Date.now()}@arrivio.test`);
+    const other = await newCustomer(`res-other-${Date.now()}@arrivio.test`);
+
+    const booked = await book(filler.token, queueId, at(2), at(2.5), staffed.id);
+    const ticketId = (booked.json() as { ticket: { id: string } }).ticket.id;
+    expect((await cancel(filler.token, ticketId)).statusCode).toBe(200);
+    await runFreedSlotPass();
+
+    const app = await getApp();
+    const occ = await app.inject({
+      method: 'POST',
+      url: `/api/queues/${queueId}/occupancy`,
+      payload: { slots: [at(2).toISOString()], assignmentId: staffed.id },
+      headers: auth(other.token),
+    });
+    expect(occ.statusCode, occ.body).toBe(200);
+    const slot = (occ.json() as { slots: { taken: number; capacity: number }[] }).slots[0];
+    expect(slot.taken).toBe(slot.capacity);
+
+    // And the reservation is enforced on booking, not just displayed.
+    const blocked = await book(other.token, queueId, at(2), at(2.5), staffed.id);
+    expect(blocked.statusCode, blocked.body).toBe(409);
+    expect((blocked.json() as { code?: string }).code).toBe('slot_reserved');
   }, 60000);
 
   it('push carries routing data and is deduped by offer', async () => {

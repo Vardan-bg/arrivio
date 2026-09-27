@@ -72,6 +72,8 @@ export default function SlotWatchScreen() {
   const [selection, setSelection] = useState<SlotRange | null>(null);
   const [autoApply, setAutoApply] = useState(false);
   const [taken, setTaken] = useState<Set<string>>(new Set());
+  /** No availability data yet → the grid renders every cell as locked. */
+  const [occupancyLoading, setOccupancyLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initialized = useRef(false);
@@ -79,6 +81,11 @@ export default function SlotWatchScreen() {
   const hours = useMemo(() => ((queue?.working_hours ?? {}) as Record<string, DayHours>), [queue]);
   const hasConfiguredHours = useMemo(() => Object.values(hours).some((h) => h?.enabled), [hours]);
   const slotDuration = queue?.slot_duration ?? 30;
+
+  // A notification link can point at a service that was removed or lost its
+  // operators; fall back to the service picker instead of rendering a grid
+  // where every cell reads as full (capacity 0 == everything taken).
+  const assignmentValid = !assignmentId || services.some((s) => s.id === assignmentId);
 
   // Day-granularity watch = its range starts at local midnight.
   const dayWatch = useMemo(() => {
@@ -239,6 +246,8 @@ export default function SlotWatchScreen() {
       setTaken(new Set(occ.filter((o) => o.taken >= o.capacity).map((o) => o.slotStart)));
     } catch {
       // occupancy is best-effort
+    } finally {
+      setOccupancyLoading(false);
     }
   }, [queueId, assignmentId, allSlots]);
 
@@ -310,7 +319,7 @@ export default function SlotWatchScreen() {
         } catch {
           setQueue(null);
         }
-        if (!assignmentId) {
+  if (!assignmentId || !assignmentValid) {
           setLoading(false);
           return;
         }
@@ -327,7 +336,7 @@ export default function SlotWatchScreen() {
           setLoading(false);
         }
       })();
-    }, [queueId, assignmentId]),
+    }, [queueId, assignmentId, assignmentValid]),
   );
 
   // Preselect: the offered slot first, else the watch's first cell, else the
@@ -499,7 +508,9 @@ export default function SlotWatchScreen() {
       />
       <ScrollView contentContainerStyle={styles.scroll}>
         {claimMode ? (
-          <>
+          // Same card container as the booking steps, so the grid sits on the
+          // same background and cells read identically in both views.
+          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
             <ThemedText type="subtitle">
               {offerMode ? t('freedSlots.offerTitle') : t('freedSlots.pickSlotTitle')}
             </ThemedText>
@@ -524,6 +535,7 @@ export default function SlotWatchScreen() {
                 rows={rows}
                 slotAt={slotAt}
                 taken={taken}
+                loading={occupancyLoading}
                 activeCells={activeOffers}
                 value={selection}
                 onChange={setSelection}
@@ -533,7 +545,7 @@ export default function SlotWatchScreen() {
                 activeSoft={theme.premiumSoft}
               />
             )}
-          </>
+          </ThemedView>
         ) : (
           <>
             <ThemedText type="small" themeColor="textSecondary">
@@ -553,6 +565,7 @@ export default function SlotWatchScreen() {
                   rows={rows}
                   slotAt={slotAt}
                   taken={taken}
+                  loading={occupancyLoading}
                   activeCells={activeOffers}
                   value={selection}
                   onChange={setSelection}

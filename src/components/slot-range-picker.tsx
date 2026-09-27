@@ -88,6 +88,7 @@ type CellProps = {
   border: string;
   baseBg: string;
   selectedBg: string;
+  fullBg: string;
   accent: string;
   activeBg: string;
   onPress: (col: number, row: number) => void;
@@ -114,6 +115,7 @@ const Cell = memo(function Cell({
   border,
   baseBg,
   selectedBg,
+  fullBg,
   accent,
   activeBg,
   onPress,
@@ -123,6 +125,7 @@ const Cell = memo(function Cell({
 }: CellProps) {
   return (
     <Pressable
+      testID={`cell-${col}-${row}`}
       delayLongPress={LONG_PRESS_MS}
       onPressIn={() => onPressIn(col, row)}
       onLongPress={() => onLongPress(col, row)}
@@ -133,12 +136,13 @@ const Cell = memo(function Cell({
         {
           left,
           top,
-          // Selected = the user's pick (accent border); active = a pending
-          // offer (amber tint only, no border); pressed = transient highlight.
+          // Selected = the user's pick (accent border); full = a distinct grey
+          // block (a plain opacity dim is barely visible on dark backgrounds);
+          // active = a pending offer (amber tint, no border).
           borderColor: selected || pressed ? accent : border,
           borderWidth: selected || pressed ? 2 : 1,
-          backgroundColor: active ? activeBg : selected ? selectedBg : baseBg,
-          opacity: full && !active ? 0.35 : 1,
+          backgroundColor: active ? activeBg : full ? fullBg : selected ? selectedBg : baseBg,
+          opacity: full && !active ? 0.7 : 1,
         },
       ]}
     >
@@ -171,6 +175,10 @@ type Props = {
   /** ISO starts of "active" cells (e.g. slots with a pending freed-slot offer):
    *  drawn with a primary border so they stand out from the plain grid. */
   activeCells?: Set<string>;
+  /** While true there is no availability data yet, so every cell reads as
+   *  locked instead of optimistically open (booking/claim only after the
+   *  server answers). */
+  loading?: boolean;
   /** Border colour of the selected cell(s). Defaults to the theme primary. */
   accent?: string;
   /** Background tint of "active" cells. Defaults to `backgroundSelected`. */
@@ -190,6 +198,7 @@ export function SlotRangePicker({
   showClosed = false,
   singleCell = false,
   activeCells,
+  loading = false,
   accent,
   activeSoft,
 }: Props) {
@@ -542,12 +551,13 @@ export function SlotRangePicker({
                   top={cellTop(row)}
                   selected={inRange({ col, row })}
                   pressed={pressed?.col === col && pressed?.row === row}
-                  full={taken?.has(slot.start.toISOString()) ?? false}
+                  full={loading || (taken?.has(slot.start.toISOString()) ?? false)}
                   active={activeCells?.has(slot.start.toISOString()) ?? false}
                   label={cellLabel?.(col, row) ?? null}
                   border={theme.border}
                   baseBg={theme.backgroundElement}
                   selectedBg={theme.backgroundSelected}
+                  fullBg={theme.backgroundSelected}
                   accent={accentColor}
                   activeBg={activeBg}
                   onPress={onCellPress}

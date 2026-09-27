@@ -158,7 +158,7 @@ export async function getOccupancy(
   slots: string[],
 ): Promise<Occupancy[]> {
   if (slots.length === 0) return [];
-  const [capacity, counts] = await Promise.all([
+  const [capacity, counts, reserved] = await Promise.all([
     assignmentId
       ? sql<{ n: number }[]>`select get_assignment_operator_count(${assignmentId}) as n`
       : sql<{ n: number }[]>`select greatest(get_queue_operator_count(${queueId}), 1) as n`,
@@ -169,12 +169,27 @@ export async function getOccupancy(
         and assignment_id is not distinct from ${assignmentId}
         and slot_start in ${sql(slots)}
       group by slot_start`,
+    // A slot held by a pending subscriber offer is unavailable to everyone else
+    // for the offer window, so it counts as an occupied seat here too (the
+    // offer holder still sees it as their active/highlighted cell).
+    sql<{ slot_start: string; c: number }[]>`
+      select slot_start, count(*)::int as c from slot_offers
+      where queue_id = ${queueId}
+        and status = 'pending'
+        and assignment_id is not distinct from ${assignmentId}
+        and slot_start in ${sql(slots)}
+      group by slot_start`,
   ]);
   const cap = assignmentId
     ? Number(capacity[0]?.n ?? 0)
     : Math.max(Number(capacity[0]?.n ?? 1), 1);
   const bySlot = new Map(counts.map((r) => [new Date(r.slot_start).toISOString(), r.c]));
-  return slots.map((s) => ({ slotStart: s, taken: bySlot.get(s) ?? 0, capacity: cap }));
+  const byReserved = new Map(reserved.map((r) => [new Date(r.slot_start).toISOString(), r.c]));
+  return slots.map((s) => ({
+    slotStart: s,
+    taken: Math.min((bySlot.get(s) ?? 0) + (byReserved.get(s) ?? 0), cap),
+    capacity: cap,
+  }));
 }
 
 export type DayOccupancy = { day: string; taken: number };

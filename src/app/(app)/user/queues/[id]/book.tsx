@@ -77,6 +77,9 @@ export default function BookQueueScreen() {
   const [capacity, setCapacity] = useState(1);
   const [dayTaken, setDayTaken] = useState<Record<string, number>>({});
   const [slotTaken, setSlotTaken] = useState<Set<string>>(new Set());
+  /** Key (`service|day`) whose availability has been loaded — the grids stay
+   *  locked until the matching response lands. */
+  const [availabilityLoaded, setAvailabilityLoaded] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -324,6 +327,9 @@ export default function BookQueueScreen() {
     [selectedSlots, slotTaken],
   );
 
+  const availabilityKey = `${selectedLeaf?.id ?? ''}|${selectedDate?.toISOString() ?? ''}`;
+  const availabilityLoading = availabilityLoaded !== availabilityKey;
+
   const refreshAvailability = useCallback(async () => {
     if (!queue) return;
     // Availability is per service: capacity = the selected leaf's operators.
@@ -358,7 +364,8 @@ export default function BookQueueScreen() {
         // availability is best-effort
       }
     }
-  }, [queue, dayStarts, selectedDate, slotsForDay, selectedLeaf]);
+    setAvailabilityLoaded(availabilityKey);
+  }, [queue, dayStarts, selectedDate, slotsForDay, selectedLeaf, availabilityKey]);
 
   useQueueRealtimeSignal(queue?.id ?? '', () => void refreshAvailability());
 
@@ -601,6 +608,7 @@ export default function BookQueueScreen() {
                 cellLabel={dayCellLabel}
                 watermarks={dayWatermarks}
                 taken={dayTakenSet}
+                loading={availabilityLoading}
                 value={dayValue}
                 onChange={setDaySelection}
               />
@@ -659,6 +667,7 @@ export default function BookQueueScreen() {
                     : null
                 }
                 taken={slotTaken}
+                loading={availabilityLoading}
                 value={timeValue}
                 onChange={setTimeSelection}
               />

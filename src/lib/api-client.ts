@@ -1,3 +1,4 @@
+import { beginRequest, endRequest } from '@/lib/net-activity';
 import { getToken } from '@/lib/token-store';
 
 /**
@@ -32,14 +33,20 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   const token = options.token !== undefined ? options.token : await getToken();
 
   const hasBody = options.body !== undefined;
-  const res = await fetch(`${API_URL}${path}`, {
-    method: options.method ?? 'GET',
-    headers: {
-      ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
-  });
+  beginRequest();
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: options.method ?? 'GET',
+      headers: {
+        ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
+    });
+  } finally {
+    endRequest();
+  }
 
   const json = (await res.json().catch(() => null)) as { error?: string } | null;
   if (!res.ok) {

@@ -13,6 +13,7 @@ import { Platform } from 'react-native';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { Colors } from '@/constants/theme';
 import { AuthProvider } from '@/contexts/auth';
+import { LoadingBar } from '@/components/loading-bar';
 import { LocationProvider } from '@/contexts/location';
 import { ThemeProvider, useThemeContext } from '@/contexts/theme';
 import '@/global.css';
@@ -90,6 +91,7 @@ export default function RootLayout() {
         <LocationProvider>
           <AnimatedSplashOverlay />
           <RootLayoutInner />
+          <LoadingBar />
         </LocationProvider>
       </AuthProvider>
     </ThemeProvider>

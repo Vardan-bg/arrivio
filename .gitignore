@@ -53,6 +53,9 @@ example
 /playwright/.cache/
 .playwright-mcp/
 
+# scratch: screenshots, temp scripts/files
+.tmp/
+
 # Downloaded binaries
 *.apk
 

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Local commit gate: types, lint and the client unit tests.
+set -e
+echo "pre-commit → npm run check"
+npm run check

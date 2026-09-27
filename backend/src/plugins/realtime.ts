@@ -146,6 +146,10 @@ async function realtimePlugin(app: FastifyInstance) {
                       and sw.user_id = ${userId}
                       and sw.active
                   )
+                  -- Public queues: any signed-in customer browsing/booking may
+                  -- receive change signals (the push carries no data, callers
+                  -- refetch through the normal authorized endpoints).
+                  or (q.visibility = 'listed' and q.status = 'active')
                 )
             ) as allowed`;
           if (!access[0]?.allowed) {

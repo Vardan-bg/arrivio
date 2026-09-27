@@ -76,13 +76,28 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run lint && npm test -- --silent",
     "test": "jest",
     "test:watch": "jest --watch",
-    "test:e2e": "playwright test"
+    "test:backend": "npm --prefix backend test",
+    "test:all": "npm run check && npm run test:backend",
+    "test:e2e": "playwright test",
+    "prepare": "node scripts/install-hooks.mjs"
   },
   "private": true,
   "jest": {
     "preset": "jest-expo",
+    "maxWorkers": 1,
+    "setupFiles": [
+      "<rootDir>/jest.setup.js"
+    ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/jest.after-env.js"
+    ],
+    "moduleNameMapper": {
+      "\\.(css)$": "<rootDir>/jest.style-mock.js"
+    },
     "testPathIgnorePatterns": [
       "/node_modules/",
       "<rootDir>/e2e/",
