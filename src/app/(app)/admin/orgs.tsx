@@ -12,6 +12,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { getPendingOrganizations, reviewOrganization } from '@/lib/api/organizations';
+import { formatDateTime } from '@/lib/datetime';
 import type { Tables } from '@/types/database';
 
 type Organization = Tables<'organizations'>;
@@ -69,12 +70,18 @@ export default function AdminOrgsScreen() {
         renderItem={({ item }) => (
           <ThemedView style={[styles.card, { borderColor: theme.border }]}>
             <ThemedText style={styles.orgName}>{item.name}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">{item.owner_email}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {item.owner_email}
+            </ThemedText>
             {item.description && <ThemedText type="small">{item.description}</ThemedText>}
-            {item.address && <ThemedText type="small" themeColor="textSecondary">{item.address}</ThemedText>}
+            {item.address && (
+              <ThemedText type="small" themeColor="textSecondary">
+                {item.address}
+              </ThemedText>
+            )}
             {item.submitted_at && (
               <ThemedText type="small" themeColor="textSecondary">
-                {t('admin.submittedAt', { date: new Date(item.submitted_at).toLocaleString() })}
+                {t('admin.submittedAt', { date: formatDateTime(item.submitted_at) })}
               </ThemedText>
             )}
             <ThemedInput
@@ -105,7 +112,13 @@ export default function AdminOrgsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { justifyContent: 'center', alignItems: 'center', padding: Spacing.four },
-  list: { padding: Spacing.four, gap: Spacing.three, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  list: {
+    padding: Spacing.four,
+    gap: Spacing.three,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+  },
   card: { padding: Spacing.three, borderRadius: Spacing.three, borderWidth: 1, gap: Spacing.two },
   orgName: { fontSize: 18, fontWeight: '700', lineHeight: 24 },
   actions: { flexDirection: 'row', gap: Spacing.two },

@@ -22,7 +22,8 @@ import '@/i18n';
 /** Open the screen a notification points at (currently freed-slot offers). */
 function routeFromNotification(data: Record<string, unknown> | undefined | null): string | null {
   if (!data || data.type !== 'freed_slot' || typeof data.queueId !== 'string') return null;
-  const assignment = typeof data.assignmentId === 'string' ? `?assignment=${data.assignmentId}` : '';
+  const assignment =
+    typeof data.assignmentId === 'string' ? `?assignment=${data.assignmentId}` : '';
   return `/(app)/user/queues/${data.queueId}/watch${assignment}`;
 }
 

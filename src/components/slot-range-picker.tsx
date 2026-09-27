@@ -87,7 +87,6 @@ type CellProps = {
   label: string | null;
   border: string;
   baseBg: string;
-  selectedBg: string;
   fullBg: string;
   accent: string;
   activeBg: string;
@@ -114,7 +113,6 @@ const Cell = memo(function Cell({
   label,
   border,
   baseBg,
-  selectedBg,
   fullBg,
   accent,
   activeBg,
@@ -136,12 +134,13 @@ const Cell = memo(function Cell({
         {
           left,
           top,
-          // Selected = the user's pick (accent border); full = a distinct grey
-          // block (a plain opacity dim is barely visible on dark backgrounds);
-          // active = a pending offer (amber tint, no border).
+          // Selection = accent border (no background change). The reserved
+          // ("active") cell wears a gold tint instead of a border, so picking it
+          // still shows the border; it is counted "full" by occupancy but is the
+          // user's own offer, so it must not read as a locked/grey block.
           borderColor: selected || pressed ? accent : border,
           borderWidth: selected || pressed ? 2 : 1,
-          backgroundColor: active ? activeBg : full ? fullBg : selected ? selectedBg : baseBg,
+          backgroundColor: active ? activeBg : full ? fullBg : baseBg,
           opacity: full && !active ? 0.7 : 1,
         },
       ]}
@@ -181,8 +180,9 @@ type Props = {
   loading?: boolean;
   /** Border colour of the selected cell(s). Defaults to the theme primary. */
   accent?: string;
-  /** Background tint of "active" cells. Defaults to `backgroundSelected`. */
-  activeSoft?: string;
+  /** Background tint of the reserved/"active" cell (a pending offer). Defaults
+   *  to the soft premium gold. */
+  activeBg?: string;
 };
 
 export function SlotRangePicker({
@@ -200,11 +200,11 @@ export function SlotRangePicker({
   activeCells,
   loading = false,
   accent,
-  activeSoft,
+  activeBg,
 }: Props) {
   const theme = useTheme();
   const accentColor = accent ?? theme.primary;
-  const activeBg = activeSoft ?? theme.backgroundSelected;
+  const activeTint = activeBg ?? theme.premiumSoft;
   // Which handle the next single click moves; the end handle is active by
   // default so the first click extends the range.
   const [active, setActive] = useState<'start' | 'end'>('end');
@@ -556,10 +556,9 @@ export function SlotRangePicker({
                   label={cellLabel?.(col, row) ?? null}
                   border={theme.border}
                   baseBg={theme.backgroundElement}
-                  selectedBg={theme.backgroundSelected}
                   fullBg={theme.backgroundSelected}
                   accent={accentColor}
-                  activeBg={activeBg}
+                  activeBg={activeTint}
                   onPress={onCellPress}
                   onPressIn={onCellPressIn}
                   onLongPress={onCellLongPress}

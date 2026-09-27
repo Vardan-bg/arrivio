@@ -14,6 +14,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { useQueueRealtimeSignal } from '@/hooks/use-queue-realtime';
+import { useRangeWatchers, type WatcherRange } from '@/hooks/use-range-watchers';
 import { getQueueById } from '@/lib/api/queues';
 import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { supabase } from '@/lib/supabase';
@@ -105,7 +106,7 @@ export default function BookQueueScreen() {
     }, [id]),
   );
 
-  const hours = useMemo(() => ((queue?.working_hours ?? {}) as Record<string, DayHours>), [queue]);
+  const hours = useMemo(() => (queue?.working_hours ?? {}) as Record<string, DayHours>, [queue]);
   const hasConfiguredHours = useMemo(() => Object.values(hours).some((h) => h?.enabled), [hours]);
   const slotDuration = queue?.slot_duration ?? 30;
   const horizon = queue ? horizonDays(queue.calendar_horizon) : 30;
@@ -192,7 +193,8 @@ export default function BookQueueScreen() {
   );
 
   const dayCellLabel = useCallback(
-    (col: number, row: number) => (daySlotAt(col, row) ? String(dayDate(col, row).getDate()) : null),
+    (col: number, row: number) =>
+      daySlotAt(col, row) ? String(dayDate(col, row).getDate()) : null,
     [daySlotAt, dayDate],
   );
 
@@ -224,9 +226,7 @@ export default function BookQueueScreen() {
   })();
 
   const dayValue = useMemo(
-    () =>
-      daySelection ??
-      (firstDayPos ? { start: firstDayPos, end: firstDayPos } : null),
+    () => daySelection ?? (firstDayPos ? { start: firstDayPos, end: firstDayPos } : null),
     [daySelection, firstDayPos],
   );
 
@@ -247,12 +247,12 @@ export default function BookQueueScreen() {
     return out;
   }, [dayValue, weeks, daySlotAt]);
 
-  const freeDays = useMemo(() => selectedDays.filter((d) => !dayLocked(d)), [selectedDays, dayLocked]);
-
-  const dayColumns = useMemo(
-    () => WEEKDAYS.map((key) => ({ key, label: t(`days.${key}`) })),
-    [t],
+  const freeDays = useMemo(
+    () => selectedDays.filter((d) => !dayLocked(d)),
+    [selectedDays, dayLocked],
   );
+
+  const dayColumns = useMemo(() => WEEKDAYS.map((key) => ({ key, label: t(`days.${key}`) })), [t]);
   const dayRows = useMemo(() => Array.from({ length: weeks }, () => ''), [weeks]);
 
   // One watermark per month, spanning from its first to its last rendered row
@@ -309,7 +309,8 @@ export default function BookQueueScreen() {
 
   const timeValue = useMemo(
     () =>
-      timeSelection ?? (timeSlots.length ? { start: { col: 0, row: 0 }, end: { col: 0, row: 0 } } : null),
+      timeSelection ??
+      (timeSlots.length ? { start: { col: 0, row: 0 }, end: { col: 0, row: 0 } } : null),
     [timeSelection, timeSlots.length],
   );
 
@@ -329,6 +330,28 @@ export default function BookQueueScreen() {
 
   const availabilityKey = `${selectedLeaf?.id ?? ''}|${selectedDate?.toISOString() ?? ''}`;
   const availabilityLoading = availabilityLoaded !== availabilityKey;
+
+  // Range-level watcher counts ("N watching this range"), day step and time step.
+  const dayRange = useMemo<WatcherRange | null>(() => {
+    if (selectedDays.length === 0) return null;
+    const last = selectedDays[selectedDays.length - 1];
+    return { start: selectedDays[0], end: new Date(last.getTime() + 86400000 - 1) };
+  }, [selectedDays]);
+  const timeRange = useMemo<WatcherRange | null>(() => {
+    if (selectedSlots.length === 0) return null;
+    const last = selectedSlots[selectedSlots.length - 1];
+    return { start: selectedSlots[0], end: new Date(last.getTime() + slotDuration * 60000) };
+  }, [selectedSlots, slotDuration]);
+  const dayWatchers = useRangeWatchers(
+    queue?.id,
+    selectedLeaf?.id ?? null,
+    step === 2 ? dayRange : null,
+  );
+  const slotWatchers = useRangeWatchers(
+    queue?.id,
+    selectedLeaf?.id ?? null,
+    step === 3 ? timeRange : null,
+  );
 
   const refreshAvailability = useCallback(async () => {
     if (!queue) return;
@@ -470,6 +493,7 @@ export default function BookQueueScreen() {
         start,
         end,
         autoApply: false,
+        reAlert: false,
       });
       setAlertSaved(true);
     } catch (e) {
@@ -498,7 +522,9 @@ export default function BookQueueScreen() {
             run: () =>
               void handleSaveAlert(
                 startOfDay(selectedDays[0]),
-                new Date(startOfDay(selectedDays[selectedDays.length - 1]).getTime() + 86400000 - 1),
+                new Date(
+                  startOfDay(selectedDays[selectedDays.length - 1]).getTime() + 86400000 - 1,
+                ),
               ),
           }
         : null;
@@ -527,7 +553,9 @@ export default function BookQueueScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
@@ -535,7 +563,9 @@ export default function BookQueueScreen() {
   if (!queue) {
     return (
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.notFound')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
@@ -547,7 +577,11 @@ export default function BookQueueScreen() {
         {[1, 2, 3].map((s) => (
           <ThemedView
             key={s}
-            style={[styles.stepDot, { borderColor: theme.border }, step >= s && { backgroundColor: theme.backgroundSelected }]}
+            style={[
+              styles.stepDot,
+              { borderColor: theme.border },
+              step >= s && { backgroundColor: theme.backgroundSelected },
+            ]}
           >
             <ThemedText type="smallBold">{s}</ThemedText>
           </ThemedView>
@@ -579,7 +613,11 @@ export default function BookQueueScreen() {
               return (
                 <Pressable
                   key={a.id}
-                  style={[styles.optionRow, { borderColor: theme.border }, selected && { backgroundColor: theme.backgroundSelected }]}
+                  style={[
+                    styles.optionRow,
+                    { borderColor: theme.border },
+                    selected && { backgroundColor: theme.backgroundSelected },
+                  ]}
                   onPress={() => handleSelectNode(a)}
                 >
                   <ThemedText>{a.name}</ThemedText>
@@ -621,6 +659,11 @@ export default function BookQueueScreen() {
                 })}
               </ThemedText>
             )}
+            {dayWatchers !== null && dayWatchers > 0 && (
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('freedSlots.density', { count: dayWatchers })}
+              </ThemedText>
+            )}
             {selectedLeaf && (
               <PremiumButton
                 title={t('freedSlots.cta')}
@@ -640,7 +683,8 @@ export default function BookQueueScreen() {
             {selectedDate && (
               <ThemedView style={[styles.summaryCard, { borderColor: theme.border }]}>
                 <ThemedText style={{ fontSize: 15, fontWeight: '600' }}>
-                  {queue.name}{selectedLeaf ? ` — ${selectedLeaf.name}` : ''}
+                  {queue.name}
+                  {selectedLeaf ? ` — ${selectedLeaf.name}` : ''}
                 </ThemedText>
                 <ThemedText type="small">{selectedDate.toLocaleDateString()}</ThemedText>
                 {queue.is_paid && queue.ticket_price && (
@@ -663,7 +707,10 @@ export default function BookQueueScreen() {
                 rows={timeRows}
                 slotAt={(_col, row) =>
                   timeSlots[row]
-                    ? { start: timeSlots[row], end: new Date(timeSlots[row].getTime() + slotDuration * 60000) }
+                    ? {
+                        start: timeSlots[row],
+                        end: new Date(timeSlots[row].getTime() + slotDuration * 60000),
+                      }
                     : null
                 }
                 taken={slotTaken}
@@ -679,6 +726,11 @@ export default function BookQueueScreen() {
                   : t('book.allLockedHint')}
               </ThemedText>
             )}
+            {slotWatchers !== null && slotWatchers > 0 && (
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('freedSlots.density', { count: slotWatchers })}
+              </ThemedText>
+            )}
           </ThemedView>
         )}
       </ScrollView>
@@ -692,7 +744,9 @@ export default function BookQueueScreen() {
       )}
       {error && (
         <ThemedView style={[styles.errorBanner, { backgroundColor: '#f8d7da' }]}>
-          <ThemedText style={{ color: 'red', textAlign: 'center', fontWeight: '600' }}>{error}</ThemedText>
+          <ThemedText style={{ color: 'red', textAlign: 'center', fontWeight: '600' }}>
+            {error}
+          </ThemedText>
         </ThemedView>
       )}
       <ThemedView style={styles.footer}>
@@ -703,7 +757,8 @@ export default function BookQueueScreen() {
             onPress={() => setStep((s) => (s === 3 ? 2 : 1))}
           />
         )}
-        {step === 2 && dayCta &&
+        {step === 2 &&
+          dayCta &&
           (dayCta.premium ? (
             <PremiumButton
               title={dayCta.label}
@@ -715,7 +770,8 @@ export default function BookQueueScreen() {
           ) : (
             <Button title={dayCta.label} fullWidth disabled={submitting} onPress={dayCta.run} />
           ))}
-        {step === 3 && timeCta &&
+        {step === 3 &&
+          timeCta &&
           (timeCta.premium ? (
             <PremiumButton
               title={timeCta.label}
@@ -739,8 +795,19 @@ export default function BookQueueScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
-  stepRow: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.two, paddingVertical: Spacing.two },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.four,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: Spacing.two,
+    paddingVertical: Spacing.two,
+  },
   stepDot: {
     width: 28,
     height: 28,
@@ -750,7 +817,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: { padding: Spacing.four, gap: Spacing.three },
-  stepBody: { gap: Spacing.two, padding: Spacing.three, borderWidth: 1, borderRadius: Spacing.three },
+  stepBody: {
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+  },
   breadcrumb: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   optionRow: {
     flexDirection: 'row',
@@ -762,6 +834,12 @@ const styles = StyleSheet.create({
   },
   errorBanner: { padding: Spacing.three, borderRadius: 8, marginHorizontal: Spacing.four },
   infoBanner: { padding: Spacing.three, borderRadius: 8, marginHorizontal: Spacing.four },
-  summaryCard: { borderWidth: 1, borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one, marginTop: Spacing.two },
+  summaryCard: {
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+    padding: Spacing.three,
+    gap: Spacing.one,
+    marginTop: Spacing.two,
+  },
   footer: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.four },
 });

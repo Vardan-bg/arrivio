@@ -19,6 +19,7 @@ import {
   submitOrganizationForConfirmation,
   updateOrganization,
 } from '@/lib/api/organizations';
+import { formatDateTime } from '@/lib/datetime';
 import { RequireRole } from '@/lib/guards';
 import {
   getOrganizationQueues,
@@ -45,7 +46,11 @@ function ActionChip({
 }) {
   const theme = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.actionChip, { borderColor: theme.border }]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={[styles.actionChip, { borderColor: theme.border }]}
+    >
       {icon}
       <ThemedText type="small">{label}</ThemedText>
     </Pressable>
@@ -86,22 +91,22 @@ export default function OrgDetailScreen() {
     return { active, waiting, serving };
   }, [queues, counts]);
 
-  const loadReports = useCallback((list: Queue[]) => {
-    list.forEach((q) => {
-      if (!reports[q.id]) {
-        getQueueReport(q.id).then((r) => setReports((prev) => ({ ...prev, [q.id]: r })));
-      }
-    });
-  }, [reports]);
+  const loadReports = useCallback(
+    (list: Queue[]) => {
+      list.forEach((q) => {
+        if (!reports[q.id]) {
+          getQueueReport(q.id).then((r) => setReports((prev) => ({ ...prev, [q.id]: r })));
+        }
+      });
+    },
+    [reports],
+  );
 
   useFocusEffect(
     useCallback(() => {
       if (!id) return;
       setLoading(true);
-      Promise.all([
-        getOrganizationById(id),
-        getOrganizationQueues(id),
-      ])
+      Promise.all([getOrganizationById(id), getOrganizationQueues(id)])
         .then(async ([orgData, queuesData]) => {
           setOrg(orgData);
           setQueues(queuesData);
@@ -116,7 +121,7 @@ export default function OrgDetailScreen() {
         })
         .catch(() => {})
         .finally(() => setLoading(false));
-    }, [id])
+    }, [id]),
   );
 
   async function handleSave() {
@@ -147,7 +152,9 @@ export default function OrgDetailScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
@@ -155,7 +162,9 @@ export default function OrgDetailScreen() {
   if (!org) {
     return (
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.notFound')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
@@ -173,21 +182,46 @@ export default function OrgDetailScreen() {
             <View style={styles.headerBlock}>
               {editing ? (
                 <View style={{ gap: Spacing.two }}>
-                  <ThemedInput value={editName} onChangeText={setEditName} placeholder={t('org.name')} />
-                  <ThemedInput value={editDesc} onChangeText={setEditDesc} placeholder={t('org.description')} multiline />
-                  <ThemedInput value={editAddress} onChangeText={setEditAddress} placeholder={t('org.address')} />
+                  <ThemedInput
+                    value={editName}
+                    onChangeText={setEditName}
+                    placeholder={t('org.name')}
+                  />
+                  <ThemedInput
+                    value={editDesc}
+                    onChangeText={setEditDesc}
+                    placeholder={t('org.description')}
+                    multiline
+                  />
+                  <ThemedInput
+                    value={editAddress}
+                    onChangeText={setEditAddress}
+                    placeholder={t('org.address')}
+                  />
                   <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-                    <Button title={saving ? t('common.saving') : t('common.save')} onPress={handleSave} disabled={saving || !editName.trim()} />
-                    <Button title={t('common.cancel')} variant="secondary" onPress={() => setEditing(false)} />
+                    <Button
+                      title={saving ? t('common.saving') : t('common.save')}
+                      onPress={handleSave}
+                      disabled={saving || !editName.trim()}
+                    />
+                    <Button
+                      title={t('common.cancel')}
+                      variant="secondary"
+                      onPress={() => setEditing(false)}
+                    />
                   </View>
                 </View>
               ) : (
                 <>
                   <View style={styles.titleRow}>
-                    <ThemedText style={styles.orgTitle} numberOfLines={1}>{org.name}</ThemedText>
+                    <ThemedText style={styles.orgTitle} numberOfLines={1}>
+                      {org.name}
+                    </ThemedText>
                     {org.status !== 'confirmed' && (
                       <View style={[styles.planBadge, { borderColor: theme.warning }]}>
-                        <ThemedText type="small" style={{ color: theme.warning }}>{t(`org.status.${org.status}`)}</ThemedText>
+                        <ThemedText type="small" style={{ color: theme.warning }}>
+                          {t(`org.status.${org.status}`)}
+                        </ThemedText>
                       </View>
                     )}
                   </View>
@@ -199,13 +233,31 @@ export default function OrgDetailScreen() {
                   )}
 
                   <View style={styles.actionsRow}>
-                    <ActionChip icon={<Pencil size={14} color={theme.primary} />} label={t('common.edit')} onPress={() => setEditing(true)} />
-                    <ActionChip icon={<BarChart3 size={14} color={theme.primary} />} label={t('org.analytics')} onPress={() => router.push(`/(app)/organizations/${org.id}/analytics` as any)} />
-                    <ActionChip icon={<Users size={14} color={theme.primary} />} label={t('org.assignments')} onPress={() => router.push(`/(app)/organizations/${org.id}/assignments` as any)} />
+                    <ActionChip
+                      icon={<Pencil size={14} color={theme.primary} />}
+                      label={t('common.edit')}
+                      onPress={() => setEditing(true)}
+                    />
+                    <ActionChip
+                      icon={<BarChart3 size={14} color={theme.primary} />}
+                      label={t('org.analytics')}
+                      onPress={() => router.push(`/(app)/organizations/${org.id}/analytics` as any)}
+                    />
+                    <ActionChip
+                      icon={<Users size={14} color={theme.primary} />}
+                      label={t('org.assignments')}
+                      onPress={() =>
+                        router.push(`/(app)/organizations/${org.id}/assignments` as any)
+                      }
+                    />
                   </View>
 
                   <View style={styles.statsRow}>
-                    <StatCard value={queues.length} label={t('home.statsQueues', { count: queues.length })} sub={t('home.activeCount', { count: totals.active })} />
+                    <StatCard
+                      value={queues.length}
+                      label={t('home.statsQueues', { count: queues.length })}
+                      sub={t('home.activeCount', { count: totals.active })}
+                    />
                     <StatCard value={totals.waiting} label={t('home.statsWaiting')} />
                     <StatCard value={totals.serving} label={t('home.statsServing')} />
                   </View>
@@ -233,8 +285,13 @@ export default function OrgDetailScreen() {
               )}
 
               <View style={styles.sectionHeader}>
-                <ThemedText type="smallBold" themeColor="textSecondary">{t('org.queues')}</ThemedText>
-                <Button title={t('queue.create')} onPress={() => router.push(`/(app)/queues/create?orgId=${org.id}` as any)} />
+                <ThemedText type="smallBold" themeColor="textSecondary">
+                  {t('org.queues')}
+                </ThemedText>
+                <Button
+                  title={t('queue.create')}
+                  onPress={() => router.push(`/(app)/queues/create?orgId=${org.id}` as any)}
+                />
               </View>
 
               <Segmented
@@ -243,13 +300,18 @@ export default function OrgDetailScreen() {
                   { value: 'closed', label: t('org.tabClosed', { count: closedQueues.length }) },
                 ]}
                 value={tab}
-                onChange={(v) => { setTab(v); if (v === 'closed') loadReports(closedQueues); }}
+                onChange={(v) => {
+                  setTab(v);
+                  if (v === 'closed') loadReports(closedQueues);
+                }}
               />
             </View>
           }
           ListEmptyComponent={
             <View style={styles.center}>
-              <ThemedText>{tab === 'open' ? t('org.noQueues') : t('org.noClosedQueues')}</ThemedText>
+              <ThemedText>
+                {tab === 'open' ? t('org.noQueues') : t('org.noClosedQueues')}
+              </ThemedText>
             </View>
           }
           renderItem={({ item }) => {
@@ -268,20 +330,26 @@ export default function OrgDetailScreen() {
                     {waitingNow > 0 ? ` · ${t('queue.waiting', { count: waitingNow })}` : ''}
                     {servingNow > 0 ? ` · ${t('home.statsServing')} ${servingNow}` : ''}
                   </ThemedText>
-                  {tab === 'closed' && (() => {
-                    const r = reports[item.id];
-                    return (
-                      <View style={styles.reportRow}>
-                        <ThemedText type="small">{t('org.reportTotal', { count: r?.total ?? 0 })}</ThemedText>
-                        <ThemedText type="small">
-                          {t('org.reportCompleted', { count: r?.completed ?? 0 })} · {t('org.reportCancelled', { count: r?.cancelled ?? 0 })}
-                        </ThemedText>
-                        {r?.lastActivity && (
-                          <ThemedText type="small">{t('org.reportLast', { date: new Date(r.lastActivity).toLocaleString() })}</ThemedText>
-                        )}
-                      </View>
-                    );
-                  })()}
+                  {tab === 'closed' &&
+                    (() => {
+                      const r = reports[item.id];
+                      return (
+                        <View style={styles.reportRow}>
+                          <ThemedText type="small">
+                            {t('org.reportTotal', { count: r?.total ?? 0 })}
+                          </ThemedText>
+                          <ThemedText type="small">
+                            {t('org.reportCompleted', { count: r?.completed ?? 0 })} ·{' '}
+                            {t('org.reportCancelled', { count: r?.cancelled ?? 0 })}
+                          </ThemedText>
+                          {r?.lastActivity && (
+                            <ThemedText type="small">
+                              {t('org.reportLast', { date: formatDateTime(r.lastActivity) })}
+                            </ThemedText>
+                          )}
+                        </View>
+                      );
+                    })()}
                 </Pressable>
                 <View style={styles.cardActions}>
                   <Button
@@ -297,7 +365,10 @@ export default function OrgDetailScreen() {
                     title={t('common.copyLink')}
                     variant="ghost"
                     onPress={async () => {
-                      const base = typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.host}` : '';
+                      const base =
+                        typeof window !== 'undefined'
+                          ? `${window.location.protocol}//${window.location.host}`
+                          : '';
                       await Clipboard.setStringAsync(`${base}/queues/${item.id}/operator/sign-in`);
                     }}
                   />
@@ -313,17 +384,60 @@ export default function OrgDetailScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  center: { justifyContent: 'center', alignItems: 'center', gap: Spacing.two, padding: Spacing.four },
-  list: { padding: Spacing.four, gap: Spacing.three, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  center: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.four,
+  },
+  list: {
+    padding: Spacing.four,
+    gap: Spacing.three,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+  },
   headerBlock: { gap: Spacing.three },
-  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
   orgTitle: { flex: 1, fontSize: 24, fontWeight: '700', lineHeight: 30 },
-  planBadge: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, borderRadius: 999, borderWidth: 1 },
+  planBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  actionChip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 999, borderWidth: 1 },
+  actionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  confirmBox: { padding: Spacing.three, borderRadius: Spacing.three, borderWidth: 1, gap: Spacing.two },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
+  confirmBox: {
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    gap: Spacing.two,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Spacing.two,
+    marginTop: Spacing.one,
+  },
   card: { padding: Spacing.three, borderRadius: Spacing.three, borderWidth: 1, gap: Spacing.two },
   queueTitle: { fontSize: 18, fontWeight: '700', lineHeight: 24 },
   reportRow: { gap: Spacing.half, marginTop: Spacing.one },

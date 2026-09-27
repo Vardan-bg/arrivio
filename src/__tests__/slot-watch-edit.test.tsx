@@ -7,6 +7,7 @@ let mockParams: { id: string; assignment: string; mode?: string } = {
   assignment: 'a1',
   mode: 'edit',
 };
+let mockWatch: any;
 
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
@@ -27,7 +28,10 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native-safe-area-context', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { View } = require('react-native');
-  return { SafeAreaView: View, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
+  return {
+    SafeAreaView: View,
+    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  };
 });
 
 jest.mock('@/hooks/use-theme', () => ({
@@ -47,6 +51,7 @@ jest.mock('@/lib/api/freed-slots', () => ({
   saveSlotWatch: jest.fn(),
   getSlotOccupancy: jest.fn(),
   claimFreedSlot: jest.fn(),
+  searchSlots: jest.fn(),
   removeSlotWatch: jest.fn(),
 }));
 
@@ -61,8 +66,10 @@ const HOURS = Object.fromEntries(
 
 const now = new Date();
 const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-const day = (n: number) => new Date(startOfToday.getFullYear(), startOfToday.getMonth(), startOfToday.getDate() + n);
-const at = (d: Date, hour: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour, 0, 0, 0);
+const day = (n: number) =>
+  new Date(startOfToday.getFullYear(), startOfToday.getMonth(), startOfToday.getDate() + n);
+const at = (d: Date, hour: number) =>
+  new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour, 0, 0, 0);
 
 /**
  * The watch screen is one page with two states: claim (pick a slot) and edit
@@ -81,12 +88,16 @@ describe('slot watch screen', () => {
       organization_id: null,
     };
     (jest.requireMock('@/lib/api/queues').getQueueById as jest.Mock).mockResolvedValue(queue);
-    (jest.requireMock('@/lib/api/queue-assignments').getQueueAssignments as jest.Mock).mockResolvedValue([
+    (
+      jest.requireMock('@/lib/api/queue-assignments').getQueueAssignments as jest.Mock
+    ).mockResolvedValue([
       { id: 'a1', name: 'Checkup', operator_count: 1, parent_id: null, sort_order: 0 },
     ]);
-    (jest.requireMock('@/lib/api/queue-assignments').getOrgAssignments as jest.Mock).mockResolvedValue([]);
+    (
+      jest.requireMock('@/lib/api/queue-assignments').getOrgAssignments as jest.Mock
+    ).mockResolvedValue([]);
 
-    const watch = {
+    mockWatch = {
       id: 'w1',
       queue_id: 'q1',
       assignment_id: 'a1',
@@ -98,9 +109,14 @@ describe('slot watch screen', () => {
       fulfilled_at: null,
       created_at: new Date().toISOString(),
     };
-    api().getSlotWatch.mockResolvedValue({ watch, offers: [], quota: { used: 1, limit: 3 } });
+    api().getSlotWatch.mockResolvedValue({
+      watch: mockWatch,
+      offers: [],
+      quota: { used: 1, limit: 3 },
+    });
     api().getSlotOccupancy.mockResolvedValue([]);
-    api().saveSlotWatch.mockResolvedValue(watch);
+    api().saveSlotWatch.mockResolvedValue(mockWatch);
+    api().searchSlots.mockResolvedValue(0);
     api().removeSlotWatch.mockResolvedValue(undefined);
   });
   afterEach(() => jest.clearAllMocks());
@@ -125,20 +141,64 @@ describe('slot watch screen', () => {
     expect(new Date(range.end).getTime()).toBe(at(day(3), 17).getTime());
   });
 
-  it('claim state shows Remove / Edit / Claim, and Edit switches to Update', async () => {
+  it('claim state shows Remove / Edit and a Book CTA when nothing is locked; Edit switches to Update', async () => {
     mockParams = { id: 'q1', assignment: 'a1', mode: 'claim' };
     const { findByText, getByText, queryByText } = await render(<SlotWatchScreen />);
 
     await findByText('freedSlots.pickSlotTitle');
     expect(getByText('freedSlots.remove')).toBeTruthy();
     expect(getByText('common.edit')).toBeTruthy();
-    expect(getByText('freedSlots.claim')).toBeTruthy();
+    // No live offer → a plain "Book HH:MM" CTA, not "Claim".
+    expect(getByText('freedSlots.bookAt')).toBeTruthy();
+    expect(queryByText('freedSlots.claim')).toBeNull();
 
     await act(async () => {
       fireEvent.press(getByText('common.edit'));
     });
 
     expect(await findByText('freedSlots.update')).toBeTruthy();
-    expect(queryByText('freedSlots.claim')).toBeNull();
+    expect(queryByText('freedSlots.bookAt')).toBeNull();
+  });
+
+  it('shows Claim and Extend while a lock is live', async () => {
+    mockParams = { id: 'q1', assignment: 'a1', mode: 'claim' };
+    const offer = {
+      id: 'o1',
+      queue_id: 'q1',
+      user_id: 'u1',
+      assignment_id: 'a1',
+      slot_start: at(day(1), 10).toISOString(),
+      slot_end: at(day(1), 11).toISOString(),
+      status: 'pending',
+      auto: false,
+      expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    };
+    api().getSlotWatch.mockResolvedValue({
+      watch: mockWatch,
+      offers: [offer],
+      quota: { used: 1, limit: 3 },
+    });
+    const { findByText } = await render(<SlotWatchScreen />);
+
+    await findByText('freedSlots.claim');
+  });
+
+  it('disables the re-alert switch while auto-claim is on', async () => {
+    // The load mock captured this object reference, so mutate in place.
+    mockWatch.auto_apply = true;
+    mockWatch.re_alert = true;
+    const { findByText, getByTestId } = await render(<SlotWatchScreen />);
+
+    await findByText('freedSlots.update');
+    expect(getByTestId('re-alert-switch').props.disabled).toBe(true);
+  });
+
+  it('leaves the re-alert switch enabled when auto-claim is off', async () => {
+    mockWatch.auto_apply = false;
+    mockWatch.re_alert = false;
+    const { findByText, getByTestId } = await render(<SlotWatchScreen />);
+
+    await findByText('freedSlots.update');
+    expect(getByTestId('re-alert-switch').props.disabled).toBe(false);
   });
 });

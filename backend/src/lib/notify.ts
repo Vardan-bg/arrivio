@@ -19,6 +19,14 @@ export type PushMessage = {
   title?: string | null;
   body: string;
   data?: Record<string, unknown>;
+  /** Notification sound (bundled filename on iOS / raw resource on Android). */
+  sound?: string;
+  /** Android notification channel — required for a custom sound. */
+  channelId?: string;
+  /** Collapse in transit / replace the displayed notification (iOS + Android). */
+  collapseId?: string;
+  /** Replace the already-displayed notification on Android. */
+  tag?: string;
 };
 
 type ExpoPushTicket = {
@@ -50,7 +58,11 @@ export async function sendPush(message: PushMessage): Promise<string | null> {
         title: message.title ?? 'Arrivio',
         body: message.body,
         data: message.data ?? {},
-        sound: 'default',
+        sound: message.sound ?? 'default',
+        priority: 'high',
+        ...(message.channelId ? { channelId: message.channelId } : {}),
+        ...(message.collapseId ? { collapseId: message.collapseId } : {}),
+        ...(message.tag ? { tag: message.tag } : {}),
       }),
     });
     if (!response.ok) {
@@ -88,6 +100,8 @@ export async function dispatchNotification(row: {
   content: string | null;
   ticket_id: string | null;
   data?: Record<string, unknown> | null;
+  /** Notification kind; `freed_slot` gets the high-importance channel. */
+  type?: string | null;
 }): Promise<DispatchResult> {
   let error: string | null = null;
   let delivered = false;
@@ -99,6 +113,11 @@ export async function dispatchNotification(row: {
       await mark(row.id, 'skipped', 'no device token');
       return 'skipped';
     }
+    const alarm = row.type === 'freed_slot';
+    // One alert per offer: repeating pushes replace the displayed notification
+    // instead of stacking a new one each time.
+    const offerId = typeof row.data?.offerId === 'string' ? row.data.offerId : null;
+    const collapse = alarm && offerId ? `freed:${offerId}` : undefined;
     for (const { token } of tokens) {
       const err = await sendPush({
         token,
@@ -108,6 +127,10 @@ export async function dispatchNotification(row: {
           ...(row.data ?? {}),
           ...(row.ticket_id ? { ticketId: row.ticket_id } : {}),
         },
+        sound: alarm ? config.freedSlotSound : 'default',
+        channelId: alarm ? config.freedSlotChannel : undefined,
+        collapseId: collapse,
+        tag: collapse,
       });
       if (err) {
         error = err;

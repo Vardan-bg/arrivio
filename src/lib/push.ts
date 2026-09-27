@@ -19,6 +19,28 @@ import { getToken } from '@/lib/token-store';
 
 const isPhysicalDevice = Constants.isDevice ?? true;
 
+/** Must match the backend's FREED_SLOT_CHANNEL_ID default. */
+export const FREED_SLOT_CHANNEL_ID = 'freed-slots';
+
+/**
+ * Android needs a high-importance channel for the freed-slot push to be loud
+ * (the default channel is silent/short). No custom sound — the system default
+ * sound is used. Safe to call repeatedly; create-only.
+ */
+export async function ensureAlarmChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    await Notifications.setNotificationChannelAsync(FREED_SLOT_CHANNEL_ID, {
+      name: 'Freed-slot alerts',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 500, 250, 500, 250, 500],
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    });
+  } catch (error) {
+    console.warn('[push] alarm channel failed:', error instanceof Error ? error.message : error);
+  }
+}
+
 async function getExpoToken(): Promise<string | null> {
   const projectId =
     (Constants.expoConfig as { extra?: { eas?: { projectId?: string } } } | null)?.extra?.eas
@@ -36,6 +58,7 @@ export async function registerForPush(authToken?: string | null): Promise<string
     console.warn('[push] skipped: not a physical device');
     return null;
   }
+  await ensureAlarmChannel();
   try {
     const existing = await Notifications.getPermissionsAsync();
     let status = existing.status;

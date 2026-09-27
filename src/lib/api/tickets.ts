@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api-client';
+import { ACTIVE_TICKET_STATUSES } from '@/lib/ticket-status';
 import type { Tables, TablesInsert } from '@/types/database';
 
 type Ticket = Tables<'tickets'>;
@@ -13,7 +14,9 @@ export async function getQueueTickets(queueId: string): Promise<Ticket[]> {
   return data ?? [];
 }
 
-export async function getMyTickets(userId: string): Promise<(Ticket & { queue: { name: string } })[]> {
+export async function getMyTickets(
+  userId: string,
+): Promise<(Ticket & { queue: { name: string } })[]> {
   const { data } = await supabase
     .from('tickets')
     .select('*, queue:queue_id(name)')
@@ -70,16 +73,13 @@ export type BookTicketInput = {
   slotEnd?: Date | null;
 };
 
-export async function checkActiveTicket(
-  queueId: string,
-  userId: string,
-): Promise<boolean> {
+export async function checkActiveTicket(queueId: string, userId: string): Promise<boolean> {
   const { count } = await supabase
     .from('tickets')
     .select('id', { count: 'exact', head: true })
     .eq('queue_id', queueId)
     .eq('user_id', userId)
-    .in('status', ['waiting', 'called', 'in_progress']);
+    .in('status', [...ACTIVE_TICKET_STATUSES]);
   return (count ?? 0) > 0;
 }
 

@@ -12,6 +12,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAttendanceRealtime } from '@/hooks/use-attendance-realtime';
+import { formatDateTime } from '@/lib/datetime';
 import {
   checkInAttendance,
   exportAttendanceRoster,
@@ -202,7 +203,7 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
       <ThemedView style={styles.header}>
         <ThemedText type="title">{t('attendance.staffTitle')}</ThemedText>
         <ThemedText type="small">
-          {occurrence.queueName} · {new Date(occurrence.startsAt).toLocaleString()}
+          {occurrence.queueName} · {formatDateTime(occurrence.startsAt)}
         </ThemedText>
         <ThemedText type="small">
           {t('attendance.rosterSummary', {

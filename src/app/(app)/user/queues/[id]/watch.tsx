@@ -8,20 +8,29 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { PremiumButton } from '@/components/premium';
-import { SlotRangePicker, type GridPos, type SlotCell, type SlotRange } from '@/components/slot-range-picker';
+import {
+  SlotRangePicker,
+  type GridPos,
+  type SlotCell,
+  type SlotRange,
+} from '@/components/slot-range-picker';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useQueueRealtimeSignal } from '@/hooks/use-queue-realtime';
+import { useRangeWatchers, type WatcherRange } from '@/hooks/use-range-watchers';
 import { ApiError } from '@/lib/api-client';
 import { getQueueById } from '@/lib/api/queues';
 import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { bookTicket } from '@/lib/api/tickets';
+import { formatDateTime } from '@/lib/datetime';
 import {
   claimFreedSlot,
   getSlotOccupancy,
   getSlotWatch,
   removeSlotWatch,
   saveSlotWatch,
+  searchSlots,
+  setSlotWatchReAlert,
   type SlotOffer,
   type SlotWatch,
   type WatchQuota,
@@ -72,6 +81,7 @@ export default function SlotWatchScreen() {
   const [quota, setQuota] = useState<WatchQuota>({ used: 0, limit: 3 });
   const [selection, setSelection] = useState<SlotRange | null>(null);
   const [autoApply, setAutoApply] = useState(false);
+  const [reAlert, setReAlert] = useState(false);
   const [taken, setTaken] = useState<Set<string>>(new Set());
   /** No availability data yet → the grid renders every cell as locked. */
   const [occupancyLoading, setOccupancyLoading] = useState(true);
@@ -79,7 +89,7 @@ export default function SlotWatchScreen() {
   const [error, setError] = useState<string | null>(null);
   const initialized = useRef(false);
 
-  const hours = useMemo(() => ((queue?.working_hours ?? {}) as Record<string, DayHours>), [queue]);
+  const hours = useMemo(() => (queue?.working_hours ?? {}) as Record<string, DayHours>, [queue]);
   const hasConfiguredHours = useMemo(() => Object.values(hours).some((h) => h?.enabled), [hours]);
   const slotDuration = queue?.slot_duration ?? 30;
 
@@ -166,7 +176,9 @@ export default function SlotWatchScreen() {
       let m = minutesOf(win.start);
       const end = minutesOf(win.end);
       while (m < end && set.size < MAX_ROWS) {
-        set.add(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+        set.add(
+          `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`,
+        );
         m += slotDuration;
       }
     }
@@ -231,9 +243,6 @@ export default function SlotWatchScreen() {
 
   const selectedTaken = selectedStart ? taken.has(selectedStart) : false;
   const canAccept = !!selectedCellObj && (!!selectedOffer || !selectedTaken);
-  // One label for both cases — a reserved offer and a free slot are the same
-  // "claim it" action to the user.
-  const acceptLabel = t('freedSlots.claim');
 
   // Ticking countdown to when the reservation lapses (the slot opens to
   // everyone) — the soonest expiry across the pending offers.
@@ -253,6 +262,21 @@ export default function SlotWatchScreen() {
     const ms = Math.max(0, expiry - nowTick);
     return `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
   }, [offers, nowTick]);
+
+  // The lock is live while the offer hasn't lapsed: the CTA is "Claim" (spends
+  // the claim regardless of which slot is selected); otherwise it's a plain
+  // "Book HH:MM" on the selected open slot.
+  const offerLive = offers.length > 0 && new Date(offers[0].expires_at).getTime() > nowTick;
+  const acceptLabel = offerLive
+    ? t('freedSlots.claim')
+    : selectedCellObj
+      ? t('freedSlots.bookAt', {
+          time: selectedCellObj.start.toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        })
+      : t('freedSlots.book');
 
   const refreshOccupancy = useCallback(async () => {
     if (!queueId || allSlots.length === 0) return;
@@ -286,7 +310,8 @@ export default function SlotWatchScreen() {
       for (let c = 0; c < columns.length; c++) {
         for (let r = 0; r < rows.length; r++) {
           const cell = slotAt(c, r);
-          if (cell && cell.start.toISOString() === iso) return { start: { col: c, row: r }, end: { col: c, row: r } };
+          if (cell && cell.start.toISOString() === iso)
+            return { start: { col: c, row: r }, end: { col: c, row: r } };
         }
       }
       return null;
@@ -355,6 +380,14 @@ export default function SlotWatchScreen() {
     return out;
   }, [selection, columns.length, rows.length, slotAt]);
 
+  // Watcher count for the range being edited ("N watching this range").
+  const editRange = useMemo<WatcherRange | null>(() => {
+    if (selectedSlots.length === 0) return null;
+    const last = selectedSlots[selectedSlots.length - 1];
+    return { start: selectedSlots[0], end: new Date(last.getTime() + slotDuration * 60000) };
+  }, [selectedSlots, slotDuration]);
+  const rangeWatchers = useRangeWatchers(queueId, assignmentId, editing ? editRange : null);
+
   useFocusEffect(
     useCallback(() => {
       if (!queueId) return;
@@ -367,7 +400,9 @@ export default function SlotWatchScreen() {
           const orgId = (q as QueueRow | null)?.organization_id ?? null;
           const [local, global] = await Promise.all([
             getQueueAssignments(queueId).catch(() => [] as Assignment[]),
-            orgId ? getOrgAssignments(orgId).catch(() => [] as Assignment[]) : Promise.resolve([] as Assignment[]),
+            orgId
+              ? getOrgAssignments(orgId).catch(() => [] as Assignment[])
+              : Promise.resolve([] as Assignment[]),
           ]);
           const all = [...global, ...local];
           const withChildren = new Set(all.filter((a) => a.parent_id).map((a) => a.parent_id!));
@@ -375,7 +410,7 @@ export default function SlotWatchScreen() {
         } catch {
           setQueue(null);
         }
-  if (!assignmentId || !assignmentValid) {
+        if (!assignmentId || !assignmentValid) {
           setLoading(false);
           return;
         }
@@ -385,9 +420,13 @@ export default function SlotWatchScreen() {
           // Entry default: an explicit mode wins; otherwise a fresh service with
           // no alert opens the editor, an existing alert opens the claim view.
           if (mode !== 'claim' && mode !== 'edit') setEditing(res.watch == null);
+          // A missed alert (inactive, range still ahead) opens in the editor so
+          // the user can re-arm it in one step.
+          if (res.watch && !res.watch.active) setEditing(true);
           setOffers(res.offers);
           setQuota(res.quota);
           setAutoApply(res.watch?.auto_apply ?? false);
+          setReAlert(res.watch?.re_alert ?? false);
           initialized.current = false;
         } catch {
           setLocked(true);
@@ -412,7 +451,16 @@ export default function SlotWatchScreen() {
     const fromWatch = editing && watch ? selectionFromWatch(watch) : null;
     setSelection(fromOffer ?? fromWatch ?? firstEnabled());
     initialized.current = true;
-  }, [editing, offers, watch, columns.length, rows.length, cellForStart, selectionFromWatch, firstEnabled]);
+  }, [
+    editing,
+    offers,
+    watch,
+    columns.length,
+    rows.length,
+    cellForStart,
+    selectionFromWatch,
+    firstEnabled,
+  ]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -442,11 +490,18 @@ export default function SlotWatchScreen() {
         start: first,
         end: new Date(last.getTime() + slotDuration * 60000),
         autoApply,
+        reAlert,
       });
       setWatch(saved);
+      // Re-run the freed-slot search for the saved range so an already-open slot
+      // is offered now instead of waiting for the next release.
+      if (selectedSlots.length > 0) {
+        await searchSlots(queueId, assignmentId, selectedSlots).catch(() => 0);
+      }
       const res = await getSlotWatch(queueId, assignmentId);
       setOffers(res.offers);
       setQuota(res.quota);
+      setEditing(false);
     } catch (e) {
       const msg = e instanceof Error ? e.message : '';
       setError(/watch_limit/.test(msg) ? t('freedSlots.watchLimit') : t('freedSlots.errSave'));
@@ -460,9 +515,9 @@ export default function SlotWatchScreen() {
     try {
       await removeSlotWatch(queueId, assignmentId);
       setWatch(null);
-      setEditing(true);
-      const res = await getSlotWatch(queueId, assignmentId);
-      setQuota(res.quota);
+      // Removed → nothing left to show on this screen; return to the alerts list.
+      if (router.canGoBack()) router.back();
+      else router.replace('/(app)/user/watches' as never);
     } finally {
       setSaving(false);
     }
@@ -475,8 +530,13 @@ export default function SlotWatchScreen() {
     setSaving(true);
     setError(null);
     try {
-      if (selectedOffer) {
-        await claimFreedSlot(selectedOffer.id);
+      if (offerLive && offers[0]) {
+        // Lock active: spend the claim. If the user picked a slot other than the
+        // reserved one, book that and forfeit the reserved slot.
+        const target = selectedOffer
+          ? undefined
+          : { start: selectedCellObj.start, end: selectedCellObj.end };
+        await claimFreedSlot(offers[0].id, target);
       } else {
         await bookTicket({
           queueId,
@@ -489,16 +549,32 @@ export default function SlotWatchScreen() {
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : '';
       setError(
-        /active/i.test(msg)
-          ? t('book.errActiveTicket')
-          : /reserved/i.test(msg)
-            ? t('book.errSlotReserved')
-            : t('freedSlots.errBook'),
+        /expired/i.test(msg)
+          ? t('freedSlots.errExpired')
+          : /slot_taken/i.test(msg)
+            ? t('freedSlots.errSlotTaken')
+            : /active/i.test(msg)
+              ? t('book.errActiveTicket')
+              : /reserved/i.test(msg)
+                ? t('book.errSlotReserved')
+                : t('freedSlots.errBook'),
       );
       await refreshOffers();
       await refreshOccupancy();
     } finally {
       setSaving(false);
+    }
+  }
+
+  /** Toggle the repeating alarm for this alert (claim-page switch). */
+  async function handleToggleReAlert(next: boolean) {
+    if (!watch) return;
+    setWatch({ ...watch, re_alert: next });
+    try {
+      await setSlotWatchReAlert(watch.id, next);
+    } catch {
+      setWatch((w) => (w ? { ...w, re_alert: !next } : w));
+      setError(t('freedSlots.errReAlert'));
     }
   }
 
@@ -521,7 +597,9 @@ export default function SlotWatchScreen() {
           <ThemedText type="small" themeColor="textSecondary">
             {t('freedSlots.pickServiceHint')}
           </ThemedText>
-          {services.length === 0 && <ThemedText type="small">{t('freedSlots.noServices')}</ThemedText>}
+          {services.length === 0 && (
+            <ThemedText type="small">{t('freedSlots.noServices')}</ThemedText>
+          )}
           {services.map((s) => (
             <Button
               key={s.id}
@@ -568,44 +646,71 @@ export default function SlotWatchScreen() {
       />
       <ScrollView contentContainerStyle={styles.scroll}>
         {!editing ? (
-          // Same card container as the booking steps, so the grid sits on the
-          // same background and cells read identically in both views.
-          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-            <ThemedText type="subtitle">
-              {offerMode ? t('freedSlots.offerTitle') : t('freedSlots.pickSlotTitle')}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {offerMode ? t('freedSlots.tapActiveHint') : t('freedSlots.pickSlotHint')}
-            </ThemedText>
-            {offerMode && (
-              <>
-                <ThemedText type="smallBold" style={{ color: theme.premium }}>
-                  {t('freedSlots.expiresIn', { time: remaining })}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {t('freedSlots.reservedHint')}
-                </ThemedText>
-              </>
+          <>
+            {/* Same card container as the booking steps, so the grid sits on
+                the same background and cells read identically in both views. */}
+            <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+              <ThemedText type="subtitle">
+                {offerMode ? t('freedSlots.offerTitle') : t('freedSlots.pickSlotTitle')}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {offerMode ? t('freedSlots.tapActiveHint') : t('freedSlots.pickSlotHint')}
+              </ThemedText>
+              {offerMode && (
+                <>
+                  <ThemedText type="smallBold" style={{ color: theme.premium }}>
+                    {t('freedSlots.expiresIn', { time: remaining })}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('freedSlots.reservedHint')}
+                  </ThemedText>
+                </>
+              )}
+              {columns.length === 0 || rows.length === 0 ? (
+                <ThemedText type="small">{t('freedSlots.noSlots')}</ThemedText>
+              ) : (
+                <SlotRangePicker
+                  columns={columns}
+                  rows={rows}
+                  slotAt={slotAt}
+                  taken={taken}
+                  loading={occupancyLoading}
+                  activeCells={activeOffers}
+                  value={selection}
+                  onChange={setSelection}
+                  showClosed
+                  singleCell
+                  accent={theme.brand}
+                  activeBg={theme.premiumSoft}
+                />
+              )}
+            </ThemedView>
+            {selectedOffer && watch && (
+              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+                <View style={styles.switchRow}>
+                  <ThemedView style={{ flex: 1 }}>
+                    <ThemedText
+                      type="smallBold"
+                      themeColor={watch.auto_apply ? 'textSecondary' : undefined}
+                    >
+                      {t('freedSlots.reAlert')}
+                    </ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {watch.auto_apply
+                        ? t('freedSlots.reAlertAutoHint')
+                        : t('freedSlots.reAlertHint')}
+                    </ThemedText>
+                  </ThemedView>
+                  <Switch
+                    testID="claim-re-alert-switch"
+                    value={watch.re_alert}
+                    disabled={watch.auto_apply}
+                    onValueChange={(next) => void handleToggleReAlert(next)}
+                  />
+                </View>
+              </ThemedView>
             )}
-            {columns.length === 0 || rows.length === 0 ? (
-              <ThemedText type="small">{t('freedSlots.noSlots')}</ThemedText>
-            ) : (
-              <SlotRangePicker
-                columns={columns}
-                rows={rows}
-                slotAt={slotAt}
-                taken={taken}
-                loading={occupancyLoading}
-                activeCells={activeOffers}
-                value={selection}
-                onChange={setSelection}
-                showClosed
-                singleCell
-                accent={theme.brand}
-                activeSoft={theme.premiumSoft}
-              />
-            )}
-          </ThemedView>
+          </>
         ) : (
           <>
             <ThemedText type="small" themeColor="textSecondary">
@@ -634,11 +739,16 @@ export default function SlotWatchScreen() {
               )}
               <ThemedText type="small" themeColor="textSecondary">
                 {selectedSlots.length > 0
-                  ? `${selectedSlots[0].toLocaleString()} → ${new Date(
+                  ? `${formatDateTime(selectedSlots[0])} → ${formatDateTime(
                       selectedSlots[selectedSlots.length - 1].getTime() + slotDuration * 60000,
-                    ).toLocaleString()}`
+                    )}`
                   : t('freedSlots.rangeHint')}
               </ThemedText>
+              {rangeWatchers !== null && rangeWatchers > 0 && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('freedSlots.density', { count: rangeWatchers })}
+                </ThemedText>
+              )}
               <ThemedText type="small" themeColor="textSecondary">
                 {t('freedSlots.quota', { used: quota.used, limit: quota.limit })}
               </ThemedText>
@@ -654,14 +764,29 @@ export default function SlotWatchScreen() {
                 </ThemedView>
                 <Switch value={autoApply} onValueChange={setAutoApply} />
               </View>
+              <View style={styles.switchRow}>
+                <ThemedView style={{ flex: 1 }}>
+                  <ThemedText type="smallBold" themeColor={autoApply ? 'textSecondary' : undefined}>
+                    {t('freedSlots.reAlert')}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {autoApply ? t('freedSlots.reAlertAutoHint') : t('freedSlots.reAlertHint')}
+                  </ThemedText>
+                </ThemedView>
+                <Switch
+                  testID="re-alert-switch"
+                  value={reAlert}
+                  disabled={autoApply}
+                  onValueChange={setReAlert}
+                />
+              </View>
             </ThemedView>
 
             {watch && (
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <ThemedText type="small">{t('freedSlots.watching')}</ThemedText>
                 <ThemedText type="smallBold">
-                  {new Date(watch.range_start).toLocaleString()} →{' '}
-                  {new Date(watch.range_end).toLocaleString()}
+                  {formatDateTime(watch.range_start)} → {formatDateTime(watch.range_end)}
                 </ThemedText>
               </ThemedView>
             )}
@@ -681,7 +806,7 @@ export default function SlotWatchScreen() {
             {watch && (
               <Button
                 title={t('freedSlots.remove')}
-                variant="secondary"
+                variant="danger"
                 disabled={saving}
                 onPress={() => void handleRemove()}
               />
@@ -694,21 +819,31 @@ export default function SlotWatchScreen() {
                 onPress={() => setEditing(true)}
               />
             )}
-            <PremiumButton
-              title={acceptLabel}
-              fullWidth
-              disabled={!canAccept || saving}
-              loading={saving}
-              onPress={() => void handleAccept()}
-              style={styles.accept}
-            />
+            {offerLive ? (
+              <PremiumButton
+                title={acceptLabel}
+                fullWidth
+                disabled={!canAccept || saving}
+                loading={saving}
+                onPress={() => void handleAccept()}
+                style={styles.accept}
+              />
+            ) : (
+              <Button
+                title={acceptLabel}
+                fullWidth
+                disabled={!canAccept || saving}
+                onPress={() => void handleAccept()}
+                style={styles.accept}
+              />
+            )}
           </>
         ) : (
           <>
             {watch && (
               <Button
                 title={t('freedSlots.remove')}
-                variant="secondary"
+                variant="danger"
                 disabled={saving}
                 onPress={() => void handleRemove()}
               />

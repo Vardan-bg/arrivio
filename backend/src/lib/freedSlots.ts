@@ -38,8 +38,14 @@ export type SlotWatch = {
   range_start: string;
   range_end: string;
   auto_apply: boolean;
+  /** Opt-out of the repeating alarm while an offer is pending. */
+  re_alert: boolean;
   active: boolean;
   fulfilled_at: string | null;
+  /** Set when an offer expired unclaimed; the watch is inactive but still listed. */
+  missed_at: string | null;
+  /** FIFO key; a re-arm resets it so the watch rejoins at the tail. */
+  armed_at: string;
   created_at: string;
   updated_at: string;
 };
@@ -57,6 +63,8 @@ export type SlotOffer = {
   offered_at: string;
   expires_at: string;
   resolved_at: string | null;
+  /** Last time the (repeating) alarm push went out; drives the re-push. */
+  last_notified_at: string | null;
 };
 
 export type Occupancy = { slotStart: string; taken: number; capacity: number };
@@ -92,7 +100,8 @@ async function serviceCapacity(
 // Reads
 // ---------------------------------------------------------------------------
 
-export async function getActiveWatch(
+/** The user's watch for a service, active or missed (for the watch screen). */
+export async function getWatch(
   queueId: string,
   userId: string,
   assignmentId: string | null,
@@ -101,7 +110,9 @@ export async function getActiveWatch(
     select * from slot_watches
     where queue_id = ${queueId} and user_id = ${userId}
       and assignment_id is not distinct from ${assignmentId}
-      and active`;
+      and (active or missed_at is not null)
+    order by active desc, created_at desc
+    limit 1`;
   return rows[0] ?? null;
 }
 
@@ -129,17 +140,28 @@ export async function watchQuotaUsed(userId: string): Promise<number> {
 
 export type SlotOfferWithQueue = SlotOffer & { queue_name: string };
 
-export type MyWatch = SlotWatch & { queue_name: string; assignment_name: string | null };
+export type MyWatch = SlotWatch & {
+  queue_name: string;
+  assignment_name: string | null;
+  /** Set while a freed slot is reserved for this watch (a pending offer). */
+  offer_id: string | null;
+  /** When the reserved slot's claim window ends (drives the card countdown). */
+  offer_expires_at: string | null;
+};
 
 /** All active watches of a user (one per service), for the manage screen. */
 export async function listMyWatches(userId: string): Promise<MyWatch[]> {
   return sql<MyWatch[]>`
-    select w.*, q.name as queue_name, a.name as assignment_name
+    select w.*, q.name as queue_name, a.name as assignment_name,
+      o.id as offer_id, o.expires_at as offer_expires_at
     from slot_watches w
     join queues q on q.id = w.queue_id
     left join queue_assignments a on a.id = w.assignment_id
-    where w.user_id = ${userId} and w.active
-    order by w.created_at desc`;
+    left join slot_offers o on o.watch_id = w.id and o.status = 'pending'
+    where w.user_id = ${userId}
+      and (w.active or w.missed_at is not null)
+      and w.range_end >= now()
+    order by w.active desc, w.armed_at desc`;
 }
 
 export async function listMyOffers(userId: string): Promise<SlotOfferWithQueue[]> {
@@ -180,9 +202,7 @@ export async function getOccupancy(
         and slot_start in ${sql(slots)}
       group by slot_start`,
   ]);
-  const cap = assignmentId
-    ? Number(capacity[0]?.n ?? 0)
-    : Math.max(Number(capacity[0]?.n ?? 1), 1);
+  const cap = assignmentId ? Number(capacity[0]?.n ?? 0) : Math.max(Number(capacity[0]?.n ?? 1), 1);
   const bySlot = new Map(counts.map((r) => [new Date(r.slot_start).toISOString(), r.c]));
   const byReserved = new Map(reserved.map((r) => [new Date(r.slot_start).toISOString(), r.c]));
   return slots.map((s) => ({
@@ -242,8 +262,7 @@ export async function getDensity(
 // ---------------------------------------------------------------------------
 
 export type SaveWatchResult =
-  | { ok: true; watch: SlotWatch }
-  | { ok: false; code: 'watch_limit'; error: string };
+  { ok: true; watch: SlotWatch } | { ok: false; code: 'watch_limit'; error: string };
 
 /**
  * Create or update the caller's active watch for one service. Updating in place
@@ -258,9 +277,20 @@ export async function saveWatch(
   rangeStart: Date,
   rangeEnd: Date,
   autoApply: boolean,
+  reAlert: boolean,
 ): Promise<SaveWatchResult> {
-  const existing = await getActiveWatch(queueId, userId, assignmentId);
-  if (!existing) {
+  // Reuse the user's row for this service, active or not: an active alert is
+  // edited in place (keeps its FIFO position); an inactive/missed one is
+  // re-armed at the tail (armed_at = now()).
+  const rows = await sql<SlotWatch[]>`
+    select * from slot_watches
+    where queue_id = ${queueId} and user_id = ${userId}
+      and assignment_id is not distinct from ${assignmentId}
+    order by active desc, created_at desc
+    limit 1`;
+  const existing = rows[0];
+
+  if (!existing || !existing.active) {
     const used = await watchQuotaUsed(userId);
     if (used >= WATCHES_PER_MONTH) {
       return {
@@ -270,18 +300,41 @@ export async function saveWatch(
       };
     }
   }
-  const rows = await sql<SlotWatch[]>`
-    insert into slot_watches (queue_id, user_id, assignment_id, range_start, range_end, auto_apply)
-    values (${queueId}, ${userId}, ${assignmentId}, ${rangeStart.toISOString()}, ${rangeEnd.toISOString()}, ${autoApply})
-    on conflict (queue_id, user_id, assignment_id) where active
-    do update set
-      range_start = excluded.range_start,
-      range_end = excluded.range_end,
-      auto_apply = excluded.auto_apply,
-      updated_at = now()
+
+  if (existing) {
+    const updated = existing.active
+      ? await sql<SlotWatch[]>`
+          update slot_watches set
+            range_start = ${rangeStart.toISOString()},
+            range_end = ${rangeEnd.toISOString()},
+            auto_apply = ${autoApply},
+            re_alert = ${reAlert},
+            updated_at = now()
+          where id = ${existing.id}
+          returning *`
+      : await sql<SlotWatch[]>`
+          update slot_watches set
+            range_start = ${rangeStart.toISOString()},
+            range_end = ${rangeEnd.toISOString()},
+            auto_apply = ${autoApply},
+            re_alert = ${reAlert},
+            active = true,
+            missed_at = null,
+            armed_at = now(),
+            updated_at = now()
+          where id = ${existing.id}
+          returning *`;
+    const watch = updated[0];
+    if (!watch) throw new Error('slot watch update returned no row');
+    return { ok: true, watch };
+  }
+
+  const inserted = await sql<SlotWatch[]>`
+    insert into slot_watches (queue_id, user_id, assignment_id, range_start, range_end, auto_apply, re_alert)
+    values (${queueId}, ${userId}, ${assignmentId}, ${rangeStart.toISOString()}, ${rangeEnd.toISOString()}, ${autoApply}, ${reAlert})
     returning *`;
-  const watch = rows[0];
-  if (!watch) throw new Error('slot watch upsert returned no row');
+  const watch = inserted[0];
+  if (!watch) throw new Error('slot watch insert returned no row');
   return { ok: true, watch };
 }
 
@@ -290,11 +343,29 @@ export async function deactivateWatch(
   userId: string,
   assignmentId: string | null,
 ): Promise<void> {
+  // Remove = the user is done with this alert. Clear `missed_at` too, otherwise a
+  // missed alert (active=false, missed_at set) stays listed forever (the list
+  // filter is "active OR missed_at is not null").
   await sql`
-    update slot_watches set active = false, updated_at = now()
+    update slot_watches set active = false, missed_at = null, updated_at = now()
     where queue_id = ${queueId} and user_id = ${userId}
       and assignment_id is not distinct from ${assignmentId}
-      and active`;
+      and (active or missed_at is not null)`;
+}
+
+/** Turn the repeating alarm on/off for one alert (its pending offer). Returns
+ * the watch, or null when it is not the caller's. */
+export async function setWatchReAlert(
+  userId: string,
+  watchId: string,
+  reAlert: boolean,
+): Promise<SlotWatch | null> {
+  const rows = await sql<SlotWatch[]>`
+    update slot_watches
+    set re_alert = ${reAlert}, updated_at = now()
+    where id = ${watchId} and user_id = ${userId}
+    returning *`;
+  return rows[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -336,10 +407,13 @@ async function promoteNextLocked(
       and w.active
       and w.range_start <= ${slotIso}
       and w.range_end >= ${slotIso}
+      -- A watch is only excluded from a slot it was already offered *since its
+      -- last arming* — so a re-armed watch can win the same slot again (at the tail).
       and not exists (
         select 1 from slot_offers o
         where o.queue_id = ${queueId} and o.slot_start = ${slotIso}
           and o.assignment_id is not distinct from ${assignmentId} and o.watch_id = w.id
+          and o.offered_at >= w.armed_at
       )
       -- One live offer per watch: a watcher already holding an offer is skipped
       -- so a second freed slot goes to the next person in line, not the same one.
@@ -353,7 +427,7 @@ async function promoteNextLocked(
           and t.status in ('waiting', 'called', 'in_progress')
           and t.slot_start = ${slotIso}
       )
-    order by w.created_at asc, w.id asc`;
+    order by w.armed_at asc, w.id asc`;
 
   const queueRows = await tx<{ name: string; slot_duration: number | null }[]>`
     select name, slot_duration from queues where id = ${queueId}`;
@@ -361,7 +435,10 @@ async function promoteNextLocked(
   const windowMin = windowMinutes(queueRows[0]?.slot_duration ?? null);
 
   const expiresAt = new Date(now.getTime() + windowMin * 60_000);
-  const time = new Date(slotIso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  const time = new Date(slotIso).toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 
   for (const watch of candidates) {
     const ent = await getEntitlements(watch.user_id, 'consumer');
@@ -395,6 +472,7 @@ async function promoteNextLocked(
               ${JSON.stringify(routeData)}::jsonb)
       on conflict (dedupe_key) do nothing
       returning id`;
+    await tx`update slot_offers set last_notified_at = now() where id = ${offer.id}`;
 
     if (auto) {
       await applyOfferLocked(tx, offer, watch);
@@ -405,6 +483,7 @@ async function promoteNextLocked(
           id: notified[0].id,
           user_id: watch.user_id,
           channel: 'push',
+          type: 'freed_slot',
           title,
           content,
           ticket_id: null,
@@ -420,6 +499,7 @@ type Notify = {
   id: string;
   user_id: string;
   channel: string;
+  type: string;
   title: string;
   content: string;
   ticket_id: string | null;
@@ -436,7 +516,13 @@ async function applyOfferLocked(
   tx: TransactionSql,
   offer: SlotOffer,
   watch: SlotWatch,
+  target?: { start: Date; end: Date },
 ): Promise<void> {
+  const start = target ? target.start : new Date(offer.slot_start);
+  const end = target ? target.end : offer.slot_end ? new Date(offer.slot_end) : null;
+  const slotStart = start.toISOString();
+  const slotEnd = end ? end.toISOString() : null;
+
   const existing = await tx<{ id: string }[]>`
     select id from tickets
     where queue_id = ${offer.queue_id} and user_id = ${offer.user_id}
@@ -447,17 +533,17 @@ async function applyOfferLocked(
     await tx`
       update tickets set
         assignment_id = ${offer.assignment_id},
-        slot_start = ${offer.slot_start},
-        slot_end = ${offer.slot_end},
-        check_in_deadline = ${offer.slot_start}
+        slot_start = ${slotStart},
+        slot_end = ${slotEnd},
+        check_in_deadline = ${slotStart}
       where id = ${existing[0].id}`;
   } else {
     const booked = await bookTicketTx(tx, {
       queueId: offer.queue_id,
       userId: offer.user_id,
       assignmentId: offer.assignment_id,
-      slotStart: new Date(offer.slot_start),
-      slotEnd: offer.slot_end ? new Date(offer.slot_end) : null,
+      slotStart: start,
+      slotEnd: end,
     });
     if (!booked.ok) {
       throw new Error(`claim booking failed: ${booked.error}`);
@@ -472,17 +558,69 @@ async function applyOfferLocked(
     where id = ${watch.id}`;
 }
 
+/**
+ * Is a specific slot claimable as an override target (the user picked a slot
+ * other than the reserved one)? Excludes the caller's own seat/offer.
+ */
+async function checkSlotBookable(
+  tx: TransactionSql,
+  queueId: string,
+  assignmentId: string | null,
+  slotIso: string,
+  selfUserId: string,
+): Promise<'ok' | 'slot_taken' | 'slot_reserved'> {
+  const capacity = await serviceCapacity(tx, queueId, assignmentId);
+  const taken = await tx<{ c: number }[]>`
+    select count(*)::int as c from tickets
+    where queue_id = ${queueId} and status in ('waiting', 'called', 'in_progress')
+      and assignment_id is not distinct from ${assignmentId}
+      and slot_start = ${slotIso} and user_id <> ${selfUserId}`;
+  if ((taken[0]?.c ?? 0) >= capacity) return 'slot_taken';
+
+  const reserved = await tx<{ id: string }[]>`
+    select id from slot_offers
+    where queue_id = ${queueId} and slot_start = ${slotIso}
+      and assignment_id is not distinct from ${assignmentId}
+      and status = 'pending' and user_id <> ${selfUserId}
+    limit 1`;
+  if (reserved[0]) return 'slot_reserved';
+  return 'ok';
+}
+
 export type OfferResult =
   | { ok: true }
-  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid_state'; error: string };
+  | {
+      ok: false;
+      code:
+        | 'not_found'
+        | 'forbidden'
+        | 'invalid_state'
+        | 'offer_expired'
+        | 'slot_taken'
+        | 'slot_reserved';
+      error: string;
+    };
 
 type ClaimOutcome =
   | { kind: 'not_found' }
   | { kind: 'forbidden' }
   | { kind: 'invalid_state' }
+  | { kind: 'slot_taken' }
+  | { kind: 'slot_reserved' }
+  | { kind: 'expired'; notify: Notify | null }
   | { kind: 'ok'; notify: Notify | null };
 
-export async function claimOffer(userId: string, offerId: string): Promise<OfferResult> {
+type DeclineOutcome =
+  | { kind: 'not_found' }
+  | { kind: 'forbidden' }
+  | { kind: 'invalid_state' }
+  | { kind: 'ok'; notify: Notify | null };
+
+export async function claimOffer(
+  userId: string,
+  offerId: string,
+  target?: { start: Date; end: Date },
+): Promise<OfferResult> {
   const outcome = await sql.begin<ClaimOutcome>(async (tx) => {
     const head = await tx<SlotOffer[]>`select * from slot_offers where id = ${offerId}`;
     const headOffer = head[0];
@@ -498,31 +636,64 @@ export async function claimOffer(userId: string, offerId: string): Promise<Offer
     const now = new Date();
     if (new Date(offer.expires_at) <= now) {
       await tx`update slot_offers set status = 'expired', resolved_at = now() where id = ${offer.id}`;
+      // The watcher missed it — end the watch (still listed as "missed", re-armable).
+      await tx`update slot_watches set active = false, missed_at = now(), updated_at = now()
+               where id = ${offer.watch_id} and active`;
       const promoted = await promoteNextLocked(
-        tx, offer.queue_id, offer.assignment_id, offer.slot_start, offer.slot_end, now,
+        tx,
+        offer.queue_id,
+        offer.assignment_id,
+        offer.slot_start,
+        offer.slot_end,
+        now,
       );
-      return { kind: 'ok', notify: promoted?.notify ?? null };
+      return { kind: 'expired', notify: promoted?.notify ?? null };
     }
 
-    const watchRows = await tx<SlotWatch[]>`select * from slot_watches where id = ${offer.watch_id}`;
+    const watchRows = await tx<
+      SlotWatch[]
+    >`select * from slot_watches where id = ${offer.watch_id}`;
     const watch = watchRows[0];
     if (!watch) return { kind: 'invalid_state' };
 
-    await applyOfferLocked(tx, offer, watch);
+    // The user picked another open slot: book it and forfeit the reserved one —
+    // the claim is still spent. Same slot → the normal claim path.
+    if (target && target.start.toISOString() !== new Date(offer.slot_start).toISOString()) {
+      const check = await checkSlotBookable(
+        tx,
+        offer.queue_id,
+        offer.assignment_id,
+        target.start.toISOString(),
+        offer.user_id,
+      );
+      if (check !== 'ok') return { kind: check };
+    }
+
+    await applyOfferLocked(tx, offer, watch, target);
     return { kind: 'ok', notify: null };
   });
 
-  if (outcome.kind === 'not_found') return { ok: false, code: 'not_found', error: 'Offer not found' };
-  if (outcome.kind === 'forbidden') return { ok: false, code: 'forbidden', error: 'Not your offer' };
+  if (outcome.kind === 'not_found')
+    return { ok: false, code: 'not_found', error: 'Offer not found' };
+  if (outcome.kind === 'forbidden')
+    return { ok: false, code: 'forbidden', error: 'Not your offer' };
   if (outcome.kind === 'invalid_state') {
     return { ok: false, code: 'invalid_state', error: 'Offer is no longer pending' };
+  }
+  if (outcome.kind === 'slot_taken')
+    return { ok: false, code: 'slot_taken', error: 'That slot just filled up' };
+  if (outcome.kind === 'slot_reserved')
+    return { ok: false, code: 'slot_reserved', error: 'That slot is reserved for someone else' };
+  if (outcome.kind === 'expired') {
+    if (outcome.notify) await dispatchNotification(outcome.notify);
+    return { ok: false, code: 'offer_expired', error: 'This reservation expired' };
   }
   if (outcome.notify) await dispatchNotification(outcome.notify);
   return { ok: true };
 }
 
 export async function declineOffer(userId: string, offerId: string): Promise<OfferResult> {
-  const outcome = await sql.begin<ClaimOutcome>(async (tx) => {
+  const outcome = await sql.begin<DeclineOutcome>(async (tx) => {
     const head = await tx<SlotOffer[]>`select * from slot_offers where id = ${offerId}`;
     const headOffer = head[0];
     if (!headOffer) return { kind: 'not_found' };
@@ -536,13 +707,20 @@ export async function declineOffer(userId: string, offerId: string): Promise<Off
 
     await tx`update slot_offers set status = 'declined', resolved_at = now() where id = ${offer.id}`;
     const promoted = await promoteNextLocked(
-      tx, offer.queue_id, offer.assignment_id, offer.slot_start, offer.slot_end, new Date(),
+      tx,
+      offer.queue_id,
+      offer.assignment_id,
+      offer.slot_start,
+      offer.slot_end,
+      new Date(),
     );
     return { kind: 'ok', notify: promoted?.notify ?? null };
   });
 
-  if (outcome.kind === 'not_found') return { ok: false, code: 'not_found', error: 'Offer not found' };
-  if (outcome.kind === 'forbidden') return { ok: false, code: 'forbidden', error: 'Not your offer' };
+  if (outcome.kind === 'not_found')
+    return { ok: false, code: 'not_found', error: 'Offer not found' };
+  if (outcome.kind === 'forbidden')
+    return { ok: false, code: 'forbidden', error: 'Not your offer' };
   if (outcome.kind === 'invalid_state') {
     return { ok: false, code: 'invalid_state', error: 'Offer is no longer pending' };
   }
@@ -550,10 +728,58 @@ export async function declineOffer(userId: string, offerId: string): Promise<Off
   return { ok: true };
 }
 
-type PassResult = { released: number; expired: number; enqueued: number };
+/**
+ * Push a live offer's claim deadline out by one window (the queue's slot
+ * duration), capped at the slot start. User-triggered from the watch screen —
+ * gives a woken/returning user more time without extending the hold globally.
+ */
+
+
+/**
+ * Offer the given candidate slots (client-computed for the watch range) to their
+ * service's watchers, FIFO. Called when a watch is (re-)armed so an already-open
+ * slot in range is offered at once instead of waiting for a fresh release.
+ */
+export async function searchOpenSlots(
+  queueId: string,
+  assignmentId: string | null,
+  slots: string[],
+): Promise<number> {
+  if (slots.length === 0) return 0;
+  const now = new Date();
+  const q = await sql<{ slot_duration: number | null }[]>`
+    select slot_duration from queues where id = ${queueId}`;
+  const durMin = windowMinutes(q[0]?.slot_duration ?? null);
+
+  let offered = 0;
+  for (const iso of slots) {
+    if (new Date(iso) <= now) continue;
+    const slotEnd = new Date(new Date(iso).getTime() + durMin * 60_000).toISOString();
+    const notify = await sql.begin<Notify | null>(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtextextended(${queueId}, 0))`;
+      const promoted = await promoteNextLocked(tx, queueId, assignmentId, iso, slotEnd, now);
+      return promoted?.notify ?? null;
+    });
+    if (notify) {
+      await dispatchNotification(notify);
+      offered += 1;
+    }
+  }
+  return offered;
+}
+
+type PassResult = {
+  released: number;
+  expired: number;
+  enqueued: number;
+  watchesExpired: number;
+  repushed: number;
+};
 
 async function processReleases(now: Date): Promise<{ released: number; enqueued: number }> {
-  const rows = await sql<{ id: string; queue_id: string; slot_start: string; assignment_id: string | null }[]>`
+  const rows = await sql<
+    { id: string; queue_id: string; slot_start: string; assignment_id: string | null }[]
+  >`
     select id, queue_id, slot_start, assignment_id from slot_releases
     where processed_at is null
     order by created_at asc
@@ -577,7 +803,12 @@ async function processReleases(now: Date): Promise<{ released: number; enqueued:
         where queue_id = ${release.queue_id} and slot_start = ${release.slot_start}
         order by updated_at desc limit 1`;
       const promoted = await promoteNextLocked(
-        tx, release.queue_id, release.assignment_id, release.slot_start, slotEnd[0]?.slot_end ?? null, now,
+        tx,
+        release.queue_id,
+        release.assignment_id,
+        release.slot_start,
+        slotEnd[0]?.slot_end ?? null,
+        now,
       );
       await tx`
         update slot_releases set processed_at = now()
@@ -614,8 +845,16 @@ async function expireOffers(now: Date): Promise<{ expired: number; enqueued: num
       const offer = rows[0];
       if (!offer || offer.status !== 'pending') return null;
       await tx`update slot_offers set status = 'expired', resolved_at = now() where id = ${offer.id}`;
+      // The watcher missed it — end the watch (stays listed as "missed").
+      await tx`update slot_watches set active = false, missed_at = now(), updated_at = now()
+               where id = ${offer.watch_id} and active`;
       const promoted = await promoteNextLocked(
-        tx, offer.queue_id, offer.assignment_id, offer.slot_start, offer.slot_end, now,
+        tx,
+        offer.queue_id,
+        offer.assignment_id,
+        offer.slot_start,
+        offer.slot_end,
+        now,
       );
       return promoted?.notify ?? null;
     });
@@ -627,10 +866,94 @@ async function expireOffers(now: Date): Promise<{ expired: number; enqueued: num
   return { expired, enqueued };
 }
 
+/**
+ * Deactivate unfulfilled watches whose range has fully passed — no slot inside
+ * it can free anymore. This also returns their monthly quota (a watch only
+ * counts while active or once fulfilled).
+ */
+async function expireWatches(now: Date): Promise<number> {
+  const rows = await sql<{ id: string }[]>`
+    update slot_watches
+    set active = false, updated_at = now()
+    where active and range_end < ${now.toISOString()}
+    returning id`;
+  return rows.length;
+}
+
+/**
+ * Re-send the alarm for offers still pending: every pair of the pass re-enqueues
+ * the push (new dedupe key) until the offer is claimed/declined/expired. This is
+ * what makes the alert a repeating alarm instead of a single beep.
+ */
+async function repushOffers(now: Date): Promise<number> {
+  const cutoff = new Date(now.getTime() - config.freedSlotRepushMinutes * 60_000).toISOString();
+  const due = await sql<(SlotOffer & { queue_name: string })[]>`
+    select o.*, q.name as queue_name
+    from slot_offers o
+    join queues q on q.id = o.queue_id
+    join slot_watches w on w.id = o.watch_id
+    where o.status = 'pending'
+      and w.re_alert and not w.auto_apply
+      and (o.last_notified_at is null or o.last_notified_at <= ${cutoff})
+      and o.expires_at > ${now.toISOString()}
+    order by o.last_notified_at asc nulls first
+    limit 50`;
+
+  let enqueued = 0;
+  for (const offer of due) {
+    const time = new Date(offer.slot_start).toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const title = `${offer.queue_name} — slot still open`;
+    const content = `A slot at ${time} is still available. Claim it now.`;
+    const routeData = {
+      type: 'freed_slot',
+      queueId: offer.queue_id,
+      assignmentId: offer.assignment_id,
+      offerId: offer.id,
+    };
+    // Re-queue the SAME notification row (one per offer) rather than inserting a
+    // new one each time; combined with the push collapse/tag, repeats replace the
+    // displayed alert instead of spamming the tray.
+    const inserted = await sql<{ id: string }[]>`
+      insert into notifications (user_id, type, title, content, channel, dedupe_key, data)
+      values (${offer.user_id}, 'freed_slot', ${title}, ${content}, 'push',
+              ${`freed:${offer.id}`}, ${JSON.stringify(routeData)}::jsonb)
+      on conflict (dedupe_key) do update set
+        status = 'pending', dispatched_at = null, sent_error = null,
+        title = excluded.title, content = excluded.content, data = excluded.data
+      returning id`;
+    await sql`update slot_offers set last_notified_at = now() where id = ${offer.id}`;
+    if (inserted[0]) {
+      await dispatchNotification({
+        id: inserted[0].id,
+        user_id: offer.user_id,
+        channel: 'push',
+        type: 'freed_slot',
+        title,
+        content,
+        ticket_id: null,
+        data: routeData,
+      });
+      enqueued += 1;
+    }
+  }
+  return enqueued;
+}
+
 export async function runFreedSlotPass(now = new Date()): Promise<PassResult> {
   const rel = await processReleases(now);
   const exp = await expireOffers(now);
-  return { released: rel.released, expired: exp.expired, enqueued: rel.enqueued + exp.enqueued };
+  const watchesExpired = await expireWatches(now);
+  const repushed = await repushOffers(now);
+  return {
+    released: rel.released,
+    expired: exp.expired,
+    enqueued: rel.enqueued + exp.enqueued,
+    watchesExpired,
+    repushed,
+  };
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -650,7 +973,13 @@ export function startFreedSlotScheduler(log: {
     running = true;
     try {
       const result = await runFreedSlotPass();
-      if (result.released || result.expired || result.enqueued) {
+      if (
+        result.released ||
+        result.expired ||
+        result.enqueued ||
+        result.watchesExpired ||
+        result.repushed
+      ) {
         log.info(result, 'freed-slot pass');
       }
     } catch (error) {

@@ -11,6 +11,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { getMyTickets, cancelTicket } from '@/lib/api/tickets';
+import { isArchivedTicket } from '@/lib/ticket-status';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 
 export default function UserDashboard() {
@@ -21,6 +22,7 @@ export default function UserDashboard() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'browse' | 'my' | 'watches'>('browse');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [myView, setMyView] = useState<'active' | 'archive'>('active');
 
   const loadTickets = useCallback(() => {
     if (!user) return;
@@ -51,6 +53,10 @@ export default function UserDashboard() {
     const tk = await getMyTickets(user.id);
     setMyTickets(tk);
   }
+
+  const activeTickets = myTickets.filter((tk) => !isArchivedTicket(tk));
+  const archivedTickets = myTickets.filter((tk) => isArchivedTicket(tk));
+  const shownTickets = myView === 'active' ? activeTickets : archivedTickets;
 
   return (
     // Top inset is handled by the stack header; adding it again doubled the gap
@@ -110,38 +116,64 @@ export default function UserDashboard() {
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
       ) : (
-        <FlatList
-          key="my-tickets"
-          data={myTickets}
-          keyExtractor={(i) => i.id}
-          contentContainerStyle={styles.list}
-          ListEmptyComponent={
-            <ThemedView style={styles.center}>
-              <ThemedText>{t('home.noTickets')}</ThemedText>
-            </ThemedView>
-          }
-          renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(`/(app)/user/queues/${item.queue_id}` as any)}>
-              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-                <ThemedText type="subtitle">{item.queue?.name ?? t('queue.unknown')}</ThemedText>
-                {item.ticket_number && <ThemedText type="smallBold">{item.ticket_number}</ThemedText>}
-                <ThemedText type="small">
-                  {t('queue.positionLabel', { position: item.position ?? '-' })}
-                </ThemedText>
-                <ThemedView style={styles.ticketRow}>
-                  <ThemedText type="small">{t(`queue.ticketStatus.${item.status}`)}</ThemedText>
-                  {(item.status === 'waiting' || item.status === 'called') && (
-                    <Pressable onPress={() => handleCancelTicket(item.id)}>
-                      <ThemedText type="small" style={{ color: '#b91c1c' }}>
-                        {t('queue.cancelBooking')}
-                      </ThemedText>
-                    </Pressable>
-                  )}
-                </ThemedView>
-              </ThemedView>
+        <ThemedView style={styles.container}>
+          <ThemedView style={styles.segmentRow}>
+            <Pressable
+              style={[
+                styles.segment,
+                myView === 'active' && { backgroundColor: theme.backgroundSelected },
+              ]}
+              onPress={() => setMyView('active')}
+            >
+              <ThemedText type="small">{t('home.activeTickets')}</ThemedText>
             </Pressable>
-          )}
-        />
+            <Pressable
+              style={[
+                styles.segment,
+                myView === 'archive' && { backgroundColor: theme.backgroundSelected },
+              ]}
+              onPress={() => setMyView('archive')}
+            >
+              <ThemedText type="small">{t('home.archivedTickets')}</ThemedText>
+            </Pressable>
+          </ThemedView>
+          <FlatList
+            key={`my-${myView}`}
+            data={shownTickets}
+            keyExtractor={(i) => i.id}
+            contentContainerStyle={styles.list}
+            ListEmptyComponent={
+              <ThemedView style={styles.center}>
+                <ThemedText>
+                  {t(myView === 'active' ? 'home.noTickets' : 'home.noArchivedTickets')}
+                </ThemedText>
+              </ThemedView>
+            }
+            renderItem={({ item }) => (
+              <Pressable onPress={() => router.push(`/(app)/user/queues/${item.queue_id}` as any)}>
+                <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+                  <ThemedText type="subtitle">{item.queue?.name ?? t('queue.unknown')}</ThemedText>
+                  {item.ticket_number && (
+                    <ThemedText type="smallBold">{item.ticket_number}</ThemedText>
+                  )}
+                  <ThemedText type="small">
+                    {t('queue.positionLabel', { position: item.position ?? '-' })}
+                  </ThemedText>
+                  <ThemedView style={styles.ticketRow}>
+                    <ThemedText type="small">{t(`queue.ticketStatus.${item.status}`)}</ThemedText>
+                    {(item.status === 'waiting' || item.status === 'called') && (
+                      <Pressable onPress={() => handleCancelTicket(item.id)}>
+                        <ThemedText type="small" style={{ color: '#b91c1c' }}>
+                          {t('queue.cancelBooking')}
+                        </ThemedText>
+                      </Pressable>
+                    )}
+                  </ThemedView>
+                </ThemedView>
+              </Pressable>
+            )}
+          />
+        </ThemedView>
       )}
     </SafeAreaView>
   );
@@ -167,6 +199,13 @@ const styles = StyleSheet.create({
   },
   tab: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16 },
   watchTab: { borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  segmentRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.four,
+    marginTop: Spacing.three,
+  },
+  segment: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16 },
   categoryCard: {
     flex: 1,
     borderWidth: 1,
