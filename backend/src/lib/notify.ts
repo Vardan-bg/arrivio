@@ -127,7 +127,8 @@ export async function dispatchNotification(row: {
           ...(row.data ?? {}),
           ...(row.ticket_id ? { ticketId: row.ticket_id } : {}),
         },
-        sound: alarm ? config.freedSlotSound : 'default',
+        // System default sound; the freed-slot channel is high-importance.
+        sound: 'default',
         channelId: alarm ? config.freedSlotChannel : undefined,
         collapseId: collapse,
         tag: collapse,

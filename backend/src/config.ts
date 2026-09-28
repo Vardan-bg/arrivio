@@ -58,9 +58,9 @@ export const config = {
   /** How long a freed-slot offer is held for the chosen subscriber before it
    *  cascades to the next one (J3). */
   freedSlotClaimMinutes: Number(optional('FREED_SLOT_CLAIM_MINUTES', '10')),
-  /** Freed-slot alert sound filename (bundled in the app), Android channel id,
-   *  and the repeating re-push cadence (minutes) while an offer is pending. */
-  freedSlotSound: optional('FREED_SLOT_SOUND', 'arrivio_alarm.wav'),
+  /** Freed-slot Android channel id (created client-side, high importance) and
+   *  the repeating re-push cadence (minutes) while an offer is pending. The
+   *  system default notification sound is used. */
   freedSlotChannel: optional('FREED_SLOT_CHANNEL_ID', 'freed-slots'),
   freedSlotRepushMinutes: Number(optional('FREED_SLOT_REPUSH_MINUTES', '1')),
   attendanceEncryptionKey: optional(

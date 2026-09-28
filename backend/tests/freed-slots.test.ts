@@ -648,4 +648,84 @@ describe('freed-slot alerts + range picker (J3)', () => {
     // The repeating alarm reuses the one notification row (no tray spam).
     expect(await notifRows()).toBe(1);
   }, 60000);
+
+  it('offers a freed slot in the same transaction as the cancel (no async pass)', async () => {
+    const queueId = await newQueue('freed-atomic');
+    const watcher = await premium(`atomic-${Date.now()}@arrivio.test`);
+    const filler = await newCustomer(`atomic-f-${Date.now()}@arrivio.test`);
+
+    expect(await saveWatch(watcher.token, queueId, at(0), at(4))).toBe(200);
+    const b = await book(filler.token, queueId, at(1), at(1.5));
+    expect(b.statusCode, b.body).toBe(200);
+    const cancelled = await cancel(filler.token, (b.json() as { ticket: { id: string } }).ticket.id);
+    expect(cancelled.statusCode, cancelled.body).toBe(200);
+
+    // No runFreedSlotPass(): the offer must already exist (same commit).
+    const offers = (await myOffers(watcher.token)).filter((o) => o.queue_id === queueId);
+    expect(offers).toHaveLength(1);
+    expect(new Date(offers[0].slot_start).toISOString()).toBe(at(1).toISOString());
+
+    // …and the release is consumed, so nothing is left for the pass.
+    const pending = await sql<{ c: number }[]>`
+      select count(*)::int as c from slot_releases
+      where queue_id = ${queueId} and processed_at is null`;
+    expect(pending[0]?.c).toBe(0);
+  }, 90000);
+
+  it('offers a slot freed by a no-show in the same transaction', async () => {
+    const queueId = await newQueue('freed-noshow');
+    const watcher = await premium(`noshow-${Date.now()}@arrivio.test`);
+    const filler = await newCustomer(`noshow-f-${Date.now()}@arrivio.test`);
+
+    expect(await saveWatch(watcher.token, queueId, at(0), at(4))).toBe(200);
+    const b = await book(filler.token, queueId, at(1), at(1.5));
+    expect(b.statusCode, b.body).toBe(200);
+
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${(b.json() as { ticket: { id: string } }).ticket.id}/status`,
+      payload: { status: 'no_show' },
+      headers: auth(ownerToken),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+
+    const offers = (await myOffers(watcher.token)).filter((o) => o.queue_id === queueId);
+    expect(offers).toHaveLength(1);
+    expect(new Date(offers[0].slot_start).toISOString()).toBe(at(1).toISOString());
+  }, 90000);
+
+  it('offers the old slot in the same transaction when a claim swaps a ticket', async () => {
+    const queueId = await newQueue('freed-swap-atomic');
+    const watcher = await premium(`swapa-${Date.now()}@arrivio.test`);
+    const other = await premium(`swapb-${Date.now()}@arrivio.test`);
+    const filler = await newCustomer(`swapf-${Date.now()}@arrivio.test`);
+
+    // watcher already holds at(0); both watch the range (watcher armed first).
+    const held = await book(watcher.token, queueId, at(0), at(0.5));
+    expect(held.statusCode, held.body).toBe(200);
+    expect(await saveWatch(watcher.token, queueId, at(0), at(4))).toBe(200);
+    expect(await saveWatch(other.token, queueId, at(0), at(4))).toBe(200);
+
+    // Free at(2) — the offer to watcher exists immediately.
+    const fb = await book(filler.token, queueId, at(2), at(2.5));
+    expect(fb.statusCode, fb.body).toBe(200);
+    await cancel(filler.token, (fb.json() as { ticket: { id: string } }).ticket.id);
+    const offer = (await myOffers(watcher.token)).find((o) => o.queue_id === queueId);
+    expect(offer).toBeTruthy();
+
+    // Claiming moves watcher's ticket from at(0) to at(2); at(0) must be offered
+    // to the next watcher in the SAME commit (no pass).
+    const app = await getApp();
+    const claimed = await app.inject({
+      method: 'POST',
+      url: `/api/offers/${offer!.id}/claim`,
+      headers: auth(watcher.token),
+    });
+    expect(claimed.statusCode, claimed.body).toBe(200);
+
+    const otherOffers = (await myOffers(other.token)).filter((o) => o.queue_id === queueId);
+    expect(otherOffers).toHaveLength(1);
+    expect(new Date(otherOffers[0].slot_start).toISOString()).toBe(at(0).toISOString());
+  }, 90000);
 });

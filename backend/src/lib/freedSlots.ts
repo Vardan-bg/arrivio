@@ -495,7 +495,7 @@ async function promoteNextLocked(
   return null;
 }
 
-type Notify = {
+export type Notify = {
   id: string;
   user_id: string;
   channel: string;
@@ -607,14 +607,14 @@ type ClaimOutcome =
   | { kind: 'invalid_state' }
   | { kind: 'slot_taken' }
   | { kind: 'slot_reserved' }
-  | { kind: 'expired'; notify: Notify | null }
-  | { kind: 'ok'; notify: Notify | null };
+  | { kind: 'expired'; notifies: Notify[] }
+  | { kind: 'ok'; notifies: Notify[] };
 
 type DeclineOutcome =
   | { kind: 'not_found' }
   | { kind: 'forbidden' }
   | { kind: 'invalid_state' }
-  | { kind: 'ok'; notify: Notify | null };
+  | { kind: 'ok'; notifies: Notify[] };
 
 export async function claimOffer(
   userId: string,
@@ -647,7 +647,11 @@ export async function claimOffer(
         offer.slot_end,
         now,
       );
-      return { kind: 'expired', notify: promoted?.notify ?? null };
+      const drained = await drainReleasesTx(tx, offer.queue_id, now);
+      return {
+        kind: 'expired',
+        notifies: [...(promoted?.notify ? [promoted.notify] : []), ...drained],
+      };
     }
 
     const watchRows = await tx<
@@ -670,7 +674,10 @@ export async function claimOffer(
     }
 
     await applyOfferLocked(tx, offer, watch, target);
-    return { kind: 'ok', notify: null };
+    // A swap moved the caller's ticket off its old slot → offer that slot in the
+    // same commit (and cascade anything it auto-claims).
+    const notifies = await drainReleasesTx(tx, offer.queue_id, now);
+    return { kind: 'ok', notifies };
   });
 
   if (outcome.kind === 'not_found')
@@ -684,15 +691,15 @@ export async function claimOffer(
     return { ok: false, code: 'slot_taken', error: 'That slot just filled up' };
   if (outcome.kind === 'slot_reserved')
     return { ok: false, code: 'slot_reserved', error: 'That slot is reserved for someone else' };
+  for (const n of outcome.notifies) await dispatchNotification(n);
   if (outcome.kind === 'expired') {
-    if (outcome.notify) await dispatchNotification(outcome.notify);
     return { ok: false, code: 'offer_expired', error: 'This reservation expired' };
   }
-  if (outcome.notify) await dispatchNotification(outcome.notify);
   return { ok: true };
 }
 
 export async function declineOffer(userId: string, offerId: string): Promise<OfferResult> {
+  const now = new Date();
   const outcome = await sql.begin<DeclineOutcome>(async (tx) => {
     const head = await tx<SlotOffer[]>`select * from slot_offers where id = ${offerId}`;
     const headOffer = head[0];
@@ -712,9 +719,14 @@ export async function declineOffer(userId: string, offerId: string): Promise<Off
       offer.assignment_id,
       offer.slot_start,
       offer.slot_end,
-      new Date(),
+      now,
     );
-    return { kind: 'ok', notify: promoted?.notify ?? null };
+    // The next watcher's offer may auto-claim and free a slot → drain it now.
+    const drained = await drainReleasesTx(tx, offer.queue_id, now);
+    return {
+      kind: 'ok',
+      notifies: [...(promoted?.notify ? [promoted.notify] : []), ...drained],
+    };
   });
 
   if (outcome.kind === 'not_found')
@@ -724,7 +736,7 @@ export async function declineOffer(userId: string, offerId: string): Promise<Off
   if (outcome.kind === 'invalid_state') {
     return { ok: false, code: 'invalid_state', error: 'Offer is no longer pending' };
   }
-  if (outcome.notify) await dispatchNotification(outcome.notify);
+  for (const n of outcome.notifies) await dispatchNotification(n);
   return { ok: true };
 }
 
@@ -776,51 +788,105 @@ type PassResult = {
   repushed: number;
 };
 
-async function processReleases(now: Date): Promise<{ released: number; enqueued: number }> {
-  const rows = await sql<
-    { id: string; queue_id: string; slot_start: string; assignment_id: string | null }[]
-  >`
-    select id, queue_id, slot_start, assignment_id from slot_releases
-    where processed_at is null
-    order by created_at asc
-    limit 100`;
+/**
+ * Consume ONE pending release inside the caller's transaction: offer the freed
+ * slot to the FIFO watcher (if any) and mark the release processed. Runs in the
+ * SAME transaction as the change that freed the slot, so it is never observably
+ * open to the public. Returns the push to dispatch after commit.
+ */
+export async function promoteReleaseTx(
+  tx: TransactionSql,
+  queueId: string,
+  slotStart: string,
+  assignmentId: string | null,
+  now: Date,
+): Promise<Notify | null> {
+  await tx`select pg_advisory_xact_lock(hashtextextended(${queueId}, 0))`;
+  const fresh = await tx<{ id: string }[]>`
+    select id from slot_releases
+    where queue_id = ${queueId} and slot_start = ${slotStart}
+      and assignment_id is not distinct from ${assignmentId}
+      and processed_at is null
+    limit 1`;
+  if (!fresh[0]) return null;
 
+  const slotEnd = await tx<{ slot_end: string | null }[]>`
+    select slot_end from tickets
+    where queue_id = ${queueId} and slot_start = ${slotStart}
+    order by updated_at desc limit 1`;
+  const promoted = await promoteNextLocked(
+    tx,
+    queueId,
+    assignmentId,
+    slotStart,
+    slotEnd[0]?.slot_end ?? null,
+    now,
+  );
+  await tx`
+    update slot_releases set processed_at = now()
+    where queue_id = ${queueId} and slot_start = ${slotStart}
+      and assignment_id is not distinct from ${assignmentId}
+      and processed_at is null`;
+  return promoted?.notify ?? null;
+}
+
+/**
+ * Drain a queue's pending releases inside the caller's transaction, so every
+ * freed slot is offered (or left open) in the SAME commit as the change that
+ * freed it. Loops because a promotion can itself free a slot (a claim that
+ * swaps); bounded by `cap` — the async pass finishes any remainder.
+ */
+export async function drainReleasesTx(
+  tx: TransactionSql,
+  queueId: string,
+  now: Date,
+  cap = 10,
+): Promise<Notify[]> {
+  const notifies: Notify[] = [];
+  for (let i = 0; i < cap; i++) {
+    const rows = await tx<{ slot_start: string; assignment_id: string | null }[]>`
+      select slot_start, assignment_id from slot_releases
+      where queue_id = ${queueId} and processed_at is null
+      order by created_at asc
+      limit 1`;
+    const release = rows[0];
+    if (!release) break;
+    const notify = await promoteReleaseTx(
+      tx,
+      queueId,
+      release.slot_start,
+      release.assignment_id,
+      now,
+    );
+    if (notify) notifies.push(notify);
+  }
+  return notifies;
+}
+
+async function processReleases(now: Date): Promise<{ released: number; enqueued: number }> {
+  // Safety net for the synchronous drain (retries / paths not wired yet):
+  // process in rounds so a release that a promotion itself creates is handled in
+  // the same pass.
   let released = 0;
   let enqueued = 0;
-  for (const release of rows) {
-    const result = await sql.begin<{ notify: Notify | null }>(async (tx) => {
-      await tx`select pg_advisory_xact_lock(hashtextextended(${release.queue_id}, 0))`;
-      const fresh = await tx<{ id: string }[]>`
-        select id from slot_releases
-        where queue_id = ${release.queue_id} and slot_start = ${release.slot_start}
-          and assignment_id is not distinct from ${release.assignment_id}
-          and processed_at is null
-        limit 1`;
-      if (!fresh[0]) return { notify: null };
-
-      const slotEnd = await tx<{ slot_end: string | null }[]>`
-        select slot_end from tickets
-        where queue_id = ${release.queue_id} and slot_start = ${release.slot_start}
-        order by updated_at desc limit 1`;
-      const promoted = await promoteNextLocked(
-        tx,
-        release.queue_id,
-        release.assignment_id,
-        release.slot_start,
-        slotEnd[0]?.slot_end ?? null,
-        now,
+  for (let round = 0; round < 5; round++) {
+    const rows = await sql<
+      { queue_id: string; slot_start: string; assignment_id: string | null }[]
+    >`
+      select queue_id, slot_start, assignment_id from slot_releases
+      where processed_at is null
+      order by created_at asc
+      limit 100`;
+    if (rows.length === 0) break;
+    for (const release of rows) {
+      const notify = await sql.begin((tx) =>
+        promoteReleaseTx(tx, release.queue_id, release.slot_start, release.assignment_id, now),
       );
-      await tx`
-        update slot_releases set processed_at = now()
-        where queue_id = ${release.queue_id} and slot_start = ${release.slot_start}
-          and assignment_id is not distinct from ${release.assignment_id}
-          and processed_at is null`;
-      return { notify: promoted?.notify ?? null };
-    });
-    released += 1;
-    if (result.notify) {
-      await dispatchNotification(result.notify);
-      enqueued += 1;
+      released += 1;
+      if (notify) {
+        await dispatchNotification(notify);
+        enqueued += 1;
+      }
     }
   }
   return { released, enqueued };

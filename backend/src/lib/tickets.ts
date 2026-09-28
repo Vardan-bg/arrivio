@@ -3,6 +3,8 @@ import type { TransactionSql } from 'postgres';
 import { sql } from '../db';
 
 import { bookTicketTx, type TicketRow } from './booking';
+import { drainReleasesTx, type Notify } from './freedSlots';
+import { dispatchNotification } from './notify';
 
 export type StaffRole = 'owner' | 'operator' | 'monitor' | null;
 
@@ -35,8 +37,8 @@ export async function getStaffRole(queueId: string, userId: string): Promise<Sta
   return rows[0]?.role ?? null;
 }
 
-async function recomputePositions(queueId: string): Promise<void> {
-  await sql`
+async function recomputePositions(queueId: string, tx: TransactionSql): Promise<void> {
+  await tx`
     update tickets t
     set position = s.rn
     from (
@@ -72,8 +74,16 @@ export async function cancelTicket(ticketId: string, userId: string): Promise<Ca
   if (ticket.status === 'completed' || ticket.status === 'no_show') {
     return { ok: false, code: 'invalid_state', error: `Ticket is already ${ticket.status}` };
   }
-  await sql`update tickets set status = 'cancelled' where id = ${ticketId}`;
-  await recomputePositions(ticket.queue_id);
+  // Same transaction: cancel + renumber + hand the freed slot to the FIFO
+  // watcher (or leave it open) — the slot is never observably open.
+  const notifies = await sql.begin(async (tx) => {
+    // Advisory lock first (bookings/claims take it first too) — consistent order.
+    await tx`select pg_advisory_xact_lock(hashtextextended(${ticket.queue_id}, 0))`;
+    await tx`update tickets set status = 'cancelled' where id = ${ticketId}`;
+    await recomputePositions(ticket.queue_id, tx);
+    return drainReleasesTx(tx, ticket.queue_id, new Date());
+  });
+  for (const n of notifies) await dispatchNotification(n);
   return { ok: true };
 }
 
@@ -104,22 +114,34 @@ export async function updateTicketStatus(
   }
 
   const now = new Date().toISOString();
-  const updated = await sql<TicketRow[]>`
-    update tickets set
-      status = ${status},
-      service_start_time = case when ${status} = 'in_progress' then ${now}::timestamptz else service_start_time end,
-      completion_time = case when ${status} = 'completed' then ${now}::timestamptz else completion_time end,
-      checked_in_at = case when ${status} = 'called' then ${now}::timestamptz else checked_in_at end
-    where id = ${ticketId}
-    returning *`;
-  const result = updated[0];
-  if (!result) {
+  const released = status === 'cancelled' || status === 'no_show' || status === 'completed';
+  const outcome = await sql.begin<{ result: TicketRow | null; notifies: Notify[] }>(
+    async (tx) => {
+      // Advisory lock first (bookings/claims take it first too) — consistent order.
+      await tx`select pg_advisory_xact_lock(hashtextextended(${ticket.queue_id}, 0))`;
+      const updated = await tx<TicketRow[]>`
+        update tickets set
+          status = ${status},
+          service_start_time = case when ${status} = 'in_progress' then ${now}::timestamptz else service_start_time end,
+          completion_time = case when ${status} = 'completed' then ${now}::timestamptz else completion_time end,
+          checked_in_at = case when ${status} = 'called' then ${now}::timestamptz else checked_in_at end
+        where id = ${ticketId}
+        returning *`;
+      const result = updated[0];
+      if (!result) return { result: null, notifies: [] as Notify[] };
+      if (released) {
+        // Leaving the active set frees the slot → offer it in this same commit.
+        await recomputePositions(result.queue_id, tx);
+        return { result, notifies: await drainReleasesTx(tx, result.queue_id, new Date()) };
+      }
+      return { result, notifies: [] as Notify[] };
+    },
+  );
+  if (!outcome.result) {
     return { ok: false, code: 'not_found', error: 'Ticket not found' };
   }
-  if (status === 'cancelled' || status === 'no_show') {
-    await recomputePositions(result.queue_id);
-  }
-  return { ok: true, ticket: result };
+  for (const n of outcome.notifies) await dispatchNotification(n);
+  return { ok: true, ticket: outcome.result };
 }
 
 export type VerifyResult =
@@ -149,8 +171,13 @@ export async function verifyTicket(
     return { ok: false, code: 'invalid', error: 'Ticket not found or code mismatch' };
   }
   if (ticket.check_in_deadline && new Date(ticket.check_in_deadline) < new Date()) {
-    await sql`update tickets set status = 'cancelled' where id = ${ticket.id}`;
-    await recomputePositions(queueId);
+    const notifies = await sql.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtextextended(${queueId}, 0))`;
+      await tx`update tickets set status = 'cancelled' where id = ${ticket.id}`;
+      await recomputePositions(queueId, tx);
+      return drainReleasesTx(tx, queueId, new Date());
+    });
+    for (const n of notifies) await dispatchNotification(n);
     return { ok: false, code: 'expired', error: 'Ticket expired' };
   }
   const now = new Date();
