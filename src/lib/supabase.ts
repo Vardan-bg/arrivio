@@ -1,9 +1,8 @@
 import 'react-native-url-polyfill/auto';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
-import { Platform } from 'react-native';
 
+import { getToken } from '@/lib/token-store';
 import type { Database } from '@/types/database';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -15,15 +14,25 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
-// Web relies on the browser's own storage/session handling; native needs
-// AsyncStorage explicitly plus a manual refresh loop (no window focus events).
-// autoRefreshToken is off: tokens now come from the Arrivio backend
-// (phase 6) and are seeded here only so PostgREST reads keep working.
+// Auth is owned by the Arrivio backend (phase 6); supabase-js is only used for
+// PostgREST reads/writes and storage. Seeding a GoTrue session is not an
+// option: GoTrue rejects backend-signed JWTs on /auth/v1/user, so
+// `auth.setSession` discards the session and requests silently downgrade to
+// the anon key (owner writes then fail RLS). Instead the backend token is
+// injected into every supabase-js request at the fetch layer. Nothing is
+// persisted by supabase auth.
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
-    storage: Platform.OS === 'web' ? undefined : AsyncStorage,
     autoRefreshToken: false,
-    persistSession: true,
-    detectSessionInUrl: Platform.OS === 'web',
+    persistSession: false,
+    detectSessionInUrl: false,
+  },
+  global: {
+    fetch: async (input, init) => {
+      const token = await getToken();
+      const headers = new Headers(init?.headers);
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+      return fetch(input, { ...init, headers });
+    },
   },
 });

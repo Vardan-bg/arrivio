@@ -8,6 +8,8 @@ export type AttendanceOccurrence = {
   queueId: string;
   queueName: string;
   description: string | null;
+  category: string;
+  coverImageUrl: string | null;
   address: string | null;
   city: string | null;
   country: string | null;
@@ -95,6 +97,76 @@ export async function getNextAttendanceOccurrence(
   } catch {
     return null;
   }
+}
+
+export type DiscoveryOccurrence = {
+  id: string;
+  queueId: string;
+  queueName: string;
+  description: string | null;
+  category: string;
+  organizationName: string;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  coverImageUrl: string | null;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  capacity: number | null;
+  goingCount: number;
+};
+
+export type OccurrenceFeedParams = {
+  category?: string;
+  city?: string;
+  from?: string;
+  to?: string;
+  limit?: number;
+};
+
+export async function getOccurrenceFeed(
+  params: OccurrenceFeedParams = {},
+): Promise<DiscoveryOccurrence[]> {
+  const query = new URLSearchParams();
+  if (params.category) query.set('category', params.category);
+  if (params.city) query.set('city', params.city);
+  if (params.from) query.set('from', params.from);
+  if (params.to) query.set('to', params.to);
+  if (params.limit) query.set('limit', String(params.limit));
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  const { occurrences } = await apiFetch<{ occurrences: DiscoveryOccurrence[] }>(
+    `/api/attendance/occurrences${suffix}`,
+  );
+  return occurrences;
+}
+
+export type MyAttendanceRegistration = {
+  id: string;
+  occurrenceId: string;
+  rsvpStatus: AttendanceRsvpStatus;
+  attendanceStatus: AttendanceStatus;
+  occurrence: {
+    id: string;
+    queueId: string;
+    queueName: string;
+    queueCategory: string;
+    organizationName: string;
+    coverImageUrl: string | null;
+    city: string | null;
+    address: string | null;
+    startsAt: string;
+    endsAt: string;
+  };
+};
+
+export async function getMyAttendanceRegistrations(): Promise<MyAttendanceRegistration[]> {
+  const { registrations } = await apiFetch<{ registrations: MyAttendanceRegistration[] }>(
+    '/api/attendance/my-registrations',
+  );
+  return registrations;
 }
 
 export async function createAttendanceOccurrence(

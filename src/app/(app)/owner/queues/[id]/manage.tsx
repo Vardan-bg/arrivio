@@ -6,6 +6,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 
 import { LocationPicker } from '@/components/location-picker';
 import { PickerModal } from '@/components/picker-modal';
+import { QueueCoverPicker } from '@/components/queue-cover-picker';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -97,6 +98,7 @@ export default function QueueManageScreen() {
   // Queue fields
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [capacity, setCapacity] = useState('');
   const [status, setStatus] = useState<'active' | 'paused' | 'closed'>('active');
   const [category, setCategory] = useState('other');
@@ -202,6 +204,7 @@ export default function QueueManageScreen() {
         if (q) {
           setName(q.name);
           setDescription(q.description ?? '');
+          setCoverUrl(q.cover_image_url ?? null);
           setOrganizationId(q.organization_id ?? null);
           setVisibility(q.visibility ?? 'listed');
           setCapacity(q.capacity ? String(q.capacity) : '');
@@ -340,6 +343,7 @@ export default function QueueManageScreen() {
       const queue = await updateQueue(id, {
         name: name.trim(),
         description: description.trim() || null,
+        cover_image_url: coverUrl,
         capacity: capacity ? parseInt(capacity, 10) : null,
         status,
         category: category || 'other',
@@ -700,6 +704,10 @@ export default function QueueManageScreen() {
             />
           </ThemedView>
         )}
+      </CollapsibleSection>
+
+      <CollapsibleSection title={t('queue.coverLabel')}>
+        <QueueCoverPicker value={coverUrl} onChange={setCoverUrl} disabled={saving} />
       </CollapsibleSection>
 
       <CollapsibleSection title={t('queue.categoryLabel')}>

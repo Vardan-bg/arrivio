@@ -48,6 +48,12 @@
       ],
       "@react-native-community/datetimepicker",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Arrivio to choose a cover image for your queue or event."
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "Allow Arrivio to use your camera to scan QR codes."

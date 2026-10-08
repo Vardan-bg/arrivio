@@ -78,14 +78,6 @@ function availableRolesFor(p: { is_queue_owner: boolean; is_operator: boolean })
   return roles;
 }
 
-async function seedSupabaseSession(token: string): Promise<void> {
-  try {
-    await supabase.auth.setSession({ access_token: token, refresh_token: 'arrivio' });
-  } catch {
-    // PostgREST reads are best-effort; backend calls carry the token directly.
-  }
-}
-
 export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -108,7 +100,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
     (async () => {
       const token = await getToken();
       if (token) {
-        await seedSupabaseSession(token);
         try {
           const { user: u, profile: p } = await apiMe();
           if (!cancelled) {
@@ -163,7 +154,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
     try {
       const res = await apiLogin(email, password);
       await setToken(res.token);
-      await seedSupabaseSession(res.token);
       setUser(res.user);
       setProfile(toProfile(res.profile));
       // The sign-in entry point chooses the view; the persisted value from a
@@ -199,7 +189,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
         isOperator,
       });
       await setToken(res.token);
-      await seedSupabaseSession(res.token);
       setUser(res.user);
       setProfile(toProfile(res.profile));
       await detectMonitor(res.profile.email);

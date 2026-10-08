@@ -357,8 +357,11 @@ describe('session fixes (per-service slots, realtime, guards)', () => {
 
   it('a booking queue cannot go active without a staffed service', async () => {
     const queueId = await newQueue('fix-guard');
-    // Strip the only operator from the service, then try to activate.
+    // Strip the only operator, pause the queue, then try to activate. The
+    // trigger only guards the paused/closed -> active transition, so the
+    // queue must not already be active when we test the guard.
     await sql`delete from operator_assignments where queue_id = ${queueId}`;
+    await sql`update queues set status = 'paused' where id = ${queueId}`;
     await expect(
       sql`update queues set status = 'active' where id = ${queueId}`,
     ).rejects.toThrow();

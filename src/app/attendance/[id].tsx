@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, Share, StyleSheet } from 'react-native';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { Image } from 'expo-image';
 
 import { Button } from '@/components/button';
 import { QRCodeDisplay } from '@/components/qr-code';
@@ -12,6 +13,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
+import { getCategory } from '@/lib/constants/categories';
 import {
   cancelAttendanceRegistration,
   getAttendanceRegistration,
@@ -168,7 +170,10 @@ export default function AttendanceEventScreen() {
 
   if (authLoading || loading) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.background }]}
+        edges={['left', 'right', 'bottom']}
+      >
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
@@ -178,7 +183,10 @@ export default function AttendanceEventScreen() {
 
   if (!occurrence) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.background }]}
+        edges={['left', 'right', 'bottom']}
+      >
         <ThemedView style={styles.center}>
           <ThemedText>{error ?? t('common.notFound')}</ThemedText>
         </ThemedView>
@@ -186,30 +194,66 @@ export default function AttendanceEventScreen() {
     );
   }
 
+  const category = getCategory(occurrence.category);
+  const initial = occurrence.queueName.trim().charAt(0).toUpperCase() || '?';
+  const location = [occurrence.address, occurrence.city, occurrence.country]
+    .filter(Boolean)
+    .join(', ');
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: occurrence.queueName }} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <ThemedView style={[styles.header, { borderColor: theme.border }]}>
-          <ThemedText type="title">{occurrence.queueName}</ThemedText>
-          <ThemedText type="smallBold">{occurrence.organizationName}</ThemedText>
-          <ThemedText>{formatEventDate(occurrence)}</ThemedText>
-          {occurrence.description && <ThemedText>{occurrence.description}</ThemedText>}
-          {(occurrence.address || occurrence.city || occurrence.country) && (
-            <ThemedText type="small">
-              {[occurrence.address, occurrence.city, occurrence.country].filter(Boolean).join(', ')}
-            </ThemedText>
+        <View style={styles.hero}>
+          {occurrence.coverImageUrl ? (
+            <Image
+              source={{ uri: occurrence.coverImageUrl }}
+              style={styles.heroImage}
+              contentFit="cover"
+            />
+          ) : (
+            <View
+              style={[
+                styles.heroImage,
+                styles.heroFallback,
+                { backgroundColor: category?.color ?? theme.backgroundSelected },
+              ]}
+            >
+              <ThemedText style={styles.heroInitial}>{initial}</ThemedText>
+            </View>
           )}
+        </View>
+
+        <View style={styles.titleBlock}>
+          <ThemedText type="subtitle">{occurrence.queueName}</ThemedText>
+          <ThemedText type="smallBold" themeColor="textSecondary">
+            {occurrence.organizationName}
+          </ThemedText>
+        </View>
+
+        <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+          <ThemedText type="smallBold">{formatEventDate(occurrence)}</ThemedText>
+          {location ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {location}
+            </ThemedText>
+          ) : null}
           {occurrence.capacity !== null && (
-            <ThemedText type="small">
+            <ThemedText type="small" themeColor="textSecondary">
               {t('attendance.capacity', { count: occurrence.capacity })}
             </ThemedText>
           )}
         </ThemedView>
 
+        {occurrence.description && (
+          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+            <ThemedText>{occurrence.description}</ThemedText>
+          </ThemedView>
+        )}
+
         {confirmation ? (
           <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-            <ThemedText type="title">{t('attendance.confirmed')}</ThemedText>
+            <ThemedText type="subtitle">{t('attendance.confirmed')}</ThemedText>
             <ThemedText>{t(`attendance.rsvp.${confirmation.registration.rsvpStatus}`)}</ThemedText>
             {confirmation.qrData && (
               <ThemedView style={styles.qrBlock}>
@@ -299,12 +343,11 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  header: {
-    gap: Spacing.one,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
-  },
+  hero: { borderRadius: Spacing.three, overflow: 'hidden' },
+  heroImage: { width: '100%', height: 220 },
+  heroFallback: { alignItems: 'center', justifyContent: 'center' },
+  heroInitial: { color: '#fff', fontSize: 64, fontWeight: '700' },
+  titleBlock: { gap: Spacing.half },
   card: {
     gap: Spacing.two,
     padding: Spacing.three,

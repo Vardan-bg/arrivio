@@ -322,6 +322,52 @@ _Order: J2 done → J1 done → J3 done → J4 next._
 
 ---
 
+## L — Home discovery, events & covers (done)
+
+Plan: `DISCOVERY_PLAN.md`. Locked decisions: unified categories (relabel + sports/hobbies/
+business/community; stored values stable), two-section Browse (Happening soon + Book nearby),
+cover image upload now, My-tab merge, featured placement prepared with **no UI trace**.
+
+Outcome (2026-10-09): shipped and verified live (Playwright): categories, home feed with both
+sections, event cover page + RSVP, My-tab merge, cover upload end-to-end, category segments.
+Client 31 tests / 10 suites; backend 79 passed / 3 skipped.
+
+Post-review fixes (same day): stale-response guard on feed segment switches; cancel handlers
+surface errors instead of swallowing them; category page keeps the old `noOrgs` empty state
+when both sides are empty; event page uses the header-safe `SafeAreaView` edges; attendance
+queries now LEFT JOIN organizations so **direct-link (org-less) events work end-to-end**
+(public page, RSVP, My) while the feed still requires a confirmed org. New tests: paused-queue
+exclusion and org-less end-to-end (`discovery.test.ts` now 6).
+
+- [x] **L1** — DB: `queues.cover_image_url` + `featured_until`; storage bucket `queue-covers`
+  (public read, owner-folder writes); types hand-updated (see plan deviations).
+- [x] **L2** — Categories relabel + 4 new values (i18n en/es); no value migration.
+- [x] **L3** — Cover upload: `expo-image-picker` + `expo-image-manipulator` + picker component
+  in create wizard + manage screen; app.json photos permission.
+- [x] **L4** — Backend: public `GET /api/attendance/occurrences` feed (category/city/from/to,
+  featured-first ordering placeholder) + `GET /api/attendance/my-registrations`; integration tests.
+- [x] **L5** — Home Browse: category chips + Happening soon (Today/Weekend/Upcoming) +
+  Book nearby; `EventCard` / `ServiceCard` / `SegmentedControl`.
+- [x] **L6** — Category page `[Bookings | Events]` segments (hidden when one side is empty).
+- [x] **L7** — Event page redesign (cover hero + padded title block; same route/params).
+- [x] **L8** — My tab merge (tickets + registrations, Upcoming/Past).
+- [x] **L9** — Featured placement prep: column + feed ordering + code comments only; no UI.
+  Future (documented in plan §10): owner-premium `featured_discovery` sets `featured_until`.
+
+**Root-cause fix found during live verification:** supabase-js never held a GoTrue session —
+GoTrue 500s `/auth/v1/user` for backend-signed JWTs, so `auth.setSession` discards the session
+and every PostgREST write silently ran as anon (owner saves failed with 406). `src/lib/supabase.ts`
+now injects `arrivio.auth-token` via a `global.fetch` wrapper; `seedSupabaseSession` removed from
+`contexts/auth.tsx`. Do not reintroduce `supabase.auth.setSession` for auth.
+
+**Also fixed:** stale `session-fixes` activation-guard test (pauses the queue first — the
+20261008 migration guards only the →`active` transition).
+
+**Live demo seed (dev DB):** owner `discovery-live-*@arrivio.test` (testpass123) with queue
+"Live Jazz Night" (+ occurrence + uploaded cover) and "Fresh Cuts Barbershop".
+
+---
+
 ## Next up
 
 Model/creation/monetization model work is done (F1–F5, G1–G5, H1–H5; ticket money removed).

@@ -12,6 +12,8 @@ import {
   getRegistration,
   getRegistrationForOccurrence,
   getRoster,
+  listMyRegistrations,
+  listOccurrences,
   markNoShow,
   rsvp,
   undoCheckIn,
@@ -117,6 +119,24 @@ export async function attendanceRoutes(app: FastifyInstance) {
     },
   );
 
+  app.get<{
+    Querystring: { category?: string; city?: string; from?: string; to?: string; limit?: string };
+  }>('/api/attendance/occurrences', async (request, reply) => {
+    const { category, city, from, to, limit } = request.query;
+    if (from && !Number.isFinite(new Date(from).getTime())) {
+      return reply.code(400).send({ error: 'Invalid from' });
+    }
+    if (to && !Number.isFinite(new Date(to).getTime())) {
+      return reply.code(400).send({ error: 'Invalid to' });
+    }
+    const parsedLimit = limit ? Number(limit) : undefined;
+    if (parsedLimit !== undefined && (!Number.isInteger(parsedLimit) || parsedLimit <= 0)) {
+      return reply.code(400).send({ error: 'Invalid limit' });
+    }
+    const occurrences = await listOccurrences({ category, city, from, to, limit: parsedLimit });
+    return { occurrences };
+  });
+
   app.get<{ Params: { id: string }; Querystring: TokenQuery }>(
     '/api/attendance/registrations/:id',
     async (request, reply) => {
@@ -144,6 +164,11 @@ export async function attendanceRoutes(app: FastifyInstance) {
       return result;
     },
   );
+
+  app.get('/api/attendance/my-registrations', { preHandler: app.requireAuth }, async (request) => {
+    const registrations = await listMyRegistrations(request.userId);
+    return { registrations };
+  });
 
   app.post<{ Params: { id: string }; Body: RsvpBody }>(
     '/api/attendance/occurrences/:id/rsvp',

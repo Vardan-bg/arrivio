@@ -34,6 +34,12 @@ Router: iOS + Android + Web + installable PWA). International from day one
   (typecheck + lint + jest), `pre-push` runs `npm run test:all`.
   The backend suite needs `backend/.env` (live DB), so it only runs where that
   env exists.
+- **Per-task regression rule (mandatory, for humans and AI alike):** every
+  task/commit slice ends with the smallest sufficient proof **before committing**,
+  not just before pushing. Run the tests covering what you touched (client jest,
+  backend vitest, `tsc`, `eslint`) and add or extend tests in the same task as
+  the change — a task is not done until its regression check is green.
+  `npm run test:all` remains the full gate before push.
 - **Scratch artifacts** (screenshots, one-off scripts, temp files) go in
   `.tmp/`, which is gitignored — never commit them to the repo root.
 
@@ -101,7 +107,47 @@ full shared schema to the user directly.
 
 ## Session work
 
-### Per-service slots + assignment-scoped freed slots (current session)
+### Home discovery, events & covers (current session)
+
+Categories unified in `src/lib/constants/categories.ts` (stored values stable; labels
+relabeled; new `sports`/`hobbies`/`business`/`community`). `USE_CASES.md` is the outreach
+catalog; `DISCOVERY_PLAN.md` is the implementation plan.
+
+- Backend: public `GET /api/attendance/occurrences` feed (category/city/from/to/limit,
+  featured-first ordering placeholder) + `GET /api/attendance/my-registrations`
+  (`backend/src/lib/attendance.ts`).
+- Home Browse (`src/app/(app)/user.tsx`): category chips + "Happening soon"
+  (Today/This weekend/Upcoming, auto-falls back to the first non-empty range) + "Book nearby"
+  services (`getDiscoverServices`). `EventCard`/`ServiceCard`/`SegmentedControl` components.
+- Category page has `[Bookings | Events]` segments (hidden when one side is empty). Event page
+  `/attendance/[id]` redesigned (cover hero, info card, RSVP/confirmation) — same route/params.
+  My tab merges tickets + registrations (Upcoming/Past; partition computed at load because
+  React Compiler purity forbids `Date.now()` in render).
+- Covers: `queues.cover_image_url` (+ `featured_until` placeholder, migration 20261009000000);
+  public `queue-covers` bucket with owner-folder write policies (20261009000100);
+  `QueueCoverPicker` + `pickAndUploadCover` (picker → 1600px JPEG → Storage REST with the
+  backend token). `src/types/database.ts` hand-edited for the two columns (calendar_horizon
+  precedent). Featured placement stays prepared-only: column + ordering + comments, no UI.
+
+**Important transport fix:** supabase-js auth session seeding was silently broken — GoTrue
+returns 500 on `/auth/v1/user` for backend-signed JWTs, `auth.setSession` discards the session,
+and every PostgREST write ran as anon (owner saves failed with 406). `src/lib/supabase.ts` now
+wraps `global.fetch` and injects `arrivio.auth-token` as the Authorization header on every
+supabase-js request; `seedSupabaseSession` was removed from `contexts/auth.tsx`. Do not
+reintroduce `supabase.auth.setSession` for auth.
+
+Tests: `backend/tests/discovery.test.ts` (6), `src/__tests__/categories.test.ts`,
+`src/__tests__/feed-ranges.test.ts`; full suites green (client 31, backend 80 / 3 skipped).
+Also fixed a stale activation-guard test in `backend/tests/session-fixes.test.ts` (pause the
+queue before activating — the 20261008 migration guards only the →`active` transition).
+
+Post-review hardening: feed segment switches ignore stale responses; cancel handlers surface
+errors; the attendance public page uses `SafeAreaView` edges; **attendance occurrence queries
+LEFT JOIN organizations**, so direct-link (org-less) events work end-to-end (public page, RSVP,
+My) while the discovery feed still requires a confirmed org. Feed tests cover unlisted queues,
+draft orgs, paused queues, ended occurrences and org-less direct-link events.
+
+### Per-service slots + assignment-scoped freed slots (previous session)
 
 Capacity is **per service**, not per queue. `get_assignment_operator_count(assignment_id)` =
 operators assigned to that **leaf** assignment; `queue_assignments.operator_count` is a

@@ -953,9 +953,11 @@ export type Database = {
           city: string | null
           country: string | null
           country_code: string | null
+          cover_image_url: string | null
           created_at: string
           currency: string
           description: string | null
+          featured_until: string | null
           id: string
           is_paid: boolean
           latitude: number | null
@@ -985,9 +987,11 @@ export type Database = {
           city?: string | null
           country?: string | null
           country_code?: string | null
+          cover_image_url?: string | null
           created_at?: string
           currency?: string
           description?: string | null
+          featured_until?: string | null
           id?: string
           is_paid?: boolean
           latitude?: number | null
@@ -1017,9 +1021,11 @@ export type Database = {
           city?: string | null
           country?: string | null
           country_code?: string | null
+          cover_image_url?: string | null
           created_at?: string
           currency?: string
           description?: string | null
+          featured_until?: string | null
           id?: string
           is_paid?: boolean
           latitude?: number | null

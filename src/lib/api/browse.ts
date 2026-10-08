@@ -135,3 +135,91 @@ export async function getQueueLiveStats(queueId: string): Promise<QueueLiveStats
     estWaitMinutes: waitingCount > 0 ? Math.round(waitingCount * perPerson) : 0,
   };
 }
+
+export type ServiceDiscoverItem = {
+  id: string;
+  name: string;
+  description: string | null;
+  category: string;
+  coverImageUrl: string | null;
+  organizationName: string | null;
+  city: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  waitingCount: number;
+  distanceKm: number | null;
+};
+
+/**
+ * "Book nearby" feed: active, listed service queues of confirmed
+ * organizations (booking + legacy walk-in rows; attendance has its own feed).
+ */
+export async function getDiscoverServices(
+  userLat: number | null,
+  userLng: number | null,
+  limit = 10,
+): Promise<ServiceDiscoverItem[]> {
+  const { data: queues } = await supabase
+    .from('queues')
+    .select(
+      'id, name, description, category, cover_image_url, city, latitude, longitude, organization_id',
+    )
+    .eq('status', 'active')
+    .eq('visibility', 'listed')
+    .not('organization_id', 'is', null)
+    .in('mode', ['booking', 'queue'])
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (!queues || queues.length === 0) return [];
+
+  const ids = queues.map((q) => q.id);
+  const orgIds = [...new Set(queues.map((q) => q.organization_id))].filter(
+    (id): id is string => id != null,
+  );
+
+  const [{ data: orgs }, { data: tickets }] = await Promise.all([
+    supabase.from('organizations').select('id, name').in('id', orgIds).eq('status', 'confirmed'),
+    supabase
+      .from('tickets')
+      .select('queue_id')
+      .in('queue_id', ids)
+      .in('status', ['waiting', 'called', 'in_progress']),
+  ]);
+
+  const confirmed = new Set((orgs ?? []).map((o) => o.id));
+  const orgName = new Map((orgs ?? []).map((o) => [o.id, o.name]));
+  const counts = new Map<string, number>();
+  for (const tk of tickets ?? []) {
+    counts.set(tk.queue_id, (counts.get(tk.queue_id) ?? 0) + 1);
+  }
+
+  const result: ServiceDiscoverItem[] = queues
+    .filter((q) => q.organization_id && confirmed.has(q.organization_id))
+    .map((q) => ({
+      id: q.id,
+      name: q.name,
+      description: q.description,
+      category: q.category,
+      coverImageUrl: q.cover_image_url,
+      organizationName: q.organization_id ? (orgName.get(q.organization_id) ?? null) : null,
+      city: q.city,
+      latitude: q.latitude,
+      longitude: q.longitude,
+      waitingCount: counts.get(q.id) ?? 0,
+      distanceKm:
+        userLat != null && userLng != null && q.latitude != null && q.longitude != null
+          ? haversineKm(userLat, userLng, q.latitude, q.longitude)
+          : null,
+    }));
+
+  result.sort((a, b) => {
+    if (a.distanceKm != null && b.distanceKm != null && a.distanceKm !== b.distanceKm) {
+      return a.distanceKm - b.distanceKm;
+    }
+    if (a.distanceKm != null && b.distanceKm == null) return -1;
+    if (b.distanceKm != null && a.distanceKm == null) return 1;
+    if (b.waitingCount !== a.waitingCount) return b.waitingCount - a.waitingCount;
+    return a.name.localeCompare(b.name);
+  });
+  return result.slice(0, limit);
+}

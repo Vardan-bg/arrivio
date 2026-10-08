@@ -8,6 +8,7 @@ import { Building2, Link2 } from 'lucide-react-native';
 import { DateInput } from '@/components/date-input';
 import { LocationPicker } from '@/components/location-picker';
 import { PickerModal } from '@/components/picker-modal';
+import { QueueCoverPicker } from '@/components/queue-cover-picker';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -114,6 +115,7 @@ export default function CreateQueueScreen() {
   // Step 3: info
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [capacity, setCapacity] = useState('');
   const [category, setCategory] = useState('');
   const [address, setAddress] = useState('');
@@ -268,6 +270,7 @@ export default function CreateQueueScreen() {
       owner_id: user.id,
       name: name.trim(),
       description: description.trim() || null,
+      cover_image_url: coverUrl,
       mode: mode!,
       // Booking queues start paused: they can only be activated once a service
       // has an operator (enforced in the DB).
@@ -517,6 +520,8 @@ export default function CreateQueueScreen() {
               <ThemedInput value={name} onChangeText={setName} />
               <ThemedText type="small">{t('queue.description')}</ThemedText>
               <ThemedInput value={description} onChangeText={setDescription} multiline />
+
+              <QueueCoverPicker value={coverUrl} onChange={setCoverUrl} />
 
               <ThemedText type="smallBold">{t('queue.categoryLabel')}</ThemedText>
               <View style={styles.chipWrap}>
