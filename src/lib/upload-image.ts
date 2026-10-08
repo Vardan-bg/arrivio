@@ -1,6 +1,3 @@
-import { File } from 'expo-file-system';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
 import { getToken } from '@/lib/token-store';
@@ -28,6 +25,12 @@ export async function pickAndUploadCover(userId: string): Promise<string | null>
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     throw new Error('Missing Supabase env vars');
   }
+  // Loaded lazily: these native modules are missing from older dev-client
+  // binaries, and a top-level import would crash every screen that renders
+  // the cover picker (the error is surfaced in the picker UI instead).
+  const ImagePicker = await import('expo-image-picker');
+  const { ImageManipulator, SaveFormat } = await import('expo-image-manipulator');
+
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsEditing: false,
@@ -43,10 +46,13 @@ export async function pickAndUploadCover(userId: string): Promise<string | null>
     format: SaveFormat.JPEG,
   });
 
-  const data =
-    Platform.OS === 'web'
-      ? await (await fetch(saved.uri)).arrayBuffer()
-      : await new File(saved.uri).arrayBuffer();
+  let data: ArrayBuffer;
+  if (Platform.OS === 'web') {
+    data = await (await fetch(saved.uri)).arrayBuffer();
+  } else {
+    const { File } = await import('expo-file-system');
+    data = await new File(saved.uri).arrayBuffer();
+  }
 
   const token = await getToken();
   if (!token) throw new Error('Not signed in');
