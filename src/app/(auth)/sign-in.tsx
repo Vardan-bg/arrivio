@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedInput } from '@/components/themed-input';
@@ -9,6 +9,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
+import { authErrorMessage } from '@/lib/auth-utils';
 import { router, useLocalSearchParams } from 'expo-router';
 
 export default function SignInScreen() {
@@ -20,6 +21,7 @@ export default function SignInScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const errorShown = useRef(false);
+  const passwordRef = useRef<TextInput | null>(null);
 
   useEffect(() => {
     if (urlError === 'not_invited' && !errorShown.current) {
@@ -31,11 +33,12 @@ export default function SignInScreen() {
   }, [urlError, t]);
 
   async function handleSignIn() {
+    if (loading) return;
     if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
     setLoading(true);
     setError(null);
     const { error } = await signIn(email, password, 'user');
-    if (error) setError(error.message);
+    if (error) setError(authErrorMessage(error, t));
     else router.replace('/(app)/user' as any);
     setLoading(false);
   }
@@ -52,13 +55,19 @@ export default function SignInScreen() {
           onChangeText={setEmail}
           autoCapitalize="none"
           keyboardType="email-address"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => passwordRef.current?.focus()}
         />
         <ThemedInput
+          ref={passwordRef}
           style={styles.input}
           placeholder={t('auth.password')}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
+          returnKeyType="go"
+          onSubmitEditing={() => void handleSignIn()}
         />
 
         {error && <ThemedText style={styles.error}>{error}</ThemedText>}
@@ -82,7 +91,16 @@ export default function SignInScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center' },
-  inner: { paddingHorizontal: Spacing.four, gap: Spacing.three },
+  inner: {
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    padding: Spacing.four,
+    gap: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    borderColor: 'rgba(128,128,128,0.28)',
+  },
   input: {
     borderWidth: 1,
     borderColor: 'rgba(128,128,128,0.45)',

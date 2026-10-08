@@ -189,6 +189,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { padding: Spacing.two, gap: Spacing.two, alignSelf: 'center', width: '100%' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  section: { gap: Spacing.two },
+  section: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
 });

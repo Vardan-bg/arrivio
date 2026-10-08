@@ -59,6 +59,28 @@ export async function operatorRoutes(app: FastifyInstance) {
     },
   );
 
+  app.get(
+    '/api/operators/me/queues',
+    { preHandler: app.requireAuth },
+    async (request) => {
+      const rows = await sql`
+        select q.*, o.name as organization_name
+        from queue_operators qo
+        join queues q on q.id = qo.queue_id
+        left join organizations o on o.id = q.organization_id
+        where qo.operator_id = ${request.userId}
+          and qo.status = 'active'
+          and q.status = 'active'
+        order by q.created_at desc`;
+      return {
+        queues: rows.map(({ organization_name, ...queue }) => ({
+          ...queue,
+          organization: organization_name ? { name: organization_name } : null,
+        })),
+      };
+    },
+  );
+
   app.get<{ Querystring: { queueId?: string; orgId?: string } }>(
     '/api/operators/me/assignments',
     { preHandler: app.requireAuth },

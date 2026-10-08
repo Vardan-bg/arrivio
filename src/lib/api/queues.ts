@@ -1,15 +1,16 @@
 import { supabase } from '@/lib/supabase';
-import { getAuthUserId } from '@/lib/token-store';
+import { apiFetch } from '@/lib/api-client';
 import type { Tables, TablesInsert } from '@/types/database';
 
 type Queue = Tables<'queues'>;
 
 export async function createQueue(queue: TablesInsert<'queues'>): Promise<Queue | null> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('queues')
     .insert(queue)
     .select()
     .single();
+  if (error) throw error;
   return data;
 }
 
@@ -41,12 +42,13 @@ export async function getOrganizationQueues(orgId: string): Promise<Queue[]> {
 }
 
 export async function updateQueue(id: string, updates: Partial<TablesInsert<'queues'>>): Promise<Queue | null> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('queues')
     .update(updates)
     .eq('id', id)
     .select()
     .single();
+  if (error) throw error;
   return data;
 }
 
@@ -62,22 +64,10 @@ export async function getActiveQueues(): Promise<Queue[]> {
 }
 
 export async function getMyOperatorQueues(): Promise<(Queue & { organization: { name: string } | null })[]> {
-  const operatorId = await getAuthUserId();
-  if (!operatorId) return [];
-  const { data: ops } = await supabase
-    .from('queue_operators')
-    .select('queue_id')
-    .eq('operator_id', operatorId)
-    .eq('status', 'active');
-  if (!ops || ops.length === 0) return [];
-  const queueIds = ops.map((o) => o.queue_id);
-  const { data } = await supabase
-    .from('queues')
-    .select('*, organization:organizations(name)')
-    .in('id', queueIds)
-    .eq('status', 'active')
-    .order('created_at', { ascending: false });
-  return data ?? [];
+  const { queues } = await apiFetch<{
+    queues: (Queue & { organization: { name: string } | null })[];
+  }>('/api/operators/me/queues');
+  return queues;
 }
 
 export type QueueLiveCounts = {

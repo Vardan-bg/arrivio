@@ -1,7 +1,7 @@
 # Arrivio Attendance Mode Plan
 
-Status: In progress
-Last updated: 2026-08-18
+Status: MVP implemented; release hardening remains
+Last updated: 2026-10-08
 
 ## Product decision
 
@@ -179,7 +179,8 @@ All attendance writes go through Fastify. Client-side direct updates to tickets 
 - [x] Add transaction-safe capacity and waitlist functions
 - [x] Add backend authorization and idempotency integration tests
 - [x] Replace four-digit attendance identity with secure QR secrets
-- [ ] Remove remaining legacy direct client writes
+- [x] Remove remaining legacy direct client writes
+  - Current client attendance mutations use `src/lib/api/attendance.ts` → Fastify; no direct attendance-table writes found in `src/`.
 - [x] Fix WebSocket subscription checks
 
 ### Phase 1: MVP product flow
@@ -198,7 +199,8 @@ All attendance writes go through Fastify. Client-side direct updates to tickets 
 - [x] Add CSV export and basic analytics
 - [x] Add English and Spanish translations
 - [x] Add live backend integration tests
-- [x] Complete staff-console E2E coverage
+- [ ] Add full staff-console E2E coverage
+  - Current `e2e/attendance.spec.ts` covers guest RSVP/recovery and opening owner console; it does not exercise scan/manual check-in, duplicate result, undo, or no-show.
 - [ ] Add mobile E2E coverage
 
 ### Phase 2: recurring and operational depth
@@ -250,13 +252,31 @@ All attendance writes go through Fastify. Client-side direct updates to tickets 
 - `backend/src/lib/booking.ts` remains queue-style by design; attendance uses separate registration flow
 - Attendance uses dedicated routes in `backend/src/routes/attendance.ts`; legacy ticket routes remain queue/booking-only
 - Legacy `src/app/(app)/operator/queues/[id].tsx` still filters ticket entries by `slot_start`; attendance uses dedicated staff console route
-- Attendance migration applied remotely as `20260818182058 / attendance_mvp`
+- Attendance migrations applied remotely (`20260818182058 / attendance_mvp` plus secret-recovery and actor-index follow-ups)
 - Existing generic ticket status remains separate from attendance state
-- Public RSVP and staff-console E2E pass; mobile E2E remains pending
-- Email provider deployment configuration and reminder worker remain pending
-- Mobile E2E requires device/emulator runner
+- `e2e/attendance.spec.ts` covers guest RSVP/credential recovery and opening the owner console; it does not yet exercise check-in actions end to end and tests require configured fixture env vars
+- Mobile E2E remains pending; requires a device/emulator runner
+- Resend confirmation adapter exists, but deployment provider/key/from-address and live delivery remain unverified
+- Attendance reminder scheduling is not implemented; J1 reminders currently target booking tickets only
+- Queue and first occurrence are created by separate client requests; occurrence failure can leave an orphan attendance queue
+- Confirmation email formats event times in server-local timezone instead of the occurrence timezone
 - WebSocket queue authorization and attendance change broadcasts are implemented
 - Existing queue four-digit confirmation generation remains unchanged for legacy modes
+
+## Recommended development sequence (2026-10-08)
+
+1. **Close MVP launch gaps:** make queue + first occurrence creation atomic (or safely compensate on
+   occurrence failure); configure and smoke-test Resend in deployment; format confirmation times in
+   the occurrence timezone; add web E2E for RSVP → QR/manual check-in → duplicate → undo/no-show, and
+   run core flow on iOS/Android.
+2. **Add attendance reminders:** idempotent notification jobs for registration confirmation and
+   event offsets, with cancellation/reschedule handling. Reuse notification infrastructure, but keep
+   occurrence notifications distinct from booking-ticket reminders.
+3. **Add event series:** series + generated occurrences, then edit scope (this / future / all) and
+   recurrence/timezone/DST tests. Keep current single-occurrence flow as simplest path.
+4. **Expand operations from customer evidence:** group registration/custom questions first if demanded;
+   kiosk/offline check-in only after online scanner reliability and device support are established.
+   Paid attendance, wallet passes, and enterprise modules remain outside MVP.
 
 ## Benchmark references
 

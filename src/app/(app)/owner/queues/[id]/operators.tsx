@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
@@ -50,7 +50,12 @@ export default function QueueOperatorsScreen() {
   const [inviteEditId, setInviteEditId] = useState<string | null>(null);
   const [inviteEditAssignments, setInviteEditAssignments] = useState<string[]>([]);
   const [shareOpen, setShareOpen] = useState<string | null>(null);
+  const [workspaceLinkCopied, setWorkspaceLinkCopied] = useState(false);
 
+  const operatorWorkspaceUrl = useMemo(
+    () => (id ? Linking.createURL(`/queues/${id}/operator/sign-in`) : ''),
+    [id],
+  );
   const allAssignments = [...globalAssignments, ...queueAssignments];
 
   const inviteUrl = useCallback((inviteEmail: string, token?: string) => {
@@ -186,19 +191,50 @@ export default function QueueOperatorsScreen() {
       <Stack.Screen options={{ title: t('queue.manage.sectionOperators'), headerBackTitle: t('common.back') }} />
 
       <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}>
-        {/* Link to assignment tree editor */}
-        <ThemedView type="backgroundElement" style={styles.section}>
-          <ThemedView style={styles.row}>
-            <ThemedText type="subtitle">{t('queue.manage.sectionAssignments')}</ThemedText>
-            <Pressable onPress={() => router.push(`/owner/queues/${id}/assignments` as any)}>
-              <ThemedText style={[styles.navLink, { color: theme.primary }]}>{t('common.edit')}</ThemedText>
+        <ThemedView style={[styles.linkSection, { backgroundColor: 'transparent' }]}>
+          <ThemedText type="subtitle">{t('queue.manage.operatorSignInLink')}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('queue.manage.operatorSignInLinkHint')}
+          </ThemedText>
+          <ThemedView style={[styles.row, { backgroundColor: 'transparent' }]}>
+            <ThemedInput
+              value={operatorWorkspaceUrl}
+              editable={false}
+              selectTextOnFocus
+              style={{ flex: 1, backgroundColor: 'transparent', borderColor: theme.border }}
+            />
+            <Pressable
+              accessibilityRole="button"
+              style={styles.textAction}
+              onPress={() => {
+                void Clipboard.setStringAsync(operatorWorkspaceUrl).then(() =>
+                  setWorkspaceLinkCopied(true),
+                );
+              }}
+            >
+              <ThemedText style={[styles.navLink, { color: theme.primary, fontWeight: '600' }]}>
+                {workspaceLinkCopied ? t('queue.manage.linkCopied') : t('common.copy')}
+              </ThemedText>
             </Pressable>
           </ThemedView>
-          <ThemedText type="small">Global: {globalAssignments.length} · Queue: {queueAssignments.length}</ThemedText>
         </ThemedView>
 
+        {allAssignments.length === 0 && (
+          <ThemedView type="backgroundElement" style={styles.card}>
+            <ThemedText type="subtitle">{t('queue.manage.sectionAssignments')}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('queue.manage.noAssignments')}
+            </ThemedText>
+            <Button
+              title={t('queue.manage.sectionAssignments')}
+              variant="secondary"
+              onPress={() => router.push(`/owner/queues/${id}/assignments` as any)}
+            />
+          </ThemedView>
+        )}
+
         {/* Invite form */}
-        <ThemedView type="backgroundElement" style={styles.section}>
+        <ThemedView type="backgroundElement" style={styles.card}>
           <ThemedText type="subtitle">{t('queue.manage.inviteOperators')}</ThemedText>
           <ThemedInput value={inviteEmail} onChangeText={setInviteEmail} placeholder={t('queue.manage.emailPlaceholder')} keyboardType="email-address" />
           {inviteResult && <ThemedText type="small" style={{ color: 'red' }}>{inviteResult}</ThemedText>}
@@ -206,14 +242,17 @@ export default function QueueOperatorsScreen() {
         </ThemedView>
 
         {/* People (operators + pending invites merged) */}
-        <ThemedView style={styles.section}>
+        <ThemedView style={[styles.section, { backgroundColor: 'transparent' }]}>
           <ThemedText type="subtitle">{t('queue.manage.sectionOperators')}</ThemedText>
           {people.length === 0 && <ThemedText type="small">{t('queue.manage.noOperators')}</ThemedText>}
           {people.map((person) =>
             person.type === 'op' ? (
-              <ThemedView key={person.data.id} style={{ gap: Spacing.one, marginBottom: Spacing.two }}>
-                <ThemedView style={styles.row}>
-                  <ThemedView style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
+              <ThemedView
+                key={person.data.id}
+                style={[styles.personCard, { borderColor: theme.border, backgroundColor: 'transparent' }]}
+              >
+                <ThemedView style={[styles.row, { backgroundColor: 'transparent' }]}>
+                  <ThemedView style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.one, backgroundColor: 'transparent' }}>
                     <ThemedText>
                       {(person.data.profile?.first_name ?? '') + ' ' + (person.data.profile?.last_name ?? '')}
                     </ThemedText>
@@ -222,16 +261,30 @@ export default function QueueOperatorsScreen() {
                   <Pressable onPress={() => handleToggleStatus(person.data.id, person.data.status)}>
                     <ThemedText style={[styles.navLink, { color: theme.primary }]}>{person.data.status === 'active' ? 'Deactivate' : 'Activate'}</ThemedText>
                   </Pressable>
-                  <Pressable onPress={() => { setEditOpId(person.data.operator_id); setEditAssignments(expandToLeaves(person.data.assignments.map((a) => a.id))); }}>
+                  <Pressable
+                    onPress={() => {
+                      if (editOpId === person.data.operator_id) {
+                        setEditOpId(null);
+                        return;
+                      }
+                      setEditOpId(person.data.operator_id);
+                      setEditAssignments(expandToLeaves(person.data.assignments.map((a) => a.id)));
+                    }}
+                  >
                     <ThemedText style={[styles.navLink, { color: theme.primary }]}>{t('queue.manage.editAssignments')}</ThemedText>
                   </Pressable>
                   <Pressable onPress={() => handleRemoveOperator(person.data.id)}>
                     <ThemedText style={{ color: 'red' }}>{t('common.remove')}</ThemedText>
                   </Pressable>
                 </ThemedView>
+                {person.data.profile?.email && (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {person.data.profile.email}
+                  </ThemedText>
+                )}
                 <ThemedText type="small">{person.data.assignments.length} {t('queue.manage.sectionAssignments')}</ThemedText>
                 {editOpId === person.data.operator_id && (
-                  <ThemedView style={{ gap: Spacing.one }}>
+                  <ThemedView style={[styles.assignmentEditor, { borderColor: theme.border }]}>
                     <ThemedText type="smallBold">Global Assignments</ThemedText>
                     {globalAssignments.length > 0 ? (
                       <AssignmentsCheckTree
@@ -259,13 +312,27 @@ export default function QueueOperatorsScreen() {
                 )}
               </ThemedView>
             ) : (
-              <ThemedView key={person.data.id} style={{ gap: Spacing.one, marginBottom: Spacing.one }}>
-                <ThemedView style={styles.row}>
-                  <ThemedView style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
+              <ThemedView
+                key={person.data.id}
+                style={[styles.personCard, { borderColor: theme.border, backgroundColor: 'transparent' }]}
+              >
+                <ThemedView style={[styles.row, { backgroundColor: 'transparent' }]}>
+                  <ThemedView style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.one, backgroundColor: 'transparent' }}>
                     <ThemedText>{person.data.email}</ThemedText>
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>({t('queue.manage.pending')})</ThemedText>
                   </ThemedView>
-                  <Pressable onPress={() => { setInviteEditId(person.data.id); setInviteEditAssignments(expandToLeaves((person.data.metadata as any)?.assignment_ids ?? [])); }}>
+                  <Pressable
+                    onPress={() => {
+                      if (inviteEditId === person.data.id) {
+                        setInviteEditId(null);
+                        return;
+                      }
+                      setInviteEditId(person.data.id);
+                      setInviteEditAssignments(
+                        expandToLeaves((person.data.metadata as any)?.assignment_ids ?? []),
+                      );
+                    }}
+                  >
                     <ThemedText style={[styles.navLink, { color: theme.primary }]}>{t('queue.manage.editAssignments')}</ThemedText>
                   </Pressable>
                   <Pressable onPress={() => setShareOpen(shareOpen === person.data.id ? null : person.data.id)}>
@@ -295,7 +362,7 @@ export default function QueueOperatorsScreen() {
                   </ThemedView>
                 )}
                 {inviteEditId === person.data.id && (
-                  <ThemedView style={{ gap: Spacing.one }}>
+                  <ThemedView style={[styles.assignmentEditor, { borderColor: theme.border }]}>
                     <ThemedText type="smallBold">Global Assignments</ThemedText>
                     {globalAssignments.length > 0 ? (
                       <AssignmentsCheckTree
@@ -342,11 +409,11 @@ type AssignmentsCheckTreeProps = {
 function AssignmentsCheckTree({ all, selected, toggle, t }: AssignmentsCheckTreeProps) {
   const roots = all.filter((a) => !a.parent_id).sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <ThemedView style={{ gap: Spacing.one }}>
+    <View style={{ gap: Spacing.one }}>
       {roots.map((root) => (
         <AssignmentsCheckItem key={root.id} asgn={root} all={all} depth={0} selected={selected} toggle={toggle} t={t} />
       ))}
-    </ThemedView>
+    </View>
   );
 }
 
@@ -369,7 +436,7 @@ function AssignmentsCheckItem({ asgn, all, depth, selected, toggle, t }: Assignm
   const children = all.filter((a) => a.parent_id === asgn.id).sort((a, b) => a.name.localeCompare(b.name));
   const isSelected = nodeChecked(asgn, all, selected);
   return (
-    <ThemedView>
+    <View>
       <Pressable style={styles.checkRow} onPress={() => toggle(asgn.id)}>
         <ThemedText style={{ width: 20, marginLeft: depth * 24, textAlign: 'center' }}>{isSelected ? '☑' : '☐'}</ThemedText>
         <ThemedText>{asgn.name}</ThemedText>
@@ -377,7 +444,7 @@ function AssignmentsCheckItem({ asgn, all, depth, selected, toggle, t }: Assignm
       {children.length > 0 && children.map((child) => (
         <AssignmentsCheckItem key={child.id} asgn={child} all={all} depth={depth + 1} selected={selected} toggle={toggle} t={t} />
       ))}
-    </ThemedView>
+    </View>
   );
 }
 
@@ -386,6 +453,22 @@ const styles = StyleSheet.create({
   scroll: { padding: Spacing.two, gap: Spacing.two, alignSelf: 'center', width: '100%' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   section: { gap: Spacing.two },
+  linkSection: { gap: Spacing.two },
+  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
+  assignmentEditor: {
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    gap: Spacing.two,
+  },
+  personCard: {
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    gap: Spacing.two,
+    marginBottom: Spacing.two,
+  },
+  textAction: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   checkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, gap: Spacing.one },
   navLink: { textDecorationLine: 'underline' },

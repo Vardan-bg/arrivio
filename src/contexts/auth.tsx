@@ -129,15 +129,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   async function detectMonitor(email: string | null) {
-    if (!email?.endsWith('@arrivio.app')) return;
+    const normalizedEmail = email?.trim().toLowerCase();
+    if (!normalizedEmail?.endsWith('@arrivio.app')) {
+      setMonitorQueueId(null);
+      return;
+    }
     const { data: mon } = await supabase
       .from('queue_monitors')
       .select('queue_id')
-      .eq('email', email)
+      .eq('email', normalizedEmail)
       .maybeSingle();
     if (mon) {
       setMonitorQueueId(mon.queue_id);
       setActiveView('monitor');
+    } else {
+      // Do not carry monitor access from a previous signed-in identity.
+      setMonitorQueueId(null);
     }
   }
 

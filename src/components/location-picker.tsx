@@ -8,6 +8,8 @@ import type { GeoAddress } from '@/lib/geocode';
 
 type Props = {
   onLocationSelect: (lat: number, lng: number, address: GeoAddress) => void;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export function LocationPicker(_props: Props) {
@@ -19,7 +21,7 @@ export function LocationPicker(_props: Props) {
   }
 
   return (
-    <ThemedView style={{ gap: Spacing.two }}>
+    <ThemedView style={{ gap: Spacing.two, backgroundColor: 'transparent' }}>
       <Pressable style={styles.btnOutline} onPress={handlePickOnMap}>
         <ThemedText>{t('locationPicker.pickOnMap')}</ThemedText>
       </Pressable>

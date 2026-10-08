@@ -20,15 +20,16 @@ import { RequireRole } from '@/lib/guards';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
 import { CALENDAR_HORIZONS, type CalendarHorizon } from '@/lib/calendar-horizon';
+import { VERIFICATION_METHODS, type VerificationMethod } from '@/constants/verification-methods';
 import { getMyOrganization } from '@/lib/api/organizations';
 import { createQueue } from '@/lib/api/queues';
+import { queueMutationError } from '@/lib/queue-errors';
 import { createQueueMonitor } from '@/lib/api/monitors';
 import { createAttendanceOccurrence } from '@/lib/api/attendance';
 import type { Tables } from '@/types/database';
 
 type Organization = Tables<'organizations'>;
 type QueueMode = 'queue' | 'booking' | 'attendance';
-type VerifMethod = 'none' | 'qr' | 'geolocation' | 'otp';
 type QueueScope = 'org' | 'direct';
 
 interface ModeOption {
@@ -41,13 +42,6 @@ interface ModeOption {
 const MODES: ModeOption[] = [
   { value: 'booking', labelKey: 'queue.modeBooking', descKey: 'queue.modeBookingDesc' },
   { value: 'attendance', labelKey: 'queue.modeAttendance', descKey: 'queue.modeAttendanceDesc' },
-];
-
-const VERIF_METHODS: { value: VerifMethod; labelKey: string }[] = [
-  { value: 'none', labelKey: 'queue.verifNone' },
-  { value: 'qr', labelKey: 'queue.verifQr' },
-  { value: 'geolocation', labelKey: 'queue.verifGeo' },
-  { value: 'otp', labelKey: 'queue.verifOtp' },
 ];
 
 type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
@@ -176,7 +170,7 @@ export default function CreateQueueScreen() {
   const [dateOverrides, setDateOverrides] = useState<DateOverride[]>([]);
 
   // Step 4: verification
-  const [verifMethod, setVerifMethod] = useState<VerifMethod>('none');
+  const [verifMethod, setVerifMethod] = useState<VerificationMethod>('qr');
 
   // General
   const [error, setError] = useState<string | null>(null);
@@ -250,7 +244,9 @@ export default function CreateQueueScreen() {
     setLoading(true);
     setError(null);
     const parsedPrice = ticketPrice ? parseFloat(ticketPrice) : null;
-    const queue = await createQueue({
+    let queue;
+    try {
+      queue = await createQueue({
       organization_id: scope === 'org' ? org?.id ?? null : null,
       // Only a confirmed organization can list queues in search; everything
       // else (direct-link scope, unconfirmed org) stays reachable by link only.
@@ -278,8 +274,13 @@ export default function CreateQueueScreen() {
       country_code: countryCode || null,
       latitude: parseFloat(latitude),
       longitude: parseFloat(longitude),
-      working_hours: buildWorkingHoursJson() as any,
-    });
+        working_hours: buildWorkingHoursJson() as any,
+      });
+    } catch (e) {
+      setError(queueMutationError(e, t));
+      setLoading(false);
+      return;
+    }
     if (!queue) {
       setError(t('common.error'));
       setLoading(false);
@@ -390,7 +391,12 @@ export default function CreateQueueScreen() {
                     scope === 'org' && { borderColor: theme.primary, backgroundColor: theme.backgroundSelected },
                     !org && styles.cardDisabled,
                   ]}
-                  onPress={() => org && setScope('org')}
+                  onPress={() => {
+                    if (!org) return;
+                    setScope('org');
+                    setError(null);
+                    setStep(2);
+                  }}
                 >
                   <View style={styles.scopeHeader}>
                     <Building2 size={18} color={theme.text} />
@@ -408,7 +414,11 @@ export default function CreateQueueScreen() {
                     styles.card,
                     scope === 'direct' && { borderColor: theme.primary, backgroundColor: theme.backgroundSelected },
                   ]}
-                  onPress={() => setScope('direct')}
+                  onPress={() => {
+                    setScope('direct');
+                    setError(null);
+                    setStep(2);
+                  }}
                 >
                   <View style={styles.scopeHeader}>
                     <Link2 size={18} color={theme.text} />
@@ -418,9 +428,6 @@ export default function CreateQueueScreen() {
                 </Pressable>
 
                 {error && <ThemedText style={{ color: theme.danger }}>{error}</ThemedText>}
-                <ThemedView style={styles.navRow}>
-                  <Button title={t('common.next')} onPress={handleNext} disabled={scope === 'org' && !org} />
-                </ThemedView>
               </>
             )}
           </ThemedView>
@@ -744,7 +751,7 @@ export default function CreateQueueScreen() {
           <ThemedView style={styles.step}>
             <ThemedText type="title">{t('queue.verification')}</ThemedText>
             <ThemedText type="small">{t('queue.verifHint')}</ThemedText>
-            {VERIF_METHODS.map((v) => (
+            {VERIFICATION_METHODS.map((v) => (
               <Pressable
                 key={v.value}
                 style={[
@@ -754,15 +761,21 @@ export default function CreateQueueScreen() {
                     backgroundColor: theme.backgroundSelected,
                   },
                 ]}
-                onPress={() => setVerifMethod(v.value)}
+                onPress={() => {
+                  setVerifMethod(v.value);
+                  setError(null);
+                  setStep(5);
+                }}
               >
-                <ThemedText>{t(v.labelKey)}</ThemedText>
+                <ThemedText type="subtitle">{t(v.labelKey)}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t(v.descriptionKey)}
+                </ThemedText>
               </Pressable>
             ))}
             {error && <ThemedText style={{ color: theme.danger }}>{error}</ThemedText>}
             <ThemedView style={styles.navRow}>
               <Button title={t('common.back')} variant="secondary" onPress={() => setStep(3)} />
-              <Button title={t('common.next')} onPress={handleNext} />
             </ThemedView>
           </ThemedView>
         );
@@ -829,7 +842,7 @@ export default function CreateQueueScreen() {
             <ThemedView style={styles.reviewItem}>
               <ThemedText type="smallBold">{t('queue.verification')}</ThemedText>
               <ThemedText>
-                {t(VERIF_METHODS.find((v) => v.value === verifMethod)?.labelKey ?? '')}
+                {t(VERIFICATION_METHODS.find((v) => v.value === verifMethod)?.labelKey ?? '')}
               </ThemedText>
             </ThemedView>
             {error && <ThemedText style={{ color: theme.danger }}>{error}</ThemedText>}
@@ -879,7 +892,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
   },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: 'rgba(128,128,128,0.45)' },
-  step: { flex: 1, paddingHorizontal: Spacing.four },
+  step: { flex: 1, paddingHorizontal: Spacing.four, gap: Spacing.two },
   card: {
     padding: Spacing.three,
     borderRadius: 12,

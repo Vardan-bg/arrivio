@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedInput } from '@/components/themed-input';
@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
+import { authErrorMessage } from '@/lib/auth-utils';
 import { router } from 'expo-router';
 
 export default function BusinessLoginScreen() {
@@ -17,13 +18,15 @@ export default function BusinessLoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const passwordRef = useRef<TextInput | null>(null);
 
   async function handleSignIn() {
+    if (loading) return;
     if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
     setLoading(true);
     setError(null);
     const { error } = await signIn(email, password, 'owner');
-    if (error) { setError(error.message); setLoading(false); return; }
+    if (error) { setError(authErrorMessage(error, t)); setLoading(false); return; }
     router.replace('/(app)/owner' as any);
     setLoading(false);
   }
@@ -45,13 +48,19 @@ export default function BusinessLoginScreen() {
           onChangeText={setEmail}
           autoCapitalize="none"
           keyboardType="email-address"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => passwordRef.current?.focus()}
         />
         <ThemedInput
+          ref={passwordRef}
           style={styles.input}
           placeholder={t('auth.password')}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
+          returnKeyType="go"
+          onSubmitEditing={() => void handleSignIn()}
         />
 
         {error && <ThemedText style={styles.error}>{error}</ThemedText>}
@@ -70,7 +79,16 @@ export default function BusinessLoginScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center' },
-  inner: { paddingHorizontal: Spacing.four, gap: Spacing.three },
+  inner: {
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    padding: Spacing.four,
+    gap: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    borderColor: 'rgba(128,128,128,0.28)',
+  },
   input: {
     borderWidth: 1,
     borderColor: 'rgba(128,128,128,0.45)',

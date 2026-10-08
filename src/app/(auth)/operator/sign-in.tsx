@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
@@ -8,24 +8,30 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
-import { router } from 'expo-router';
+import { authErrorMessage } from '@/lib/auth-utils';
+import { router, useLocalSearchParams } from 'expo-router';
 
 export default function OperatorSignInScreen() {
   const { t } = useTranslation();
+  const { queueId } = useLocalSearchParams<{ queueId?: string }>();
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const passwordRef = useRef<TextInput | null>(null);
 
   async function handleSignIn() {
+    if (loading) return;
     if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
     setLoading(true);
     setError(null);
     const { error, profile } = await signIn(email, password, 'operator');
-    if (error) { setError(error.message); setLoading(false); return; }
+    if (error) { setError(authErrorMessage(error, t)); setLoading(false); return; }
     if (profile?.is_operator) {
-      router.replace('/(app)/operator' as any);
+      router.replace(
+        (queueId ? `/(app)/operator/queues/${queueId}` : '/(app)/operator') as any,
+      );
     } else {
       setError(t('role.operatorOnly'));
     }
@@ -49,13 +55,19 @@ export default function OperatorSignInScreen() {
           onChangeText={setEmail}
           autoCapitalize="none"
           keyboardType="email-address"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => passwordRef.current?.focus()}
         />
         <ThemedInput
+          ref={passwordRef}
           style={styles.input}
           placeholder={t('auth.password')}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
+          returnKeyType="go"
+          onSubmitEditing={() => void handleSignIn()}
         />
 
         {error && <ThemedText style={styles.error}>{error}</ThemedText>}
@@ -70,7 +82,16 @@ export default function OperatorSignInScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center' },
-  inner: { paddingHorizontal: Spacing.four, gap: Spacing.three },
+  inner: {
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    padding: Spacing.four,
+    gap: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    borderColor: 'rgba(128,128,128,0.28)',
+  },
   input: {
     borderWidth: 1,
     borderColor: 'rgba(128,128,128,0.45)',

@@ -4,7 +4,7 @@ import { ThemedView } from '@/components/themed-view';
 import { useAuth } from '@/contexts/auth';
 
 export default function MonitorLayout() {
-  const { activeView, user, isLoading } = useAuth();
+  const { activeView, user, isLoading, monitorQueueId } = useAuth();
   const pathname = usePathname();
 
   if (isLoading) {
@@ -22,8 +22,9 @@ export default function MonitorLayout() {
     return <Redirect href={'/(auth)/sign-in' as any} />;
   }
 
-  const isMonitor = activeView === 'monitor' ||
-    !!(user.email?.startsWith('qm-') && user.email?.endsWith('@arrivio.app'));
+  const queueId = pathname.split('/')[2];
+  const isMonitor =
+    activeView === 'monitor' && !!queueId && monitorQueueId === queueId;
 
   if (!isMonitor) {
     return <Redirect href={'/(app)/user' as any} />;

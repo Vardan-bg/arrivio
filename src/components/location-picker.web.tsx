@@ -24,9 +24,11 @@ function ensureMaplibreCss() {
 
 type Props = {
   onLocationSelect: (lat: number, lng: number, address: GeoAddress) => void;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
-export function LocationPicker({ onLocationSelect }: Props) {
+export function LocationPicker({ onLocationSelect, latitude, longitude }: Props) {
   const { t } = useTranslation();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
@@ -51,8 +53,8 @@ export function LocationPicker({ onLocationSelect }: Props) {
       const map = new maplibregl.Map({
         container: mapContainerRef.current,
         style: MAP_STYLE,
-        center: [0, 20],
-        zoom: 1.5,
+        center: latitude != null && longitude != null ? [longitude, latitude] : [0, 20],
+        zoom: latitude != null && longitude != null ? 14 : 1.5,
       });
       map.addControl(new maplibregl.NavigationControl(), 'top-right');
       map.addControl(
@@ -78,6 +80,18 @@ export function LocationPicker({ onLocationSelect }: Props) {
       });
 
       map.on('load', () => {
+        if (latitude != null && longitude != null) {
+          markerRef.current = new maplibregl.Marker({ draggable: true })
+            .setLngLat([longitude, latitude])
+            .addTo(map);
+          const marker = markerRef.current;
+          marker.on('dragend', () => {
+            const position = marker.getLngLat();
+            setPending({ lat: position.lat, lng: position.lng });
+          });
+          setLocating(false);
+          return;
+        }
         setLocating(true);
         const done = () => setLocating(false);
         if (!('permissions' in navigator)) {
@@ -127,7 +141,7 @@ export function LocationPicker({ onLocationSelect }: Props) {
         markerRef.current = null;
       }
     };
-  }, []);
+  }, [latitude, longitude]);
 
   async function handleApply() {
     if (!pending) return;
@@ -139,7 +153,7 @@ export function LocationPicker({ onLocationSelect }: Props) {
   }
 
   return (
-    <ThemedView style={{ gap: Spacing.one }}>
+      <ThemedView style={{ gap: Spacing.one, backgroundColor: 'transparent' }}>
       <ThemedText type="small">{t('locationPicker.mapHint')}</ThemedText>
       <div
         ref={mapContainerRef}

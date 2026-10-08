@@ -11,8 +11,15 @@ export type QueueOperator = {
   profile: {
     first_name: string | null;
     last_name: string | null;
+    email: string | null;
   } | null;
   assignments: { id: string; name: string }[];
+};
+
+type QueueOperatorApiRow = Omit<QueueOperator, 'profile'> & {
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
 };
 
 export type PendingInvitation = {
@@ -28,10 +35,13 @@ export type PendingInvitation = {
 };
 
 export async function getQueueOperators(queueId: string, orgId?: string): Promise<QueueOperator[]> {
-  const { operators } = await apiFetch<{ operators: QueueOperator[] }>(
+  const { operators } = await apiFetch<{ operators: QueueOperatorApiRow[] }>(
     `/api/queues/${queueId}/operators${orgId ? `?orgId=${orgId}` : ''}`,
   );
-  return operators;
+  return operators.map(({ first_name, last_name, email, ...operator }) => ({
+    ...operator,
+    profile: { first_name, last_name, email },
+  }));
 }
 
 export async function getMyOperatorAssignmentIds(

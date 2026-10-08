@@ -75,7 +75,13 @@ export async function monitorRoutes(app: FastifyInstance) {
       if (!password || password.length < 6) {
         return reply.code(400).send({ error: 'password too short' });
       }
-      await gotrueUpdateUserPassword(row[0].email, password);
+      try {
+        const updated = await gotrueUpdateUserPassword(row[0].email, password);
+        if (!updated) return reply.code(404).send({ error: 'monitor_user_not_found' });
+      } catch (error) {
+        request.log.error({ err: error, queueId }, 'monitor password update failed');
+        return reply.code(502).send({ error: 'monitor_password_update_failed' });
+      }
       return { email: row[0].email, password };
     },
   );

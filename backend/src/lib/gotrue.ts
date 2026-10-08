@@ -1,4 +1,5 @@
 import { config } from '../config';
+import { sql } from '../db';
 
 function adminHeaders(): Record<string, string> {
   if (!config.supabaseUrl || !config.supabaseServiceRoleKey) {
@@ -31,18 +32,15 @@ export async function gotrueDeleteUser(id: string): Promise<void> {
   });
 }
 
-export async function gotrueUpdateUserPassword(email: string, password: string): Promise<void> {
-  const res = await fetch(`${config.supabaseUrl}/auth/v1/admin/users?per_page=1000`, {
-    headers: adminHeaders(),
-  });
-  if (!res.ok) {
-    throw new Error(`GoTrue lookup failed (${res.status})`);
-  }
-  const body = (await res.json()) as { users?: { id: string; email: string }[] };
-  const user = body.users?.find((u) => u.email.toLowerCase() === email.toLowerCase());
-  if (!user) {
-    throw new Error('GoTrue user not found');
-  }
+export async function gotrueUpdateUserPassword(email: string, password: string): Promise<boolean> {
+  // Avoid listing every Auth user through GoTrue's admin endpoint (that endpoint
+  // can fail with 500 on large projects). The backend's service DB connection is
+  // privileged; keep this lookup server-side and update only exact email match.
+  const rows = await sql<{ id: string }[]>`
+    select id from auth.users where lower(email) = lower(${email}) limit 1`;
+  const user = rows[0];
+  if (!user) return false;
+
   const upd = await fetch(`${config.supabaseUrl}/auth/v1/admin/users/${user.id}`, {
     method: 'PUT',
     headers: adminHeaders(),
@@ -51,4 +49,5 @@ export async function gotrueUpdateUserPassword(email: string, password: string):
   if (!upd.ok) {
     throw new Error(`GoTrue updateUser failed (${upd.status}): ${await upd.text()}`);
   }
+  return true;
 }

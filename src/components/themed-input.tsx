@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import { TextInput, type TextInputProps } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
@@ -8,7 +9,10 @@ interface ThemedInputProps extends TextInputProps {
   label?: string;
 }
 
-export function ThemedInput({ label, ...props }: ThemedInputProps) {
+export const ThemedInput = forwardRef<TextInput, ThemedInputProps>(function ThemedInput(
+  { label, ...props },
+  ref,
+) {
   const theme = useTheme();
 
   return (
@@ -19,6 +23,7 @@ export function ThemedInput({ label, ...props }: ThemedInputProps) {
         </ThemedText>
       )}
       <TextInput
+        ref={ref}
         placeholderTextColor={theme.textSecondary}
         className="text-black dark:text-white"
         {...props}
@@ -37,4 +42,4 @@ export function ThemedInput({ label, ...props }: ThemedInputProps) {
       />
     </>
   );
-}
+});
