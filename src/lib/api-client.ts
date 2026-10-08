@@ -12,12 +12,15 @@ const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').rep
 export class ApiError extends Error {
   status: number;
   path: string;
+  /** Stable machine code from the backend response body (`{ error: '...' }`). */
+  code?: string;
 
-  constructor(message: string, status: number, path: string) {
+  constructor(message: string, status: number, path: string, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.path = path;
+    this.code = code;
   }
 }
 
@@ -55,6 +58,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
       `${method} ${path} → ${json?.error ?? 'request failed'} (HTTP ${res.status})`,
       res.status,
       path,
+      json?.error,
     );
   }
   return json as T;

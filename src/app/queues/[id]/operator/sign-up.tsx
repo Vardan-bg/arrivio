@@ -10,7 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
-import { signOutLocal } from '@/lib/auth-utils';
+import { signOutLocal, authErrorMessage } from '@/lib/auth-utils';
 import { checkQueueInvitation, redeemInvitation } from '@/lib/api/invitations';
 
 export default function OperatorSignUpPage() {
@@ -29,13 +29,15 @@ export default function OperatorSignUpPage() {
 
   useEffect(() => {
     if (!id || !urlEmail) { router.replace('/'); return; }
-    checkQueueInvitation(urlEmail, id).then((ok) => {
-      if (!ok) {
-        router.replace(`/queues/${id}/operator/sign-in?error=not_invited`);
-      } else {
-        setChecking(false);
-      }
-    });
+    checkQueueInvitation(urlEmail, id)
+      .then((ok) => {
+        if (!ok) {
+          router.replace(`/queues/${id}/operator/sign-in?email=${encodeURIComponent(urlEmail)}`);
+        } else {
+          setChecking(false);
+        }
+      })
+      .catch(() => router.replace(`/queues/${id}/operator/sign-in?email=${encodeURIComponent(urlEmail)}`));
   }, [id, urlEmail]);
 
   async function handleSignUp() {
@@ -48,7 +50,7 @@ export default function OperatorSignUpPage() {
     }
 
     const { error: err } = await signUp(urlEmail, password, firstName, lastName, false, true);
-    if (err) { setError(err.message); setSubmitting(false); return; }
+    if (err) { setError(authErrorMessage(err, t)); setSubmitting(false); return; }
 
     if (urlToken) await redeemInvitation(urlToken);
     await refreshProfile();

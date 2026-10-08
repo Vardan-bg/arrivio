@@ -198,8 +198,13 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
   }
 
   return (
-    <ThemedView style={styles.container}>
+    <ThemedView style={styles.root}>
       {showScanner && <QRScanner onScan={handleScan} onClose={() => setShowScanner(false)} />}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
       <ThemedView style={styles.header}>
         <ThemedText type="title">{t('attendance.staffTitle')}</ThemedText>
         <ThemedText type="small">
@@ -289,7 +294,6 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
         onChangeText={setQuery}
         placeholder={t('attendance.searchRoster')}
       />
-      <ScrollView contentContainerStyle={styles.list}>
         {filtered.map((entry) => {
           const displayName =
             entry.guestName ||
@@ -345,14 +349,15 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: Spacing.four, gap: Spacing.two },
+  root: { flex: 1 },
+  container: { flex: 1 },
+  content: { padding: Spacing.four, gap: Spacing.two, paddingBottom: Spacing.four },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   header: { gap: Spacing.half },
   actions: { gap: Spacing.two },
   recoveryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   recoveryInput: { flex: 1 },
   result: { fontWeight: '600' },
-  list: { gap: Spacing.two, paddingBottom: Spacing.four },
   entry: { borderWidth: 1, borderRadius: 10, padding: Spacing.two, gap: Spacing.one },
   entryHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   entryActions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

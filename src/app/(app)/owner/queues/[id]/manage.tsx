@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -28,7 +28,7 @@ import {
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
 import { CALENDAR_HORIZONS, type CalendarHorizon } from '@/lib/calendar-horizon';
-import { VERIFICATION_METHODS, type VerificationMethod } from '@/constants/verification-methods';
+import { getQueueModeConfig } from '@/lib/queue-modes';
 import type { Tables } from '@/types/database';
 type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 type DayHours = { enabled: boolean; start: string; end: string };
@@ -108,10 +108,10 @@ export default function QueueManageScreen() {
   const [country, setCountry] = useState('');
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
-  const [verifMethod, setVerifMethod] = useState<VerificationMethod>('qr');
   const [slotDuration, setSlotDuration] = useState('30');
   const [calendarHorizon, setCalendarHorizon] = useState<CalendarHorizon>('month');
   const [mode, setMode] = useState<string>('queue');
+  const modeCfg = useMemo(() => getQueueModeConfig(mode), [mode]);
   // A booking queue can only be active with a staffed service.
   const [hasStaffedService, setHasStaffedService] = useState(false);
   const [workingHours, setWorkingHours] = useState<Record<DayKey, DayHours>>(DEFAULT_WH);
@@ -215,7 +215,6 @@ export default function QueueManageScreen() {
           setCountry(q.country ?? '');
           setLatitude(q.latitude ? String(q.latitude) : '');
           setLongitude(q.longitude ? String(q.longitude) : '');
-          setVerifMethod(q.verification_method === 'otp' ? 'otp' : 'qr');
           setSlotDuration(q.slot_duration ? String(q.slot_duration) : '');
           setCalendarHorizon((q.calendar_horizon as CalendarHorizon) ?? 'month');
           setMode(q.mode);
@@ -352,9 +351,8 @@ export default function QueueManageScreen() {
         country_code: countryCode || null,
         latitude: latitude ? parseFloat(latitude) : null,
         longitude: longitude ? parseFloat(longitude) : null,
-        verification_method: verifMethod,
-        slot_duration: mode === 'booking' && slotDuration ? parseInt(slotDuration, 10) : null,
-        calendar_horizon: mode === 'booking' ? calendarHorizon : 'month',
+        slot_duration: modeCfg.slots && slotDuration ? parseInt(slotDuration, 10) : null,
+        calendar_horizon: modeCfg.slots ? calendarHorizon : 'month',
         monitor_theme: monitorTheme,
         monitor_sound: monitorSound,
         working_hours: buildWorkingHoursJson() as any,
@@ -379,11 +377,13 @@ export default function QueueManageScreen() {
             title={t('queue.manage.sectionOperators')}
             onPress={() => router.push(`/(app)/owner/queues/${id}/operators` as any)}
           />
-          <Button
-            title={t('queue.manage.sectionAssignments')}
-            onPress={() => router.push(`/(app)/owner/queues/${id}/assignments` as any)}
-          />
-          {mode === 'attendance' && id && (
+          {modeCfg.assignments && (
+            <Button
+              title={t('queue.manage.sectionAssignments')}
+              onPress={() => router.push(`/(app)/owner/queues/${id}/assignments` as any)}
+            />
+          )}
+          {modeCfg.occurrences && id && (
             <Button
               title={t('attendance.openRoster')}
               variant="secondary"
@@ -442,7 +442,7 @@ export default function QueueManageScreen() {
         <ThemedText type="small">{t('queue.statusName.active')}</ThemedText>
         <ThemedView style={{ flexDirection: 'row', gap: Spacing.two, backgroundColor: 'transparent' }}>
           {(['active', 'paused', 'closed'] as const).map((s) => {
-            const blocked = s === 'active' && mode === 'booking' && !hasStaffedService;
+            const blocked = s === 'active' && modeCfg.requiresStaffedServiceToActivate && !hasStaffedService;
             return (
               <Pressable
                 key={s}
@@ -459,7 +459,7 @@ export default function QueueManageScreen() {
             );
           })}
         </ThemedView>
-        {mode === 'booking' && !hasStaffedService && (
+        {modeCfg.requiresStaffedServiceToActivate && !hasStaffedService && (
           <ThemedText type="small" themeColor="textSecondary">
             {t('queue.activationHint')}
           </ThemedText>
@@ -514,41 +514,43 @@ export default function QueueManageScreen() {
         />
       </CollapsibleSection>
 
-      <CollapsibleSection title={t('queue.workingHours')}>
-        {DAYS.map((d) => (
-          <ThemedView key={d.key} style={styles.dayRow}>
-            <Pressable
-              style={[
-                styles.dayToggle,
-                styles.dayToggleFixed,
-                {
-                  backgroundColor: workingHours[d.key].enabled
-                    ? theme.backgroundSelected
-                    : theme.backgroundElement,
-                },
-              ]}
-              onPress={() => toggleDay(d.key)}
-            >
-              <ThemedText>{t(d.labelKey)}</ThemedText>
-            </Pressable>
-            {workingHours[d.key].enabled && (
-              <ThemedView style={[styles.timeRow, styles.timeRowFixed]}>
-                <TimeInput
-                  value={workingHours[d.key].start}
-                  onChange={(v) => updateDayTime(d.key, 'start', v)}
-                />
-                <ThemedText> – </ThemedText>
-                <TimeInput
-                  value={workingHours[d.key].end}
-                  onChange={(v) => updateDayTime(d.key, 'end', v)}
-                />
-              </ThemedView>
-            )}
-          </ThemedView>
-        ))}
-      </CollapsibleSection>
+      {modeCfg.workingHours && (
+        <CollapsibleSection title={t('queue.workingHours')}>
+          {DAYS.map((d) => (
+            <ThemedView key={d.key} style={styles.dayRow}>
+              <Pressable
+                style={[
+                  styles.dayToggle,
+                  styles.dayToggleFixed,
+                  {
+                    backgroundColor: workingHours[d.key].enabled
+                      ? theme.background
+                      : theme.backgroundElement,
+                  },
+                ]}
+                onPress={() => toggleDay(d.key)}
+              >
+                <ThemedText>{t(d.labelKey)}</ThemedText>
+              </Pressable>
+              {workingHours[d.key].enabled && (
+                <ThemedView style={[styles.timeRow, styles.timeRowFixed]}>
+                  <TimeInput
+                    value={workingHours[d.key].start}
+                    onChange={(v) => updateDayTime(d.key, 'start', v)}
+                  />
+                  <ThemedText> – </ThemedText>
+                  <TimeInput
+                    value={workingHours[d.key].end}
+                    onChange={(v) => updateDayTime(d.key, 'end', v)}
+                  />
+                </ThemedView>
+              )}
+            </ThemedView>
+          ))}
+        </CollapsibleSection>
+      )}
 
-      {mode === 'booking' && (
+      {modeCfg.slots && (
         <CollapsibleSection title={t('queue.slotConfig')}>
           <ThemedText type="small">{t('queue.slotDuration')}</ThemedText>
           <ThemedView style={[styles.slotDurationGroup, { backgroundColor: theme.backgroundSelected }]}>
@@ -590,29 +592,6 @@ export default function QueueManageScreen() {
           </ThemedText>
         </CollapsibleSection>
       )}
-
-      <CollapsibleSection title={t('queue.verification')}>
-        <ThemedView style={[styles.controlGroup, { backgroundColor: theme.backgroundSelected }]}>
-          {VERIFICATION_METHODS.map((method) => (
-            <Pressable
-              key={method.value}
-              style={[
-                styles.verificationOption,
-                verifMethod === method.value && {
-                  borderColor: theme.primary,
-                  backgroundColor: theme.backgroundElement,
-                },
-              ]}
-              onPress={() => setVerifMethod(method.value)}
-            >
-              <ThemedText type="subtitle">{t(method.labelKey)}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {t(method.descriptionKey)}
-              </ThemedText>
-            </Pressable>
-          ))}
-        </ThemedView>
-      </CollapsibleSection>
 
       <CollapsibleSection title={t('queue.monitor')}>
         {monitorEmail ? (
@@ -837,7 +816,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   dayToggleFixed: { width: 96 },
-  timeRowFixed: { width: 190 },
+  timeRowFixed: { width: 240 },
   dayToggle: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, backgroundColor: 'transparent' },
   chip: {
@@ -846,15 +825,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: 'rgba(128,128,128,0.45)',
-  },
-  verificationOption: {
-    flex: 1,
-    minWidth: 160,
-    padding: Spacing.two,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(128,128,128,0.45)',
-    gap: Spacing.one,
   },
   previewBtn: {
     paddingHorizontal: Spacing.three,

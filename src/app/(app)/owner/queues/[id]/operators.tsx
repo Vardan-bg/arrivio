@@ -25,6 +25,7 @@ import {
   removePendingInvitation,
 } from '@/lib/api/operators';
 import { getAllAssignments } from '@/lib/api/queue-assignments';
+import { getQueueModeConfig } from '@/lib/queue-modes';
 
 type OperatorRow = Awaited<ReturnType<typeof getQueueOperators>>[number];
 type PendingInvitation = Awaited<ReturnType<typeof getPendingInvitations>>[number];
@@ -39,6 +40,8 @@ export default function QueueOperatorsScreen() {
   const [loading, setLoading] = useState(true);
 
   const [orgId, setOrgId] = useState<string | null>(null);
+  const [mode, setMode] = useState<string>('booking');
+  const modeCfg = getQueueModeConfig(mode);
   const [operators, setOperators] = useState<OperatorRow[]>([]);
   const [globalAssignments, setGlobalAssignments] = useState<Awaited<ReturnType<typeof getAllAssignments>>['global']>([]);
   const [queueAssignments, setQueueAssignments] = useState<Awaited<ReturnType<typeof getAllAssignments>>['local']>([]);
@@ -86,9 +89,10 @@ export default function QueueOperatorsScreen() {
       if (!id || !user) return;
       setLoading(true);
       (async () => {
-        const { data: queue } = await supabase.from('queues').select('organization_id').eq('id', id).single();
+        const { data: queue } = await supabase.from('queues').select('organization_id, mode').eq('id', id).single();
         const oid = queue?.organization_id ?? null;
         setOrgId(oid);
+        setMode(queue?.mode ?? 'booking');
         const [ops, allAsgns, invites] = await Promise.all([
           getQueueOperators(id, oid ?? undefined),
           getAllAssignments(id, oid ?? ''),
@@ -219,7 +223,7 @@ export default function QueueOperatorsScreen() {
           </ThemedView>
         </ThemedView>
 
-        {allAssignments.length === 0 && (
+        {modeCfg.assignments && allAssignments.length === 0 && (
           <ThemedView type="backgroundElement" style={styles.card}>
             <ThemedText type="subtitle">{t('queue.manage.sectionAssignments')}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
@@ -261,18 +265,20 @@ export default function QueueOperatorsScreen() {
                   <Pressable onPress={() => handleToggleStatus(person.data.id, person.data.status)}>
                     <ThemedText style={[styles.navLink, { color: theme.primary }]}>{person.data.status === 'active' ? 'Deactivate' : 'Activate'}</ThemedText>
                   </Pressable>
-                  <Pressable
-                    onPress={() => {
-                      if (editOpId === person.data.operator_id) {
-                        setEditOpId(null);
-                        return;
-                      }
-                      setEditOpId(person.data.operator_id);
-                      setEditAssignments(expandToLeaves(person.data.assignments.map((a) => a.id)));
-                    }}
-                  >
-                    <ThemedText style={[styles.navLink, { color: theme.primary }]}>{t('queue.manage.editAssignments')}</ThemedText>
-                  </Pressable>
+                  {modeCfg.assignments && (
+                    <Pressable
+                      onPress={() => {
+                        if (editOpId === person.data.operator_id) {
+                          setEditOpId(null);
+                          return;
+                        }
+                        setEditOpId(person.data.operator_id);
+                        setEditAssignments(expandToLeaves(person.data.assignments.map((a) => a.id)));
+                      }}
+                    >
+                      <ThemedText style={[styles.navLink, { color: theme.primary }]}>{t('queue.manage.editAssignments')}</ThemedText>
+                    </Pressable>
+                  )}
                   <Pressable onPress={() => handleRemoveOperator(person.data.id)}>
                     <ThemedText style={{ color: 'red' }}>{t('common.remove')}</ThemedText>
                   </Pressable>
@@ -282,8 +288,10 @@ export default function QueueOperatorsScreen() {
                     {person.data.profile.email}
                   </ThemedText>
                 )}
-                <ThemedText type="small">{person.data.assignments.length} {t('queue.manage.sectionAssignments')}</ThemedText>
-                {editOpId === person.data.operator_id && (
+                {modeCfg.assignments && (
+                  <ThemedText type="small">{person.data.assignments.length} {t('queue.manage.sectionAssignments')}</ThemedText>
+                )}
+                {modeCfg.assignments && editOpId === person.data.operator_id && (
                   <ThemedView style={[styles.assignmentEditor, { borderColor: theme.border }]}>
                     <ThemedText type="smallBold">Global Assignments</ThemedText>
                     {globalAssignments.length > 0 ? (
@@ -321,20 +329,22 @@ export default function QueueOperatorsScreen() {
                     <ThemedText>{person.data.email}</ThemedText>
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>({t('queue.manage.pending')})</ThemedText>
                   </ThemedView>
-                  <Pressable
-                    onPress={() => {
-                      if (inviteEditId === person.data.id) {
-                        setInviteEditId(null);
-                        return;
-                      }
-                      setInviteEditId(person.data.id);
-                      setInviteEditAssignments(
-                        expandToLeaves((person.data.metadata as any)?.assignment_ids ?? []),
-                      );
-                    }}
-                  >
-                    <ThemedText style={[styles.navLink, { color: theme.primary }]}>{t('queue.manage.editAssignments')}</ThemedText>
-                  </Pressable>
+                  {modeCfg.assignments && (
+                    <Pressable
+                      onPress={() => {
+                        if (inviteEditId === person.data.id) {
+                          setInviteEditId(null);
+                          return;
+                        }
+                        setInviteEditId(person.data.id);
+                        setInviteEditAssignments(
+                          expandToLeaves((person.data.metadata as any)?.assignment_ids ?? []),
+                        );
+                      }}
+                    >
+                      <ThemedText style={[styles.navLink, { color: theme.primary }]}>{t('queue.manage.editAssignments')}</ThemedText>
+                    </Pressable>
+                  )}
                   <Pressable onPress={() => setShareOpen(shareOpen === person.data.id ? null : person.data.id)}>
                     <ThemedText style={[styles.navLink, { color: theme.primary }]}>Share</ThemedText>
                   </Pressable>
@@ -342,7 +352,9 @@ export default function QueueOperatorsScreen() {
                     <ThemedText style={{ color: 'red' }}>{t('common.remove')}</ThemedText>
                   </Pressable>
                 </ThemedView>
-                <ThemedText type="small">{((person.data.metadata as any)?.assignment_ids ?? []).length} {t('queue.manage.sectionAssignments')}</ThemedText>
+                {modeCfg.assignments && (
+                  <ThemedText type="small">{((person.data.metadata as any)?.assignment_ids ?? []).length} {t('queue.manage.sectionAssignments')}</ThemedText>
+                )}
                 {shareOpen === person.data.id && (
                   <ThemedView style={styles.shareRow}>
                     {(() => {
@@ -361,7 +373,7 @@ export default function QueueOperatorsScreen() {
                     })()}
                   </ThemedView>
                 )}
-                {inviteEditId === person.data.id && (
+                {modeCfg.assignments && inviteEditId === person.data.id && (
                   <ThemedView style={[styles.assignmentEditor, { borderColor: theme.border }]}>
                     <ThemedText type="smallBold">Global Assignments</ThemedText>
                     {globalAssignments.length > 0 ? (

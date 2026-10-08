@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Button } from '@/components/button';
+import { AttendanceStaffConsole } from '@/components/attendance-staff-console';
 import { QRScanner } from '@/components/qr-scanner';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -16,6 +16,7 @@ import { getQueueById } from '@/lib/api/queues';
 import { updateTicketStatus } from '@/lib/api/tickets';
 import { getMyOperatorAssignmentIds, getQueueOperators } from '@/lib/api/operators';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
+import { getQueueModeConfig } from '@/lib/queue-modes';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
 import type { QueueOperator } from '@/lib/api/operators';
@@ -224,6 +225,15 @@ export default function OperatorQueueScreen() {
     );
   }
 
+  if (getQueueModeConfig(queue.mode).staffConsole === 'attendance') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <Stack.Screen options={{ title: `${queue.name} — ${t('attendance.staffTitle')}` }} />
+        <AttendanceStaffConsole queueId={id!} />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen
@@ -249,12 +259,6 @@ export default function OperatorQueueScreen() {
         <Pressable style={styles.scanBtn} onPress={() => setShowScanner(true)}>
           <ThemedText style={styles.btnText}>{t('monitor.scanQr')}</ThemedText>
         </Pressable>
-        {queue.mode === 'attendance' && (
-          <Button
-            title={t('attendance.openRoster')}
-            onPress={() => router.push(`/(app)/operator/queues/${queue.id}/attendance` as any)}
-          />
-        )}
       </ThemedView>
 
       {showScanner && <QRScanner onScan={handleScan} onClose={() => setShowScanner(false)} />}

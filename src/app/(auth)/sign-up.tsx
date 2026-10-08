@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
+import { authErrorMessage } from '@/lib/auth-utils';
 
 export default function SignUpScreen() {
   const { t } = useTranslation();
@@ -26,7 +27,7 @@ export default function SignUpScreen() {
     setLoading(true);
     setError(null);
     const { error } = await signUp(email, password, firstName, lastName);
-    if (error) setError(error.message);
+    if (error) setError(authErrorMessage(error, t));
     else router.replace('/(app)/user' as any);
     setLoading(false);
   }

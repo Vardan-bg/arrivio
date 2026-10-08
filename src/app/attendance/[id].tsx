@@ -10,6 +10,7 @@ import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import {
   cancelAttendanceRegistration,
@@ -69,6 +70,7 @@ function buildCalendarText(occurrence: AttendanceOccurrence): string {
 
 export default function AttendanceEventScreen() {
   const { t } = useTranslation();
+  const theme = useTheme();
   const { id, registrationId, manageToken } = useLocalSearchParams<{
     id: string;
     registrationId?: string;
@@ -166,7 +168,7 @@ export default function AttendanceEventScreen() {
 
   if (authLoading || loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
@@ -176,7 +178,7 @@ export default function AttendanceEventScreen() {
 
   if (!occurrence) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
         <ThemedView style={styles.center}>
           <ThemedText>{error ?? t('common.notFound')}</ThemedText>
         </ThemedView>
@@ -188,7 +190,7 @@ export default function AttendanceEventScreen() {
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ title: occurrence.queueName }} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <ThemedView style={styles.header}>
+        <ThemedView style={[styles.header, { borderColor: theme.border }]}>
           <ThemedText type="title">{occurrence.queueName}</ThemedText>
           <ThemedText type="smallBold">{occurrence.organizationName}</ThemedText>
           <ThemedText>{formatEventDate(occurrence)}</ThemedText>
@@ -206,7 +208,7 @@ export default function AttendanceEventScreen() {
         </ThemedView>
 
         {confirmation ? (
-          <ThemedView style={styles.card}>
+          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
             <ThemedText type="title">{t('attendance.confirmed')}</ThemedText>
             <ThemedText>{t(`attendance.rsvp.${confirmation.registration.rsvpStatus}`)}</ThemedText>
             {confirmation.qrData && (
@@ -234,7 +236,7 @@ export default function AttendanceEventScreen() {
             <ThemedText type="small">{t('attendance.saveCodeHint')}</ThemedText>
           </ThemedView>
         ) : (
-          <ThemedView style={styles.card}>
+          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
             <ThemedText type="subtitle">{t('attendance.rsvpTitle')}</ThemedText>
             <ThemedView style={styles.choiceRow}>
               {(['going', 'maybe'] as const).map((value) => (
@@ -297,13 +299,17 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  header: { gap: Spacing.one },
+  header: {
+    gap: Spacing.one,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+  },
   card: {
     gap: Spacing.two,
     padding: Spacing.three,
     borderRadius: Spacing.three,
     borderWidth: 1,
-    borderColor: '#d1d5db',
   },
   choiceRow: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
   qrBlock: { alignItems: 'center', gap: Spacing.one },

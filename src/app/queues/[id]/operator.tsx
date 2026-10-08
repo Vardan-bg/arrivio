@@ -10,6 +10,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { checkQueueInvitation, redeemInvitation } from '@/lib/api/invitations';
+import { getMyOperatorQueues } from '@/lib/api/queues';
 import { emailExists } from '@/lib/api/auth';
 
 export default function OperatorEntryPage() {
@@ -30,29 +31,34 @@ export default function OperatorEntryPage() {
     const t = urlToken;
     if (!e || !id) return;
 
-    if (user && user.email === e) {
-      checkQueueInvitation(e, id).then(async (ok) => {
-        if (!ok) { router.replace(`/queues/${id}/operator/sign-in?error=not_invited`); return; }
-        if (t) { await redeemInvitation(t); await refreshProfile(); }
-        router.replace(('/(app)/operator/queues/' + id) as any);
-      });
-      return;
-    }
+    (async () => {
+      // Public check (optionalAuth): is there a still-usable invitation?
+      const inviteOk = await checkQueueInvitation(e, id).catch(() => false);
 
-    checkQueueInvitation(e, id).then((inviteOk) => {
-      if (!inviteOk) {
-        router.replace(`/queues/${id}/operator/sign-in?error=not_invited`);
-        return;
+      if (user && user.email === e) {
+        // The invitee is already signed in. Redeem if the invite is still
+        // pending, then enter as long as they are (or become) an operator.
+        // This makes re-opened / already-accepted links work for members.
+        if (inviteOk && t) {
+          await redeemInvitation(t).catch(() => {});
+          await refreshProfile();
+        }
+        const queues = await getMyOperatorQueues().catch(() => []);
+        if (queues.some((q) => q.id === id)) {
+          router.replace(('/(app)/operator/queues/' + id) as any);
+          return;
+        }
+        // Signed in but not (yet) an operator — fall through and let them
+        // authenticate again. Never surface a "wrong invitation" error.
       }
-      emailExists(e).then((exists) => {
+
+      // Send them to auth (existing account → sign in, new → sign up). The
+      // token/email ride along, and sign-in/sign-up redeems after authenticating.
       const tokenParam = t ? `&token=${encodeURIComponent(t)}` : '';
-      if (exists) {
-        router.replace(`/queues/${id}/operator/sign-in?email=${encodeURIComponent(e)}${tokenParam}`);
-      } else {
-        router.replace(`/queues/${id}/operator/sign-up?email=${encodeURIComponent(e)}${tokenParam}`);
-      }
-    });
-    });
+      const exists = await emailExists(e).catch(() => false);
+      const dest = exists ? 'sign-in' : 'sign-up';
+      router.replace(`/queues/${id}/operator/${dest}?email=${encodeURIComponent(e)}${tokenParam}`);
+    })();
   }, [isLoading, user, id, urlEmail, urlToken, refreshProfile]);
 
   return (

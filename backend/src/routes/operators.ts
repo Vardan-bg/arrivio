@@ -354,7 +354,7 @@ export async function operatorRoutes(app: FastifyInstance) {
 
   app.get<{ Querystring: { email?: string; queueId?: string } }>(
     '/api/invitations/check',
-    { preHandler: app.requireAuth },
+    { preHandler: app.optionalAuth },
     async (request) => {
       const email = request.query.email?.trim().toLowerCase();
       const queueId = request.query.queueId;

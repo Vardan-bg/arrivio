@@ -9,6 +9,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { QRScanner } from '@/components/qr-scanner';
 import { AttendanceStaffConsole } from '@/components/attendance-staff-console';
+import { getQueueModeConfig } from '@/lib/queue-modes';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
@@ -95,7 +96,7 @@ export default function MonitorConsoleScreen() {
     );
   }
 
-  if (queue.mode === 'attendance') {
+  if (getQueueModeConfig(queue.mode).staffConsole === 'attendance') {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ title: `${queue.name} — ${t('attendance.staffTitle')}` }} />

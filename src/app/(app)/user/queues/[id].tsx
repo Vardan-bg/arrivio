@@ -9,6 +9,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { QRCodeDisplay } from '@/components/qr-code';
 import { QueueForecastCard } from '@/components/queue-forecast-card';
+import { getQueueModeConfig } from '@/lib/queue-modes';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
@@ -73,7 +74,7 @@ export default function UserQueueScreen() {
       getQueueById(id)
         .then(async (q) => {
           setQueue(q as QueueRow | null);
-          if (q?.mode === 'attendance') {
+          if (q && getQueueModeConfig(q.mode).customerFlow === 'rsvp') {
             const occurrence = await getNextAttendanceOccurrence(q.id).catch(() => null);
             if (occurrence) {
               router.replace(`/attendance/${occurrence.id}` as any);
@@ -132,7 +133,7 @@ export default function UserQueueScreen() {
           ) : null}
         </ThemedView>
 
-        <QueueForecastCard queueId={queue.id} />
+        {getQueueModeConfig(queue.mode).forecast && <QueueForecastCard queueId={queue.id} />}
 
         {myTicket ? (
           <ThemedView style={[styles.ticketCard, { borderColor: theme.border }]}>
