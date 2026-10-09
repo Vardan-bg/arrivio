@@ -14,6 +14,7 @@ import { authRoutes } from './routes/auth';
 import { forecastRoutes } from './routes/forecast';
 import { freedSlotRoutes } from './routes/freed-slots';
 import { deviceRoutes } from './routes/devices';
+import { clientRoutes } from './routes/clients';
 import { realtime } from './plugins/realtime';
 import { attendanceRoutes } from './routes/attendance';
 
@@ -39,6 +40,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(forecastRoutes);
   await app.register(freedSlotRoutes);
   await app.register(deviceRoutes);
+  await app.register(clientRoutes);
   await app.register(attendanceRoutes);
   await app.register(realtime);
 

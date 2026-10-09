@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router, usePathname } from 'expo-router';
-import { Bell, Check, LogOut, Moon, Settings, ShieldCheck, Sparkles, Sun } from 'lucide-react-native';
+import { Bell, Check, LogOut, Moon, Settings, ShieldCheck, Sparkles, Sun, Users } from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -139,6 +139,25 @@ export function HeaderRight() {
                   </View>
                 </Pressable>
                 <View style={[styles.divider, { backgroundColor: theme.border }]} />
+                {/* Pro workspace lives in the consumer area. */}
+                {subscriptionKind === 'consumer' && (
+                  <>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        close();
+                        router.push('/(app)/user/clients' as any);
+                      }}
+                      style={styles.menuItem}
+                    >
+                      <View style={styles.menuItemLeft}>
+                        <Users size={14} color={theme.text} />
+                        <ThemedText>{t('clients.title')}</ThemedText>
+                      </View>
+                    </Pressable>
+                    <View style={[styles.divider, { backgroundColor: theme.border }]} />
+                  </>
+                )}
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {

@@ -11,6 +11,8 @@ export type TicketRow = {
   ticket_number: string | null;
   confirmation_code: string | null;
   assignment_id: string | null;
+  client_id: string | null;
+  client_paid: boolean | null;
   slot_start: string | null;
   slot_end: string | null;
   check_in_deadline: string | null;
@@ -25,6 +27,8 @@ export type BookTicketInput = {
   assignmentId?: string | null;
   slotStart?: Date | null;
   slotEnd?: Date | null;
+  /** J4: booking made by a Pro on behalf of one of their clients. */
+  clientId?: string | null;
 };
 
 export type BookTicketResult =
@@ -47,7 +51,7 @@ function makeConfirmationCode(): string {
  * under concurrency).
  */
 export async function bookTicketTx(tx: TransactionSql, input: BookTicketInput): Promise<BookTicketResult> {
-  const { queueId, userId, assignmentId = null, slotStart = null, slotEnd = null } = input;
+  const { queueId, userId, assignmentId = null, slotStart = null, slotEnd = null, clientId = null } = input;
 
   if (slotStart && slotStart <= new Date()) {
     return { ok: false, code: 'past_slot', error: 'Cannot book a slot in the past' };
@@ -56,9 +60,11 @@ export async function bookTicketTx(tx: TransactionSql, input: BookTicketInput): 
   // Serialize bookings for this queue within the transaction.
   await tx`select pg_advisory_xact_lock(hashtextextended(${queueId}, 0))`;
 
-  // Double-booking prevention.
+  // Double-booking prevention. Scoped per (user, client): a Pro may hold one
+  // active ticket per client in a queue, plus one for themselves (client null).
   const active = await tx`select count(*)::int as c from tickets
                where queue_id = ${queueId} and user_id = ${userId}
+                 and client_id is not distinct from ${clientId}
                  and status in ('waiting', 'called', 'in_progress')`;
   if ((active[0]?.c ?? 0) > 0) {
     return { ok: false, code: 'active_ticket', error: 'You already have an active ticket' };
@@ -108,13 +114,15 @@ export async function bookTicketTx(tx: TransactionSql, input: BookTicketInput): 
   const inserted = await tx<TicketRow[]>`
     insert into tickets (
       queue_id, user_id, position, status, booking_time, ticket_number,
-      confirmation_code, assignment_id, slot_start, slot_end, check_in_deadline
+      confirmation_code, assignment_id, slot_start, slot_end, check_in_deadline,
+      client_id
     ) values (
       ${queueId}, ${userId}, ${nextPos}, 'waiting', now(), ${ticketNumber},
       ${makeConfirmationCode()}, ${assignmentId},
       ${slotStart ? slotStart.toISOString() : null},
       ${slotEnd ? slotEnd.toISOString() : null},
-      ${slotStart ? slotStart.toISOString() : null}
+      ${slotStart ? slotStart.toISOString() : null},
+      ${clientId}
     )
     returning *`;
   const ticket = inserted[0];

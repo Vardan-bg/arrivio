@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 
 import { sql } from '../db';
 import { bookTicket } from '../lib/booking';
+import { hasFeature } from '../lib/entitlements';
 import {
   cancelTicket,
   extendCheckInDeadline,
@@ -22,11 +23,26 @@ export async function ticketRoutes(app: FastifyInstance) {
       assignmentId?: string | null;
       slotStart?: string | null;
       slotEnd?: string | null;
+      /** J4: book on behalf of a client (Pro feature). */
+      clientId?: string | null;
     };
   }>('/api/tickets/book', { preHandler: app.requireAuth }, async (request, reply) => {
-    const { queueId, assignmentId, slotStart, slotEnd } = request.body ?? {};
+    const { queueId, assignmentId, slotStart, slotEnd, clientId } = request.body ?? {};
     if (!queueId) {
       return reply.code(400).send({ error: 'queueId is required' });
+    }
+
+    // Booking for a client is a Pro feature and the client must be the
+    // caller's own; both checks happen before the queue lookup.
+    if (clientId) {
+      if (!(await hasFeature(request.userId, 'consumer', 'clients'))) {
+        return reply.code(403).send({ error: 'upgrade_required' });
+      }
+      const owned = await sql`
+        select 1 from clients where id = ${clientId} and owner_id = ${request.userId}`;
+      if (!owned[0]) {
+        return reply.code(400).send({ error: 'client_not_found' });
+      }
     }
 
     const queues = await sql`
@@ -44,6 +60,7 @@ export async function ticketRoutes(app: FastifyInstance) {
       assignmentId: assignmentId ?? null,
       slotStart: slotStart ? new Date(slotStart) : null,
       slotEnd: slotEnd ? new Date(slotEnd) : null,
+      clientId: clientId ?? null,
     });
     if (!result.ok) {
       const code =
@@ -140,6 +157,28 @@ export async function ticketRoutes(app: FastifyInstance) {
         return reply.code(code).send({ error: result.error });
       }
       return { ticket: result.ticket };
+    },
+  );
+
+  /**
+   * J4: the Pro records whether the client paid them (off-platform). Only the
+   * ticket's owner may set it — staff have no business with this private note.
+   */
+  app.post<{ Params: { id: string }; Body: { paid?: boolean } }>(
+    '/api/tickets/:id/client-paid',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const paid = request.body?.paid;
+      if (typeof paid !== 'boolean') {
+        return reply.code(400).send({ error: 'paid_required' });
+      }
+      const updated = await sql`
+        update tickets set client_paid = ${paid}
+        where id = ${request.params.id} and user_id = ${request.userId}
+          and client_id is not null
+        returning id, client_paid`;
+      if (!updated[0]) return reply.code(404).send({ error: 'not_found' });
+      return { ticket: updated[0] };
     },
   );
 }

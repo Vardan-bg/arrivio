@@ -71,6 +71,8 @@ export type BookTicketInput = {
   assignmentId?: string | null;
   slotStart?: Date | null;
   slotEnd?: Date | null;
+  /** J4: book on behalf of one of the account's clients (Pro feature). */
+  clientId?: string | null;
 };
 
 export async function checkActiveTicket(queueId: string, userId: string): Promise<boolean> {
@@ -97,9 +99,18 @@ export async function bookTicket(input: BookTicketInput): Promise<Ticket | null>
       assignmentId: input.assignmentId ?? null,
       slotStart: input.slotStart?.toISOString() ?? null,
       slotEnd: input.slotEnd?.toISOString() ?? null,
+      clientId: input.clientId ?? null,
     },
   });
   return res.ticket;
+}
+
+/** J4: record whether the client paid the pro (off-platform note). */
+export async function setTicketClientPaid(ticketId: string, paid: boolean): Promise<void> {
+  await apiFetch(`/api/tickets/${ticketId}/client-paid`, {
+    method: 'POST',
+    body: { paid },
+  });
 }
 
 /**

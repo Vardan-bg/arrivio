@@ -94,11 +94,12 @@ export default function AccountSubscriptionScreen() {
     }
   }
 
-  // The paid plan's feature list is the canonical set, shown on every card:
-  // ticked on the plan that includes it, unticked (but still visible, so the
-  // user sees what a paid plan would add) on the free one.
-  const paidPlan = plans.find((p) => Number(p.price_monthly ?? 0) > 0);
-  const featureList = (paidPlan?.feature_list as string[] | undefined) ?? [];
+  // The union of every plan's feature list is the canonical checklist, shown on
+  // all cards: ticked on the plans that include it (exact label match), unticked
+  // on the free one so the user sees what upgrading adds.
+  const featureList = Array.from(
+    new Set(plans.flatMap((p) => p.feature_list ?? [])),
+  );
   // Show the plan's display name, never its raw id (`consumer_free`).
   const currentPlanName =
     plans.find((p) => p.id === subscription?.plan_id)?.name ??
@@ -169,27 +170,30 @@ export default function AccountSubscriptionScreen() {
                   )}
 
                   <ThemedView style={styles.featureList}>
-                    {featureList.map((f, i) => (
-                      <View key={i} style={styles.featureRow}>
-                        <View
-                          style={[
-                            styles.checkBox,
-                            isPaid
-                              ? { borderColor: theme.premium, backgroundColor: theme.premium }
-                              : { borderColor: theme.border },
-                          ]}
-                        >
-                          {isPaid && <Check size={11} color={theme.textOnPrimary} />}
+                    {featureList.map((f, i) => {
+                      const included = (plan.feature_list ?? []).includes(f);
+                      return (
+                        <View key={i} style={styles.featureRow}>
+                          <View
+                            style={[
+                              styles.checkBox,
+                              included
+                                ? { borderColor: theme.premium, backgroundColor: theme.premium }
+                                : { borderColor: theme.border },
+                            ]}
+                          >
+                            {included && <Check size={11} color={theme.textOnPrimary} />}
+                          </View>
+                          <ThemedText
+                            type="small"
+                            themeColor={included ? undefined : 'textSecondary'}
+                            style={styles.featureText}
+                          >
+                            {f}
+                          </ThemedText>
                         </View>
-                        <ThemedText
-                          type="small"
-                          themeColor={isPaid ? undefined : 'textSecondary'}
-                          style={styles.featureText}
-                        >
-                          {f}
-                        </ThemedText>
-                      </View>
-                    ))}
+                      );
+                    })}
                   </ThemedView>
 
                   {!isCurrent ? (

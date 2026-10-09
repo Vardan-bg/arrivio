@@ -23,6 +23,7 @@ import {
   type MyAttendanceRegistration,
 } from '@/lib/api/attendance';
 import { getDiscoverServices, type ServiceDiscoverItem } from '@/lib/api/browse';
+import { listClients } from '@/lib/api/clients';
 import { feedRanges } from '@/lib/discovery';
 import { isArchivedTicket } from '@/lib/ticket-status';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
@@ -56,6 +57,7 @@ export default function UserDashboard() {
   const [feedReady, setFeedReady] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [myError, setMyError] = useState<string | null>(null);
+  const [clientNames, setClientNames] = useState<Record<string, string>>({});
   const eventsRequestRef = useRef(0);
 
   const loadTickets = useCallback(() => {
@@ -64,6 +66,15 @@ export default function UserDashboard() {
     getMyTickets(user.id).then((tk) => {
       setMyTickets(tk);
       setLoading(false);
+      // J4: label Pro bookings with the client they were made for.
+      const ids = tk.filter((row: any) => row.client_id).map((row: any) => row.client_id as string);
+      if (ids.length > 0) {
+        listClients()
+          .then((rows) =>
+            setClientNames(Object.fromEntries(rows.map((c) => [c.id, c.name])) as Record<string, string>),
+          )
+          .catch(() => {});
+      }
     });
   }, [user]);
 
@@ -404,6 +415,11 @@ export default function UserDashboard() {
                     </ThemedText>
                     {item.ticket.ticket_number && (
                       <ThemedText type="smallBold">{item.ticket.ticket_number}</ThemedText>
+                    )}
+                    {item.ticket.client_id && clientNames[item.ticket.client_id] && (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {t('book.bookingForName', { name: clientNames[item.ticket.client_id] })}
+                      </ThemedText>
                     )}
                     <ThemedText type="small">
                       {t('queue.positionLabel', { position: item.ticket.position ?? '-' })}

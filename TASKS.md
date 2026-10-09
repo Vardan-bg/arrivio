@@ -289,9 +289,39 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
     to cover an existing alert so re-saving can't silently shrink it. The alerts list dropped its
     separate "Open offers" card (offers are claimed inside the watch page); each alert row is
     **View** (claim page) / **Remove**. CTA labels shortened (Remove / Update / Claim).
-- [ ] **J4 — Pro users (assistants, drivers, agents)** ★★★★★ / high
-  - Workspace to book on behalf of others: client list, bookings for them, reminders,
-    "paid/not paid" note (off-platform), export. Most likely to pay; separate tier.
+- [x] **J4 — Pro users (assistants, drivers, agents)** ★★★★★ / high
+  - **Implemented (first slice).** A new consumer tier **Pro** (`consumer_pro`, $9.99) lets
+    a subscriber keep a private **client list** and **book on their behalf**. The booking
+    still belongs to the account (`tickets.user_id` = the pro); the client is a nullable
+    reference plus an off-platform **"paid / not paid"** note the pro toggles.
+  - **DB** (`20261010000000_pro_clients.sql`, applied live): `clients` (owner_id → profiles,
+    name/phone/email/note; RLS on, no policies = backend-only), `tickets.client_id`
+    (`on delete set null`) + `tickets.client_paid`, partial index
+    `tickets_active_client_idx`, and the `consumer_pro` plan seed (feature flags
+    `clients` + `client_export`). The plan's `feature_list` repeats the Personal items so
+    the subscription screen's union checklist marks them on this tier too.
+  - **Backend**: `src/routes/clients.ts` — CRUD (`GET/POST/PATCH/DELETE /api/clients`),
+    detail (`GET /api/clients/:id` = client + their bookings), and a bookings CSV
+    (`GET /api/clients/export`, `text/csv`). Every route is gated on the Pro feature
+    (403 `upgrade_required`). `POST /api/tickets/book` accepts `clientId` (feature + client
+    ownership checked before the queue lookup); `bookTicketTx`'s double-book guard is now
+    **per (user, client)** so a pro may hold one active ticket per client *and* one for
+    themselves. `POST /api/tickets/:id/client-paid` (ticket owner only) flips the note.
+    Reminders include the client name when the ticket is a client booking.
+  - **Client**: `src/lib/api/clients.ts`; Pro workspace screens `src/app/(app)/user/clients.tsx`
+    (list + inline add + CSV export) and `.../clients/[id].tsx` (edit + bookings + paid
+    toggle + delete); a "Clients" entry in the consumer header menu; a **"Booking for"**
+    selector on the booking time step (`book.tsx`) shown only to Pro accounts; the My-tab
+    ticket card labels client bookings. CSV download on web / share sheet on native
+    (`src/lib/export.ts`, no new deps).
+  - **Verified**: `backend/tests/pro-clients.test.ts` (7) — gate, CRUD, book-for-client,
+    per-client double-book, foreign-client rejection, paid toggle authz, detail + CSV
+    export. Suite 87 passed / 3 skipped. tsc (client+backend), eslint, jest clean. Live
+    Playwright: add client → book for them (ticket got `client_id`) → mark paid
+    (`client_paid=true`); subscription page renders all three consumer tiers.
+  - **Not done:** client-facing reminders (the pro, not the client, is notified); export is
+    bookings-only; no client-side aggregation/dashboard. `clients` reads go through the
+    backend (not PostgREST), so the My-tab names are fetched separately.
 - [ ] **J5 — "All my places" panel** ★★★☆☆ / cheap — one list of active queues/bookings;
   strengthens J1/J3, not a product on its own.
 - **J6 — Account-wide entitlement** (not a feature to sell): premium applies to the *person*
@@ -299,7 +329,7 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
 - Free (do not sell): personal archive/receipts (J7), family profiles (J8) — they improve
   retention, but charging for them is not worth the friction.
 
-_Order: J2 done → J1 done → J3 done → J4 next._
+_Order: J2 done → J1 done → J3 done → J4 done → J5 next._
 
 ---
 
@@ -379,7 +409,7 @@ Remaining is mostly product work and hygiene.
   the current "pay at the venue" model forever.
 - **Cheap wins:** G6 (personal analytics), H7 (tier cleanup), I11 (keep financial history on
   account deletion). (I6 root-jest fixed this session.)
-- **Product (B2C monetization):** J2 done (reworked), J1 done, J3 done → **J4 next**.
+- **Product (B2C monetization):** J2 done (reworked), J1 done, J3 done, J4 done → **J5 next**.
 - **J1 activation:** push provider defaults to `noop`; set `PUSH_PROVIDER=expo` in
   `backend/.env` to deliver real reminders (done locally). SMS/WhatsApp remain no-op
   until a provider is chosen. Android push additionally needs, all now configured:

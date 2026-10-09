@@ -754,6 +754,47 @@ export type Database = {
           },
         ]
       }
+      clients: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          note: string | null
+          owner_id: string
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          note?: string | null
+          owner_id: string
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          note?: string | null
+          owner_id?: string
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clients_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -1117,6 +1158,8 @@ export type Database = {
           category_id: string | null
           check_in_deadline: string | null
           checked_in_at: string | null
+          client_id: string | null
+          client_paid: boolean | null
           completion_time: string | null
           confirmation_code: string | null
           created_at: string
@@ -1144,6 +1187,8 @@ export type Database = {
           category_id?: string | null
           check_in_deadline?: string | null
           checked_in_at?: string | null
+          client_id?: string | null
+          client_paid?: boolean | null
           completion_time?: string | null
           confirmation_code?: string | null
           created_at?: string
@@ -1171,6 +1216,8 @@ export type Database = {
           category_id?: string | null
           check_in_deadline?: string | null
           checked_in_at?: string | null
+          client_id?: string | null
+          client_paid?: boolean | null
           completion_time?: string | null
           confirmation_code?: string | null
           created_at?: string

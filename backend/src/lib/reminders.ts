@@ -28,6 +28,7 @@ export type ReminderCandidate = {
   offset: number;
   slot_start: string;
   queue_name: string;
+  client_name: string | null;
 };
 
 /**
@@ -57,10 +58,17 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
   const horizon = new Date(now.getTime() + (widest + 2) * 60_000).toISOString();
 
   const candidates = await sql<
-    { id: string; user_id: string; slot_start: string; queue_name: string; ahead: number }[]
+    {
+      id: string;
+      user_id: string;
+      slot_start: string;
+      queue_name: string;
+      client_name: string | null;
+      ahead: number;
+    }[]
   >`
     select
-      t.id, t.user_id, t.slot_start, q.name as queue_name,
+      t.id, t.user_id, t.slot_start, q.name as queue_name, c.name as client_name,
       (
         select count(*)::int from tickets a
         where a.queue_id = t.queue_id
@@ -70,6 +78,7 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
       ) as ahead
     from tickets t
     join queues q on q.id = t.queue_id
+    left join clients c on c.id = t.client_id
     where t.slot_start is not null
       and t.slot_start > ${now.toISOString()}
       and t.slot_start <= ${horizon}
@@ -90,12 +99,13 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
       // is when to attend and how many people are still ahead — never a
       // suggestion to come at another time.
       const aheadText = c.ahead > 0 ? `${c.ahead} ahead of you` : 'nobody ahead of you';
+      const subject = c.client_name ? `booking for ${c.client_name}` : 'your booking';
       const result = await sql`
         insert into notifications (user_id, ticket_id, type, title, content, channel, dedupe_key)
         values (
           ${c.user_id}, ${c.id}, 'booking_reminder',
           ${`${c.queue_name} — in ${offset} min`},
-          ${`Time to attend: your booking is at ${time}. ${aheadText} in the queue.`},
+          ${`Time to attend: ${subject} is at ${time}. ${aheadText} in the queue.`},
           'push', ${dedupeKey}
         )
         on conflict (dedupe_key) do nothing

@@ -63,3 +63,32 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   }
   return json as T;
 }
+
+/**
+ * Like apiFetch but returns the raw response body (e.g. a CSV export). Errors
+ * still come back as JSON `{ error }`, so they are parsed the same way.
+ */
+export async function apiFetchText(path: string, options: ApiFetchOptions = {}): Promise<string> {
+  const token = options.token !== undefined ? options.token : await getToken();
+  beginRequest();
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: options.method ?? 'GET',
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+  } finally {
+    endRequest();
+  }
+  if (!res.ok) {
+    const json = (await res.json().catch(() => null)) as { error?: string } | null;
+    const method = options.method ?? 'GET';
+    throw new ApiError(
+      `${method} ${path} → ${json?.error ?? 'request failed'} (HTTP ${res.status})`,
+      res.status,
+      path,
+      json?.error,
+    );
+  }
+  return res.text();
+}

@@ -21,6 +21,8 @@ import { supabase } from '@/lib/supabase';
 import { bookTicket, checkActiveTicket } from '@/lib/api/tickets';
 import { ApiError } from '@/lib/api-client';
 import { getDayOccupancy, getSlotOccupancy, saveSlotWatch } from '@/lib/api/freed-slots';
+import { getAccountSubscription } from '@/lib/api/account';
+import { listClients, type Client } from '@/lib/api/clients';
 import { horizonDays } from '@/lib/calendar-horizon';
 import type { Tables } from '@/types/database';
 
@@ -81,6 +83,24 @@ export default function BookQueueScreen() {
   /** Key (`service|day`) whose availability has been loaded — the grids stay
    *  locked until the matching response lands. */
   const [availabilityLoaded, setAvailabilityLoaded] = useState<string | null>(null);
+  /** J4: Pro accounts may book on a client's behalf. */
+  const [clients, setClients] = useState<Client[]>([]);
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [proUnlocked, setProUnlocked] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      getAccountSubscription('consumer')
+        .then(({ features }) => {
+          if (!features.clients) return;
+          setProUnlocked(true);
+          listClients()
+            .then(setClients)
+            .catch(() => {});
+        })
+        .catch(() => {});
+    }, []),
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -455,10 +475,15 @@ export default function BookQueueScreen() {
     if (assignments.length > 0 && !selectedLeaf) return;
     setError(null);
     setAlertSaved(false);
-    const hasActive = await checkActiveTicket(queue.id, user.id);
-    if (hasActive) {
-      setError(t('book.errActiveTicket'));
-      return;
+    // A Pro booking for a client may hold several tickets at once; the backend
+    // enforces one active ticket per (account, client). Only self-bookings keep
+    // the client-side "you already have a ticket" pre-check.
+    if (!selectedClientId) {
+      const hasActive = await checkActiveTicket(queue.id, user.id);
+      if (hasActive) {
+        setError(t('book.errActiveTicket'));
+        return;
+      }
     }
     setSubmitting(true);
     const slotEnd = new Date(slot.getTime() + slotDuration * 60000);
@@ -469,6 +494,7 @@ export default function BookQueueScreen() {
         assignmentId: selectedLeaf?.id ?? null,
         slotStart: slot,
         slotEnd,
+        clientId: selectedClientId,
       });
       setSubmitting(false);
       if (ticket) {
@@ -478,8 +504,12 @@ export default function BookQueueScreen() {
       }
     } catch (e) {
       setSubmitting(false);
-      const reserved = e instanceof ApiError && /reserved/i.test(e.message);
-      setError(reserved ? t('book.errSlotReserved') : t('book.errBookingFailed'));
+      if (e instanceof ApiError && e.code === 'active_ticket' && selectedClientId) {
+        setError(t('book.errClientActiveTicket'));
+      } else {
+        const reserved = e instanceof ApiError && /reserved/i.test(e.message);
+        setError(reserved ? t('book.errSlotReserved') : t('book.errBookingFailed'));
+      }
     }
   }
 
@@ -680,6 +710,38 @@ export default function BookQueueScreen() {
 
         {step === 3 && (
           <ThemedView style={[styles.stepBody, { borderColor: theme.border }]}>
+            {proUnlocked && clients.length > 0 && (
+              <ThemedView style={styles.clientPicker}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('book.bookingFor')}
+                </ThemedText>
+                <ThemedView style={styles.clientChips}>
+                  <Pressable
+                    style={[
+                      styles.clientChip,
+                      { borderColor: theme.border },
+                      selectedClientId === null && { backgroundColor: theme.backgroundSelected },
+                    ]}
+                    onPress={() => setSelectedClientId(null)}
+                  >
+                    <ThemedText type="small">{t('book.forMe')}</ThemedText>
+                  </Pressable>
+                  {clients.map((c) => (
+                    <Pressable
+                      key={c.id}
+                      style={[
+                        styles.clientChip,
+                        { borderColor: theme.border },
+                        selectedClientId === c.id && { backgroundColor: theme.backgroundSelected },
+                      ]}
+                      onPress={() => setSelectedClientId(c.id)}
+                    >
+                      <ThemedText type="small">{c.name}</ThemedText>
+                    </Pressable>
+                  ))}
+                </ThemedView>
+              </ThemedView>
+            )}
             {selectedDate && (
               <ThemedView style={[styles.summaryCard, { borderColor: theme.border }]}>
                 <ThemedText style={{ fontSize: 15, fontWeight: '600' }}>
@@ -687,6 +749,13 @@ export default function BookQueueScreen() {
                   {selectedLeaf ? ` — ${selectedLeaf.name}` : ''}
                 </ThemedText>
                 <ThemedText type="small">{selectedDate.toLocaleDateString()}</ThemedText>
+                {selectedClientId && (
+                  <ThemedText type="smallBold">
+                    {t('book.bookingForName', {
+                      name: clients.find((c) => c.id === selectedClientId)?.name ?? '',
+                    })}
+                  </ThemedText>
+                )}
                 {queue.is_paid && queue.ticket_price && (
                   <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>
                     {t('book.payAtVenue', {
@@ -840,6 +909,14 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.one,
     marginTop: Spacing.two,
+  },
+  clientPicker: { gap: Spacing.one, marginBottom: Spacing.one },
+  clientChips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
+  clientChip: {
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.three,
   },
   footer: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.four },
 });
