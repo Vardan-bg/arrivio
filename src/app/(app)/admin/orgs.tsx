@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -148,7 +149,7 @@ export default function AdminOrgsScreen() {
   if (isLoading) return null;
   if (!user) return <Redirect href={'/(auth)/sign-in' as any} />;
   if (!profile?.is_admin && !profile?.is_reviewer) {
-    return <Redirect href={'/(app)/user' as any} />;
+    return <Redirect href={lhref('/') as any} />;
   }
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));

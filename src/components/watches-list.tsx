@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
@@ -148,7 +149,7 @@ export function WatchesList() {
     const params = [w.assignment_id ? `assignment=${w.assignment_id}` : '', 'mode=claim']
       .filter(Boolean)
       .join('&');
-    return `/(app)/user/queues/${w.queue_id}/watch?${params}`;
+    return `${lhref('/queues/')}${w.queue_id}/watch?${params}`;
   }
 
   return (

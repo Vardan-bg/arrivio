@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { Redirect } from 'expo-router';
 import { useAuth } from '@/contexts/auth';
 
@@ -11,6 +12,6 @@ export function RequireRole({ role, children }: RequireProps) {
   if (!profile) return null;
   const allowed =
     role === 'owner' ? !!profile?.is_queue_owner : !!profile?.is_operator;
-  if (!allowed) return <Redirect href={'/(app)/user' as any} />;
+  if (!allowed) return <Redirect href={lhref('/') as any} />;
   return <>{children}</>;
 }

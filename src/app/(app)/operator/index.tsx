@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
@@ -20,9 +21,9 @@ type Queue = Tables<'queues'>;
 
 const DASHBOARDS: Record<UserRole, string> = {
   owner: '/(app)/owner',
-  user: '/(app)/user',
+  user: lhref('/'),
   operator: '/(app)/operator',
-  monitor: '/(app)/user',
+  monitor: lhref('/'),
   reviewer: '/(app)/admin/orgs',
 };
 

@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -18,16 +19,26 @@ import { getQueueById } from '@/lib/api/queues';
 import { getNextAttendanceOccurrence } from '@/lib/api/attendance';
 import { cancelTicket, extendCheckInDeadline } from '@/lib/api/tickets';
 import { registerForPush } from '@/lib/push';
+import { EntitySeo } from '@/components/public/entity-seo';
+import { primeQueuePages } from '@/lib/public/entities';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
 
 const ACTIVE_STATUSES = ['waiting', 'called', 'in_progress'];
 
+// Pre-render one HTML file per queue per supported locale (SDK 57: `{ params }`).
+export async function generateStaticParams({ params }: { params: { locale: string } }) {
+  const pages = await primeQueuePages();
+  return pages
+    .filter((page) => page.locales.includes(params.locale))
+    .map((page) => ({ locale: params.locale, id: page.id }));
+}
+
 export default function UserQueueScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, locale = 'en' } = useLocalSearchParams<{ id: string; locale: string }>();
   const { user } = useAuth();
 
   const { tickets, loading: ticketsLoading, refresh } = useQueueTicketsRealtime(id ?? '');
@@ -77,7 +88,7 @@ export default function UserQueueScreen() {
           if (q && getQueueModeConfig(q.mode).customerFlow === 'rsvp') {
             const occurrence = await getNextAttendanceOccurrence(q.id).catch(() => null);
             if (occurrence) {
-              router.replace(`/attendance/${occurrence.id}` as any);
+              router.replace(`${lhref('/events/')}${occurrence.id}` as any);
               return;
             }
           }
@@ -116,6 +127,7 @@ export default function UserQueueScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: queue.name }} />
+      <EntitySeo kind="queue" id={id} locale={locale} />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll}>
         <ThemedView style={[styles.compactHeader, { borderColor: theme.border }]}>
           <ThemedText type="title">{queue.name}</ThemedText>
@@ -240,7 +252,7 @@ export default function UserQueueScreen() {
               title={isDisabled ? t('queue.closed') : t('queue.bookNow')}
               fullWidth
               disabled={isDisabled}
-              onPress={() => router.push(`/(app)/user/queues/${queue.id}/book` as any)}
+              onPress={() => router.push(`${lhref('/queues/')}${queue.id}/book` as any)}
             />
           </View>
         )}

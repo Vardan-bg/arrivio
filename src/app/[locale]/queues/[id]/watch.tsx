@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Switch, View } from 'react-native';
@@ -545,7 +546,7 @@ export default function SlotWatchScreen() {
           slotEnd: selectedCellObj.end,
         });
       }
-      router.replace(`/(app)/user/queues/${queueId}` as never);
+      router.replace(`${lhref('/queues/')}${queueId}` as never);
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : '';
       setError(

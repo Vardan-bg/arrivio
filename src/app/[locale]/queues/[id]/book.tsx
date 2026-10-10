@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
@@ -501,7 +502,7 @@ export default function BookQueueScreen() {
       });
       setSubmitting(false);
       if (ticket) {
-        router.replace(`/(app)/user/queues/${queue.id}` as any);
+        router.replace(`${lhref('/queues/')}${queue.id}` as any);
       } else {
         setError(t('book.errBookingFailed'));
       }
@@ -704,7 +705,7 @@ export default function BookQueueScreen() {
                 locked={!freedUnlocked}
                 onPress={() =>
                   router.push(
-                    `/(app)/user/queues/${queue.id}/watch?assignment=${selectedLeaf.id}` as any,
+                    `${lhref('/queues/')}${queue.id}/watch?assignment=${selectedLeaf.id}` as any,
                   )
                 }
               />

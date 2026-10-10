@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, Share, StyleSheet } from 'react-native';
@@ -231,7 +232,7 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
           onPress={() => {
             const link =
               Platform.OS === 'web' && typeof window !== 'undefined'
-                ? `${window.location.origin}/attendance/${occurrence.id}`
+                ? `${window.location.origin}${lhref('/events/')}${occurrence.id}`
                 : `arrivio://attendance/${occurrence.id}`;
             Clipboard.setStringAsync(link);
           }}

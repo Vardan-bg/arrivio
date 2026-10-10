@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
@@ -62,7 +63,7 @@ export default function PaymentCallbackScreen() {
       const kind = params.kind === 'owner' ? 'owner' : 'consumer';
       router.replace(`/(app)/account/subscription?kind=${kind}` as any);
     } else if (ticketQueueId) {
-      router.replace(`/(app)/user/queues/${ticketQueueId}` as any);
+      router.replace(`${lhref('/queues/')}${ticketQueueId}` as any);
     } else {
       router.replace('/(app)' as any);
     }

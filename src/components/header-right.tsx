@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -14,9 +15,9 @@ import { getAccountSubscription, type Entitlements } from '@/lib/api/account';
 
 const DASHBOARDS: Record<UserRole, string> = {
   owner: '/(app)/owner',
-  user: '/(app)/user',
+  user: lhref('/'),
   operator: '/(app)/operator',
-  monitor: '/(app)/user',
+  monitor: lhref('/'),
   reviewer: '/(app)/admin/orgs',
 };
 

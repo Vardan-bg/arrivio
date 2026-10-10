@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
@@ -14,15 +15,34 @@ import { useLocation } from '@/contexts/location';
 import { getOrgsByCategory, type OrgWithDistance } from '@/lib/api/browse';
 import { getOccurrenceFeed, type DiscoveryOccurrence } from '@/lib/api/attendance';
 import { feedRanges } from '@/lib/discovery';
-import { getCategory } from '@/lib/constants/categories';
+import { getCategory, QUEUE_CATEGORIES } from '@/lib/constants/categories';
+import { SeoHead } from '@/components/seo-head';
+import { generateSeo } from '@/lib/seo/generator';
+import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
 
 type CategoryView = 'bookings' | 'events';
+
+// Pre-render one HTML page per category per supported locale.
+export function generateStaticParams({ params }: { params: { locale: string } }) {
+  return QUEUE_CATEGORIES.map((c) => ({ locale: params.locale, category: c.value }));
+}
 
 export default function CategoryOrgsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { category } = useLocalSearchParams<{ category: string }>();
+  const { category, locale = 'en' } = useLocalSearchParams<{ category: string; locale: string }>();
   const { location } = useLocation();
+
+  const seoMeta = generateSeo({
+    entity: {
+      kind: 'category',
+      path: `/browse/${category ?? ''}`,
+      name: t(getCategory(category ?? '')?.labelKey ?? 'browse.title'),
+      description: null,
+    },
+    locale,
+    availableLocales: DEFAULT_LANGUAGES.map((l) => l.code),
+  });
 
   const [orgs, setOrgs] = useState<OrgWithDistance[]>([]);
   const [events, setEvents] = useState<DiscoveryOccurrence[]>([]);
@@ -59,6 +79,7 @@ export default function CategoryOrgsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title, headerBackTitle: t('common.back') }} />
+      <SeoHead meta={seoMeta} />
       {loading ? (
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
@@ -90,7 +111,7 @@ export default function CategoryOrgsScreen() {
           renderItem={({ item }) => (
             <EventCard
               occurrence={item}
-              onPress={() => router.push(`/attendance/${item.id}` as any)}
+              onPress={() => router.push(`${lhref('/events/')}${item.id}` as any)}
             />
           )}
         />
@@ -121,7 +142,7 @@ export default function CategoryOrgsScreen() {
           renderItem={({ item }) => (
             <Pressable
               onPress={() =>
-                router.push(`/(app)/user/browse/org/${item.id}?category=${category}` as any)
+                router.push(`${lhref('/browse/org/')}${item.id}?category=${category}` as any)
               }
             >
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>

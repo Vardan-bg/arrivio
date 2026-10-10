@@ -1,0 +1,114 @@
+import type { PublicOrganization, PublicQueue } from '@/lib/public/entities';
+import { generateSeo } from '@/lib/seo/generator';
+import { SITE_URL } from '@/lib/seo/site';
+
+const AVAILABLE = ['en', 'hy', 'ru'];
+
+function org(overrides: Partial<PublicOrganization> = {}): PublicOrganization {
+  return {
+    id: 'org-1',
+    name: 'Bella Dental',
+    description: 'A friendly clinic',
+    address: '12 Mashtots Ave',
+    category: 'healthcare',
+    city: 'Yerevan',
+    country: 'Armenia',
+    country_code: 'AM',
+    latitude: 40.18,
+    longitude: 44.51,
+    contact_email: null,
+    contact_phone: '+37410000000',
+    website: null,
+    logo_svg: null,
+    default_locale: 'en',
+    is_indexable: true,
+    updated_at: '2026-01-01T00:00:00Z',
+    organization_translations: [],
+    ...overrides,
+  };
+}
+
+describe('generateSeo', () => {
+  it('derives title, description, canonical and hreflang for an org', () => {
+    const meta = generateSeo({
+      entity: { kind: 'organization', org: org() },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    expect(meta.title).toBe('Bella Dental · Arrivio');
+    expect(meta.description).toBe('A friendly clinic');
+    expect(meta.canonical).toBe(`${SITE_URL}/en/org/org-1`);
+    expect(meta.robots).toBe('index,follow');
+    expect(meta.alternates.map((a) => a.hreflang)).toEqual(['en', 'x-default']);
+    expect(meta.jsonLd[0]['@type']).toBe('Organization');
+  });
+
+  it('uses a translation and advertises its locale', () => {
+    const meta = generateSeo({
+      entity: {
+        kind: 'organization',
+        org: org({
+          organization_translations: [{ locale: 'hy', name: 'Բելլա', description: 'Հարմարավետ' }],
+        }),
+      },
+      locale: 'hy',
+      availableLocales: AVAILABLE,
+    });
+    expect(meta.title).toBe('Բելլա · Arrivio');
+    expect(meta.canonical).toBe(`${SITE_URL}/hy/org/org-1`);
+    expect(meta.alternates.map((a) => a.hreflang).sort()).toEqual(['en', 'hy', 'x-default']);
+  });
+
+  it('emits noindex when the entity is not indexable', () => {
+    const meta = generateSeo({
+      entity: { kind: 'organization', org: org({ is_indexable: false }) },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    expect(meta.robots).toBe('noindex,follow');
+  });
+
+  it('canonicalizes an untranslated locale to the default', () => {
+    const meta = generateSeo({
+      entity: { kind: 'organization', org: org() },
+      locale: 'hy',
+      availableLocales: AVAILABLE,
+    });
+    expect(meta.canonical).toBe(`${SITE_URL}/en/org/org-1`);
+    expect(meta.alternates.map((a) => a.hreflang)).not.toContain('hy');
+  });
+
+  it('builds a Service node for a queue and marks RTL', () => {
+    const queue = {
+      id: 'q-1',
+      name: 'Clinic queue',
+      description: null,
+      address: null,
+      category: 'healthcare',
+      mode: 'booking',
+      city: 'Yerevan',
+      country: 'Armenia',
+      latitude: null,
+      longitude: null,
+      is_paid: true,
+      ticket_price: 10,
+      currency: 'USD',
+      cover_image_url: null,
+      organization_id: 'org-1',
+      default_locale: 'en',
+      is_indexable: true,
+      updated_at: '2026-01-01T00:00:00Z',
+      organizations: { name: 'Bella Dental', status: 'confirmed', city: 'Yerevan', country: 'Armenia', address: null, latitude: null, longitude: null },
+      queue_translations: [],
+      queue_assignments: [],
+    } satisfies PublicQueue;
+
+    const meta = generateSeo({
+      entity: { kind: 'queue', queue },
+      locale: 'ar',
+      availableLocales: [...AVAILABLE, 'ar'],
+    });
+    expect(meta.dir).toBe('rtl');
+    expect(meta.jsonLd[0]['@type']).toBe('Service');
+  });
+});

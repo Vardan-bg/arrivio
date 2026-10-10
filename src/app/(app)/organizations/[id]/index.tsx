@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -390,7 +391,7 @@ export default function OrgDetailScreen() {
                   <Button
                     title={t('common.open')}
                     variant="secondary"
-                    onPress={() => router.push(`/(app)/user/queues/${item.id}` as any)}
+                    onPress={() => router.push(`${lhref('/queues/')}${item.id}` as any)}
                   />
                   <Button
                     title={t('common.copyLink')}

@@ -1,11 +1,17 @@
+import { Fragment } from 'react';
 import { Stack } from 'expo-router';
+
+import { NoIndexHead } from '@/components/no-index-head';
 
 export default function AuthLayout() {
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="sign-in" />
-      <Stack.Screen name="sign-up" />
-      <Stack.Screen name="monitor/[id]/sign-in" options={{ title: 'Monitor Sign In', headerShown: true }} />
-    </Stack>
+    <Fragment>
+      <NoIndexHead />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="sign-in" />
+        <Stack.Screen name="sign-up" />
+        <Stack.Screen name="monitor/[id]/sign-in" options={{ title: 'Monitor Sign In', headerShown: true }} />
+      </Stack>
+    </Fragment>
   );
 }

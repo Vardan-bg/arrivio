@@ -25,6 +25,7 @@
       "package": "com.tanches.arrivio"
     },
     "web": {
+      "output": "static",
       "favicon": "./assets/images/arrivio-favicon.png"
     },
     "plugins": [

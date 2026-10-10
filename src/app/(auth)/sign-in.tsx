@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, type TextInput } from 'react-native';
@@ -39,7 +40,7 @@ export default function SignInScreen() {
     setError(null);
     const { error } = await signIn(email, password, 'user');
     if (error) setError(authErrorMessage(error, t));
-    else router.replace('/(app)/user' as any);
+    else router.replace(lhref('/') as any);
     setLoading(false);
   }
 

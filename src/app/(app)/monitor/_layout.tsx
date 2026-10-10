@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { Redirect, Stack, usePathname } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -27,7 +28,7 @@ export default function MonitorLayout() {
     activeView === 'monitor' && !!queueId && monitorQueueId === queueId;
 
   if (!isMonitor) {
-    return <Redirect href={'/(app)/user' as any} />;
+    return <Redirect href={lhref('/') as any} />;
   }
 
   return (

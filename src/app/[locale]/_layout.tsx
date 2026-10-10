@@ -1,0 +1,46 @@
+import { useEffect } from 'react';
+import { Stack, useLocalSearchParams } from 'expo-router';
+
+import { HeaderLeft } from '@/components/header-left';
+import { HeaderLocaleAuth } from '@/components/header-locale-auth';
+import { useLocale } from '@/contexts/locale';
+import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+
+/** One static page per supported language: /en, /hy, /ru, ... */
+export function generateStaticParams() {
+  return DEFAULT_LANGUAGES.map((lang) => ({ locale: lang.code }));
+}
+
+/**
+ * Public, locale-prefixed tree. Everything here is reachable without signing in
+ * (crawlable); signed-in users get the app header, anonymous visitors get a
+ * Sign in button. Private screens live in the gated `(app)` group.
+ */
+export default function LocaleLayout() {
+  const { locale } = useLocalSearchParams<{ locale: string }>();
+  const { setLocale } = useLocale();
+
+  // URL locale wins on public pages and must not overwrite the saved preference.
+  useEffect(() => {
+    if (locale) setLocale(locale, { persist: false });
+  }, [locale, setLocale]);
+
+  return (
+    <Stack
+      screenOptions={{
+        headerLeft: () => <HeaderLeft />,
+        headerRight: () => <HeaderLocaleAuth />,
+      }}
+    >
+      <Stack.Screen name="index" options={{ title: 'Arrivio' }} />
+      <Stack.Screen name="browse" options={{ title: 'Browse' }} />
+      <Stack.Screen name="browse/[category]" options={{ title: '' }} />
+      <Stack.Screen name="browse/org/[id]" options={{ title: '' }} />
+      <Stack.Screen name="org/[id]" options={{ title: '' }} />
+      <Stack.Screen name="queues/[id]" options={{ title: '' }} />
+      <Stack.Screen name="queues/[id]/book" options={{ title: '' }} />
+      <Stack.Screen name="queues/[id]/watch" options={{ title: '' }} />
+      <Stack.Screen name="events/[id]" options={{ title: '' }} />
+    </Stack>
+  );
+}

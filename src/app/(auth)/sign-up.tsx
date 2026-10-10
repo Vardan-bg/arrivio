@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet } from 'react-native';
@@ -28,7 +29,7 @@ export default function SignUpScreen() {
     setError(null);
     const { error } = await signUp(email, password, firstName, lastName);
     if (error) setError(authErrorMessage(error, t));
-    else router.replace('/(app)/user' as any);
+    else router.replace(lhref('/') as any);
     setLoading(false);
   }
 

@@ -1,0 +1,57 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+/**
+ * Guards the SEO contract for the public `[locale]` tree: every indexable
+ * dynamic route must (a) pre-render via `generateStaticParams` and (b) emit
+ * metadata (`SeoHead` or the `EntitySeo` wrapper). This is the invariant that
+ * broke when the real screens were merged over the thin SEO pages.
+ */
+const LOCALE_DIR = join(process.cwd(), 'src', 'app', '[locale]');
+
+// Dynamic pages that must be crawlable. `book`/`watch` are user-action screens
+// (no static HTML, not indexed) and are intentionally excluded.
+const SEO_PAGES = [
+  'queues/[id].tsx',
+  'browse/[category].tsx',
+  'browse/org/[id].tsx',
+  'events/[id].tsx',
+  'org/[id].tsx',
+];
+
+describe('public route SEO coverage', () => {
+  it('every public dynamic route exports generateStaticParams', () => {
+    for (const rel of SEO_PAGES) {
+      const src = readFileSync(join(LOCALE_DIR, ...rel.split('/')), 'utf8');
+      expect(src).toMatch(/export\s+(async\s+)?function\s+generateStaticParams/);
+    }
+  });
+
+  it('every public dynamic route renders metadata', () => {
+    for (const rel of SEO_PAGES) {
+      const src = readFileSync(join(LOCALE_DIR, ...rel.split('/')), 'utf8');
+      expect(src).toMatch(/<SeoHead|<EntitySeo/);
+    }
+  });
+
+  it('the public home renders metadata', () => {
+    const src = readFileSync(join(LOCALE_DIR, 'index.tsx'), 'utf8');
+    expect(src).toMatch(/<SeoHead/);
+  });
+
+  it('the locale layout pre-renders every supported language', () => {
+    const src = readFileSync(join(LOCALE_DIR, '_layout.tsx'), 'utf8');
+    expect(src).toMatch(/generateStaticParams/);
+    expect(src).toMatch(/DEFAULT_LANGUAGES/);
+  });
+
+  it('does not leave stray routes outside the locale tree', () => {
+    // The customer screens must not reappear under (app)/user (duplicates).
+    const appDir = join(process.cwd(), 'src', 'app', '(app)', 'user');
+    const entries = statSync(appDir, { throwIfNoEntry: false })
+      ? readdirSync(appDir)
+      : [];
+    expect(entries).not.toContain('queues');
+    expect(entries).not.toContain('browse');
+  });
+});

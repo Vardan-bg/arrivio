@@ -1,3 +1,7 @@
+import { lhref } from '@/lib/i18n/href';
+import { SeoHead } from '@/components/seo-head';
+import { generateSeo } from '@/lib/seo/generator';
+import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,7 +14,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -92,6 +96,7 @@ export default function UserDashboard() {
   }, [user]);
 
   const loadRegistrations = useCallback(() => {
+    if (!user) return;
     getMyAttendanceRegistrations()
       .then((rows) => {
         const now = Date.now();
@@ -113,13 +118,14 @@ export default function UserDashboard() {
         setUpcomingRegistrations([]);
         setPastRegistrations([]);
       });
-  }, []);
+  }, [user]);
 
   const loadEntitlements = useCallback(() => {
+    if (!user) return;
     getAccountSubscription('consumer')
       .then(({ features }) => setFreedUnlocked(features.freed_slots === true))
       .catch(() => {});
-  }, []);
+  }, [user]);
 
   const loadEvents = useCallback(async (range: FeedRange) => {
     const window = feedRanges()[range];
@@ -250,18 +256,31 @@ export default function UserDashboard() {
         styles.catChip,
         { borderColor: theme.border, backgroundColor: theme.backgroundElement },
       ]}
-      onPress={() => router.push(`/(app)/user/browse/${cat.value}` as any)}
+      onPress={() => router.push(`${lhref('/browse/')}${cat.value}` as any)}
     >
       <cat.icon size={18} color={cat.color} strokeWidth={2.2} />
       <ThemedText type="small">{t(cat.labelKey)}</ThemedText>
     </Pressable>
   );
 
+  const { locale = 'en' } = useLocalSearchParams<{ locale: string }>();
+  const homeSeo = generateSeo({
+    entity: {
+      kind: 'static',
+      path: '/',
+      name: t('common.appName'),
+      description: t('home.browseNearby'),
+    },
+    locale,
+    availableLocales: DEFAULT_LANGUAGES.map((l) => l.code),
+  });
+
   return (
     // Top inset is handled by the stack header; adding it again doubled the gap
     // between the header and the tabs on device (web has no inset, so it looked
     // fine there).
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      <SeoHead meta={homeSeo} />
       <ThemedView style={styles.tabRow}>
         <Pressable
           style={[styles.tab, tab === 'browse' && { backgroundColor: theme.backgroundSelected }]}
@@ -339,7 +358,7 @@ export default function UserDashboard() {
                   <EventCard
                     key={event.id}
                     occurrence={event}
-                    onPress={() => router.push(`/attendance/${event.id}` as any)}
+                    onPress={() => router.push(`${lhref('/events/')}${event.id}` as any)}
                   />
                 ))
               ) : (
@@ -358,7 +377,7 @@ export default function UserDashboard() {
                   <ServiceCard
                     key={service.id}
                     service={service}
-                    onPress={() => router.push(`/(app)/user/queues/${service.id}` as any)}
+                    onPress={() => router.push(`${lhref('/queues/')}${service.id}` as any)}
                   />
                 ))
               ) : (
@@ -418,7 +437,7 @@ export default function UserDashboard() {
               item.kind === 'event' ? (
                 <Pressable
                   onPress={() =>
-                    router.push(`/attendance/${item.registration.occurrence.id}` as any)
+                    router.push(`${lhref('/events/')}${item.registration.occurrence.id}` as any)
                   }
                 >
                   <ThemedView style={[styles.card, { borderColor: theme.border }]}>
@@ -454,7 +473,7 @@ export default function UserDashboard() {
                 </Pressable>
               ) : (
                 <Pressable
-                  onPress={() => router.push(`/(app)/user/queues/${item.ticket.queue_id}` as any)}
+                  onPress={() => router.push(`${lhref('/queues/')}${item.ticket.queue_id}` as any)}
                 >
                   <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                     <ThemedText type="subtitle">

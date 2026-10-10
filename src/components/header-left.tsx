@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
@@ -9,7 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 function homeForPath(pathname: string): string {
   if (pathname.startsWith('/(app)/owner') || pathname.startsWith('/owner')) return '/(app)/owner';
   if (pathname.startsWith('/(app)/operator') || pathname.startsWith('/operator')) return '/(app)/operator';
-  return '/(app)/user';
+  return lhref('/');
 }
 
 export function HeaderLeft() {
