@@ -85,6 +85,7 @@
     "check": "npm run typecheck && npm run lint && npm test -- --silent",
     "test": "jest",
     "test:watch": "jest --watch",
+    "db:seed": "npm --prefix backend run seed:local",
     "test:backend": "npm --prefix backend test",
     "test:all": "npm run check && npm run test:backend",
     "test:e2e": "playwright test",
