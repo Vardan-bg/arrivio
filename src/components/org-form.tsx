@@ -8,6 +8,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { geocodeAddress } from '@/lib/api/geo';
+import { LocationPicker } from '@/components/location-picker';
 
 export type OrgFormValue = {
   name: string;
@@ -108,6 +109,31 @@ export function OrgForm({
     });
   }
 
+  function handleLocationSelect(
+    lat: number,
+    lng: number,
+    addr: {
+      address: string;
+      city: string;
+      postcode: string;
+      stateRegion: string;
+      country: string;
+      countryCode: string;
+    },
+  ) {
+    // Map pick → structured location + coordinates (same shape as the queue flow).
+    onPatch({
+      latitude: lat,
+      longitude: lng,
+      address: addr.address || value.address,
+      city: addr.city || value.city,
+      postcode: addr.postcode || value.postcode,
+      stateRegion: addr.stateRegion || value.stateRegion,
+      country: addr.country || value.country,
+      countryCode: addr.countryCode || value.countryCode,
+    });
+  }
+
   return (
     <View style={styles.form}>
       {!hideText && (
@@ -160,6 +186,11 @@ export function OrgForm({
         <OrgTextField field="address" label={t('org.address')} value={value.address} onPatch={onPatch} />
       )}
       <OrgTextField field="postcode" label={t('queue.postcode')} value={value.postcode} onPatch={onPatch} />
+      <LocationPicker
+        onLocationSelect={handleLocationSelect}
+        latitude={value.latitude}
+        longitude={value.longitude}
+      />
 
       <View style={styles.block}>
         <Pressable
