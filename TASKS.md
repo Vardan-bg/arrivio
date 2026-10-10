@@ -437,3 +437,21 @@ Remaining is mostly product work and hygiene.
     `account_subscriptions` PK `(owner_id, kind)`, separated by `kind` — not a second table.
 12. ~~Freed-slot fairness~~ **Decided:** FIFO by subscription time + claim window + cascade;
     "auto-apply" opt-in. (J3)
+
+## K — i18n & SEO follow-ups (next sessions)
+
+- **K1 — AI translation of UI locale files.** Backend translates the English locale file
+  (`src/i18n/locales/en.json`) into any selected language(s) via a replaceable AI provider; admin
+  picks languages and **downloads** the result (single file or archive) to drop into
+  `src/i18n/locales/`. (Separate from user-content translations, which use `*_translations`.)
+- **K2 — Org address parity with queue.** The org editor should use the same **map + structured
+  address** fields as the queue (geocode "use this location"), and those fields must be translatable.
+- **K3 — "Use this location" fills address for the current content language AND English.** If the
+  geocoder does not support the current language, still populate the fields from the default
+  (English) so the user sees them filled.
+- **K4 — De-duplicate default-language text fields.** Org/queue edit forms still show
+  `name`/`description`/`address` (canonical columns) next to `TranslationEditor`, which also edits
+  the default language. Decide: when **editing**, hide the text fields in the main form and let the
+  TranslationEditor own text; the create flow still needs `name`.
+- **K5 — Worldwide "most-attended events"** feed for the anonymous home (reuse the public
+  occurrences endpoint, order by registration count).
