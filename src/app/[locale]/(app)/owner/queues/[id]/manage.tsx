@@ -1,4 +1,5 @@
 import { lhref } from '@/lib/i18n/href';
+import { TranslationEditor } from '@/components/translation-editor';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
@@ -432,6 +433,10 @@ export default function QueueManageScreen() {
             onPress={() => handleScopeChange('detach')}
           />
         )}
+      </CollapsibleSection>
+
+      <CollapsibleSection title={t('translations.title', 'Content language')} defaultOpen={false}>
+        <TranslationEditor kind="queue" id={id} />
       </CollapsibleSection>
 
       <CollapsibleSection title={t('queue.basicInfo')} defaultOpen>
