@@ -455,3 +455,10 @@ Remaining is mostly product work and hygiene.
   TranslationEditor own text; the create flow still needs `name`.
 - **K5 — Worldwide "most-attended events"** feed for the anonymous home (reuse the public
   occurrences endpoint, order by registration count).
+- **K6 — Org address block redesign** (follow-up to K2/K3):
+  - The translatable **address block** gets the same **language dropdown** as name/description
+    (and, later, an "AI translate" button for the other languages).
+  - **"Use this location"** should switch the editor to **English** and populate the English
+    fields (structured: address/city/state_region/postcode/country — needs extra
+    `organization_translations` columns, i.e. a migration).
+  - Org no longer has a standalone `address` field (done: `ccc8bbf`).
