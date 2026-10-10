@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect -- fields are loaded from the fetched bundle */
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/button';
@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import { flagUrl } from '@/lib/i18n/flags';
 import {
   getOrgTranslations,
   getQueueTranslations,
@@ -23,6 +24,12 @@ import {
  * Editing the entity's default language writes the canonical columns; any other
  * language writes a translation row (see the backend translations route).
  */
+function Flag({ code }: { code: string }) {
+  const uri = flagUrl(code);
+  if (!uri) return null;
+  return <Image source={{ uri }} style={{ width: 20, height: 15 }} />;
+}
+
 export function TranslationEditor({
   kind,
   id,
@@ -41,6 +48,7 @@ export function TranslationEditor({
   const [address, setAddress] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [open, setOpen] = useState(false);
 
   const load = kind === 'org' ? getOrgTranslations : getQueueTranslations;
   const save = kind === 'org' ? saveOrgTranslation : saveQueueTranslation;
@@ -89,24 +97,44 @@ export function TranslationEditor({
   return (
     <ThemedView style={[styles.card, { borderColor: theme.border }]}>
       <ThemedText type="smallBold">{t('translations.title', 'Content language')}</ThemedText>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {DEFAULT_LANGUAGES.map((lang) => (
-          <Pressable
-            key={lang.code}
-            onPress={() => setLocale(lang.code)}
-            style={[
-              styles.chip,
-              { borderColor: theme.border },
-              lang.code === locale && { backgroundColor: theme.backgroundSelected },
-            ]}
-          >
-            <ThemedText type="small">
-              {lang.code}
-              {bundle && lang.code === bundle.defaultLocale ? ' •' : ''}
-            </ThemedText>
-          </Pressable>
-        ))}
-      </ScrollView>
+      <Pressable
+        onPress={() => setOpen(true)}
+        style={[styles.trigger, { borderColor: theme.border }]}
+        accessibilityRole="button"
+      >
+        <View style={styles.triggerInner}>
+          <Flag code={locale} />
+          <ThemedText>
+            {locale}
+            {bundle && locale === bundle.defaultLocale ? ' •' : ''}
+          </ThemedText>
+        </View>
+        <ThemedText themeColor="textSecondary">▾</ThemedText>
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View style={styles.overlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
+          <ThemedView style={[styles.sheet, { borderColor: theme.border }]}>
+            <FlatList
+              data={DEFAULT_LANGUAGES}
+              keyExtractor={(item) => item.code}
+              renderItem={({ item }) => (
+                <Pressable
+                  onPress={() => {
+                    setLocale(item.code);
+                    setOpen(false);
+                  }}
+                  style={styles.row}
+                >
+                  <Flag code={item.code} />
+                  <ThemedText style={styles.rowLabel}>{item.nativeName}</ThemedText>
+                  {item.code === locale ? <ThemedText>✓</ThemedText> : null}
+                </Pressable>
+              )}
+            />
+          </ThemedView>
+        </View>
+      </Modal>
       <ThemedText type="small" themeColor="textSecondary">
         {isDefault
           ? t('translations.editingDefault', 'Editing the default language')
@@ -135,7 +163,24 @@ export function TranslationEditor({
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.two },
-  chips: { gap: Spacing.one, paddingVertical: Spacing.one },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  trigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  triggerInner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sheet: { width: 260, maxHeight: 420, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 8, paddingHorizontal: Spacing.three },
+  rowLabel: { flex: 1 },
   actions: { alignItems: 'flex-start' },
 });
