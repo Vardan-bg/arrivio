@@ -73,9 +73,13 @@ function OrgTextField({ field, label, value, onPatch, placeholder, keyboardType,
 export function OrgForm({
   value,
   onPatch,
+  hideText = false,
 }: {
   value: OrgFormValue;
   onPatch: (patch: Partial<OrgFormValue>) => void;
+  /** Hide the translatable text fields (name/description/address); the
+   *  TranslationEditor owns text on edit screens. */
+  hideText?: boolean;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -106,14 +110,18 @@ export function OrgForm({
 
   return (
     <View style={styles.form}>
-      <OrgTextField field="name" label={t('org.name')} value={value.name} onPatch={onPatch} />
-      <OrgTextField
-        field="description"
-        label={t('org.description')}
-        value={value.description}
-        onPatch={onPatch}
-        multiline
-      />
+      {!hideText && (
+        <>
+          <OrgTextField field="name" label={t('org.name')} value={value.name} onPatch={onPatch} />
+          <OrgTextField
+            field="description"
+            label={t('org.description')}
+            value={value.description}
+            onPatch={onPatch}
+            multiline
+          />
+        </>
+      )}
 
       <View style={styles.block}>
         <ThemedText type="small">{t('queue.categoryLabel')}</ThemedText>
@@ -148,7 +156,9 @@ export function OrgForm({
         value={value.stateRegion}
         onPatch={onPatch}
       />
-      <OrgTextField field="address" label={t('org.address')} value={value.address} onPatch={onPatch} />
+      {!hideText && (
+        <OrgTextField field="address" label={t('org.address')} value={value.address} onPatch={onPatch} />
+      )}
       <OrgTextField field="postcode" label={t('queue.postcode')} value={value.postcode} onPatch={onPatch} />
 
       <View style={styles.block}>
