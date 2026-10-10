@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  list: { paddingHorizontal: Spacing.two },
+  list: { paddingHorizontal: Spacing.two, maxHeight: 360 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
