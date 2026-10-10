@@ -17,8 +17,7 @@ import {
   saveOrgTranslation,
   saveQueueTranslation,
   type TranslationBundle,
-} from '@/lib/api/translations';
-import { geocodeAddress } from '@/lib/api/geo';
+} from '@/lib/api/translations';import { geocodeAddress } from '@/lib/api/geo';
 
 /**
  * Content-language editor for an entity. Pick a language, edit its text, Save.
@@ -47,6 +46,11 @@ export function TranslationEditor({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [stateRegion, setStateRegion] = useState('');
+  const [postcode, setPostcode] = useState('');
+  const [country, setCountry] = useState('');
+  const [countryCode, setCountryCode] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [open, setOpen] = useState(false);
@@ -69,7 +73,6 @@ export function TranslationEditor({
     };
   }, [id, load]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (!bundle) return;
     const row =
@@ -79,27 +82,37 @@ export function TranslationEditor({
     setName(row?.name ?? '');
     setDescription(row?.description ?? '');
     setAddress(row?.address ?? '');
+    setCity(row?.city ?? '');
+    setStateRegion(row?.state_region ?? '');
+    setPostcode(row?.postcode ?? '');
+    setCountry(row?.country ?? '');
+    setCountryCode(row?.country_code ?? '');
     setSaved(false);
   }, [bundle, locale]);
 
   const isDefault = bundle ? locale === bundle.defaultLocale : false;
 
   /**
-   * K3: resolve the current address text and write it to the current content
-   * language AND the default (English) language, so the field is populated even
-   * if the geocoder doesn't localize to the selected language.
+   * K6: resolve the location text, then switch the editor to the entity's
+   * default language (English) and populate its structured address fields.
+   * The default locale writes the canonical columns, so the address is filled
+   * for every reader even when the geocoder cannot localize.
    */
   async function useLocation() {
     setLocating(true);
     try {
       const res = await geocodeAddress(address || name);
       if (!res) return;
-      const nextAddress = res.label;
-      setAddress(nextAddress);
-      await save(id, locale, { name, description, address: nextAddress });
-      if (bundle && locale !== bundle.defaultLocale) {
-        await saveOrgTranslation(id, bundle.defaultLocale, { address: nextAddress });
-      }
+      const defaultLocale = bundle?.defaultLocale ?? 'en';
+      await save(id, defaultLocale, {
+        address: res.label,
+        city: res.city ?? '',
+        state_region: res.state_region ?? '',
+        postcode: res.postcode ?? '',
+        country: res.country ?? '',
+        country_code: res.country_code ?? '',
+      });
+      setLocale(defaultLocale);
       setBundle(await load(id));
       setSaved(true);
     } finally {
@@ -111,7 +124,20 @@ export function TranslationEditor({
     setSaving(true);
     setSaved(false);
     try {
-      await save(id, locale, { name, description, ...(includeAddress ? { address } : {}) });
+      await save(id, locale, {
+        name,
+        description,
+        ...(includeAddress
+          ? {
+              address,
+              city,
+              state_region: stateRegion,
+              postcode,
+              country,
+              country_code: countryCode,
+            }
+          : {}),
+      });
       setSaved(true);
       setBundle(await load(id));
     } finally {
@@ -176,6 +202,14 @@ export function TranslationEditor({
       {includeAddress ? (
         <>
           <ThemedInput value={address} onChangeText={setAddress} placeholder={t('org.address', 'Address')} />
+          <ThemedInput value={country} onChangeText={setCountry} placeholder={t('queue.country')} />
+          <ThemedInput value={city} onChangeText={setCity} placeholder={t('queue.city')} />
+          <ThemedInput
+            value={stateRegion}
+            onChangeText={setStateRegion}
+            placeholder={t('queue.stateRegion')}
+          />
+          <ThemedInput value={postcode} onChangeText={setPostcode} placeholder={t('queue.postcode')} />
           <Button
             title={t('org.useLocation', 'Use this location')}
             variant="secondary"

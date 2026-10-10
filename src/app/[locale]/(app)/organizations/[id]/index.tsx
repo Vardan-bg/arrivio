@@ -145,16 +145,11 @@ export default function OrgDetailScreen() {
   async function handleSave() {
     if (!org || !form.name.trim()) return;
     setSaving(true);
+    // The translatable text + address block is owned by TranslationEditor
+    // (canonical columns included); this form saves only non-text fields so it
+    // cannot clobber a just-saved translation.
     const updated = await updateOrganization(org.id, {
-      name: form.name.trim(),
-      description: form.description.trim() || null,
       category: form.category || null,
-      country: form.country.trim() || null,
-      country_code: form.countryCode.trim() || null,
-      city: form.city.trim() || null,
-      state_region: form.stateRegion.trim() || null,
-      address: form.address.trim() || null,
-      postcode: form.postcode.trim() || null,
       latitude: form.latitude,
       longitude: form.longitude,
       contact_email: form.contactEmail.trim() || null,
@@ -225,7 +220,7 @@ export default function OrgDetailScreen() {
             <View style={styles.headerBlock}>
               {editing ? (
                 <View style={{ gap: Spacing.two }}>
-                  <OrgForm value={form} onPatch={patch} hideText />
+                  <OrgForm value={form} onPatch={patch} hideText hideAddress />
                   <TranslationEditor kind="org" id={org.id} includeAddress />
                   <View style={{ flexDirection: 'row', gap: Spacing.two }}>
                     <Button

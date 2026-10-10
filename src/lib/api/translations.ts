@@ -5,6 +5,11 @@ export type TranslationRow = {
   name: string | null;
   description: string | null;
   address?: string | null;
+  city?: string | null;
+  state_region?: string | null;
+  postcode?: string | null;
+  country?: string | null;
+  country_code?: string | null;
 };
 
 export type TranslationBundle = {
@@ -17,6 +22,11 @@ export type TranslationInput = {
   name?: string;
   description?: string;
   address?: string;
+  city?: string;
+  state_region?: string;
+  postcode?: string;
+  country?: string;
+  country_code?: string;
 };
 
 export function getOrgTranslations(orgId: string): Promise<TranslationBundle> {

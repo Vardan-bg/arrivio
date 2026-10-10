@@ -83,6 +83,57 @@ describe('translations', () => {
     expect(org.name).toBe('Canonical Name');
   });
 
+  it('stores a translatable structured address and reads it back (K6)', async () => {
+    const put = await app.inject({
+      method: 'PUT',
+      url: `/api/orgs/${orgId}/translations/hy`,
+      headers: auth(ownerToken),
+      payload: {
+        address: '5 Abovyan St',
+        city: 'Yerevan',
+        state_region: 'Yerevan',
+        postcode: '0001',
+        country: 'Armenia',
+        country_code: 'AM',
+      },
+    });
+    expect(put.statusCode).toBe(200);
+
+    const [row] = await sql<{ address: string; city: string; country: string; country_code: string }[]>`
+      select address, city, country, country_code from organization_translations
+      where organization_id = ${orgId} and locale = 'hy'`;
+    expect(row.address).toBe('5 Abovyan St');
+    expect(row.city).toBe('Yerevan');
+    expect(row.country).toBe('Armenia');
+    expect(row.country_code).toBe('AM');
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/orgs/${orgId}/translations`,
+      headers: auth(ownerToken),
+    });
+    const body = res.json() as {
+      translations: { locale: string; city: string | null; postcode: string | null }[];
+    };
+    const hy = body.translations.find((t) => t.locale === 'hy');
+    expect(hy?.city).toBe('Yerevan');
+    expect(hy?.postcode).toBe('0001');
+  });
+
+  it('editing the default locale writes the canonical structured address (K6)', async () => {
+    await app.inject({
+      method: 'PUT',
+      url: `/api/orgs/${orgId}/translations/en`,
+      headers: auth(ownerToken),
+      payload: { address: '1 Main St', city: 'Springfield', country: 'USA', country_code: 'US' },
+    });
+    const [org] = await sql<{ address: string; city: string; country: string }[]>`
+      select address, city, country from organizations where id = ${orgId}`;
+    expect(org.address).toBe('1 Main St');
+    expect(org.city).toBe('Springfield');
+    expect(org.country).toBe('USA');
+  });
+
   it('translates a queue', async () => {
     const put = await app.inject({
       method: 'PUT',
