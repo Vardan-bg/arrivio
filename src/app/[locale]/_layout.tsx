@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
+import { View } from 'react-native';
 
 import { HeaderLeft } from '@/components/header-left';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
+import { LocationChip } from '@/components/location-chip';
 import { useLocale } from '@/contexts/locale';
 import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
 
@@ -19,6 +21,9 @@ export function generateStaticParams() {
 export default function LocaleLayout() {
   const { locale } = useLocalSearchParams<{ locale: string }>();
   const { setLocale } = useLocale();
+  const pathname = usePathname();
+  // Location control belongs to the main home only (it decides the feed).
+  const isHome = /^\/[^/]+\/?$/.test(pathname);
 
   // URL locale wins on public pages and must not overwrite the saved preference.
   useEffect(() => {
@@ -28,7 +33,12 @@ export default function LocaleLayout() {
   return (
     <Stack
       screenOptions={{
-        headerLeft: () => <HeaderLeft />,
+        headerLeft: () => (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <HeaderLeft />
+            {isHome ? <LocationChip /> : null}
+          </View>
+        ),
         headerRight: () => <HeaderLocaleAuth />,
       }}
     >
