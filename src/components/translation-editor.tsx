@@ -1,0 +1,141 @@
+/* eslint-disable react-hooks/set-state-in-effect -- fields are loaded from the fetched bundle */
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { Button } from '@/components/button';
+import { ThemedInput } from '@/components/themed-input';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import {
+  getOrgTranslations,
+  getQueueTranslations,
+  saveOrgTranslation,
+  saveQueueTranslation,
+  type TranslationBundle,
+} from '@/lib/api/translations';
+
+/**
+ * Content-language editor for an entity. Pick a language, edit its text, Save.
+ * Editing the entity's default language writes the canonical columns; any other
+ * language writes a translation row (see the backend translations route).
+ */
+export function TranslationEditor({
+  kind,
+  id,
+  includeAddress = false,
+}: {
+  kind: 'org' | 'queue';
+  id: string;
+  includeAddress?: boolean;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const [bundle, setBundle] = useState<TranslationBundle | null>(null);
+  const [locale, setLocale] = useState('en');
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [address, setAddress] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const load = kind === 'org' ? getOrgTranslations : getQueueTranslations;
+  const save = kind === 'org' ? saveOrgTranslation : saveQueueTranslation;
+
+  useEffect(() => {
+    let cancelled = false;
+    load(id)
+      .then((b) => {
+        if (cancelled) return;
+        setBundle(b);
+        setLocale(b.defaultLocale);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [id, load]);
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => {
+    if (!bundle) return;
+    const row =
+      locale === bundle.defaultLocale
+        ? bundle.canonical
+        : bundle.translations.find((x) => x.locale === locale);
+    setName(row?.name ?? '');
+    setDescription(row?.description ?? '');
+    setAddress(row?.address ?? '');
+    setSaved(false);
+  }, [bundle, locale]);
+
+  const isDefault = bundle ? locale === bundle.defaultLocale : false;
+
+  async function onSave() {
+    setSaving(true);
+    setSaved(false);
+    try {
+      await save(id, locale, { name, description, ...(includeAddress ? { address } : {}) });
+      setSaved(true);
+      setBundle(await load(id));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+      <ThemedText type="smallBold">{t('translations.title', 'Content language')}</ThemedText>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        {DEFAULT_LANGUAGES.map((lang) => (
+          <Pressable
+            key={lang.code}
+            onPress={() => setLocale(lang.code)}
+            style={[
+              styles.chip,
+              { borderColor: theme.border },
+              lang.code === locale && { backgroundColor: theme.backgroundSelected },
+            ]}
+          >
+            <ThemedText type="small">
+              {lang.code}
+              {bundle && lang.code === bundle.defaultLocale ? ' •' : ''}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <ThemedText type="small" themeColor="textSecondary">
+        {isDefault
+          ? t('translations.editingDefault', 'Editing the default language')
+          : t('translations.editingTranslation', 'Editing a translation')}
+      </ThemedText>
+      <ThemedInput value={name} onChangeText={setName} placeholder={t('common.name', 'Name')} />
+      <ThemedInput
+        value={description}
+        onChangeText={setDescription}
+        placeholder={t('queue.description', 'Description')}
+        multiline
+      />
+      {includeAddress ? (
+        <ThemedInput value={address} onChangeText={setAddress} placeholder={t('org.address', 'Address')} />
+      ) : null}
+      <View style={styles.actions}>
+        <Button
+          title={saved ? t('common.success', 'Saved') : t('common.save', 'Save')}
+          loading={saving}
+          onPress={onSave}
+        />
+      </View>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.two },
+  chips: { gap: Spacing.one, paddingVertical: Spacing.one },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  actions: { alignItems: 'flex-start' },
+});

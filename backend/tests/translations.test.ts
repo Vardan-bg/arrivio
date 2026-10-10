@@ -1,0 +1,98 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { sql } from '../src/db';
+import { auth, closeApp, createOrg, createQueue, createUser, getApp, login } from './helpers';
+
+const stamp = Date.now();
+const ownerEmail = `tr-owner-${stamp}@arrivio.test`;
+const otherEmail = `tr-other-${stamp}@arrivio.test`;
+
+let app: Awaited<ReturnType<typeof getApp>>;
+let ownerToken = '';
+let otherToken = '';
+let orgId = '';
+let queueId = '';
+const userIds: string[] = [];
+
+beforeAll(async () => {
+  app = await getApp();
+  const owner = await createUser(ownerEmail, { isOwner: true });
+  userIds.push(owner.id);
+  ownerToken = await login(ownerEmail);
+  orgId = await createOrg(ownerToken, 'Trans Org');
+  const queue = await createQueue(orgId, owner.id, { name: 'Trans Queue' });
+  queueId = queue.id;
+
+  const other = await createUser(otherEmail);
+  userIds.push(other.id);
+  otherToken = await login(otherEmail);
+});
+
+afterAll(async () => {
+  if (queueId) {
+    await sql`delete from queue_translations where queue_id = ${queueId}`;
+    await sql`delete from queue_assignments where queue_id = ${queueId}`;
+    await sql`delete from queues where id = ${queueId}`;
+  }
+  if (orgId) {
+    await sql`delete from organization_translations where organization_id = ${orgId}`;
+    await sql`delete from organizations where id = ${orgId}`;
+  }
+  if (userIds.length) await sql`delete from auth.users where id in ${sql(userIds)}`;
+  await closeApp();
+});
+
+describe('translations', () => {
+  it('rejects non-owners', async () => {
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/api/orgs/${orgId}/translations/hy`,
+      headers: auth(otherToken),
+      payload: { name: 'Hacked' },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('upserts a non-default locale and reads it back', async () => {
+    const put = await app.inject({
+      method: 'PUT',
+      url: `/api/orgs/${orgId}/translations/hy`,
+      headers: auth(ownerToken),
+      payload: { name: 'Թարգմանված', description: 'Նկարագրություն' },
+    });
+    expect(put.statusCode).toBe(200);
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/orgs/${orgId}/translations`,
+      headers: auth(ownerToken),
+    });
+    const body = res.json() as { defaultLocale: string; translations: { locale: string; name: string }[] };
+    expect(body.defaultLocale).toBe('en');
+    expect(body.translations.find((t) => t.locale === 'hy')?.name).toBe('Թարգմանված');
+  });
+
+  it('editing the default locale writes the canonical columns', async () => {
+    await app.inject({
+      method: 'PUT',
+      url: `/api/orgs/${orgId}/translations/en`,
+      headers: auth(ownerToken),
+      payload: { name: 'Canonical Name' },
+    });
+    const [org] = await sql<{ name: string }[]>`select name from organizations where id = ${orgId}`;
+    expect(org.name).toBe('Canonical Name');
+  });
+
+  it('translates a queue', async () => {
+    const put = await app.inject({
+      method: 'PUT',
+      url: `/api/queues/${queueId}/translations/hy`,
+      headers: auth(ownerToken),
+      payload: { name: 'Հերթ' },
+    });
+    expect(put.statusCode).toBe(200);
+    const [row] = await sql<{ name: string }[]>`
+      select name from queue_translations where queue_id = ${queueId} and locale = 'hy'`;
+    expect(row.name).toBe('Հերթ');
+  });
+});
