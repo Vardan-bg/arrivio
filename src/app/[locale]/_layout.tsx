@@ -1,0 +1,64 @@
+import { useEffect } from 'react';
+import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
+import { View } from 'react-native';
+
+import { HeaderLeft } from '@/components/header-left';
+import { HeaderLocaleAuth } from '@/components/header-locale-auth';
+import { LocationChip } from '@/components/location-chip';
+import { useLocale } from '@/contexts/locale';
+import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+
+/** One static page per supported language: /en, /hy, /ru, ... */
+export function generateStaticParams() {
+  return DEFAULT_LANGUAGES.map((lang) => ({ locale: lang.code }));
+}
+
+/**
+ * Public, locale-prefixed tree. Everything here is reachable without signing in
+ * (crawlable); signed-in users get the app header, anonymous visitors get a
+ * Sign in button. Private screens live in the gated `(app)` group.
+ */
+export default function LocaleLayout() {
+  const { locale } = useLocalSearchParams<{ locale: string }>();
+  const { setLocale } = useLocale();
+  const pathname = usePathname();
+  // Location control belongs to the main home only (it decides the feed).
+  const isHome = /^\/[^/]+\/?$/.test(pathname);
+
+  // URL locale wins on public pages and must not overwrite the saved preference.
+  useEffect(() => {
+    if (locale) setLocale(locale, { persist: false });
+  }, [locale, setLocale]);
+
+  return (
+    <Stack
+      screenOptions={{
+        headerLeft: () => (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <HeaderLeft />
+            {isHome ? <LocationChip /> : null}
+          </View>
+        ),
+        headerRight: () => <HeaderLocaleAuth />,
+      }}
+    >
+      <Stack.Screen name="index" options={{ title: 'Arrivio' }} />
+      <Stack.Screen name="browse" options={{ title: 'Browse' }} />
+      <Stack.Screen name="browse/[category]" options={{ title: '' }} />
+      <Stack.Screen name="browse/org/[id]" options={{ title: '' }} />
+      <Stack.Screen name="org/[id]" options={{ title: '' }} />
+      <Stack.Screen name="queues/[id]" options={{ title: '' }} />
+      <Stack.Screen name="queues/[id]/book" options={{ title: '' }} />
+      <Stack.Screen name="queues/[id]/watch" options={{ title: '' }} />
+      <Stack.Screen name="events/[id]" options={{ title: '' }} />
+      {/* Private group keeps its own header; hide this outer one to avoid two. */}
+      <Stack.Screen name="(app)" options={{ headerShown: false }} />
+      {/* Auth + technical routes manage their own chrome. */}
+      <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+      <Stack.Screen name="verify/[queueId]/[code]" options={{ headerShown: false }} />
+      <Stack.Screen name="queues/[id]/operator" options={{ headerShown: false }} />
+      <Stack.Screen name="queues/[id]/operator/sign-in" options={{ headerShown: false }} />
+      <Stack.Screen name="queues/[id]/operator/sign-up" options={{ headerShown: false }} />
+    </Stack>
+  );
+}

@@ -1,0 +1,66 @@
+import { useEffect, useState } from 'react';
+
+import { SeoHead } from '@/components/seo-head';
+import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import {
+  getPublicEvent,
+  getPublicOrganization,
+  getPublicQueue,
+  readInitial,
+  type PublicEvent,
+  type PublicOrganization,
+  type PublicQueue,
+} from '@/lib/public/entities';
+import { generateSeo, type SeoEntity } from '@/lib/seo/generator';
+
+const AVAILABLE = DEFAULT_LANGUAGES.map((l) => l.code);
+
+type Kind = 'queue' | 'organization' | 'event';
+
+function keyOf(kind: Kind, id: string) {
+  return `${kind}:${id}`;
+}
+
+function fetchEntity(kind: Kind, id: string) {
+  if (kind === 'queue') return getPublicQueue(id);
+  if (kind === 'event') return getPublicEvent(id);
+  return getPublicOrganization(id);
+}
+
+/**
+ * Renders `<SeoHead>` for a dynamic entity page. Uses the build-time cache /
+ * serialized data on first render (so static export embeds the metadata) and a
+ * fetch on client navigation. Renders nothing until data is available.
+ */
+export function EntitySeo({
+  kind,
+  id,
+  locale,
+}: {
+  kind: Kind;
+  id: string | undefined;
+  locale: string;
+}) {
+  const [entity, setEntity] = useState<PublicQueue | PublicOrganization | PublicEvent | null>(() =>
+    id ? readInitial(keyOf(kind, id)) : null,
+  );
+
+  useEffect(() => {
+    if (entity || !id) return;
+    void fetchEntity(kind, id)
+      .then((data) => setEntity(data))
+      .catch(() => setEntity(null));
+  }, [entity, id, kind]);
+
+  if (!entity) return null;
+
+  const seoEntity: SeoEntity =
+    kind === 'queue'
+      ? { kind: 'queue', queue: entity as PublicQueue }
+      : kind === 'event'
+        ? { kind: 'event', event: entity as PublicEvent }
+        : { kind: 'organization', org: entity as PublicOrganization };
+
+  const meta = generateSeo({ entity: seoEntity, locale, availableLocales: AVAILABLE });
+  return <SeoHead meta={meta} data={entity} />;
+}

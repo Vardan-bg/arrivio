@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useEffect } from 'react';
 import {
   DarkTheme,
@@ -13,6 +14,7 @@ import { Platform } from 'react-native';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { Colors } from '@/constants/theme';
 import { AuthProvider } from '@/contexts/auth';
+import { LocaleProvider } from '@/contexts/locale';
 import { LoadingBar } from '@/components/loading-bar';
 import { LocationProvider } from '@/contexts/location';
 import { ThemeProvider, useThemeContext } from '@/contexts/theme';
@@ -24,10 +26,15 @@ function routeFromNotification(data: Record<string, unknown> | undefined | null)
   if (!data || data.type !== 'freed_slot' || typeof data.queueId !== 'string') return null;
   const assignment =
     typeof data.assignmentId === 'string' ? `?assignment=${data.assignmentId}` : '';
-  return `/(app)/user/queues/${data.queueId}/watch${assignment}`;
+  return `${lhref('/queues/')}${data.queueId}/watch${assignment}`;
 }
 
-SplashScreen.preventAutoHideAsync();
+// Native splash is hidden by the animated overlay once the app is ready. On web
+// there is no native splash and nothing hides it, so preventing auto-hide would
+// leave a blank/black page — only do it on native.
+if (Platform.OS !== 'web') {
+  SplashScreen.preventAutoHideAsync();
+}
 
 // Show reminders as banners even while the app is open (J1); Expo hides
 // foreground notifications by default.
@@ -89,11 +96,13 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <LocationProvider>
-          <AnimatedSplashOverlay />
-          <RootLayoutInner />
-          <LoadingBar />
-        </LocationProvider>
+        <LocaleProvider>
+          <LocationProvider>
+            <AnimatedSplashOverlay />
+            <RootLayoutInner />
+            <LoadingBar />
+          </LocationProvider>
+        </LocaleProvider>
       </AuthProvider>
     </ThemeProvider>
   );

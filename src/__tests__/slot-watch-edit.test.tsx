@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
 
-import SlotWatchScreen from '@/app/(app)/user/queues/[id]/watch';
+import SlotWatchScreen from '@/app/[locale]/queues/[id]/watch';
 
 let mockParams: { id: string; assignment: string; mode?: string } = {
   id: 'q1',

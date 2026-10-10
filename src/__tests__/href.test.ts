@@ -1,0 +1,30 @@
+import { lhref } from '@/lib/i18n/href';
+import { setCurrentLocale } from '@/lib/i18n/current';
+
+describe('lhref', () => {
+  afterEach(() => setCurrentLocale('en'));
+
+  it('prefixes a locale-less path with the current locale', () => {
+    setCurrentLocale('hy');
+    expect(lhref('/queues/abc')).toBe('/hy/queues/abc');
+    expect(lhref('/browse/government')).toBe('/hy/browse/government');
+  });
+
+  it('maps the legacy /(app)/user home to the localized root', () => {
+    setCurrentLocale('en');
+    expect(lhref('/(app)/user')).toBe('/en');
+  });
+
+  it('translates legacy /(app)/... and /attendance/... paths', () => {
+    setCurrentLocale('ru');
+    expect(lhref('/(app)/user/queues/x')).toBe('/ru/queues/x');
+    expect(lhref('/(app)/user/browse/org/o1')).toBe('/ru/browse/org/o1');
+    expect(lhref('/(app)/owner/queues/q1')).toBe('/ru/owner/queues/q1');
+    expect(lhref('/attendance/evt-1')).toBe('/ru/events/evt-1');
+  });
+
+  it('falls back to the default locale when unset', () => {
+    setCurrentLocale('');
+    expect(lhref('/queues/x')).toBe('/en/queues/x');
+  });
+});

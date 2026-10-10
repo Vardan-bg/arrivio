@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import {
   createContext,
   useContext,
@@ -223,10 +224,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     pendingSavedRole.current = null;
     void AsyncStorage.removeItem('activeView');
     const fallback = wasOwner
-      ? '/(auth)/owner/sign-in'
+      ? lhref('/owner/sign-in')
       : wasOperator
-        ? '/(auth)/operator/sign-in'
-        : '/(app)';
+        ? lhref('/operator/sign-in')
+        : `${lhref('')}`;
     router.replace((dest ?? fallback) as any);
   }
 

@@ -10,14 +10,25 @@ export const resources = {
   es: { translation: es },
 } as const;
 
+// UI locales we actually ship strings for. Content locales (the 40-language
+// registry) are broader; unsupported UI locales fall back to `en`.
 export const supportedLanguages = Object.keys(resources);
 
-const deviceLanguage = getLocales()[0]?.languageCode ?? 'en';
+// Guarded: `expo export` renders in Node where `getLocales()` may be empty.
+function deviceLanguage(): string {
+  try {
+    return getLocales()[0]?.languageCode ?? 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+const initialLanguage = deviceLanguage();
 
 // eslint-disable-next-line import/no-named-as-default-member -- i18next's documented usage is `i18n.use(...)` on the default instance
 void i18n.use(initReactI18next).init({
   resources,
-  lng: supportedLanguages.includes(deviceLanguage) ? deviceLanguage : 'en',
+  lng: supportedLanguages.includes(initialLanguage) ? initialLanguage : 'en',
   fallbackLng: 'en',
   interpolation: {
     escapeValue: false, // React already escapes output
