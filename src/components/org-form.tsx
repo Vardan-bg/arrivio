@@ -182,9 +182,6 @@ export function OrgForm({
         value={value.stateRegion}
         onPatch={onPatch}
       />
-      {!hideText && (
-        <OrgTextField field="address" label={t('org.address')} value={value.address} onPatch={onPatch} />
-      )}
       <OrgTextField field="postcode" label={t('queue.postcode')} value={value.postcode} onPatch={onPatch} />
       <LocationPicker
         onLocationSelect={handleLocationSelect}
