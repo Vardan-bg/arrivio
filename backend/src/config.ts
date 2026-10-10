@@ -1,4 +1,10 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+
+// Base config, then an optional per-machine override (gitignored). `.env.local`
+// is how a developer points the backend/tests at the local Docker DB without
+// touching the committed `.env`.
+dotenv.config();
+dotenv.config({ path: '.env.local', override: true });
 
 function required(name: string): string {
   const value = process.env[name];
