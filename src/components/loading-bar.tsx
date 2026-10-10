@@ -75,7 +75,7 @@ export function LoadingBar() {
   });
 
   return (
-    <View pointerEvents="none" style={styles.track}>
+        <View style={[styles.track, { pointerEvents: 'none' }]}>
       <Animated.View
         testID="loading-bar"
         style={[

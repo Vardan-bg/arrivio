@@ -77,7 +77,7 @@ function PremiumTooltip({ visible }: { visible: boolean }) {
   const theme = useTheme();
   if (!visible) return null;
   return (
-    <View style={styles.tooltipWrap} pointerEvents="none">
+          <View style={[styles.tooltipWrap, { pointerEvents: 'none' }]}>
       <View
         style={[
           styles.tooltip,
@@ -196,7 +196,7 @@ export function PremiumLock({
   if (!locked) return <>{children}</>;
   return (
     <View style={style}>
-      <View style={styles.lockedContent} pointerEvents="none">
+        <View style={[styles.lockedContent, { pointerEvents: 'none' }]}>
         {children}
       </View>
       <Pressable
