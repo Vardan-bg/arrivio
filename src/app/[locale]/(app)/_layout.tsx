@@ -74,7 +74,6 @@ export default function AppLayout() {
           ),
         }}
       >
-      <Stack.Screen name="index" options={{ title: t('common.appName'), headerShown: false }} />
       <Stack.Screen name="create-org" options={{ title: t('org.create'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="queues/create" options={{ title: t('queue.create'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="organizations/[id]" options={{ title: t('org.detail'), headerBackTitle: t('common.back') }} />
