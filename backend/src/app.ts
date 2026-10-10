@@ -17,6 +17,7 @@ import { deviceRoutes } from './routes/devices';
 import { clientRoutes } from './routes/clients';
 import { geoRoutes } from './routes/geo';
 import { seoRoutes } from './routes/seo';
+import { translationRoutes } from './routes/translations';
 import { realtime } from './plugins/realtime';
 import { attendanceRoutes } from './routes/attendance';
 
@@ -45,6 +46,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(clientRoutes);
   await app.register(geoRoutes);
   await app.register(seoRoutes);
+  await app.register(translationRoutes);
   await app.register(attendanceRoutes);
   await app.register(realtime);
 
