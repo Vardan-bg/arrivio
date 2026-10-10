@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
 import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
 import { View } from 'react-native';
 
 import { HeaderLeft } from '@/components/header-left';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
 import { LocationChip } from '@/components/location-chip';
+import { NoIndexHead } from '@/components/no-index-head';
 import { useLocale } from '@/contexts/locale';
 import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
 
@@ -24,6 +25,8 @@ export default function LocaleLayout() {
   const pathname = usePathname();
   // Location control belongs to the main home only (it decides the feed).
   const isHome = /^\/[^/]+\/?$/.test(pathname);
+  // Booking/watch are user actions — keep them out of search results.
+  const isAction = /\/(book|watch)(\/|$)/.test(pathname);
 
   // URL locale wins on public pages and must not overwrite the saved preference.
   useEffect(() => {
@@ -31,7 +34,9 @@ export default function LocaleLayout() {
   }, [locale, setLocale]);
 
   return (
-    <Stack
+    <Fragment>
+      {isAction ? <NoIndexHead /> : null}
+      <Stack
       screenOptions={{
         headerLeft: () => (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -59,6 +64,7 @@ export default function LocaleLayout() {
       <Stack.Screen name="queues/[id]/operator" options={{ headerShown: false }} />
       <Stack.Screen name="queues/[id]/operator/sign-in" options={{ headerShown: false }} />
       <Stack.Screen name="queues/[id]/operator/sign-up" options={{ headerShown: false }} />
-    </Stack>
+      </Stack>
+    </Fragment>
   );
 }
