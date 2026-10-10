@@ -18,6 +18,7 @@ import {
   saveQueueTranslation,
   type TranslationBundle,
 } from '@/lib/api/translations';
+import { geocodeAddress } from '@/lib/api/geo';
 
 /**
  * Content-language editor for an entity. Pick a language, edit its text, Save.
@@ -49,6 +50,7 @@ export function TranslationEditor({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [open, setOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
 
   const load = kind === 'org' ? getOrgTranslations : getQueueTranslations;
   const save = kind === 'org' ? saveOrgTranslation : saveQueueTranslation;
@@ -81,6 +83,29 @@ export function TranslationEditor({
   }, [bundle, locale]);
 
   const isDefault = bundle ? locale === bundle.defaultLocale : false;
+
+  /**
+   * K3: resolve the current address text and write it to the current content
+   * language AND the default (English) language, so the field is populated even
+   * if the geocoder doesn't localize to the selected language.
+   */
+  async function useLocation() {
+    setLocating(true);
+    try {
+      const res = await geocodeAddress(address || name);
+      if (!res) return;
+      const nextAddress = res.label;
+      setAddress(nextAddress);
+      await save(id, locale, { name, description, address: nextAddress });
+      if (bundle && locale !== bundle.defaultLocale) {
+        await saveOrgTranslation(id, bundle.defaultLocale, { address: nextAddress });
+      }
+      setBundle(await load(id));
+      setSaved(true);
+    } finally {
+      setLocating(false);
+    }
+  }
 
   async function onSave() {
     setSaving(true);
@@ -149,7 +174,15 @@ export function TranslationEditor({
         multiline
       />
       {includeAddress ? (
-        <ThemedInput value={address} onChangeText={setAddress} placeholder={t('org.address', 'Address')} />
+        <>
+          <ThemedInput value={address} onChangeText={setAddress} placeholder={t('org.address', 'Address')} />
+          <Button
+            title={t('org.useLocation', 'Use this location')}
+            variant="secondary"
+            loading={locating}
+            onPress={useLocation}
+          />
+        </>
       ) : null}
       <View style={styles.actions}>
         <Button
