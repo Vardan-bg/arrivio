@@ -27,8 +27,10 @@ export function QueueForecastCard({ queueId }: { queueId: string }) {
     };
   }, [queueId]);
 
-  // Nothing to say without enough history, or without the entitlement.
-  if (!forecast || forecast.samples === 0 || !forecast.unlocked) return null;
+  // Nothing to say without enough history.
+  if (!forecast || forecast.samples === 0) return null;
+  // Locked for free accounts: show the feature exists but hide the figure behind premium.
+  if (!forecast.unlocked) return <PremiumLabel locked>{t('forecast.lockedLabel')}</PremiumLabel>;
 
   const drift = forecast.driftSeconds;
   if (drift == null) return null;

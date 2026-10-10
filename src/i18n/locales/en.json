@@ -42,6 +42,7 @@
     "owner": "Owner",
     "operator": "Operator",
     "user": "User",
+    "reviewer": "Reviewer",
     "registerAsOwner": "Register as business owner",
     "ownerHint": "Create and manage organizations, queues, and events. Invite operators to help run your business.",
     "operatorOnly": "This account is not an operator.",
@@ -72,6 +73,8 @@
     "upcoming": "Upcoming",
     "noEvents": "No upcoming events yet.",
     "noServices": "No services nearby yet.",
+    "showAllCategories": "Show all categories",
+    "showFewerCategories": "Show fewer categories",
     "bookings": "Bookings",
     "events": "Events",
     "free": "Free",
@@ -463,7 +466,11 @@
     }
   },
   "forecast": {
-    "drift": "Queue may shift by ~{{minutes}} min due to load."
+    "drift": "Queue may shift by ~{{minutes}} min due to load.",
+    "lockedLabel": "Personal forecast"
+  },
+  "premium": {
+    "tooltip": "Premium — see what's included"
   },
   "admin": {
     "title": "Organization review",
@@ -471,7 +478,22 @@
     "confirm": "Confirm",
     "reject": "Reject",
     "notePlaceholder": "Note (shown to the owner on rejection)",
-    "submittedAt": "Submitted {{date}}"
+    "submittedAt": "Submitted {{date}}",
+    "queueCount": "{{count}} queues",
+    "noQueues": "No queues attached.",
+    "previewQueues": "Preview queues",
+    "hideQueues": "Hide queues",
+    "nearbyTitle": "Other organizations nearby",
+    "nearbyRow": "{{name}} · {{distance}} km · {{status}}",
+    "tabPending": "Pending",
+    "tabApproved": "Approved",
+    "searchPlaceholder": "Search by name",
+    "allCategories": "All categories",
+    "pageInfo": "Page {{page}} / {{pages}}",
+    "prev": "Previous",
+    "next": "Next",
+    "noApproved": "No approved organizations match.",
+    "reviewedAt": "Reviewed {{date}}"
   },
   "org": {
     "create": "Create Organization",
@@ -490,6 +512,21 @@
     "name": "Organization name",
     "description": "Description",
     "address": "Address",
+    "contactEmail": "Contact email",
+    "contactPhone": "Contact phone",
+    "website": "Website",
+    "registrationId": "Registration / Tax ID (optional)",
+    "locate": "Find coordinates",
+    "locatedAt": "Coordinates: {{coords}}",
+    "locateFailed": "Could not locate this address. Check country, city and street.",
+    "submitMissing": "Before submitting, complete: {{fields}}",
+    "fieldName": "name",
+    "fieldCategory": "category",
+    "fieldCountry": "country",
+    "fieldCity": "city",
+    "fieldAddress": "address",
+    "fieldContactEmail": "contact email",
+    "fieldQueue": "at least one queue",
     "queues": "Queues",
     "noQueues": "No queues in this organization yet.",
     "noClosedQueues": "No closed queues.",

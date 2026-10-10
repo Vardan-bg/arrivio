@@ -535,60 +535,96 @@ export type Database = {
       organizations: {
         Row: {
           address: string | null
+          category: string | null
+          city: string | null
           commission_rate: number | null
+          contact_email: string | null
+          contact_phone: string | null
+          country: string | null
+          country_code: string | null
           created_at: string
           description: string | null
           flat_fee: number | null
           id: string
+          latitude: number | null
           logo_svg: string | null
+          longitude: number | null
           name: string
           owner_id: string
+          postcode: string | null
+          registration_id: string | null
           review_note: string | null
           reviewed_at: string | null
+          state_region: string | null
           status: string
           submitted_at: string | null
           subscription_end: string | null
           subscription_start: string | null
           subscription_tier: string
           updated_at: string
+          website: string | null
         }
         Insert: {
           address?: string | null
+          category?: string | null
+          city?: string | null
           commission_rate?: number | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          country?: string | null
+          country_code?: string | null
           created_at?: string
           description?: string | null
           flat_fee?: number | null
           id?: string
+          latitude?: number | null
           logo_svg?: string | null
+          longitude?: number | null
           name: string
           owner_id: string
+          postcode?: string | null
+          registration_id?: string | null
           review_note?: string | null
           reviewed_at?: string | null
+          state_region?: string | null
           status?: string
           submitted_at?: string | null
           subscription_end?: string | null
           subscription_start?: string | null
           subscription_tier?: string
           updated_at?: string
+          website?: string | null
         }
         Update: {
           address?: string | null
+          category?: string | null
+          city?: string | null
           commission_rate?: number | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          country?: string | null
+          country_code?: string | null
           created_at?: string
           description?: string | null
           flat_fee?: number | null
           id?: string
+          latitude?: number | null
           logo_svg?: string | null
+          longitude?: number | null
           name?: string
           owner_id?: string
+          postcode?: string | null
+          registration_id?: string | null
           review_note?: string | null
           reviewed_at?: string | null
+          state_region?: string | null
           status?: string
           submitted_at?: string | null
           subscription_end?: string | null
           subscription_start?: string | null
           subscription_tier?: string
           updated_at?: string
+          website?: string | null
         }
         Relationships: [
           {
@@ -805,6 +841,7 @@ export type Database = {
           is_admin: boolean
           is_operator: boolean
           is_queue_owner: boolean
+          is_reviewer: boolean
           last_name: string | null
           locale: string
           phone: string | null
@@ -819,6 +856,7 @@ export type Database = {
           is_admin?: boolean
           is_operator?: boolean
           is_queue_owner?: boolean
+          is_reviewer?: boolean
           last_name?: string | null
           locale?: string
           phone?: string | null
@@ -833,6 +871,7 @@ export type Database = {
           is_admin?: boolean
           is_operator?: boolean
           is_queue_owner?: boolean
+          is_reviewer?: boolean
           last_name?: string | null
           locale?: string
           phone?: string | null

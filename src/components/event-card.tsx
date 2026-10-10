@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 
 import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { DiscoveryOccurrence } from '@/lib/api/attendance';
@@ -36,7 +37,7 @@ export function EventCard({ occurrence, onPress }: EventCardProps) {
       accessibilityLabel={`${occurrence.queueName}, ${formatWhen(occurrence.startsAt)}`}
       onPress={onPress}
     >
-      <View style={[styles.card, { borderColor: theme.border }]}>
+      <ThemedView style={[styles.card, { borderColor: theme.border }]}>
         {occurrence.coverImageUrl ? (
           <Image
             source={{ uri: occurrence.coverImageUrl }}
@@ -89,7 +90,7 @@ export function EventCard({ occurrence, onPress }: EventCardProps) {
             </View>
           </View>
         </View>
-      </View>
+      </ThemedView>
     </Pressable>
   );
 }

@@ -1,33 +1,45 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
-import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
-import { Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { createOrganization } from '@/lib/api/organizations';
 import { RequireRole } from '@/lib/guards';
+import { emptyOrgForm, OrgForm, type OrgFormValue } from '@/components/org-form';
 
 export default function CreateOrgScreen() {
   const { t } = useTranslation();
   const { user, refreshProfile } = useAuth();
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [address, setAddress] = useState('');
+  const [form, setForm] = useState<OrgFormValue>(emptyOrgForm);
   const [saving, setSaving] = useState(false);
 
+  const patch = (p: Partial<OrgFormValue>) => setForm((prev) => ({ ...prev, ...p }));
+
   async function handleCreate() {
-    if (!name.trim() || !user) return;
+    if (!form.name.trim() || !user) return;
     setSaving(true);
     const org = await createOrganization({
-      name: name.trim(),
-      description: description.trim() || null,
-      address: address.trim() || null,
+      name: form.name.trim(),
+      description: form.description.trim() || null,
+      category: form.category || null,
+      country: form.country.trim() || null,
+      country_code: form.countryCode.trim() || null,
+      city: form.city.trim() || null,
+      state_region: form.stateRegion.trim() || null,
+      address: form.address.trim() || null,
+      postcode: form.postcode.trim() || null,
+      latitude: form.latitude,
+      longitude: form.longitude,
+      contact_email: form.contactEmail.trim() || null,
+      contact_phone: form.contactPhone.trim() || null,
+      website: form.website.trim() || null,
+      registration_id: form.registrationId.trim() || null,
       owner_id: user.id,
     });
     setSaving(false);
@@ -40,31 +52,17 @@ export default function CreateOrgScreen() {
   return (
     <RequireRole role="owner">
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-        <ThemedView style={styles.inner}>
+        <ScrollView contentContainerStyle={styles.inner}>
           <ThemedText type="title">{t('org.createTitle')}</ThemedText>
-
-        <ThemedInput
-          style={styles.input}
-          placeholder={t('org.name')}
-          value={name}
-          onChangeText={setName}
-        />
-        <ThemedInput
-          style={[styles.input, styles.textArea]}
-          placeholder={t('org.description')}
-          value={description}
-          onChangeText={setDescription}
-          multiline
-        />
-        <ThemedInput
-          style={styles.input}
-          placeholder={t('org.address')}
-          value={address}
-          onChangeText={setAddress}
-        />
-
-        <Button title={saving ? t('common.saving') : t('common.save')} onPress={handleCreate} disabled={saving || !name.trim()} />
-      </ThemedView>
+          <ThemedView style={{ gap: Spacing.three }}>
+            <OrgForm value={form} onPatch={patch} />
+            <Button
+              title={saving ? t('common.saving') : t('common.save')}
+              onPress={handleCreate}
+              disabled={saving || !form.name.trim()}
+            />
+          </ThemedView>
+        </ScrollView>
       </SafeAreaView>
     </RequireRole>
   );
@@ -72,13 +70,11 @@ export default function CreateOrgScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  inner: { padding: Spacing.four, gap: Spacing.three },
-  input: {
-    borderWidth: 1,
-    borderColor: 'rgba(128,128,128,0.45)',
-    borderRadius: 8,
-    padding: Spacing.two,
-    fontSize: 16,
+  inner: {
+    padding: Spacing.four,
+    gap: Spacing.three,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
   },
-  textArea: { height: 100, textAlignVertical: 'top' },
 });

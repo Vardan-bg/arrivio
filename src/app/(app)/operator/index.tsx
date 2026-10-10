@@ -23,6 +23,7 @@ const DASHBOARDS: Record<UserRole, string> = {
   user: '/(app)/user',
   operator: '/(app)/operator',
   monitor: '/(app)/user',
+  reviewer: '/(app)/admin/orgs',
 };
 
 export default function OperatorDashboard() {

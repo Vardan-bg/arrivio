@@ -1,7 +1,19 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, login, auth } from './helpers';
 import { sql } from '../src/db';
+
+// The initiate route talks to the bank; stub it so the guard logic is tested
+// without a network call.
+vi.mock('../src/lib/ameria', () => ({
+  initPayment: vi.fn(async () => ({
+    ok: true,
+    paymentId: 'test_payment',
+    redirectUrl: 'https://pay.test/checkout',
+  })),
+  getPaymentDetails: vi.fn(),
+  refundPayment: vi.fn(),
+}));
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
@@ -133,5 +145,47 @@ describe('account subscription (H1-H3)', () => {
     expect(kindRows).toHaveLength(2);
     expect(kindRows.find((r) => r.kind === 'consumer')?.plan_id).toBe('consumer_premium');
     expect(kindRows.find((r) => r.kind === 'owner')?.plan_id).toBe('free');
+  });
+
+  it('expires an abandoned checkout so the plan can be retried', async () => {
+    const app = await getApp();
+    const orderId = Number((await sql<{ v: string }[]>`select nextval('ameria_order_id_seq')::bigint as v`)[0].v);
+    await sql`
+      insert into payment_intents
+        (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, status, created_at)
+      values
+        (${ownerId}, 'premium', 'owner', 'web', 9, 'USD', ${orderId}, 'pending', now() - interval '2 hours')`;
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/account/subscription/initiate',
+      payload: { planId: 'premium' },
+      headers: auth(ownerToken),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((res.json() as { redirectUrl: string }).redirectUrl).toBeTruthy();
+
+    const stale = await sql<{ status: string }[]>`
+      select status from payment_intents where order_id = ${orderId}`;
+    expect(stale[0].status).toBe('failed');
+  });
+
+  it('still blocks a fresh checkout in progress', async () => {
+    const app = await getApp();
+    const orderId = Number((await sql<{ v: string }[]>`select nextval('ameria_order_id_seq')::bigint as v`)[0].v);
+    await sql`
+      insert into payment_intents
+        (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, status)
+      values
+        (${ownerId}, 'premium', 'owner', 'web', 9, 'USD', ${orderId}, 'pending')`;
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/account/subscription/initiate',
+      payload: { planId: 'premium' },
+      headers: auth(ownerToken),
+    });
+    expect(res.statusCode).toBe(409);
+    expect((res.json() as { error: string }).error).toBe('checkout_in_progress');
   });
 });

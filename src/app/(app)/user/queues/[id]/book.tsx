@@ -87,11 +87,14 @@ export default function BookQueueScreen() {
   const [clients, setClients] = useState<Client[]>([]);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [proUnlocked, setProUnlocked] = useState(false);
+  /** Consumer entitlement for freed-slot alerts (the premium booking actions). */
+  const [freedUnlocked, setFreedUnlocked] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       getAccountSubscription('consumer')
         .then(({ features }) => {
+          setFreedUnlocked(features.freed_slots === true);
           if (!features.clients) return;
           setProUnlocked(true);
           listClients()
@@ -698,6 +701,7 @@ export default function BookQueueScreen() {
               <PremiumButton
                 title={t('freedSlots.cta')}
                 fullWidth
+                locked={!freedUnlocked}
                 onPress={() =>
                   router.push(
                     `/(app)/user/queues/${queue.id}/watch?assignment=${selectedLeaf.id}` as any,
@@ -832,6 +836,7 @@ export default function BookQueueScreen() {
             <PremiumButton
               title={dayCta.label}
               fullWidth
+              locked={!freedUnlocked}
               disabled={submitting}
               onPress={dayCta.run}
               style={{ flex: 1 }}
@@ -845,6 +850,7 @@ export default function BookQueueScreen() {
             <PremiumButton
               title={timeCta.label}
               fullWidth
+              locked={!freedUnlocked}
               loading={submitting}
               onPress={timeCta.run}
               style={{ flex: 1 }}

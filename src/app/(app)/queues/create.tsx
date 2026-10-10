@@ -197,7 +197,11 @@ export default function CreateQueueScreen() {
       if (!user) return;
       setLoadingOrg(true);
       getMyOrganization()
-        .then((o) => setOrg(o))
+        .then((o) => {
+          setOrg(o);
+          // Org category is the default; the owner can still override per queue.
+          if (o?.category) setCategory((prev) => prev || o.category!);
+        })
         .catch(() => setOrg(null))
         .finally(() => setLoadingOrg(false));
     }, [user]),

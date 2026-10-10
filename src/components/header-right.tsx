@@ -1,32 +1,54 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router, usePathname } from 'expo-router';
-import { Bell, Check, LogOut, Moon, Settings, ShieldCheck, Sparkles, Sun, Users } from 'lucide-react-native';
+import { Bell, Check, LogOut, Moon, Settings, Sparkles, Sun, Users } from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { PremiumLock } from '@/components/premium';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
 import { useThemeContext } from '@/contexts/theme';
+import { getAccountSubscription, type Entitlements } from '@/lib/api/account';
 
 const DASHBOARDS: Record<UserRole, string> = {
   owner: '/(app)/owner',
   user: '/(app)/user',
   operator: '/(app)/operator',
   monitor: '/(app)/user',
+  reviewer: '/(app)/admin/orgs',
 };
 
 export function HeaderRight() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { availableRoles, switchView, signOut, activeView, profile, user } = useAuth();
+  const { availableRoles, switchView, signOut, activeView, user } = useAuth();
   const { preference, toggleTheme } = useThemeContext();
   const pathname = usePathname();
   const [showDropdown, setShowDropdown] = useState(false);
+  // Keyed by user id so a previous account's entitlements never leak.
+  const [ent, setEnt] = useState<{ userId: string; features: Entitlements } | null>(null);
+
+  useEffect(() => {
+    const userId = user?.id;
+    if (!userId) return;
+    let cancelled = false;
+    getAccountSubscription('consumer')
+      .then(({ features }) => {
+        if (!cancelled) setEnt({ userId, features });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  const features = user && ent?.userId === user.id ? ent.features : null;
+  const freedUnlocked = features?.freed_slots === true;
+  const clientsUnlocked = features?.clients === true;
 
   const switchableRoles = availableRoles;
-  const isAdmin = !!profile?.is_admin;
   // The area the user is actually looking at decides which subscription product
   // the entry opens; the saved role can lag behind after a reload or a deep link
   // into the other area, so it is not used here.
@@ -125,36 +147,53 @@ export function HeaderRight() {
                 Operators have no subscription product, so the entry is hidden. */}
             {activeView !== 'operator' && (
               <>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
+                {/* Subscriber feature: locked (dimmed, inert, hinted) for free accounts. */}
+                <PremiumLock
+                  locked={!freedUnlocked}
+                  onLockedPress={() => {
                     close();
-                    router.push('/(app)/user/watches' as any);
+                    router.push('/(app)/account/features' as any);
                   }}
-                  style={styles.menuItem}
                 >
-                  <View style={styles.menuItemLeft}>
-                    <Bell size={14} color={theme.text} />
-                    <ThemedText>{t('freedSlots.myWatches')}</ThemedText>
-                  </View>
-                </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      close();
+                      router.push('/(app)/user/watches' as any);
+                    }}
+                    style={styles.menuItem}
+                  >
+                    <View style={styles.menuItemLeft}>
+                      <Bell size={14} color={theme.text} />
+                      <ThemedText>{t('freedSlots.myWatches')}</ThemedText>
+                    </View>
+                  </Pressable>
+                </PremiumLock>
                 <View style={[styles.divider, { backgroundColor: theme.border }]} />
                 {/* Pro workspace lives in the consumer area. */}
                 {subscriptionKind === 'consumer' && (
                   <>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => {
+                    <PremiumLock
+                      locked={!clientsUnlocked}
+                      onLockedPress={() => {
                         close();
-                        router.push('/(app)/user/clients' as any);
+                        router.push('/(app)/account/features' as any);
                       }}
-                      style={styles.menuItem}
                     >
-                      <View style={styles.menuItemLeft}>
-                        <Users size={14} color={theme.text} />
-                        <ThemedText>{t('clients.title')}</ThemedText>
-                      </View>
-                    </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => {
+                          close();
+                          router.push('/(app)/user/clients' as any);
+                        }}
+                        style={styles.menuItem}
+                      >
+                        <View style={styles.menuItemLeft}>
+                          <Users size={14} color={theme.text} />
+                          <ThemedText>{t('clients.title')}</ThemedText>
+                        </View>
+                      </Pressable>
+                    </PremiumLock>
                     <View style={[styles.divider, { backgroundColor: theme.border }]} />
                   </>
                 )}
@@ -169,24 +208,6 @@ export function HeaderRight() {
                   <View style={styles.menuItemLeft}>
                     <Sparkles size={14} color={theme.text} />
                     <ThemedText>{t('account.subscription')}</ThemedText>
-                  </View>
-                </Pressable>
-                <View style={[styles.divider, { backgroundColor: theme.border }]} />
-              </>
-            )}
-            {isAdmin && (
-              <>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    close();
-                    router.push('/(app)/admin/orgs' as any);
-                  }}
-                  style={styles.menuItem}
-                >
-                  <View style={styles.menuItemLeft}>
-                    <ShieldCheck size={14} color={theme.text} />
-                    <ThemedText>{t('admin.title')}</ThemedText>
                   </View>
                 </Pressable>
                 <View style={[styles.divider, { backgroundColor: theme.border }]} />

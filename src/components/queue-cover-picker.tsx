@@ -83,8 +83,8 @@ export function QueueCoverPicker({ value, onChange, disabled }: QueueCoverPicker
 const styles = StyleSheet.create({
   container: { gap: Spacing.two },
   preview: {
-    width: '100%',
-    aspectRatio: 16 / 9,
+    width: 220,
+    height: 124,
     borderRadius: Spacing.three,
     borderWidth: 1,
     borderStyle: 'dashed',

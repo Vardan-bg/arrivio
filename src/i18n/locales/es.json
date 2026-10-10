@@ -42,6 +42,7 @@
     "owner": "Propietario",
     "operator": "Operador",
     "user": "Usuario",
+    "reviewer": "Revisor",
     "registerAsOwner": "Registrarse como propietario",
     "operatorOnly": "Esta cuenta no es un operador.",
     "operatorSignInHint": "Inicia sesión con tu cuenta de operador para gestionar y atender colas.",
@@ -72,6 +73,8 @@
     "upcoming": "Próximos",
     "noEvents": "Aún no hay eventos próximos.",
     "noServices": "Aún no hay servicios cerca.",
+    "showAllCategories": "Mostrar todas las categorías",
+    "showFewerCategories": "Mostrar menos categorías",
     "bookings": "Reservas",
     "events": "Eventos",
     "free": "Gratis",
@@ -463,7 +466,11 @@
     }
   },
   "forecast": {
-    "drift": "La cola puede desviarse ~{{minutes}} min por carga."
+    "drift": "La cola puede desviarse ~{{minutes}} min por carga.",
+    "lockedLabel": "Pronóstico personal"
+  },
+  "premium": {
+    "tooltip": "Premium — ver qué incluye"
   },
   "admin": {
     "title": "Revisión de organizaciones",
@@ -471,7 +478,22 @@
     "confirm": "Confirmar",
     "reject": "Rechazar",
     "notePlaceholder": "Nota (visible para el propietario si se rechaza)",
-    "submittedAt": "Enviada {{date}}"
+    "submittedAt": "Enviada {{date}}",
+    "queueCount": "{{count}} colas",
+    "noQueues": "Sin colas adjuntas.",
+    "previewQueues": "Ver colas",
+    "hideQueues": "Ocultar colas",
+    "nearbyTitle": "Otras organizaciones cercanas",
+    "nearbyRow": "{{name}} · {{distance}} km · {{status}}",
+    "tabPending": "Pendientes",
+    "tabApproved": "Aprobadas",
+    "searchPlaceholder": "Buscar por nombre",
+    "allCategories": "Todas las categorías",
+    "pageInfo": "Página {{page}} / {{pages}}",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "noApproved": "Ninguna organización aprobada coincide.",
+    "reviewedAt": "Revisada {{date}}"
   },
   "org": {
     "create": "Crear Organización",
@@ -490,6 +512,21 @@
     "name": "Nombre de la organización",
     "description": "Descripción",
     "address": "Dirección",
+    "contactEmail": "Correo de contacto",
+    "contactPhone": "Teléfono de contacto",
+    "website": "Sitio web",
+    "registrationId": "Registro / NIF (opcional)",
+    "locate": "Buscar coordenadas",
+    "locatedAt": "Coordenadas: {{coords}}",
+    "locateFailed": "No se pudo localizar la dirección. Revisa país, ciudad y calle.",
+    "submitMissing": "Antes de enviar, completa: {{fields}}",
+    "fieldName": "nombre",
+    "fieldCategory": "categoría",
+    "fieldCountry": "país",
+    "fieldCity": "ciudad",
+    "fieldAddress": "dirección",
+    "fieldContactEmail": "correo de contacto",
+    "fieldQueue": "al menos una cola",
     "queues": "Colas",
     "noQueues": "Aún no hay colas en esta organización.",
     "noClosedQueues": "No hay colas cerradas.",

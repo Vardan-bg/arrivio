@@ -1,11 +1,20 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  FlatList,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { ArrivioLogo } from '@/components/arrivio-logo';
+import { PremiumLock, PremiumMark } from '@/components/premium';
 import { EventCard } from '@/components/event-card';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ServiceCard } from '@/components/service-card';
@@ -24,6 +33,7 @@ import {
 } from '@/lib/api/attendance';
 import { getDiscoverServices, type ServiceDiscoverItem } from '@/lib/api/browse';
 import { listClients } from '@/lib/api/clients';
+import { getAccountSubscription } from '@/lib/api/account';
 import { feedRanges } from '@/lib/discovery';
 import { isArchivedTicket } from '@/lib/ticket-status';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
@@ -55,9 +65,12 @@ export default function UserDashboard() {
   const [services, setServices] = useState<ServiceDiscoverItem[]>([]);
   const [feedRange, setFeedRange] = useState<FeedRange>('today');
   const [feedReady, setFeedReady] = useState(false);
+  const [showAllCats, setShowAllCats] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [myError, setMyError] = useState<string | null>(null);
   const [clientNames, setClientNames] = useState<Record<string, string>>({});
+  /** Consumer entitlement for the premium freed-slot alerts tab. */
+  const [freedUnlocked, setFreedUnlocked] = useState(false);
   const eventsRequestRef = useRef(0);
 
   const loadTickets = useCallback(() => {
@@ -100,6 +113,12 @@ export default function UserDashboard() {
         setUpcomingRegistrations([]);
         setPastRegistrations([]);
       });
+  }, []);
+
+  const loadEntitlements = useCallback(() => {
+    getAccountSubscription('consumer')
+      .then(({ features }) => setFreedUnlocked(features.freed_slots === true))
+      .catch(() => {});
   }, []);
 
   const loadEvents = useCallback(async (range: FeedRange) => {
@@ -147,7 +166,8 @@ export default function UserDashboard() {
       loadTickets();
       loadRegistrations();
       void loadBrowse();
-    }, [loadTickets, loadRegistrations, loadBrowse]),
+      loadEntitlements();
+    }, [loadTickets, loadRegistrations, loadBrowse, loadEntitlements]),
   );
 
   // Tabs don't refocus the screen, so reload on switch: tickets here, and the
@@ -223,6 +243,20 @@ export default function UserDashboard() {
           ),
         ];
 
+  const renderCategoryChip = (cat: (typeof QUEUE_CATEGORIES)[number]) => (
+    <Pressable
+      key={cat.value}
+      style={[
+        styles.catChip,
+        { borderColor: theme.border, backgroundColor: theme.backgroundElement },
+      ]}
+      onPress={() => router.push(`/(app)/user/browse/${cat.value}` as any)}
+    >
+      <cat.icon size={18} color={cat.color} strokeWidth={2.2} />
+      <ThemedText type="small">{t(cat.labelKey)}</ThemedText>
+    </Pressable>
+  );
+
   return (
     // Top inset is handled by the stack header; adding it again doubled the gap
     // between the header and the tabs on device (web has no inset, so it looked
@@ -241,19 +275,21 @@ export default function UserDashboard() {
         >
           <ThemedText>{t('home.myTickets')}</ThemedText>
         </Pressable>
-        {/* Subscriber feature: premium-amber outline with the brand mark. */}
-        <Pressable
-          style={[
-            styles.tab,
-            styles.watchTab,
-            { borderColor: theme.premium },
-            tab === 'watches' && { backgroundColor: theme.backgroundSelected },
-          ]}
-          onPress={() => switchTab('watches')}
-        >
-          <ArrivioLogo size={16} color={theme.premium} />
-          <ThemedText>{t('freedSlots.myWatches')}</ThemedText>
-        </Pressable>
+        {/* Subscriber feature: marked with the premium badge (not a
+            selected-style outline, which made it look like the active tab). */}
+        <PremiumLock locked={!freedUnlocked}>
+          <Pressable
+            style={[
+              styles.tab,
+              styles.tabWithMark,
+              tab === 'watches' && { backgroundColor: theme.backgroundSelected },
+            ]}
+            onPress={() => switchTab('watches')}
+          >
+            <PremiumMark locked={!freedUnlocked} size={15} />
+            <ThemedText>{t('freedSlots.myWatches')}</ThemedText>
+          </Pressable>
+        </PremiumLock>
       </ThemedView>
 
       {tab === 'browse' ? (
@@ -262,25 +298,36 @@ export default function UserDashboard() {
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
         >
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipRow}
-          >
-            {QUEUE_CATEGORIES.map((cat) => (
-              <Pressable
-                key={cat.value}
-                style={[styles.catChip, { borderColor: theme.border }]}
-                onPress={() => router.push(`/(app)/user/browse/${cat.value}` as any)}
+          <View style={styles.catBlock}>
+            {/* Web has no familiar horizontal-scroll gesture, so show the
+                wrapped grid there; phones keep the compact scrollable row. */}
+            {showAllCats || Platform.OS === 'web' ? (
+              <View style={styles.chipWrap}>{QUEUE_CATEGORIES.map(renderCategoryChip)}</View>
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
               >
-                <View style={[styles.catDot, { backgroundColor: cat.color }]} />
-                <ThemedText type="small">{t(cat.labelKey)}</ThemedText>
+                {QUEUE_CATEGORIES.map(renderCategoryChip)}
+              </ScrollView>
+            )}
+            {Platform.OS !== 'web' && (
+              <Pressable style={styles.catToggle} onPress={() => setShowAllCats((open) => !open)}>
+                <ThemedText type="small" themeColor="primary">
+                  {t(showAllCats ? 'home.showFewerCategories' : 'home.showAllCategories')}
+                </ThemedText>
+                {showAllCats ? (
+                  <ChevronUp size={14} color={theme.primary} />
+                ) : (
+                  <ChevronDown size={14} color={theme.primary} />
+                )}
               </Pressable>
-            ))}
-          </ScrollView>
+            )}
+          </View>
 
           {feedReady && eventsAvailable && (
-            <ThemedView style={styles.section}>
+            <View style={styles.section}>
               <ThemedText style={styles.sectionTitle}>{t('home.happeningSoon')}</ThemedText>
               <SegmentedControl
                 options={FEED_RANGES.map((r) => ({ value: r.value, label: t(r.labelKey) }))}
@@ -300,11 +347,11 @@ export default function UserDashboard() {
                   {t('home.noEvents')}
                 </ThemedText>
               )}
-            </ThemedView>
+            </View>
           )}
 
           {feedReady && (
-            <ThemedView style={styles.section}>
+            <View style={styles.section}>
               <ThemedText style={styles.sectionTitle}>{t('home.bookNearby')}</ThemedText>
               {services.length > 0 ? (
                 services.map((service) => (
@@ -319,17 +366,17 @@ export default function UserDashboard() {
                   {t('home.noServices')}
                 </ThemedText>
               )}
-            </ThemedView>
+            </View>
           )}
         </ScrollView>
       ) : tab === 'watches' ? (
         <WatchesList key={refreshKey} />
       ) : loading ? (
-        <ThemedView style={styles.center}>
+        <View style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
-        </ThemedView>
+        </View>
       ) : (
-        <ThemedView style={styles.container}>
+        <View style={styles.container}>
           <ThemedView style={styles.segmentRow}>
             <Pressable
               style={[
@@ -361,11 +408,11 @@ export default function UserDashboard() {
             keyExtractor={(i) => i.key}
             contentContainerStyle={styles.list}
             ListEmptyComponent={
-              <ThemedView style={styles.center}>
+              <View style={styles.center}>
                 <ThemedText>
                   {t(myView === 'active' ? 'home.noTickets' : 'home.noArchivedTickets')}
                 </ThemedText>
-              </ThemedView>
+              </View>
             }
             renderItem={({ item }) =>
               item.kind === 'event' ? (
@@ -441,7 +488,7 @@ export default function UserDashboard() {
               )
             }
           />
-        </ThemedView>
+        </View>
       )}
     </SafeAreaView>
   );
@@ -466,7 +513,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.two,
   },
   tab: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16 },
-  watchTab: { borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  tabWithMark: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   segmentRow: {
     flexDirection: 'row',
     gap: Spacing.two,
@@ -476,16 +523,29 @@ const styles = StyleSheet.create({
   segment: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16 },
   errorText: { color: '#b91c1c', paddingHorizontal: Spacing.four },
   chipRow: { gap: Spacing.two, paddingVertical: Spacing.one },
+  chipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+    paddingVertical: Spacing.one,
+  },
+  catBlock: { gap: Spacing.one },
   catChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.one,
+    gap: Spacing.two,
     borderWidth: 1,
-    borderRadius: 16,
-    paddingVertical: Spacing.one,
+    borderRadius: 22,
+    paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.three,
   },
-  catDot: { width: 10, height: 10, borderRadius: 5 },
+  catToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    alignSelf: 'flex-start',
+    paddingVertical: Spacing.one,
+  },
   section: { gap: Spacing.two, marginTop: Spacing.three },
   sectionTitle: { fontWeight: '700' },
 });

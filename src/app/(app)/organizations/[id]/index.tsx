@@ -6,12 +6,13 @@ import { Stack, useFocusEffect, useLocalSearchParams, router } from 'expo-router
 import * as Clipboard from 'expo-clipboard';
 import { BarChart3, Pencil, Users } from 'lucide-react-native';
 
-import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Segmented } from '@/components/segmented';
 import { StatCard } from '@/components/stat-card';
+import { emptyOrgForm, OrgForm, type OrgFormValue } from '@/components/org-form';
+import { ApiError } from '@/lib/api-client';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -69,11 +70,12 @@ export default function OrgDetailScreen() {
   const [reports, setReports] = useState<Record<string, QueueReport>>({});
 
   const [editing, setEditing] = useState(false);
-  const [editName, setEditName] = useState('');
-  const [editDesc, setEditDesc] = useState('');
-  const [editAddress, setEditAddress] = useState('');
+  const [form, setForm] = useState<OrgFormValue>(emptyOrgForm);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const patch = (p: Partial<OrgFormValue>) => setForm((prev) => ({ ...prev, ...p }));
 
   const openQueues = useMemo(() => queues.filter((q) => q.status !== 'closed'), [queues]);
   const closedQueues = useMemo(() => queues.filter((q) => q.status === 'closed'), [queues]);
@@ -111,9 +113,23 @@ export default function OrgDetailScreen() {
           setOrg(orgData);
           setQueues(queuesData);
           if (orgData) {
-            setEditName(orgData.name ?? '');
-            setEditDesc(orgData.description ?? '');
-            setEditAddress(orgData.address ?? '');
+            setForm({
+              name: orgData.name ?? '',
+              description: orgData.description ?? '',
+              category: orgData.category ?? '',
+              country: orgData.country ?? '',
+              countryCode: orgData.country_code ?? '',
+              city: orgData.city ?? '',
+              stateRegion: orgData.state_region ?? '',
+              address: orgData.address ?? '',
+              postcode: orgData.postcode ?? '',
+              latitude: orgData.latitude,
+              longitude: orgData.longitude,
+              contactEmail: orgData.contact_email ?? '',
+              contactPhone: orgData.contact_phone ?? '',
+              website: orgData.website ?? '',
+              registrationId: orgData.registration_id ?? '',
+            });
           }
           if (queuesData.length > 0) {
             setCounts(await getQueuesLiveCounts(queuesData.map((q) => q.id)));
@@ -125,12 +141,24 @@ export default function OrgDetailScreen() {
   );
 
   async function handleSave() {
-    if (!org || !editName.trim()) return;
+    if (!org || !form.name.trim()) return;
     setSaving(true);
     const updated = await updateOrganization(org.id, {
-      name: editName.trim(),
-      description: editDesc.trim() || null,
-      address: editAddress.trim() || null,
+      name: form.name.trim(),
+      description: form.description.trim() || null,
+      category: form.category || null,
+      country: form.country.trim() || null,
+      country_code: form.countryCode.trim() || null,
+      city: form.city.trim() || null,
+      state_region: form.stateRegion.trim() || null,
+      address: form.address.trim() || null,
+      postcode: form.postcode.trim() || null,
+      latitude: form.latitude,
+      longitude: form.longitude,
+      contact_email: form.contactEmail.trim() || null,
+      contact_phone: form.contactPhone.trim() || null,
+      website: form.website.trim() || null,
+      registration_id: form.registrationId.trim() || null,
     });
     if (updated) setOrg(updated);
     setSaving(false);
@@ -140,11 +168,24 @@ export default function OrgDetailScreen() {
   async function handleSubmit() {
     if (!org) return;
     setSubmitting(true);
+    setSubmitError(null);
     try {
       const updated = await submitOrganizationForConfirmation(org.id);
       if (updated) setOrg(updated);
-    } catch {
-      // keep current state; the button stays available for a retry
+    } catch (e) {
+      const err = e as ApiError;
+      const missing = (err.details as { missing?: string[] } | undefined)?.missing;
+      if (err.code === 'org_incomplete' && missing?.length) {
+        setSubmitError(
+          t('org.submitMissing', {
+            fields: missing
+              .map((k) => t(`org.field${k.charAt(0).toUpperCase()}${k.slice(1)}`))
+              .join(', '),
+          }),
+        );
+      } else {
+        setSubmitError(t('common.error'));
+      }
     }
     setSubmitting(false);
   }
@@ -182,27 +223,12 @@ export default function OrgDetailScreen() {
             <View style={styles.headerBlock}>
               {editing ? (
                 <View style={{ gap: Spacing.two }}>
-                  <ThemedInput
-                    value={editName}
-                    onChangeText={setEditName}
-                    placeholder={t('org.name')}
-                  />
-                  <ThemedInput
-                    value={editDesc}
-                    onChangeText={setEditDesc}
-                    placeholder={t('org.description')}
-                    multiline
-                  />
-                  <ThemedInput
-                    value={editAddress}
-                    onChangeText={setEditAddress}
-                    placeholder={t('org.address')}
-                  />
+                  <OrgForm value={form} onPatch={patch} />
                   <View style={{ flexDirection: 'row', gap: Spacing.two }}>
                     <Button
                       title={saving ? t('common.saving') : t('common.save')}
                       onPress={handleSave}
-                      disabled={saving || !editName.trim()}
+                      disabled={saving || !form.name.trim()}
                     />
                     <Button
                       title={t('common.cancel')}
@@ -278,6 +304,11 @@ export default function OrgDetailScreen() {
                           onPress={handleSubmit}
                           disabled={submitting}
                         />
+                      )}
+                      {submitError && (
+                        <ThemedText type="small" themeColor="danger">
+                          {submitError}
+                        </ThemedText>
                       )}
                     </ThemedView>
                   )}

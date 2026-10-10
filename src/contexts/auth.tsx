@@ -24,7 +24,7 @@ import type { Tables } from '@/types/database';
 
 type Profile = Tables<'profiles'>;
 
-export type UserRole = 'owner' | 'operator' | 'user' | 'monitor';
+export type UserRole = 'owner' | 'operator' | 'user' | 'monitor' | 'reviewer';
 
 type AuthContextValue = {
   user: AuthUser | null;
@@ -53,7 +53,7 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function toProfile(p: { id: string; email: string | null; first_name: string | null; last_name: string | null; is_queue_owner: boolean; is_operator: boolean; is_admin?: boolean }): Profile {
+function toProfile(p: { id: string; email: string | null; first_name: string | null; last_name: string | null; is_queue_owner: boolean; is_operator: boolean; is_admin?: boolean; is_reviewer?: boolean }): Profile {
   return {
     id: p.id,
     email: p.email,
@@ -65,16 +65,23 @@ function toProfile(p: { id: string; email: string | null; first_name: string | n
     is_queue_owner: p.is_queue_owner,
     is_operator: p.is_operator,
     is_admin: p.is_admin ?? false,
+    is_reviewer: p.is_reviewer ?? false,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   } as Profile;
 }
 
 /** Views a profile can open. `user` is always available. */
-function availableRolesFor(p: { is_queue_owner: boolean; is_operator: boolean }): UserRole[] {
+function availableRolesFor(p: {
+  is_queue_owner: boolean;
+  is_operator: boolean;
+  is_admin?: boolean;
+  is_reviewer?: boolean;
+}): UserRole[] {
   const roles: UserRole[] = ['user'];
   if (p.is_queue_owner) roles.push('owner');
   if (p.is_operator) roles.push('operator');
+  if (p.is_admin || p.is_reviewer) roles.push('reviewer');
   return roles;
 }
 
@@ -88,7 +95,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     AsyncStorage.getItem('activeView').then((saved) => {
-      if (saved && ['owner', 'operator', 'user', 'monitor'].includes(saved)) {
+      if (saved && ['owner', 'operator', 'user', 'monitor', 'reviewer'].includes(saved)) {
         setActiveView(saved as UserRole);
         pendingSavedRole.current = saved as UserRole;
       }

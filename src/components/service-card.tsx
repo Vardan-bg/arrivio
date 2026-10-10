@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 
 import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { ServiceDiscoverItem } from '@/lib/api/browse';
@@ -29,7 +30,7 @@ export function ServiceCard({ service, onPress }: ServiceCardProps) {
       accessibilityLabel={service.name}
       onPress={onPress}
     >
-      <View style={[styles.card, { borderColor: theme.border }]}>
+      <ThemedView style={[styles.card, { borderColor: theme.border }]}>
         {service.coverImageUrl ? (
           <Image source={{ uri: service.coverImageUrl }} style={styles.cover} contentFit="cover" />
         ) : (
@@ -67,7 +68,7 @@ export function ServiceCard({ service, onPress }: ServiceCardProps) {
             {formatDistance(service.distanceKm)}
           </ThemedText>
         ) : null}
-      </View>
+      </ThemedView>
     </Pressable>
   );
 }

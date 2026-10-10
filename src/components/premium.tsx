@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -8,6 +8,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import Svg, { Path, Rect } from 'react-native-svg';
 
 import { ArrivioLogo } from '@/components/arrivio-logo';
 import { ThemedText } from '@/components/themed-text';
@@ -17,21 +19,92 @@ import { useTheme } from '@/hooks/use-theme';
 /**
  * Subscription / premium UI language.
  *
- * Everything a paid plan unlocks is marked with the amber `premium` accent:
- * labels about subscriber features get an amber border, and the buttons that
- * lead to a subscriber feature are amber-outlined and carry the Arrivio mark.
- * Tapping the mark opens the features info page (what user and owner plans
- * include) — so the badge always explains itself.
+ * Everything a paid plan unlocks is marked with the amber `premium` accent and
+ * the Arrivio mark (a lock once the feature is locked for the current account).
+ * Tapping the mark — or a locked control — always explains itself on the
+ * features info page.
+ *
+ * A premium control is `locked` when the signed-in account lacks the
+ * entitlement: it stays visible but dimmed and inert, shows a tooltip on hover
+ * (web) / long-press (native), and routes any press to the info page.
  */
 const FEATURES_ROUTE = '/(app)/account/features';
 
-/** Amber-outlined button with the Arrivio mark; the mark opens the info page. */
+type LockedProps = { locked?: boolean; onLockedPress?: () => void };
+
+/** Hover (web) / long-press (native) state that reveals a locked control's tooltip. */
+function useLockHover(locked?: boolean) {
+  const [hovered, setHovered] = useState(false);
+  return {
+    showTooltip: !!locked && hovered,
+    hoverProps: locked
+      ? {
+          onHoverIn: () => setHovered(true),
+          onHoverOut: () => setHovered(false),
+          onLongPress: () => setHovered(true),
+          onPressOut: () => setHovered(false),
+        }
+      : undefined,
+  };
+}
+
+/** Small padlock glyph for the locked state (drawn locally to stay svg-only). */
+function LockGlyph({ size, color }: { size: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M8 10V7a4 4 0 0 1 8 0v3"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        fill="none"
+      />
+      <Rect x="5" y="10" width="14" height="10" rx="2" fill={color} />
+    </Svg>
+  );
+}
+
+/** Amber premium badge: the brand mark, or a lock once the feature is locked. */
+export function PremiumMark({ locked, size = 18 }: LockedProps & { size?: number }) {
+  const theme = useTheme();
+  if (locked) return <LockGlyph size={Math.max(size - 3, 12)} color={theme.premium} />;
+  return <ArrivioLogo size={size} color={theme.premium} />;
+}
+
+function PremiumTooltip({ visible }: { visible: boolean }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  if (!visible) return null;
+  return (
+    <View style={styles.tooltipWrap} pointerEvents="none">
+      <View
+        style={[
+          styles.tooltip,
+          { backgroundColor: theme.backgroundSelected, borderColor: theme.premium },
+        ]}
+      >
+        <ThemedText type="small" style={{ color: theme.premium }}>
+          {t('premium.tooltip')}
+        </ThemedText>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Amber-outlined button with the Arrivio mark.
+ *
+ * With `locked`, the button is not actionable: it dims, hints on hover/long-press
+ * and any press opens the features page instead of running `onPress`.
+ */
 export function PremiumButton({
   title,
   onPress,
+  onLockedPress,
   fullWidth,
   disabled,
   loading,
+  locked,
   style,
 }: {
   title: string;
@@ -40,44 +113,98 @@ export function PremiumButton({
   disabled?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
-}) {
+} & LockedProps) {
   const theme = useTheme();
   const router = useRouter();
   const dim = disabled || loading;
+  const { showTooltip, hoverProps } = useLockHover(locked);
+  const openFeatures = onLockedPress ?? (() => router.push(FEATURES_ROUTE as any));
   return (
     <View
       style={[
         styles.button,
-        { borderColor: theme.premium, opacity: dim ? 0.5 : 1 },
+        { borderColor: theme.premium, opacity: dim ? 0.5 : locked ? 0.6 : 1 },
         fullWidth && styles.full,
         style,
       ]}
     >
-      <Pressable
-        hitSlop={8}
-        onPress={() => router.push(FEATURES_ROUTE as any)}
-        style={styles.mark}
-      >
-        <ArrivioLogo size={18} color={theme.premium} />
+      <Pressable hitSlop={8} onPress={openFeatures} style={styles.mark} {...hoverProps}>
+        <PremiumMark locked={locked} />
       </Pressable>
-      <Pressable onPress={onPress} disabled={dim} style={styles.body}>
+      <Pressable
+        onPress={locked ? openFeatures : onPress}
+        disabled={dim && !locked}
+        style={styles.body}
+        {...hoverProps}
+      >
         <Text style={[styles.label, { color: theme.premium }]}>
           {loading ? '…' : title}
         </Text>
       </Pressable>
+      <PremiumTooltip visible={showTooltip} />
     </View>
   );
 }
 
-/** A label about a subscriber feature, bordered in the premium accent. */
-export function PremiumLabel({ children }: { children: ReactNode }) {
+/**
+ * A label about a subscriber feature, bordered in the premium accent. With
+ * `locked` it dims and opens the features page when pressed.
+ */
+export function PremiumLabel({ children, locked, onLockedPress }: { children: ReactNode } & LockedProps) {
   const theme = useTheme();
-  return (
-    <View style={[styles.chip, { borderColor: theme.premium }]}>
-      <ArrivioLogo size={13} color={theme.premium} />
+  const router = useRouter();
+  const { showTooltip, hoverProps } = useLockHover(locked);
+  const chip = (
+    <View style={[styles.chip, { borderColor: theme.premium, opacity: locked ? 0.6 : 1 }]}>
+      <PremiumMark locked={locked} size={13} />
       <ThemedText type="small" style={{ color: theme.premium }}>
         {children}
       </ThemedText>
+      <PremiumTooltip visible={showTooltip} />
+    </View>
+  );
+  if (!locked) return chip;
+  return (
+    <Pressable
+      onPress={onLockedPress ?? (() => router.push(FEATURES_ROUTE as any))}
+      style={styles.chipPress}
+      accessibilityRole="button"
+      {...hoverProps}
+    >
+      {chip}
+    </Pressable>
+  );
+}
+
+/**
+ * Wraps any premium control (e.g. a custom tab or menu item). When `locked`, the
+ * control stays visible but dimmed and inert; hovering hints and pressing opens
+ * the features page.
+ */
+export function PremiumLock({
+  locked,
+  onLockedPress,
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+} & LockedProps) {
+  const router = useRouter();
+  const { showTooltip, hoverProps } = useLockHover(locked);
+  if (!locked) return <>{children}</>;
+  return (
+    <View style={style}>
+      <View style={styles.lockedContent} pointerEvents="none">
+        {children}
+      </View>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        accessibilityRole="button"
+        onPress={onLockedPress ?? (() => router.push(FEATURES_ROUTE as any))}
+        {...hoverProps}
+      />
+      <PremiumTooltip visible={showTooltip} />
     </View>
   );
 }
@@ -105,5 +232,22 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.half,
     paddingHorizontal: Spacing.two,
     alignSelf: 'flex-start',
+  },
+  chipPress: { alignSelf: 'flex-start' },
+  lockedContent: { opacity: 0.6 },
+  tooltipWrap: {
+    position: 'absolute',
+    top: -34,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 20,
+  },
+  tooltip: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: Spacing.half,
+    paddingHorizontal: Spacing.two,
+    maxWidth: 280,
   },
 });

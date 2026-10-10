@@ -54,16 +54,32 @@ export async function pickAndUploadCover(userId: string): Promise<string | null>
     data = await new File(saved.uri).arrayBuffer();
   }
 
+  return uploadCoverData(data, userId, 'image/jpeg');
+}
+
+/**
+ * Upload already-prepared image bytes to the public `queue-covers` bucket.
+ * Shared by the native picker and the web file/drag-drop control.
+ */
+export async function uploadCoverData(
+  data: Blob | ArrayBuffer,
+  userId: string,
+  contentType = 'image/jpeg',
+): Promise<string> {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    throw new Error('Missing Supabase env vars');
+  }
+  const ext = contentType.includes('png') ? 'png' : contentType.includes('webp') ? 'webp' : 'jpg';
   const token = await getToken();
   if (!token) throw new Error('Not signed in');
 
-  const path = `${userId}/${Date.now()}.jpg`;
+  const path = `${userId}/${Date.now()}.${ext}`;
   const response = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, {
     method: 'POST',
     headers: {
       apikey: SUPABASE_ANON_KEY,
       authorization: `Bearer ${token}`,
-      'content-type': 'image/jpeg',
+      'content-type': contentType,
     },
     body: data,
   });

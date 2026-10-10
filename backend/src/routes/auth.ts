@@ -19,9 +19,10 @@ type Profile = {
  email: string | null;
  first_name: string | null;
  last_name: string | null;
- is_queue_owner: boolean;
- is_operator: boolean;
- is_admin: boolean;
+  is_queue_owner: boolean;
+  is_operator: boolean;
+  is_admin: boolean;
+  is_reviewer: boolean;
 };
 
 function signToken(app: FastifyInstance, userId: string): string {
@@ -146,7 +147,7 @@ export const authRoutes = async (app: FastifyInstance) => {
 
 async function getProfile(userId: string): Promise<Profile | null> {
   const rows = await sql<Profile[]>`
-    select id, email, first_name, last_name, is_queue_owner, is_operator, is_admin
+    select id, email, first_name, last_name, is_queue_owner, is_operator, is_admin, is_reviewer
     from profiles where id = ${userId}`;
   return rows[0] ?? null;
 }

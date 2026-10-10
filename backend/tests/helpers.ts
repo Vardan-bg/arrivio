@@ -140,6 +140,9 @@ export async function cleanupFixture(ids: TestIds): Promise<void> {
     await sql`delete from organizations where id in ${sql(ids.orgIds)}`;
   }
   if (ids.userIds.length) {
+    // Account-subscription intents are user-scoped (queue_id is null), so they
+    // are not caught by the queue-scoped delete above.
+    await sql`delete from payment_intents where user_id in ${sql(ids.userIds)}`;
     await sql`delete from auth.users where id in ${sql(ids.userIds)}`;
   }
 }

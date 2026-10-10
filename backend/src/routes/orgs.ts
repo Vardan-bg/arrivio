@@ -2,9 +2,39 @@ import { FastifyInstance } from 'fastify';
 import { sql } from '../db';
 import { config } from '../config';
 import { initPayment } from '../lib/ameria';
-import { getOrgRole, getMyOrganization, isAdmin } from '../lib/orgs';
+import { getOrgRole, getMyOrganization, canReview } from '../lib/orgs';
 
-const EDITABLE = ['name', 'description', 'address', 'logo_svg'] as const;
+const EDITABLE = [
+  'name',
+  'description',
+  'address',
+  'logo_svg',
+  'category',
+  'country',
+  'country_code',
+  'city',
+  'state_region',
+  'postcode',
+  'latitude',
+  'longitude',
+  'contact_email',
+  'contact_phone',
+  'website',
+  'registration_id',
+] as const;
+
+/**
+ * Auto-generated / placeholder names must not pass review. The org is created
+ * by trigger `handle_new_queue_owner` as "<first name> organization", so a name
+ * still equal to that (or otherwise obviously a stub) means the owner never
+ * customized it.
+ */
+function isPlaceholderName(name: string | null | undefined, firstName?: string | null): boolean {
+  const n = (name ?? '').trim().toLowerCase();
+  if (!n) return true;
+  const auto = `${(firstName?.trim() || 'My').toLowerCase()} organization`;
+  return n === auto || n === 'my organization' || /^org[-_]/.test(n);
+}
 const PROTECTED = [
   'id',
   'owner_id',
@@ -22,28 +52,32 @@ const PROTECTED = [
 ];
 
 export async function orgRoutes(app: FastifyInstance) {
-  app.post<{
-    Body: {
-      name?: string;
-      description?: string | null;
-      address?: string | null;
-      logoSvg?: string | null;
-    };
-  }>('/api/orgs', { preHandler: app.requireAuth }, async (request, reply) => {
-    const { name, description, address, logoSvg } = request.body ?? {};
-    if (!name || !name.trim()) {
-      return reply.code(400).send({ error: 'name is required' });
-    }
-    if (await getMyOrganization(request.userId)) {
-      return reply.code(409).send({ error: 'org_exists' });
-    }
-    const rows = await sql`
-      insert into organizations (owner_id, name, description, address, logo_svg)
-      values (${request.userId}, ${name.trim()}, ${description ?? null}, ${address ?? null}, ${logoSvg ?? null})
-      returning *`;
-    await sql`update profiles set is_queue_owner = true where id = ${request.userId}`;
-    return { org: rows[0] };
-  });
+  app.post<{ Body: Record<string, unknown> }>(
+    '/api/orgs',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const body = request.body ?? {};
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      if (!name) {
+        return reply.code(400).send({ error: 'name is required' });
+      }
+      if (await getMyOrganization(request.userId)) {
+        return reply.code(409).send({ error: 'org_exists' });
+      }
+      const data: Record<string, unknown> = { owner_id: request.userId };
+      for (const k of EDITABLE) {
+        if (body[k] !== undefined) data[k] = body[k];
+      }
+      // `logoSvg` is the client-facing alias for the `logo_svg` column.
+      if (body.logoSvg !== undefined) data.logo_svg = body.logoSvg;
+      data.name = name;
+      const rows = await sql`
+        insert into organizations ${sql(data)}
+        returning *`;
+      await sql`update profiles set is_queue_owner = true where id = ${request.userId}`;
+      return { org: rows[0] };
+    },
+  );
 
   app.get('/api/orgs', { preHandler: app.requireAuth }, async (request) => {
     const rows = await sql`
@@ -61,18 +95,44 @@ export async function orgRoutes(app: FastifyInstance) {
       if ((await getOrgRole(id, request.userId)) !== 'owner') {
         return reply.code(403).send({ error: 'forbidden' });
       }
-      const rows = await sql<{ status: string; name: string }[]>`
-        select status, name from organizations where id = ${id}`;
+      const rows = await sql<
+        {
+          status: string;
+          name: string | null;
+          category: string | null;
+          country: string | null;
+          city: string | null;
+          address: string | null;
+          contact_email: string | null;
+          first_name: string | null;
+        }[]
+      >`
+        select o.status, o.name, o.category, o.country, o.city, o.address, o.contact_email,
+               p.first_name
+        from organizations o join profiles p on p.id = o.owner_id
+        where o.id = ${id}`;
       const org = rows[0];
       if (!org) return reply.code(404).send({ error: 'not_found' });
-      if (!org.name?.trim()) {
-        return reply.code(400).send({ error: 'org_name_required' });
-      }
       if (org.status === 'confirmed') {
         return reply.code(409).send({ error: 'already_confirmed' });
       }
       if (org.status === 'pending') {
         return reply.code(409).send({ error: 'already_pending' });
+      }
+      // Reviewer needs identity + accountability + real content to decide
+      // whether this org's queues may become publicly discoverable.
+      const missing: string[] = [];
+      if (isPlaceholderName(org.name, org.first_name)) missing.push('name');
+      if (!org.category?.trim()) missing.push('category');
+      if (!org.country?.trim()) missing.push('country');
+      if (!org.city?.trim()) missing.push('city');
+      if (!org.address?.trim()) missing.push('address');
+      if (!org.contact_email?.trim()) missing.push('contact_email');
+      const queueRows = await sql<{ count: number }[]>`
+        select count(*)::int as count from queues where organization_id = ${id}`;
+      if ((queueRows[0]?.count ?? 0) < 1) missing.push('queue');
+      if (missing.length > 0) {
+        return reply.code(400).send({ error: 'org_incomplete', missing });
       }
       const updated = await sql`
         update organizations
@@ -83,25 +143,71 @@ export async function orgRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get<{ Querystring: { status?: string } }>(
-    '/api/admin/orgs',
+  app.get<{
+    Querystring: { status?: string; category?: string; q?: string; limit?: string; offset?: string };
+  }>('/api/admin/orgs', { preHandler: app.requireAuth }, async (request, reply) => {
+    if (!(await canReview(request.userId))) {
+      return reply.code(403).send({ error: 'forbidden' });
+    }
+    const status = request.query.status?.trim() || null;
+    const category = request.query.category?.trim() || null;
+    const search = request.query.q?.trim() || null;
+    const limit = Math.min(Math.max(Number(request.query.limit) || 50, 1), 100);
+    const offset = Math.max(Number(request.query.offset) || 0, 0);
+    const rows = await sql`
+      select o.*, u.email as owner_email,
+        (select count(*)::int from queues q where q.organization_id = o.id) as queue_count,
+        count(*) over()::int as total_count
+      from organizations o join auth.users u on u.id = o.owner_id
+      where (${status}::text is null or o.status = ${status})
+        and (${category}::text is null or o.category = ${category})
+        and (${search}::text is null or o.name ilike '%' || ${search} || '%')
+      order by o.submitted_at asc nulls last, o.created_at asc
+      limit ${limit} offset ${offset}`;
+    const total = (rows[0] as { total_count?: number } | undefined)?.total_count ?? 0;
+    return { orgs: rows, total };
+  });
+
+  // Review bundle: org + its queues as the reviewer will see them published.
+  app.get<{ Params: { id: string } }>(
+    '/api/admin/orgs/:id',
     { preHandler: app.requireAuth },
     async (request, reply) => {
-      if (!(await isAdmin(request.userId))) {
+      if (!(await canReview(request.userId))) {
         return reply.code(403).send({ error: 'forbidden' });
       }
-      const status = request.query.status;
-      const rows = status
-        ? await sql`
-            select o.*, u.email as owner_email
-            from organizations o join auth.users u on u.id = o.owner_id
-            where o.status = ${status}
-            order by o.submitted_at asc nulls last, o.created_at asc`
-        : await sql`
-            select o.*, u.email as owner_email
-            from organizations o join auth.users u on u.id = o.owner_id
-            order by o.submitted_at asc nulls last, o.created_at asc`;
-      return { orgs: rows };
+      const orgRows = await sql`
+        select o.*, u.email as owner_email
+        from organizations o join auth.users u on u.id = o.owner_id
+        where o.id = ${request.params.id}`;
+      if (!orgRows[0]) return reply.code(404).send({ error: 'not_found' });
+      const queues = await sql`
+        select id, name, description, mode, status, category, city, address,
+               visibility, working_hours, cover_image_url, slot_duration, capacity,
+               is_paid, ticket_price, currency
+        from queues
+        where organization_id = ${request.params.id}
+        order by created_at desc`;
+      // Duplicate check: other organizations within 1 km (needs coordinates,
+      // which the geocoder fills in). Helps the reviewer spot the same business
+      // registered twice.
+      const nearby = await sql`
+        select * from (
+          select o.id, o.name, o.status, o.city, o.address,
+                 round((6371 * acos(least(1, greatest(-1,
+                   sin(radians(t.latitude)) * sin(radians(o.latitude))
+                   + cos(radians(t.latitude)) * cos(radians(o.latitude))
+                     * cos(radians(o.longitude - t.longitude))
+                 ))))::numeric, 2) as distance_km
+          from organizations o, (select latitude, longitude from organizations where id = ${request.params.id}) t
+          where o.id <> ${request.params.id}
+            and t.latitude is not null and t.longitude is not null
+            and o.latitude is not null and o.longitude is not null
+        ) s
+        where s.distance_km < 1
+        order by s.distance_km
+        limit 10`;
+      return { org: orgRows[0], queues, nearby };
     },
   );
 
@@ -109,7 +215,7 @@ export async function orgRoutes(app: FastifyInstance) {
     '/api/admin/orgs/:id/status',
     { preHandler: app.requireAuth },
     async (request, reply) => {
-      if (!(await isAdmin(request.userId))) {
+      if (!(await canReview(request.userId))) {
         return reply.code(403).send({ error: 'forbidden' });
       }
       const { status, note } = request.body ?? {};

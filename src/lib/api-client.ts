@@ -14,13 +14,16 @@ export class ApiError extends Error {
   path: string;
   /** Stable machine code from the backend response body (`{ error: '...' }`). */
   code?: string;
+  /** Full parsed error body (e.g. `{ error, missing }`), when present. */
+  details?: unknown;
 
-  constructor(message: string, status: number, path: string, code?: string) {
+  constructor(message: string, status: number, path: string, code?: string, details?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.path = path;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -59,6 +62,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
       res.status,
       path,
       json?.error,
+      json,
     );
   }
   return json as T;

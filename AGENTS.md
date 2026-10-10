@@ -43,6 +43,44 @@ Router: iOS + Android + Web + installable PWA). International from day one
 - **Scratch artifacts** (screenshots, one-off scripts, temp files) go in
   `.tmp/`, which is gitignored — never commit them to the repo root.
 
+## Local database (dev / tests)
+
+Backend tests and manual testing should run against the **local Docker
+Postgres**, not the hosted Supabase project (which is slow and rate-limited).
+
+- `supabase start` boots the stack (Postgres 17, GoTrue, PostgREST, Storage,
+  Realtime, Studio :54323, Mailpit :54324). DB at
+  `postgresql://postgres:postgres@127.0.0.1:54322/postgres`.
+- **`supabase db reset` works** — it applies a single **baseline migration**
+  (`supabase/migrations/20260101000000_baseline.sql`). The pre-2026-10 migrations
+  were **not** a linear-replayable history (hand-authored against the live DB;
+  `queue_monitors`, `account_subscriptions`, and the `ticket_status` label rename
+  to `waiting` existed only on live with no migration), so they were moved to
+  `supabase/migrations_archive/` (kept for history, not executed). The baseline
+  is a `pg_dump` snapshot of the live schema (source of truth) + cross-schema
+  bits + reference data. **New changes append as later migrations as normal.**
+- Rarely re-baseline from live with **`node scripts/local-db-snapshot.mjs`**
+  (reads `backend/.env` `DATABASE_URL`; regenerates the baseline; then
+  `supabase db reset`). Cross-schema bits live in `supabase/local/extras.sql`
+  (the `on_auth_user_created` trigger on `auth.users` and the `queue-covers`
+  storage bucket/policies — what a `public` dump can't carry).
+- To get **realistic data** instead of an empty DB, run
+  **`node scripts/local-db-pull-data.mjs`** (after `db reset`): copies live
+  `auth.users` + the whole `public` schema into local. It preserves bcrypt
+  hashes, so live accounts keep their passwords; the dev test accounts use
+  `testpass123` (e.g. `tester.vasya.pupkin@gmail.com`, `is_admin`).
+- Point the backend at it with a gitignored **`backend/.env.local`**
+  (`DATABASE_URL` → :54322, `SUPABASE_URL` → :54321, local service-role key, and
+  `SUPABASE_JWT_SECRET` = the local GoTrue secret so the backend's HS256 tokens
+  are accepted by local PostgREST). `backend/src/config.ts` loads `.env` then
+  `.env.local` (override). Delete it to fall back to the hosted project. The
+  local JWT secret is `super-secret-jwt-token-with-at-least-32-characters-long`;
+  the local service key is `sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz`.
+- **Remote caveat:** the live project's migration history still lists the old
+  versions and does not yet know the baseline. Before any `supabase db push`,
+  run `supabase migration repair --status applied 20260101000000` so the baseline
+  is not re-applied to production.
+
 ## Domain model (see chat history / product doc for full detail)
 
 One flexible primitive, three modes, shared backend concepts (org,
@@ -107,7 +145,43 @@ full shared schema to the user directly.
 
 ## Session work
 
-### Home discovery, events & covers (current session)
+### Organization review — reviewer role, richer org profile, geocoding (current session)
+
+Confirming an org is the **publish gate**: browse/search filter on `organizations.status='confirmed'`,
+so the reviewer decides whether an owner's queues become publicly discoverable. Made the submit
+carry enough identity + accountability + content for that call.
+
+- **DB** (`20261014000000_org_review.sql`, applied live): `organizations` gained `category`,
+  structured location (`country`, `country_code`, `city`, `state_region`, `postcode`, `latitude`,
+  `longitude`), `contact_email`, `contact_phone`, `website`, `registration_id` (optional, future);
+  `profiles.is_reviewer`; the role-flag trigger now also protects `is_admin`/`is_reviewer`.
+- **Category model:** org `category` is the default; queue `category` stays and can be overridden
+  per queue (no second org — would break the 1:1 account↔org model).
+- **Backend:** `canReview` = `is_admin || is_reviewer` (`lib/orgs.ts`); `/api/admin/orgs` (list with
+  `queue_count`, plus `status`/`category`/`q` filters and `limit`/`offset` pagination returning
+  `total`) and `PATCH /api/admin/orgs/:id/status` now allow reviewers; new
+  `GET /api/admin/orgs/:id` returns the review bundle (org + queues + `nearby` orgs within 1 km by
+  haversine). `POST /api/orgs/:id/submit` now validates required fields, rejects placeholder names
+  (the trigger's `<first name> organization`), and requires **≥1 queue** — 400 `{error:'org_incomplete',missing}`.
+  `POST /api/geo/geocode` proxies **Nominatim** (free, no key; serialized to ≤1 req/s, backend-only).
+- **Client:** `UserRole 'reviewer'` (available when `is_admin||is_reviewer`; dashboard
+  `/(app)/admin/orgs`); shared `src/components/org-form.tsx` (structured fields, category chips,
+  "Find coordinates" via the geocoder) used by create-org and the org detail edit; submit surfaces
+  the missing-field list; reviewer screen has **Pending / Approved** tabs, a name search (300 ms
+  debounce), a category chip row, and pagination (10/page), shows org fields, queue preview
+  (cover/mode/category/city), nearby-org duplicates, and note + Confirm/Reject on pending rows
+  only. `ApiError` now carries `details` (full error body).
+- **Tests:** `backend/tests/org-review.test.ts` (7, incl. filters/pagination) + `backend/tests/geo.test.ts`
+  (5, fetch stubbed); client 35 green. Live-verified: submit gate → reviewer queue → confirm →
+  queue appears in browse; approved tab + search + category filter verified live.
+- **Follow-ups (same session):** queue create wizard pre-fills `category` from the org's category
+  (owner can still override); cover picker placeholder is now 220×124 (was full-width 16:9) and
+  the **web** picker is a platform split (`queue-cover-picker.web.tsx`) with a real
+  `<input type=file>` plus drag & drop, sharing `uploadCoverData` with the native path in
+  `src/lib/upload-image.ts`. Live-verified: prefill (org `food` → Food & Drink chip active),
+  file chooser upload, and a synthetic DataTransfer drop.
+
+### Home discovery, events & covers (previous session)
 
 Categories unified in `src/lib/constants/categories.ts` (stored values stable; labels
 relabeled; new `sports`/`hobbies`/`business`/`community`). `USE_CASES.md` is the outreach

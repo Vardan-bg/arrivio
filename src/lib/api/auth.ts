@@ -9,6 +9,7 @@ export type AuthProfile = {
   is_queue_owner: boolean;
   is_operator: boolean;
   is_admin: boolean;
+  is_reviewer: boolean;
 };
 export type AuthResponse = { token: string; user: AuthUser; profile: AuthProfile };
 

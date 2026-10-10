@@ -49,11 +49,63 @@ export async function submitOrganizationForConfirmation(id: string): Promise<Org
   return org;
 }
 
-export async function getPendingOrganizations(): Promise<(Organization & { owner_email: string })[]> {
-  const { orgs } = await apiFetch<{ orgs: (Organization & { owner_email: string })[] }>(
-    '/api/admin/orgs?status=pending',
+export type PendingOrganization = Organization & { owner_email: string; queue_count: number };
+
+export type ReviewQueue = {
+  id: string;
+  name: string;
+  description: string | null;
+  mode: string;
+  status: string;
+  category: string | null;
+  city: string | null;
+  address: string | null;
+  visibility: string;
+  working_hours: unknown;
+  cover_image_url: string | null;
+  slot_duration: number | null;
+  capacity: number | null;
+  is_paid: boolean | null;
+  ticket_price: number | null;
+  currency: string | null;
+};
+
+export type ReviewOrgQuery = {
+  status?: string;
+  category?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export async function getReviewOrganizations(
+  query: ReviewOrgQuery = {},
+): Promise<{ orgs: PendingOrganization[]; total: number }> {
+  const params: string[] = [];
+  if (query.status) params.push(`status=${encodeURIComponent(query.status)}`);
+  if (query.category) params.push(`category=${encodeURIComponent(query.category)}`);
+  if (query.q) params.push(`q=${encodeURIComponent(query.q)}`);
+  if (query.limit != null) params.push(`limit=${query.limit}`);
+  if (query.offset != null) params.push(`offset=${query.offset}`);
+  const qs = params.length ? `?${params.join('&')}` : '';
+  return apiFetch<{ orgs: PendingOrganization[]; total: number }>(`/api/admin/orgs${qs}`);
+}
+
+export type NearbyOrganization = {
+  id: string;
+  name: string;
+  status: string;
+  city: string | null;
+  address: string | null;
+  distance_km: number;
+};
+
+export async function getOrganizationForReview(
+  id: string,
+): Promise<{ org: PendingOrganization; queues: ReviewQueue[]; nearby: NearbyOrganization[] }> {
+  return apiFetch<{ org: PendingOrganization; queues: ReviewQueue[]; nearby: NearbyOrganization[] }>(
+    `/api/admin/orgs/${id}`,
   );
-  return orgs;
 }
 
 export async function reviewOrganization(

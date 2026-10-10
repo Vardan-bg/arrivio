@@ -27,6 +27,12 @@ describe('queue categories', () => {
     }
   });
 
+  it('ships an icon component for every category', () => {
+    for (const category of QUEUE_CATEGORIES) {
+      expect(category.icon).toBeTruthy();
+    }
+  });
+
   it('keeps stable stored values (no renames)', () => {
     expect(QUEUE_CATEGORIES.map((c) => c.value)).toEqual(
       expect.arrayContaining([

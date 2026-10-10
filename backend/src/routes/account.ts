@@ -29,6 +29,14 @@ type SubscriptionRow = {
 
 const KINDS: SubscriptionKind[] = ['owner', 'consumer'];
 
+/**
+ * How long a checkout may sit unresolved before it stops blocking a new one.
+ * An abandoned hosted pay page never sends a callback, so without an expiry its
+ * `pending` row would lock the account out of that plan forever (409
+ * checkout_in_progress).
+ */
+const CHECKOUT_TTL_MINUTES = 30;
+
 function parseKind(value: unknown): SubscriptionKind {
   return value === 'consumer' ? 'consumer' : 'owner';
 }
@@ -137,6 +145,14 @@ export async function accountRoutes(app: FastifyInstance) {
       const amount = Number(plan.price_monthly ?? 0);
       if (amount <= 0) return reply.code(400).send({ error: 'plan_is_free' });
 
+      // Expire abandoned checkouts first: only a checkout still inside its
+      // window counts as in-progress, so a dropped redirect never dead-locks
+      // the plan. `processing` is included so a crashed callback can't stick.
+      const cutoff = new Date(Date.now() - CHECKOUT_TTL_MINUTES * 60000);
+      await sql`
+        update payment_intents set status = 'failed', error = 'Checkout expired', updated_at = now()
+        where user_id = ${request.userId} and plan_id = ${planId} and queue_id is null
+          and status in ('pending', 'processing') and created_at < ${cutoff}`;
       const pending = await sql`
         select id from payment_intents
         where user_id = ${request.userId} and plan_id = ${planId} and queue_id is null
