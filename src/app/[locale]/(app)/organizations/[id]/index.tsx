@@ -13,6 +13,7 @@ import { Button } from '@/components/button';
 import { Segmented } from '@/components/segmented';
 import { StatCard } from '@/components/stat-card';
 import { emptyOrgForm, OrgForm, type OrgFormValue } from '@/components/org-form';
+import { TranslationEditor } from '@/components/translation-editor';
 import { ApiError } from '@/lib/api-client';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -225,6 +226,7 @@ export default function OrgDetailScreen() {
               {editing ? (
                 <View style={{ gap: Spacing.two }}>
                   <OrgForm value={form} onPatch={patch} />
+                  <TranslationEditor kind="org" id={org.id} includeAddress />
                   <View style={{ flexDirection: 'row', gap: Spacing.two }}>
                     <Button
                       title={saving ? t('common.saving') : t('common.save')}
