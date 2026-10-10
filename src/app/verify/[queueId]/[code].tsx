@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet } from 'react-native';
@@ -31,7 +32,7 @@ export default function VerifyDeepLinkScreen() {
   }, [user, queueId, code]);
 
   function handleGoQueue() {
-    router.replace(`/(app)/owner/queues/${queueId}` as any);
+    router.replace(`${lhref('')}/owner/queues/${queueId}` as any);
   }
 
   return (

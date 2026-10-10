@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { fireEvent, render } from '@testing-library/react-native';
 
 import { PremiumButton, PremiumLabel } from '@/components/premium';
@@ -12,7 +13,7 @@ jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
 }));
 
-const FEATURES = '/(app)/account/features';
+const FEATURES = `${lhref('')}/account/features`;
 
 describe('premium controls', () => {
   beforeEach(() => mockPush.mockClear());

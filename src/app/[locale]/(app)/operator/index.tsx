@@ -20,11 +20,11 @@ import type { Tables } from '@/types/database';
 type Queue = Tables<'queues'>;
 
 const DASHBOARDS: Record<UserRole, string> = {
-  owner: '/(app)/owner',
+  owner: `${lhref('')}/owner`,
   user: lhref('/'),
-  operator: '/(app)/operator',
+  operator: `${lhref('')}/operator`,
   monitor: lhref('/'),
-  reviewer: '/(app)/admin/orgs',
+  reviewer: `${lhref('')}/admin/orgs`,
 };
 
 export default function OperatorDashboard() {
@@ -164,7 +164,7 @@ export default function OperatorDashboard() {
           </ThemedView>
         }
         renderItem={({ item }) => (
-          <Pressable onPress={() => router.push(`/(app)/operator/queues/${item.id}` as any)}>
+          <Pressable onPress={() => router.push(`${lhref('')}/operator/queues/${item.id}` as any)}>
             <ThemedView type="backgroundElement" style={styles.card}>
               <ThemedText type="subtitle">{item.name}</ThemedText>
               {item.description && <ThemedText>{item.description}</ThemedText>}
@@ -176,7 +176,7 @@ export default function OperatorDashboard() {
       />
 
       {pendingCount > 0 && (
-        <Button title={`${t('queue.manage.pendingInvites')} (${pendingCount})`} onPress={() => router.push('/(app)/invitations' as any)} />
+        <Button title={`${t('queue.manage.pendingInvites')} (${pendingCount})`} onPress={() => router.push(`${lhref('')}/invitations` as any)} />
       )}
 
     </SafeAreaView>

@@ -268,13 +268,13 @@ export default function OrgDetailScreen() {
                     <ActionChip
                       icon={<BarChart3 size={14} color={theme.primary} />}
                       label={t('org.analytics')}
-                      onPress={() => router.push(`/(app)/organizations/${org.id}/analytics` as any)}
+                      onPress={() => router.push(`${lhref('')}/organizations/${org.id}/analytics` as any)}
                     />
                     <ActionChip
                       icon={<Users size={14} color={theme.primary} />}
                       label={t('org.assignments')}
                       onPress={() =>
-                        router.push(`/(app)/organizations/${org.id}/assignments` as any)
+                        router.push(`${lhref('')}/organizations/${org.id}/assignments` as any)
                       }
                     />
                   </View>
@@ -322,7 +322,7 @@ export default function OrgDetailScreen() {
                 </ThemedText>
                 <Button
                   title={t('queue.create')}
-                  onPress={() => router.push(`/(app)/queues/create?orgId=${org.id}` as any)}
+                  onPress={() => router.push(`${lhref('')}/queues/create?orgId=${org.id}` as any)}
                 />
               </View>
 
@@ -353,7 +353,7 @@ export default function OrgDetailScreen() {
             return (
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <Pressable
-                  onPress={() => router.push(`/(app)/owner/queues/${item.id}/manage` as any)}
+                  onPress={() => router.push(`${lhref('')}/owner/queues/${item.id}/manage` as any)}
                   accessibilityRole="button"
                 >
                   <ThemedText style={styles.queueTitle}>{item.name}</ThemedText>
@@ -386,7 +386,7 @@ export default function OrgDetailScreen() {
                 <View style={styles.cardActions}>
                   <Button
                     title={t('queue.manage.title')}
-                    onPress={() => router.push(`/(app)/owner/queues/${item.id}/manage` as any)}
+                    onPress={() => router.push(`${lhref('')}/owner/queues/${item.id}/manage` as any)}
                   />
                   <Button
                     title={t('common.open')}

@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet } from 'react-native';
@@ -27,7 +28,7 @@ export default function BusinessRegisterScreen() {
     setError(null);
     const { error } = await signUp(email, password, firstName, lastName, true);
     if (error) setError(authErrorMessage(error, t));
-    else router.replace('/(app)/owner' as any);
+    else router.replace(`${lhref('')}/owner` as any);
     setLoading(false);
   }
 

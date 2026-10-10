@@ -14,11 +14,11 @@ import { useThemeContext } from '@/contexts/theme';
 import { getAccountSubscription, type Entitlements } from '@/lib/api/account';
 
 const DASHBOARDS: Record<UserRole, string> = {
-  owner: '/(app)/owner',
+  owner: `${lhref('')}/owner`,
   user: lhref('/'),
-  operator: '/(app)/operator',
+  operator: `${lhref('')}/operator`,
   monitor: lhref('/'),
-  reviewer: '/(app)/admin/orgs',
+  reviewer: `${lhref('')}/admin/orgs`,
 };
 
 export function HeaderRight() {
@@ -153,14 +153,14 @@ export function HeaderRight() {
                   locked={!freedUnlocked}
                   onLockedPress={() => {
                     close();
-                    router.push('/(app)/account/features' as any);
+                    router.push(`${lhref('')}/account/features` as any);
                   }}
                 >
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => {
                       close();
-                      router.push('/(app)/user/watches' as any);
+                      router.push(`${lhref('')}/user/watches` as any);
                     }}
                     style={styles.menuItem}
                   >
@@ -178,14 +178,14 @@ export function HeaderRight() {
                       locked={!clientsUnlocked}
                       onLockedPress={() => {
                         close();
-                        router.push('/(app)/account/features' as any);
+                        router.push(`${lhref('')}/account/features` as any);
                       }}
                     >
                       <Pressable
                         accessibilityRole="button"
                         onPress={() => {
                           close();
-                          router.push('/(app)/user/clients' as any);
+                          router.push(`${lhref('')}/user/clients` as any);
                         }}
                         style={styles.menuItem}
                       >
@@ -202,7 +202,7 @@ export function HeaderRight() {
                   accessibilityRole="button"
                   onPress={() => {
                     close();
-                    router.push(`/(app)/account/subscription?kind=${subscriptionKind}` as any);
+                    router.push(`${lhref('')}/account/subscription?kind=${subscriptionKind}` as any);
                   }}
                   style={styles.menuItem}
                 >

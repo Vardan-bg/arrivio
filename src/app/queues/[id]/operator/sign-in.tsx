@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useRef, useState } from 'react';
 import { StyleSheet, type TextInput } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -57,7 +58,7 @@ export default function OperatorSignInPage() {
         setError(t('queue.manage.inviteNotFound'));
         return;
       }
-      router.replace(`/(app)/operator/queues/${id}` as any);
+      router.replace(`${lhref('')}/operator/queues/${id}` as any);
     } catch {
       setError(t('common.error'));
     } finally {

@@ -61,11 +61,11 @@ export default function PaymentCallbackScreen() {
   const handleDone = useCallback(() => {
     if (subscriptionPlanId) {
       const kind = params.kind === 'owner' ? 'owner' : 'consumer';
-      router.replace(`/(app)/account/subscription?kind=${kind}` as any);
+      router.replace(`${lhref('')}/account/subscription?kind=${kind}` as any);
     } else if (ticketQueueId) {
       router.replace(`${lhref('/queues/')}${ticketQueueId}` as any);
     } else {
-      router.replace('/(app)' as any);
+      router.replace(`${lhref('')}` as any);
     }
   }, [ticketQueueId, subscriptionPlanId, params.kind]);
 

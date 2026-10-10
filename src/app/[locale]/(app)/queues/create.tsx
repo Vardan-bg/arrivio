@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -324,7 +325,7 @@ export default function CreateQueueScreen() {
     }
     createQueueMonitor(queue.id).catch(() => {});
     setLoading(false);
-    router.replace(`/(app)/owner/queues/${queue.id}/manage` as any);
+    router.replace(`${lhref('')}/owner/queues/${queue.id}/manage` as any);
   }
 
   function validateStep(s: number): string | null {

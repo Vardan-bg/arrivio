@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
@@ -379,19 +380,19 @@ export default function QueueManageScreen() {
         <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, backgroundColor: 'transparent' }}>
           <Button
             title={t('queue.manage.sectionOperators')}
-            onPress={() => router.push(`/(app)/owner/queues/${id}/operators` as any)}
+            onPress={() => router.push(`${lhref('')}/owner/queues/${id}/operators` as any)}
           />
           {modeCfg.assignments && (
             <Button
               title={t('queue.manage.sectionAssignments')}
-              onPress={() => router.push(`/(app)/owner/queues/${id}/assignments` as any)}
+              onPress={() => router.push(`${lhref('')}/owner/queues/${id}/assignments` as any)}
             />
           )}
           {modeCfg.occurrences && id && (
             <Button
               title={t('attendance.openRoster')}
               variant="secondary"
-              onPress={() => router.push(`/(app)/owner/queues/${id}/attendance` as any)}
+              onPress={() => router.push(`${lhref('')}/owner/queues/${id}/attendance` as any)}
             />
           )}
         </ThemedView>

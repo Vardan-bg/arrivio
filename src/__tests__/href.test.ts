@@ -15,15 +15,12 @@ describe('lhref', () => {
     expect(lhref('/(app)/user')).toBe('/en');
   });
 
-  it('translates legacy /(app)/user/... paths', () => {
+  it('translates legacy /(app)/... and /attendance/... paths', () => {
     setCurrentLocale('ru');
     expect(lhref('/(app)/user/queues/x')).toBe('/ru/queues/x');
     expect(lhref('/(app)/user/browse/org/o1')).toBe('/ru/browse/org/o1');
-  });
-
-  it('translates /attendance/:id to the localized /events/:id', () => {
-    setCurrentLocale('es');
-    expect(lhref('/attendance/evt-1')).toBe('/es/events/evt-1');
+    expect(lhref('/(app)/owner/queues/q1')).toBe('/ru/owner/queues/q1');
+    expect(lhref('/attendance/evt-1')).toBe('/ru/events/evt-1');
   });
 
   it('falls back to the default locale when unset', () => {

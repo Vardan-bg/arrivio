@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -67,7 +68,7 @@ export default function FeaturesScreen() {
 
         <Button
           title={t('features.cta')}
-          onPress={() => router.push(`/(app)/account/subscription?kind=${kind}` as any)}
+          onPress={() => router.push(`${lhref('')}/account/subscription?kind=${kind}` as any)}
         />
       </ScrollView>
     </SafeAreaView>

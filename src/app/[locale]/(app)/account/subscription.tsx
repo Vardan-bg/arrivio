@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -227,7 +228,7 @@ export default function AccountSubscriptionScreen() {
             <PremiumButton
               title={t('features.readDetails')}
               fullWidth
-              onPress={() => router.push(`/(app)/account/features?kind=${kind}` as any)}
+              onPress={() => router.push(`${lhref('')}/account/features?kind=${kind}` as any)}
             />
           </>
         )}

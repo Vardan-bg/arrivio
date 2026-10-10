@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import {
   createContext,
   useContext,
@@ -226,7 +227,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       ? '/(auth)/owner/sign-in'
       : wasOperator
         ? '/(auth)/operator/sign-in'
-        : '/(app)';
+        : `${lhref('')}`;
     router.replace((dest ?? fallback) as any);
   }
 

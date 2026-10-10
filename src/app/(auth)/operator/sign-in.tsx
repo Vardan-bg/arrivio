@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,7 +31,7 @@ export default function OperatorSignInScreen() {
     if (error) { setError(authErrorMessage(error, t)); setLoading(false); return; }
     if (profile?.is_operator) {
       router.replace(
-        (queueId ? `/(app)/operator/queues/${queueId}` : '/(app)/operator') as any,
+        (queueId ? `${lhref('')}/operator/queues/${queueId}` : `${lhref('')}/operator`) as any,
       );
     } else {
       setError(t('role.operatorOnly'));

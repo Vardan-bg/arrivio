@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useEffect } from 'react';
 import { ActivityIndicator, Platform, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -45,7 +46,7 @@ export default function OperatorEntryPage() {
         }
         const queues = await getMyOperatorQueues().catch(() => []);
         if (queues.some((q) => q.id === id)) {
-          router.replace(('/(app)/operator/queues/' + id) as any);
+          router.replace((`${lhref('')}/operator/queues/` + id) as any);
           return;
         }
         // Signed in but not (yet) an operator — fall through and let them

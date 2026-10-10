@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -101,7 +102,7 @@ export default function ClientsScreen() {
           </ThemedText>
           <PremiumButton
             title={t('clients.lockedCta')}
-            onPress={() => router.push('/(app)/account/subscription?kind=consumer' as any)}
+            onPress={() => router.push(`${lhref('')}/account/subscription?kind=consumer` as any)}
           />
         </ThemedView>
       ) : loading ? (
@@ -140,7 +141,7 @@ export default function ClientsScreen() {
             </ThemedView>
           }
           renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(`/(app)/user/clients/${item.id}` as any)}>
+            <Pressable onPress={() => router.push(`${lhref('')}/user/clients/${item.id}` as any)}>
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <ThemedText type="subtitle">{item.name}</ThemedText>
                 {item.phone ? <ThemedText type="small">{item.phone}</ThemedText> : null}

@@ -8,8 +8,8 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 function homeForPath(pathname: string): string {
-  if (pathname.startsWith('/(app)/owner') || pathname.startsWith('/owner')) return '/(app)/owner';
-  if (pathname.startsWith('/(app)/operator') || pathname.startsWith('/operator')) return '/(app)/operator';
+  if (pathname.startsWith(`${lhref('')}/owner`) || pathname.startsWith('/owner')) return `${lhref('')}/owner`;
+  if (pathname.startsWith(`${lhref('')}/operator`) || pathname.startsWith('/operator')) return `${lhref('')}/operator`;
   return lhref('/');
 }
 

@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, type TextInput } from 'react-native';
@@ -42,7 +43,7 @@ export default function MonitorSignInScreen() {
 
   // Already signed in as monitor for this queue → go straight to console
   if (activeView === 'monitor' && monitorQueueId === id) {
-    return <Redirect href={`/(app)/monitor/${id}` as any} />;
+    return <Redirect href={`${lhref('')}/monitor/${id}` as any} />;
   }
 
   async function handleSignIn() {
@@ -59,7 +60,7 @@ export default function MonitorSignInScreen() {
     if (signInErr) { setError(authErrorMessage(signInErr, t)); setLoading(false); return; }
     await refreshProfile();
     setLoading(false);
-    router.replace(`/(app)/monitor/${id}` as any);
+    router.replace(`${lhref('')}/monitor/${id}` as any);
   }
 
   if (pageLoading) {

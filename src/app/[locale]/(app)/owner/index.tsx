@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -104,7 +105,7 @@ export default function OwnerDashboard() {
     return (
       <Pressable
         key={queue.id}
-        onPress={() => router.push(`/(app)/owner/queues/${queue.id}` as any)}
+        onPress={() => router.push(`${lhref('')}/owner/queues/${queue.id}` as any)}
         accessibilityRole="button"
         style={[styles.chip, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
       >
@@ -146,7 +147,7 @@ export default function OwnerDashboard() {
             <ThemedText type="small" themeColor="textSecondary">{t('home.welcome')}</ThemedText>
             <ThemedText style={styles.greeting}>{profile?.first_name || t('role.owner')}</ThemedText>
           </View>
-          <Button title={t('queue.create')} onPress={() => router.push('/(app)/queues/create' as any)} />
+          <Button title={t('queue.create')} onPress={() => router.push(`${lhref('')}/queues/create` as any)} />
         </View>
 
         <View style={styles.statsRow}>
@@ -161,7 +162,7 @@ export default function OwnerDashboard() {
 
         {org ? (
           <Pressable
-            onPress={() => router.push(`/(app)/organizations/${org.id}` as any)}
+            onPress={() => router.push(`${lhref('')}/organizations/${org.id}` as any)}
             accessibilityRole="button"
             style={[styles.orgStrip, { borderColor: theme.border }]}
           >
@@ -188,7 +189,7 @@ export default function OwnerDashboard() {
               <ThemedText style={styles.orgName}>{t('home.noOrgTitle')}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">{t('home.noOrgDesc')}</ThemedText>
             </View>
-            <Button title={t('org.create')} variant="secondary" onPress={() => router.push('/(app)/create-org' as any)} />
+            <Button title={t('org.create')} variant="secondary" onPress={() => router.push(`${lhref('')}/create-org` as any)} />
           </ThemedView>
         )}
 
@@ -200,7 +201,7 @@ export default function OwnerDashboard() {
           <ThemedView style={[styles.emptyCard, { borderColor: theme.border }]}>
             <ThemedText>{t('home.noQueues')}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">{t('home.noQueuesDesc')}</ThemedText>
-            <Button title={t('queue.create')} onPress={() => router.push('/(app)/queues/create' as any)} />
+            <Button title={t('queue.create')} onPress={() => router.push(`${lhref('')}/queues/create` as any)} />
           </ThemedView>
         ) : (
           <>

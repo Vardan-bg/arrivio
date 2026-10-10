@@ -518,7 +518,7 @@ export default function SlotWatchScreen() {
       setWatch(null);
       // Removed → nothing left to show on this screen; return to the alerts list.
       if (router.canGoBack()) router.back();
-      else router.replace('/(app)/user/watches' as never);
+      else router.replace(`${lhref('')}/user/watches` as never);
     } finally {
       setSaving(false);
     }
@@ -626,7 +626,7 @@ export default function SlotWatchScreen() {
           </ThemedText>
           <Button
             title={t('freedSlots.lockedCta')}
-            onPress={() => router.push('/(app)/account/subscription' as any)}
+            onPress={() => router.push(`${lhref('')}/account/subscription` as any)}
           />
         </ThemedView>
       </SafeAreaView>

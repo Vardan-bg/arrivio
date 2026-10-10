@@ -41,6 +41,8 @@ export default function LocaleLayout() {
       <Stack.Screen name="queues/[id]/book" options={{ title: '' }} />
       <Stack.Screen name="queues/[id]/watch" options={{ title: '' }} />
       <Stack.Screen name="events/[id]" options={{ title: '' }} />
+      {/* Private group keeps its own header; hide this outer one to avoid two. */}
+      <Stack.Screen name="(app)" options={{ headerShown: false }} />
     </Stack>
   );
 }
