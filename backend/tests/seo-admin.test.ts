@@ -1,0 +1,114 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { sql } from '../src/db';
+import { auth, closeApp, createOrg, createQueue, createUser, getApp, login } from './helpers';
+
+const stamp = Date.now();
+const adminEmail = `seo-admin-${stamp}@arrivio.test`;
+const ownerEmail = `seo-owner-${stamp}@arrivio.test`;
+const userEmail = `seo-user-${stamp}@arrivio.test`;
+
+let app: Awaited<ReturnType<typeof getApp>>;
+let adminToken = '';
+let userToken = '';
+let orgId = '';
+let queueId = '';
+const userIds: string[] = [];
+
+async function catalog(token: string, query = '') {
+  return app.inject({ method: 'GET', url: `/api/seo/catalog${query}`, headers: auth(token) });
+}
+
+beforeAll(async () => {
+  app = await getApp();
+
+  const admin = await createUser(adminEmail);
+  userIds.push(admin.id);
+  await sql`update profiles set is_admin = true where id = ${admin.id}`;
+  adminToken = await login(adminEmail);
+
+  const owner = await createUser(ownerEmail, { isOwner: true });
+  userIds.push(owner.id);
+  const ownerToken = await login(ownerEmail);
+  orgId = await createOrg(ownerToken, 'SEO Org');
+  await sql`update organizations set status = 'confirmed' where id = ${orgId}`;
+  const queue = await createQueue(orgId, owner.id, { name: 'SEO Queue' });
+  queueId = queue.id;
+  await sql`update queues set visibility = 'listed' where id = ${queueId}`;
+
+  const user = await createUser(userEmail);
+  userIds.push(user.id);
+  userToken = await login(userEmail);
+});
+
+afterAll(async () => {
+  if (queueId) {
+    await sql`delete from queue_assignments where queue_id = ${queueId}`;
+    await sql`delete from queues where id = ${queueId}`;
+  }
+  if (orgId) await sql`delete from organizations where id = ${orgId}`;
+  if (userIds.length) await sql`delete from auth.users where id in ${sql(userIds)}`;
+  await closeApp();
+});
+
+describe('seo admin', () => {
+  it('rejects non-admins on all endpoints', async () => {
+    expect((await catalog(userToken)).statusCode).toBe(403);
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/indexing',
+      headers: auth(userToken),
+      payload: { pageType: 'queue', id: queueId, isIndexable: false },
+    });
+    expect(patch.statusCode).toBe(403);
+    const lang = await app.inject({
+      method: 'POST',
+      url: '/api/admin/languages',
+      headers: auth(userToken),
+      payload: { code: 'xx', englishName: 'X', nativeName: 'X' },
+    });
+    expect(lang.statusCode).toBe(403);
+  });
+
+  it('lists public pages with pagination and filters', async () => {
+    const res = await catalog(adminToken, `?pageType=queue&q=${encodeURIComponent('SEO Queue')}`);
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { items: { pageType: string; id: string }[]; total: number };
+    expect(body.total).toBeGreaterThanOrEqual(1);
+    expect(body.items.every((i) => i.pageType === 'queue')).toBe(true);
+    expect(body.items.some((i) => i.id === queueId)).toBe(true);
+  });
+
+  it('toggles a queue indexing flag and reflects it in the catalog', async () => {
+    const off = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/indexing',
+      headers: auth(adminToken),
+      payload: { pageType: 'queue', id: queueId, isIndexable: false },
+    });
+    expect(off.statusCode).toBe(200);
+
+    const res = await catalog(adminToken, `?q=${encodeURIComponent('SEO Queue')}&indexable=false`);
+    const body = res.json() as { items: { id: string; isIndexable: boolean }[] };
+    expect(body.items.find((i) => i.id === queueId)?.isIndexable).toBe(false);
+
+    await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/indexing',
+      headers: auth(adminToken),
+      payload: { pageType: 'queue', id: queueId, isIndexable: true },
+    });
+  });
+
+  it('adds a language', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/admin/languages',
+      headers: auth(adminToken),
+      payload: { code: 'eo', englishName: 'Esperanto', nativeName: 'Esperanto', rtl: false },
+    });
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as { language: { code: string } }).language.code).toBe('eo');
+    await sql`delete from languages where code = 'eo'`;
+  });
+});
