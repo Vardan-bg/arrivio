@@ -118,6 +118,7 @@ export function TranslationEditor({
             <FlatList
               data={DEFAULT_LANGUAGES}
               keyExtractor={(item) => item.code}
+              style={styles.list}
               renderItem={({ item }) => (
                 <Pressable
                   onPress={() => {
@@ -182,5 +183,6 @@ const styles = StyleSheet.create({
   sheet: { width: 260, maxHeight: 420, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 8, paddingHorizontal: Spacing.three },
   rowLabel: { flex: 1 },
+  list: { maxHeight: 340 },
   actions: { alignItems: 'flex-start' },
 });
