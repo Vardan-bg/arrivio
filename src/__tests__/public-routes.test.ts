@@ -54,4 +54,12 @@ describe('public route SEO coverage', () => {
     expect(entries).not.toContain('queues');
     expect(entries).not.toContain('browse');
   });
+
+  it('keeps every route group under [locale] (only the legacy attendance redirect is unprefixed)', () => {
+    const appDir = join(process.cwd(), 'src', 'app');
+    const dirs = readdirSync(appDir)
+      .filter((name) => statSync(join(appDir, name)).isDirectory())
+      .sort();
+    expect(dirs).toEqual(['[locale]', 'attendance']);
+  });
 });

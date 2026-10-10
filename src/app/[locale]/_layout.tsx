@@ -43,6 +43,12 @@ export default function LocaleLayout() {
       <Stack.Screen name="events/[id]" options={{ title: '' }} />
       {/* Private group keeps its own header; hide this outer one to avoid two. */}
       <Stack.Screen name="(app)" options={{ headerShown: false }} />
+      {/* Auth + technical routes manage their own chrome. */}
+      <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+      <Stack.Screen name="verify/[queueId]/[code]" options={{ headerShown: false }} />
+      <Stack.Screen name="queues/[id]/operator" options={{ headerShown: false }} />
+      <Stack.Screen name="queues/[id]/operator/sign-in" options={{ headerShown: false }} />
+      <Stack.Screen name="queues/[id]/operator/sign-up" options={{ headerShown: false }} />
     </Stack>
   );
 }

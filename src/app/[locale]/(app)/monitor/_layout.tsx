@@ -19,8 +19,8 @@ export default function MonitorLayout() {
   if (!user) {
     const parts = pathname.split('/');
     const queueId = parts[2];
-    if (queueId) return <Redirect href={`/(auth)/monitor/${queueId}/sign-in` as any} />;
-    return <Redirect href={'/(auth)/sign-in' as any} />;
+    if (queueId) return <Redirect href={`${lhref('/')}monitor/${queueId}/sign-in` as any} />;
+    return <Redirect href={lhref('/sign-in') as any} />;
   }
 
   const queueId = pathname.split('/')[2];

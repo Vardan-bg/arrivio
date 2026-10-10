@@ -401,7 +401,7 @@ export default function OrgDetailScreen() {
                         typeof window !== 'undefined'
                           ? `${window.location.protocol}//${window.location.host}`
                           : '';
-                      await Clipboard.setStringAsync(`${base}/queues/${item.id}/operator/sign-in`);
+                      await Clipboard.setStringAsync(`${base}${lhref('/queues/' + item.id + '/operator/sign-in')}`);
                     }}
                   />
                 </View>

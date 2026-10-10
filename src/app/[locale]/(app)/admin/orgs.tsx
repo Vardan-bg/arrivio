@@ -147,7 +147,7 @@ export default function AdminOrgsScreen() {
   }
 
   if (isLoading) return null;
-  if (!user) return <Redirect href={'/(auth)/sign-in' as any} />;
+  if (!user) return <Redirect href={lhref('/sign-in') as any} />;
   if (!profile?.is_admin && !profile?.is_reviewer) {
     return <Redirect href={lhref('/') as any} />;
   }

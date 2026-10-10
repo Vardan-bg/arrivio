@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -32,12 +33,12 @@ export default function OperatorSignUpPage() {
     checkQueueInvitation(urlEmail, id)
       .then((ok) => {
         if (!ok) {
-          router.replace(`/queues/${id}/operator/sign-in?email=${encodeURIComponent(urlEmail)}`);
+          router.replace(lhref('/queues/' + id + '/operator/sign-in?email=' + encodeURIComponent(urlEmail)) as any);
         } else {
           setChecking(false);
         }
       })
-      .catch(() => router.replace(`/queues/${id}/operator/sign-in?email=${encodeURIComponent(urlEmail)}`));
+      .catch(() => router.replace(lhref('/queues/' + id + '/operator/sign-in?email=' + encodeURIComponent(urlEmail)) as any));
   }, [id, urlEmail]);
 
   async function handleSignUp() {
@@ -79,7 +80,7 @@ export default function OperatorSignUpPage() {
               style={styles.btn}
               onPress={() => {
                 const p = urlToken ? `?email=${encodeURIComponent(urlEmail!)}&token=${encodeURIComponent(urlToken)}` : `?email=${encodeURIComponent(urlEmail!)}`;
-                router.replace(`/queues/${id}/operator/sign-in${p}` as any);
+                router.replace(lhref('/queues/' + id + '/operator/sign-in' + p) as any);
               }}
             >
               <ThemedText style={styles.btnText}>{t('auth.signIn')}</ThemedText>

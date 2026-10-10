@@ -58,7 +58,7 @@ export default function OperatorEntryPage() {
       const tokenParam = t ? `&token=${encodeURIComponent(t)}` : '';
       const exists = await emailExists(e).catch(() => false);
       const dest = exists ? 'sign-in' : 'sign-up';
-      router.replace(`/queues/${id}/operator/${dest}?email=${encodeURIComponent(e)}${tokenParam}`);
+      router.replace(lhref('/queues/' + id + '/operator/' + dest + '?email=' + encodeURIComponent(e) + tokenParam) as any);
     })();
   }, [isLoading, user, id, urlEmail, urlToken, refreshProfile]);
 

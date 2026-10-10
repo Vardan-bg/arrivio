@@ -6,6 +6,8 @@ import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
+import { lhref } from '@/lib/i18n/href';
+
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -56,7 +58,7 @@ export default function QueueOperatorsScreen() {
   const [workspaceLinkCopied, setWorkspaceLinkCopied] = useState(false);
 
   const operatorWorkspaceUrl = useMemo(
-    () => (id ? Linking.createURL(`/queues/${id}/operator/sign-in`) : ''),
+      () => (id ? Linking.createURL(lhref('/queues/' + id + '/operator/sign-in')) : ''),
     [id],
   );
   const allAssignments = [...globalAssignments, ...queueAssignments];
@@ -67,7 +69,7 @@ export default function QueueOperatorsScreen() {
       : '';
     const params = new URLSearchParams({ email: inviteEmail });
     if (token) params.set('token', token);
-    return `${base}/queues/${id}/operator?${params}`;
+    return `${base}${lhref('/queues/' + id + '/operator')}?${params}`;
   }, [id]);
 
   function openShareLink(url: string) {

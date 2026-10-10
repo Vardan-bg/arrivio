@@ -7,7 +7,7 @@ type RequireProps = { role: 'owner' | 'operator' | 'authenticated'; children: Re
 export function RequireRole({ role, children }: RequireProps) {
   const { profile, user, isLoading } = useAuth();
   if (isLoading) return null;
-  if (!user) return <Redirect href={'/(auth)/sign-in' as any} />;
+  if (!user) return <Redirect href={lhref('/sign-in') as any} />;
   if (role === 'authenticated') return <>{children}</>;
   if (!profile) return null;
   const allowed =

@@ -66,13 +66,13 @@ export default function SignUpScreen() {
 
         <Button title={loading ? t('common.loading') : t('auth.signUp')} onPress={handleSignUp} loading={loading} />
 
-        <Pressable onPress={() => router.push('/(auth)/sign-in' as any)}>
+        <Pressable onPress={() => router.push(lhref('/sign-in') as any)}>
           <ThemedText type="link">{t('auth.signIn')}</ThemedText>
         </Pressable>
 
         <ThemedText type="small" style={styles.businessText}>
           {t('role.runningBusiness')}
-          <ThemedText type="linkPrimary" onPress={() => router.push('/(auth)/owner/register' as any)}>
+          <ThemedText type="linkPrimary" onPress={() => router.push(lhref('/owner/register') as any)}>
             {' '}{t('role.registerAsOwner')}
           </ThemedText>
         </ThemedText>

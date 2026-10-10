@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 'use client';
 
 import { useEffect } from 'react';
@@ -14,7 +15,7 @@ export default function MonitorSignOutScreen() {
   const { signOut } = useAuth();
 
   useEffect(() => {
-    signOut('/(auth)/sign-in');
+    signOut(lhref('/sign-in'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

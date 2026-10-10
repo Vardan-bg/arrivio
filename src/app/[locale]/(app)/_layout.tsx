@@ -48,14 +48,14 @@ export default function AppLayout() {
         return (
           <Fragment>
             <NoIndexHead />
-            <Redirect href={`/(auth)/monitor/${queueId}/sign-in` as any} />
+            <Redirect href={`${lhref('/')}monitor/${queueId}/sign-in` as any} />
           </Fragment>
         );
     }
     return (
       <Fragment>
         <NoIndexHead />
-        <Redirect href={'/(auth)/sign-in' as any} />
+        <Redirect href={lhref('/sign-in') as any} />
       </Fragment>
     );
   }

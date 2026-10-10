@@ -1,5 +1,5 @@
 import { lhref } from '@/lib/i18n/href';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,40 +7,47 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { authErrorMessage } from '@/lib/auth-utils';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
-export default function BusinessLoginScreen() {
+export default function SignInScreen() {
   const { t } = useTranslation();
   const { signIn } = useAuth();
+  const { error: urlError } = useLocalSearchParams<{ error?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const errorShown = useRef(false);
   const passwordRef = useRef<TextInput | null>(null);
+
+  useEffect(() => {
+    if (urlError === 'not_invited' && !errorShown.current) {
+      errorShown.current = true;
+      // Defer setState to avoid cascading render warning
+      const id = setTimeout(() => setError(t('queue.manage.inviteNotFound')), 0);
+      return () => clearTimeout(id);
+    }
+  }, [urlError, t]);
 
   async function handleSignIn() {
     if (loading) return;
     if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
     setLoading(true);
     setError(null);
-    const { error } = await signIn(email, password, 'owner');
-    if (error) { setError(authErrorMessage(error, t)); setLoading(false); return; }
-    router.replace(`${lhref('')}/owner` as any);
+    const { error } = await signIn(email, password, 'user');
+    if (error) setError(authErrorMessage(error, t));
+    else router.replace(lhref('/') as any);
     setLoading(false);
   }
 
   return (
     <SafeAreaView style={styles.container}>
       <ThemedView style={styles.inner}>
-        <Pressable onPress={() => router.back()}>
-          <ThemedText type="link">{t('common.back')}</ThemedText>
-        </Pressable>
-
-        <ThemedText type="title">{t('role.adminAccess')}</ThemedText>
-        <ThemedText type="small">{t('role.adminHint')}</ThemedText>
+        <ThemedText type="title">{t('auth.signIn')}</ThemedText>
 
         <ThemedInput
           style={styles.input}
@@ -66,13 +73,18 @@ export default function BusinessLoginScreen() {
 
         {error && <ThemedText style={styles.error}>{error}</ThemedText>}
 
-        <Pressable style={styles.button} onPress={handleSignIn} disabled={loading}>
-          <ThemedText style={styles.buttonText}>{loading ? t('common.loading') : t('auth.signIn')}</ThemedText>
+        <Button title={loading ? t('common.loading') : t('auth.signIn')} onPress={handleSignIn} loading={loading} />
+
+        <Pressable onPress={() => router.push(lhref('/sign-up') as any)}>
+          <ThemedText type="link">{t('auth.signUp')}</ThemedText>
         </Pressable>
 
-        <Pressable onPress={() => router.push('/(auth)/owner/register' as any)}>
-          <ThemedText type="linkPrimary">{t('role.registerAsOwner')}</ThemedText>
-        </Pressable>
+        <ThemedText type="small" style={styles.adminText}>
+          {t('role.adminAccessQuestion')}
+          <ThemedText type="linkPrimary" onPress={() => router.push(lhref('/owner/sign-in') as any)}>
+            {' '}{t('role.adminAccess')}
+          </ThemedText>
+        </ThemedText>
       </ThemedView>
     </SafeAreaView>
   );
@@ -97,12 +109,6 @@ const styles = StyleSheet.create({
     padding: Spacing.two,
     fontSize: 16,
   },
-  button: {
-    backgroundColor: '#333',
-    padding: Spacing.two,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  buttonText: { color: '#fff', fontWeight: '600' },
   error: { color: 'red' },
+  adminText: { marginTop: Spacing.three, textAlign: 'center' },
 });

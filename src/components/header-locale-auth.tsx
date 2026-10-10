@@ -1,3 +1,4 @@
+import { lhref } from '@/lib/i18n/href';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
@@ -20,7 +21,7 @@ export function HeaderLocaleAuth() {
         <HeaderRight />
       ) : (
         <Pressable
-          onPress={() => router.push('/(auth)/sign-in' as never)}
+          onPress={() => router.push(lhref('/sign-in') as never)}
           style={styles.signIn}
           accessibilityRole="button"
         >
