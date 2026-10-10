@@ -1,12 +1,20 @@
 import { Platform } from 'react-native';
+import { useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 
 import { apiFetch } from '@/lib/api-client';
+import { lhref } from '@/lib/i18n/href';
 import { getToken } from '@/lib/token-store';
 
 /**
- * Push reminders (J1). The backend owns the schedule; the client only registers
+ * Client side of the push channel. This is the **native** implementation;
+ * `push.web.ts` is a no-op stub. Splitting by platform keeps `expo-notifications`
+ * (a native module with import-time side effects) out of the web bundle, where
+ * it is unsupported and warns on every SSR render.
+ *
+ * Push reminders (J1): the backend owns the schedule; the client only registers
  * where to reach it. Expo Go on a physical device yields a real Expo push token;
  * web has none, and simulators/emulators cannot receive remote push, so both
  * are skipped quietly.
@@ -97,6 +105,46 @@ export async function registerForPush(authToken?: string | null): Promise<string
     console.warn('[push] registration failed:', error instanceof Error ? error.message : error);
     return null;
   }
+}
+
+/**
+ * Show reminders as banners even while the app is open (J1); Expo hides
+ * foreground notifications by default. Call once at app start.
+ */
+export function configureForegroundNotifications(): void {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
+
+/** Open the screen a notification points at (currently freed-slot offers). */
+function routeFromNotification(data: Record<string, unknown> | undefined | null): string | null {
+  if (!data || data.type !== 'freed_slot' || typeof data.queueId !== 'string') return null;
+  const assignment =
+    typeof data.assignmentId === 'string' ? `?assignment=${data.assignmentId}` : '';
+  return `${lhref('/queues/')}${data.queueId}/watch${assignment}`;
+}
+
+/** Route notification taps: while the app is running and on cold start. */
+export function useNotificationRouting(): void {
+  useEffect(() => {
+    const open = (response: Notifications.NotificationResponse | null) => {
+      const route = routeFromNotification(
+        response?.notification.request.content.data as Record<string, unknown> | undefined,
+      );
+      if (route) router.push(route as never);
+    };
+    // Tapping while the app is running.
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    // Cold start: the tap that launched the app.
+    void Notifications.getLastNotificationResponseAsync().then(open);
+    return () => sub.remove();
+  }, []);
 }
 
 /** Forget this device on sign-out so reminders stop reaching it. */
