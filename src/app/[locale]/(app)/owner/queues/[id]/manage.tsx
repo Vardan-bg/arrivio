@@ -440,12 +440,7 @@ export default function QueueManageScreen() {
       </CollapsibleSection>
 
       <CollapsibleSection title={t('queue.basicInfo')} defaultOpen>
-        <ThemedText type="small">{t('queue.name')}</ThemedText>
-        <ThemedInput value={name} onChangeText={setName} />
-
-        <ThemedText type="small">{t('queue.description')}</ThemedText>
-        <ThemedInput value={description} onChangeText={setDescription} multiline />
-
+        {/* Name & description are edited in the "Content language" section. */}
         <ThemedText type="small">{t('queue.capacity')}</ThemedText>
         <ThemedInput value={capacity} onChangeText={setCapacity} keyboardType="number-pad" />
 

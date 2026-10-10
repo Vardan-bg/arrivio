@@ -225,7 +225,7 @@ export default function OrgDetailScreen() {
             <View style={styles.headerBlock}>
               {editing ? (
                 <View style={{ gap: Spacing.two }}>
-                  <OrgForm value={form} onPatch={patch} />
+                  <OrgForm value={form} onPatch={patch} hideText />
                   <TranslationEditor kind="org" id={org.id} includeAddress />
                   <View style={{ flexDirection: 'row', gap: Spacing.two }}>
                     <Button
