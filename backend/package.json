@@ -8,7 +8,8 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config tests/vitest.config.ts",
-    "test:watch": "vitest --config tests/vitest.config.ts"
+    "test:watch": "vitest --config tests/vitest.config.ts",
+    "seed:local": "node scripts/seed-local.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11.1.0",
