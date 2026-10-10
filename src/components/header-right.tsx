@@ -24,8 +24,9 @@ const DASHBOARDS: Record<UserRole, string> = {
 export function HeaderRight() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { availableRoles, switchView, signOut, activeView, user } = useAuth();
+  const { availableRoles, switchView, signOut, activeView, user, profile } = useAuth();
   const { preference, toggleTheme } = useThemeContext();
+  const [showRoles, setShowRoles] = useState(false);
   const pathname = usePathname();
   const [showDropdown, setShowDropdown] = useState(false);
   // Keyed by user id so a previous account's entitlements never leak.
@@ -107,18 +108,35 @@ export function HeaderRight() {
             )}
             {switchableRoles.length > 1 && (
               <>
-                <ThemedText style={styles.menuLabel}>{t('common.settings')}</ThemedText>
-                {switchableRoles.map((r) => (
-                  <Pressable
-                    key={r}
-                    accessibilityRole="button"
-                    style={styles.menuItem}
-                    onPress={() => handleSwitch(r)}
-                  >
-                    <ThemedText>{t(`role.${r}`)}</ThemedText>
-                    {r === activeView && <Check size={14} color={theme.text} />}
-                  </Pressable>
-                ))}
+                {/* Collapsed role selector: one line until tapped, so a long
+                    role list doesn't dominate the menu. */}
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.menuItem}
+                  onPress={() => setShowRoles((v) => !v)}
+                >
+                  <View style={styles.menuItemLeft}>
+                    <ThemedText>
+                      {t('common.settings')}: {t(`role.${activeView}`)}
+                    </ThemedText>
+                  </View>
+                  <ThemedText themeColor="textSecondary">{showRoles ? '▾' : '▸'}</ThemedText>
+                </Pressable>
+                {showRoles &&
+                  switchableRoles.map((r) => (
+                    <Pressable
+                      key={r}
+                      accessibilityRole="button"
+                      style={styles.menuItem}
+                      onPress={() => {
+                        handleSwitch(r);
+                        setShowRoles(false);
+                      }}
+                    >
+                      <ThemedText>{t(`role.${r}`)}</ThemedText>
+                      {r === activeView && <Check size={14} color={theme.text} />}
+                    </Pressable>
+                  ))}
                 <View style={[styles.divider, { backgroundColor: theme.border }]} />
               </>
             )}
@@ -212,6 +230,23 @@ export function HeaderRight() {
                   </View>
                 </Pressable>
                 <View style={[styles.divider, { backgroundColor: theme.border }]} />
+              </>
+            )}
+            {profile?.is_admin && (
+              <>
+                <View style={[styles.divider, { backgroundColor: theme.border }]} />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    close();
+                    router.push(`${lhref('')}/admin/seo` as any);
+                  }}
+                  style={styles.menuItem}
+                >
+                  <View style={styles.menuItemLeft}>
+                    <ThemedText>{t('admin.seoTitle', 'Search indexing')}</ThemedText>
+                  </View>
+                </Pressable>
               </>
             )}
             <Pressable accessibilityRole="button" onPress={() => signOut()} style={styles.menuItem}>
