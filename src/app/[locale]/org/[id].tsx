@@ -62,8 +62,8 @@ export default function PublicOrganizationPage() {
         <PublicLink href={`${lhref('/browse/org/')}${org.id}`} label={t('browse.queuesTitle')}>
           <ThemedText type="linkPrimary">{t('browse.queuesTitle')}</ThemedText>
         </PublicLink>
-        <PublicLink href={lhref('/browse')} label={t('browse.title', 'Browse')}>
-          <ThemedText type="linkPrimary">{t('browse.title', 'Browse')}</ThemedText>
+        <PublicLink href={lhref('/browse')} label={t('browse.title')}>
+          <ThemedText type="linkPrimary">{t('browse.title')}</ThemedText>
         </PublicLink>
       </PublicShell>
     </>

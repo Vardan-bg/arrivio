@@ -1,0 +1,59 @@
+import { Platform, Text } from 'react-native';
+import { fireEvent, render } from '@testing-library/react-native';
+import { router } from 'expo-router';
+
+import { PublicLink } from '@/components/public-link';
+
+// babel-jest hoists this above the imports, so `router` below is the mock.
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+
+const push = router.push as unknown as jest.Mock;
+const ORIGINAL_OS = Platform.OS;
+
+type AnchorJson = {
+  type: string;
+  props: { href: string; 'aria-label'?: string; onClick: (e: ModifierClick) => void };
+};
+type ModifierClick = { preventDefault: () => void; metaKey?: boolean };
+
+describe('PublicLink', () => {
+  afterEach(() => {
+    push.mockClear();
+    Platform.OS = ORIGINAL_OS;
+  });
+
+  it('renders a real <a href> on web and intercepts the click for SPA nav', async () => {
+    Platform.OS = 'web';
+    const tree = await render(
+      <PublicLink href="/en/events/1" label="Event">
+        <Text>Event</Text>
+      </PublicLink>,
+    );
+    const json = tree.toJSON() as unknown as AnchorJson;
+    expect(json.type).toBe('a');
+    expect(json.props.href).toBe('/en/events/1');
+    expect(json.props['aria-label']).toBe('Event');
+
+    const preventDefault = jest.fn();
+    json.props.onClick({ preventDefault });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/en/events/1');
+
+    // Modifier-clicks must stay native (new tab / window), and not re-navigate.
+    const modifier = jest.fn();
+    json.props.onClick({ preventDefault: modifier, metaKey: true });
+    expect(modifier).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it('navigates through a link-role pressable on native', async () => {
+    Platform.OS = 'ios';
+    const tree = await render(
+      <PublicLink href="/en/queues/9" label="Clinic">
+        <Text>Clinic</Text>
+      </PublicLink>,
+    );
+    fireEvent.press(tree.getByLabelText('Clinic'));
+    expect(push).toHaveBeenCalledWith('/en/queues/9');
+  });
+});

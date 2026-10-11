@@ -262,17 +262,16 @@ export default function UserDashboard() {
         ];
 
   const renderCategoryChip = (cat: (typeof QUEUE_CATEGORIES)[number]) => (
-    <PublicLink
-      key={cat.value}
-      href={`${lhref('/browse/')}${cat.value}`}
-      label={t(cat.labelKey)}
-      style={[
-        styles.catChip,
-        { borderColor: theme.border, backgroundColor: theme.backgroundElement },
-      ]}
-    >
-      <cat.icon size={18} color={cat.color} strokeWidth={2.2} />
-      <ThemedText type="small">{t(cat.labelKey)}</ThemedText>
+    <PublicLink key={cat.value} href={`${lhref('/browse/')}${cat.value}`} label={t(cat.labelKey)}>
+      <ThemedView
+        style={[
+          styles.catChip,
+          { borderColor: theme.border, backgroundColor: theme.backgroundElement },
+        ]}
+      >
+        <cat.icon size={18} color={cat.color} strokeWidth={2.2} />
+        <ThemedText type="small">{t(cat.labelKey)}</ThemedText>
+      </ThemedView>
     </PublicLink>
   );
 

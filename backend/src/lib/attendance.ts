@@ -774,7 +774,7 @@ export async function rsvp(
         select ao.id, ao.queue_id, q.name as queue_name, q.organization_id,
                coalesce(o.name, '') as organization_name,
                ao.starts_at, ao.ends_at, ao.timezone,
-           ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
+               ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
                ao.status, ao.created_at, ao.updated_at
         from attendance_occurrences ao
         join queues q on q.id = ao.queue_id

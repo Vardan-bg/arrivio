@@ -28,7 +28,7 @@ export default function PublicBrowse() {
   return (
     <>
       <SeoHead meta={meta} />
-      <PublicShell title={t('browse.title', 'Browse')} description="By category">
+      <PublicShell title={t('browse.title')} description={t('browse.subtitle')}>
         {QUEUE_CATEGORIES.map((category) => (
           <PublicLink
             key={category.value}

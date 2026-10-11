@@ -637,6 +637,8 @@
     "useGps": "Use my current location"
   },
   "browse": {
+    "title": "Browse",
+    "subtitle": "By category",
     "noOrgs": "No organizations in this category yet.",
     "noEvents": "No upcoming events in this category yet.",
     "queueCount": "{{count}} queues",

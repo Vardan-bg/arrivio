@@ -516,3 +516,17 @@ fallback, runtime UI localization and social share row landed in the multilingua
   **Play App Signing** SHA-256 in `assetlinks.json` (currently the EAS *development* keystore's
   fingerprint). Verify with Apple's AASA validator and Google's assetlinks tester. Requires a new
   native build (config change).
+- **Content-Type caveat:** `assetlinks.json` is fine (`.json`), but `apple-app-site-association`
+  has no extension and Apple requires it served as `application/json`. Cloudflare Pages (the
+  planned host) would serve it as `application/octet-stream` — add a `public/_headers` entry
+  (`/.well-known/apple-app-site-association` → `Content-Type: application/json`) when hosting is
+  chosen. Other hosts may need the equivalent.
+
+**Known limitations / deliberate calls**
+- `going_count` is trigger-maintained on `attendance_registrations`; the trigger recomputes only
+  the row's own occurrence, so an `UPDATE ... SET occurrence_id` (manual SQL — no app path does
+  this) would leave the old occurrence stale.
+- Structured data `image` uses the **raw** cover URL while `og:image` uses the Supabase
+  `render/image` 1200×630 crop. Intentional: social cards want the fixed crop, schema/image
+  search wants the original. (If we ever add `ImageObject` width/height, switch this one to the
+  render URL so the dimensions are knowable.)

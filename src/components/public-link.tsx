@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react';
-import { Platform, Pressable, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable } from 'react-native';
 import { router } from 'expo-router';
 
 /**
@@ -7,17 +7,18 @@ import { router } from 'expo-router';
  * (so search crawlers can follow it and pass link equity) while intercepting
  * the click for client-side navigation; on native it is a plain Pressable.
  *
- * Use this instead of a `Pressable` + `router.push` for links to public pages.
+ * The link itself carries no styling — a raw `<a>` cannot take React Native
+ * style props, so a `style` here would be silently ignored on web. Style the
+ * content instead (the chip/card `ThemedView`), as `EventCard`/`ServiceCard` do,
+ * so both platforms look the same.
  */
 export function PublicLink({
   href,
   children,
-  style,
   label,
 }: {
   href: string;
   children: ReactNode;
-  style?: StyleProp<ViewStyle>;
   label?: string;
 }) {
   if (Platform.OS === 'web') {
@@ -47,7 +48,6 @@ export function PublicLink({
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={label}
-      style={style}
       onPress={() => router.push(href as never)}
     >
       {children}
