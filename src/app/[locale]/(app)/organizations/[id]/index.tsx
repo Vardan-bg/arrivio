@@ -1,5 +1,5 @@
 import { lhref } from '@/lib/i18n/href';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import { Button } from '@/components/button';
 import { Segmented } from '@/components/segmented';
 import { StatCard } from '@/components/stat-card';
 import { emptyOrgForm, OrgForm, type OrgFormValue } from '@/components/org-form';
-import { TranslationEditor } from '@/components/translation-editor';
+import { TranslationEditor, type TranslationEditorHandle } from '@/components/translation-editor';
 import { ApiError } from '@/lib/api-client';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -73,6 +73,7 @@ export default function OrgDetailScreen() {
 
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<OrgFormValue>(emptyOrgForm);
+  const trRef = useRef<TranslationEditorHandle>(null);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -156,6 +157,7 @@ export default function OrgDetailScreen() {
       registration_id: form.registrationId.trim() || null,
     });
     if (updated) setOrg(updated);
+    await trRef.current?.saveAll();
     setSaving(false);
     setEditing(false);
   }
@@ -219,7 +221,7 @@ export default function OrgDetailScreen() {
               {editing ? (
                 <View style={{ gap: Spacing.two }}>
                   <OrgForm value={form} onPatch={patch} hideText hideLocation />
-                  <TranslationEditor kind="org" id={org.id} includeLocation />
+                  <TranslationEditor ref={trRef} kind="org" id={org.id} includeLocation />
                   <View style={{ flexDirection: 'row', gap: Spacing.two }}>
                     <Button
                       title={saving ? t('common.saving') : t('common.save')}

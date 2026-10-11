@@ -1,6 +1,6 @@
 import { lhref } from '@/lib/i18n/href';
-import { TranslationEditor } from '@/components/translation-editor';
-import { useCallback, useMemo, useState } from 'react';
+import { TranslationEditor, type TranslationEditorHandle } from '@/components/translation-editor';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -90,6 +90,7 @@ export default function QueueManageScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const trRef = useRef<TranslationEditorHandle>(null);
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<string>('listed');
   const [myOrg, setMyOrg] = useState<Tables<'organizations'> | null>(null);
@@ -290,6 +291,7 @@ export default function QueueManageScreen() {
         working_hours: buildWorkingHoursJson() as any,
       });
       if (!queue) setError(t('common.error'));
+      await trRef.current?.saveAll();
     } catch (error) {
       setError(queueMutationError(error, t));
     } finally {
@@ -362,7 +364,7 @@ export default function QueueManageScreen() {
       </CollapsibleSection>
 
       <CollapsibleSection title={t('translations.title', 'Content language')} defaultOpen={false}>
-        <TranslationEditor kind="queue" id={id} includeLocation />
+        <TranslationEditor ref={trRef} kind="queue" id={id} includeLocation />
       </CollapsibleSection>
 
       <CollapsibleSection title={t('queue.basicInfo')} defaultOpen>
