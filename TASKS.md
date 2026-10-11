@@ -470,11 +470,12 @@ fallback, runtime UI localization and social share row landed in the multilingua
 (see AGENTS.md → "Web SEO export, runtime UI localization & hosting").
 
 **Discovery / indexing**
-- **Real `<a href>` internal links** — started: public navigation uses `PublicLink`
-  (`src/components/public-link.tsx`) on home event/service cards + category chips, category org
-  cards, and org queue cards. Remaining: cross-links on queue/event/org detail pages, the events
-  feed on other surfaces, and any remaining `Pressable` + `router.push` to a public page (each is
-  a missed internal link / no link equity).
+- ~~**Real `<a href>` internal links**~~ **Done.** Every indexable page type now ships real anchors
+  (verified in `dist/`): home 39, `/browse` 14 (category list), category → org cards, org list →
+  queue cards, `/org/<id>` → its queues + browse, queue → org + category, event title → its queue,
+  `/features` → both plan pages, plan page → hub + the other plan. `PublicShell` gained
+  `titleHref`. **Gotcha:** the **SSG preview branch** (`if (!entity && publicEntity)`) is what is
+  written into the exported HTML — links must live there, not only in the interactive branch.
 - **`SearchAction`** (sitelinks search box) — needs a public search page.
 - **`FAQPage`** on `/features` — Q&A built from the feature descriptions (FAQ rich results).
 - **`openingHoursSpecification`** — add `working_hours` to the public queue select.
@@ -484,11 +485,17 @@ fallback, runtime UI localization and social share row landed in the multilingua
   Results Test.
 
 **Social sharing**
+- ~~**Preview cards for chat apps**~~ **Done.** Every page emits
+  `og:title/description/url/type/site_name/image` — the cover through Supabase's `render/image`
+  endpoint (cropped to 1200×630, CDN-cached) or the brand card (`public/og-default.png`, a real
+  1200×630 asset) — plus `og:image:width/height` **only when the size is known** (brand card, or a
+  Storage-resized cover; an external cover URL keeps its own unknown size) and
+  `twitter:card: summary_large_image`. WhatsApp/Telegram cache previews, so a replaced cover needs
+  a re-scrape before it shows.
 - Add `ShareRow` to **queue** and **org** pages (events done).
 - **Native system share sheet** ("More…" → `Share.share({ url, message })`) — covers networks with
   no URL intents (Instagram, TikTok).
 - **Event QR** ("Show QR", `QRCodeDisplay` exists) for offline/at-venue sharing.
-- **`og:image:width`/`og:image:height`** (1200×630) for richer WhatsApp/Telegram previews.
 
 **Deep links (started)**
 - `app.json` has iOS `associatedDomains` (`applinks:arrivio.app`) and Android `intentFilters`
