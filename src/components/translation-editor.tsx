@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import { useLocale } from '@/contexts/locale';
 import { flagUrl } from '@/lib/i18n/flags';
 import {
   getOrgTranslations,
@@ -79,6 +79,7 @@ export const TranslationEditor = forwardRef<
 >(function TranslationEditor({ kind, id, includeLocation = false }, ref) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { languages } = useLocale();
   const [bundle, setBundle] = useState<TranslationBundle | null>(null);
   const [locale, setLocale] = useState('en');
   const [fields, setFields] = useState<Fields>(EMPTY);
@@ -217,7 +218,7 @@ export const TranslationEditor = forwardRef<
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
           <ThemedView style={[styles.sheet, { borderColor: theme.border }]}>
             <FlatList
-              data={DEFAULT_LANGUAGES}
+              data={languages}
               keyExtractor={(item) => item.code}
               style={styles.list}
               renderItem={({ item }) => (

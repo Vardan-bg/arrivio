@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
@@ -11,7 +12,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import { useLocale } from '@/contexts/locale';
 import {
   addLanguage,
   getSeoCatalog,
@@ -23,12 +24,14 @@ import {
 
 const PAGE_SIZE = 20;
 const TYPES: (SeoPageType | 'all')[] = ['all', 'static', 'organization', 'queue', 'event'];
+const COUNTS_KEY = 'arrivio.translateCounts';
 
 /** Admin-only: control whether each public page is eligible for indexing. */
 export default function SeoAdminScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { profile, isLoading } = useAuth();
+  const { languages, refreshLanguages } = useLocale();
 
   const [items, setItems] = useState<SeoCatalogItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -36,16 +39,35 @@ export default function SeoAdminScreen() {
   const [q, setQ] = useState('');
   const [type, setType] = useState<SeoPageType | 'all'>('all');
   const [loading, setLoading] = useState(true);
-  const [lang, setLang] = useState({ code: '', english: '', native: '' });
+  const [lang, setLang] = useState({ code: '', english: '', native: '', flag: '', rtl: false });
   const [adding, setAdding] = useState(false);
 
   const [selected, setSelected] = useState<string[]>([]);
   const [translating, setTranslating] = useState(false);
   const [translated, setTranslated] = useState<Record<string, Record<string, unknown>> | null>(null);
   const [translateMsg, setTranslateMsg] = useState<string | null>(null);
+  /** How many times each language's UI file has been generated (local). */
+  const [counts, setCounts] = useState<Record<string, number>>({});
 
-  const translatable = DEFAULT_LANGUAGES.filter((l) => l.code !== 'en');
+  const translatable = languages.filter((l) => l.code !== 'en');
   const allSelected = translatable.length > 0 && selected.length === translatable.length;
+
+  useEffect(() => {
+    AsyncStorage.getItem(COUNTS_KEY)
+      .then((raw) => {
+        if (raw) setCounts(JSON.parse(raw) as Record<string, number>);
+      })
+      .catch(() => {});
+  }, []);
+
+  function bumpCounts(codes: string[]) {
+    setCounts((prev) => {
+      const next = { ...prev };
+      for (const code of codes) next[code] = (next[code] ?? 0) + 1;
+      void AsyncStorage.setItem(COUNTS_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }
 
   function toggleLocale(code: string) {
     setSelected((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
@@ -58,6 +80,7 @@ export default function SeoAdminScreen() {
     try {
       const files = await translateLocales(selected);
       setTranslated(files);
+      bumpCounts(Object.keys(files));
       setTranslateMsg(t('admin.translateReady', { count: Object.keys(files).length }));
     } catch {
       setTranslateMsg(t('common.error'));
@@ -187,7 +210,7 @@ export default function SeoAdminScreen() {
         <ThemedView style={[styles.card, { borderColor: theme.border }]}>
           <ThemedText type="smallBold">{t('admin.addLanguage', 'Add language')}</ThemedText>
           <View style={styles.langRow}>
-            {(['code', 'english', 'native'] as const).map((field) => (
+            {(['code', 'english', 'native', 'flag'] as const).map((field) => (
               <TextInput
                 key={field}
                 value={lang[field]}
@@ -198,6 +221,13 @@ export default function SeoAdminScreen() {
                 style={[styles.langInput, { color: theme.text, borderColor: theme.border }]}
               />
             ))}
+          </View>
+          <View style={styles.langRow}>
+            <ThemedText type="small">{t('admin.rtl', 'Right-to-left')}</ThemedText>
+            <Switch
+              value={lang.rtl}
+              onValueChange={(v) => setLang((prev) => ({ ...prev, rtl: v }))}
+            />
             <Button
               title={t('common.add')}
               loading={adding}
@@ -205,8 +235,15 @@ export default function SeoAdminScreen() {
               onPress={async () => {
                 setAdding(true);
                 try {
-                  await addLanguage({ code: lang.code, englishName: lang.english, nativeName: lang.native });
-                  setLang({ code: '', english: '', native: '' });
+                  await addLanguage({
+                    code: lang.code,
+                    englishName: lang.english,
+                    nativeName: lang.native,
+                    flag: lang.flag || undefined,
+                    rtl: lang.rtl,
+                  });
+                  setLang({ code: '', english: '', native: '', flag: '', rtl: false });
+                  await refreshLanguages();
                 } finally {
                   setAdding(false);
                 }
@@ -242,6 +279,9 @@ export default function SeoAdminScreen() {
                 ]}
               >
                 <ThemedText type="small">{l.nativeName}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {counts[l.code] ?? 0}
+                </ThemedText>
               </Pressable>
             ))}
           </View>
@@ -279,7 +319,7 @@ const styles = StyleSheet.create({
   filters: { gap: Spacing.two },
   search: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   center: { padding: Spacing.three, alignItems: 'center' },
   row: {
     flexDirection: 'row',

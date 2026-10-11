@@ -501,7 +501,8 @@
     "translateReady": "{{count}} archivo(s) de idioma listos.",
     "translateCopied": "{{file}} copiado al portapapeles.",
     "selectAll": "Seleccionar todo",
-    "clearAll": "Limpiar"
+    "clearAll": "Limpiar",
+    "rtl": "De derecha a izquierda"
   },
   "org": {
     "create": "Crear Organización",

@@ -501,7 +501,8 @@
     "translateReady": "{{count}} locale file(s) ready.",
     "translateCopied": "{{file}} copied to clipboard.",
     "selectAll": "Select all",
-    "clearAll": "Clear"
+    "clearAll": "Clear",
+    "rtl": "Right-to-left"
   },
   "org": {
     "create": "Create Organization",
