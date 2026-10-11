@@ -635,6 +635,12 @@
     "seoDescription": "Browse local services and events by category on Arrivio — book a slot or RSVP in seconds.",
     "categorySeoDescription": "Browse {{category}} services and events on Arrivio — book a slot, join a live queue or RSVP in seconds."
   },
+  "share": {
+    "title": "Share",
+    "email": "Email",
+    "copyLink": "Copy link",
+    "copied": "Copied"
+  },
   "monitor": {
     "signInTitle": "Monitor Sign In",
     "signInHint": "Enter the entrance monitor credentials provided by the queue owner.",

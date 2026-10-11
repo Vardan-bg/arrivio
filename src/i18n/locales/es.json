@@ -635,6 +635,12 @@
     "seoDescription": "Explora servicios y eventos locales por categoría en Arrivio — reserva un turno o confirma tu asistencia en segundos.",
     "categorySeoDescription": "Explora servicios y eventos de {{category}} en Arrivio — reserva un turno, únete a una cola en vivo o confirma tu asistencia en segundos."
   },
+  "share": {
+    "title": "Compartir",
+    "email": "Correo",
+    "copyLink": "Copiar enlace",
+    "copied": "Copiado"
+  },
   "monitor": {
     "signInTitle": "Inicio de sesión — Monitor",
     "signInHint": "Ingresa las credenciales de monitor proporcionadas por el dueño de la cola.",

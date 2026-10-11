@@ -25,6 +25,8 @@ import {
 } from '@/lib/api/attendance';
 import { EntitySeo } from '@/components/public/entity-seo';
 import { PublicShell } from '@/components/public/public-shell';
+import { ShareRow } from '@/components/share-row';
+import { localizedUrl } from '@/lib/seo/site';
 import { localizeByName, primeEventPages, readInitial, type PublicEvent } from '@/lib/public/entities';
 
 type Confirmation = {
@@ -362,6 +364,10 @@ export default function AttendanceEventScreen() {
             {!user && <ThemedText type="small">{t('attendance.guestHint')}</ThemedText>}
           </ThemedView>
         )}
+        <ShareRow
+          url={localizedUrl(locale, `/events/${occurrence.id}`)}
+          title={occurrence.queueName}
+        />
       </ScrollView>
     </SafeAreaView>
   );
