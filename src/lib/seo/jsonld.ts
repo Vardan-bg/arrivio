@@ -149,7 +149,14 @@ export function eventJsonLd(
     ...(imageObject(q?.cover_image_url, name) ? { image: imageObject(q?.cover_image_url, name) } : {}),
     ...(place ? { location: place } : {}),
     ...(org?.name ? { organizer: { '@type': 'Organization', name: org.name } } : {}),
-    ...(event.capacity != null ? { maximumAttendeeCapacity: event.capacity } : {}),
+    ...(event.capacity != null
+      ? {
+          maximumAttendeeCapacity: event.capacity,
+          ...(event.going_count != null
+            ? { remainingAttendeeCapacity: Math.max(0, event.capacity - event.going_count) }
+            : {}),
+        }
+      : {}),
     isAccessibleForFree: !(q?.is_paid ?? false),
     ...(offer ? { offers: offer } : {}),
     inLanguage: locale,

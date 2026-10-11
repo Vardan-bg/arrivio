@@ -19,6 +19,8 @@ export type AttendanceOccurrence = {
   endsAt: string;
   timezone: string;
   capacity: number | null;
+  /** RSVPs marked "going" (public aggregate). */
+  goingCount: number;
   registrationOpenAt: string | null;
   registrationCloseAt: string | null;
   status: 'active' | 'closed' | 'cancelled';

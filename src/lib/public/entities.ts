@@ -81,6 +81,7 @@ export type PublicEvent = {
   ends_at: string;
   timezone: string | null;
   capacity: number | null;
+  going_count: number | null;
   status: string;
   queues: PublicQueue | null;
 };
@@ -132,7 +133,7 @@ const QUEUE_SELECT =
   'queue_assignments(id,name,description,parent_id,sort_order,scope,queue_assignment_translations(locale,name,description))';
 
 const EVENT_SELECT =
-  'id,queue_id,starts_at,ends_at,timezone,capacity,status,' +
+  'id,queue_id,starts_at,ends_at,timezone,capacity,going_count,status,' +
   'queues!inner(id,name,description,address,category,mode,city,country,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,default_locale,is_indexable,updated_at,' +
   'organizations(id,name,status,city,country,address,latitude,longitude),' +
   'queue_translations(locale,name,description),' +

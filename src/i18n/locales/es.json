@@ -106,6 +106,7 @@
   },
   "attendance": {
     "capacity": "Capacidad: {{count}}",
+    "spotsLeft": "{{count}} lugares disponibles",
     "eventTime": "Fecha y hora del evento",
     "rsvpTitle": "Reserva tu lugar",
     "rsvpButton": "Confirmar asistencia",

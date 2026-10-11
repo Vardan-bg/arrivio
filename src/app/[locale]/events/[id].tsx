@@ -277,6 +277,11 @@ export default function AttendanceEventScreen() {
           {occurrence.capacity !== null && (
             <ThemedText type="small" themeColor="textSecondary">
               {t('attendance.capacity', { count: occurrence.capacity })}
+              {occurrence.goingCount > 0
+                ? ` · ${t('attendance.spotsLeft', {
+                    count: Math.max(0, occurrence.capacity - occurrence.goingCount),
+                  })}`
+                : ''}
             </ThemedText>
           )}
         </ThemedView>
