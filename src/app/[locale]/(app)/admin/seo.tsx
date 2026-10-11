@@ -52,6 +52,13 @@ export default function SeoAdminScreen() {
   const translatable = languages.filter((l) => l.code !== 'en');
   const allSelected = translatable.length > 0 && selected.length === translatable.length;
 
+  const fieldPlaceholders: Record<'code' | 'english' | 'native' | 'flag', string> = {
+    code: t('admin.fieldCode', 'code, e.g. hy'),
+    english: t('admin.fieldEnglish', 'English name'),
+    native: t('admin.fieldNative', 'Native name'),
+    flag: t('admin.fieldFlag', 'flag, 1 emoji (e.g. 🇦🇲)'),
+  };
+
   useEffect(() => {
     AsyncStorage.getItem(COUNTS_KEY)
       .then((raw) => {
@@ -215,7 +222,7 @@ export default function SeoAdminScreen() {
                 key={field}
                 value={lang[field]}
                 onChangeText={(v) => setLang((prev) => ({ ...prev, [field]: v }))}
-                placeholder={field}
+                placeholder={fieldPlaceholders[field]}
                 autoCapitalize="none"
                 placeholderTextColor={theme.textSecondary}
                 style={[styles.langInput, { color: theme.text, borderColor: theme.border }]}

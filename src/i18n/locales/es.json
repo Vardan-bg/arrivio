@@ -502,7 +502,11 @@
     "translateCopied": "{{file}} copiado al portapapeles.",
     "selectAll": "Seleccionar todo",
     "clearAll": "Limpiar",
-    "rtl": "De derecha a izquierda"
+    "rtl": "De derecha a izquierda",
+    "fieldCode": "código, p. ej. hy",
+    "fieldEnglish": "Nombre en inglés",
+    "fieldNative": "Nombre nativo",
+    "fieldFlag": "bandera, 1 emoji (p. ej. 🇦🇲)"
   },
   "org": {
     "create": "Crear Organización",
