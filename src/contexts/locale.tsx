@@ -14,6 +14,7 @@ import i18n from '@/i18n';
 import { setCurrentLocale } from '@/lib/i18n/current';
 import { DEFAULT_LOCALE, DEFAULT_LANGUAGES, type Language } from '@/lib/i18n/languages';
 import { resolveLocale } from '@/lib/i18n/resolve-locale';
+import { ensureLocaleResources } from '@/lib/i18n/runtime';
 import { listLanguages } from '@/lib/public/entities';
 
 const STORAGE_KEY = 'arrivio.uiLocale';
@@ -79,6 +80,11 @@ export function LocaleProvider({ children }: PropsWithChildren) {
     // the language anyway keeps `i18n.language`/dir correct for content pages.
     void i18n.changeLanguage(code);
     if (persist) void AsyncStorage.setItem(STORAGE_KEY, code);
+    // Runtime UI localization: fetch a published locale from Storage (if any)
+    // and re-render once its strings are registered.
+    void ensureLocaleResources(code).then((added) => {
+      if (added) void i18n.changeLanguage(code);
+    });
   }, []);
 
   const available = useMemo(() => languages.map((l) => l.code), [languages]);
