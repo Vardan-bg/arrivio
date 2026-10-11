@@ -67,8 +67,9 @@ Postgres**, not the hosted Supabase project (which is slow and rate-limited).
 - To get **realistic data** instead of an empty DB, run
   **`node scripts/local-db-pull-data.mjs`** (after `db reset`): copies live
   `auth.users` + the whole `public` schema into local. It preserves bcrypt
-  hashes, so live accounts keep their passwords; the dev test accounts use
-  `testpass123` (e.g. `tester.vasya.pupkin@gmail.com`, `is_admin`).
+  hashes, so live accounts keep their passwords; the documented dev/test persona
+  (`tester.vasya.pupkin@gmail.com`, `is_admin`) is reset to `testpass123` (see
+  `DEV_TEST_EMAILS` in the script) so AGENTS.md and the e2e sign-in stay valid.
 - Point the backend at it with a gitignored **`backend/.env.local`**
   (`DATABASE_URL` → :54322, `SUPABASE_URL` → :54321, local service-role key, and
   `SUPABASE_JWT_SECRET` = the local GoTrue secret so the backend's HS256 tokens
