@@ -1,0 +1,152 @@
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  SITE,
+  alternates,
+  assertDeployableSiteUrl,
+  buildLocaleEntries,
+  localized,
+  pruneArtifacts,
+  robotsTxt,
+  scanDist,
+  sitemapIndexXml,
+  sitemapXml,
+} from '../../scripts/generate-web-seo.mjs';
+
+function fixture(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'arrivio-seo-'));
+  mkdirSync(join(dir, 'en', 'org'), { recursive: true });
+  mkdirSync(join(dir, 'hy', 'org'), { recursive: true });
+  mkdirSync(join(dir, 'zz', 'org'), { recursive: true });
+  writeFileSync(join(dir, 'en.html'), '<html></html>');
+  writeFileSync(join(dir, 'en', 'org', '1.html'), '<html></html>');
+  writeFileSync(join(dir, 'en', 'org', '2.html'), '<html></html>');
+  writeFileSync(join(dir, 'hy', 'index.html'), '<html></html>');
+  writeFileSync(join(dir, 'hy', 'org', '1.html'), '<html></html>');
+  writeFileSync(join(dir, 'zz', 'org', '1.html'), '<html></html>'); // unknown locale
+  return dir;
+}
+
+describe('generate-web-seo', () => {
+  it('localizes paths under the site origin', () => {
+    expect(localized('en', '/')).toBe(`${SITE}/en`);
+    expect(localized('fr', '/browse/food')).toBe(`${SITE}/fr/browse/food`);
+  });
+
+  it('refuses to bake a dev origin into a deployable export', () => {
+    expect(assertDeployableSiteUrl({ EXPO_PUBLIC_SITE_URL: 'https://arrivio.app' }, 'https://arrivio.app')).toBe(
+      'https://arrivio.app',
+    );
+
+    // A local preview build opts out explicitly (and only with "1").
+    expect(
+      assertDeployableSiteUrl(
+        { EXPO_PUBLIC_SITE_URL: 'http://localhost:8081', SEO_ALLOW_DEV_SITE_URL: '1' },
+        SITE,
+      ),
+    ).toBe(SITE);
+    expect(() =>
+      assertDeployableSiteUrl({
+        EXPO_PUBLIC_SITE_URL: 'http://localhost:8081',
+        SEO_ALLOW_DEV_SITE_URL: 'true',
+      }),
+    ).toThrow(/cannot point/);
+
+    // Missing or loopback origins fail the build.
+    expect(() => assertDeployableSiteUrl({})).toThrow(/EXPO_PUBLIC_SITE_URL is not set/);
+    expect(() =>
+      assertDeployableSiteUrl({ EXPO_PUBLIC_SITE_URL: 'http://localhost:8081' }),
+    ).toThrow(/cannot point/);
+    expect(() =>
+      assertDeployableSiteUrl({ EXPO_PUBLIC_SITE_URL: 'http://127.0.0.1:3000/' }),
+    ).toThrow(/cannot point/);
+  });
+
+  it('builds hreflang alternates including x-default', () => {
+    expect(alternates(['en', 'fr'], '/browse/food', 'en')).toEqual([
+      { hreflang: 'en', href: `${SITE}/en/browse/food` },
+      { hreflang: 'fr', href: `${SITE}/fr/browse/food` },
+      { hreflang: 'x-default', href: `${SITE}/en/browse/food` },
+    ]);
+  });
+
+  it('scans the exported artifact per locale and ignores unknown locales', () => {
+    const byLocale = scanDist(fixture(), new Set(['en', 'hy']));
+    expect([...byLocale.keys()].sort()).toEqual(['en', 'hy']);
+    expect([...byLocale.get('en')].sort()).toEqual(['/', '/org/1', '/org/2']);
+    expect([...byLocale.get('hy')].sort()).toEqual(['/', '/org/1']);
+  });
+
+  it('emits alternates only for locales that exported the path, and skips non-indexable', () => {
+    const byLocale = scanDist(fixture(), new Set(['en', 'hy']));
+    const indexable = new Map([
+      ['/', { lastmod: undefined, images: [] }],
+      // /org/2 excluded
+      ['/org/1', { lastmod: '2026-01-02T03:04:05.000Z', images: ['https://img.example/cover.jpg'] }],
+    ]);
+    const entries = buildLocaleEntries(byLocale, indexable, 'en');
+
+    const en = entries.get('en')!;
+    expect(en.map((u: { loc: string }) => u.loc).sort()).toEqual([`${SITE}/en`, `${SITE}/en/org/1`]);
+    const org1 = en.find((u: { loc: string }) => u.loc.endsWith('/org/1'))!;
+    expect(org1.lastmod).toBe('2026-01-02T03:04:05.000Z');
+    expect(org1.images).toEqual(['https://img.example/cover.jpg']);
+    const hreflangs = org1.alternates.map((a: { hreflang: string }) => a.hreflang);
+    expect(hreflangs).toEqual(['en', 'hy', 'x-default']);
+
+    // The home exists in both locales; /org/1 alternates exist only where exported.
+    const hy = entries.get('hy')!;
+    expect(hy.map((u: { loc: string }) => u.loc).sort()).toEqual([`${SITE}/hy`, `${SITE}/hy/org/1`]);
+  });
+
+  it('prunes route-group duplicates and literal [param] artifacts', () => {
+    const dir = fixture();
+    mkdirSync(join(dir, 'en', '(app)', 'admin'), { recursive: true });
+    writeFileSync(join(dir, 'en', '(app)', 'admin', 'seo.html'), '<html></html>');
+    mkdirSync(join(dir, '(auth)'), { recursive: true });
+    writeFileSync(join(dir, '(auth)', 'sign-in.html'), '<html></html>');
+    writeFileSync(join(dir, 'en', 'org', '[id].html'), '<html></html>');
+
+    const removed = pruneArtifacts(dir);
+    expect(removed).toBeGreaterThanOrEqual(3);
+    expect(existsSync(join(dir, 'en', '(app)'))).toBe(false);
+    expect(existsSync(join(dir, '(auth)'))).toBe(false);
+    expect(existsSync(join(dir, 'en', 'org', '[id].html'))).toBe(false);
+    // Real pages survive.
+    expect(existsSync(join(dir, 'en', 'org', '1.html'))).toBe(true);
+  });
+
+  it('renders a urlset and a sitemap index', () => {
+    const xml = sitemapXml([
+      {
+        loc: `${SITE}/en`,
+        alternates: alternates(['en', 'hy'], '/', 'en'),
+        images: ['https://img.example/cover.jpg'],
+      },
+    ]);
+    expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
+    expect(xml).toContain('<urlset');
+    expect(xml).toContain(`<loc>${SITE}/en</loc>`);
+    expect(xml).toContain('hreflang="hy"');
+    expect(xml).toContain('hreflang="x-default"');
+    expect(xml).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
+    expect(xml).toContain('<image:loc>https://img.example/cover.jpg</image:loc>');
+
+    const index = sitemapIndexXml(['en', 'hy'], '2026-01-02T03:04:05.000Z');
+    expect(index).toContain('<sitemapindex');
+    expect(index).toContain(`<loc>${SITE}/sitemaps/en.xml</loc>`);
+    expect(index).toContain(`<loc>${SITE}/sitemaps/hy.xml</loc>`);
+    expect(index).toContain('<lastmod>2026-01-02T03:04:05.000Z</lastmod>');
+  });
+
+  it('renders robots.txt allowing public and disallowing internal routes', () => {
+    const txt = robotsTxt();
+    expect(txt).toContain('User-agent: *');
+    expect(txt).toContain('Allow: /');
+    expect(txt).toContain('Disallow: /owner');
+    expect(txt).toContain('Disallow: /admin');
+    expect(txt).toContain(`Sitemap: ${SITE}/sitemap.xml`);
+  });
+});

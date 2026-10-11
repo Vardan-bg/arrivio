@@ -66,7 +66,10 @@
     "activeTickets": "Active",
     "archivedTickets": "Archive",
     "noArchivedTickets": "No past tickets yet.",
+    "seoTitle": "Book local services & events",
+    "seoDescription": "Discover and book local services and events, join live queues, and get a heads-up when your spot frees up.",
     "happeningSoon": "Happening soon",
+    "mostAttended": "Most attended",
     "bookNearby": "Book nearby",
     "today": "Today",
     "thisWeekend": "This weekend",
@@ -103,6 +106,7 @@
   },
   "attendance": {
     "capacity": "Capacity: {{count}}",
+    "spotsLeft": "{{count}} spots left",
     "eventTime": "Event date and time",
     "rsvpTitle": "Reserve your place",
     "rsvpButton": "RSVP",
@@ -413,12 +417,25 @@
   "features": {
     "title": "Subscription features",
     "subtitle": "What the Arrivio Personal and Business plans include.",
+    "seoDescription": "Arrivio subscription plans: smart reminders, freed-slot alerts, analytics, lower fees and team tools.",
     "learnMore": "What's included",
     "readDetails": "Read details about what's inside",
     "cta": "See plans",
+    "faq": {
+      "title": "Frequently asked questions",
+      "q1": "What is Arrivio?",
+      "a1": "Arrivio is a booking and queue app for local services: pick a time slot at a clinic, salon or office, or RSVP to an event — while organizers manage everyone in one place.",
+      "q2": "Is Arrivio free?",
+      "a2": "Yes. Browsing, booking a slot and creating a queue are free. The Personal and Business plans are optional and unlock extra features.",
+      "q3": "What do the Personal and Business plans include?",
+      "a3": "Personal adds a time forecast for your visit, booking reminders and freed-slot alerts. Business adds unlimited queues, analytics, team tools and lower commission rates.",
+      "q4": "Do I pay for tickets through Arrivio?",
+      "a4": "No. If a queue is paid, you pay the organizer at the venue. Arrivio does not process ticket payments."
+    },
     "consumer": {
       "title": "Personal",
       "intro": "For you as a customer, everywhere on the platform.",
+      "seoDescription": "Arrivio Personal: see how far behind a queue is, get 'time to leave' reminders, and claim a freed slot before anyone else.",
       "forecast": {
         "title": "Personal forecast",
         "desc": "See how much a queue is likely to run behind your slot."
@@ -443,6 +460,7 @@
     "owner": {
       "title": "Business",
       "intro": "For organizations that run queues.",
+      "seoDescription": "Arrivio Business: unlimited queues, analytics, team and operator tools, and lower per-ticket fees.",
       "unlimitedQueues": {
         "title": "Unlimited queues",
         "desc": "Run as many queues and services as you need."
@@ -493,7 +511,23 @@
     "prev": "Previous",
     "next": "Next",
     "noApproved": "No approved organizations match.",
-    "reviewedAt": "Reviewed {{date}}"
+    "reviewedAt": "Reviewed {{date}}",
+    "translateTitle": "Translate UI",
+    "translateHint": "Generate locale files from English, then download and drop them into src/i18n/locales/.",
+    "translateGenerate": "Generate",
+    "translateReady": "{{count}} locale file(s) ready.",
+    "translateCopied": "{{file}} copied to clipboard.",
+    "selectAll": "Select all",
+    "clearAll": "Clear",
+    "rtl": "Right-to-left",
+    "fieldCode": "code, e.g. hy",
+    "fieldEnglish": "English name",
+    "fieldNative": "Native name",
+    "fieldFlag": "flag, 1 emoji (e.g. 🇦🇲)",
+    "publishOne": "Publish {{code}}",
+    "publishAll": "Publish all",
+    "published": "{{code}} published",
+    "publishedAll": "{{count}} language(s) published"
   },
   "org": {
     "create": "Create Organization",
@@ -603,12 +637,23 @@
     "useGps": "Use my current location"
   },
   "browse": {
+    "title": "Browse",
+    "subtitle": "By category",
     "noOrgs": "No organizations in this category yet.",
     "noEvents": "No upcoming events in this category yet.",
     "queueCount": "{{count}} queues",
     "waiting": "{{count}} waiting",
     "queuesTitle": "Queues",
-    "noQueues": "No active queues here yet."
+    "noQueues": "No active queues here yet.",
+    "seoTitle": "Browse local services & events",
+    "seoDescription": "Browse local services and events by category on Arrivio — book a slot or RSVP in seconds.",
+    "categorySeoDescription": "Browse {{category}} services and events on Arrivio — book a slot, join a live queue or RSVP in seconds."
+  },
+  "share": {
+    "title": "Share",
+    "email": "Email",
+    "copyLink": "Copy link",
+    "copied": "Copied"
   },
   "monitor": {
     "signInTitle": "Monitor Sign In",

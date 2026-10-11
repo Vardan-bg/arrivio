@@ -7,13 +7,14 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLocale } from '@/contexts/locale';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import type { Language } from '@/lib/i18n/languages';
 import { POPULAR_LANGUAGES, flagUrl } from '@/lib/i18n/flags';
 
-function Flag({ code, size = 20 }: { code: string; size?: number }) {
+function Flag({ code, flag, size = 20 }: { code: string; flag?: string; size?: number }) {
   const uri = flagUrl(code, size > 20 ? 'w40' : 'w20');
-  if (!uri) return null;
-  return <Image source={{ uri }} style={{ width: size, height: Math.round(size * 0.75) }} />;
+  if (uri) return <Image source={{ uri }} style={{ width: size, height: Math.round(size * 0.75) }} />;
+  if (flag) return <ThemedText style={{ fontSize: size }}>{flag}</ThemedText>;
+  return null;
 }
 
 /**
@@ -24,17 +25,17 @@ function Flag({ code, size = 20 }: { code: string; size?: number }) {
 export function LocaleMenu() {
   const theme = useTheme();
   const pathname = usePathname();
-  const { locale, setLocale } = useLocale();
+  const { locale, setLocale, languages } = useLocale();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
 
   const ordered = useMemo(() => {
-    const popular = POPULAR_LANGUAGES.map((c) => DEFAULT_LANGUAGES.find((l) => l.code === c)).filter(
-      Boolean,
-    ) as typeof DEFAULT_LANGUAGES;
-    const rest = DEFAULT_LANGUAGES.filter((l) => !POPULAR_LANGUAGES.includes(l.code));
+    const popular = POPULAR_LANGUAGES.map((c) => languages.find((l) => l.code === c)).filter(
+      (l): l is Language => Boolean(l),
+    );
+    const rest = languages.filter((l) => !POPULAR_LANGUAGES.includes(l.code));
     return [...popular, ...rest];
-  }, []);
+  }, [languages]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -64,7 +65,7 @@ export function LocaleMenu() {
         accessibilityRole="button"
         accessibilityLabel="Change language"
       >
-        <Flag code={locale} />
+        <Flag code={locale} flag={languages.find((l) => l.code === locale)?.flag} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.overlay}>
@@ -87,7 +88,7 @@ export function LocaleMenu() {
               keyboardShouldPersistTaps="handled"
               renderItem={({ item }) => (
                 <Pressable onPress={() => choose(item.code)} style={styles.row}>
-                  <Flag code={item.code} />
+                  <Flag code={item.code} flag={item.flag} />
                   <View style={styles.labels}>
                     <ThemedText>{item.nativeName}</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">

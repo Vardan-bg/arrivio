@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { reverseGeocode } from '@/lib/geocode';
 import type { GeoAddress } from '@/lib/geocode';
 
 type Props = {
@@ -12,30 +15,75 @@ type Props = {
   longitude?: number | null;
 };
 
-export function LocationPicker(_props: Props) {
-  void ({} as GeoAddress);
+/**
+ * Native map picker. Uses Apple Maps (MapKit) on iOS and Google Maps on Android
+ * via react-native-maps. Tap to drop a pin (or drag it), then "Use this
+ * location" reverse-geocodes it. Web uses `location-picker.web.tsx` (MapLibre).
+ */
+export function LocationPicker({ onLocationSelect, latitude, longitude }: Props) {
   const { t } = useTranslation();
+  const [pending, setPending] = useState<{ lat: number; lng: number } | null>(null);
+  const [applying, setApplying] = useState(false);
 
-  function handlePickOnMap() {
-    Linking.openURL('https://www.openstreetmap.org/#map=5/0/0');
+  const pin =
+    pending ?? (latitude != null && longitude != null ? { lat: latitude, lng: longitude } : null);
+
+  async function handleApply() {
+    if (!pending) return;
+    setApplying(true);
+    const a = await reverseGeocode(pending.lat, pending.lng, 'en');
+    if (a) onLocationSelect(pending.lat, pending.lng, a);
+    setPending(null);
+    setApplying(false);
   }
 
   return (
-    <ThemedView style={{ gap: Spacing.two, backgroundColor: 'transparent' }}>
-      <Pressable style={styles.btnOutline} onPress={handlePickOnMap}>
-        <ThemedText>{t('locationPicker.pickOnMap')}</ThemedText>
+    <ThemedView style={{ gap: Spacing.one, backgroundColor: 'transparent' }}>
+      <ThemedText type="small">{t('locationPicker.mapHint')}</ThemedText>
+      <MapView
+        style={styles.map}
+        initialRegion={{
+          latitude: pin?.lat ?? 0,
+          longitude: pin?.lng ?? 20,
+          latitudeDelta: pin ? 0.05 : 90,
+          longitudeDelta: pin ? 0.05 : 90,
+        }}
+        onPress={(event) =>
+          setPending({
+            lat: event.nativeEvent.coordinate.latitude,
+            lng: event.nativeEvent.coordinate.longitude,
+          })
+        }
+      >
+        {pin && (
+          <Marker
+            coordinate={{ latitude: pin.lat, longitude: pin.lng }}
+            draggable
+            onDragEnd={(event) =>
+              setPending({
+                lat: event.nativeEvent.coordinate.latitude,
+                lng: event.nativeEvent.coordinate.longitude,
+              })
+            }
+          />
+        )}
+      </MapView>
+      <Pressable
+        style={[styles.btn, !pending && styles.btnDisabled]}
+        onPress={handleApply}
+        disabled={!pending || applying}
+      >
+        <ThemedText style={styles.btnText}>
+          {applying ? t('common.loading') : t('locationPicker.apply')}
+        </ThemedText>
       </Pressable>
-      <ThemedText type="small">{t('locationPicker.hint')}</ThemedText>
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  btnOutline: {
-    padding: Spacing.two,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(128,128,128,0.45)',
-    alignItems: 'center',
-  },
+  map: { width: '100%', height: 400, borderRadius: 8, overflow: 'hidden' },
+  btn: { backgroundColor: '#333', padding: Spacing.two, borderRadius: 8, alignItems: 'center' },
+  btnDisabled: { opacity: 0.4 },
+  btnText: { color: '#fff', fontWeight: '600' },
 });

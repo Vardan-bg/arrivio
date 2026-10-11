@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 
 import { SeoHead } from '@/components/seo-head';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
 import {
   getPublicEvent,
   getPublicOrganization,
@@ -11,9 +10,8 @@ import {
   type PublicOrganization,
   type PublicQueue,
 } from '@/lib/public/entities';
+import { availableLocales } from '@/lib/seo/available-locales';
 import { generateSeo, type SeoEntity } from '@/lib/seo/generator';
-
-const AVAILABLE = DEFAULT_LANGUAGES.map((l) => l.code);
 
 type Kind = 'queue' | 'organization' | 'event';
 
@@ -61,6 +59,6 @@ export function EntitySeo({
         ? { kind: 'event', event: entity as PublicEvent }
         : { kind: 'organization', org: entity as PublicOrganization };
 
-  const meta = generateSeo({ entity: seoEntity, locale, availableLocales: AVAILABLE });
+  const meta = generateSeo({ entity: seoEntity, locale, availableLocales: availableLocales() });
   return <SeoHead meta={meta} data={entity} />;
 }

@@ -1,4 +1,5 @@
-import type { PublicOrganization, PublicQueue } from '@/lib/public/entities';
+import type { PublicEvent, PublicOrganization, PublicQueue } from '@/lib/public/entities';
+import { isOgSized } from '@/lib/images/variants';
 import { generateSeo } from '@/lib/seo/generator';
 import { SITE_URL } from '@/lib/seo/site';
 
@@ -27,6 +28,66 @@ function org(overrides: Partial<PublicOrganization> = {}): PublicOrganization {
     ...overrides,
   };
 }
+
+function queue(overrides: Partial<PublicQueue> = {}): PublicQueue {
+  return {
+    id: 'q-1',
+    name: 'Clinic queue',
+    description: null,
+    address: null,
+    category: 'healthcare',
+    mode: 'booking',
+    city: 'Yerevan',
+    country: 'Armenia',
+    latitude: null,
+    longitude: null,
+    is_paid: true,
+    ticket_price: 10,
+    currency: 'USD',
+    cover_image_url: null,
+    organization_id: 'org-1',
+    working_hours: null,
+    default_locale: 'en',
+    is_indexable: true,
+    updated_at: '2026-01-01T00:00:00Z',
+    organizations: {
+      id: 'org-1',
+      name: 'Bella Dental',
+      status: 'confirmed',
+      city: 'Yerevan',
+      country: 'Armenia',
+      address: null,
+      latitude: null,
+      longitude: null,
+    },
+    queue_translations: [],
+    queue_assignments: [],
+    ...overrides,
+  };
+}
+
+function event(overrides: Partial<PublicEvent> = {}): PublicEvent {
+  return {
+    id: 'e-1',
+    queue_id: 'q-1',
+    starts_at: '2026-05-01T10:00:00Z',
+    ends_at: '2026-05-01T12:00:00Z',
+    timezone: 'UTC',
+    capacity: 10,
+    going_count: 3,
+    status: 'active',
+    queues: queue(),
+    ...overrides,
+  };
+}
+
+/** Only Monday is a valid, enabled day here — the rest must be dropped. */
+const HOURS = {
+  mon: { enabled: true, start: '09:00', end: '17:00' },
+  tue: { enabled: false, start: '09:00', end: '17:00' },
+  sat: { enabled: true, start: '9am', end: '13:00' },
+  overrides: [{ date: '2026-05-01', closed: true }],
+};
 
 describe('generateSeo', () => {
   it('derives title, description, canonical and hreflang for an org', () => {
@@ -79,36 +140,128 @@ describe('generateSeo', () => {
   });
 
   it('builds a Service node for a queue and marks RTL', () => {
-    const queue = {
-      id: 'q-1',
-      name: 'Clinic queue',
-      description: null,
-      address: null,
-      category: 'healthcare',
-      mode: 'booking',
-      city: 'Yerevan',
-      country: 'Armenia',
-      latitude: null,
-      longitude: null,
-      is_paid: true,
-      ticket_price: 10,
-      currency: 'USD',
-      cover_image_url: null,
-      organization_id: 'org-1',
-      default_locale: 'en',
-      is_indexable: true,
-      updated_at: '2026-01-01T00:00:00Z',
-      organizations: { name: 'Bella Dental', status: 'confirmed', city: 'Yerevan', country: 'Armenia', address: null, latitude: null, longitude: null },
-      queue_translations: [],
-      queue_assignments: [],
-    } satisfies PublicQueue;
-
     const meta = generateSeo({
-      entity: { kind: 'queue', queue },
+      entity: { kind: 'queue', queue: queue() },
       locale: 'ar',
       availableLocales: [...AVAILABLE, 'ar'],
     });
     expect(meta.dir).toBe('rtl');
     expect(meta.jsonLd[0]['@type']).toBe('Service');
+    // Paid queue → an Offer with the price.
+    expect((meta.jsonLd[0].offers as { price: number }).price).toBe(10);
+    // No cover → brand OG card fallback.
+    expect(meta.og.image).toBe(`${SITE_URL}/og-default.png`);
+    expect(meta.twitter.card).toBe('summary_large_image');
+  });
+
+  it('declares OG image dimensions only when they are known', () => {
+    const brand = generateSeo({
+      entity: { kind: 'organization', org: org() },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    // Brand card is a real 1200x630 asset.
+    expect(brand.og.imageWidth).toBe(1200);
+    expect(brand.og.imageHeight).toBe(630);
+
+    // An external cover keeps its own size, so nothing is declared.
+    const external = generateSeo({
+      entity: { kind: 'queue', queue: queue({ cover_image_url: 'https://cdn.example.com/c.jpg' }) },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    expect(external.og.image).toBe('https://cdn.example.com/c.jpg');
+    expect(external.og.imageWidth).toBeUndefined();
+    expect(external.og.imageHeight).toBeUndefined();
+
+    // Storage covers are resized by Supabase's render endpoint → known size.
+    expect(isOgSized(`${SITE_URL}/og-default.png`)).toBe(false);
+    expect(
+      isOgSized('https://p.supabase.co/storage/v1/render/image/public/queue-covers/a.jpg?w=1'),
+    ).toBe(true);
+  });
+
+  it('emits opening hours for a queue (hoursAvailable) and an event place', () => {
+    const q = generateSeo({
+      entity: { kind: 'queue', queue: queue({ working_hours: HOURS }) },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    const specs = q.jsonLd[0].hoursAvailable as unknown as { dayOfWeek: string }[];
+    expect(specs).toEqual([
+      {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: 'https://schema.org/Monday',
+        opens: '09:00',
+        closes: '17:00',
+      },
+    ]);
+
+    // Event → the Place location carries the venue's hours (Place is the only
+    // type schema.org allows `openingHoursSpecification` on).
+    const e = generateSeo({
+      entity: { kind: 'event', event: event({ queues: queue({ working_hours: HOURS }) }) },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    const place = e.jsonLd[0].location as { openingHoursSpecification?: unknown[] };
+    expect(place.openingHoursSpecification).toHaveLength(1);
+
+    // No hours at all → no empty array emitted.
+    const none = generateSeo({
+      entity: { kind: 'queue', queue: queue() },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    expect(none.jsonLd[0].hoursAvailable).toBeUndefined();
+  });
+
+  it('emits FAQPage only when the page supplies FAQ entries', () => {
+    const withFaq = generateSeo({
+      entity: {
+        kind: 'static',
+        path: '/features',
+        name: 'Subscription features',
+        description: 'Desc',
+        faq: [{ question: 'Is Arrivio free?', answer: 'Yes.' }],
+      },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    const faq = withFaq.jsonLd.find((n) => n['@type'] === 'FAQPage');
+    expect(faq).toBeDefined();
+    expect((faq?.mainEntity as { name: string; acceptedAnswer: { text: string } }[])[0]).toEqual({
+      '@type': 'Question',
+      name: 'Is Arrivio free?',
+      acceptedAnswer: { '@type': 'Answer', text: 'Yes.' },
+    });
+
+    const without = generateSeo({
+      entity: { kind: 'static', path: '/browse', name: 'Browse', description: null },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    expect(without.jsonLd.some((n) => n['@type'] === 'FAQPage')).toBe(false);
+  });
+
+  it('emits WebSite + WebPage nodes for static pages', () => {
+    const meta = generateSeo({
+      entity: { kind: 'static', path: '/', name: 'Book local services & events', description: 'Desc' },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    const types = meta.jsonLd.map((n) => n['@type']);
+    expect(types).toContain('WebPage');
+    expect(types).toContain('WebSite');
+    expect(meta.og.image).toBe(`${SITE_URL}/og-default.png`);
+  });
+
+  it('emits a CollectionPage for a category', () => {
+    const meta = generateSeo({
+      entity: { kind: 'category', path: '/browse/food', name: 'Food & Drink', description: null },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    expect(meta.jsonLd[0]['@type']).toBe('CollectionPage');
   });
 });

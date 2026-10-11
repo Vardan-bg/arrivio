@@ -1,7 +1,7 @@
 import { isRtl } from '@/lib/i18n/languages';
-import { ogImageUrl } from '@/lib/images/variants';
+import { isOgSized, ogImageUrl } from '@/lib/images/variants';
 import { localizeByName, type PublicEvent, type PublicOrganization, type PublicQueue } from '@/lib/public/entities';
-import { breadcrumbJsonLd, eventJsonLd, organizationJsonLd, queueJsonLd } from '@/lib/seo/jsonld';
+import { breadcrumbJsonLd, eventJsonLd, faqJsonLd, organizationJsonLd, queueJsonLd, webPageJsonLd, webSiteJsonLd, DEFAULT_OG_IMAGE } from '@/lib/seo/jsonld';
 import { localizedPath, localizedUrl } from '@/lib/seo/site';
 import type { JsonLd, SeoMeta } from '@/lib/seo/types';
 
@@ -12,7 +12,7 @@ export type SeoEntity =
   | { kind: 'organization'; org: PublicOrganization }
   | { kind: 'queue'; queue: PublicQueue }
   | { kind: 'event'; event: PublicEvent }
-  | { kind: 'static'; path: string; name: string; description: string | null }
+  | { kind: 'static'; path: string; name: string; description: string | null; faq?: { question: string; answer: string }[] }
   | { kind: 'category'; path: string; name: string; description: string | null };
 
 export type GenerateSeoInput = {
@@ -59,16 +59,25 @@ function formatDate(iso: string, locale: string, timeZone?: string | null): stri
   }
 }
 
-/** Locales an entity actually has pages in: default + locales with text. */
+/** Locales an entity actually has pages in: default + locales with text, only
+ *  those the site actually exports (so hreflang never points at a missing page). */
 function entityLocales(
   defaultLocale: string,
   translations: { locale: string; name: string | null; description: string | null }[],
+  available: string[],
 ): string[] {
   const set = new Set<string>([defaultLocale]);
   for (const t of translations) {
     if (t.name || t.description) set.add(t.locale);
   }
-  return [...set];
+  return [...set].filter((code) => available.includes(code));
+}
+
+/** Prefer the requested locale, then the entity default, then any exported one. */
+function canonicalLocale(locales: string[], requested: string, fallback: string): string {
+  if (locales.includes(requested)) return requested;
+  if (locales.includes(fallback)) return fallback;
+  return locales[0] ?? fallback;
 }
 
 function buildAlternates(
@@ -110,8 +119,8 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
           `${t.name}${entity.org.city ? ` — ${entity.org.city}` : ''} on ${SITE_NAME}`,
         300,
       );
-      const locales = entityLocales(entity.org.default_locale, entity.org.organization_translations);
-      canonical = localizedUrl(locales.includes(locale) ? locale : entity.org.default_locale, path);
+      const locales = entityLocales(entity.org.default_locale, entity.org.organization_translations, siteLocales);
+      canonical = localizedUrl(canonicalLocale(locales, locale, entity.org.default_locale), path);
       alternates = buildAlternates(locales, path, entity.org.default_locale);
       indexable = entity.org.is_indexable;
       jsonLd.push(organizationJsonLd(entity.org, t.name, t.description, locale));
@@ -128,8 +137,8 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
           `${t.name}${entity.queue.city ? ` — ${entity.queue.city}` : ''} on ${SITE_NAME}`,
         300,
       );
-      const locales = entityLocales(entity.queue.default_locale, entity.queue.queue_translations);
-      canonical = localizedUrl(locales.includes(locale) ? locale : entity.queue.default_locale, path);
+      const locales = entityLocales(entity.queue.default_locale, entity.queue.queue_translations, siteLocales);
+      canonical = localizedUrl(canonicalLocale(locales, locale, entity.queue.default_locale), path);
       alternates = buildAlternates(locales, path, entity.queue.default_locale);
       indexable = entity.queue.is_indexable;
       jsonLd.push(queueJsonLd(entity.queue, t.name, t.description, locale));
@@ -150,8 +159,8 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
         300,
       );
       const defaultLocale = q?.default_locale ?? DEFAULT_LOCALE;
-      const locales = q ? entityLocales(defaultLocale, q.queue_translations) : siteLocales;
-      canonical = localizedUrl(locales.includes(locale) ? locale : defaultLocale, path);
+      const locales = q ? entityLocales(defaultLocale, q.queue_translations, siteLocales) : siteLocales;
+      canonical = localizedUrl(canonicalLocale(locales, locale, defaultLocale), path);
       alternates = buildAlternates(locales, path, defaultLocale);
       indexable = (q?.is_indexable ?? true) && entity.event.status === 'active';
       jsonLd.push(eventJsonLd(entity.event, name, q?.description ?? null, locale));
@@ -166,6 +175,13 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
       description = clamp(sanitize(entity.description) ?? `${entity.name} on ${SITE_NAME}`, 300);
       canonical = localizedUrl(locale, path);
       alternates = buildAlternates(siteLocales, path, DEFAULT_LOCALE);
+      const pageType =
+        entity.kind === 'category' ? 'CollectionPage' : path.startsWith('/features') ? 'AboutPage' : 'WebPage';
+      jsonLd.push(webPageJsonLd(path, entity.name, description, locale, pageType));
+      if (path === '/') jsonLd.push(webSiteJsonLd(locale));
+      if (entity.kind === 'static' && entity.faq?.length) {
+        jsonLd.push(faqJsonLd(entity.faq, locale));
+      }
       jsonLd.push(
         breadcrumbJsonLd([{ name: SITE_NAME, path: '/' }, { name: entity.name, path }], locale),
       );
@@ -188,27 +204,36 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
       url: canonical,
       type: 'website',
       siteName: SITE_NAME,
-      ...(ogImage ? { image: ogImage } : {}),
+      image: ogImage.url,
+      ...(ogImage.width ? { imageWidth: ogImage.width, imageHeight: ogImage.height } : {}),
     },
     twitter: {
-      card: ogImage ? 'summary_large_image' : 'summary',
+      card: 'summary_large_image',
       title,
       description,
-      ...(ogImage ? { image: ogImage } : {}),
+      image: ogImage.url,
     },
     jsonLd,
   };
 }
 
-function ogImageFor(entity: SeoEntity): string | undefined {
-  switch (entity.kind) {
-    case 'queue':
-      return ogImageUrl(entity.queue.cover_image_url) ?? undefined;
-    case 'event':
-      return ogImageUrl(entity.event.queues?.cover_image_url) ?? undefined;
-    default:
-      return undefined;
-  }
+type OgImage = { url: string; width?: number; height?: number };
+
+const OG_IMAGE_SIZE = { width: 1200, height: 630 };
+
+/** Cover-derived image when the entity has one; brand card otherwise. */
+function ogImageFor(entity: SeoEntity): OgImage {
+  const raw =
+    entity.kind === 'queue'
+      ? entity.queue.cover_image_url
+      : entity.kind === 'event'
+        ? entity.event.queues?.cover_image_url
+        : null;
+  const cover = ogImageUrl(raw);
+  // Storage covers are resized by Supabase's render endpoint, so their size is
+  // known; an external cover keeps its own (unknown) size.
+  if (cover) return isOgSized(cover) ? { url: cover, ...OG_IMAGE_SIZE } : { url: cover };
+  return { url: DEFAULT_OG_IMAGE, ...OG_IMAGE_SIZE };
 }
 
 export { localizedPath };

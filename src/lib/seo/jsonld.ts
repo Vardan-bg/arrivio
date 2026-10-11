@@ -1,8 +1,16 @@
 import type { JsonLd } from '@/lib/seo/types';
 import type { PublicEvent, PublicOrganization, PublicQueue } from '@/lib/public/entities';
-import { localizedUrl } from '@/lib/seo/site';
+import { SITE_URL, localizedUrl } from '@/lib/seo/site';
 
-const LANG = 'en';
+const SITE_NAME = 'Arrivio';
+
+/** Brand fallback image for pages without a cover (social + schema). */
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-default.png`;
+
+function imageObject(url: string | null | undefined, caption?: string): JsonLd | undefined {
+  if (!url) return undefined;
+  return { '@type': 'ImageObject', url, ...(caption ? { caption } : {}) };
+}
 
 function postalAddress(source: {
   address?: string | null;
@@ -24,6 +32,85 @@ function geo(entity: { latitude?: number | null; longitude?: number | null }): J
   return { '@type': 'GeoCoordinates', latitude: entity.latitude, longitude: entity.longitude };
 }
 
+/** A City/Country an entity serves (schema.org Place, not a PostalAddress). */
+function areaServed(source: { city?: string | null; country?: string | null }): JsonLd | undefined {
+  const name = source.city || source.country;
+  if (!name) return undefined;
+  return { '@type': source.city ? 'City' : 'Country', name };
+}
+
+function offers(queue: PublicQueue, url: string): JsonLd | undefined {
+  if (!queue.is_paid || queue.ticket_price == null) return undefined;
+  return {
+    '@type': 'Offer',
+    price: queue.ticket_price,
+    priceCurrency: queue.currency ?? 'USD',
+    availability: 'https://schema.org/InStock',
+    url,
+  };
+}
+
+/** `working_hours` day keys → schema.org day-of-week names. */
+const DAY_OF_WEEK: Record<string, string> = {
+  mon: 'Monday',
+  tue: 'Tuesday',
+  wed: 'Wednesday',
+  thu: 'Thursday',
+  fri: 'Friday',
+  sat: 'Saturday',
+  sun: 'Sunday',
+};
+
+const TIME_OF_DAY = /^\d{1,2}:\d{2}(:\d{2})?$/;
+
+/**
+ * `queues.working_hours` (`Record<'mon'..'sun', { enabled, start, end }>`, plus
+ * an optional `overrides` key) as OpeningHoursSpecification nodes. Disabled days
+ * and malformed times are dropped rather than emitted as wrong hours.
+ */
+export function openingHours(workingHours: unknown): JsonLd[] | undefined {
+  if (!workingHours || typeof workingHours !== 'object' || Array.isArray(workingHours)) {
+    return undefined;
+  }
+  const source = workingHours as Record<string, unknown>;
+  const specs: JsonLd[] = [];
+  for (const [key, day] of Object.entries(DAY_OF_WEEK)) {
+    const entry = source[key];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const { enabled, start, end } = entry as { enabled?: unknown; start?: unknown; end?: unknown };
+    if (enabled !== true) continue;
+    if (typeof start !== 'string' || typeof end !== 'string') continue;
+    if (!TIME_OF_DAY.test(start) || !TIME_OF_DAY.test(end)) continue;
+    specs.push({
+      '@type': 'OpeningHoursSpecification',
+      dayOfWeek: `https://schema.org/${day}`,
+      opens: start,
+      closes: end,
+    });
+  }
+  return specs.length ? specs : undefined;
+}
+
+/**
+ * FAQPage node. The questions/answers must also be **visible** on the page —
+ * Google ignores (and can penalise) markup whose content is not on the page.
+ */
+export function faqJsonLd(
+  items: { question: string; answer: string }[],
+  locale: string,
+): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    inLanguage: locale,
+    mainEntity: items.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  };
+}
+
 /** Organization page structured data (not LocalBusiness — not every org is one). */
 export function organizationJsonLd(
   org: PublicOrganization,
@@ -31,18 +118,32 @@ export function organizationJsonLd(
   description: string | null,
   locale: string,
 ): JsonLd {
+  const url = localizedUrl(locale, `/org/${org.id}`);
+  const logo = org.logo_svg ? imageObject(org.logo_svg, name) : undefined;
+  const contactPoint =
+    org.contact_phone || org.contact_email
+      ? {
+          '@type': 'ContactPoint',
+          contactType: 'customer service',
+          ...(org.contact_phone ? { telephone: org.contact_phone } : {}),
+          ...(org.contact_email ? { email: org.contact_email } : {}),
+        }
+      : undefined;
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name,
     ...(description ? { description } : {}),
-    url: localizedUrl(locale, `/org/${org.id}`),
-    ...(org.logo_svg ? { logo: org.logo_svg } : {}),
+    url,
+    ...(logo ? { logo, image: org.logo_svg } : {}),
     ...(postalAddress(org) ? { address: postalAddress(org) } : {}),
     ...(geo(org) ? { geo: geo(org) } : {}),
+    ...(areaServed(org) ? { areaServed: areaServed(org) } : {}),
     ...(org.contact_phone ? { telephone: org.contact_phone } : {}),
     ...(org.contact_email ? { email: org.contact_email } : {}),
     ...(org.website ? { sameAs: [org.website] } : {}),
+    ...(contactPoint ? { contactPoint } : {}),
+    knowsLanguage: [locale],
     inLanguage: locale,
   };
 }
@@ -54,11 +155,15 @@ export function queueJsonLd(
   description: string | null,
   locale: string,
 ): JsonLd {
-  const provider = queue.organizations?.name
+  const url = localizedUrl(locale, `/queues/${queue.id}`);
+  const org = queue.organizations;
+  const hours = openingHours(queue.working_hours);
+  const provider = org?.name
     ? {
         '@type': 'Organization',
-        name: queue.organizations.name,
-        ...(postalAddress(queue.organizations) ? { address: postalAddress(queue.organizations) } : {}),
+        name: org.name,
+        ...(org.id ? { url: localizedUrl(locale, `/org/${org.id}`) } : {}),
+        ...(postalAddress(org) ? { address: postalAddress(org) } : {}),
       }
     : undefined;
   return {
@@ -66,10 +171,12 @@ export function queueJsonLd(
     '@type': 'Service',
     name,
     ...(description ? { description } : {}),
-    url: localizedUrl(locale, `/queues/${queue.id}`),
+    url,
     ...(provider ? { provider } : {}),
-    ...(postalAddress(queue) ? { areaServed: postalAddress(queue) } : {}),
-    ...(queue.cover_image_url ? { image: queue.cover_image_url } : {}),
+    ...(areaServed(queue) ? { areaServed: areaServed(queue) } : {}),
+    ...(hours ? { hoursAvailable: hours } : {}),
+    ...(imageObject(queue.cover_image_url, name) ? { image: imageObject(queue.cover_image_url, name) } : {}),
+    ...(offers(queue, url) ? { offers: offers(queue, url) } : {}),
     inLanguage: locale,
   };
 }
@@ -83,14 +190,17 @@ export function eventJsonLd(
 ): JsonLd {
   const q = event.queues;
   const org = q?.organizations;
+  const hours = q ? openingHours(q.working_hours) : undefined;
   const place: JsonLd | undefined = q
     ? {
         '@type': 'Place',
         ...(q.name ? { name: q.name } : {}),
         ...(postalAddress(q) ? { address: postalAddress(q) } : {}),
         ...(geo(q) ? { geo: geo(q) } : {}),
+        ...(hours ? { openingHoursSpecification: hours } : {}),
       }
     : undefined;
+  const offer = q ? offers(q, localizedUrl(locale, `/events/${event.id}`)) : undefined;
   return {
     '@context': 'https://schema.org',
     '@type': 'Event',
@@ -101,19 +211,19 @@ export function eventJsonLd(
     eventStatus: 'https://schema.org/EventScheduled',
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     url: localizedUrl(locale, `/events/${event.id}`),
-    ...(q?.cover_image_url ? { image: q.cover_image_url } : {}),
+    ...(imageObject(q?.cover_image_url, name) ? { image: imageObject(q?.cover_image_url, name) } : {}),
     ...(place ? { location: place } : {}),
     ...(org?.name ? { organizer: { '@type': 'Organization', name: org.name } } : {}),
-    ...(q?.is_paid && q.ticket_price != null
+    ...(event.capacity != null
       ? {
-          offers: {
-            '@type': 'Offer',
-            price: q.ticket_price,
-            priceCurrency: q.currency ?? 'USD',
-            availability: 'https://schema.org/InStock',
-          },
+          maximumAttendeeCapacity: event.capacity,
+          ...(event.going_count != null
+            ? { remainingAttendeeCapacity: Math.max(0, event.capacity - event.going_count) }
+            : {}),
         }
       : {}),
+    isAccessibleForFree: !(q?.is_paid ?? false),
+    ...(offer ? { offers: offer } : {}),
     inLanguage: locale,
   };
 }
@@ -134,4 +244,40 @@ export function breadcrumbJsonLd(
   };
 }
 
-export { LANG };
+/** WebSite node (home page) so search engines know the site name/publisher. */
+export function webSiteJsonLd(locale: string): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE_NAME,
+    alternateName: 'Arrivio — queues, bookings & events',
+    url: localizedUrl(locale, '/'),
+    inLanguage: locale,
+    publisher: {
+      '@type': 'Organization',
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: { '@type': 'ImageObject', url: DEFAULT_OG_IMAGE },
+    },
+  };
+}
+
+/** Generic page node for static/category pages (WebPage / CollectionPage). */
+export function webPageJsonLd(
+  path: string,
+  name: string,
+  description: string | null,
+  locale: string,
+  type: 'WebPage' | 'CollectionPage' | 'AboutPage' = 'WebPage',
+): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': type,
+    name,
+    ...(description ? { description } : {}),
+    url: localizedUrl(locale, path),
+    inLanguage: locale,
+    isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: SITE_URL },
+    primaryImageOfPage: { '@type': 'ImageObject', url: DEFAULT_OG_IMAGE },
+  };
+}

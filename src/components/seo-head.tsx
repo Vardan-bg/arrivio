@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import Head from 'expo-router/head';
 
+import { availableLocales } from '@/lib/seo/available-locales';
 import type { SeoMeta } from '@/lib/seo/types';
 
 /**
@@ -51,6 +52,20 @@ export function SeoHead({ meta, data }: { meta: SeoMeta; data?: unknown }) {
     children.push(
       createElement('meta', { key: 'ogimage', property: 'og:image', content: meta.og.image }),
     );
+    if (meta.og.imageWidth && meta.og.imageHeight) {
+      children.push(
+        createElement('meta', {
+          key: 'ogimagew',
+          property: 'og:image:width',
+          content: String(meta.og.imageWidth),
+        }),
+        createElement('meta', {
+          key: 'ogimageh',
+          property: 'og:image:height',
+          content: String(meta.og.imageHeight),
+        }),
+      );
+    }
     children.push(
       createElement('meta', { key: 'twimage', name: 'twitter:image', content: meta.og.image }),
     );
@@ -80,5 +95,23 @@ export function SeoHead({ meta, data }: { meta: SeoMeta; data?: unknown }) {
     );
   }
 
+  // The exported locale set, so the client derives identical hreflang/canonical
+  // (never referencing a page that was not exported).
+  children.push(
+    createElement(
+      'script',
+      { key: 'seo-langs', type: 'application/json', id: '__seo_langs__' },
+      JSON.stringify(availableLocales()),
+    ),
+  );
+
   return createElement(Head, null, ...children);
+}
+
+/**
+ * Serialize arbitrary page data for hydration (same idea as `SeoHead`'s entity
+ * payload) so a prerendered list/page can be read on the client's first render.
+ */
+export function SeoData({ id, data }: { id: string; data: unknown }) {
+  return createElement('script', { type: 'application/json', id }, JSON.stringify(data));
 }

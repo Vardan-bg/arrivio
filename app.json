@@ -8,7 +8,8 @@
     "scheme": "arrivio",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/arrivio-icon.png"
+      "icon": "./assets/images/arrivio-icon.png",
+      "associatedDomains": ["applinks:arrivio.app"]
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +23,15 @@
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.CAMERA"
       ],
-      "package": "com.tanches.arrivio"
+      "package": "com.tanches.arrivio",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "arrivio.app" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "output": "static",

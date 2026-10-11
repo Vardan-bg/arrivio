@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.tanches.arrivio",
+      "sha256_cert_fingerprints": [
+        "61:E2:EA:BD:79:B8:C4:1A:21:40:42:1E:44:D1:17:EA:60:CB:FD:7C:51:90:8A:28:63:A0:29:EF:4A:F7:A3:D2"
+      ]
+    }
+  }
+]

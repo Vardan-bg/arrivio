@@ -1,11 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import { PublicLink } from '@/components/public-link';
 import { PublicShell } from '@/components/public/public-shell';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
 import { generateSeo } from '@/lib/seo/generator';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import { availableLocales } from '@/lib/seo/available-locales';
+import { lhref } from '@/lib/i18n/href';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 
 /** Static public browse index (category overview). */
@@ -16,19 +18,25 @@ export default function PublicBrowse() {
     entity: {
       kind: 'static',
       path: '/browse',
-      name: 'Browse',
-      description: 'Browse queues, services and events by category.',
+      name: t('browse.seoTitle'),
+      description: t('browse.seoDescription'),
     },
     locale,
-    availableLocales: DEFAULT_LANGUAGES.map((l) => l.code),
+    availableLocales: availableLocales(),
   });
 
   return (
     <>
       <SeoHead meta={meta} />
-      <PublicShell title={t('browse.title', 'Browse')} description="By category">
+      <PublicShell title={t('browse.title')} description={t('browse.subtitle')}>
         {QUEUE_CATEGORIES.map((category) => (
-          <ThemedText key={category.value}>{t(category.labelKey)}</ThemedText>
+          <PublicLink
+            key={category.value}
+            href={`${lhref('/browse/')}${category.value}`}
+            label={t(category.labelKey)}
+          >
+            <ThemedText>{t(category.labelKey)}</ThemedText>
+          </PublicLink>
         ))}
       </PublicShell>
     </>

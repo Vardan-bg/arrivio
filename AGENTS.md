@@ -67,8 +67,9 @@ Postgres**, not the hosted Supabase project (which is slow and rate-limited).
 - To get **realistic data** instead of an empty DB, run
   **`node scripts/local-db-pull-data.mjs`** (after `db reset`): copies live
   `auth.users` + the whole `public` schema into local. It preserves bcrypt
-  hashes, so live accounts keep their passwords; the dev test accounts use
-  `testpass123` (e.g. `tester.vasya.pupkin@gmail.com`, `is_admin`).
+  hashes, so live accounts keep their passwords; the documented dev/test persona
+  (`tester.vasya.pupkin@gmail.com`, `is_admin`) is reset to `testpass123` (see
+  `DEV_TEST_EMAILS` in the script) so AGENTS.md and the e2e sign-in stay valid.
 - Point the backend at it with a gitignored **`backend/.env.local`**
   (`DATABASE_URL` → :54322, `SUPABASE_URL` → :54321, local service-role key, and
   `SUPABASE_JWT_SECRET` = the local GoTrue secret so the backend's HS256 tokens
@@ -126,6 +127,60 @@ full shared schema to the user directly.
      `eas credentials` → Android → Google Service Account. Expo's push service
      will not relay until this exists ("Unable to retrieve the FCM server key").
 - `eas.json` and `app.config.js` are build-critical and must stay committed.
+
+## Web SEO export, runtime UI localization & hosting
+
+The public web build is a **static export** (`expo export --platform web`) plus a
+post-export SEO step — **no SSR**. `npm run build:web` runs
+`node scripts/generate-web-seo.mjs --check && expo export -p web &&
+node scripts/generate-web-seo.mjs`. Output in `dist/`:
+
+- per-locale HTML (`dist/<locale>/...`), prerendered with that locale's isolated
+  i18n instance so the chrome is actually localized (not English fallback);
+- `dist/sitemaps/<code>.xml` — one per locale, with `xhtml:link` hreflang
+  alternates for paths that exist in each locale;
+- `dist/sitemap.xml` (sitemap index) + `dist/robots.txt`.
+
+Invariants (do not regress):
+- **Export locales are build-resolved, not hardcoded**: enabled DB languages ∩
+  (bundled `en`/`es` ∪ published UI locales) — `resolveBuildLanguages()` in
+  `src/lib/i18n/build.ts`. The build **fails** if the language list or a required
+  locale resource cannot be loaded; `SEO_ALLOW_FALLBACK=1` is the only opt-out
+  (offline local builds).
+- **hreflang/canonical and sitemaps only reference exported pages.** The HTML
+  uses the same set via `src/lib/seo/available-locales.ts` (serialized as
+  `__seo_langs__` so the client matches the prerendered HTML); sitemaps are
+  derived by scanning `dist/` and filtered by `is_indexable`.
+- The export is **hosting-independent** and runs locally today. Weekly/manual
+  regeneration is a future scheduling option — **no CI/deploy is configured**.
+- **The site origin is guarded.** `EXPO_PUBLIC_SITE_URL` is baked into
+  canonical/og:url/hreflang, the sitemaps and `robots.txt`, so `build:web` runs
+  `generate-web-seo.mjs --check` **before** `expo export` and **fails** on a
+  localhost/missing value — a deployable build must never publish canonicals
+  pointing at a dev server (and GSC would reject the sitemap). A local preview
+  export opts out with `SEO_ALLOW_DEV_SITE_URL=1` (mirrors `SEO_ALLOW_FALLBACK`).
+
+**Runtime UI localization (kept independent of SEO).** Generated locale JSON is
+stored in PG (`language_resources`, source) and published by the backend
+(`/api/admin/language-resources/...`) to the public `locales` Storage bucket as
+`manifest.json` + versioned `<code>.<version>.json` (immutable cache). The app
+loads them at runtime (`src/lib/i18n/runtime.ts`, AsyncStorage-cached, bundled
+`en`/`es` fallback); the static export fetches the same files at build time. A
+language can be published for the app before its SEO pages are regenerated.
+
+**Future static hosting: Cloudflare Pages Free (preferred).** Not configured yet.
+Benefits: atomic deploys (each deploy replaces the previous, instant rollback),
+global CDN, unlimited requests/bandwidth, free TLS + custom domains, static-only.
+Limitations to watch:
+- **20,000 files per deployment on Free** (100k on Pro). 40 locales × entities
+  approaches this — check the `dist/` file count before enabling more SEO
+  languages (per-locale HTML multiplies fast).
+- 25 MiB max file size, ~500 builds/month, no server runtime.
+- Deployment (when chosen): `npx wrangler pages deploy dist --project-name
+  arrivio` (or the Git integration). Regeneration = `npm run build:web` then
+  deploy; weekly cron / manual trigger is the intended cadence.
+Alternatives: Netlify or Vercel (static). Do **not** host the site on Supabase
+Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## MCP tools available in this project (`opencode.json`)
 

@@ -1,7 +1,7 @@
 import { lhref } from '@/lib/i18n/href';
 import { SeoHead } from '@/components/seo-head';
 import { generateSeo } from '@/lib/seo/generator';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import { availableLocales } from '@/lib/seo/available-locales';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -20,6 +20,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { PremiumLock, PremiumMark } from '@/components/premium';
 import { EventCard } from '@/components/event-card';
+import { PublicLink } from '@/components/public-link';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ServiceCard } from '@/components/service-card';
 import { WatchesList } from '@/components/watches-list';
@@ -36,6 +37,7 @@ import {
   type MyAttendanceRegistration,
 } from '@/lib/api/attendance';
 import { getDiscoverServices, type ServiceDiscoverItem } from '@/lib/api/browse';
+import { readInitialDiscovery, type HomeFeed } from '@/lib/public/discovery';
 import { listClients } from '@/lib/api/clients';
 import { getAccountSubscription } from '@/lib/api/account';
 import { feedRanges } from '@/lib/discovery';
@@ -64,11 +66,18 @@ export default function UserDashboard() {
   );
   const [pastRegistrations, setPastRegistrations] = useState<MyAttendanceRegistration[]>([]);
   const { location } = useLocation();
-  const [events, setEvents] = useState<DiscoveryOccurrence[]>([]);
-  const [eventsAvailable, setEventsAvailable] = useState(false);
-  const [services, setServices] = useState<ServiceDiscoverItem[]>([]);
-  const [feedRange, setFeedRange] = useState<FeedRange>('today');
-  const [feedReady, setFeedReady] = useState(false);
+  // Prerendered discovery feed (build cache during SSG, serialized payload on
+  // hydration) so the static home has real content; the client effect below
+  // then refines it with the user's location.
+  const initialFeed = readInitialDiscovery<HomeFeed>('home');
+  const [events, setEvents] = useState<DiscoveryOccurrence[]>(initialFeed?.events ?? []);
+  const [eventsAvailable, setEventsAvailable] = useState((initialFeed?.events.length ?? 0) > 0);
+  const [popularEvents, setPopularEvents] = useState<DiscoveryOccurrence[]>(
+    initialFeed?.popular ?? [],
+  );
+  const [services, setServices] = useState<ServiceDiscoverItem[]>(initialFeed?.services ?? []);
+  const [feedRange, setFeedRange] = useState<FeedRange>(initialFeed?.range ?? 'today');
+  const [feedReady, setFeedReady] = useState(initialFeed != null);
   const [showAllCats, setShowAllCats] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [myError, setMyError] = useState<string | null>(null);
@@ -134,9 +143,11 @@ export default function UserDashboard() {
 
   const loadBrowse = useCallback(async () => {
     const requestId = ++eventsRequestRef.current;
-    const [serviceRows, today] = await Promise.all([
+    const [serviceRows, today, popular] = await Promise.all([
       getDiscoverServices(location.latitude, location.longitude, 10).catch(() => []),
       loadEvents('today').catch(() => []),
+      // K5: worldwide most-attended events (no city filter, by registration count).
+      getOccurrenceFeed({ sort: 'popular', limit: 10 }).catch(() => []),
     ]);
     let range: FeedRange = 'today';
     let rows = today;
@@ -165,6 +176,7 @@ export default function UserDashboard() {
     setEvents(rows);
     setFeedRange(range);
     setEventsAvailable(any);
+    setPopularEvents(popular);
   }, [loadEvents, location.latitude, location.longitude]);
 
   useFocusEffect(
@@ -250,17 +262,17 @@ export default function UserDashboard() {
         ];
 
   const renderCategoryChip = (cat: (typeof QUEUE_CATEGORIES)[number]) => (
-    <Pressable
-      key={cat.value}
-      style={[
-        styles.catChip,
-        { borderColor: theme.border, backgroundColor: theme.backgroundElement },
-      ]}
-      onPress={() => router.push(`${lhref('/browse/')}${cat.value}` as any)}
-    >
-      <cat.icon size={18} color={cat.color} strokeWidth={2.2} />
-      <ThemedText type="small">{t(cat.labelKey)}</ThemedText>
-    </Pressable>
+    <PublicLink key={cat.value} href={`${lhref('/browse/')}${cat.value}`} label={t(cat.labelKey)}>
+      <ThemedView
+        style={[
+          styles.catChip,
+          { borderColor: theme.border, backgroundColor: theme.backgroundElement },
+        ]}
+      >
+        <cat.icon size={18} color={cat.color} strokeWidth={2.2} />
+        <ThemedText type="small">{t(cat.labelKey)}</ThemedText>
+      </ThemedView>
+    </PublicLink>
   );
 
   const { locale = 'en' } = useLocalSearchParams<{ locale: string }>();
@@ -268,11 +280,11 @@ export default function UserDashboard() {
     entity: {
       kind: 'static',
       path: '/',
-      name: t('common.appName'),
-      description: t('home.browseNearby'),
+      name: t('home.seoTitle'),
+      description: t('home.seoDescription'),
     },
     locale,
-    availableLocales: DEFAULT_LANGUAGES.map((l) => l.code),
+    availableLocales: availableLocales(),
   });
 
   return (
@@ -280,7 +292,7 @@ export default function UserDashboard() {
     // between the header and the tabs on device (web has no inset, so it looked
     // fine there).
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <SeoHead meta={homeSeo} />
+      <SeoHead meta={homeSeo} data={initialFeed ?? undefined} />
       <ThemedView style={styles.tabRow}>
         <Pressable
           style={[styles.tab, tab === 'browse' && { backgroundColor: theme.backgroundSelected }]}
@@ -358,7 +370,7 @@ export default function UserDashboard() {
                   <EventCard
                     key={event.id}
                     occurrence={event}
-                    onPress={() => router.push(`${lhref('/events/')}${event.id}` as any)}
+                    href={`${lhref('/events/')}${event.id}`}
                   />
                 ))
               ) : (
@@ -366,6 +378,19 @@ export default function UserDashboard() {
                   {t('home.noEvents')}
                 </ThemedText>
               )}
+            </View>
+          )}
+
+          {feedReady && popularEvents.length > 0 && (
+            <View style={styles.section}>
+              <ThemedText style={styles.sectionTitle}>{t('home.mostAttended')}</ThemedText>
+              {popularEvents.map((event) => (
+                <EventCard
+                  key={event.id}
+                  occurrence={event}
+                  href={`${lhref('/events/')}${event.id}`}
+                />
+              ))}
             </View>
           )}
 
@@ -377,7 +402,7 @@ export default function UserDashboard() {
                   <ServiceCard
                     key={service.id}
                     service={service}
-                    onPress={() => router.push(`${lhref('/queues/')}${service.id}` as any)}
+                    href={`${lhref('/queues/')}${service.id}`}
                   />
                 ))
               ) : (

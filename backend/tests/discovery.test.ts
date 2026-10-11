@@ -266,8 +266,7 @@ describe('attendance discovery feed', () => {
     expect(afterRow?.rsvpStatus).toBe('cancelled');
   });
 
-  it('keeps direct-link (organization-less) events reachable end-to-end', async () => {
-    const app = await getApp();
+  it('keeps direct-link (organization-less) events reachable end-to-end', async () => {    const app = await getApp();
     const rsvp = await app.inject({
       method: 'POST',
       url: `/api/attendance/occurrences/${orglessOccurrenceId}/rsvp`,
@@ -296,5 +295,37 @@ describe('attendance discovery feed', () => {
         (r) => r.occurrence.id,
       ),
     ).toContain(orglessOccurrenceId);
+  });
+
+  it('orders by registration count with sort=popular (K5)', async () => {
+    const app = await getApp();
+    // An earlier occurrence with no registrations vs. the later one we RSVP to:
+    // 'soon' puts the earlier first, 'popular' must invert that.
+    const earlier = new Date(Date.now() + 12 * 3600_000);
+    const popularOccurrenceId = await createOccurrence(
+      owner.token,
+      queueId,
+      earlier,
+      new Date(earlier.getTime() + 3600_000),
+    );
+
+    const rsvp = await app.inject({
+      method: 'POST',
+      url: `/api/attendance/occurrences/${occurrenceId}/rsvp`,
+      headers: auth(outsider.token),
+      payload: { rsvpStatus: 'going' },
+    });
+    expect(rsvp.statusCode, rsvp.body).toBe(200);
+
+    const popular = await feed('?sort=popular');
+    const pIds = popular.occurrences.map((o) => o.id);
+    expect(pIds.indexOf(occurrenceId)).toBeLessThan(pIds.indexOf(popularOccurrenceId));
+
+    const soon = await feed();
+    const sIds = soon.occurrences.map((o) => o.id);
+    expect(sIds.indexOf(popularOccurrenceId)).toBeLessThan(sIds.indexOf(occurrenceId));
+
+    const bad = await app.inject({ method: 'GET', url: '/api/attendance/occurrences?sort=nope' });
+    expect(bad.statusCode).toBe(400);
   });
 });

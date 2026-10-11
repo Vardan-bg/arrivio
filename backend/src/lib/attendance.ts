@@ -33,6 +33,8 @@ export type AttendanceOccurrence = {
   endsAt: string;
   timezone: string;
   capacity: number | null;
+  /** RSVPs marked "going" (trigger-maintained; safe to expose publicly). */
+  goingCount: number;
   registrationOpenAt: string | null;
   registrationCloseAt: string | null;
   status: 'active' | 'closed' | 'cancelled';
@@ -98,6 +100,7 @@ type OccurrenceDbRow = {
   ends_at: DateValue;
   timezone: string;
   capacity: number | string | null;
+  going_count: number | string | null;
   registration_open_at: DateValue | null;
   registration_close_at: DateValue | null;
   status: 'active' | 'closed' | 'cancelled';
@@ -145,6 +148,7 @@ type RegistrationWithOccurrenceDbRow = RegistrationDbRow & {
   ends_at: DateValue;
   timezone: string;
   capacity: number | string | null;
+  going_count: number | string | null;
   registration_open_at: DateValue | null;
   registration_close_at: DateValue | null;
   status: 'active' | 'closed' | 'cancelled';
@@ -247,6 +251,7 @@ function mapOccurrence(row: OccurrenceDbRow): AttendanceOccurrence {
     endsAt: new Date(row.ends_at).toISOString(),
     timezone: row.timezone,
     capacity: row.capacity === null ? null : Number(row.capacity),
+    goingCount: Number(row.going_count ?? 0),
     registrationOpenAt: toIso(row.registration_open_at),
     registrationCloseAt: toIso(row.registration_close_at),
     status: row.status,
@@ -442,6 +447,8 @@ export type OccurrenceFeedFilters = {
   from?: string;
   to?: string;
   limit?: number;
+  /** 'soon' (default) by start time; 'popular' by registration count. */
+  sort?: 'soon' | 'popular';
 };
 
 type DiscoveryOccurrenceDbRow = {
@@ -510,14 +517,17 @@ export async function listOccurrences(
       ? sql`and ao.starts_at < ${toDate.toISOString()}`
       : sql``;
   const limit = Math.min(Math.max(filters.limit ?? 50, 1), 100);
+  const orderClause =
+    filters.sort === 'popular'
+      ? sql`order by going_count desc, ao.starts_at asc`
+      : sql`order by (q.featured_until is not null and q.featured_until > now()) desc,
+                ao.starts_at asc`;
 
   const rows = await sql<DiscoveryOccurrenceDbRow[]>`
     select ao.id, ao.queue_id, q.name as queue_name, q.description, q.category,
            q.address, q.city, q.country, q.latitude, q.longitude, q.cover_image_url,
            o.name as organization_name,
-           ao.starts_at, ao.ends_at, ao.timezone, ao.capacity,
-           (select count(*) from attendance_registrations r
-             where r.occurrence_id = ao.id and r.rsvp_status = 'going') as going_count
+           ao.starts_at, ao.ends_at, ao.timezone, ao.capacity, ao.going_count
     from attendance_occurrences ao
     join queues q on q.id = ao.queue_id
     join organizations o on o.id = q.organization_id
@@ -531,8 +541,7 @@ export async function listOccurrences(
       ${cityClause}
       ${fromClause}
       ${toClause}
-    order by (q.featured_until is not null and q.featured_until > now()) desc,
-             ao.starts_at asc
+    ${orderClause}
     limit ${limit}`;
   return rows.map(mapDiscoveryOccurrence);
 }
@@ -672,7 +681,7 @@ export async function getRegistration(
            q.organization_id,
            coalesce(o.name, '') as organization_name,
            ao.starts_at, ao.ends_at, ao.timezone,
-           ao.capacity, ao.registration_open_at, ao.registration_close_at,
+           ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
            ao.status, ao.created_at as occurrence_created_at, ao.updated_at as occurrence_updated_at
     from attendance_registrations r
     join attendance_occurrences ao on ao.id = r.occurrence_id
@@ -703,6 +712,7 @@ export async function getRegistration(
     endsAt: new Date(row.ends_at).toISOString(),
     timezone: row.timezone,
     capacity: row.capacity === null ? null : Number(row.capacity),
+    goingCount: Number(row.going_count ?? 0),
     registrationOpenAt: toIso(row.registration_open_at),
     registrationCloseAt: toIso(row.registration_close_at),
     status: row.status,
@@ -764,7 +774,7 @@ export async function rsvp(
         select ao.id, ao.queue_id, q.name as queue_name, q.organization_id,
                coalesce(o.name, '') as organization_name,
                ao.starts_at, ao.ends_at, ao.timezone,
-               ao.capacity, ao.registration_open_at, ao.registration_close_at,
+               ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
                ao.status, ao.created_at, ao.updated_at
         from attendance_occurrences ao
         join queues q on q.id = ao.queue_id

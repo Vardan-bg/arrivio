@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 
+import { PublicLink } from '@/components/public-link';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -15,21 +16,18 @@ function formatDistance(km: number): string {
 
 type ServiceCardProps = {
   service: ServiceDiscoverItem;
-  onPress: () => void;
+  /** Public page URL; rendered as a real <a href> on web. */
+  href: string;
 };
 
-export function ServiceCard({ service, onPress }: ServiceCardProps) {
+export function ServiceCard({ service, href }: ServiceCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const category = getCategory(service.category);
   const initial = service.name.trim().charAt(0).toUpperCase() || '?';
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={service.name}
-      onPress={onPress}
-    >
+    <PublicLink href={href} label={service.name}>
       <ThemedView style={[styles.card, { borderColor: theme.border }]}>
         {service.coverImageUrl ? (
           <Image source={{ uri: service.coverImageUrl }} style={styles.cover} contentFit="cover" />
@@ -69,7 +67,7 @@ export function ServiceCard({ service, onPress }: ServiceCardProps) {
           </ThemedText>
         ) : null}
       </ThemedView>
-    </Pressable>
+    </PublicLink>
   );
 }
 

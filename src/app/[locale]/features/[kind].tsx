@@ -1,0 +1,117 @@
+import { lhref } from '@/lib/i18n/href';
+import { useTranslation } from 'react-i18next';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+
+import { ArrivioLogo } from '@/components/arrivio-logo';
+import { Button } from '@/components/button';
+import { PublicLink } from '@/components/public-link';
+import { SeoHead } from '@/components/seo-head';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { availableLocales } from '@/lib/seo/available-locales';
+import { generateSeo } from '@/lib/seo/generator';
+
+const CONSUMER_KEYS = ['forecast', 'reminders', 'freedSlots', 'autoApply', 'accountWide'] as const;
+const OWNER_KEYS = ['unlimitedQueues', 'analytics', 'rates', 'team', 'priority'] as const;
+
+// One indexable page per plan (path-based, not `?kind=`).
+export function generateStaticParams({ params }: { params: { locale: string } }) {
+  return (['consumer', 'owner'] as const).map((kind) => ({ locale: params.locale, kind }));
+}
+
+/**
+ * What each subscription includes. Public + indexable; reached from the hub
+ * (`/features`), the Arrivio mark on any premium button/label, and the
+ * subscription page.
+ */
+export default function FeaturesKindScreen() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const { kind, locale = 'en' } = useLocalSearchParams<{ kind: string; locale: string }>();
+  const k: 'consumer' | 'owner' = kind === 'owner' ? 'owner' : 'consumer';
+  const other: 'consumer' | 'owner' = k === 'consumer' ? 'owner' : 'consumer';
+  const keys = k === 'consumer' ? CONSUMER_KEYS : OWNER_KEYS;
+  const meta = generateSeo({
+    entity: {
+      kind: 'static',
+      path: `/features/${k}`,
+      name: t(`features.${k}.title`),
+      description: t(`features.${k}.seoDescription`),
+    },
+    locale,
+    availableLocales: availableLocales(),
+  });
+
+  return (
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      <Stack.Screen options={{ title: t(`features.${k}.title`) }} />
+      <SeoHead meta={meta} />
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <View style={styles.hero}>
+          <ArrivioLogo size={72} gradient />
+          <ThemedText type="title">{t(`features.${k}.title`)}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+            {t(`features.${k}.intro`)}
+          </ThemedText>
+        </View>
+
+        <ThemedView style={[styles.card, { borderColor: theme.premium }]}>
+          <View style={styles.cardHeader}>
+            <ArrivioLogo size={20} color={theme.premium} />
+            <ThemedText type="subtitle" style={{ color: theme.premium }}>
+              {t('features.title')}
+            </ThemedText>
+          </View>
+          {keys.map((key) => (
+            <View key={key} style={styles.item}>
+              <ThemedText type="smallBold">{t(`features.${k}.${key}.title`)}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t(`features.${k}.${key}.desc`)}
+              </ThemedText>
+            </View>
+          ))}
+        </ThemedView>
+
+        <Button
+          title={t('features.cta')}
+          onPress={() => router.push(`${lhref('')}/account/subscription?kind=${k}` as never)}
+        />
+
+        <View style={styles.related}>
+          <PublicLink href={lhref('/features')} label={t('features.title')}>
+            <ThemedText type="linkPrimary">{t('features.title')}</ThemedText>
+          </PublicLink>
+          <PublicLink href={`${lhref('/features/')}${other}`} label={t(`features.${other}.title`)}>
+            <ThemedText type="linkPrimary">{t(`features.${other}.title`)}</ThemedText>
+          </PublicLink>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  scroll: {
+    padding: Spacing.four,
+    gap: Spacing.three,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+  },
+  hero: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
+  center: { textAlign: 'center' },
+  card: { borderWidth: 1, borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  item: { gap: Spacing.half },
+  related: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.three,
+    justifyContent: 'center',
+  },
+});

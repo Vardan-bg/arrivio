@@ -1,9 +1,9 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -11,10 +11,10 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { getOrgActiveQueues } from '@/lib/api/browse';
 import { EntitySeo } from '@/components/public/entity-seo';
+import { PublicLink } from '@/components/public-link';
+import { SeoData } from '@/components/seo-head';
 import { primeOrganizationPages } from '@/lib/public/entities';
-import type { Tables } from '@/types/database';
-
-type QueueWithCount = Tables<'queues'> & { waitingCount: number };
+import { readInitialDiscovery, type OrgQueueItem } from '@/lib/public/discovery';
 
 // Pre-render one HTML page per organization per supported locale.
 export async function generateStaticParams({ params }: { params: { locale: string } }) {
@@ -33,8 +33,11 @@ export default function OrgQueuesScreen() {
     locale: string;
   }>();
 
-  const [queues, setQueues] = useState<QueueWithCount[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Prerendered queue list (build cache / serialized payload); the effect below
+  // refines it on the client.
+  const initialQueues = readInitialDiscovery<OrgQueueItem[]>(`orgqueues:${id}`, '__org_queues__');
+  const [queues, setQueues] = useState<OrgQueueItem[]>(initialQueues ?? []);
+  const [loading, setLoading] = useState(initialQueues == null);
 
   useFocusEffect(
     useCallback(() => {
@@ -51,6 +54,7 @@ export default function OrgQueuesScreen() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('browse.queuesTitle'), headerBackTitle: t('common.back') }} />
       <EntitySeo kind="organization" id={id} locale={locale} />
+      {initialQueues ? <SeoData id="__org_queues__" data={initialQueues} /> : null}
       {loading ? (
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
       ) : (
@@ -60,7 +64,7 @@ export default function OrgQueuesScreen() {
           contentContainerStyle={styles.list}
           ListEmptyComponent={<ThemedView style={styles.center}><ThemedText>{t('browse.noQueues')}</ThemedText></ThemedView>}
           renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(`${lhref('/queues/')}${item.id}` as any)}>
+            <PublicLink href={`${lhref('/queues/')}${item.id}`} label={item.name}>
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <ThemedText type="subtitle">{item.name}</ThemedText>
                 {item.description && <ThemedText type="small">{item.description}</ThemedText>}
@@ -71,7 +75,7 @@ export default function OrgQueuesScreen() {
                   </ThemedText>
                 </ThemedView>
               </ThemedView>
-            </Pressable>
+            </PublicLink>
           )}
         />
       )}

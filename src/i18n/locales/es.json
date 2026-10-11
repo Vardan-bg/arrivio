@@ -66,7 +66,10 @@
     "activeTickets": "Activos",
     "archivedTickets": "Archivo",
     "noArchivedTickets": "Aún no hay tickets pasados.",
+    "seoTitle": "Reserva servicios y eventos locales",
+    "seoDescription": "Descubre y reserva servicios y eventos locales, únete a colas en vivo y recibe aviso cuando se libere tu turno.",
     "happeningSoon": "Próximos eventos",
+    "mostAttended": "Más concurridos",
     "bookNearby": "Reserva cerca",
     "today": "Hoy",
     "thisWeekend": "Este fin de semana",
@@ -103,6 +106,7 @@
   },
   "attendance": {
     "capacity": "Capacidad: {{count}}",
+    "spotsLeft": "{{count}} lugares disponibles",
     "eventTime": "Fecha y hora del evento",
     "rsvpTitle": "Reserva tu lugar",
     "rsvpButton": "Confirmar asistencia",
@@ -413,12 +417,25 @@
   "features": {
     "title": "Funciones de suscripción",
     "subtitle": "Lo que incluyen los planes Personal y Business de Arrivio.",
+    "seoDescription": "Planes de suscripción de Arrivio: recordatorios inteligentes, alertas de turnos liberados, analíticas, comisiones más bajas y herramientas de equipo.",
     "learnMore": "Qué incluye",
     "readDetails": "Leer detalles de lo que incluye",
     "cta": "Ver planes",
+    "faq": {
+      "title": "Preguntas frecuentes",
+      "q1": "¿Qué es Arrivio?",
+      "a1": "Arrivio es una app de reservas y colas para servicios locales: elige una franja horaria en una clínica, peluquería u oficina, o confirma tu asistencia a un evento, mientras los organizadores lo gestionan todo en un solo lugar.",
+      "q2": "¿Arrivio es gratis?",
+      "a2": "Sí. Explorar, reservar una franja y crear una cola son gratis. Los planes Personal y Business son opcionales y desbloquean funciones adicionales.",
+      "q3": "¿Qué incluyen los planes Personal y Business?",
+      "a3": "Personal añade una previsión de tiempo para tu visita, recordatorios de reserva y alertas de franjas liberadas. Business añade colas ilimitadas, analíticas, herramientas de equipo y comisiones más bajas.",
+      "q4": "¿Pago las entradas a través de Arrivio?",
+      "a4": "No. Si una cola es de pago, le pagas al organizador en el lugar. Arrivio no procesa pagos de entradas."
+    },
     "consumer": {
       "title": "Personal",
       "intro": "Para ti como cliente, en toda la plataforma.",
+      "seoDescription": "Arrivio Personal: mira cuánto se retrasa una cola, recibe recordatorios para salir a tiempo y reclama un turno liberado antes que nadie.",
       "forecast": {
         "title": "Pronóstico personal",
         "desc": "Mira cuánto puede retrasarse una cola respecto a tu turno."
@@ -443,6 +460,7 @@
     "owner": {
       "title": "Business",
       "intro": "Para organizaciones que gestionan colas.",
+      "seoDescription": "Arrivio Business: colas ilimitadas, analíticas, herramientas de equipo y operadores, y comisiones por ticket más bajas.",
       "unlimitedQueues": {
         "title": "Colas ilimitadas",
         "desc": "Gestiona tantas colas y servicios como necesites."
@@ -493,7 +511,23 @@
     "prev": "Anterior",
     "next": "Siguiente",
     "noApproved": "Ninguna organización aprobada coincide.",
-    "reviewedAt": "Revisada {{date}}"
+    "reviewedAt": "Revisada {{date}}",
+    "translateTitle": "Traducir interfaz",
+    "translateHint": "Genera archivos de idioma desde el inglés; descárgalos y cópialos en src/i18n/locales/.",
+    "translateGenerate": "Generar",
+    "translateReady": "{{count}} archivo(s) de idioma listos.",
+    "translateCopied": "{{file}} copiado al portapapeles.",
+    "selectAll": "Seleccionar todo",
+    "clearAll": "Limpiar",
+    "rtl": "De derecha a izquierda",
+    "fieldCode": "código, p. ej. hy",
+    "fieldEnglish": "Nombre en inglés",
+    "fieldNative": "Nombre nativo",
+    "fieldFlag": "bandera, 1 emoji (p. ej. 🇦🇲)",
+    "publishOne": "Publicar {{code}}",
+    "publishAll": "Publicar todo",
+    "published": "{{code}} publicado",
+    "publishedAll": "{{count}} idioma(s) publicado(s)"
   },
   "org": {
     "create": "Crear Organización",
@@ -603,12 +637,23 @@
     "useGps": "Usar mi ubicación actual"
   },
   "browse": {
+    "title": "Explorar",
+    "subtitle": "Por categoría",
     "noOrgs": "Aún no hay organizaciones en esta categoría.",
     "noEvents": "Aún no hay eventos próximos en esta categoría.",
     "queueCount": "{{count}} colas",
     "waiting": "{{count}} en espera",
     "queuesTitle": "Colas",
-    "noQueues": "Aún no hay colas activas aquí."
+    "noQueues": "Aún no hay colas activas aquí.",
+    "seoTitle": "Explora servicios y eventos locales",
+    "seoDescription": "Explora servicios y eventos locales por categoría en Arrivio — reserva un turno o confirma tu asistencia en segundos.",
+    "categorySeoDescription": "Explora servicios y eventos de {{category}} en Arrivio — reserva un turno, únete a una cola en vivo o confirma tu asistencia en segundos."
+  },
+  "share": {
+    "title": "Compartir",
+    "email": "Correo",
+    "copyLink": "Copiar enlace",
+    "copied": "Copiado"
   },
   "monitor": {
     "signInTitle": "Inicio de sesión — Monitor",

@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
+import { PublicLink } from '@/components/public-link';
 import { PublicShell } from '@/components/public/public-shell';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import { lhref } from '@/lib/i18n/href';
+import { availableLocales } from '@/lib/seo/available-locales';
 import {
   getPublicOrganization,
   localizeByName,
@@ -13,8 +16,6 @@ import {
   type PublicOrganization,
 } from '@/lib/public/entities';
 import { generateSeo } from '@/lib/seo/generator';
-
-const AVAILABLE = DEFAULT_LANGUAGES.map((l) => l.code);
 
 // SDK 57 passes `{ params }` (ancestor segment params), not the params directly.
 export async function generateStaticParams({ params }: { params: { locale: string } }) {
@@ -26,6 +27,7 @@ export async function generateStaticParams({ params }: { params: { locale: strin
 
 export default function PublicOrganizationPage() {
   const { locale = 'en', id } = useLocalSearchParams<{ locale: string; id: string }>();
+  const { t } = useTranslation();
   const [org, setOrg] = useState<PublicOrganization | null>(() =>
     readInitial<PublicOrganization>(`organization:${id}`),
   );
@@ -48,7 +50,7 @@ export default function PublicOrganizationPage() {
   const meta = generateSeo({
     entity: { kind: 'organization', org },
     locale,
-    availableLocales: AVAILABLE,
+    availableLocales: availableLocales(),
   });
   const text = localizeByName(org, org.organization_translations, locale, org.default_locale);
 
@@ -57,6 +59,12 @@ export default function PublicOrganizationPage() {
       <SeoHead meta={meta} data={org} />
       <PublicShell title={text.name} description={text.description}>
         {org.city ? <ThemedText type="small">{org.city}</ThemedText> : null}
+        <PublicLink href={`${lhref('/browse/org/')}${org.id}`} label={t('browse.queuesTitle')}>
+          <ThemedText type="linkPrimary">{t('browse.queuesTitle')}</ThemedText>
+        </PublicLink>
+        <PublicLink href={lhref('/browse')} label={t('browse.title')}>
+          <ThemedText type="linkPrimary">{t('browse.title')}</ThemedText>
+        </PublicLink>
       </PublicShell>
     </>
   );

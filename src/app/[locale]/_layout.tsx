@@ -1,17 +1,28 @@
-import { Fragment, useEffect } from 'react';
 import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
-import { View } from 'react-native';
+import { Fragment, useEffect } from 'react';
+import { I18nextProvider } from 'react-i18next';
+import { StyleSheet, View } from 'react-native';
 
 import { HeaderLeft } from '@/components/header-left';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
 import { LocationChip } from '@/components/location-chip';
 import { NoIndexHead } from '@/components/no-index-head';
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
 import { useLocale } from '@/contexts/locale';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import { getBuildInstance, resolveBuildLanguages } from '@/lib/i18n/build';
+import { primePublicDiscovery } from '@/lib/public/discovery';
 
-/** One static page per supported language: /en, /hy, /ru, ... */
-export function generateStaticParams() {
-  return DEFAULT_LANGUAGES.map((lang) => ({ locale: lang.code }));
+/**
+ * One static page per exportable language: the build-resolved set (enabled DB
+ * languages that have published/bundled UI strings), not a hardcoded list.
+ * Also primes the public discovery data so the prerendered pages (home,
+ * categories, org queues) contain real content instead of a loader.
+ */
+export async function generateStaticParams() {
+  const languages = await resolveBuildLanguages();
+  await primePublicDiscovery();
+  return languages.map((lang) => ({ locale: lang }));
 }
 
 /**
@@ -33,38 +44,50 @@ export default function LocaleLayout() {
     if (locale) setLocale(locale, { persist: false });
   }, [locale, setLocale]);
 
-  return (
+  const tree = (
     <Fragment>
       {isAction ? <NoIndexHead /> : null}
       <Stack
-      screenOptions={{
-        headerLeft: () => (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <HeaderLeft />
-            {isHome ? <LocationChip /> : null}
-          </View>
-        ),
-        headerRight: () => <HeaderLocaleAuth />,
-      }}
-    >
-      <Stack.Screen name="index" options={{ title: 'Arrivio' }} />
-      <Stack.Screen name="browse" options={{ title: 'Browse' }} />
-      <Stack.Screen name="browse/[category]" options={{ title: '' }} />
-      <Stack.Screen name="browse/org/[id]" options={{ title: '' }} />
-      <Stack.Screen name="org/[id]" options={{ title: '' }} />
-      <Stack.Screen name="queues/[id]" options={{ title: '' }} />
-      <Stack.Screen name="queues/[id]/book" options={{ title: '' }} />
-      <Stack.Screen name="queues/[id]/watch" options={{ title: '' }} />
-      <Stack.Screen name="events/[id]" options={{ title: '' }} />
-      {/* Private group keeps its own header; hide this outer one to avoid two. */}
-      <Stack.Screen name="(app)" options={{ headerShown: false }} />
-      {/* Auth + technical routes manage their own chrome. */}
-      <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-      <Stack.Screen name="verify/[queueId]/[code]" options={{ headerShown: false }} />
-      <Stack.Screen name="queues/[id]/operator" options={{ headerShown: false }} />
-      <Stack.Screen name="queues/[id]/operator/sign-in" options={{ headerShown: false }} />
-      <Stack.Screen name="queues/[id]/operator/sign-up" options={{ headerShown: false }} />
+        screenOptions={{
+          headerLeft: () => (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: Spacing.three }}>
+              <HeaderLeft />
+              <ThemedText style={styles.brand}>Arrivio</ThemedText>
+              {isHome ? <LocationChip /> : null}
+            </View>
+          ),
+          headerRight: () => <HeaderLocaleAuth />,
+        }}
+      >
+        <Stack.Screen name="index" options={{ title: '' }} />
+        <Stack.Screen name="browse" options={{ title: 'Browse' }} />
+        <Stack.Screen name="browse/[category]" options={{ title: '' }} />
+        <Stack.Screen name="browse/org/[id]" options={{ title: '' }} />
+        <Stack.Screen name="org/[id]" options={{ title: '' }} />
+        <Stack.Screen name="queues/[id]" options={{ title: '' }} />
+        <Stack.Screen name="queues/[id]/book" options={{ title: '' }} />
+        <Stack.Screen name="queues/[id]/watch" options={{ title: '' }} />
+        <Stack.Screen name="events/[id]" options={{ title: '' }} />
+        {/* Private group keeps its own header; hide this outer one to avoid two. */}
+        <Stack.Screen name="(app)" options={{ headerShown: false }} />
+        {/* Auth + technical routes manage their own chrome. */}
+        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+        <Stack.Screen name="verify/[queueId]/[code]" options={{ headerShown: false }} />
+        <Stack.Screen name="queues/[id]/operator" options={{ headerShown: false }} />
+        <Stack.Screen name="queues/[id]/operator/sign-in" options={{ headerShown: false }} />
+        <Stack.Screen name="queues/[id]/operator/sign-up" options={{ headerShown: false }} />
       </Stack>
     </Fragment>
   );
+
+  // Static export: render each locale with its own isolated i18n instance so
+  // concurrent route rendering cannot bleed languages. The client keeps the
+  // global instance (runtime localization).
+  const instance = typeof window === 'undefined' ? getBuildInstance(locale) : null;
+  return instance ? <I18nextProvider i18n={instance}>{tree}</I18nextProvider> : tree;
 }
+
+const styles = StyleSheet.create({
+  // Match the native header title size (the wordmark replaces the centered title).
+  brand: { fontSize: 17, fontWeight: '600' },
+});

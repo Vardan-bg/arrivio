@@ -30,10 +30,35 @@ function resolveGoogleServicesFile() {
   return target;
 }
 
+// Google Maps SDK key (react-native-maps). Free for native map display;
+// restricted by app package + SHA-1 (and iOS bundle id) in Google Cloud. Passed
+// to Android (required) and to iOS (only used if the Google provider is
+// selected — iOS defaults to Apple Maps). Build time: GOOGLE_MAPS_API_KEY.
+const googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY;
+
 module.exports = {
   ...base.expo,
   android: {
     ...base.expo.android,
     googleServicesFile: resolveGoogleServicesFile(),
+    ...(googleMapsApiKey
+      ? {
+          config: {
+            ...(base.expo.android?.config ?? {}),
+            googleMaps: { apiKey: googleMapsApiKey },
+          },
+        }
+      : {}),
+  },
+  ios: {
+    ...base.expo.ios,
+    ...(googleMapsApiKey
+      ? {
+          config: {
+            ...(base.expo.ios?.config ?? {}),
+            googleMapsApiKey,
+          },
+        }
+      : {}),
   },
 };

@@ -12,11 +12,12 @@ import { getLocales } from 'expo-localization';
 
 import i18n from '@/i18n';
 import { setCurrentLocale } from '@/lib/i18n/current';
-import { DEFAULT_LOCALE, DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import { DEFAULT_LOCALE, DEFAULT_LANGUAGES, type Language } from '@/lib/i18n/languages';
 import { resolveLocale } from '@/lib/i18n/resolve-locale';
+import { ensureLocaleResources } from '@/lib/i18n/runtime';
+import { listLanguages } from '@/lib/public/entities';
 
 const STORAGE_KEY = 'arrivio.uiLocale';
-const AVAILABLE = DEFAULT_LANGUAGES.map((l) => l.code);
 
 function deviceLanguage(): string | null {
   try {
@@ -26,10 +27,35 @@ function deviceLanguage(): string | null {
   }
 }
 
+/**
+ * The DB `languages` table is the source of truth for the language list (admins
+ * add/disable/order). `DEFAULT_LANGUAGES` is only a fallback for offline / the
+ * static export (effects don't run during SSG, so prerendered pages use it).
+ */
+async function fetchLanguages(): Promise<Language[]> {
+  try {
+    const rows = await listLanguages();
+    const enabled = rows
+      .filter((r) => r.enabled)
+      .map((r) => ({
+        code: r.code,
+        englishName: r.english_name,
+        nativeName: r.native_name,
+        flag: r.flag ?? '',
+        rtl: r.rtl,
+      }));
+    return enabled.length > 0 ? enabled : DEFAULT_LANGUAGES;
+  } catch {
+    return DEFAULT_LANGUAGES;
+  }
+}
+
 type LocaleContextValue = {
   /** Current UI locale (BCP-47 code). */
   locale: string;
-  /** All locales the app can present. */
+  /** All languages the app can present (DB-driven, static fallback). */
+  languages: Language[];
+  /** Codes of `languages`, for resolution/validation. */
   availableLocales: string[];
   /**
    * Switch the UI locale. `persist` writes the AsyncStorage preference; URL-driven
@@ -37,12 +63,15 @@ type LocaleContextValue = {
    * saved choice.
    */
   setLocale: (code: string, options?: { persist?: boolean }) => void;
+  /** Re-read the language list (e.g. after an admin adds a language). */
+  refreshLanguages: () => Promise<void>;
 };
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
 export function LocaleProvider({ children }: PropsWithChildren) {
   const [locale, setLocaleState] = useState(i18n.language || DEFAULT_LOCALE);
+  const [languages, setLanguages] = useState<Language[]>(DEFAULT_LANGUAGES);
 
   const apply = useCallback((code: string, persist: boolean) => {
     setLocaleState(code);
@@ -51,16 +80,26 @@ export function LocaleProvider({ children }: PropsWithChildren) {
     // the language anyway keeps `i18n.language`/dir correct for content pages.
     void i18n.changeLanguage(code);
     if (persist) void AsyncStorage.setItem(STORAGE_KEY, code);
+    // Runtime UI localization: fetch a published locale from Storage (if any)
+    // and re-render once its strings are registered.
+    void ensureLocaleResources(code).then((added) => {
+      if (added) void i18n.changeLanguage(code);
+    });
   }, []);
+
+  const available = useMemo(() => languages.map((l) => l.code), [languages]);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
+      const langs = await fetchLanguages();
+      if (cancelled) return;
+      setLanguages(langs);
       const persisted = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
       const next = resolveLocale({
         persisted,
         device: deviceLanguage(),
-        available: AVAILABLE,
+        available: langs.map((l) => l.code),
       });
       if (!cancelled) apply(next, false);
     })();
@@ -69,17 +108,21 @@ export function LocaleProvider({ children }: PropsWithChildren) {
     };
   }, [apply]);
 
+  const refreshLanguages = useCallback(async () => {
+    setLanguages(await fetchLanguages());
+  }, []);
+
   const setLocale = useCallback(
     (code: string, options?: { persist?: boolean }) => {
-      const normalized = AVAILABLE.includes(code) ? code : DEFAULT_LOCALE;
+      const normalized = available.includes(code) ? code : DEFAULT_LOCALE;
       apply(normalized, options?.persist ?? true);
     },
-    [apply],
+    [apply, available],
   );
 
   const value = useMemo<LocaleContextValue>(
-    () => ({ locale, availableLocales: AVAILABLE, setLocale }),
-    [locale, setLocale],
+    () => ({ locale, languages, availableLocales: available, setLocale, refreshLanguages }),
+    [locale, languages, available, setLocale, refreshLanguages],
   );
 
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;

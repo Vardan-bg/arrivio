@@ -20,6 +20,12 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CONTAINER = process.env.LOCAL_DB_CONTAINER || 'supabase_db_arrivio';
 
+// Pulled live accounts keep their real passwords. These documented dev/test
+// personas are the exception: their password is reset to `testpass123` so
+// AGENTS.md and the e2e sign-in round-trip (e2e/home.spec.ts) stay valid.
+const DEV_TEST_EMAILS = ['tester.vasya.pupkin@gmail.com'];
+const DEV_TEST_PASSWORD = 'testpass123';
+
 function readEnv(path) {
   const out = {};
   let text = '';
@@ -64,14 +70,18 @@ const tables = run('docker', [
 
 const truncateList = ['auth.users', ...tables.map((t) => `public.${t}`)].join(', ');
 
+const emailList = DEV_TEST_EMAILS.map((e) => `'${e}'`).join(', ');
+const resetDevPasswords = `update auth.users set encrypted_password = crypt('${DEV_TEST_PASSWORD}', gen_salt('bf', 10)) where email in (${emailList});`;
+
 const script = [
   'set session_replication_role = replica;',
   `truncate table ${truncateList} cascade;`,
   authData,
   publicData,
+  resetDevPasswords,
   'set session_replication_role = default;',
 ].join('\n');
 
 console.log(`Loading into local (${tables.length} public tables)...`);
 psqlLocal(script);
-console.log('Live data pulled into the local database.');
+console.log(`Live data pulled into the local database (dev passwords reset: ${DEV_TEST_EMAILS.join(', ')}).`);

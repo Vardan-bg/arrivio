@@ -25,6 +25,10 @@ export type SeoMeta = {
     type: string;
     siteName: string;
     image?: string;
+    /** Only set when the dimensions are actually known (brand card, or a
+     *  Storage-resized cover) — chat apps use them to lay out the preview. */
+    imageWidth?: number;
+    imageHeight?: number;
   };
   twitter: {
     card: 'summary' | 'summary_large_image';

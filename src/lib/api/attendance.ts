@@ -19,6 +19,8 @@ export type AttendanceOccurrence = {
   endsAt: string;
   timezone: string;
   capacity: number | null;
+  /** RSVPs marked "going" (public aggregate). */
+  goingCount: number;
   registrationOpenAt: string | null;
   registrationCloseAt: string | null;
   status: 'active' | 'closed' | 'cancelled';
@@ -125,6 +127,8 @@ export type OccurrenceFeedParams = {
   from?: string;
   to?: string;
   limit?: number;
+  /** 'soon' (default) by start time; 'popular' by registration count. */
+  sort?: 'soon' | 'popular';
 };
 
 export async function getOccurrenceFeed(
@@ -136,6 +140,7 @@ export async function getOccurrenceFeed(
   if (params.from) query.set('from', params.from);
   if (params.to) query.set('to', params.to);
   if (params.limit) query.set('limit', String(params.limit));
+  if (params.sort) query.set('sort', params.sort);
   const suffix = query.toString() ? `?${query.toString()}` : '';
   const { occurrences } = await apiFetch<{ occurrences: DiscoveryOccurrence[] }>(
     `/api/attendance/occurrences${suffix}`,

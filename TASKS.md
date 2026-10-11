@@ -462,3 +462,71 @@ Remaining is mostly product work and hygiene.
     fields (structured: address/city/state_region/postcode/country — needs extra
     `organization_translations` columns, i.e. a migration).
   - Org no longer has a standalone `address` field (done: `ccc8bbf`).
+
+## L — SEO & share ideas (backlog, not started)
+
+Context: the SSG export, per-language sitemaps (lastmod + images), rich JSON-LD, brand OG
+fallback, runtime UI localization and social share row landed in the multilingual-SEO sessions
+(see AGENTS.md → "Web SEO export, runtime UI localization & hosting").
+
+**Discovery / indexing**
+- ~~**Real `<a href>` internal links**~~ **Done.** Every indexable page type now ships real anchors
+  (verified in `dist/`): home 39, `/browse` 14 (category list), category → org cards, org list →
+  queue cards, `/org/<id>` → its queues + browse, queue → org + category, event title → its queue,
+  `/features` → both plan pages, plan page → hub + the other plan. `PublicShell` gained
+  `titleHref`. **Gotcha:** the **SSG preview branch** (`if (!entity && publicEntity)`) is what is
+  written into the exported HTML — links must live there, not only in the interactive branch.
+- **`SearchAction`** (sitelinks search box) — needs a public search page.
+- ~~**`FAQPage`** on `/features`~~ **Done.** Four Q&A (`features.faq.*`, en + es) are rendered on
+  the page **and** emitted as FAQPage JSON-LD — the markup must match visible content or Google
+  ignores it. `generateSeo`'s `static` entity takes an optional `faq` array.
+- ~~**`openingHoursSpecification`**~~ **Done.** `working_hours` added to the public queue select;
+  `openingHours()` maps `Record<'mon'..'sun', { enabled, start, end }>` (the `overrides` key is
+  ignored, disabled days and malformed times are dropped) to `OpeningHoursSpecification`. Emitted
+  as **`hoursAvailable`** on the queue's `Service` — schema.org allows
+  `openingHoursSpecification` only on `Place`, while `hoursAvailable` is `Service`'s own property —
+  and as `openingHoursSpecification` on the event's `Place` location. Live: 16/72 queues have
+  hours set; the rest emit nothing.
+- **`ImageObject` width/height** for covers — better image indexing.
+- **`priceRange`** on orgs/services; **`sameAs`** social profiles (need fields).
+- **Google Search Console**: verify the domain, submit `sitemap.xml`, validate with the Rich
+  Results Test. **Prerequisite done:** `build:web` now refuses to export with a localhost/missing
+  `EXPO_PUBLIC_SITE_URL` (it was baking `http://localhost:8081` into canonical/og:url/hreflang/
+  sitemap/robots — 757 occurrences), so a production export must be built with the real origin
+  (`SEO_ALLOW_DEV_SITE_URL=1` is the local-preview opt-out). Still needs hosting + the live domain.
+
+**Social sharing**
+- ~~**Preview cards for chat apps**~~ **Done.** Every page emits
+  `og:title/description/url/type/site_name/image` — the cover through Supabase's `render/image`
+  endpoint (cropped to 1200×630, CDN-cached) or the brand card (`public/og-default.png`, a real
+  1200×630 asset) — plus `og:image:width/height` **only when the size is known** (brand card, or a
+  Storage-resized cover; an external cover URL keeps its own unknown size) and
+  `twitter:card: summary_large_image`. WhatsApp/Telegram cache previews, so a replaced cover needs
+  a re-scrape before it shows.
+- Add `ShareRow` to **queue** and **org** pages (events done).
+- **Native system share sheet** ("More…" → `Share.share({ url, message })`) — covers networks with
+  no URL intents (Instagram, TikTok).
+- **Event QR** ("Show QR", `QRCodeDisplay` exists) for offline/at-venue sharing.
+
+**Deep links (started)**
+- `app.json` has iOS `associatedDomains` (`applinks:arrivio.app`) and Android `intentFilters`
+  (autoVerify, host `arrivio.app`); the verification files live in `public/.well-known/`
+  (`assetlinks.json`, `apple-app-site-association`) and are copied into `dist/` on export.
+- **Fill in before it works**: the Apple **Team ID** in `apple-app-site-association`, and the
+  **Play App Signing** SHA-256 in `assetlinks.json` (currently the EAS *development* keystore's
+  fingerprint). Verify with Apple's AASA validator and Google's assetlinks tester. Requires a new
+  native build (config change).
+- **Content-Type caveat:** `assetlinks.json` is fine (`.json`), but `apple-app-site-association`
+  has no extension and Apple requires it served as `application/json`. Cloudflare Pages (the
+  planned host) would serve it as `application/octet-stream` — add a `public/_headers` entry
+  (`/.well-known/apple-app-site-association` → `Content-Type: application/json`) when hosting is
+  chosen. Other hosts may need the equivalent.
+
+**Known limitations / deliberate calls**
+- `going_count` is trigger-maintained on `attendance_registrations`; the trigger recomputes only
+  the row's own occurrence, so an `UPDATE ... SET occurrence_id` (manual SQL — no app path does
+  this) would leave the old occurrence stale.
+- Structured data `image` uses the **raw** cover URL while `og:image` uses the Supabase
+  `render/image` 1200×630 crop. Intentional: social cards want the fixed crop, schema/image
+  search wants the original. (If we ever add `ImageObject` width/height, switch this one to the
+  render URL so the dimensions are knowable.)

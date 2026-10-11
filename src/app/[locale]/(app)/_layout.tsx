@@ -5,12 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { ArrivioLogo } from '@/components/arrivio-logo';
+import { HeaderLeft } from '@/components/header-left';
+import { HeaderRight } from '@/components/header-right';
+import { LocationChip } from '@/components/location-chip';
 import { NoIndexHead } from '@/components/no-index-head';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { HeaderRight } from '@/components/header-right';
-import { HeaderLeft } from '@/components/header-left';
-import { LocationChip } from '@/components/location-chip';
+import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 
 /**
@@ -67,7 +68,7 @@ export default function AppLayout() {
         screenOptions={{
           headerRight: () => <HeaderRight />,
           headerLeft: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: Spacing.three }}>
               <HeaderLeft />
               {showsLocationChip(pathname) && <LocationChip />}
             </View>
@@ -83,7 +84,6 @@ export default function AppLayout() {
       <Stack.Screen name="invitations" options={{ title: t('queue.manage.pendingInvites'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="admin/orgs" options={{ title: t('admin.title'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="account/subscription" options={{ title: t('account.subscription'), headerBackTitle: t('common.back') }} />
-      <Stack.Screen name="account/features" options={{ title: t('features.title'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="user/watches" options={{ title: t('freedSlots.myWatches'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="payment/callback" options={{ title: t('payment.title'), headerBackTitle: t('common.back') }} />
       </Stack>

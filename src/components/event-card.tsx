@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 
+import { PublicLink } from '@/components/public-link';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -21,10 +22,11 @@ function formatWhen(iso: string): string {
 
 type EventCardProps = {
   occurrence: DiscoveryOccurrence;
-  onPress: () => void;
+  /** Public page URL; rendered as a real <a href> on web. */
+  href: string;
 };
 
-export function EventCard({ occurrence, onPress }: EventCardProps) {
+export function EventCard({ occurrence, href }: EventCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const category = getCategory(occurrence.category);
@@ -32,10 +34,9 @@ export function EventCard({ occurrence, onPress }: EventCardProps) {
   const venue = occurrence.city ?? occurrence.address;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${occurrence.queueName}, ${formatWhen(occurrence.startsAt)}`}
-      onPress={onPress}
+    <PublicLink
+      href={href}
+      label={`${occurrence.queueName}, ${formatWhen(occurrence.startsAt)}`}
     >
       <ThemedView style={[styles.card, { borderColor: theme.border }]}>
         {occurrence.coverImageUrl ? (
@@ -91,7 +92,7 @@ export function EventCard({ occurrence, onPress }: EventCardProps) {
           </View>
         </View>
       </ThemedView>
-    </Pressable>
+    </PublicLink>
   );
 }
 

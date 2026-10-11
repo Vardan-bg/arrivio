@@ -120,20 +120,30 @@ export async function attendanceRoutes(app: FastifyInstance) {
   );
 
   app.get<{
-    Querystring: { category?: string; city?: string; from?: string; to?: string; limit?: string };
+    Querystring: { category?: string; city?: string; from?: string; to?: string; limit?: string; sort?: string };
   }>('/api/attendance/occurrences', async (request, reply) => {
-    const { category, city, from, to, limit } = request.query;
+    const { category, city, from, to, limit, sort } = request.query;
     if (from && !Number.isFinite(new Date(from).getTime())) {
       return reply.code(400).send({ error: 'Invalid from' });
     }
     if (to && !Number.isFinite(new Date(to).getTime())) {
       return reply.code(400).send({ error: 'Invalid to' });
     }
+    if (sort && sort !== 'soon' && sort !== 'popular') {
+      return reply.code(400).send({ error: 'Invalid sort' });
+    }
     const parsedLimit = limit ? Number(limit) : undefined;
     if (parsedLimit !== undefined && (!Number.isInteger(parsedLimit) || parsedLimit <= 0)) {
       return reply.code(400).send({ error: 'Invalid limit' });
     }
-    const occurrences = await listOccurrences({ category, city, from, to, limit: parsedLimit });
+    const occurrences = await listOccurrences({
+      category,
+      city,
+      from,
+      to,
+      limit: parsedLimit,
+      sort: sort === 'popular' ? 'popular' : 'soon',
+    });
     return { occurrences };
   });
 

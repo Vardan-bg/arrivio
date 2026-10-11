@@ -1,5 +1,5 @@
 import { lhref } from '@/lib/i18n/href';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import { Button } from '@/components/button';
 import { Segmented } from '@/components/segmented';
 import { StatCard } from '@/components/stat-card';
 import { emptyOrgForm, OrgForm, type OrgFormValue } from '@/components/org-form';
-import { TranslationEditor } from '@/components/translation-editor';
+import { TranslationEditor, type TranslationEditorHandle } from '@/components/translation-editor';
 import { ApiError } from '@/lib/api-client';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -73,6 +73,7 @@ export default function OrgDetailScreen() {
 
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<OrgFormValue>(emptyOrgForm);
+  const trRef = useRef<TranslationEditorHandle>(null);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -145,24 +146,18 @@ export default function OrgDetailScreen() {
   async function handleSave() {
     if (!org || !form.name.trim()) return;
     setSaving(true);
+    // The translatable text + location block is owned by TranslationEditor
+    // (canonical columns included); this form saves only non-text fields so it
+    // cannot clobber a just-saved translation.
     const updated = await updateOrganization(org.id, {
-      name: form.name.trim(),
-      description: form.description.trim() || null,
       category: form.category || null,
-      country: form.country.trim() || null,
-      country_code: form.countryCode.trim() || null,
-      city: form.city.trim() || null,
-      state_region: form.stateRegion.trim() || null,
-      address: form.address.trim() || null,
-      postcode: form.postcode.trim() || null,
-      latitude: form.latitude,
-      longitude: form.longitude,
       contact_email: form.contactEmail.trim() || null,
       contact_phone: form.contactPhone.trim() || null,
       website: form.website.trim() || null,
       registration_id: form.registrationId.trim() || null,
     });
     if (updated) setOrg(updated);
+    await trRef.current?.saveAll();
     setSaving(false);
     setEditing(false);
   }
@@ -225,8 +220,8 @@ export default function OrgDetailScreen() {
             <View style={styles.headerBlock}>
               {editing ? (
                 <View style={{ gap: Spacing.two }}>
-                  <OrgForm value={form} onPatch={patch} hideText />
-                  <TranslationEditor kind="org" id={org.id} includeAddress />
+                  <OrgForm value={form} onPatch={patch} hideText hideLocation />
+                  <TranslationEditor ref={trRef} kind="org" id={org.id} includeLocation />
                   <View style={{ flexDirection: 'row', gap: Spacing.two }}>
                     <Button
                       title={saving ? t('common.saving') : t('common.save')}

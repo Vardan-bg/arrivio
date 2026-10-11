@@ -1,15 +1,29 @@
 // Post-export SEO build step for the static site.
 //
 // After `expo export` produces `dist/`, this:
-//   1. rewrites `<html lang dir>` per locale directory (a static template can
-//      not know the locale),
-//   2. writes `dist/sitemap.xml` from indexable public pages and their
-//      existing locales,
-//   3. writes `dist/robots.txt` (allows public, disallows internal routes).
+//   0. refuses to run unless `EXPO_PUBLIC_SITE_URL` is a real public origin (a
+//      localhost origin would publish canonicals/sitemap/robots pointing at a
+//      dev server); `SEO_ALLOW_DEV_SITE_URL=1` opts out for local previews,
+//   1. prunes build artifacts that are not real URLs (route-group duplicates
+//      `(app)`/`(auth)` and literal `[param]` fallbacks) to keep the deploy small,
+//   2. rewrites `<html lang dir>` per locale directory,
+//   3. scans the exported HTML (the artifact is the source of truth) and writes
+//      one sitemap per locale (`dist/sitemaps/<code>.xml`) with hreflang
+//      alternates + `<lastmod>`,
+//   4. writes the sitemap index (`dist/sitemap.xml`) and `dist/robots.txt`.
 //
 // Usage: node scripts/generate-web-seo.mjs   (after `expo export --platform web`)
+//        node scripts/generate-web-seo.mjs --check   (origin guard only)
 
-import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs';
+import {
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+  existsSync,
+  mkdirSync,
+  rmSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 const DIST = 'dist';
@@ -30,17 +44,44 @@ function loadEnv(file) {
 const env = { ...loadEnv('.env'), ...process.env };
 const SUPABASE_URL = env.EXPO_PUBLIC_SUPABASE_URL;
 const ANON = env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-const SITE = (env.EXPO_PUBLIC_SITE_URL ?? 'https://arrivio.app').replace(/\/$/, '');
-const DEFAULT_LOCALE = 'en';
+const DEFAULT_SITE_URL = 'https://arrivio.app';
+export const SITE = (env.EXPO_PUBLIC_SITE_URL ?? DEFAULT_SITE_URL).replace(/\/$/, '');
+export const DEFAULT_LOCALE = 'en';
 
-// Public static routes; keep in sync with src/lib/seo/public-routes.ts.
-const STATIC_ROUTES = ['/', '/browse'];
+/** Loopback origins that must never end up in a deployed artifact. */
+const DEV_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?(\/|$)/i;
 
-// Category pages (/browse/<slug>); keep in sync with src/lib/constants/categories.ts.
-const CATEGORY_SLUGS = [
-  'healthcare', 'government', 'finance', 'education', 'retail', 'food', 'entertainment',
-  'sports', 'hobbies', 'business', 'community', 'transport', 'customer_service', 'other',
-];
+/**
+ * The origin baked into canonical/og:url/hreflang/sitemap/robots must be the
+ * real public origin: an export that ships `http://localhost:8081` publishes
+ * canonicals pointing at a dev server (and a sitemap Google will reject). The
+ * build is refused unless `EXPO_PUBLIC_SITE_URL` is a real origin, or
+ * `SEO_ALLOW_DEV_SITE_URL=1` opts out for a local preview build (mirrors
+ * `SEO_ALLOW_FALLBACK` in the locale build). Returns the origin it validated.
+ *
+ * @param {Record<string, string | undefined>} [envMap]
+ * @param {string} [site]
+ * @returns {string}
+ */
+export function assertDeployableSiteUrl(envMap = env, site = SITE) {
+  if (envMap.SEO_ALLOW_DEV_SITE_URL === '1') return site;
+  const raw = (envMap.EXPO_PUBLIC_SITE_URL ?? '').trim();
+  if (!raw) {
+    throw new Error(
+      '[seo] EXPO_PUBLIC_SITE_URL is not set: refusing to bake a guessed origin into ' +
+        `canonical/og:url/hreflang/sitemap/robots. Set it to the public origin (e.g. ${DEFAULT_SITE_URL}) — ` +
+        'or SEO_ALLOW_DEV_SITE_URL=1 for a local preview build.',
+    );
+  }
+  if (DEV_ORIGIN.test(raw)) {
+    throw new Error(
+      `[seo] EXPO_PUBLIC_SITE_URL is "${raw}": a deployable export cannot point ` +
+        'canonical/og:url/sitemap/robots at a local dev server. Set the public origin — ' +
+        'or SEO_ALLOW_DEV_SITE_URL=1 for a local preview build.',
+    );
+  }
+  return site;
+}
 
 // Internal routes that must never be indexed or crawled.
 const INTERNAL_DISALLOW = [
@@ -70,12 +111,12 @@ async function rest(resource, params) {
   return res.json();
 }
 
-function localized(locale, path) {
+export function localized(locale, path) {
   const clean = path === '/' ? '' : path;
   return `${SITE}/${locale}${clean}`;
 }
 
-function alternates(locales, path, defaultLocale) {
+export function alternates(locales, path, defaultLocale) {
   const list = locales.map((code) => ({ hreflang: code, href: localized(code, path) }));
   if (locales.includes(defaultLocale)) {
     list.push({ hreflang: 'x-default', href: localized(defaultLocale, path) });
@@ -83,96 +124,112 @@ function alternates(locales, path, defaultLocale) {
   return list;
 }
 
-function translationLocales(defaultLocale, translations) {
-  const set = new Set([defaultLocale]);
-  for (const t of translations) if (t.name || t.description) set.add(t.locale);
-  return [...set];
+function* walk(dir) {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) yield* walk(full);
+    else yield full;
+  }
 }
 
-async function buildEntries(languages) {
-  const codes = languages.map((l) => l.code);
-  const entries = [];
-
-  for (const path of STATIC_ROUTES) {
-    for (const code of codes) {
-      entries.push({ loc: localized(code, path), alternates: alternates(codes, path, DEFAULT_LOCALE) });
+/**
+ * Remove build artifacts that are not real URLs: Expo writes route-group
+ * duplicates (`(app)`/`(auth)`) and literal `[param]` fallbacks for dynamic
+ * routes. Both are unreachable/duplicated; the flattened paths are the real
+ * pages. Returns the number of removed entries.
+ */
+export function pruneArtifacts(distDir) {
+  let removed = 0;
+  function walk(dir) {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (name === '(app)' || name === '(auth)' || /\[[^\]]+\]/.test(name)) {
+        rmSync(full, { recursive: true, force: true });
+        removed++;
+        continue;
+      }
+      if (statSync(full).isDirectory()) walk(full);
     }
   }
+  walk(distDir);
+  return removed;
+}
 
-  for (const slug of CATEGORY_SLUGS) {
-    const path = `/browse/${slug}`;
-    for (const code of codes) {
-      entries.push({ loc: localized(code, path), alternates: alternates(codes, path, DEFAULT_LOCALE) });
-    }
+/**
+ * Published URL set from the exported artifact: `Map<locale, Set<path>>`.
+ * `dist/en.html` and `dist/en/index.html` both map to locale `en`, path `/`.
+ * Only directories whose name is a known language code are considered.
+ */
+export function scanDist(distDir, knownLocales) {
+  const byLocale = new Map();
+  if (!existsSync(distDir)) return byLocale;
+  for (const file of walk(distDir)) {
+    if (!file.endsWith('.html')) continue;
+    const rel = file.slice(distDir.length + 1).replace(/\\/g, '/');
+    let path = rel.slice(0, -'.html'.length);
+    if (path.endsWith('/index')) path = path.slice(0, -'/index'.length);
+    const [locale, ...rest] = path.split('/');
+    if (!knownLocales.has(locale)) continue;
+    const routePath = rest.length ? `/${rest.join('/')}` : '/';
+    if (!byLocale.has(locale)) byLocale.set(locale, new Set());
+    byLocale.get(locale).add(routePath);
   }
+  return byLocale;
+}
 
-  const orgs = await rest('organizations', {
-    select: 'id,updated_at,is_indexable,default_locale,organization_translations(locale,name,description)',
-    status: 'eq.confirmed',
-    limit: '5000',
-  });
-  for (const o of orgs) {
-    if (!o.is_indexable) continue;
-    const path = `/org/${o.id}`;
-    const locales = translationLocales(o.default_locale, o.organization_translations ?? []);
-    for (const code of locales) {
-      entries.push({ loc: localized(code, path), lastmod: o.updated_at, alternates: alternates(locales, path, o.default_locale) });
+/**
+ * Per-locale sitemap entries. `indexable` maps a path to `{ lastmod, images }`;
+ * a URL is included only when it is both published for that locale AND
+ * indexable, with alternates for the same path in locales that actually
+ * exported it.
+ */
+export function buildLocaleEntries(byLocale, indexable, defaultLocale) {
+  const locales = [...byLocale.keys()].sort();
+  const entries = new Map();
+  for (const locale of locales) {
+    const urls = [];
+    for (const path of [...byLocale.get(locale)].sort()) {
+      if (!indexable.has(path)) continue;
+      const meta = indexable.get(path) ?? {};
+      const present = locales.filter((code) => byLocale.get(code).has(path));
+      urls.push({
+        loc: localized(locale, path),
+        lastmod: meta.lastmod ?? undefined,
+        images: meta.images ?? [],
+        alternates: alternates(present, path, defaultLocale),
+      });
     }
+    entries.set(locale, urls);
   }
-
-  const queues = await rest('queues', {
-    select: 'id,updated_at,is_indexable,default_locale,queue_translations(locale,name,description)',
-    status: 'eq.active',
-    visibility: 'eq.listed',
-    organization_id: 'not.is.null',
-    limit: '5000',
-  });
-  for (const q of queues) {
-    if (!q.is_indexable) continue;
-    const path = `/queues/${q.id}`;
-    const locales = translationLocales(q.default_locale, q.queue_translations ?? []);
-    for (const code of locales) {
-      entries.push({ loc: localized(code, path), lastmod: q.updated_at, alternates: alternates(locales, path, q.default_locale) });
-    }
-  }
-
-  const events = await rest('attendance_occurrences', {
-    select: 'id,updated_at,status,queues!inner(default_locale,is_indexable,queue_translations(locale,name,description))',
-    status: 'eq.active',
-    limit: '5000',
-  });
-  for (const e of events) {
-    const q = e.queues;
-    if (!q || !q.is_indexable) continue;
-    const path = `/events/${e.id}`;
-    const locales = translationLocales(q.default_locale, q.queue_translations ?? []);
-    for (const code of locales) {
-      entries.push({ loc: localized(code, path), lastmod: e.updated_at, alternates: alternates(locales, path, q.default_locale) });
-    }
-  }
-
   return entries;
 }
 
-function writeSitemap(entries) {
-  const urls = entries
-    .map((e) => {
-      const alts = e.alternates
+export function sitemapXml(urls) {
+  const body = urls
+    .map((u) => {
+      const alts = u.alternates
         .map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${a.href}"/>`)
         .join('\n');
-      const lastmod = e.lastmod ? `\n    <lastmod>${new Date(e.lastmod).toISOString()}</lastmod>` : '';
-      return `  <url>\n    <loc>${e.loc}</loc>${lastmod}\n${alts}\n  </url>`;
+      const lastmod = u.lastmod ? `\n    <lastmod>${new Date(u.lastmod).toISOString()}</lastmod>` : '';
+      const images = (u.images ?? [])
+        .map((src) => `    <image:image>\n      <image:loc>${src}</image:loc>\n    </image:image>`)
+        .join('\n');
+      return `  <url>\n    <loc>${u.loc}</loc>${lastmod}\n${alts}${images ? `\n${images}` : ''}\n  </url>`;
     })
     .join('\n');
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`;
-  writeFileSync(join(DIST, 'sitemap.xml'), xml);
-  return entries.length;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${body}\n</urlset>\n`;
 }
 
-function writeRobots() {
+export function sitemapIndexXml(locales, lastmod) {
+  const body = locales
+    .map((code) => `  <sitemap>\n    <loc>${SITE}/sitemaps/${code}.xml</loc>\n    <lastmod>${lastmod}</lastmod>\n  </sitemap>`)
+    .join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</sitemapindex>\n`;
+}
+
+export function robotsTxt() {
   const disallow = INTERNAL_DISALLOW.map((p) => `Disallow: ${p}`).join('\n');
-  const txt = `User-agent: *\nAllow: /\n${disallow}\n\nSitemap: ${SITE}/sitemap.xml\n`;
-  writeFileSync(join(DIST, 'robots.txt'), txt);
+  return `User-agent: *\nAllow: /\n${disallow}\n\nSitemap: ${SITE}/sitemap.xml\n`;
 }
 
 function rewriteHtmlLang(languages) {
@@ -185,6 +242,7 @@ function rewriteHtmlLang(languages) {
     if (!dirs.includes(code)) continue;
     const htmlDir = join(DIST, code);
     for (const file of walk(htmlDir)) {
+      if (!file.endsWith('.html')) continue;
       const html = readFileSync(file, 'utf8');
       const tag = `<html lang="${code}"${rtl ? ' dir="rtl"' : ''}>`;
       const next = html.replace(/<html[^>]*>/, tag);
@@ -197,32 +255,114 @@ function rewriteHtmlLang(languages) {
   return rewritten;
 }
 
-function* walk(dir) {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) yield* walk(full);
-    else if (name.endsWith('.html')) yield full;
+/**
+ * Indexable public paths → `{ lastmod, images }`. Static/category routes come
+ * from `static_route_indexing` (so the admin toggles work); entities carry their
+ * `updated_at` and cover/logo image.
+ */
+async function indexableMeta() {
+  const meta = new Map();
+
+  const routes = await rest('static_route_indexing', {
+    select: 'route_id,is_indexable,updated_at',
+    is_indexable: 'eq.true',
+  });
+  for (const r of routes) {
+    meta.set(r.route_id.replace(/^static:/, ''), { lastmod: r.updated_at, images: [] });
   }
+
+  const orgs = await rest('organizations', {
+    select: 'id,is_indexable,updated_at,logo_svg',
+    status: 'eq.confirmed',
+    is_indexable: 'eq.true',
+    limit: '5000',
+  });
+  for (const o of orgs) {
+    meta.set(`/org/${o.id}`, { lastmod: o.updated_at, images: o.logo_svg ? [o.logo_svg] : [] });
+  }
+
+  const queues = await rest('queues', {
+    select: 'id,is_indexable,updated_at,cover_image_url',
+    status: 'eq.active',
+    visibility: 'eq.listed',
+    organization_id: 'not.is.null',
+    is_indexable: 'eq.true',
+    limit: '5000',
+  });
+  for (const q of queues) {
+    meta.set(`/queues/${q.id}`, {
+      lastmod: q.updated_at,
+      images: q.cover_image_url ? [q.cover_image_url] : [],
+    });
+  }
+
+  const events = await rest('attendance_occurrences', {
+    select: 'id,updated_at,queues!inner(is_indexable,cover_image_url)',
+    status: 'eq.active',
+    'queues.is_indexable': 'eq.true',
+    limit: '5000',
+  });
+  for (const e of events) {
+    meta.set(`/events/${e.id}`, {
+      lastmod: e.updated_at,
+      images: e.queues?.cover_image_url ? [e.queues.cover_image_url] : [],
+    });
+  }
+
+  return meta;
 }
 
 async function main() {
+  assertDeployableSiteUrl();
   if (!existsSync(DIST)) throw new Error('dist/ not found — run `expo export --platform web` first');
   if (!SUPABASE_URL || !ANON) throw new Error('Missing EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY');
+
+  const pruned = pruneArtifacts(DIST);
 
   const languages = await rest('languages', {
     select: 'code,rtl',
     enabled: 'eq.true',
     order: 'sort_order.asc',
   });
+  const knownLocales = new Set(languages.map((l) => l.code));
 
-  const entries = await buildEntries(languages);
-  const count = writeSitemap(entries);
-  writeRobots();
+  const byLocale = scanDist(DIST, knownLocales);
+  if (byLocale.size === 0) throw new Error('[seo] no exported locale directories found in dist/');
+
+  const indexable = await indexableMeta();
+  const entries = buildLocaleEntries(byLocale, indexable, DEFAULT_LOCALE);
+
+  const sitemapDir = join(DIST, 'sitemaps');
+  mkdirSync(sitemapDir, { recursive: true });
+
+  const locales = [...entries.keys()].sort();
+  let urlCount = 0;
+  for (const locale of locales) {
+    const urls = entries.get(locale);
+    urlCount += urls.length;
+    writeFileSync(join(sitemapDir, `${locale}.xml`), sitemapXml(urls));
+  }
+  writeFileSync(join(DIST, 'sitemap.xml'), sitemapIndexXml(locales, new Date().toISOString()));
+  writeFileSync(join(DIST, 'robots.txt'), robotsTxt());
+
   const rewritten = rewriteHtmlLang(languages);
-  console.log(`[seo] sitemap: ${count} urls; ${rewritten} html files localized; robots.txt written`);
+  console.log(
+    `[seo] pruned ${pruned} artifacts; locales: ${locales.join(', ')}; ${urlCount} urls across ${locales.length} sitemaps; ${rewritten} html files localized; robots.txt written`,
+  );
 }
 
-main().catch((err) => {
-  console.error('[seo] failed:', err);
-  process.exit(1);
-});
+const isDirectRun =
+  process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('/generate-web-seo.mjs');
+if (isDirectRun) {
+  // `--check` runs only the origin guard, so `build:web` fails before spending
+  // a full `expo export` on an export that could never be deployed.
+  const run = process.argv.includes('--check')
+    ? async () => {
+        console.log(`[seo] site url ok: ${assertDeployableSiteUrl()}`);
+      }
+    : main;
+  run().catch((err) => {
+    console.error('[seo] failed:', err);
+    process.exit(1);
+  });
+}

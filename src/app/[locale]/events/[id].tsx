@@ -24,7 +24,12 @@ import {
   type AttendanceRegistration,
 } from '@/lib/api/attendance';
 import { EntitySeo } from '@/components/public/entity-seo';
-import { primeEventPages } from '@/lib/public/entities';
+import { PublicLink } from '@/components/public-link';
+import { PublicShell } from '@/components/public/public-shell';
+import { ShareRow } from '@/components/share-row';
+import { lhref } from '@/lib/i18n/href';
+import { localizedUrl } from '@/lib/seo/site';
+import { localizeByName, primeEventPages, readInitial, type PublicEvent } from '@/lib/public/entities';
 
 type Confirmation = {
   registration: AttendanceRegistration;
@@ -179,6 +184,31 @@ export default function AttendanceEventScreen() {
     }
   }
 
+  // Static export / first client render: render the public event from the build
+  // cache (SSG) or serialized `__seo_entity__` (hydration) so the prerendered
+  // HTML is crawlable instead of a loader.
+  const publicEvent = readInitial<PublicEvent>(`event:${id}`);
+  if (!occurrence && publicEvent) {
+    const q = publicEvent.queues;
+    const name = q
+      ? localizeByName(q, q.queue_translations, locale, q.default_locale).name
+      : t('common.appName');
+    const date = new Date(publicEvent.starts_at).toLocaleString([], {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    return (
+      <PublicShell
+        title={name}
+        description={date}
+        titleHref={`${lhref('/queues/')}${publicEvent.queue_id}`}
+      >
+        <EntitySeo kind="event" id={id} locale={locale} />
+        {q?.address ? <ThemedText type="small">{q.address}</ThemedText> : null}
+      </PublicShell>
+    );
+  }
+
   if (authLoading || loading) {
     return (
       <SafeAreaView
@@ -237,7 +267,12 @@ export default function AttendanceEventScreen() {
         </View>
 
         <View style={styles.titleBlock}>
-          <ThemedText type="subtitle">{occurrence.queueName}</ThemedText>
+          <PublicLink
+            href={`${lhref('/queues/')}${occurrence.queueId}`}
+            label={occurrence.queueName}
+          >
+            <ThemedText type="subtitle">{occurrence.queueName}</ThemedText>
+          </PublicLink>
           <ThemedText type="smallBold" themeColor="textSecondary">
             {occurrence.organizationName}
           </ThemedText>
@@ -253,6 +288,11 @@ export default function AttendanceEventScreen() {
           {occurrence.capacity !== null && (
             <ThemedText type="small" themeColor="textSecondary">
               {t('attendance.capacity', { count: occurrence.capacity })}
+              {occurrence.goingCount > 0
+                ? ` · ${t('attendance.spotsLeft', {
+                    count: Math.max(0, occurrence.capacity - occurrence.goingCount),
+                  })}`
+                : ''}
             </ThemedText>
           )}
         </ThemedView>
@@ -340,6 +380,10 @@ export default function AttendanceEventScreen() {
             {!user && <ThemedText type="small">{t('attendance.guestHint')}</ThemedText>}
           </ThemedView>
         )}
+        <ShareRow
+          url={localizedUrl(locale, `/events/${occurrence.id}`)}
+          title={occurrence.queueName}
+        />
       </ScrollView>
     </SafeAreaView>
   );

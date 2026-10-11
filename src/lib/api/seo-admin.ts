@@ -9,6 +9,8 @@ export type SeoCatalogItem = {
   path: string;
   isIndexable: boolean;
   updatedAt: string;
+  /** false for always-noindex routes (auth screens, booking actions, private areas). */
+  toggleable: boolean;
 };
 
 export type SeoCatalogParams = {
@@ -54,4 +56,41 @@ export async function addLanguage(input: {
   rtl?: boolean;
 }): Promise<void> {
   await apiFetch('/api/admin/languages', { method: 'POST', body: input });
+}
+
+/** Admin-only: translate the English UI locale file into the given locales. */
+export async function translateLocales(
+  locales: string[],
+): Promise<Record<string, Record<string, unknown>>> {
+  const { files } = await apiFetch<{ files: Record<string, Record<string, unknown>> }>(
+    '/api/admin/translate-locales',
+    { method: 'POST', body: { locales } },
+  );
+  return files;
+}
+
+/** Admin-only: save a generated locale JSON as the PG source. */
+export async function saveLanguageResources(
+  code: string,
+  resources: Record<string, unknown>,
+): Promise<string> {
+  const { version } = await apiFetch<{ version: string }>(
+    `/api/admin/language-resources/${code}`,
+    { method: 'PUT', body: { resources } },
+  );
+  return version;
+}
+
+/** Admin-only: publish a stored locale to Storage (versioned file + manifest). */
+export async function publishLanguageResources(code: string): Promise<void> {
+  await apiFetch(`/api/admin/language-resources/${code}/publish`, { method: 'POST' });
+}
+
+/** Admin-only: republish every stored locale + the manifest. */
+export async function publishAllLanguageResources(): Promise<string[]> {
+  const { codes } = await apiFetch<{ codes: string[] }>(
+    '/api/admin/language-resources/publish-all',
+    { method: 'POST' },
+  );
+  return codes;
 }
