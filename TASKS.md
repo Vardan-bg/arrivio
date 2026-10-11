@@ -490,7 +490,10 @@ fallback, runtime UI localization and social share row landed in the multilingua
 - **`ImageObject` width/height** for covers — better image indexing.
 - **`priceRange`** on orgs/services; **`sameAs`** social profiles (need fields).
 - **Google Search Console**: verify the domain, submit `sitemap.xml`, validate with the Rich
-  Results Test.
+  Results Test. **Prerequisite done:** `build:web` now refuses to export with a localhost/missing
+  `EXPO_PUBLIC_SITE_URL` (it was baking `http://localhost:8081` into canonical/og:url/hreflang/
+  sitemap/robots — 757 occurrences), so a production export must be built with the real origin
+  (`SEO_ALLOW_DEV_SITE_URL=1` is the local-preview opt-out). Still needs hosting + the live domain.
 
 **Social sharing**
 - ~~**Preview cards for chat apps**~~ **Done.** Every page emits

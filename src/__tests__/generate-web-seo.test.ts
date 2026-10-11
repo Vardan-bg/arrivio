@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   SITE,
   alternates,
+  assertDeployableSiteUrl,
   buildLocaleEntries,
   localized,
   pruneArtifacts,
@@ -32,6 +33,35 @@ describe('generate-web-seo', () => {
   it('localizes paths under the site origin', () => {
     expect(localized('en', '/')).toBe(`${SITE}/en`);
     expect(localized('fr', '/browse/food')).toBe(`${SITE}/fr/browse/food`);
+  });
+
+  it('refuses to bake a dev origin into a deployable export', () => {
+    expect(assertDeployableSiteUrl({ EXPO_PUBLIC_SITE_URL: 'https://arrivio.app' }, 'https://arrivio.app')).toBe(
+      'https://arrivio.app',
+    );
+
+    // A local preview build opts out explicitly (and only with "1").
+    expect(
+      assertDeployableSiteUrl(
+        { EXPO_PUBLIC_SITE_URL: 'http://localhost:8081', SEO_ALLOW_DEV_SITE_URL: '1' },
+        SITE,
+      ),
+    ).toBe(SITE);
+    expect(() =>
+      assertDeployableSiteUrl({
+        EXPO_PUBLIC_SITE_URL: 'http://localhost:8081',
+        SEO_ALLOW_DEV_SITE_URL: 'true',
+      }),
+    ).toThrow(/cannot point/);
+
+    // Missing or loopback origins fail the build.
+    expect(() => assertDeployableSiteUrl({})).toThrow(/EXPO_PUBLIC_SITE_URL is not set/);
+    expect(() =>
+      assertDeployableSiteUrl({ EXPO_PUBLIC_SITE_URL: 'http://localhost:8081' }),
+    ).toThrow(/cannot point/);
+    expect(() =>
+      assertDeployableSiteUrl({ EXPO_PUBLIC_SITE_URL: 'http://127.0.0.1:3000/' }),
+    ).toThrow(/cannot point/);
   });
 
   it('builds hreflang alternates including x-default', () => {

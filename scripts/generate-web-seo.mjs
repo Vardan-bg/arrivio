@@ -1,6 +1,9 @@
 // Post-export SEO build step for the static site.
 //
 // After `expo export` produces `dist/`, this:
+//   0. refuses to run unless `EXPO_PUBLIC_SITE_URL` is a real public origin (a
+//      localhost origin would publish canonicals/sitemap/robots pointing at a
+//      dev server); `SEO_ALLOW_DEV_SITE_URL=1` opts out for local previews,
 //   1. prunes build artifacts that are not real URLs (route-group duplicates
 //      `(app)`/`(auth)` and literal `[param]` fallbacks) to keep the deploy small,
 //   2. rewrites `<html lang dir>` per locale directory,
@@ -10,6 +13,7 @@
 //   4. writes the sitemap index (`dist/sitemap.xml`) and `dist/robots.txt`.
 //
 // Usage: node scripts/generate-web-seo.mjs   (after `expo export --platform web`)
+//        node scripts/generate-web-seo.mjs --check   (origin guard only)
 
 import {
   readdirSync,
@@ -40,8 +44,44 @@ function loadEnv(file) {
 const env = { ...loadEnv('.env'), ...process.env };
 const SUPABASE_URL = env.EXPO_PUBLIC_SUPABASE_URL;
 const ANON = env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-export const SITE = (env.EXPO_PUBLIC_SITE_URL ?? 'https://arrivio.app').replace(/\/$/, '');
+const DEFAULT_SITE_URL = 'https://arrivio.app';
+export const SITE = (env.EXPO_PUBLIC_SITE_URL ?? DEFAULT_SITE_URL).replace(/\/$/, '');
 export const DEFAULT_LOCALE = 'en';
+
+/** Loopback origins that must never end up in a deployed artifact. */
+const DEV_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?(\/|$)/i;
+
+/**
+ * The origin baked into canonical/og:url/hreflang/sitemap/robots must be the
+ * real public origin: an export that ships `http://localhost:8081` publishes
+ * canonicals pointing at a dev server (and a sitemap Google will reject). The
+ * build is refused unless `EXPO_PUBLIC_SITE_URL` is a real origin, or
+ * `SEO_ALLOW_DEV_SITE_URL=1` opts out for a local preview build (mirrors
+ * `SEO_ALLOW_FALLBACK` in the locale build). Returns the origin it validated.
+ *
+ * @param {Record<string, string | undefined>} [envMap]
+ * @param {string} [site]
+ * @returns {string}
+ */
+export function assertDeployableSiteUrl(envMap = env, site = SITE) {
+  if (envMap.SEO_ALLOW_DEV_SITE_URL === '1') return site;
+  const raw = (envMap.EXPO_PUBLIC_SITE_URL ?? '').trim();
+  if (!raw) {
+    throw new Error(
+      '[seo] EXPO_PUBLIC_SITE_URL is not set: refusing to bake a guessed origin into ' +
+        `canonical/og:url/hreflang/sitemap/robots. Set it to the public origin (e.g. ${DEFAULT_SITE_URL}) — ` +
+        'or SEO_ALLOW_DEV_SITE_URL=1 for a local preview build.',
+    );
+  }
+  if (DEV_ORIGIN.test(raw)) {
+    throw new Error(
+      `[seo] EXPO_PUBLIC_SITE_URL is "${raw}": a deployable export cannot point ` +
+        'canonical/og:url/sitemap/robots at a local dev server. Set the public origin — ' +
+        'or SEO_ALLOW_DEV_SITE_URL=1 for a local preview build.',
+    );
+  }
+  return site;
+}
 
 // Internal routes that must never be indexed or crawled.
 const INTERNAL_DISALLOW = [
@@ -273,6 +313,7 @@ async function indexableMeta() {
 }
 
 async function main() {
+  assertDeployableSiteUrl();
   if (!existsSync(DIST)) throw new Error('dist/ not found — run `expo export --platform web` first');
   if (!SUPABASE_URL || !ANON) throw new Error('Missing EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY');
 
@@ -313,7 +354,14 @@ async function main() {
 const isDirectRun =
   process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('/generate-web-seo.mjs');
 if (isDirectRun) {
-  main().catch((err) => {
+  // `--check` runs only the origin guard, so `build:web` fails before spending
+  // a full `expo export` on an export that could never be deployed.
+  const run = process.argv.includes('--check')
+    ? async () => {
+        console.log(`[seo] site url ok: ${assertDeployableSiteUrl()}`);
+      }
+    : main;
+  run().catch((err) => {
     console.error('[seo] failed:', err);
     process.exit(1);
   });

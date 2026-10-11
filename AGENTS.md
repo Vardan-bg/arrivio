@@ -131,7 +131,8 @@ full shared schema to the user directly.
 
 The public web build is a **static export** (`expo export --platform web`) plus a
 post-export SEO step — **no SSR**. `npm run build:web` runs
-`expo export -p web && node scripts/generate-web-seo.mjs`. Output in `dist/`:
+`node scripts/generate-web-seo.mjs --check && expo export -p web &&
+node scripts/generate-web-seo.mjs`. Output in `dist/`:
 
 - per-locale HTML (`dist/<locale>/...`), prerendered with that locale's isolated
   i18n instance so the chrome is actually localized (not English fallback);
@@ -151,6 +152,12 @@ Invariants (do not regress):
   derived by scanning `dist/` and filtered by `is_indexable`.
 - The export is **hosting-independent** and runs locally today. Weekly/manual
   regeneration is a future scheduling option — **no CI/deploy is configured**.
+- **The site origin is guarded.** `EXPO_PUBLIC_SITE_URL` is baked into
+  canonical/og:url/hreflang, the sitemaps and `robots.txt`, so `build:web` runs
+  `generate-web-seo.mjs --check` **before** `expo export` and **fails** on a
+  localhost/missing value — a deployable build must never publish canonicals
+  pointing at a dev server (and GSC would reject the sitemap). A local preview
+  export opts out with `SEO_ALLOW_DEV_SITE_URL=1` (mirrors `SEO_ALLOW_FALLBACK`).
 
 **Runtime UI localization (kept independent of SEO).** Generated locale JSON is
 stored in PG (`language_resources`, source) and published by the backend

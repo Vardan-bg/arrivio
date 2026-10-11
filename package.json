@@ -79,7 +79,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "build:web": "expo export --platform web && node scripts/generate-web-seo.mjs",
+    "build:web": "node scripts/generate-web-seo.mjs --check && expo export --platform web && node scripts/generate-web-seo.mjs",
     "seo:postbuild": "node scripts/generate-web-seo.mjs",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
