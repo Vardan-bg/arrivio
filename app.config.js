@@ -30,10 +30,23 @@ function resolveGoogleServicesFile() {
   return target;
 }
 
+// Google Maps SDK for Android key (expo-maps). Free for native map display;
+// restricted by app package + SHA-1 in Google Cloud. iOS uses Apple Maps (no
+// key). Provided at build time as GOOGLE_MAPS_API_KEY.
+const googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY;
+
 module.exports = {
   ...base.expo,
   android: {
     ...base.expo.android,
     googleServicesFile: resolveGoogleServicesFile(),
+    ...(googleMapsApiKey
+      ? {
+          config: {
+            ...(base.expo.android?.config ?? {}),
+            googleMaps: { apiKey: googleMapsApiKey },
+          },
+        }
+      : {}),
   },
 };
