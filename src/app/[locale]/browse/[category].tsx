@@ -14,6 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useLocation } from '@/contexts/location';
 import { getOrgsByCategory, type OrgWithDistance } from '@/lib/api/browse';
 import { getOccurrenceFeed, type DiscoveryOccurrence } from '@/lib/api/attendance';
+import { readInitialDiscovery, type CategoryFeed } from '@/lib/public/discovery';
 import { feedRanges } from '@/lib/discovery';
 import { getCategory, QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { SeoHead } from '@/components/seo-head';
@@ -44,10 +45,13 @@ export default function CategoryOrgsScreen() {
     availableLocales: availableLocales(),
   });
 
-  const [orgs, setOrgs] = useState<OrgWithDistance[]>([]);
-  const [events, setEvents] = useState<DiscoveryOccurrence[]>([]);
+  // Prerendered category feed (build cache / serialized payload); the effect
+  // below refines it with the user's location.
+  const initialFeed = readInitialDiscovery<CategoryFeed>(`category:${category}`);
+  const [orgs, setOrgs] = useState<OrgWithDistance[]>(initialFeed?.orgs ?? []);
+  const [events, setEvents] = useState<DiscoveryOccurrence[]>(initialFeed?.events ?? []);
   const [view, setView] = useState<CategoryView>('bookings');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialFeed == null);
 
   useFocusEffect(
     useCallback(() => {
@@ -79,7 +83,7 @@ export default function CategoryOrgsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title, headerBackTitle: t('common.back') }} />
-      <SeoHead meta={seoMeta} />
+      <SeoHead meta={seoMeta} data={initialFeed ?? undefined} />
       {loading ? (
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>

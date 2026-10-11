@@ -1,7 +1,7 @@
-import { Fragment, useEffect } from 'react';
 import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
-import { View } from 'react-native';
+import { Fragment, useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
+import { View } from 'react-native';
 
 import { HeaderLeft } from '@/components/header-left';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
@@ -10,13 +10,17 @@ import { NoIndexHead } from '@/components/no-index-head';
 import { Spacing } from '@/constants/theme';
 import { useLocale } from '@/contexts/locale';
 import { getBuildInstance, resolveBuildLanguages } from '@/lib/i18n/build';
+import { primePublicDiscovery } from '@/lib/public/discovery';
 
 /**
  * One static page per exportable language: the build-resolved set (enabled DB
  * languages that have published/bundled UI strings), not a hardcoded list.
+ * Also primes the public discovery data so the prerendered pages (home,
+ * categories, org queues) contain real content instead of a loader.
  */
 export async function generateStaticParams() {
   const languages = await resolveBuildLanguages();
+  await primePublicDiscovery();
   return languages.map((lang) => ({ locale: lang }));
 }
 
@@ -46,8 +50,8 @@ export default function LocaleLayout() {
         screenOptions={{
           headerLeft: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: Spacing.three }}>
-              {isHome ? <LocationChip /> : null}
               <HeaderLeft />
+              {isHome ? <LocationChip /> : null}
             </View>
           ),
           headerRight: () => <HeaderLocaleAuth />,

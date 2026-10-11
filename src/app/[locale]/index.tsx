@@ -36,6 +36,7 @@ import {
   type MyAttendanceRegistration,
 } from '@/lib/api/attendance';
 import { getDiscoverServices, type ServiceDiscoverItem } from '@/lib/api/browse';
+import { readInitialDiscovery, type HomeFeed } from '@/lib/public/discovery';
 import { listClients } from '@/lib/api/clients';
 import { getAccountSubscription } from '@/lib/api/account';
 import { feedRanges } from '@/lib/discovery';
@@ -64,12 +65,18 @@ export default function UserDashboard() {
   );
   const [pastRegistrations, setPastRegistrations] = useState<MyAttendanceRegistration[]>([]);
   const { location } = useLocation();
-  const [events, setEvents] = useState<DiscoveryOccurrence[]>([]);
-  const [eventsAvailable, setEventsAvailable] = useState(false);
-  const [popularEvents, setPopularEvents] = useState<DiscoveryOccurrence[]>([]);
-  const [services, setServices] = useState<ServiceDiscoverItem[]>([]);
-  const [feedRange, setFeedRange] = useState<FeedRange>('today');
-  const [feedReady, setFeedReady] = useState(false);
+  // Prerendered discovery feed (build cache during SSG, serialized payload on
+  // hydration) so the static home has real content; the client effect below
+  // then refines it with the user's location.
+  const initialFeed = readInitialDiscovery<HomeFeed>('home');
+  const [events, setEvents] = useState<DiscoveryOccurrence[]>(initialFeed?.events ?? []);
+  const [eventsAvailable, setEventsAvailable] = useState((initialFeed?.events.length ?? 0) > 0);
+  const [popularEvents, setPopularEvents] = useState<DiscoveryOccurrence[]>(
+    initialFeed?.popular ?? [],
+  );
+  const [services, setServices] = useState<ServiceDiscoverItem[]>(initialFeed?.services ?? []);
+  const [feedRange, setFeedRange] = useState<FeedRange>(initialFeed?.range ?? 'today');
+  const [feedReady, setFeedReady] = useState(initialFeed != null);
   const [showAllCats, setShowAllCats] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [myError, setMyError] = useState<string | null>(null);
@@ -284,7 +291,7 @@ export default function UserDashboard() {
     // between the header and the tabs on device (web has no inset, so it looked
     // fine there).
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <SeoHead meta={homeSeo} />
+      <SeoHead meta={homeSeo} data={initialFeed ?? undefined} />
       <ThemedView style={styles.tabRow}>
         <Pressable
           style={[styles.tab, tab === 'browse' && { backgroundColor: theme.backgroundSelected }]}

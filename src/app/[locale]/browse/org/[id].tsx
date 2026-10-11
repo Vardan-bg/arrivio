@@ -11,10 +11,9 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { getOrgActiveQueues } from '@/lib/api/browse';
 import { EntitySeo } from '@/components/public/entity-seo';
+import { SeoData } from '@/components/seo-head';
 import { primeOrganizationPages } from '@/lib/public/entities';
-import type { Tables } from '@/types/database';
-
-type QueueWithCount = Tables<'queues'> & { waitingCount: number };
+import { readInitialDiscovery, type OrgQueueItem } from '@/lib/public/discovery';
 
 // Pre-render one HTML page per organization per supported locale.
 export async function generateStaticParams({ params }: { params: { locale: string } }) {
@@ -33,8 +32,11 @@ export default function OrgQueuesScreen() {
     locale: string;
   }>();
 
-  const [queues, setQueues] = useState<QueueWithCount[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Prerendered queue list (build cache / serialized payload); the effect below
+  // refines it on the client.
+  const initialQueues = readInitialDiscovery<OrgQueueItem[]>(`orgqueues:${id}`, '__org_queues__');
+  const [queues, setQueues] = useState<OrgQueueItem[]>(initialQueues ?? []);
+  const [loading, setLoading] = useState(initialQueues == null);
 
   useFocusEffect(
     useCallback(() => {
@@ -51,6 +53,7 @@ export default function OrgQueuesScreen() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('browse.queuesTitle'), headerBackTitle: t('common.back') }} />
       <EntitySeo kind="organization" id={id} locale={locale} />
+      {initialQueues ? <SeoData id="__org_queues__" data={initialQueues} /> : null}
       {loading ? (
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
       ) : (

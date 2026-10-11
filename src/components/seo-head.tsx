@@ -93,3 +93,11 @@ export function SeoHead({ meta, data }: { meta: SeoMeta; data?: unknown }) {
 
   return createElement(Head, null, ...children);
 }
+
+/**
+ * Serialize arbitrary page data for hydration (same idea as `SeoHead`'s entity
+ * payload) so a prerendered list/page can be read on the client's first render.
+ */
+export function SeoData({ id, data }: { id: string; data: unknown }) {
+  return createElement('script', { type: 'application/json', id }, JSON.stringify(data));
+}
