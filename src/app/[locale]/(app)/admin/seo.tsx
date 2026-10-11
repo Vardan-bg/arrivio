@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { FlatList, Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import * as Clipboard from 'expo-clipboard';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
@@ -10,10 +11,12 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
+import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
 import {
   addLanguage,
   getSeoCatalog,
   setIndexable,
+  translateLocales,
   type SeoCatalogItem,
   type SeoPageType,
 } from '@/lib/api/seo-admin';
@@ -35,6 +38,50 @@ export default function SeoAdminScreen() {
   const [loading, setLoading] = useState(true);
   const [lang, setLang] = useState({ code: '', english: '', native: '' });
   const [adding, setAdding] = useState(false);
+
+  const [selected, setSelected] = useState<string[]>([]);
+  const [translating, setTranslating] = useState(false);
+  const [translated, setTranslated] = useState<Record<string, Record<string, unknown>> | null>(null);
+  const [translateMsg, setTranslateMsg] = useState<string | null>(null);
+
+  const translatable = DEFAULT_LANGUAGES.filter((l) => l.code !== 'en');
+
+  function toggleLocale(code: string) {
+    setSelected((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
+  }
+
+  async function runTranslate() {
+    if (selected.length === 0) return;
+    setTranslating(true);
+    setTranslateMsg(null);
+    try {
+      const files = await translateLocales(selected);
+      setTranslated(files);
+      setTranslateMsg(t('admin.translateReady', { count: Object.keys(files).length }));
+    } catch {
+      setTranslateMsg(t('common.error'));
+    } finally {
+      setTranslating(false);
+    }
+  }
+
+  async function saveLocale(code: string) {
+    const data = translated?.[code];
+    if (!data) return;
+    const json = JSON.stringify(data, null, 2);
+    if (Platform.OS === 'web') {
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${code}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } else {
+      await Clipboard.setStringAsync(json);
+      setTranslateMsg(t('admin.translateCopied', { file: `${code}.json` }));
+    }
+  }
 
   const load = useCallback(
     async (nextOffset = offset) => {
@@ -165,6 +212,50 @@ export default function SeoAdminScreen() {
             }}
           />
         </View>
+      </ThemedView>
+
+      <ThemedView style={[styles.langForm, { borderColor: theme.border }]}>
+        <ThemedText type="smallBold">{t('admin.translateTitle', 'Translate UI')}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('admin.translateHint', 'Generate locale files from English, then download and drop them into src/i18n/locales/.')}
+        </ThemedText>
+        <View style={styles.chips}>
+          {translatable.map((l) => (
+            <Pressable
+              key={l.code}
+              onPress={() => toggleLocale(l.code)}
+              style={[
+                styles.chip,
+                { borderColor: theme.border },
+                selected.includes(l.code) && { backgroundColor: theme.backgroundSelected },
+              ]}
+            >
+              <ThemedText type="small">{l.nativeName}</ThemedText>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.langRow}>
+          <Button
+            title={t('admin.translateGenerate', 'Generate')}
+            loading={translating}
+            disabled={selected.length === 0}
+            onPress={runTranslate}
+          />
+          {translated &&
+            Object.keys(translated).map((code) => (
+              <Button
+                key={code}
+                title={`⬇ ${code}.json`}
+                variant="secondary"
+                onPress={() => saveLocale(code)}
+              />
+            ))}
+        </View>
+        {translateMsg && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {translateMsg}
+          </ThemedText>
+        )}
       </ThemedView>
     </SafeAreaView>
   );

@@ -493,7 +493,12 @@
     "prev": "Anterior",
     "next": "Siguiente",
     "noApproved": "Ninguna organización aprobada coincide.",
-    "reviewedAt": "Revisada {{date}}"
+    "reviewedAt": "Revisada {{date}}",
+    "translateTitle": "Traducir interfaz",
+    "translateHint": "Genera archivos de idioma desde el inglés; descárgalos y cópialos en src/i18n/locales/.",
+    "translateGenerate": "Generar",
+    "translateReady": "{{count}} archivo(s) de idioma listos.",
+    "translateCopied": "{{file}} copiado al portapapeles."
   },
   "org": {
     "create": "Crear Organización",

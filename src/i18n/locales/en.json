@@ -493,7 +493,12 @@
     "prev": "Previous",
     "next": "Next",
     "noApproved": "No approved organizations match.",
-    "reviewedAt": "Reviewed {{date}}"
+    "reviewedAt": "Reviewed {{date}}",
+    "translateTitle": "Translate UI",
+    "translateHint": "Generate locale files from English, then download and drop them into src/i18n/locales/.",
+    "translateGenerate": "Generate",
+    "translateReady": "{{count}} locale file(s) ready.",
+    "translateCopied": "{{file}} copied to clipboard."
   },
   "org": {
     "create": "Create Organization",

@@ -55,6 +55,15 @@ export const config = {
   sms: {
     provider: optional('SMS_PROVIDER', 'noop'),
   },
+  /** K1: AI translation of the UI locale files. 'noop' returns the source
+   *  unchanged (dev/tests); 'openai' calls an OpenAI-compatible chat endpoint.
+   *  The API key is backend-only. */
+  translate: {
+    provider: optional('TRANSLATE_PROVIDER', 'noop'),
+    apiKey: optional('TRANSLATE_API_KEY', ''),
+    baseUrl: optional('TRANSLATE_BASE_URL', 'https://api.openai.com/v1').replace(/\/$/, ''),
+    model: optional('TRANSLATE_MODEL', 'gpt-4o-mini'),
+  },
   /** Minutes before a booking slot to send each reminder tier. */
   reminderOffsetsMinutes: optional('REMINDER_OFFSETS_MINUTES', '60,30,10')
     .split(',')

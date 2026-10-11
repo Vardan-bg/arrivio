@@ -55,3 +55,14 @@ export async function addLanguage(input: {
 }): Promise<void> {
   await apiFetch('/api/admin/languages', { method: 'POST', body: input });
 }
+
+/** Admin-only: translate the English UI locale file into the given locales. */
+export async function translateLocales(
+  locales: string[],
+): Promise<Record<string, Record<string, unknown>>> {
+  const { files } = await apiFetch<{ files: Record<string, Record<string, unknown>> }>(
+    '/api/admin/translate-locales',
+    { method: 'POST', body: { locales } },
+  );
+  return files;
+}
