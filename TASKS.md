@@ -462,3 +462,39 @@ Remaining is mostly product work and hygiene.
     fields (structured: address/city/state_region/postcode/country — needs extra
     `organization_translations` columns, i.e. a migration).
   - Org no longer has a standalone `address` field (done: `ccc8bbf`).
+
+## L — SEO & share ideas (backlog, not started)
+
+Context: the SSG export, per-language sitemaps (lastmod + images), rich JSON-LD, brand OG
+fallback, runtime UI localization and social share row landed in the multilingual-SEO sessions
+(see AGENTS.md → "Web SEO export, runtime UI localization & hosting").
+
+**Discovery / indexing**
+- **Real `<a href>` internal links** — started: public navigation uses `PublicLink`
+  (`src/components/public-link.tsx`) on home event/service cards + category chips, category org
+  cards, and org queue cards. Remaining: cross-links on queue/event/org detail pages, the events
+  feed on other surfaces, and any remaining `Pressable` + `router.push` to a public page (each is
+  a missed internal link / no link equity).
+- **`SearchAction`** (sitelinks search box) — needs a public search page.
+- **`FAQPage`** on `/features` — Q&A built from the feature descriptions (FAQ rich results).
+- **`openingHoursSpecification`** — add `working_hours` to the public queue select.
+- **`ImageObject` width/height** for covers — better image indexing.
+- **`priceRange`** on orgs/services; **`sameAs`** social profiles (need fields).
+- **Google Search Console**: verify the domain, submit `sitemap.xml`, validate with the Rich
+  Results Test.
+
+**Social sharing**
+- Add `ShareRow` to **queue** and **org** pages (events done).
+- **Native system share sheet** ("More…" → `Share.share({ url, message })`) — covers networks with
+  no URL intents (Instagram, TikTok).
+- **Event QR** ("Show QR", `QRCodeDisplay` exists) for offline/at-venue sharing.
+- **`og:image:width`/`og:image:height`** (1200×630) for richer WhatsApp/Telegram previews.
+
+**Deep links (started)**
+- `app.json` has iOS `associatedDomains` (`applinks:arrivio.app`) and Android `intentFilters`
+  (autoVerify, host `arrivio.app`); the verification files live in `public/.well-known/`
+  (`assetlinks.json`, `apple-app-site-association`) and are copied into `dist/` on export.
+- **Fill in before it works**: the Apple **Team ID** in `apple-app-site-association`, and the
+  **Play App Signing** SHA-256 in `assetlinks.json` (currently the EAS *development* keystore's
+  fingerprint). Verify with Apple's AASA validator and Google's assetlinks tester. Requires a new
+  native build (config change).
