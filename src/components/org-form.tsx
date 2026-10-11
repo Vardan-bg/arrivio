@@ -77,16 +77,16 @@ export function OrgForm({
   value,
   onPatch,
   hideText = false,
-  hideAddress = false,
+  hideLocation = false,
 }: {
   value: OrgFormValue;
   onPatch: (patch: Partial<OrgFormValue>) => void;
-  /** Hide the translatable text fields (name/description/address); the
+  /** Hide the translatable text fields (name/description); the
    *  TranslationEditor owns text on edit screens. */
   hideText?: boolean;
-  /** Hide the structured address text fields (country/city/state/postcode);
-   *  the TranslationEditor owns the translatable address block. The map stays. */
-  hideAddress?: boolean;
+  /** Hide the whole location block (structured address + map); the
+   *  TranslationEditor owns the translatable location on edit screens. */
+  hideLocation?: boolean;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -203,7 +203,7 @@ export function OrgForm({
         </View>
       </View>
 
-      {!hideAddress && (
+      {!hideLocation && (
         <>
           <View style={styles.block}>
             <ThemedText type="small">{t('queue.country')}</ThemedText>
@@ -233,42 +233,39 @@ export function OrgForm({
             onPatch={onPatch}
           />
           <OrgTextField field="postcode" label={t('queue.postcode')} value={value.postcode} onPatch={onPatch} />
+          <LocationPicker
+            onLocationSelect={handleLocationSelect}
+            latitude={value.latitude}
+            longitude={value.longitude}
+          />
+          <View style={styles.block}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={locate}
+              disabled={locating}
+              style={[
+                styles.chip,
+                { borderColor: theme.primary, alignSelf: 'flex-start', opacity: locating ? 0.5 : 1 },
+              ]}
+            >
+              <ThemedText type="small" style={{ color: theme.primary }}>
+                {locating ? t('common.loading') : t('org.locate')}
+              </ThemedText>
+            </Pressable>
+            {value.latitude != null && value.longitude != null && (
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('org.locatedAt', {
+                  coords: `${value.latitude.toFixed(5)}, ${value.longitude.toFixed(5)}`,
+                })}
+              </ThemedText>
+            )}
+            {geoError && (
+              <ThemedText type="small" themeColor="warning">
+                {t('org.locateFailed')}
+              </ThemedText>
+            )}
+          </View>
         </>
-      )}
-      <LocationPicker
-        onLocationSelect={handleLocationSelect}
-        latitude={value.latitude}
-        longitude={value.longitude}
-      />
-
-      {!hideAddress && (
-        <View style={styles.block}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={locate}
-            disabled={locating}
-            style={[
-              styles.chip,
-              { borderColor: theme.primary, alignSelf: 'flex-start', opacity: locating ? 0.5 : 1 },
-            ]}
-          >
-            <ThemedText type="small" style={{ color: theme.primary }}>
-              {locating ? t('common.loading') : t('org.locate')}
-            </ThemedText>
-          </Pressable>
-          {value.latitude != null && value.longitude != null && (
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('org.locatedAt', {
-                coords: `${value.latitude.toFixed(5)}, ${value.longitude.toFixed(5)}`,
-              })}
-            </ThemedText>
-          )}
-          {geoError && (
-            <ThemedText type="small" themeColor="warning">
-              {t('org.locateFailed')}
-            </ThemedText>
-          )}
-        </View>
       )}
 
       <OrgTextField

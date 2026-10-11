@@ -6,7 +6,6 @@ import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
-import { LocationPicker } from '@/components/location-picker';
 import { PickerModal } from '@/components/picker-modal';
 import { QueueCoverPicker } from '@/components/queue-cover-picker';
 import { ThemedInput } from '@/components/themed-input';
@@ -29,7 +28,6 @@ import {
   changeMonitorPassword,
 } from '@/lib/api/monitors';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
-import { COUNTRIES, getCountry } from '@/lib/constants/countries';
 import { CALENDAR_HORIZONS, type CalendarHorizon } from '@/lib/calendar-horizon';
 import { getQueueModeConfig } from '@/lib/queue-modes';
 import type { Tables } from '@/types/database';
@@ -99,19 +97,10 @@ export default function QueueManageScreen() {
 
   // Queue fields
   const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [capacity, setCapacity] = useState('');
   const [status, setStatus] = useState<'active' | 'paused' | 'closed'>('active');
   const [category, setCategory] = useState('other');
-  const [address, setAddress] = useState('');
-  const [city, setCity] = useState('');
-  const [countryCode, setCountryCode] = useState('');
-  const [postcode, setPostcode] = useState('');
-  const [stateRegion, setStateRegion] = useState('');
-  const [country, setCountry] = useState('');
-  const [latitude, setLatitude] = useState('');
-  const [longitude, setLongitude] = useState('');
   const [slotDuration, setSlotDuration] = useState('30');
   const [calendarHorizon, setCalendarHorizon] = useState<CalendarHorizon>('month');
   const [mode, setMode] = useState<string>('queue');
@@ -128,21 +117,6 @@ export default function QueueManageScreen() {
   const [showMonPassword, setShowMonPassword] = useState(false);
   const [monitorTheme, setMonitorTheme] = useState('auto');
   const [monitorSound, setMonitorSound] = useState('notification-announcement');
-
-  const countryCities = countryCode ? (getCountry(countryCode)?.cities ?? []) : [];
-  const countryOptions = (() => {
-    const opts = COUNTRIES.map((c) => ({ label: c.name, value: c.code }));
-    if (countryCode && !opts.some((o) => o.value === countryCode)) {
-      opts.push({ label: country, value: countryCode });
-    }
-    return opts;
-  })();
-  const cityOptions =
-    countryCode && countryCities.length > 0
-      ? [...new Set([...countryCities, city])]
-      : city
-        ? [city]
-        : [];
 
   function buildWorkingHoursJson(): Record<string, unknown> {
     const wh: Record<string, unknown> = {};
@@ -164,37 +138,6 @@ export default function QueueManageScreen() {
     setWorkingHours((prev) => ({ ...prev, [key]: { ...prev[key], [field]: val } }));
   }
 
-  function handleLocationSelect(
-    lat: number,
-    lng: number,
-    addr: {
-      address: string;
-      city: string;
-      postcode: string;
-      stateRegion: string;
-      country: string;
-      countryCode: string;
-    },
-  ) {
-    setLatitude(String(lat));
-    setLongitude(String(lng));
-    setAddress(addr.address || '');
-    setPostcode(addr.postcode || '');
-    setStateRegion(addr.stateRegion || '');
-    const cc = addr.countryCode || '';
-    setCountryCode(cc);
-    let match = cc ? COUNTRIES.find((c) => c.code === cc) : null;
-    if (!match && addr.country) {
-      match = COUNTRIES.find((c) => c.name.toLowerCase() === addr.country!.toLowerCase()) ?? null;
-    }
-    setCountry(match ? match.name : addr.country || '');
-    if (match && addr.city && match.cities.includes(addr.city)) {
-      setCity(addr.city);
-    } else {
-      setCity(addr.city || '');
-    }
-  }
-
   useFocusEffect(
     useCallback(() => {
       if (!id || !user) return;
@@ -205,21 +148,12 @@ export default function QueueManageScreen() {
       getQueueById(id).then(async (q) => {
         if (q) {
           setName(q.name);
-          setDescription(q.description ?? '');
           setCoverUrl(q.cover_image_url ?? null);
           setOrganizationId(q.organization_id ?? null);
           setVisibility(q.visibility ?? 'listed');
           setCapacity(q.capacity ? String(q.capacity) : '');
           setStatus(q.status as 'active' | 'paused' | 'closed');
           setCategory(q.category ?? 'other');
-          setAddress(q.address ?? '');
-          setCity(q.city ?? '');
-          setPostcode(q.postcode ?? '');
-          setStateRegion(q.state_region ?? '');
-          setCountryCode(q.country_code ?? '');
-          setCountry(q.country ?? '');
-          setLatitude(q.latitude ? String(q.latitude) : '');
-          setLongitude(q.longitude ? String(q.longitude) : '');
           setSlotDuration(q.slot_duration ? String(q.slot_duration) : '');
           setCalendarHorizon((q.calendar_horizon as CalendarHorizon) ?? 'month');
           setMode(q.mode);
@@ -342,21 +276,13 @@ export default function QueueManageScreen() {
     setSaving(true);
     setError(null);
     try {
+      // Name, description and location are owned by TranslationEditor (canonical
+      // columns included); this form saves the non-text settings only.
       const queue = await updateQueue(id, {
-        name: name.trim(),
-        description: description.trim() || null,
         cover_image_url: coverUrl,
         capacity: capacity ? parseInt(capacity, 10) : null,
         status,
         category: category || 'other',
-        address: address.trim(),
-        city: city.trim(),
-        postcode: postcode.trim() || null,
-        state_region: stateRegion.trim() || null,
-        country: country.trim(),
-        country_code: countryCode || null,
-        latitude: latitude ? parseFloat(latitude) : null,
-        longitude: longitude ? parseFloat(longitude) : null,
         slot_duration: modeCfg.slots && slotDuration ? parseInt(slotDuration, 10) : null,
         calendar_horizon: modeCfg.slots ? calendarHorizon : 'month',
         monitor_theme: monitorTheme,
@@ -436,7 +362,7 @@ export default function QueueManageScreen() {
       </CollapsibleSection>
 
       <CollapsibleSection title={t('translations.title', 'Content language')} defaultOpen={false}>
-        <TranslationEditor kind="queue" id={id} />
+        <TranslationEditor kind="queue" id={id} includeLocation />
       </CollapsibleSection>
 
       <CollapsibleSection title={t('queue.basicInfo')} defaultOpen>
@@ -469,54 +395,6 @@ export default function QueueManageScreen() {
             {t('queue.activationHint')}
           </ThemedText>
         )}
-      </CollapsibleSection>
-
-      <CollapsibleSection title={t('queue.location')}>
-        <ThemedText type="small">{t('queue.address')}</ThemedText>
-        <ThemedInput value={address} onChangeText={setAddress} />
-
-        <ThemedView style={styles.row}>
-          <ThemedView style={styles.half}>
-            <ThemedText type="small">{t('queue.country')}</ThemedText>
-            <PickerModal
-              value={countryCode}
-              options={countryOptions}
-              onSelect={(code) => {
-                setCountryCode(code);
-                setCity('');
-                const c = countryOptions.find((x) => x.value === code);
-                if (c) setCountry(c.label);
-              }}
-              placeholder={t('queue.selectCountry')}
-            />
-          </ThemedView>
-          <ThemedView style={styles.half}>
-            <ThemedText type="small">{t('queue.postcode')}</ThemedText>
-            <ThemedInput value={postcode} onChangeText={setPostcode} />
-          </ThemedView>
-        </ThemedView>
-
-        <ThemedView style={styles.row}>
-          <ThemedView style={styles.half}>
-            <ThemedText type="small">{t('queue.city')}</ThemedText>
-            <PickerModal
-              value={city}
-              options={cityOptions.map((c) => ({ label: c, value: c }))}
-              onSelect={setCity}
-              placeholder={t('queue.selectCity')}
-            />
-          </ThemedView>
-          <ThemedView style={styles.half}>
-            <ThemedText type="small">{t('queue.stateRegion')}</ThemedText>
-            <ThemedInput value={stateRegion} onChangeText={setStateRegion} />
-          </ThemedView>
-        </ThemedView>
-
-        <LocationPicker
-          latitude={latitude ? parseFloat(latitude) : null}
-          longitude={longitude ? parseFloat(longitude) : null}
-          onLocationSelect={handleLocationSelect}
-        />
       </CollapsibleSection>
 
       {modeCfg.workingHours && (

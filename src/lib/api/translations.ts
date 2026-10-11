@@ -10,6 +10,8 @@ export type TranslationRow = {
   postcode?: string | null;
   country?: string | null;
   country_code?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export type TranslationBundle = {
@@ -27,6 +29,8 @@ export type TranslationInput = {
   postcode?: string;
   country?: string;
   country_code?: string;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export function getOrgTranslations(orgId: string): Promise<TranslationBundle> {

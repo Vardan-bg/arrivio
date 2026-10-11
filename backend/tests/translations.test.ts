@@ -146,4 +146,53 @@ describe('translations', () => {
       select name from queue_translations where queue_id = ${queueId} and locale = 'hy'`;
     expect(row.name).toBe('Հերթ');
   });
+
+  it('stores a translatable structured address for a queue (K2 parity)', async () => {
+    const put = await app.inject({
+      method: 'PUT',
+      url: `/api/queues/${queueId}/translations/hy`,
+      headers: auth(ownerToken),
+      payload: { address: '5 Abovyan St', city: 'Yerevan', country: 'Armenia', country_code: 'AM' },
+    });
+    expect(put.statusCode).toBe(200);
+    const [row] = await sql<{ address: string; city: string; country: string }[]>`
+      select address, city, country from queue_translations
+      where queue_id = ${queueId} and locale = 'hy'`;
+    expect(row.address).toBe('5 Abovyan St');
+    expect(row.city).toBe('Yerevan');
+    expect(row.country).toBe('Armenia');
+
+    // The default locale writes the canonical columns.
+    await app.inject({
+      method: 'PUT',
+      url: `/api/queues/${queueId}/translations/en`,
+      headers: auth(ownerToken),
+      payload: { address: '1 Main St', city: 'Springfield' },
+    });
+    const [queue] = await sql<{ address: string; city: string }[]>`
+      select address, city from queues where id = ${queueId}`;
+    expect(queue.address).toBe('1 Main St');
+    expect(queue.city).toBe('Springfield');
+  });
+
+  it('writes coordinates to the canonical row regardless of locale (K6)', async () => {
+    await app.inject({
+      method: 'PUT',
+      url: `/api/queues/${queueId}/translations/hy`,
+      headers: auth(ownerToken),
+      payload: { latitude: 40.1772, longitude: 44.5035 },
+    });
+    const [queue] = await sql<{ latitude: number; longitude: number }[]>`
+      select latitude, longitude from queues where id = ${queueId}`;
+    expect(Number(queue.latitude)).toBeCloseTo(40.1772);
+    expect(Number(queue.longitude)).toBeCloseTo(44.5035);
+
+    const get = await app.inject({
+      method: 'GET',
+      url: `/api/queues/${queueId}/translations`,
+      headers: auth(ownerToken),
+    });
+    const body = get.json() as { canonical: { latitude: number | null } };
+    expect(Number(body.canonical.latitude)).toBeCloseTo(40.1772);
+  });
 });

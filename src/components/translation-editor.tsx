@@ -4,6 +4,7 @@ import { FlatList, Image, Modal, Pressable, StyleSheet, View } from 'react-nativ
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/button';
+import { LocationPicker } from '@/components/location-picker';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -17,12 +18,17 @@ import {
   saveOrgTranslation,
   saveQueueTranslation,
   type TranslationBundle,
-} from '@/lib/api/translations';import { geocodeAddress } from '@/lib/api/geo';
+} from '@/lib/api/translations';
+import { geocodeAddress } from '@/lib/api/geo';
+import type { GeoAddress } from '@/lib/geocode';
 
 /**
  * Content-language editor for an entity. Pick a language, edit its text, Save.
  * Editing the entity's default language writes the canonical columns; any other
  * language writes a translation row (see the backend translations route).
+ *
+ * When `includeLocation`, the same block (structured address + map + "Use this
+ * location") is shown for organizations and queues, under this dropdown.
  */
 function Flag({ code }: { code: string }) {
   const uri = flagUrl(code);
@@ -33,11 +39,11 @@ function Flag({ code }: { code: string }) {
 export function TranslationEditor({
   kind,
   id,
-  includeAddress = false,
+  includeLocation = false,
 }: {
   kind: 'org' | 'queue';
   id: string;
-  includeAddress?: boolean;
+  includeLocation?: boolean;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -51,6 +57,8 @@ export function TranslationEditor({
   const [postcode, setPostcode] = useState('');
   const [country, setCountry] = useState('');
   const [countryCode, setCountryCode] = useState('');
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [open, setOpen] = useState(false);
@@ -87,16 +95,33 @@ export function TranslationEditor({
     setPostcode(row?.postcode ?? '');
     setCountry(row?.country ?? '');
     setCountryCode(row?.country_code ?? '');
+    // Coordinates are canonical (language-independent).
+    setLatitude(bundle.canonical.latitude ?? null);
+    setLongitude(bundle.canonical.longitude ?? null);
     setSaved(false);
   }, [bundle, locale]);
 
   const isDefault = bundle ? locale === bundle.defaultLocale : false;
 
+  function fillAddress(a: GeoAddress) {
+    setAddress(a.address || '');
+    setCity(a.city || '');
+    setStateRegion(a.stateRegion || '');
+    setPostcode(a.postcode || '');
+    setCountry(a.country || '');
+    setCountryCode(a.countryCode || '');
+  }
+
+  /** Map pick → fill the current language's fields + canonical coordinates. */
+  function handleLocationSelect(lat: number, lng: number, a: GeoAddress) {
+    setLatitude(lat);
+    setLongitude(lng);
+    fillAddress(a);
+  }
+
   /**
-   * K6: resolve the location text, then switch the editor to the entity's
-   * default language (English) and populate its structured address fields.
-   * The default locale writes the canonical columns, so the address is filled
-   * for every reader even when the geocoder cannot localize.
+   * Resolve the location text, then switch the editor to the default language
+   * (English) and populate its structured address fields + coordinates.
    */
   async function useLocation() {
     setLocating(true);
@@ -111,6 +136,8 @@ export function TranslationEditor({
         postcode: res.postcode ?? '',
         country: res.country ?? '',
         country_code: res.country_code ?? '',
+        latitude: res.latitude,
+        longitude: res.longitude,
       });
       setLocale(defaultLocale);
       setBundle(await load(id));
@@ -127,7 +154,7 @@ export function TranslationEditor({
       await save(id, locale, {
         name,
         description,
-        ...(includeAddress
+        ...(includeLocation
           ? {
               address,
               city,
@@ -135,6 +162,8 @@ export function TranslationEditor({
               postcode,
               country,
               country_code: countryCode,
+              latitude,
+              longitude,
             }
           : {}),
       });
@@ -199,7 +228,7 @@ export function TranslationEditor({
         placeholder={t('queue.description', 'Description')}
         multiline
       />
-      {includeAddress ? (
+      {includeLocation ? (
         <>
           <ThemedInput value={address} onChangeText={setAddress} placeholder={t('org.address', 'Address')} />
           <ThemedInput value={country} onChangeText={setCountry} placeholder={t('queue.country')} />
@@ -215,6 +244,11 @@ export function TranslationEditor({
             variant="secondary"
             loading={locating}
             onPress={useLocation}
+          />
+          <LocationPicker
+            latitude={latitude}
+            longitude={longitude}
+            onLocationSelect={handleLocationSelect}
           />
         </>
       ) : null}
