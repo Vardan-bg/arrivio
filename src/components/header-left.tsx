@@ -31,7 +31,8 @@ export function HeaderLeft() {
 }
 
 const styles = StyleSheet.create({
-  // Match the settings icon's right inset so the home mark is not flush left.
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingLeft: Spacing.three, paddingRight: Spacing.two },
+  // Left inset is applied by the header container so it stays put when the
+  // location chip sits to the left of the mark.
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingRight: Spacing.two },
   btn: { padding: Spacing.one },
 });
