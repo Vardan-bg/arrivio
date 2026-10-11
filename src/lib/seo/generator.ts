@@ -1,7 +1,7 @@
 import { isRtl } from '@/lib/i18n/languages';
 import { ogImageUrl } from '@/lib/images/variants';
 import { localizeByName, type PublicEvent, type PublicOrganization, type PublicQueue } from '@/lib/public/entities';
-import { breadcrumbJsonLd, eventJsonLd, organizationJsonLd, queueJsonLd } from '@/lib/seo/jsonld';
+import { breadcrumbJsonLd, eventJsonLd, organizationJsonLd, queueJsonLd, webPageJsonLd, webSiteJsonLd, DEFAULT_OG_IMAGE } from '@/lib/seo/jsonld';
 import { localizedPath, localizedUrl } from '@/lib/seo/site';
 import type { JsonLd, SeoMeta } from '@/lib/seo/types';
 
@@ -175,6 +175,10 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
       description = clamp(sanitize(entity.description) ?? `${entity.name} on ${SITE_NAME}`, 300);
       canonical = localizedUrl(locale, path);
       alternates = buildAlternates(siteLocales, path, DEFAULT_LOCALE);
+      const pageType =
+        entity.kind === 'category' ? 'CollectionPage' : path.startsWith('/features') ? 'AboutPage' : 'WebPage';
+      jsonLd.push(webPageJsonLd(path, entity.name, description, locale, pageType));
+      if (path === '/') jsonLd.push(webSiteJsonLd(locale));
       jsonLd.push(
         breadcrumbJsonLd([{ name: SITE_NAME, path: '/' }, { name: entity.name, path }], locale),
       );
@@ -209,14 +213,15 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
   };
 }
 
-function ogImageFor(entity: SeoEntity): string | undefined {
+/** Cover-derived image when the entity has one; brand card otherwise. */
+function ogImageFor(entity: SeoEntity): string {
   switch (entity.kind) {
     case 'queue':
-      return ogImageUrl(entity.queue.cover_image_url) ?? undefined;
+      return ogImageUrl(entity.queue.cover_image_url) ?? DEFAULT_OG_IMAGE;
     case 'event':
-      return ogImageUrl(entity.event.queues?.cover_image_url) ?? undefined;
+      return ogImageUrl(entity.event.queues?.cover_image_url) ?? DEFAULT_OG_IMAGE;
     default:
-      return undefined;
+      return DEFAULT_OG_IMAGE;
   }
 }
 

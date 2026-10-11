@@ -98,7 +98,7 @@ describe('generateSeo', () => {
       default_locale: 'en',
       is_indexable: true,
       updated_at: '2026-01-01T00:00:00Z',
-      organizations: { name: 'Bella Dental', status: 'confirmed', city: 'Yerevan', country: 'Armenia', address: null, latitude: null, longitude: null },
+      organizations: { id: 'org-1', name: 'Bella Dental', status: 'confirmed', city: 'Yerevan', country: 'Armenia', address: null, latitude: null, longitude: null },
       queue_translations: [],
       queue_assignments: [],
     } satisfies PublicQueue;
@@ -110,5 +110,31 @@ describe('generateSeo', () => {
     });
     expect(meta.dir).toBe('rtl');
     expect(meta.jsonLd[0]['@type']).toBe('Service');
+    // Paid queue → an Offer with the price.
+    expect((meta.jsonLd[0].offers as { price: number }).price).toBe(10);
+    // No cover → brand OG card fallback.
+    expect(meta.og.image).toBe(`${SITE_URL}/og-default.png`);
+    expect(meta.twitter.card).toBe('summary_large_image');
+  });
+
+  it('emits WebSite + WebPage nodes for static pages', () => {
+    const meta = generateSeo({
+      entity: { kind: 'static', path: '/', name: 'Book local services & events', description: 'Desc' },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    const types = meta.jsonLd.map((n) => n['@type']);
+    expect(types).toContain('WebPage');
+    expect(types).toContain('WebSite');
+    expect(meta.og.image).toBe(`${SITE_URL}/og-default.png`);
+  });
+
+  it('emits a CollectionPage for a category', () => {
+    const meta = generateSeo({
+      entity: { kind: 'category', path: '/browse/food', name: 'Food & Drink', description: null },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    expect(meta.jsonLd[0]['@type']).toBe('CollectionPage');
   });
 });

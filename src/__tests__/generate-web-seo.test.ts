@@ -52,8 +52,9 @@ describe('generate-web-seo', () => {
   it('emits alternates only for locales that exported the path, and skips non-indexable', () => {
     const byLocale = scanDist(fixture(), new Set(['en', 'hy']));
     const indexable = new Map([
-      ['/', undefined],
-      ['/org/1', '2026-01-02T03:04:05.000Z'], // /org/2 excluded
+      ['/', { lastmod: undefined, images: [] }],
+      // /org/2 excluded
+      ['/org/1', { lastmod: '2026-01-02T03:04:05.000Z', images: ['https://img.example/cover.jpg'] }],
     ]);
     const entries = buildLocaleEntries(byLocale, indexable, 'en');
 
@@ -61,6 +62,7 @@ describe('generate-web-seo', () => {
     expect(en.map((u: { loc: string }) => u.loc).sort()).toEqual([`${SITE}/en`, `${SITE}/en/org/1`]);
     const org1 = en.find((u: { loc: string }) => u.loc.endsWith('/org/1'))!;
     expect(org1.lastmod).toBe('2026-01-02T03:04:05.000Z');
+    expect(org1.images).toEqual(['https://img.example/cover.jpg']);
     const hreflangs = org1.alternates.map((a: { hreflang: string }) => a.hreflang);
     expect(hreflangs).toEqual(['en', 'hy', 'x-default']);
 
@@ -88,13 +90,19 @@ describe('generate-web-seo', () => {
 
   it('renders a urlset and a sitemap index', () => {
     const xml = sitemapXml([
-      { loc: `${SITE}/en`, alternates: alternates(['en', 'hy'], '/', 'en') },
+      {
+        loc: `${SITE}/en`,
+        alternates: alternates(['en', 'hy'], '/', 'en'),
+        images: ['https://img.example/cover.jpg'],
+      },
     ]);
     expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
     expect(xml).toContain('<urlset');
     expect(xml).toContain(`<loc>${SITE}/en</loc>`);
     expect(xml).toContain('hreflang="hy"');
     expect(xml).toContain('hreflang="x-default"');
+    expect(xml).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
+    expect(xml).toContain('<image:loc>https://img.example/cover.jpg</image:loc>');
 
     const index = sitemapIndexXml(['en', 'hy'], '2026-01-02T03:04:05.000Z');
     expect(index).toContain('<sitemapindex');

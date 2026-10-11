@@ -9,6 +9,7 @@ export type Translation = {
 };
 
 export type PublicOrgRef = {
+  id: string;
   name: string | null;
   status: string | null;
   city: string | null;
@@ -126,14 +127,14 @@ const ORG_SELECT =
 
 const QUEUE_SELECT =
   'id,name,description,address,category,mode,city,country,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,default_locale,is_indexable,updated_at,' +
-  'organizations(name,status,city,country,address,latitude,longitude),' +
+  'organizations(id,name,status,city,country,address,latitude,longitude),' +
   'queue_translations(locale,name,description),' +
   'queue_assignments(id,name,description,parent_id,sort_order,scope,queue_assignment_translations(locale,name,description))';
 
 const EVENT_SELECT =
   'id,queue_id,starts_at,ends_at,timezone,capacity,status,' +
   'queues!inner(id,name,description,address,category,mode,city,country,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,default_locale,is_indexable,updated_at,' +
-  'organizations(name,status,city,country,address,latitude,longitude),' +
+  'organizations(id,name,status,city,country,address,latitude,longitude),' +
   'queue_translations(locale,name,description),' +
   'queue_assignments(id,name,description,parent_id,sort_order,scope,queue_assignment_translations(locale,name,description)))';
 

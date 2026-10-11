@@ -138,10 +138,10 @@ export function scanDist(distDir, knownLocales) {
 }
 
 /**
- * Per-locale sitemap entries. `indexable` maps a path to its `<lastmod>` (or
- * `undefined`); a URL is included only when it is both published for that
- * locale AND indexable, with alternates for the same path in locales that
- * actually exported it.
+ * Per-locale sitemap entries. `indexable` maps a path to `{ lastmod, images }`;
+ * a URL is included only when it is both published for that locale AND
+ * indexable, with alternates for the same path in locales that actually
+ * exported it.
  */
 export function buildLocaleEntries(byLocale, indexable, defaultLocale) {
   const locales = [...byLocale.keys()].sort();
@@ -150,10 +150,12 @@ export function buildLocaleEntries(byLocale, indexable, defaultLocale) {
     const urls = [];
     for (const path of [...byLocale.get(locale)].sort()) {
       if (!indexable.has(path)) continue;
+      const meta = indexable.get(path) ?? {};
       const present = locales.filter((code) => byLocale.get(code).has(path));
       urls.push({
         loc: localized(locale, path),
-        lastmod: indexable.get(path) ?? undefined,
+        lastmod: meta.lastmod ?? undefined,
+        images: meta.images ?? [],
         alternates: alternates(present, path, defaultLocale),
       });
     }
@@ -169,10 +171,13 @@ export function sitemapXml(urls) {
         .map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${a.href}"/>`)
         .join('\n');
       const lastmod = u.lastmod ? `\n    <lastmod>${new Date(u.lastmod).toISOString()}</lastmod>` : '';
-      return `  <url>\n    <loc>${u.loc}</loc>${lastmod}\n${alts}\n  </url>`;
+      const images = (u.images ?? [])
+        .map((src) => `    <image:image>\n      <image:loc>${src}</image:loc>\n    </image:image>`)
+        .join('\n');
+      return `  <url>\n    <loc>${u.loc}</loc>${lastmod}\n${alts}${images ? `\n${images}` : ''}\n  </url>`;
     })
     .join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${body}\n</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${body}\n</urlset>\n`;
 }
 
 export function sitemapIndexXml(locales, lastmod) {
@@ -211,9 +216,9 @@ function rewriteHtmlLang(languages) {
 }
 
 /**
- * Indexable public paths → `<lastmod>`. Static/category routes come from
- * `static_route_indexing` (so the admin toggles work); entities carry their
- * `updated_at`.
+ * Indexable public paths → `{ lastmod, images }`. Static/category routes come
+ * from `static_route_indexing` (so the admin toggles work); entities carry their
+ * `updated_at` and cover/logo image.
  */
 async function indexableMeta() {
   const meta = new Map();
@@ -222,33 +227,47 @@ async function indexableMeta() {
     select: 'route_id,is_indexable,updated_at',
     is_indexable: 'eq.true',
   });
-  for (const r of routes) meta.set(r.route_id.replace(/^static:/, ''), r.updated_at);
+  for (const r of routes) {
+    meta.set(r.route_id.replace(/^static:/, ''), { lastmod: r.updated_at, images: [] });
+  }
 
   const orgs = await rest('organizations', {
-    select: 'id,is_indexable,updated_at',
+    select: 'id,is_indexable,updated_at,logo_svg',
     status: 'eq.confirmed',
     is_indexable: 'eq.true',
     limit: '5000',
   });
-  for (const o of orgs) meta.set(`/org/${o.id}`, o.updated_at);
+  for (const o of orgs) {
+    meta.set(`/org/${o.id}`, { lastmod: o.updated_at, images: o.logo_svg ? [o.logo_svg] : [] });
+  }
 
   const queues = await rest('queues', {
-    select: 'id,is_indexable,updated_at',
+    select: 'id,is_indexable,updated_at,cover_image_url',
     status: 'eq.active',
     visibility: 'eq.listed',
     organization_id: 'not.is.null',
     is_indexable: 'eq.true',
     limit: '5000',
   });
-  for (const q of queues) meta.set(`/queues/${q.id}`, q.updated_at);
+  for (const q of queues) {
+    meta.set(`/queues/${q.id}`, {
+      lastmod: q.updated_at,
+      images: q.cover_image_url ? [q.cover_image_url] : [],
+    });
+  }
 
   const events = await rest('attendance_occurrences', {
-    select: 'id,updated_at,queues!inner(is_indexable)',
+    select: 'id,updated_at,queues!inner(is_indexable,cover_image_url)',
     status: 'eq.active',
     'queues.is_indexable': 'eq.true',
     limit: '5000',
   });
-  for (const e of events) meta.set(`/events/${e.id}`, e.updated_at);
+  for (const e of events) {
+    meta.set(`/events/${e.id}`, {
+      lastmod: e.updated_at,
+      images: e.queues?.cover_image_url ? [e.queues.cover_image_url] : [],
+    });
+  }
 
   return meta;
 }
