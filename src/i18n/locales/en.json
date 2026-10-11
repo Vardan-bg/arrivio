@@ -499,7 +499,9 @@
     "translateHint": "Generate locale files from English, then download and drop them into src/i18n/locales/.",
     "translateGenerate": "Generate",
     "translateReady": "{{count}} locale file(s) ready.",
-    "translateCopied": "{{file}} copied to clipboard."
+    "translateCopied": "{{file}} copied to clipboard.",
+    "selectAll": "Select all",
+    "clearAll": "Clear"
   },
   "org": {
     "create": "Create Organization",

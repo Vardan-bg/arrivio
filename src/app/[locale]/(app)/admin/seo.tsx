@@ -45,6 +45,7 @@ export default function SeoAdminScreen() {
   const [translateMsg, setTranslateMsg] = useState<string | null>(null);
 
   const translatable = DEFAULT_LANGUAGES.filter((l) => l.code !== 'en');
+  const allSelected = translatable.length > 0 && selected.length === translatable.length;
 
   function toggleLocale(code: string) {
     setSelected((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
@@ -220,6 +221,16 @@ export default function SeoAdminScreen() {
           {t('admin.translateHint', 'Generate locale files from English, then download and drop them into src/i18n/locales/.')}
         </ThemedText>
         <View style={styles.chips}>
+          <Pressable
+            onPress={() =>
+              setSelected(allSelected ? [] : translatable.map((l) => l.code))
+            }
+            style={[styles.chip, { borderColor: theme.primary }]}
+          >
+            <ThemedText type="small" style={{ color: theme.primary }}>
+              {allSelected ? t('admin.clearAll', 'Clear') : t('admin.selectAll', 'Select all')}
+            </ThemedText>
+          </Pressable>
           {translatable.map((l) => (
             <Pressable
               key={l.code}

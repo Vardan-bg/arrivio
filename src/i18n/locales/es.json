@@ -499,7 +499,9 @@
     "translateHint": "Genera archivos de idioma desde el inglés; descárgalos y cópialos en src/i18n/locales/.",
     "translateGenerate": "Generar",
     "translateReady": "{{count}} archivo(s) de idioma listos.",
-    "translateCopied": "{{file}} copiado al portapapeles."
+    "translateCopied": "{{file}} copiado al portapapeles.",
+    "selectAll": "Seleccionar todo",
+    "clearAll": "Limpiar"
   },
   "org": {
     "create": "Crear Organización",
