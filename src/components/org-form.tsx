@@ -7,8 +7,10 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
+import { COUNTRIES, getCountry } from '@/lib/constants/countries';
 import { geocodeAddress } from '@/lib/api/geo';
 import { LocationPicker } from '@/components/location-picker';
+import { PickerModal } from '@/components/picker-modal';
 
 export type OrgFormValue = {
   name: string;
@@ -91,6 +93,22 @@ export function OrgForm({
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState(false);
 
+  // Country/city pickers mirror the queue location section (K2 parity).
+  const countryCities = value.countryCode ? (getCountry(value.countryCode)?.cities ?? []) : [];
+  const countryOptions = (() => {
+    const opts = COUNTRIES.map((c) => ({ label: c.name, value: c.code }));
+    if (value.countryCode && !opts.some((o) => o.value === value.countryCode)) {
+      opts.push({ label: value.country, value: value.countryCode });
+    }
+    return opts;
+  })();
+  const cityOptions =
+    value.countryCode && countryCities.length > 0
+      ? [...new Set([...countryCities, value.city])]
+      : value.city
+        ? [value.city]
+        : [];
+
   async function locate() {
     const parts = [value.address, value.city, value.country].filter((s) => s.trim());
     if (parts.length < 2) return;
@@ -125,16 +143,23 @@ export function OrgForm({
       countryCode: string;
     },
   ) {
-    // Map pick → structured location + coordinates (same shape as the queue flow).
+    // Map pick → structured location + coordinates (same matching as the queue flow).
+    const cc = addr.countryCode || value.countryCode;
+    let match = cc ? COUNTRIES.find((c) => c.code === cc) : null;
+    if (!match && addr.country) {
+      match = COUNTRIES.find((c) => c.name.toLowerCase() === addr.country.toLowerCase()) ?? null;
+    }
+    const city =
+      match && addr.city && match.cities.includes(addr.city) ? addr.city : addr.city || value.city;
     onPatch({
       latitude: lat,
       longitude: lng,
       address: addr.address || value.address,
-      city: addr.city || value.city,
+      city,
       postcode: addr.postcode || value.postcode,
       stateRegion: addr.stateRegion || value.stateRegion,
-      country: addr.country || value.country,
-      countryCode: addr.countryCode || value.countryCode,
+      country: match ? match.name : addr.country || value.country,
+      countryCode: cc,
     });
   }
 
@@ -180,8 +205,27 @@ export function OrgForm({
 
       {!hideAddress && (
         <>
-          <OrgTextField field="country" label={t('queue.country')} value={value.country} onPatch={onPatch} />
-          <OrgTextField field="city" label={t('queue.city')} value={value.city} onPatch={onPatch} />
+          <View style={styles.block}>
+            <ThemedText type="small">{t('queue.country')}</ThemedText>
+            <PickerModal
+              value={value.countryCode}
+              options={countryOptions}
+              onSelect={(code) => {
+                const c = countryOptions.find((x) => x.value === code);
+                onPatch({ countryCode: code, country: c?.label ?? '', city: '' });
+              }}
+              placeholder={t('queue.selectCountry')}
+            />
+          </View>
+          <View style={styles.block}>
+            <ThemedText type="small">{t('queue.city')}</ThemedText>
+            <PickerModal
+              value={value.city}
+              options={cityOptions.map((c) => ({ label: c, value: c }))}
+              onSelect={(city) => onPatch({ city })}
+              placeholder={t('queue.selectCity')}
+            />
+          </View>
           <OrgTextField
             field="stateRegion"
             label={t('queue.stateRegion')}
