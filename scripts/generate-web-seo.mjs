@@ -30,8 +30,8 @@ function loadEnv(file) {
 const env = { ...loadEnv('.env'), ...process.env };
 const SUPABASE_URL = env.EXPO_PUBLIC_SUPABASE_URL;
 const ANON = env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-const SITE = (env.EXPO_PUBLIC_SITE_URL ?? 'https://arrivio.app').replace(/\/$/, '');
-const DEFAULT_LOCALE = 'en';
+export const SITE = (env.EXPO_PUBLIC_SITE_URL ?? 'https://arrivio.app').replace(/\/$/, '');
+export const DEFAULT_LOCALE = 'en';
 
 // Public static routes; keep in sync with src/lib/seo/public-routes.ts.
 const STATIC_ROUTES = ['/', '/browse'];
@@ -70,12 +70,12 @@ async function rest(resource, params) {
   return res.json();
 }
 
-function localized(locale, path) {
+export function localized(locale, path) {
   const clean = path === '/' ? '' : path;
   return `${SITE}/${locale}${clean}`;
 }
 
-function alternates(locales, path, defaultLocale) {
+export function alternates(locales, path, defaultLocale) {
   const list = locales.map((code) => ({ hreflang: code, href: localized(code, path) }));
   if (locales.includes(defaultLocale)) {
     list.push({ hreflang: 'x-default', href: localized(defaultLocale, path) });
@@ -83,7 +83,7 @@ function alternates(locales, path, defaultLocale) {
   return list;
 }
 
-function translationLocales(defaultLocale, translations) {
+export function translationLocales(defaultLocale, translations) {
   const set = new Set([defaultLocale]);
   for (const t of translations) if (t.name || t.description) set.add(t.locale);
   return [...set];
@@ -154,7 +154,7 @@ async function buildEntries(languages) {
   return entries;
 }
 
-function writeSitemap(entries) {
+export function sitemapXml(entries) {
   const urls = entries
     .map((e) => {
       const alts = e.alternates
@@ -164,15 +164,21 @@ function writeSitemap(entries) {
       return `  <url>\n    <loc>${e.loc}</loc>${lastmod}\n${alts}\n  </url>`;
     })
     .join('\n');
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`;
-  writeFileSync(join(DIST, 'sitemap.xml'), xml);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`;
+}
+
+function writeSitemap(entries) {
+  writeFileSync(join(DIST, 'sitemap.xml'), sitemapXml(entries));
   return entries.length;
 }
 
-function writeRobots() {
+export function robotsTxt() {
   const disallow = INTERNAL_DISALLOW.map((p) => `Disallow: ${p}`).join('\n');
-  const txt = `User-agent: *\nAllow: /\n${disallow}\n\nSitemap: ${SITE}/sitemap.xml\n`;
-  writeFileSync(join(DIST, 'robots.txt'), txt);
+  return `User-agent: *\nAllow: /\n${disallow}\n\nSitemap: ${SITE}/sitemap.xml\n`;
+}
+
+function writeRobots() {
+  writeFileSync(join(DIST, 'robots.txt'), robotsTxt());
 }
 
 function rewriteHtmlLang(languages) {
@@ -222,7 +228,12 @@ async function main() {
   console.log(`[seo] sitemap: ${count} urls; ${rewritten} html files localized; robots.txt written`);
 }
 
-main().catch((err) => {
-  console.error('[seo] failed:', err);
-  process.exit(1);
-});
+// Only run when invoked directly (importable for unit tests).
+const isDirectRun =
+  process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('/generate-web-seo.mjs');
+if (isDirectRun) {
+  main().catch((err) => {
+    console.error('[seo] failed:', err);
+    process.exit(1);
+  });
+}
