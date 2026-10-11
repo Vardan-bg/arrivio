@@ -421,6 +421,17 @@
     "learnMore": "Qué incluye",
     "readDetails": "Leer detalles de lo que incluye",
     "cta": "Ver planes",
+    "faq": {
+      "title": "Preguntas frecuentes",
+      "q1": "¿Qué es Arrivio?",
+      "a1": "Arrivio es una app de reservas y colas para servicios locales: elige una franja horaria en una clínica, peluquería u oficina, o confirma tu asistencia a un evento, mientras los organizadores lo gestionan todo en un solo lugar.",
+      "q2": "¿Arrivio es gratis?",
+      "a2": "Sí. Explorar, reservar una franja y crear una cola son gratis. Los planes Personal y Business son opcionales y desbloquean funciones adicionales.",
+      "q3": "¿Qué incluyen los planes Personal y Business?",
+      "a3": "Personal añade una previsión de tiempo para tu visita, recordatorios de reserva y alertas de franjas liberadas. Business añade colas ilimitadas, analíticas, herramientas de equipo y comisiones más bajas.",
+      "q4": "¿Pago las entradas a través de Arrivio?",
+      "a4": "No. Si una cola es de pago, le pagas al organizador en el lugar. Arrivio no procesa pagos de entradas."
+    },
     "consumer": {
       "title": "Personal",
       "intro": "Para ti como cliente, en toda la plataforma.",

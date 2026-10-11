@@ -421,6 +421,17 @@
     "learnMore": "What's included",
     "readDetails": "Read details about what's inside",
     "cta": "See plans",
+    "faq": {
+      "title": "Frequently asked questions",
+      "q1": "What is Arrivio?",
+      "a1": "Arrivio is a booking and queue app for local services: pick a time slot at a clinic, salon or office, or RSVP to an event — while organizers manage everyone in one place.",
+      "q2": "Is Arrivio free?",
+      "a2": "Yes. Browsing, booking a slot and creating a queue are free. The Personal and Business plans are optional and unlock extra features.",
+      "q3": "What do the Personal and Business plans include?",
+      "a3": "Personal adds a time forecast for your visit, booking reminders and freed-slot alerts. Business adds unlimited queues, analytics, team tools and lower commission rates.",
+      "q4": "Do I pay for tickets through Arrivio?",
+      "a4": "No. If a queue is paid, you pay the organizer at the venue. Arrivio does not process ticket payments."
+    },
     "consumer": {
       "title": "Personal",
       "intro": "For you as a customer, everywhere on the platform.",

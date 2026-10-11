@@ -14,6 +14,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { availableLocales } from '@/lib/seo/available-locales';
 import { generateSeo } from '@/lib/seo/generator';
 
+/** FAQ entries shown on the page AND emitted as FAQPage JSON-LD (must match). */
+const FAQ_ITEMS = [1, 2, 3, 4] as const;
+
 /**
  * Public marketing hub for the subscription plans (indexable). Spokes:
  * `/features/consumer` and `/features/owner`.
@@ -22,12 +25,17 @@ export default function FeaturesHubScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { locale = 'en' } = useLocalSearchParams<{ locale: string }>();
+  const faq = FAQ_ITEMS.map((n) => ({
+    question: t(`features.faq.q${n}`),
+    answer: t(`features.faq.a${n}`),
+  }));
   const meta = generateSeo({
     entity: {
       kind: 'static',
       path: '/features',
       name: t('features.title'),
       description: t('features.seoDescription'),
+      faq,
     },
     locale,
     availableLocales: availableLocales(),
@@ -65,6 +73,18 @@ export default function FeaturesHubScreen() {
             </ThemedView>
           </PublicLink>
         ))}
+
+        <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+          <ThemedText type="subtitle">{t('features.faq.title')}</ThemedText>
+          {faq.map((item) => (
+            <View key={item.question} style={styles.faqItem}>
+              <ThemedText type="smallBold">{item.question}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {item.answer}
+              </ThemedText>
+            </View>
+          ))}
+        </ThemedView>
       </ScrollView>
     </SafeAreaView>
   );
@@ -83,4 +103,5 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   card: { borderWidth: 1, borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  faqItem: { gap: Spacing.half },
 });

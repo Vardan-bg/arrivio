@@ -50,6 +50,67 @@ function offers(queue: PublicQueue, url: string): JsonLd | undefined {
   };
 }
 
+/** `working_hours` day keys → schema.org day-of-week names. */
+const DAY_OF_WEEK: Record<string, string> = {
+  mon: 'Monday',
+  tue: 'Tuesday',
+  wed: 'Wednesday',
+  thu: 'Thursday',
+  fri: 'Friday',
+  sat: 'Saturday',
+  sun: 'Sunday',
+};
+
+const TIME_OF_DAY = /^\d{1,2}:\d{2}(:\d{2})?$/;
+
+/**
+ * `queues.working_hours` (`Record<'mon'..'sun', { enabled, start, end }>`, plus
+ * an optional `overrides` key) as OpeningHoursSpecification nodes. Disabled days
+ * and malformed times are dropped rather than emitted as wrong hours.
+ */
+export function openingHours(workingHours: unknown): JsonLd[] | undefined {
+  if (!workingHours || typeof workingHours !== 'object' || Array.isArray(workingHours)) {
+    return undefined;
+  }
+  const source = workingHours as Record<string, unknown>;
+  const specs: JsonLd[] = [];
+  for (const [key, day] of Object.entries(DAY_OF_WEEK)) {
+    const entry = source[key];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const { enabled, start, end } = entry as { enabled?: unknown; start?: unknown; end?: unknown };
+    if (enabled !== true) continue;
+    if (typeof start !== 'string' || typeof end !== 'string') continue;
+    if (!TIME_OF_DAY.test(start) || !TIME_OF_DAY.test(end)) continue;
+    specs.push({
+      '@type': 'OpeningHoursSpecification',
+      dayOfWeek: `https://schema.org/${day}`,
+      opens: start,
+      closes: end,
+    });
+  }
+  return specs.length ? specs : undefined;
+}
+
+/**
+ * FAQPage node. The questions/answers must also be **visible** on the page —
+ * Google ignores (and can penalise) markup whose content is not on the page.
+ */
+export function faqJsonLd(
+  items: { question: string; answer: string }[],
+  locale: string,
+): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    inLanguage: locale,
+    mainEntity: items.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  };
+}
+
 /** Organization page structured data (not LocalBusiness — not every org is one). */
 export function organizationJsonLd(
   org: PublicOrganization,
@@ -96,6 +157,7 @@ export function queueJsonLd(
 ): JsonLd {
   const url = localizedUrl(locale, `/queues/${queue.id}`);
   const org = queue.organizations;
+  const hours = openingHours(queue.working_hours);
   const provider = org?.name
     ? {
         '@type': 'Organization',
@@ -112,6 +174,7 @@ export function queueJsonLd(
     url,
     ...(provider ? { provider } : {}),
     ...(areaServed(queue) ? { areaServed: areaServed(queue) } : {}),
+    ...(hours ? { hoursAvailable: hours } : {}),
     ...(imageObject(queue.cover_image_url, name) ? { image: imageObject(queue.cover_image_url, name) } : {}),
     ...(offers(queue, url) ? { offers: offers(queue, url) } : {}),
     inLanguage: locale,
@@ -127,12 +190,14 @@ export function eventJsonLd(
 ): JsonLd {
   const q = event.queues;
   const org = q?.organizations;
+  const hours = q ? openingHours(q.working_hours) : undefined;
   const place: JsonLd | undefined = q
     ? {
         '@type': 'Place',
         ...(q.name ? { name: q.name } : {}),
         ...(postalAddress(q) ? { address: postalAddress(q) } : {}),
         ...(geo(q) ? { geo: geo(q) } : {}),
+        ...(hours ? { openingHoursSpecification: hours } : {}),
       }
     : undefined;
   const offer = q ? offers(q, localizedUrl(locale, `/events/${event.id}`)) : undefined;

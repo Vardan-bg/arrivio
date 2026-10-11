@@ -1,4 +1,4 @@
-import type { PublicOrganization, PublicQueue } from '@/lib/public/entities';
+import type { PublicEvent, PublicOrganization, PublicQueue } from '@/lib/public/entities';
 import { isOgSized } from '@/lib/images/variants';
 import { generateSeo } from '@/lib/seo/generator';
 import { SITE_URL } from '@/lib/seo/site';
@@ -46,6 +46,7 @@ function queue(overrides: Partial<PublicQueue> = {}): PublicQueue {
     currency: 'USD',
     cover_image_url: null,
     organization_id: 'org-1',
+    working_hours: null,
     default_locale: 'en',
     is_indexable: true,
     updated_at: '2026-01-01T00:00:00Z',
@@ -64,6 +65,29 @@ function queue(overrides: Partial<PublicQueue> = {}): PublicQueue {
     ...overrides,
   };
 }
+
+function event(overrides: Partial<PublicEvent> = {}): PublicEvent {
+  return {
+    id: 'e-1',
+    queue_id: 'q-1',
+    starts_at: '2026-05-01T10:00:00Z',
+    ends_at: '2026-05-01T12:00:00Z',
+    timezone: 'UTC',
+    capacity: 10,
+    going_count: 3,
+    status: 'active',
+    queues: queue(),
+    ...overrides,
+  };
+}
+
+/** Only Monday is a valid, enabled day here — the rest must be dropped. */
+const HOURS = {
+  mon: { enabled: true, start: '09:00', end: '17:00' },
+  tue: { enabled: false, start: '09:00', end: '17:00' },
+  sat: { enabled: true, start: '9am', end: '13:00' },
+  overrides: [{ date: '2026-05-01', closed: true }],
+};
 
 describe('generateSeo', () => {
   it('derives title, description, canonical and hreflang for an org', () => {
@@ -116,32 +140,8 @@ describe('generateSeo', () => {
   });
 
   it('builds a Service node for a queue and marks RTL', () => {
-    const queue = {
-      id: 'q-1',
-      name: 'Clinic queue',
-      description: null,
-      address: null,
-      category: 'healthcare',
-      mode: 'booking',
-      city: 'Yerevan',
-      country: 'Armenia',
-      latitude: null,
-      longitude: null,
-      is_paid: true,
-      ticket_price: 10,
-      currency: 'USD',
-      cover_image_url: null,
-      organization_id: 'org-1',
-      default_locale: 'en',
-      is_indexable: true,
-      updated_at: '2026-01-01T00:00:00Z',
-      organizations: { id: 'org-1', name: 'Bella Dental', status: 'confirmed', city: 'Yerevan', country: 'Armenia', address: null, latitude: null, longitude: null },
-      queue_translations: [],
-      queue_assignments: [],
-    } satisfies PublicQueue;
-
     const meta = generateSeo({
-      entity: { kind: 'queue', queue },
+      entity: { kind: 'queue', queue: queue() },
       locale: 'ar',
       availableLocales: [...AVAILABLE, 'ar'],
     });
@@ -179,6 +179,69 @@ describe('generateSeo', () => {
     expect(
       isOgSized('https://p.supabase.co/storage/v1/render/image/public/queue-covers/a.jpg?w=1'),
     ).toBe(true);
+  });
+
+  it('emits opening hours for a queue (hoursAvailable) and an event place', () => {
+    const q = generateSeo({
+      entity: { kind: 'queue', queue: queue({ working_hours: HOURS }) },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    const specs = q.jsonLd[0].hoursAvailable as unknown as { dayOfWeek: string }[];
+    expect(specs).toEqual([
+      {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: 'https://schema.org/Monday',
+        opens: '09:00',
+        closes: '17:00',
+      },
+    ]);
+
+    // Event → the Place location carries the venue's hours (Place is the only
+    // type schema.org allows `openingHoursSpecification` on).
+    const e = generateSeo({
+      entity: { kind: 'event', event: event({ queues: queue({ working_hours: HOURS }) }) },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    const place = e.jsonLd[0].location as { openingHoursSpecification?: unknown[] };
+    expect(place.openingHoursSpecification).toHaveLength(1);
+
+    // No hours at all → no empty array emitted.
+    const none = generateSeo({
+      entity: { kind: 'queue', queue: queue() },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    expect(none.jsonLd[0].hoursAvailable).toBeUndefined();
+  });
+
+  it('emits FAQPage only when the page supplies FAQ entries', () => {
+    const withFaq = generateSeo({
+      entity: {
+        kind: 'static',
+        path: '/features',
+        name: 'Subscription features',
+        description: 'Desc',
+        faq: [{ question: 'Is Arrivio free?', answer: 'Yes.' }],
+      },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    const faq = withFaq.jsonLd.find((n) => n['@type'] === 'FAQPage');
+    expect(faq).toBeDefined();
+    expect((faq?.mainEntity as { name: string; acceptedAnswer: { text: string } }[])[0]).toEqual({
+      '@type': 'Question',
+      name: 'Is Arrivio free?',
+      acceptedAnswer: { '@type': 'Answer', text: 'Yes.' },
+    });
+
+    const without = generateSeo({
+      entity: { kind: 'static', path: '/browse', name: 'Browse', description: null },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    expect(without.jsonLd.some((n) => n['@type'] === 'FAQPage')).toBe(false);
   });
 
   it('emits WebSite + WebPage nodes for static pages', () => {

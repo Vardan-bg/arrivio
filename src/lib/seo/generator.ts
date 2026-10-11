@@ -1,7 +1,7 @@
 import { isRtl } from '@/lib/i18n/languages';
 import { isOgSized, ogImageUrl } from '@/lib/images/variants';
 import { localizeByName, type PublicEvent, type PublicOrganization, type PublicQueue } from '@/lib/public/entities';
-import { breadcrumbJsonLd, eventJsonLd, organizationJsonLd, queueJsonLd, webPageJsonLd, webSiteJsonLd, DEFAULT_OG_IMAGE } from '@/lib/seo/jsonld';
+import { breadcrumbJsonLd, eventJsonLd, faqJsonLd, organizationJsonLd, queueJsonLd, webPageJsonLd, webSiteJsonLd, DEFAULT_OG_IMAGE } from '@/lib/seo/jsonld';
 import { localizedPath, localizedUrl } from '@/lib/seo/site';
 import type { JsonLd, SeoMeta } from '@/lib/seo/types';
 
@@ -12,7 +12,7 @@ export type SeoEntity =
   | { kind: 'organization'; org: PublicOrganization }
   | { kind: 'queue'; queue: PublicQueue }
   | { kind: 'event'; event: PublicEvent }
-  | { kind: 'static'; path: string; name: string; description: string | null }
+  | { kind: 'static'; path: string; name: string; description: string | null; faq?: { question: string; answer: string }[] }
   | { kind: 'category'; path: string; name: string; description: string | null };
 
 export type GenerateSeoInput = {
@@ -179,6 +179,9 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
         entity.kind === 'category' ? 'CollectionPage' : path.startsWith('/features') ? 'AboutPage' : 'WebPage';
       jsonLd.push(webPageJsonLd(path, entity.name, description, locale, pageType));
       if (path === '/') jsonLd.push(webSiteJsonLd(locale));
+      if (entity.kind === 'static' && entity.faq?.length) {
+        jsonLd.push(faqJsonLd(entity.faq, locale));
+      }
       jsonLd.push(
         breadcrumbJsonLd([{ name: SITE_NAME, path: '/' }, { name: entity.name, path }], locale),
       );

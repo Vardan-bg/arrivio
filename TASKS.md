@@ -477,8 +477,16 @@ fallback, runtime UI localization and social share row landed in the multilingua
   `titleHref`. **Gotcha:** the **SSG preview branch** (`if (!entity && publicEntity)`) is what is
   written into the exported HTML — links must live there, not only in the interactive branch.
 - **`SearchAction`** (sitelinks search box) — needs a public search page.
-- **`FAQPage`** on `/features` — Q&A built from the feature descriptions (FAQ rich results).
-- **`openingHoursSpecification`** — add `working_hours` to the public queue select.
+- ~~**`FAQPage`** on `/features`~~ **Done.** Four Q&A (`features.faq.*`, en + es) are rendered on
+  the page **and** emitted as FAQPage JSON-LD — the markup must match visible content or Google
+  ignores it. `generateSeo`'s `static` entity takes an optional `faq` array.
+- ~~**`openingHoursSpecification`**~~ **Done.** `working_hours` added to the public queue select;
+  `openingHours()` maps `Record<'mon'..'sun', { enabled, start, end }>` (the `overrides` key is
+  ignored, disabled days and malformed times are dropped) to `OpeningHoursSpecification`. Emitted
+  as **`hoursAvailable`** on the queue's `Service` — schema.org allows
+  `openingHoursSpecification` only on `Place`, while `hoursAvailable` is `Service`'s own property —
+  and as `openingHoursSpecification` on the event's `Place` location. Live: 16/72 queues have
+  hours set; the rest emit nothing.
 - **`ImageObject` width/height** for covers — better image indexing.
 - **`priceRange`** on orgs/services; **`sameAs`** social profiles (need fields).
 - **Google Search Console**: verify the domain, submit `sitemap.xml`, validate with the Rich
