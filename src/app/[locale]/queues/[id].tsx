@@ -20,7 +20,13 @@ import { getNextAttendanceOccurrence } from '@/lib/api/attendance';
 import { cancelTicket, extendCheckInDeadline } from '@/lib/api/tickets';
 import { registerForPush } from '@/lib/push';
 import { EntitySeo } from '@/components/public/entity-seo';
-import { primeQueuePages } from '@/lib/public/entities';
+import { PublicShell } from '@/components/public/public-shell';
+import {
+  localizeByName,
+  primeQueuePages,
+  readInitial,
+  type PublicQueue,
+} from '@/lib/public/entities';
 import type { Tables } from '@/types/database';
 
 type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
@@ -100,6 +106,26 @@ export default function UserQueueScreen() {
         });
     }, [id, user]),
   );
+
+  // Static export / first client render: the interactive screen's data is
+  // fetched in an effect, so without this the prerendered HTML would be just a
+  // loader. Render the public entity from the build cache (SSG) or the
+  // serialized `__seo_entity__` (hydration) so the page is crawlable.
+  const publicQueue = readInitial<PublicQueue>(`queue:${id}`);
+  if (!queue && publicQueue) {
+    const text = localizeByName(
+      publicQueue,
+      publicQueue.queue_translations,
+      locale,
+      publicQueue.default_locale,
+    );
+    return (
+      <PublicShell title={text.name} description={text.description}>
+        <EntitySeo kind="queue" id={id} locale={locale} />
+        {publicQueue.address ? <ThemedText type="small">{publicQueue.address}</ThemedText> : null}
+      </PublicShell>
+    );
+  }
 
   if (pageLoading && ticketsLoading) {
     return (

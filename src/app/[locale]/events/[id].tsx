@@ -24,7 +24,8 @@ import {
   type AttendanceRegistration,
 } from '@/lib/api/attendance';
 import { EntitySeo } from '@/components/public/entity-seo';
-import { primeEventPages } from '@/lib/public/entities';
+import { PublicShell } from '@/components/public/public-shell';
+import { localizeByName, primeEventPages, readInitial, type PublicEvent } from '@/lib/public/entities';
 
 type Confirmation = {
   registration: AttendanceRegistration;
@@ -177,6 +178,27 @@ export default function AttendanceEventScreen() {
     } catch (e) {
       setError(e instanceof Error ? e.message : t('common.error'));
     }
+  }
+
+  // Static export / first client render: render the public event from the build
+  // cache (SSG) or serialized `__seo_entity__` (hydration) so the prerendered
+  // HTML is crawlable instead of a loader.
+  const publicEvent = readInitial<PublicEvent>(`event:${id}`);
+  if (!occurrence && publicEvent) {
+    const q = publicEvent.queues;
+    const name = q
+      ? localizeByName(q, q.queue_translations, locale, q.default_locale).name
+      : t('common.appName');
+    const date = new Date(publicEvent.starts_at).toLocaleString([], {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    return (
+      <PublicShell title={name} description={date}>
+        <EntitySeo kind="event" id={id} locale={locale} />
+        {q?.address ? <ThemedText type="small">{q.address}</ThemedText> : null}
+      </PublicShell>
+    );
   }
 
   if (authLoading || loading) {
