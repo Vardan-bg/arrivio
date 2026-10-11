@@ -18,8 +18,8 @@ import {
   saveOrgTranslation,
   saveQueueTranslation,
   type TranslationBundle,
+  type TranslationInput,
 } from '@/lib/api/translations';
-import { geocodeAddress } from '@/lib/api/geo';
 import type { GeoAddress } from '@/lib/geocode';
 
 /**
@@ -62,7 +62,6 @@ export function TranslationEditor({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [open, setOpen] = useState(false);
-  const [locating, setLocating] = useState(false);
 
   const load = kind === 'org' ? getOrgTranslations : getQueueTranslations;
   const save = kind === 'org' ? saveOrgTranslation : saveQueueTranslation;
@@ -112,61 +111,38 @@ export function TranslationEditor({
     setCountryCode(a.countryCode || '');
   }
 
-  /** Map pick → fill the current language's fields + canonical coordinates. */
+  /** Map pick (the single location button) → fill the current language's fields
+   *  and canonical coordinates. Persisted by Save, which writes the address to
+   *  the current language and English. */
   function handleLocationSelect(lat: number, lng: number, a: GeoAddress) {
     setLatitude(lat);
     setLongitude(lng);
     fillAddress(a);
   }
 
-  /**
-   * Resolve the location text, then switch the editor to the default language
-   * (English) and populate its structured address fields + coordinates.
-   */
-  async function useLocation() {
-    setLocating(true);
-    try {
-      const res = await geocodeAddress(address || name);
-      if (!res) return;
-      const defaultLocale = bundle?.defaultLocale ?? 'en';
-      await save(id, defaultLocale, {
-        address: res.label,
-        city: res.city ?? '',
-        state_region: res.state_region ?? '',
-        postcode: res.postcode ?? '',
-        country: res.country ?? '',
-        country_code: res.country_code ?? '',
-        latitude: res.latitude,
-        longitude: res.longitude,
-      });
-      setLocale(defaultLocale);
-      setBundle(await load(id));
-      setSaved(true);
-    } finally {
-      setLocating(false);
-    }
-  }
-
   async function onSave() {
     setSaving(true);
     setSaved(false);
     try {
-      await save(id, locale, {
-        name,
-        description,
-        ...(includeLocation
-          ? {
-              address,
-              city,
-              state_region: stateRegion,
-              postcode,
-              country,
-              country_code: countryCode,
-              latitude,
-              longitude,
-            }
-          : {}),
-      });
+      const location: TranslationInput = includeLocation
+        ? {
+            address,
+            city,
+            state_region: stateRegion,
+            postcode,
+            country,
+            country_code: countryCode,
+            latitude,
+            longitude,
+          }
+        : {};
+      await save(id, locale, { name, description, ...location });
+      // Also write the address to the default (English) language so it shows in
+      // every language; skip when English is the language being edited.
+      const defaultLocale = bundle?.defaultLocale ?? 'en';
+      if (includeLocation && locale !== defaultLocale) {
+        await save(id, defaultLocale, location);
+      }
       setSaved(true);
       setBundle(await load(id));
     } finally {
@@ -239,12 +215,6 @@ export function TranslationEditor({
             placeholder={t('queue.stateRegion')}
           />
           <ThemedInput value={postcode} onChangeText={setPostcode} placeholder={t('queue.postcode')} />
-          <Button
-            title={t('org.useLocation', 'Use this location')}
-            variant="secondary"
-            loading={locating}
-            onPress={useLocation}
-          />
           <LocationPicker
             latitude={latitude}
             longitude={longitude}
