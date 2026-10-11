@@ -7,6 +7,7 @@ import { HeaderLeft } from '@/components/header-left';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
 import { LocationChip } from '@/components/location-chip';
 import { NoIndexHead } from '@/components/no-index-head';
+import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useLocale } from '@/contexts/locale';
 import { getBuildInstance, resolveBuildLanguages } from '@/lib/i18n/build';
@@ -51,13 +52,14 @@ export default function LocaleLayout() {
           headerLeft: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: Spacing.three }}>
               <HeaderLeft />
+              <ThemedText type="subtitle">Arrivio</ThemedText>
               {isHome ? <LocationChip /> : null}
             </View>
           ),
           headerRight: () => <HeaderLocaleAuth />,
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'Arrivio' }} />
+        <Stack.Screen name="index" options={{ title: '' }} />
         <Stack.Screen name="browse" options={{ title: 'Browse' }} />
         <Stack.Screen name="browse/[category]" options={{ title: '' }} />
         <Stack.Screen name="browse/org/[id]" options={{ title: '' }} />
