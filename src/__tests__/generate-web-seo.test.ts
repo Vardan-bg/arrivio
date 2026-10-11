@@ -1,11 +1,31 @@
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import {
   SITE,
   alternates,
+  buildLocaleEntries,
   localized,
   robotsTxt,
+  scanDist,
+  sitemapIndexXml,
   sitemapXml,
-  translationLocales,
 } from '../../scripts/generate-web-seo.mjs';
+
+function fixture(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'arrivio-seo-'));
+  mkdirSync(join(dir, 'en', 'org'), { recursive: true });
+  mkdirSync(join(dir, 'hy', 'org'), { recursive: true });
+  mkdirSync(join(dir, 'zz', 'org'), { recursive: true });
+  writeFileSync(join(dir, 'en.html'), '<html></html>');
+  writeFileSync(join(dir, 'en', 'org', '1.html'), '<html></html>');
+  writeFileSync(join(dir, 'en', 'org', '2.html'), '<html></html>');
+  writeFileSync(join(dir, 'hy', 'index.html'), '<html></html>');
+  writeFileSync(join(dir, 'hy', 'org', '1.html'), '<html></html>');
+  writeFileSync(join(dir, 'zz', 'org', '1.html'), '<html></html>'); // unknown locale
+  return dir;
+}
 
 describe('generate-web-seo', () => {
   it('localizes paths under the site origin', () => {
@@ -14,37 +34,51 @@ describe('generate-web-seo', () => {
   });
 
   it('builds hreflang alternates including x-default', () => {
-    const alts = alternates(['en', 'fr'], '/browse/food', 'en');
-    expect(alts).toEqual([
+    expect(alternates(['en', 'fr'], '/browse/food', 'en')).toEqual([
       { hreflang: 'en', href: `${SITE}/en/browse/food` },
       { hreflang: 'fr', href: `${SITE}/fr/browse/food` },
       { hreflang: 'x-default', href: `${SITE}/en/browse/food` },
     ]);
   });
 
-  it('collects only locales that actually have translated text', () => {
-    expect(
-      translationLocales('en', [
-        { locale: 'fr', name: 'Salon' },
-        { locale: 'de', name: null, description: null },
-      ]),
-    ).toEqual(['en', 'fr']);
+  it('scans the exported artifact per locale and ignores unknown locales', () => {
+    const byLocale = scanDist(fixture(), new Set(['en', 'hy']));
+    expect([...byLocale.keys()].sort()).toEqual(['en', 'hy']);
+    expect([...byLocale.get('en')].sort()).toEqual(['/', '/org/1', '/org/2']);
+    expect([...byLocale.get('hy')].sort()).toEqual(['/', '/org/1']);
   });
 
-  it('renders a sitemap with loc, lastmod and alternates', () => {
+  it('emits alternates only for locales that exported the path, and skips non-indexable', () => {
+    const byLocale = scanDist(fixture(), new Set(['en', 'hy']));
+    const indexable = new Set(['/', '/org/1']); // /org/2 excluded
+    const entries = buildLocaleEntries(byLocale, indexable, 'en');
+
+    const en = entries.get('en')!;
+    expect(en.map((u: { loc: string }) => u.loc).sort()).toEqual([`${SITE}/en`, `${SITE}/en/org/1`]);
+    const org1 = en.find((u: { loc: string }) => u.loc.endsWith('/org/1'))!;
+    const hreflangs = org1.alternates.map((a: { hreflang: string }) => a.hreflang);
+    expect(hreflangs).toEqual(['en', 'hy', 'x-default']);
+
+    // The home exists in both locales; /org/1 alternates exist only where exported.
+    const hy = entries.get('hy')!;
+    expect(hy.map((u: { loc: string }) => u.loc).sort()).toEqual([`${SITE}/hy`, `${SITE}/hy/org/1`]);
+  });
+
+  it('renders a urlset and a sitemap index', () => {
     const xml = sitemapXml([
-      {
-        loc: `${SITE}/en`,
-        lastmod: '2026-01-02T03:04:05.000Z',
-        alternates: alternates(['en', 'fr'], '/', 'en'),
-      },
+      { loc: `${SITE}/en`, alternates: alternates(['en', 'hy'], '/', 'en') },
     ]);
     expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
     expect(xml).toContain('<urlset');
     expect(xml).toContain(`<loc>${SITE}/en</loc>`);
-    expect(xml).toContain('<lastmod>2026-01-02T03:04:05.000Z</lastmod>');
-    expect(xml).toContain('<xhtml:link rel="alternate" hreflang="fr"');
+    expect(xml).toContain('hreflang="hy"');
     expect(xml).toContain('hreflang="x-default"');
+
+    const index = sitemapIndexXml(['en', 'hy'], '2026-01-02T03:04:05.000Z');
+    expect(index).toContain('<sitemapindex');
+    expect(index).toContain(`<loc>${SITE}/sitemaps/en.xml</loc>`);
+    expect(index).toContain(`<loc>${SITE}/sitemaps/hy.xml</loc>`);
+    expect(index).toContain('<lastmod>2026-01-02T03:04:05.000Z</lastmod>');
   });
 
   it('renders robots.txt allowing public and disallowing internal routes', () => {

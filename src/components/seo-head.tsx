@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import Head from 'expo-router/head';
 
+import { availableLocales } from '@/lib/seo/available-locales';
 import type { SeoMeta } from '@/lib/seo/types';
 
 /**
@@ -79,6 +80,16 @@ export function SeoHead({ meta, data }: { meta: SeoMeta; data?: unknown }) {
       ),
     );
   }
+
+  // The exported locale set, so the client derives identical hreflang/canonical
+  // (never referencing a page that was not exported).
+  children.push(
+    createElement(
+      'script',
+      { key: 'seo-langs', type: 'application/json', id: '__seo_langs__' },
+      JSON.stringify(availableLocales()),
+    ),
+  );
 
   return createElement(Head, null, ...children);
 }

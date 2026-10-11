@@ -18,7 +18,7 @@ import { feedRanges } from '@/lib/discovery';
 import { getCategory, QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { SeoHead } from '@/components/seo-head';
 import { generateSeo } from '@/lib/seo/generator';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import { availableLocales } from '@/lib/seo/available-locales';
 
 type CategoryView = 'bookings' | 'events';
 
@@ -41,7 +41,7 @@ export default function CategoryOrgsScreen() {
       description: null,
     },
     locale,
-    availableLocales: DEFAULT_LANGUAGES.map((l) => l.code),
+    availableLocales: availableLocales(),
   });
 
   const [orgs, setOrgs] = useState<OrgWithDistance[]>([]);

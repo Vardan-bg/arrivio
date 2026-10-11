@@ -1,7 +1,7 @@
 import { lhref } from '@/lib/i18n/href';
 import { SeoHead } from '@/components/seo-head';
 import { generateSeo } from '@/lib/seo/generator';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import { availableLocales } from '@/lib/seo/available-locales';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -276,7 +276,7 @@ export default function UserDashboard() {
       description: t('home.browseNearby'),
     },
     locale,
-    availableLocales: DEFAULT_LANGUAGES.map((l) => l.code),
+    availableLocales: availableLocales(),
   });
 
   return (

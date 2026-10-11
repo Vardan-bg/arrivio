@@ -4,7 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { PublicShell } from '@/components/public/public-shell';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import { availableLocales } from '@/lib/seo/available-locales';
 import {
   getPublicOrganization,
   localizeByName,
@@ -13,8 +13,6 @@ import {
   type PublicOrganization,
 } from '@/lib/public/entities';
 import { generateSeo } from '@/lib/seo/generator';
-
-const AVAILABLE = DEFAULT_LANGUAGES.map((l) => l.code);
 
 // SDK 57 passes `{ params }` (ancestor segment params), not the params directly.
 export async function generateStaticParams({ params }: { params: { locale: string } }) {
@@ -48,7 +46,7 @@ export default function PublicOrganizationPage() {
   const meta = generateSeo({
     entity: { kind: 'organization', org },
     locale,
-    availableLocales: AVAILABLE,
+    availableLocales: availableLocales(),
   });
   const text = localizeByName(org, org.organization_translations, locale, org.default_locale);
 

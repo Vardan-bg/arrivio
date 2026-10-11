@@ -39,10 +39,11 @@ describe('public route SEO coverage', () => {
     expect(src).toMatch(/<SeoHead/);
   });
 
-  it('the locale layout pre-renders every supported language', () => {
+  it('the locale layout pre-renders the build-resolved language set', () => {
     const src = readFileSync(join(LOCALE_DIR, '_layout.tsx'), 'utf8');
     expect(src).toMatch(/generateStaticParams/);
-    expect(src).toMatch(/DEFAULT_LANGUAGES/);
+    // DB-driven + published resources, not a hardcoded list (see resolveBuildLanguages).
+    expect(src).toMatch(/resolveBuildLanguages/);
   });
 
   it('does not leave stray routes outside the locale tree', () => {

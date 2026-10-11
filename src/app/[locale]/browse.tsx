@@ -5,7 +5,7 @@ import { PublicShell } from '@/components/public/public-shell';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
 import { generateSeo } from '@/lib/seo/generator';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
+import { availableLocales } from '@/lib/seo/available-locales';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 
 /** Static public browse index (category overview). */
@@ -20,7 +20,7 @@ export default function PublicBrowse() {
       description: 'Browse queues, services and events by category.',
     },
     locale,
-    availableLocales: DEFAULT_LANGUAGES.map((l) => l.code),
+    availableLocales: availableLocales(),
   });
 
   return (

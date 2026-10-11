@@ -59,16 +59,25 @@ function formatDate(iso: string, locale: string, timeZone?: string | null): stri
   }
 }
 
-/** Locales an entity actually has pages in: default + locales with text. */
+/** Locales an entity actually has pages in: default + locales with text, only
+ *  those the site actually exports (so hreflang never points at a missing page). */
 function entityLocales(
   defaultLocale: string,
   translations: { locale: string; name: string | null; description: string | null }[],
+  available: string[],
 ): string[] {
   const set = new Set<string>([defaultLocale]);
   for (const t of translations) {
     if (t.name || t.description) set.add(t.locale);
   }
-  return [...set];
+  return [...set].filter((code) => available.includes(code));
+}
+
+/** Prefer the requested locale, then the entity default, then any exported one. */
+function canonicalLocale(locales: string[], requested: string, fallback: string): string {
+  if (locales.includes(requested)) return requested;
+  if (locales.includes(fallback)) return fallback;
+  return locales[0] ?? fallback;
 }
 
 function buildAlternates(
@@ -110,8 +119,8 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
           `${t.name}${entity.org.city ? ` — ${entity.org.city}` : ''} on ${SITE_NAME}`,
         300,
       );
-      const locales = entityLocales(entity.org.default_locale, entity.org.organization_translations);
-      canonical = localizedUrl(locales.includes(locale) ? locale : entity.org.default_locale, path);
+      const locales = entityLocales(entity.org.default_locale, entity.org.organization_translations, siteLocales);
+      canonical = localizedUrl(canonicalLocale(locales, locale, entity.org.default_locale), path);
       alternates = buildAlternates(locales, path, entity.org.default_locale);
       indexable = entity.org.is_indexable;
       jsonLd.push(organizationJsonLd(entity.org, t.name, t.description, locale));
@@ -128,8 +137,8 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
           `${t.name}${entity.queue.city ? ` — ${entity.queue.city}` : ''} on ${SITE_NAME}`,
         300,
       );
-      const locales = entityLocales(entity.queue.default_locale, entity.queue.queue_translations);
-      canonical = localizedUrl(locales.includes(locale) ? locale : entity.queue.default_locale, path);
+      const locales = entityLocales(entity.queue.default_locale, entity.queue.queue_translations, siteLocales);
+      canonical = localizedUrl(canonicalLocale(locales, locale, entity.queue.default_locale), path);
       alternates = buildAlternates(locales, path, entity.queue.default_locale);
       indexable = entity.queue.is_indexable;
       jsonLd.push(queueJsonLd(entity.queue, t.name, t.description, locale));
@@ -150,8 +159,8 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
         300,
       );
       const defaultLocale = q?.default_locale ?? DEFAULT_LOCALE;
-      const locales = q ? entityLocales(defaultLocale, q.queue_translations) : siteLocales;
-      canonical = localizedUrl(locales.includes(locale) ? locale : defaultLocale, path);
+      const locales = q ? entityLocales(defaultLocale, q.queue_translations, siteLocales) : siteLocales;
+      canonical = localizedUrl(canonicalLocale(locales, locale, defaultLocale), path);
       alternates = buildAlternates(locales, path, defaultLocale);
       indexable = (q?.is_indexable ?? true) && entity.event.status === 'active';
       jsonLd.push(eventJsonLd(entity.event, name, q?.description ?? null, locale));

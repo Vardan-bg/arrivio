@@ -3,13 +3,14 @@
 // After `expo export` produces `dist/`, this:
 //   1. rewrites `<html lang dir>` per locale directory (a static template can
 //      not know the locale),
-//   2. writes `dist/sitemap.xml` from indexable public pages and their
-//      existing locales,
-//   3. writes `dist/robots.txt` (allows public, disallows internal routes).
+//   2. scans the exported HTML (the artifact is the source of truth) and writes
+//      one sitemap per locale (`dist/sitemaps/<code>.xml`) with hreflang
+//      alternates for paths that exist in each locale,
+//   3. writes the sitemap index (`dist/sitemap.xml`) and `dist/robots.txt`.
 //
 // Usage: node scripts/generate-web-seo.mjs   (after `expo export --platform web`)
 
-import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const DIST = 'dist';
@@ -33,7 +34,7 @@ const ANON = env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 export const SITE = (env.EXPO_PUBLIC_SITE_URL ?? 'https://arrivio.app').replace(/\/$/, '');
 export const DEFAULT_LOCALE = 'en';
 
-// Public static routes; keep in sync with src/lib/seo/public-routes.ts.
+// Public static routes; keep in sync with the app's public routes.
 const STATIC_ROUTES = ['/', '/browse'];
 
 // Category pages (/browse/<slug>); keep in sync with src/lib/constants/categories.ts.
@@ -83,102 +84,77 @@ export function alternates(locales, path, defaultLocale) {
   return list;
 }
 
-export function translationLocales(defaultLocale, translations) {
-  const set = new Set([defaultLocale]);
-  for (const t of translations) if (t.name || t.description) set.add(t.locale);
-  return [...set];
+function* walkHtml(dir) {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) yield* walkHtml(full);
+    else if (name.endsWith('.html')) yield full;
+  }
 }
 
-async function buildEntries(languages) {
-  const codes = languages.map((l) => l.code);
-  const entries = [];
-
-  for (const path of STATIC_ROUTES) {
-    for (const code of codes) {
-      entries.push({ loc: localized(code, path), alternates: alternates(codes, path, DEFAULT_LOCALE) });
-    }
+/**
+ * Published URL set from the exported artifact: `Map<locale, Set<path>>`.
+ * `dist/en.html` and `dist/en/index.html` both map to locale `en`, path `/`.
+ * Only directories whose name is a known language code are considered.
+ */
+export function scanDist(distDir, knownLocales) {
+  const byLocale = new Map();
+  if (!existsSync(distDir)) return byLocale;
+  for (const file of walkHtml(distDir)) {
+    const rel = file.slice(distDir.length + 1).replace(/\\/g, '/');
+    let path = rel.slice(0, -'.html'.length);
+    if (path.endsWith('/index')) path = path.slice(0, -'/index'.length);
+    const [locale, ...rest] = path.split('/');
+    if (!knownLocales.has(locale)) continue;
+    const routePath = rest.length ? `/${rest.join('/')}` : '/';
+    if (!byLocale.has(locale)) byLocale.set(locale, new Set());
+    byLocale.get(locale).add(routePath);
   }
+  return byLocale;
+}
 
-  for (const slug of CATEGORY_SLUGS) {
-    const path = `/browse/${slug}`;
-    for (const code of codes) {
-      entries.push({ loc: localized(code, path), alternates: alternates(codes, path, DEFAULT_LOCALE) });
+/**
+ * Per-locale sitemap entries. A URL is included only when it is both published
+ * for that locale AND indexable; alternates reference the same path only in
+ * locales that actually exported it.
+ */
+export function buildLocaleEntries(byLocale, indexablePaths, defaultLocale) {
+  const locales = [...byLocale.keys()].sort();
+  const entries = new Map();
+  for (const locale of locales) {
+    const urls = [];
+    for (const path of [...byLocale.get(locale)].sort()) {
+      if (!indexablePaths.has(path)) continue;
+      const present = locales.filter((code) => byLocale.get(code).has(path));
+      urls.push({ loc: localized(locale, path), alternates: alternates(present, path, defaultLocale) });
     }
+    entries.set(locale, urls);
   }
-
-  const orgs = await rest('organizations', {
-    select: 'id,updated_at,is_indexable,default_locale,organization_translations(locale,name,description)',
-    status: 'eq.confirmed',
-    limit: '5000',
-  });
-  for (const o of orgs) {
-    if (!o.is_indexable) continue;
-    const path = `/org/${o.id}`;
-    const locales = translationLocales(o.default_locale, o.organization_translations ?? []);
-    for (const code of locales) {
-      entries.push({ loc: localized(code, path), lastmod: o.updated_at, alternates: alternates(locales, path, o.default_locale) });
-    }
-  }
-
-  const queues = await rest('queues', {
-    select: 'id,updated_at,is_indexable,default_locale,queue_translations(locale,name,description)',
-    status: 'eq.active',
-    visibility: 'eq.listed',
-    organization_id: 'not.is.null',
-    limit: '5000',
-  });
-  for (const q of queues) {
-    if (!q.is_indexable) continue;
-    const path = `/queues/${q.id}`;
-    const locales = translationLocales(q.default_locale, q.queue_translations ?? []);
-    for (const code of locales) {
-      entries.push({ loc: localized(code, path), lastmod: q.updated_at, alternates: alternates(locales, path, q.default_locale) });
-    }
-  }
-
-  const events = await rest('attendance_occurrences', {
-    select: 'id,updated_at,status,queues!inner(default_locale,is_indexable,queue_translations(locale,name,description))',
-    status: 'eq.active',
-    limit: '5000',
-  });
-  for (const e of events) {
-    const q = e.queues;
-    if (!q || !q.is_indexable) continue;
-    const path = `/events/${e.id}`;
-    const locales = translationLocales(q.default_locale, q.queue_translations ?? []);
-    for (const code of locales) {
-      entries.push({ loc: localized(code, path), lastmod: e.updated_at, alternates: alternates(locales, path, q.default_locale) });
-    }
-  }
-
   return entries;
 }
 
-export function sitemapXml(entries) {
-  const urls = entries
-    .map((e) => {
-      const alts = e.alternates
+export function sitemapXml(urls) {
+  const body = urls
+    .map((u) => {
+      const alts = u.alternates
         .map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${a.href}"/>`)
         .join('\n');
-      const lastmod = e.lastmod ? `\n    <lastmod>${new Date(e.lastmod).toISOString()}</lastmod>` : '';
-      return `  <url>\n    <loc>${e.loc}</loc>${lastmod}\n${alts}\n  </url>`;
+      return `  <url>\n    <loc>${u.loc}</loc>\n${alts}\n  </url>`;
     })
     .join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${body}\n</urlset>\n`;
 }
 
-function writeSitemap(entries) {
-  writeFileSync(join(DIST, 'sitemap.xml'), sitemapXml(entries));
-  return entries.length;
+export function sitemapIndexXml(locales, lastmod) {
+  const body = locales
+    .map((code) => `  <sitemap>\n    <loc>${SITE}/sitemaps/${code}.xml</loc>\n    <lastmod>${lastmod}</lastmod>\n  </sitemap>`)
+    .join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</sitemapindex>\n`;
 }
 
 export function robotsTxt() {
   const disallow = INTERNAL_DISALLOW.map((p) => `Disallow: ${p}`).join('\n');
   return `User-agent: *\nAllow: /\n${disallow}\n\nSitemap: ${SITE}/sitemap.xml\n`;
-}
-
-function writeRobots() {
-  writeFileSync(join(DIST, 'robots.txt'), robotsTxt());
 }
 
 function rewriteHtmlLang(languages) {
@@ -190,7 +166,7 @@ function rewriteHtmlLang(languages) {
   for (const [code, rtl] of languages.map((l) => [l.code, l.rtl])) {
     if (!dirs.includes(code)) continue;
     const htmlDir = join(DIST, code);
-    for (const file of walk(htmlDir)) {
+    for (const file of walkHtml(htmlDir)) {
       const html = readFileSync(file, 'utf8');
       const tag = `<html lang="${code}"${rtl ? ' dir="rtl"' : ''}>`;
       const next = html.replace(/<html[^>]*>/, tag);
@@ -203,12 +179,35 @@ function rewriteHtmlLang(languages) {
   return rewritten;
 }
 
-function* walk(dir) {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) yield* walk(full);
-    else if (name.endsWith('.html')) yield full;
-  }
+/** Indexable public paths, from PG (static/category + flagged entities). */
+async function indexablePaths() {
+  const paths = new Set(STATIC_ROUTES);
+  for (const slug of CATEGORY_SLUGS) paths.add(`/browse/${slug}`);
+
+  const orgs = await rest('organizations', {
+    select: 'id,is_indexable',
+    status: 'eq.confirmed',
+    limit: '5000',
+  });
+  for (const o of orgs) if (o.is_indexable) paths.add(`/org/${o.id}`);
+
+  const queues = await rest('queues', {
+    select: 'id,is_indexable',
+    status: 'eq.active',
+    visibility: 'eq.listed',
+    organization_id: 'not.is.null',
+    limit: '5000',
+  });
+  for (const q of queues) if (q.is_indexable) paths.add(`/queues/${q.id}`);
+
+  const events = await rest('attendance_occurrences', {
+    select: 'id,queues!inner(is_indexable)',
+    status: 'eq.active',
+    limit: '5000',
+  });
+  for (const e of events) if (e.queues?.is_indexable) paths.add(`/events/${e.id}`);
+
+  return paths;
 }
 
 async function main() {
@@ -220,15 +219,33 @@ async function main() {
     enabled: 'eq.true',
     order: 'sort_order.asc',
   });
+  const knownLocales = new Set(languages.map((l) => l.code));
 
-  const entries = await buildEntries(languages);
-  const count = writeSitemap(entries);
-  writeRobots();
+  const byLocale = scanDist(DIST, knownLocales);
+  if (byLocale.size === 0) throw new Error('[seo] no exported locale directories found in dist/');
+
+  const indexable = await indexablePaths();
+  const entries = buildLocaleEntries(byLocale, indexable, DEFAULT_LOCALE);
+
+  const sitemapDir = join(DIST, 'sitemaps');
+  mkdirSync(sitemapDir, { recursive: true });
+
+  const locales = [...entries.keys()].sort();
+  let urlCount = 0;
+  for (const locale of locales) {
+    const urls = entries.get(locale);
+    urlCount += urls.length;
+    writeFileSync(join(sitemapDir, `${locale}.xml`), sitemapXml(urls));
+  }
+  writeFileSync(join(DIST, 'sitemap.xml'), sitemapIndexXml(locales, new Date().toISOString()));
+  writeFileSync(join(DIST, 'robots.txt'), robotsTxt());
+
   const rewritten = rewriteHtmlLang(languages);
-  console.log(`[seo] sitemap: ${count} urls; ${rewritten} html files localized; robots.txt written`);
+  console.log(
+    `[seo] locales: ${locales.join(', ')}; ${urlCount} urls across ${locales.length} sitemaps; ${rewritten} html files localized; robots.txt written`,
+  );
 }
 
-// Only run when invoked directly (importable for unit tests).
 const isDirectRun =
   process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('/generate-web-seo.mjs');
 if (isDirectRun) {
