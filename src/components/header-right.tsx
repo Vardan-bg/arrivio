@@ -234,7 +234,6 @@ export function HeaderRight() {
             )}
             {profile?.is_admin && (
               <>
-                <View style={[styles.divider, { backgroundColor: theme.border }]} />
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
@@ -247,6 +246,7 @@ export function HeaderRight() {
                     <ThemedText>{t('admin.seoTitle', 'Search indexing')}</ThemedText>
                   </View>
                 </Pressable>
+                <View style={[styles.divider, { backgroundColor: theme.border }]} />
               </>
             )}
             <Pressable accessibilityRole="button" onPress={() => signOut()} style={styles.menuItem}>
