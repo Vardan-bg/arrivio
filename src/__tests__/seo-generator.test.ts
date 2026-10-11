@@ -1,4 +1,5 @@
 import type { PublicOrganization, PublicQueue } from '@/lib/public/entities';
+import { isOgSized } from '@/lib/images/variants';
 import { generateSeo } from '@/lib/seo/generator';
 import { SITE_URL } from '@/lib/seo/site';
 
@@ -24,6 +25,42 @@ function org(overrides: Partial<PublicOrganization> = {}): PublicOrganization {
     is_indexable: true,
     updated_at: '2026-01-01T00:00:00Z',
     organization_translations: [],
+    ...overrides,
+  };
+}
+
+function queue(overrides: Partial<PublicQueue> = {}): PublicQueue {
+  return {
+    id: 'q-1',
+    name: 'Clinic queue',
+    description: null,
+    address: null,
+    category: 'healthcare',
+    mode: 'booking',
+    city: 'Yerevan',
+    country: 'Armenia',
+    latitude: null,
+    longitude: null,
+    is_paid: true,
+    ticket_price: 10,
+    currency: 'USD',
+    cover_image_url: null,
+    organization_id: 'org-1',
+    default_locale: 'en',
+    is_indexable: true,
+    updated_at: '2026-01-01T00:00:00Z',
+    organizations: {
+      id: 'org-1',
+      name: 'Bella Dental',
+      status: 'confirmed',
+      city: 'Yerevan',
+      country: 'Armenia',
+      address: null,
+      latitude: null,
+      longitude: null,
+    },
+    queue_translations: [],
+    queue_assignments: [],
     ...overrides,
   };
 }
@@ -115,6 +152,33 @@ describe('generateSeo', () => {
     // No cover → brand OG card fallback.
     expect(meta.og.image).toBe(`${SITE_URL}/og-default.png`);
     expect(meta.twitter.card).toBe('summary_large_image');
+  });
+
+  it('declares OG image dimensions only when they are known', () => {
+    const brand = generateSeo({
+      entity: { kind: 'organization', org: org() },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    // Brand card is a real 1200x630 asset.
+    expect(brand.og.imageWidth).toBe(1200);
+    expect(brand.og.imageHeight).toBe(630);
+
+    // An external cover keeps its own size, so nothing is declared.
+    const external = generateSeo({
+      entity: { kind: 'queue', queue: queue({ cover_image_url: 'https://cdn.example.com/c.jpg' }) },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    expect(external.og.image).toBe('https://cdn.example.com/c.jpg');
+    expect(external.og.imageWidth).toBeUndefined();
+    expect(external.og.imageHeight).toBeUndefined();
+
+    // Storage covers are resized by Supabase's render endpoint → known size.
+    expect(isOgSized(`${SITE_URL}/og-default.png`)).toBe(false);
+    expect(
+      isOgSized('https://p.supabase.co/storage/v1/render/image/public/queue-covers/a.jpg?w=1'),
+    ).toBe(true);
   });
 
   it('emits WebSite + WebPage nodes for static pages', () => {

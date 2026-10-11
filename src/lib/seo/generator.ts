@@ -1,5 +1,5 @@
 import { isRtl } from '@/lib/i18n/languages';
-import { ogImageUrl } from '@/lib/images/variants';
+import { isOgSized, ogImageUrl } from '@/lib/images/variants';
 import { localizeByName, type PublicEvent, type PublicOrganization, type PublicQueue } from '@/lib/public/entities';
 import { breadcrumbJsonLd, eventJsonLd, organizationJsonLd, queueJsonLd, webPageJsonLd, webSiteJsonLd, DEFAULT_OG_IMAGE } from '@/lib/seo/jsonld';
 import { localizedPath, localizedUrl } from '@/lib/seo/site';
@@ -201,28 +201,36 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
       url: canonical,
       type: 'website',
       siteName: SITE_NAME,
-      ...(ogImage ? { image: ogImage } : {}),
+      image: ogImage.url,
+      ...(ogImage.width ? { imageWidth: ogImage.width, imageHeight: ogImage.height } : {}),
     },
     twitter: {
-      card: ogImage ? 'summary_large_image' : 'summary',
+      card: 'summary_large_image',
       title,
       description,
-      ...(ogImage ? { image: ogImage } : {}),
+      image: ogImage.url,
     },
     jsonLd,
   };
 }
 
+type OgImage = { url: string; width?: number; height?: number };
+
+const OG_IMAGE_SIZE = { width: 1200, height: 630 };
+
 /** Cover-derived image when the entity has one; brand card otherwise. */
-function ogImageFor(entity: SeoEntity): string {
-  switch (entity.kind) {
-    case 'queue':
-      return ogImageUrl(entity.queue.cover_image_url) ?? DEFAULT_OG_IMAGE;
-    case 'event':
-      return ogImageUrl(entity.event.queues?.cover_image_url) ?? DEFAULT_OG_IMAGE;
-    default:
-      return DEFAULT_OG_IMAGE;
-  }
+function ogImageFor(entity: SeoEntity): OgImage {
+  const raw =
+    entity.kind === 'queue'
+      ? entity.queue.cover_image_url
+      : entity.kind === 'event'
+        ? entity.event.queues?.cover_image_url
+        : null;
+  const cover = ogImageUrl(raw);
+  // Storage covers are resized by Supabase's render endpoint, so their size is
+  // known; an external cover keeps its own (unknown) size.
+  if (cover) return isOgSized(cover) ? { url: cover, ...OG_IMAGE_SIZE } : { url: cover };
+  return { url: DEFAULT_OG_IMAGE, ...OG_IMAGE_SIZE };
 }
 
 export { localizedPath };

@@ -16,3 +16,9 @@ export function ogImageUrl(url: string | null | undefined): string | null {
   const sep = renderUrl.includes('?') ? '&' : '?';
   return `${renderUrl}${sep}width=1200&height=630&resize=cover`;
 }
+
+/** True when `ogImageUrl` actually resized the image (Supabase render endpoint),
+ *  so the result is known to be exactly 1200x630. */
+export function isOgSized(url: string): boolean {
+  return url.includes(RENDER_PUBLIC);
+}

@@ -52,6 +52,20 @@ export function SeoHead({ meta, data }: { meta: SeoMeta; data?: unknown }) {
     children.push(
       createElement('meta', { key: 'ogimage', property: 'og:image', content: meta.og.image }),
     );
+    if (meta.og.imageWidth && meta.og.imageHeight) {
+      children.push(
+        createElement('meta', {
+          key: 'ogimagew',
+          property: 'og:image:width',
+          content: String(meta.og.imageWidth),
+        }),
+        createElement('meta', {
+          key: 'ogimageh',
+          property: 'og:image:height',
+          content: String(meta.og.imageHeight),
+        }),
+      );
+    }
     children.push(
       createElement('meta', { key: 'twimage', name: 'twitter:image', content: meta.og.image }),
     );
