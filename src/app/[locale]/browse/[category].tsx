@@ -1,11 +1,12 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { EventCard } from '@/components/event-card';
+import { PublicLink } from '@/components/public-link';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -115,10 +116,7 @@ export default function CategoryOrgsScreen() {
             ) : null
           }
           renderItem={({ item }) => (
-            <EventCard
-              occurrence={item}
-              onPress={() => router.push(`${lhref('/events/')}${item.id}` as any)}
-            />
+            <EventCard occurrence={item} href={`${lhref('/events/')}${item.id}`} />
           )}
         />
       ) : (
@@ -146,10 +144,9 @@ export default function CategoryOrgsScreen() {
             ) : null
           }
           renderItem={({ item }) => (
-            <Pressable
-              onPress={() =>
-                router.push(`${lhref('/browse/org/')}${item.id}?category=${category}` as any)
-              }
+            <PublicLink
+              href={`${lhref('/browse/org/')}${item.id}?category=${category}`}
+              label={item.name}
             >
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <ThemedText type="subtitle">{item.name}</ThemedText>
@@ -167,7 +164,7 @@ export default function CategoryOrgsScreen() {
                   )}
                 </ThemedView>
               </ThemedView>
-            </Pressable>
+            </PublicLink>
           )}
         />
       )}

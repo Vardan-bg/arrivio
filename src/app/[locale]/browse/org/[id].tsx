@@ -1,9 +1,9 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -11,6 +11,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { getOrgActiveQueues } from '@/lib/api/browse';
 import { EntitySeo } from '@/components/public/entity-seo';
+import { PublicLink } from '@/components/public-link';
 import { SeoData } from '@/components/seo-head';
 import { primeOrganizationPages } from '@/lib/public/entities';
 import { readInitialDiscovery, type OrgQueueItem } from '@/lib/public/discovery';
@@ -63,7 +64,7 @@ export default function OrgQueuesScreen() {
           contentContainerStyle={styles.list}
           ListEmptyComponent={<ThemedView style={styles.center}><ThemedText>{t('browse.noQueues')}</ThemedText></ThemedView>}
           renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(`${lhref('/queues/')}${item.id}` as any)}>
+            <PublicLink href={`${lhref('/queues/')}${item.id}`} label={item.name}>
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <ThemedText type="subtitle">{item.name}</ThemedText>
                 {item.description && <ThemedText type="small">{item.description}</ThemedText>}
@@ -74,7 +75,7 @@ export default function OrgQueuesScreen() {
                   </ThemedText>
                 </ThemedView>
               </ThemedView>
-            </Pressable>
+            </PublicLink>
           )}
         />
       )}

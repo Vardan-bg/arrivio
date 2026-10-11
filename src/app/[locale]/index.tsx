@@ -20,6 +20,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { PremiumLock, PremiumMark } from '@/components/premium';
 import { EventCard } from '@/components/event-card';
+import { PublicLink } from '@/components/public-link';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ServiceCard } from '@/components/service-card';
 import { WatchesList } from '@/components/watches-list';
@@ -261,17 +262,18 @@ export default function UserDashboard() {
         ];
 
   const renderCategoryChip = (cat: (typeof QUEUE_CATEGORIES)[number]) => (
-    <Pressable
+    <PublicLink
       key={cat.value}
+      href={`${lhref('/browse/')}${cat.value}`}
+      label={t(cat.labelKey)}
       style={[
         styles.catChip,
         { borderColor: theme.border, backgroundColor: theme.backgroundElement },
       ]}
-      onPress={() => router.push(`${lhref('/browse/')}${cat.value}` as any)}
     >
       <cat.icon size={18} color={cat.color} strokeWidth={2.2} />
       <ThemedText type="small">{t(cat.labelKey)}</ThemedText>
-    </Pressable>
+    </PublicLink>
   );
 
   const { locale = 'en' } = useLocalSearchParams<{ locale: string }>();
@@ -369,7 +371,7 @@ export default function UserDashboard() {
                   <EventCard
                     key={event.id}
                     occurrence={event}
-                    onPress={() => router.push(`${lhref('/events/')}${event.id}` as any)}
+                    href={`${lhref('/events/')}${event.id}`}
                   />
                 ))
               ) : (
@@ -387,7 +389,7 @@ export default function UserDashboard() {
                 <EventCard
                   key={event.id}
                   occurrence={event}
-                  onPress={() => router.push(`${lhref('/events/')}${event.id}` as any)}
+                  href={`${lhref('/events/')}${event.id}`}
                 />
               ))}
             </View>
@@ -401,7 +403,7 @@ export default function UserDashboard() {
                   <ServiceCard
                     key={service.id}
                     service={service}
-                    onPress={() => router.push(`${lhref('/queues/')}${service.id}` as any)}
+                    href={`${lhref('/queues/')}${service.id}`}
                   />
                 ))
               ) : (
