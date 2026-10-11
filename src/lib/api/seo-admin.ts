@@ -66,3 +66,29 @@ export async function translateLocales(
   );
   return files;
 }
+
+/** Admin-only: save a generated locale JSON as the PG source. */
+export async function saveLanguageResources(
+  code: string,
+  resources: Record<string, unknown>,
+): Promise<string> {
+  const { version } = await apiFetch<{ version: string }>(
+    `/api/admin/language-resources/${code}`,
+    { method: 'PUT', body: { resources } },
+  );
+  return version;
+}
+
+/** Admin-only: publish a stored locale to Storage (versioned file + manifest). */
+export async function publishLanguageResources(code: string): Promise<void> {
+  await apiFetch(`/api/admin/language-resources/${code}/publish`, { method: 'POST' });
+}
+
+/** Admin-only: republish every stored locale + the manifest. */
+export async function publishAllLanguageResources(): Promise<string[]> {
+  const { codes } = await apiFetch<{ codes: string[] }>(
+    '/api/admin/language-resources/publish-all',
+    { method: 'POST' },
+  );
+  return codes;
+}

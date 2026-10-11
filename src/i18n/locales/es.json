@@ -506,7 +506,11 @@
     "fieldCode": "código, p. ej. hy",
     "fieldEnglish": "Nombre en inglés",
     "fieldNative": "Nombre nativo",
-    "fieldFlag": "bandera, 1 emoji (p. ej. 🇦🇲)"
+    "fieldFlag": "bandera, 1 emoji (p. ej. 🇦🇲)",
+    "publishOne": "Publicar {{code}}",
+    "publishAll": "Publicar todo",
+    "published": "{{code}} publicado",
+    "publishedAll": "{{count}} idioma(s) publicado(s)"
   },
   "org": {
     "create": "Crear Organización",

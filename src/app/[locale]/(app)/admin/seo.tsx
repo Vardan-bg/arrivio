@@ -16,6 +16,9 @@ import { useLocale } from '@/contexts/locale';
 import {
   addLanguage,
   getSeoCatalog,
+  publishAllLanguageResources,
+  publishLanguageResources,
+  saveLanguageResources,
   setIndexable,
   translateLocales,
   type SeoCatalogItem,
@@ -46,6 +49,9 @@ export default function SeoAdminScreen() {
   const [translating, setTranslating] = useState(false);
   const [translated, setTranslated] = useState<Record<string, Record<string, unknown>> | null>(null);
   const [translateMsg, setTranslateMsg] = useState<string | null>(null);
+  /** Language code currently publishing ('*' = publish-all). */
+  const [publishing, setPublishing] = useState<string | null>(null);
+  const [publishMsg, setPublishMsg] = useState<string | null>(null);
   /** How many times each language's UI file has been generated (local). */
   const [counts, setCounts] = useState<Record<string, number>>({});
 
@@ -111,6 +117,37 @@ export default function SeoAdminScreen() {
     } else {
       await Clipboard.setStringAsync(json);
       setTranslateMsg(t('admin.translateCopied', { file: `${code}.json` }));
+    }
+  }
+
+  /** Save the generated JSON to PG, then publish it to Storage (versioned). */
+  async function publishLocale(code: string) {
+    const data = translated?.[code];
+    if (!data) return;
+    setPublishing(code);
+    setPublishMsg(null);
+    try {
+      await saveLanguageResources(code, data);
+      await publishLanguageResources(code);
+      setPublishMsg(t('admin.published', { code }));
+    } catch {
+      setPublishMsg(t('common.error'));
+    } finally {
+      setPublishing(null);
+    }
+  }
+
+  /** Republish every stored locale + the manifest. */
+  async function publishAll() {
+    setPublishing('*');
+    setPublishMsg(null);
+    try {
+      const codes = await publishAllLanguageResources();
+      setPublishMsg(t('admin.publishedAll', { count: codes.length }));
+    } catch {
+      setPublishMsg(t('common.error'));
+    } finally {
+      setPublishing(null);
     }
   }
 
@@ -299,19 +336,36 @@ export default function SeoAdminScreen() {
               disabled={selected.length === 0}
               onPress={runTranslate}
             />
+            <Button
+              title={t('admin.publishAll', 'Publish all')}
+              variant="secondary"
+              loading={publishing === '*'}
+              disabled={publishing !== null}
+              onPress={publishAll}
+            />
             {translated &&
               Object.keys(translated).map((code) => (
                 <Button
                   key={code}
+                  title={t('admin.publishOne', { code })}
+                  loading={publishing === code}
+                  disabled={publishing !== null && publishing !== code}
+                  onPress={() => publishLocale(code)}
+                />
+              ))}
+            {translated &&
+              Object.keys(translated).map((code) => (
+                <Button
+                  key={`dl-${code}`}
                   title={`⬇ ${code}.json`}
                   variant="secondary"
                   onPress={() => saveLocale(code)}
                 />
               ))}
           </View>
-          {translateMsg && (
+          {(publishMsg ?? translateMsg) && (
             <ThemedText type="small" themeColor="textSecondary">
-              {translateMsg}
+              {publishMsg ?? translateMsg}
             </ThemedText>
           )}
         </ThemedView>
