@@ -6,6 +6,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 
 import { ArrivioLogo } from '@/components/arrivio-logo';
 import { Button } from '@/components/button';
+import { PublicLink } from '@/components/public-link';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -32,6 +33,7 @@ export default function FeaturesKindScreen() {
   const theme = useTheme();
   const { kind, locale = 'en' } = useLocalSearchParams<{ kind: string; locale: string }>();
   const k: 'consumer' | 'owner' = kind === 'owner' ? 'owner' : 'consumer';
+  const other: 'consumer' | 'owner' = k === 'consumer' ? 'owner' : 'consumer';
   const keys = k === 'consumer' ? CONSUMER_KEYS : OWNER_KEYS;
   const meta = generateSeo({
     entity: {
@@ -78,6 +80,15 @@ export default function FeaturesKindScreen() {
           title={t('features.cta')}
           onPress={() => router.push(`${lhref('')}/account/subscription?kind=${k}` as never)}
         />
+
+        <View style={styles.related}>
+          <PublicLink href={lhref('/features')} label={t('features.title')}>
+            <ThemedText type="linkPrimary">{t('features.title')}</ThemedText>
+          </PublicLink>
+          <PublicLink href={`${lhref('/features/')}${other}`} label={t(`features.${other}.title`)}>
+            <ThemedText type="linkPrimary">{t(`features.${other}.title`)}</ThemedText>
+          </PublicLink>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -97,4 +108,10 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   item: { gap: Spacing.half },
+  related: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.three,
+    justifyContent: 'center',
+  },
 });

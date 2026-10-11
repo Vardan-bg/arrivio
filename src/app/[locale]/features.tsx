@@ -1,10 +1,11 @@
 import { lhref } from '@/lib/i18n/href';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { ArrivioLogo } from '@/components/arrivio-logo';
+import { PublicLink } from '@/components/public-link';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -46,10 +47,10 @@ export default function FeaturesHubScreen() {
         </View>
 
         {(['consumer', 'owner'] as const).map((kind) => (
-          <Pressable
+          <PublicLink
             key={kind}
-            accessibilityRole="button"
-            onPress={() => router.push(`${lhref('/features/')}${kind}` as never)}
+            href={`${lhref('/features/')}${kind}`}
+            label={t(`features.${kind}.title`)}
           >
             <ThemedView style={[styles.card, { borderColor: theme.premium }]}>
               <View style={styles.cardHeader}>
@@ -62,7 +63,7 @@ export default function FeaturesHubScreen() {
                 {t(`features.${kind}.intro`)}
               </ThemedText>
             </ThemedView>
-          </Pressable>
+          </PublicLink>
         ))}
       </ScrollView>
     </SafeAreaView>

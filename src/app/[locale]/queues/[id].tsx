@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { QRCodeDisplay } from '@/components/qr-code';
 import { QueueForecastCard } from '@/components/queue-forecast-card';
+import { getCategory } from '@/lib/constants/categories';
 import { getQueueModeConfig } from '@/lib/queue-modes';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -20,6 +21,7 @@ import { getNextAttendanceOccurrence } from '@/lib/api/attendance';
 import { cancelTicket, extendCheckInDeadline } from '@/lib/api/tickets';
 import { registerForPush } from '@/lib/push';
 import { EntitySeo } from '@/components/public/entity-seo';
+import { PublicLink } from '@/components/public-link';
 import { PublicShell } from '@/components/public/public-shell';
 import {
   localizeByName,
@@ -119,10 +121,22 @@ export default function UserQueueScreen() {
       locale,
       publicQueue.default_locale,
     );
+    const org = publicQueue.organizations;
+    const category = publicQueue.category ? getCategory(publicQueue.category) : undefined;
     return (
       <PublicShell title={text.name} description={text.description}>
         <EntitySeo kind="queue" id={id} locale={locale} />
         {publicQueue.address ? <ThemedText type="small">{publicQueue.address}</ThemedText> : null}
+        {org?.name ? (
+          <PublicLink href={`${lhref('/org/')}${org.id}`} label={org.name}>
+            <ThemedText type="linkPrimary">{org.name}</ThemedText>
+          </PublicLink>
+        ) : null}
+        {category ? (
+          <PublicLink href={`${lhref('/browse/')}${category.value}`} label={t(category.labelKey)}>
+            <ThemedText type="linkPrimary">{t(category.labelKey)}</ThemedText>
+          </PublicLink>
+        ) : null}
       </PublicShell>
     );
   }
@@ -157,8 +171,13 @@ export default function UserQueueScreen() {
       <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll}>
         <ThemedView style={[styles.compactHeader, { borderColor: theme.border }]}>
           <ThemedText type="title">{queue.name}</ThemedText>
-          {queue.organization?.name && (
-            <ThemedText type="smallBold">{queue.organization.name}</ThemedText>
+          {queue.organization?.name && queue.organization_id && (
+            <PublicLink
+              href={`${lhref('/org/')}${queue.organization_id}`}
+              label={queue.organization.name}
+            >
+              <ThemedText type="smallBold">{queue.organization.name}</ThemedText>
+            </PublicLink>
           )}
           {address.length > 0 && <ThemedText type="small">{address}</ThemedText>}
           {queue.is_paid && queue.ticket_price ? (

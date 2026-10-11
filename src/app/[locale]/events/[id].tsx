@@ -24,8 +24,10 @@ import {
   type AttendanceRegistration,
 } from '@/lib/api/attendance';
 import { EntitySeo } from '@/components/public/entity-seo';
+import { PublicLink } from '@/components/public-link';
 import { PublicShell } from '@/components/public/public-shell';
 import { ShareRow } from '@/components/share-row';
+import { lhref } from '@/lib/i18n/href';
 import { localizedUrl } from '@/lib/seo/site';
 import { localizeByName, primeEventPages, readInitial, type PublicEvent } from '@/lib/public/entities';
 
@@ -196,7 +198,11 @@ export default function AttendanceEventScreen() {
       timeStyle: 'short',
     });
     return (
-      <PublicShell title={name} description={date}>
+      <PublicShell
+        title={name}
+        description={date}
+        titleHref={`${lhref('/queues/')}${publicEvent.queue_id}`}
+      >
         <EntitySeo kind="event" id={id} locale={locale} />
         {q?.address ? <ThemedText type="small">{q.address}</ThemedText> : null}
       </PublicShell>
@@ -261,7 +267,12 @@ export default function AttendanceEventScreen() {
         </View>
 
         <View style={styles.titleBlock}>
-          <ThemedText type="subtitle">{occurrence.queueName}</ThemedText>
+          <PublicLink
+            href={`${lhref('/queues/')}${occurrence.queueId}`}
+            label={occurrence.queueName}
+          >
+            <ThemedText type="subtitle">{occurrence.queueName}</ThemedText>
+          </PublicLink>
           <ThemedText type="smallBold" themeColor="textSecondary">
             {occurrence.organizationName}
           </ThemedText>

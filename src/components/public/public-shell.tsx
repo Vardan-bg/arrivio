@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ArrivioLogo } from '@/components/arrivio-logo';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
+import { PublicLink } from '@/components/public-link';
 import { Spacing } from '@/constants/theme';
 
 /**
@@ -15,10 +16,13 @@ import { Spacing } from '@/constants/theme';
 export function PublicShell({
   title,
   description,
+  titleHref,
   children,
 }: {
   title: string;
   description?: string | null;
+  /** When set, the title is a real internal link (crawlable) on web. */
+  titleHref?: string;
   children?: React.ReactNode;
 }) {
   return (
@@ -32,7 +36,13 @@ export function PublicShell({
         <HeaderLocaleAuth />
       </View>
       <ScrollView contentContainerStyle={styles.body}>
-        <ThemedText type="title">{title}</ThemedText>
+        {titleHref ? (
+          <PublicLink href={titleHref} label={title}>
+            <ThemedText type="title">{title}</ThemedText>
+          </PublicLink>
+        ) : (
+          <ThemedText type="title">{title}</ThemedText>
+        )}
         {description ? <ThemedText>{description}</ThemedText> : null}
         {children}
       </ScrollView>
