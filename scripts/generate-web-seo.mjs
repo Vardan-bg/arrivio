@@ -1,16 +1,25 @@
 // Post-export SEO build step for the static site.
 //
 // After `expo export` produces `dist/`, this:
-//   1. rewrites `<html lang dir>` per locale directory (a static template can
-//      not know the locale),
-//   2. scans the exported HTML (the artifact is the source of truth) and writes
+//   1. prunes build artifacts that are not real URLs (route-group duplicates
+//      `(app)`/`(auth)` and literal `[param]` fallbacks) to keep the deploy small,
+//   2. rewrites `<html lang dir>` per locale directory,
+//   3. scans the exported HTML (the artifact is the source of truth) and writes
 //      one sitemap per locale (`dist/sitemaps/<code>.xml`) with hreflang
-//      alternates for paths that exist in each locale,
-//   3. writes the sitemap index (`dist/sitemap.xml`) and `dist/robots.txt`.
+//      alternates + `<lastmod>`,
+//   4. writes the sitemap index (`dist/sitemap.xml`) and `dist/robots.txt`.
 //
 // Usage: node scripts/generate-web-seo.mjs   (after `expo export --platform web`)
 
-import { readdirSync, readFileSync, statSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import {
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+  existsSync,
+  mkdirSync,
+  rmSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 const DIST = 'dist';
@@ -33,15 +42,6 @@ const SUPABASE_URL = env.EXPO_PUBLIC_SUPABASE_URL;
 const ANON = env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 export const SITE = (env.EXPO_PUBLIC_SITE_URL ?? 'https://arrivio.app').replace(/\/$/, '');
 export const DEFAULT_LOCALE = 'en';
-
-// Public static routes; keep in sync with the app's public routes.
-const STATIC_ROUTES = ['/', '/browse'];
-
-// Category pages (/browse/<slug>); keep in sync with src/lib/constants/categories.ts.
-const CATEGORY_SLUGS = [
-  'healthcare', 'government', 'finance', 'education', 'retail', 'food', 'entertainment',
-  'sports', 'hobbies', 'business', 'community', 'transport', 'customer_service', 'other',
-];
 
 // Internal routes that must never be indexed or crawled.
 const INTERNAL_DISALLOW = [
@@ -84,12 +84,35 @@ export function alternates(locales, path, defaultLocale) {
   return list;
 }
 
-function* walkHtml(dir) {
+function* walk(dir) {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
-    if (statSync(full).isDirectory()) yield* walkHtml(full);
-    else if (name.endsWith('.html')) yield full;
+    if (statSync(full).isDirectory()) yield* walk(full);
+    else yield full;
   }
+}
+
+/**
+ * Remove build artifacts that are not real URLs: Expo writes route-group
+ * duplicates (`(app)`/`(auth)`) and literal `[param]` fallbacks for dynamic
+ * routes. Both are unreachable/duplicated; the flattened paths are the real
+ * pages. Returns the number of removed entries.
+ */
+export function pruneArtifacts(distDir) {
+  let removed = 0;
+  function walk(dir) {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (name === '(app)' || name === '(auth)' || /\[[^\]]+\]/.test(name)) {
+        rmSync(full, { recursive: true, force: true });
+        removed++;
+        continue;
+      }
+      if (statSync(full).isDirectory()) walk(full);
+    }
+  }
+  walk(distDir);
+  return removed;
 }
 
 /**
@@ -100,7 +123,8 @@ function* walkHtml(dir) {
 export function scanDist(distDir, knownLocales) {
   const byLocale = new Map();
   if (!existsSync(distDir)) return byLocale;
-  for (const file of walkHtml(distDir)) {
+  for (const file of walk(distDir)) {
+    if (!file.endsWith('.html')) continue;
     const rel = file.slice(distDir.length + 1).replace(/\\/g, '/');
     let path = rel.slice(0, -'.html'.length);
     if (path.endsWith('/index')) path = path.slice(0, -'/index'.length);
@@ -114,19 +138,24 @@ export function scanDist(distDir, knownLocales) {
 }
 
 /**
- * Per-locale sitemap entries. A URL is included only when it is both published
- * for that locale AND indexable; alternates reference the same path only in
- * locales that actually exported it.
+ * Per-locale sitemap entries. `indexable` maps a path to its `<lastmod>` (or
+ * `undefined`); a URL is included only when it is both published for that
+ * locale AND indexable, with alternates for the same path in locales that
+ * actually exported it.
  */
-export function buildLocaleEntries(byLocale, indexablePaths, defaultLocale) {
+export function buildLocaleEntries(byLocale, indexable, defaultLocale) {
   const locales = [...byLocale.keys()].sort();
   const entries = new Map();
   for (const locale of locales) {
     const urls = [];
     for (const path of [...byLocale.get(locale)].sort()) {
-      if (!indexablePaths.has(path)) continue;
+      if (!indexable.has(path)) continue;
       const present = locales.filter((code) => byLocale.get(code).has(path));
-      urls.push({ loc: localized(locale, path), alternates: alternates(present, path, defaultLocale) });
+      urls.push({
+        loc: localized(locale, path),
+        lastmod: indexable.get(path) ?? undefined,
+        alternates: alternates(present, path, defaultLocale),
+      });
     }
     entries.set(locale, urls);
   }
@@ -139,7 +168,8 @@ export function sitemapXml(urls) {
       const alts = u.alternates
         .map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${a.href}"/>`)
         .join('\n');
-      return `  <url>\n    <loc>${u.loc}</loc>\n${alts}\n  </url>`;
+      const lastmod = u.lastmod ? `\n    <lastmod>${new Date(u.lastmod).toISOString()}</lastmod>` : '';
+      return `  <url>\n    <loc>${u.loc}</loc>${lastmod}\n${alts}\n  </url>`;
     })
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${body}\n</urlset>\n`;
@@ -166,7 +196,8 @@ function rewriteHtmlLang(languages) {
   for (const [code, rtl] of languages.map((l) => [l.code, l.rtl])) {
     if (!dirs.includes(code)) continue;
     const htmlDir = join(DIST, code);
-    for (const file of walkHtml(htmlDir)) {
+    for (const file of walk(htmlDir)) {
+      if (!file.endsWith('.html')) continue;
       const html = readFileSync(file, 'utf8');
       const tag = `<html lang="${code}"${rtl ? ' dir="rtl"' : ''}>`;
       const next = html.replace(/<html[^>]*>/, tag);
@@ -179,40 +210,54 @@ function rewriteHtmlLang(languages) {
   return rewritten;
 }
 
-/** Indexable public paths, from PG (static/category + flagged entities). */
-async function indexablePaths() {
-  const paths = new Set(STATIC_ROUTES);
-  for (const slug of CATEGORY_SLUGS) paths.add(`/browse/${slug}`);
+/**
+ * Indexable public paths → `<lastmod>`. Static/category routes come from
+ * `static_route_indexing` (so the admin toggles work); entities carry their
+ * `updated_at`.
+ */
+async function indexableMeta() {
+  const meta = new Map();
+
+  const routes = await rest('static_route_indexing', {
+    select: 'route_id,is_indexable,updated_at',
+    is_indexable: 'eq.true',
+  });
+  for (const r of routes) meta.set(r.route_id.replace(/^static:/, ''), r.updated_at);
 
   const orgs = await rest('organizations', {
-    select: 'id,is_indexable',
+    select: 'id,is_indexable,updated_at',
     status: 'eq.confirmed',
+    is_indexable: 'eq.true',
     limit: '5000',
   });
-  for (const o of orgs) if (o.is_indexable) paths.add(`/org/${o.id}`);
+  for (const o of orgs) meta.set(`/org/${o.id}`, o.updated_at);
 
   const queues = await rest('queues', {
-    select: 'id,is_indexable',
+    select: 'id,is_indexable,updated_at',
     status: 'eq.active',
     visibility: 'eq.listed',
     organization_id: 'not.is.null',
+    is_indexable: 'eq.true',
     limit: '5000',
   });
-  for (const q of queues) if (q.is_indexable) paths.add(`/queues/${q.id}`);
+  for (const q of queues) meta.set(`/queues/${q.id}`, q.updated_at);
 
   const events = await rest('attendance_occurrences', {
-    select: 'id,queues!inner(is_indexable)',
+    select: 'id,updated_at,queues!inner(is_indexable)',
     status: 'eq.active',
+    'queues.is_indexable': 'eq.true',
     limit: '5000',
   });
-  for (const e of events) if (e.queues?.is_indexable) paths.add(`/events/${e.id}`);
+  for (const e of events) meta.set(`/events/${e.id}`, e.updated_at);
 
-  return paths;
+  return meta;
 }
 
 async function main() {
   if (!existsSync(DIST)) throw new Error('dist/ not found — run `expo export --platform web` first');
   if (!SUPABASE_URL || !ANON) throw new Error('Missing EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY');
+
+  const pruned = pruneArtifacts(DIST);
 
   const languages = await rest('languages', {
     select: 'code,rtl',
@@ -224,7 +269,7 @@ async function main() {
   const byLocale = scanDist(DIST, knownLocales);
   if (byLocale.size === 0) throw new Error('[seo] no exported locale directories found in dist/');
 
-  const indexable = await indexablePaths();
+  const indexable = await indexableMeta();
   const entries = buildLocaleEntries(byLocale, indexable, DEFAULT_LOCALE);
 
   const sitemapDir = join(DIST, 'sitemaps');
@@ -242,7 +287,7 @@ async function main() {
 
   const rewritten = rewriteHtmlLang(languages);
   console.log(
-    `[seo] locales: ${locales.join(', ')}; ${urlCount} urls across ${locales.length} sitemaps; ${rewritten} html files localized; robots.txt written`,
+    `[seo] pruned ${pruned} artifacts; locales: ${locales.join(', ')}; ${urlCount} urls across ${locales.length} sitemaps; ${rewritten} html files localized; robots.txt written`,
   );
 }
 

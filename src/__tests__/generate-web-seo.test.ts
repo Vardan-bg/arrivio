@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -7,6 +7,7 @@ import {
   alternates,
   buildLocaleEntries,
   localized,
+  pruneArtifacts,
   robotsTxt,
   scanDist,
   sitemapIndexXml,
@@ -50,18 +51,39 @@ describe('generate-web-seo', () => {
 
   it('emits alternates only for locales that exported the path, and skips non-indexable', () => {
     const byLocale = scanDist(fixture(), new Set(['en', 'hy']));
-    const indexable = new Set(['/', '/org/1']); // /org/2 excluded
+    const indexable = new Map([
+      ['/', undefined],
+      ['/org/1', '2026-01-02T03:04:05.000Z'], // /org/2 excluded
+    ]);
     const entries = buildLocaleEntries(byLocale, indexable, 'en');
 
     const en = entries.get('en')!;
     expect(en.map((u: { loc: string }) => u.loc).sort()).toEqual([`${SITE}/en`, `${SITE}/en/org/1`]);
     const org1 = en.find((u: { loc: string }) => u.loc.endsWith('/org/1'))!;
+    expect(org1.lastmod).toBe('2026-01-02T03:04:05.000Z');
     const hreflangs = org1.alternates.map((a: { hreflang: string }) => a.hreflang);
     expect(hreflangs).toEqual(['en', 'hy', 'x-default']);
 
     // The home exists in both locales; /org/1 alternates exist only where exported.
     const hy = entries.get('hy')!;
     expect(hy.map((u: { loc: string }) => u.loc).sort()).toEqual([`${SITE}/hy`, `${SITE}/hy/org/1`]);
+  });
+
+  it('prunes route-group duplicates and literal [param] artifacts', () => {
+    const dir = fixture();
+    mkdirSync(join(dir, 'en', '(app)', 'admin'), { recursive: true });
+    writeFileSync(join(dir, 'en', '(app)', 'admin', 'seo.html'), '<html></html>');
+    mkdirSync(join(dir, '(auth)'), { recursive: true });
+    writeFileSync(join(dir, '(auth)', 'sign-in.html'), '<html></html>');
+    writeFileSync(join(dir, 'en', 'org', '[id].html'), '<html></html>');
+
+    const removed = pruneArtifacts(dir);
+    expect(removed).toBeGreaterThanOrEqual(3);
+    expect(existsSync(join(dir, 'en', '(app)'))).toBe(false);
+    expect(existsSync(join(dir, '(auth)'))).toBe(false);
+    expect(existsSync(join(dir, 'en', 'org', '[id].html'))).toBe(false);
+    // Real pages survive.
+    expect(existsSync(join(dir, 'en', 'org', '1.html'))).toBe(true);
   });
 
   it('renders a urlset and a sitemap index', () => {

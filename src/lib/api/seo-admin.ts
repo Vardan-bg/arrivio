@@ -9,6 +9,8 @@ export type SeoCatalogItem = {
   path: string;
   isIndexable: boolean;
   updatedAt: string;
+  /** false for always-noindex routes (auth screens, booking actions, private areas). */
+  toggleable: boolean;
 };
 
 export type SeoCatalogParams = {

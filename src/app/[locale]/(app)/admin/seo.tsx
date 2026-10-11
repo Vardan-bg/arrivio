@@ -238,7 +238,11 @@ export default function SeoAdminScreen() {
                   {item.pageType} · {item.path}
                 </ThemedText>
               </View>
-              <Switch value={item.isIndexable} onValueChange={() => toggle(item)} />
+              <Switch
+              value={item.isIndexable}
+              disabled={!item.toggleable}
+              onValueChange={() => toggle(item)}
+            />
             </ThemedView>
           ))
         )}

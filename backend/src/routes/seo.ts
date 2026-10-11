@@ -15,28 +15,38 @@ type CatalogQuery = {
 };
 
 /**
- * Shared UNION of every public page with its indexing state. `event` inherits
- * its queue's flag (events have no per-occurrence indexing).
+ * Shared UNION of every page with its indexing state. `event` inherits its
+ * queue's flag (events have no per-occurrence indexing). Always-noindex routes
+ * (auth screens, booking actions, private areas) are listed for visibility with
+ * `toggleable = false`.
  */
 const PAGES_CTE = sql`
   with pages as (
-    select 'static' as page_type, route_id as id, route_id as name, route_id as path,
-           is_indexable, updated_at
+    select 'static' as page_type, route_id as id,
+           replace(route_id, 'static:', '') as name, replace(route_id, 'static:', '') as path,
+           is_indexable, updated_at, true as toggleable
     from static_route_indexing
     union all
     select 'organization', o.id::text, coalesce(o.name, ''), '/org/' || o.id,
-           o.is_indexable, o.updated_at
+           o.is_indexable, o.updated_at, true
     from organizations o where o.status = 'confirmed'
     union all
     select 'queue', q.id::text, coalesce(q.name, ''), '/queues/' || q.id,
-           q.is_indexable, q.updated_at
+           q.is_indexable, q.updated_at, true
     from queues q
     where q.status = 'active' and q.visibility = 'listed' and q.organization_id is not null
     union all
     select 'event', ao.id::text, coalesce(q.name, ''), '/events/' || ao.id,
-           q.is_indexable, ao.updated_at
+           q.is_indexable, ao.updated_at, true
     from attendance_occurrences ao join queues q on q.id = ao.queue_id
     where ao.status = 'active'
+    union all
+    select 'static', 'noindex:' || v.path, v.path, v.path, false, now(), false
+    from (values
+      ('/sign-in'), ('/sign-up'), ('/queues/*/book'), ('/queues/*/watch'),
+      ('/admin'), ('/owner'), ('/operator'), ('/monitor'), ('/user'), ('/account'),
+      ('/organizations'), ('/create-org'), ('/invitations'), ('/payment'), ('/verify')
+    ) as v(path)
   )`;
 
 export async function seoRoutes(app: FastifyInstance) {
@@ -59,7 +69,7 @@ export async function seoRoutes(app: FastifyInstance) {
       const items = await sql`
         ${PAGES_CTE}
         select page_type as "pageType", id, name, path, is_indexable as "isIndexable",
-               updated_at as "updatedAt" from pages
+               updated_at as "updatedAt", toggleable from pages
         where (${type}::text is null or page_type = ${type})
           and (${like}::text is null or name ilike ${like})
           and (${indexFilter}::boolean is null or is_indexable = ${indexFilter})
