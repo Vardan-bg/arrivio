@@ -5,44 +5,55 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 
 import { ArrivioLogo } from '@/components/arrivio-logo';
+import { Button } from '@/components/button';
+import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useAuth } from '@/contexts/auth';
+import { availableLocales } from '@/lib/seo/available-locales';
+import { generateSeo } from '@/lib/seo/generator';
 
 const CONSUMER_KEYS = ['forecast', 'reminders', 'freedSlots', 'autoApply', 'accountWide'] as const;
 const OWNER_KEYS = ['unlimitedQueues', 'analytics', 'rates', 'team', 'priority'] as const;
 
+// One indexable page per plan (path-based, not `?kind=`).
+export function generateStaticParams({ params }: { params: { locale: string } }) {
+  return (['consumer', 'owner'] as const).map((kind) => ({ locale: params.locale, kind }));
+}
+
 /**
- * What each subscription includes. Follows the area the user is in (user area →
- * Personal, owner area → Business), with `?kind=` as an explicit override.
- * Reached from the Arrivio mark on any premium button/label and from the
- * subscription page, so the badge is always self-explaining.
+ * What each subscription includes. Public + indexable; reached from the hub
+ * (`/features`), the Arrivio mark on any premium button/label, and the
+ * subscription page.
  */
-export default function FeaturesScreen() {
+export default function FeaturesKindScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { activeView } = useAuth();
-  const { kind: kindParam } = useLocalSearchParams<{ kind?: string }>();
-  const kind: 'consumer' | 'owner' =
-    kindParam === 'owner' || kindParam === 'consumer'
-      ? kindParam
-      : activeView === 'owner'
-        ? 'owner'
-        : 'consumer';
-  const keys = kind === 'consumer' ? CONSUMER_KEYS : OWNER_KEYS;
+  const { kind, locale = 'en' } = useLocalSearchParams<{ kind: string; locale: string }>();
+  const k: 'consumer' | 'owner' = kind === 'owner' ? 'owner' : 'consumer';
+  const keys = k === 'consumer' ? CONSUMER_KEYS : OWNER_KEYS;
+  const meta = generateSeo({
+    entity: {
+      kind: 'static',
+      path: `/features/${k}`,
+      name: t(`features.${k}.title`),
+      description: t(`features.${k}.seoDescription`),
+    },
+    locale,
+    availableLocales: availableLocales(),
+  });
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: t('features.title') }} />
+      <Stack.Screen options={{ title: t(`features.${k}.title`) }} />
+      <SeoHead meta={meta} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
           <ArrivioLogo size={72} gradient />
-          <ThemedText type="title">{t('features.title')}</ThemedText>
+          <ThemedText type="title">{t(`features.${k}.title`)}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
-            {t('features.subtitle')}
+            {t(`features.${k}.intro`)}
           </ThemedText>
         </View>
 
@@ -50,17 +61,14 @@ export default function FeaturesScreen() {
           <View style={styles.cardHeader}>
             <ArrivioLogo size={20} color={theme.premium} />
             <ThemedText type="subtitle" style={{ color: theme.premium }}>
-              {t(`features.${kind}.title`)}
+              {t('features.title')}
             </ThemedText>
           </View>
-          <ThemedText type="small" themeColor="textSecondary">
-            {t(`features.${kind}.intro`)}
-          </ThemedText>
           {keys.map((key) => (
             <View key={key} style={styles.item}>
-              <ThemedText type="smallBold">{t(`features.${kind}.${key}.title`)}</ThemedText>
+              <ThemedText type="smallBold">{t(`features.${k}.${key}.title`)}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                {t(`features.${kind}.${key}.desc`)}
+                {t(`features.${k}.${key}.desc`)}
               </ThemedText>
             </View>
           ))}
@@ -68,7 +76,7 @@ export default function FeaturesScreen() {
 
         <Button
           title={t('features.cta')}
-          onPress={() => router.push(`${lhref('')}/account/subscription?kind=${kind}` as any)}
+          onPress={() => router.push(`${lhref('')}/account/subscription?kind=${k}` as never)}
         />
       </ScrollView>
     </SafeAreaView>
@@ -77,7 +85,13 @@ export default function FeaturesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { padding: Spacing.four, gap: Spacing.three, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  scroll: {
+    padding: Spacing.four,
+    gap: Spacing.three,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+  },
   hero: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
   center: { textAlign: 'center' },
   card: { borderWidth: 1, borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },

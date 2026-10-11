@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { config } from '../src/config';
 import { sql } from '../src/db';
+import { publishAll } from '../src/lib/locales';
 import { auth, closeApp, createUser, getApp, login } from './helpers';
 
 const stamp = Date.now();
@@ -33,6 +34,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await sql`delete from language_resources where code = ${CODE}`;
+  // Rebuild the published manifest so the test language does not linger in
+  // Storage (the export set reads it).
+  await publishAll().catch(() => {});
   if (userIds.length) await sql`delete from auth.users where id in ${sql(userIds)}`;
   await closeApp();
 });

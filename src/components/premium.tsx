@@ -29,7 +29,7 @@ import { useTheme } from '@/hooks/use-theme';
  * entitlement: it stays visible but dimmed and inert, shows a tooltip on hover
  * (web) / long-press (native), and routes any press to the info page.
  */
-const FEATURES_ROUTE = `${lhref('')}/account/features`;
+const FEATURES_ROUTE = `${lhref('')}/features`;
 
 type LockedProps = { locked?: boolean; onLockedPress?: () => void };
 

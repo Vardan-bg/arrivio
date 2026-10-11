@@ -13,7 +13,7 @@ jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
 }));
 
-const FEATURES = `${lhref('')}/account/features`;
+const FEATURES = `${lhref('')}/features`;
 
 describe('premium controls', () => {
   beforeEach(() => mockPush.mockClear());

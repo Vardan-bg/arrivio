@@ -16,8 +16,8 @@ export default function PublicBrowse() {
     entity: {
       kind: 'static',
       path: '/browse',
-      name: 'Browse',
-      description: 'Browse queues, services and events by category.',
+      name: t('browse.seoTitle'),
+      description: t('browse.seoDescription'),
     },
     locale,
     availableLocales: availableLocales(),

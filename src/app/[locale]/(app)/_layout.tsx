@@ -84,7 +84,6 @@ export default function AppLayout() {
       <Stack.Screen name="invitations" options={{ title: t('queue.manage.pendingInvites'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="admin/orgs" options={{ title: t('admin.title'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="account/subscription" options={{ title: t('account.subscription'), headerBackTitle: t('common.back') }} />
-      <Stack.Screen name="account/features" options={{ title: t('features.title'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="user/watches" options={{ title: t('freedSlots.myWatches'), headerBackTitle: t('common.back') }} />
       <Stack.Screen name="payment/callback" options={{ title: t('payment.title'), headerBackTitle: t('common.back') }} />
       </Stack>

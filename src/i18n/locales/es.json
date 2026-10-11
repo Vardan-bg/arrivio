@@ -66,6 +66,8 @@
     "activeTickets": "Activos",
     "archivedTickets": "Archivo",
     "noArchivedTickets": "Aún no hay tickets pasados.",
+    "seoTitle": "Reserva servicios y eventos locales",
+    "seoDescription": "Descubre y reserva servicios y eventos locales, únete a colas en vivo y recibe aviso cuando se libere tu turno.",
     "happeningSoon": "Próximos eventos",
     "mostAttended": "Más concurridos",
     "bookNearby": "Reserva cerca",
@@ -414,12 +416,14 @@
   "features": {
     "title": "Funciones de suscripción",
     "subtitle": "Lo que incluyen los planes Personal y Business de Arrivio.",
+    "seoDescription": "Planes de suscripción de Arrivio: recordatorios inteligentes, alertas de turnos liberados, analíticas, comisiones más bajas y herramientas de equipo.",
     "learnMore": "Qué incluye",
     "readDetails": "Leer detalles de lo que incluye",
     "cta": "Ver planes",
     "consumer": {
       "title": "Personal",
       "intro": "Para ti como cliente, en toda la plataforma.",
+      "seoDescription": "Arrivio Personal: mira cuánto se retrasa una cola, recibe recordatorios para salir a tiempo y reclama un turno liberado antes que nadie.",
       "forecast": {
         "title": "Pronóstico personal",
         "desc": "Mira cuánto puede retrasarse una cola respecto a tu turno."
@@ -444,6 +448,7 @@
     "owner": {
       "title": "Business",
       "intro": "Para organizaciones que gestionan colas.",
+      "seoDescription": "Arrivio Business: colas ilimitadas, analíticas, herramientas de equipo y operadores, y comisiones por ticket más bajas.",
       "unlimitedQueues": {
         "title": "Colas ilimitadas",
         "desc": "Gestiona tantas colas y servicios como necesites."
@@ -625,7 +630,10 @@
     "queueCount": "{{count}} colas",
     "waiting": "{{count}} en espera",
     "queuesTitle": "Colas",
-    "noQueues": "Aún no hay colas activas aquí."
+    "noQueues": "Aún no hay colas activas aquí.",
+    "seoTitle": "Explora servicios y eventos locales",
+    "seoDescription": "Explora servicios y eventos locales por categoría en Arrivio — reserva un turno o confirma tu asistencia en segundos.",
+    "categorySeoDescription": "Explora servicios y eventos de {{category}} en Arrivio — reserva un turno, únete a una cola en vivo o confirma tu asistencia en segundos."
   },
   "monitor": {
     "signInTitle": "Inicio de sesión — Monitor",

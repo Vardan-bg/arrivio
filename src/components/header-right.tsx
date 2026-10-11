@@ -51,11 +51,9 @@ export function HeaderRight() {
   const clientsUnlocked = features?.clients === true;
 
   const switchableRoles = availableRoles;
-  // The area the user is actually looking at decides which subscription product
-  // the entry opens; the saved role can lag behind after a reload or a deep link
-  // into the other area, so it is not used here.
+  // Owner role (or being in the owner area) → Business plans; otherwise Personal.
   const inOwnerArea = pathname.startsWith('/owner') || pathname.startsWith('/organizations');
-  const subscriptionKind = inOwnerArea ? 'owner' : 'consumer';
+  const subscriptionKind = activeView === 'owner' || inOwnerArea ? 'owner' : 'consumer';
 
   function handleSwitch(r: UserRole) {
     switchView(r);
@@ -171,7 +169,7 @@ export function HeaderRight() {
                   locked={!freedUnlocked}
                   onLockedPress={() => {
                     close();
-                    router.push(`${lhref('')}/account/features` as any);
+                    router.push(`${lhref('')}/features` as any);
                   }}
                 >
                   <Pressable
@@ -196,7 +194,7 @@ export function HeaderRight() {
                       locked={!clientsUnlocked}
                       onLockedPress={() => {
                         close();
-                        router.push(`${lhref('')}/account/features` as any);
+                        router.push(`${lhref('')}/features` as any);
                       }}
                     >
                       <Pressable

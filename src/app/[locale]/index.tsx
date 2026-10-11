@@ -279,8 +279,8 @@ export default function UserDashboard() {
     entity: {
       kind: 'static',
       path: '/',
-      name: t('common.appName'),
-      description: t('home.browseNearby'),
+      name: t('home.seoTitle'),
+      description: t('home.seoDescription'),
     },
     locale,
     availableLocales: availableLocales(),

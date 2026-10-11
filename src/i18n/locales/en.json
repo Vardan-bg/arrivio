@@ -66,6 +66,8 @@
     "activeTickets": "Active",
     "archivedTickets": "Archive",
     "noArchivedTickets": "No past tickets yet.",
+    "seoTitle": "Book local services & events",
+    "seoDescription": "Discover and book local services and events, join live queues, and get a heads-up when your spot frees up.",
     "happeningSoon": "Happening soon",
     "mostAttended": "Most attended",
     "bookNearby": "Book nearby",
@@ -414,12 +416,14 @@
   "features": {
     "title": "Subscription features",
     "subtitle": "What the Arrivio Personal and Business plans include.",
+    "seoDescription": "Arrivio subscription plans: smart reminders, freed-slot alerts, analytics, lower fees and team tools.",
     "learnMore": "What's included",
     "readDetails": "Read details about what's inside",
     "cta": "See plans",
     "consumer": {
       "title": "Personal",
       "intro": "For you as a customer, everywhere on the platform.",
+      "seoDescription": "Arrivio Personal: see how far behind a queue is, get 'time to leave' reminders, and claim a freed slot before anyone else.",
       "forecast": {
         "title": "Personal forecast",
         "desc": "See how much a queue is likely to run behind your slot."
@@ -444,6 +448,7 @@
     "owner": {
       "title": "Business",
       "intro": "For organizations that run queues.",
+      "seoDescription": "Arrivio Business: unlimited queues, analytics, team and operator tools, and lower per-ticket fees.",
       "unlimitedQueues": {
         "title": "Unlimited queues",
         "desc": "Run as many queues and services as you need."
@@ -625,7 +630,10 @@
     "queueCount": "{{count}} queues",
     "waiting": "{{count}} waiting",
     "queuesTitle": "Queues",
-    "noQueues": "No active queues here yet."
+    "noQueues": "No active queues here yet.",
+    "seoTitle": "Browse local services & events",
+    "seoDescription": "Browse local services and events by category on Arrivio — book a slot or RSVP in seconds.",
+    "categorySeoDescription": "Browse {{category}} services and events on Arrivio — book a slot, join a live queue or RSVP in seconds."
   },
   "monitor": {
     "signInTitle": "Monitor Sign In",

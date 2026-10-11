@@ -39,7 +39,9 @@ export default function CategoryOrgsScreen() {
       kind: 'category',
       path: `/browse/${category ?? ''}`,
       name: t(getCategory(category ?? '')?.labelKey ?? 'browse.title'),
-      description: null,
+      description: t('browse.categorySeoDescription', {
+        category: t(getCategory(category ?? '')?.labelKey ?? 'browse.seoTitle'),
+      }),
     },
     locale,
     availableLocales: availableLocales(),
