@@ -442,6 +442,8 @@ export type OccurrenceFeedFilters = {
   from?: string;
   to?: string;
   limit?: number;
+  /** 'soon' (default) by start time; 'popular' by registration count. */
+  sort?: 'soon' | 'popular';
 };
 
 type DiscoveryOccurrenceDbRow = {
@@ -510,6 +512,11 @@ export async function listOccurrences(
       ? sql`and ao.starts_at < ${toDate.toISOString()}`
       : sql``;
   const limit = Math.min(Math.max(filters.limit ?? 50, 1), 100);
+  const orderClause =
+    filters.sort === 'popular'
+      ? sql`order by going_count desc, ao.starts_at asc`
+      : sql`order by (q.featured_until is not null and q.featured_until > now()) desc,
+                ao.starts_at asc`;
 
   const rows = await sql<DiscoveryOccurrenceDbRow[]>`
     select ao.id, ao.queue_id, q.name as queue_name, q.description, q.category,
@@ -531,8 +538,7 @@ export async function listOccurrences(
       ${cityClause}
       ${fromClause}
       ${toClause}
-    order by (q.featured_until is not null and q.featured_until > now()) desc,
-             ao.starts_at asc
+    ${orderClause}
     limit ${limit}`;
   return rows.map(mapDiscoveryOccurrence);
 }

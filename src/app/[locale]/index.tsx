@@ -66,6 +66,7 @@ export default function UserDashboard() {
   const { location } = useLocation();
   const [events, setEvents] = useState<DiscoveryOccurrence[]>([]);
   const [eventsAvailable, setEventsAvailable] = useState(false);
+  const [popularEvents, setPopularEvents] = useState<DiscoveryOccurrence[]>([]);
   const [services, setServices] = useState<ServiceDiscoverItem[]>([]);
   const [feedRange, setFeedRange] = useState<FeedRange>('today');
   const [feedReady, setFeedReady] = useState(false);
@@ -134,9 +135,11 @@ export default function UserDashboard() {
 
   const loadBrowse = useCallback(async () => {
     const requestId = ++eventsRequestRef.current;
-    const [serviceRows, today] = await Promise.all([
+    const [serviceRows, today, popular] = await Promise.all([
       getDiscoverServices(location.latitude, location.longitude, 10).catch(() => []),
       loadEvents('today').catch(() => []),
+      // K5: worldwide most-attended events (no city filter, by registration count).
+      getOccurrenceFeed({ sort: 'popular', limit: 10 }).catch(() => []),
     ]);
     let range: FeedRange = 'today';
     let rows = today;
@@ -165,6 +168,7 @@ export default function UserDashboard() {
     setEvents(rows);
     setFeedRange(range);
     setEventsAvailable(any);
+    setPopularEvents(popular);
   }, [loadEvents, location.latitude, location.longitude]);
 
   useFocusEffect(
@@ -366,6 +370,19 @@ export default function UserDashboard() {
                   {t('home.noEvents')}
                 </ThemedText>
               )}
+            </View>
+          )}
+
+          {feedReady && popularEvents.length > 0 && (
+            <View style={styles.section}>
+              <ThemedText style={styles.sectionTitle}>{t('home.mostAttended')}</ThemedText>
+              {popularEvents.map((event) => (
+                <EventCard
+                  key={event.id}
+                  occurrence={event}
+                  onPress={() => router.push(`${lhref('/events/')}${event.id}` as any)}
+                />
+              ))}
             </View>
           )}
 
