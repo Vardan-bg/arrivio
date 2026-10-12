@@ -129,6 +129,11 @@ full shared schema to the user directly.
     hand).
   - **Check the other worktree first** (`git -C ../arrivio status`) for uncommitted
     drift before you start, and port or discard it deliberately.
+  - **Tool roots are a trap.** MCP/editor tools resolve paths against the *workspace
+    root*, which is the **main worktree** even when you are working in the linked one —
+    Serena's symbol edits land there (this is how the drift above actually happened).
+    After any such call, check `git -C ../arrivio status`; prefer `edit`/`write` with
+    **absolute paths inside the worktree**, or open the session rooted at the worktree.
   - **Keep worktrees short-lived**: merge, then `git worktree remove <dir>`. A
     worktree doubles `node_modules` (and OneDrive syncs both copies).
   - The pre-push hook runs the full gate **in the worktree you push from**, so a
