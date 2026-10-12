@@ -11,6 +11,8 @@ import { isAdmin } from '../lib/orgs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Client-facing job shape: the raw input stays backend-only; the locale
+ *  count is derived so a status banner can say "for N languages". */
 function clientJob(job: AiJob) {
   const input = (job.input ?? {}) as { locales?: unknown };
   return {

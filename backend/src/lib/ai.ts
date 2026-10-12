@@ -163,10 +163,12 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
   return providers;
 }
 
+/** The configured provider chain for a purpose group (empty = AI unavailable). */
 export function resolveAiProviders(group: AiPurposeGroup = 'translate'): AiProvider[] {
   return providerChainForGroup(config.ai as AiConfigShape, group);
 }
 
+/** True when at least one provider is configured for translation. */
 export function aiConfigured(): boolean {
   return resolveAiProviders().length > 0;
 }

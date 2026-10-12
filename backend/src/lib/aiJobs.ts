@@ -73,10 +73,14 @@ export type AiJob = {
 
 export type AiQuota = { allowed: boolean; used: number; limit: number; retryAt: string | null };
 
+/** Rolling window of the weekly quota (`retryAt` math; the SQL mirrors it). */
 const QUOTA_WINDOW_DAYS = 7;
+/** Jobs handled per scheduler pass before yielding (bounded work per tick). */
 const MAX_JOBS_PER_PASS = 10;
+/** A 'running' row older than this was left by a crash and is requeued. */
 const STALE_RUNNING_MINUTES = 30;
 
+/** Unique, trimmed, non-empty string entries of a request's locale list. */
 export function parseLocaleList(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return [
@@ -103,7 +107,7 @@ export async function checkAiQuota(userId: string, purpose: string): Promise<AiQ
     select count(*)::int as used, min(created_at) as oldest
     from ai_jobs
     where user_id = ${userId} and purpose = ${purpose} and status <> 'failed'
-      and created_at > now() - interval '7 days'`;
+      and created_at > now() - ${QUOTA_WINDOW_DAYS} * interval '1 day'`;
   const used = row?.used ?? 0;
   if (used < limit || !row?.oldest) {
     return { allowed: used < limit, used, limit, retryAt: null };
@@ -112,6 +116,7 @@ export async function checkAiQuota(userId: string, purpose: string): Promise<AiQ
   return { allowed: false, used, limit, retryAt: retryAt.toISOString() };
 }
 
+/** Insert a queued job in this worker's scope and wake the scheduler. */
 export async function enqueueAiJob(input: {
   userId: string;
   purpose: string;
@@ -129,11 +134,13 @@ export async function enqueueAiJob(input: {
   return job;
 }
 
+/** One job by id; callers are responsible for the access check. */
 export async function getAiJob(id: string): Promise<AiJob | null> {
   const [job] = await sql<AiJob[]>`select * from ai_jobs where id = ${id}`;
   return job ?? null;
 }
 
+/** Atomically claim the oldest queued job of this scope (skip locked). */
 async function claimNextJob(): Promise<AiJob | null> {
   const [job] = await sql<AiJob[]>`
     update ai_jobs set status = 'running', started_at = now(), attempts = attempts + 1
@@ -155,6 +162,7 @@ type JobOutcome = {
   usage: unknown;
 };
 
+/** `code → English name` from the languages registry, for the AI prompt. */
 async function languageNames(codes: string[]): Promise<Map<string, string>> {
   if (codes.length === 0) return new Map();
   const rows = await sql<{ code: string; english_name: string }[]>`
@@ -298,6 +306,11 @@ async function translateLocaleFile(
   }
 }
 
+/**
+ * Translate the English locale file into every requested locale. Partial-safe:
+ * finished locales are saved as PG drafts and returned even when others fail
+ * (reported in `result.errors`), with one retry pass over the failures.
+ */
 async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Promise<JobOutcome> {
   const input = (job.input ?? {}) as { locales?: unknown; useAi?: unknown };
   const useAi = input.useAi !== false;
@@ -463,6 +476,12 @@ async function translateEntityContent(
   }
 }
 
+/**
+ * Translate one entity (org/queue) into every requested locale. Re-checks
+ * ownership at claim time (the job may run long after the route accepted it),
+ * skips the default locale and — unless `overwrite` — manually edited rows,
+ * and applies each locale as soon as it finishes.
+ */
 async function handleTranslateEntity(job: AiJob, log?: FastifyBaseLogger): Promise<JobOutcome> {
   const raw = (job.input ?? {}) as {
     entity?: unknown;
@@ -534,6 +553,7 @@ const HANDLERS: Record<string, (job: AiJob, log?: FastifyBaseLogger) => Promise<
   [AI_ENTITY_PURPOSE]: handleTranslateEntity,
 };
 
+/** Run one claimed job: record done + result, or requeue until attempts run out. */
 async function finishJob(job: AiJob, log?: FastifyBaseLogger): Promise<void> {
   try {
     const handler = HANDLERS[job.purpose];
