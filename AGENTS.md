@@ -1,4 +1,4 @@
-﻿# Arrivio
+# Arrivio
 
 Cross-platform queue / event-booking / attendance app. One codebase (Expo
 Router: iOS + Android + Web + installable PWA). International from day one
@@ -110,8 +110,29 @@ full shared schema to the user directly.
   header already applies the top inset) — it looks fine on web because web has
   no inset, which is exactly why this is easy to miss. Screens with
   `headerShown: false` (owner/operator/monitor) keep the default full inset.
-- **All exported screens are `(app)`-scoped.** There is no anonymous route yet,
-  so "not signed in" currently means "signed-out app user".
+- **Two route trees.** `src/app/[locale]/**` is the **public, locale-prefixed, anonymous**
+  tree (home, browse, org, queue, event, features — crawlable and prerendered per locale);
+  `src/app/[locale]/(app)/**` is the gated app for signed-in users. On a public page
+  "not signed in" means an anonymous visitor (the header shows a Sign in button).
+- **Git worktrees: edit in exactly one place.** Topic work happens in a worktree
+  (`git worktree add ../arrivio-<topic> -b <branch>`) and reaches `main` only by
+  merging from it. Rules learned the hard way:
+  - **Never hand-edit files in the `main` worktree** while a topic worktree is
+    active. Those edits drift from the branch, silently duplicate work already
+    committed there, and are then either discarded or lost. Edit in the topic
+    worktree; if `main` really needs a change, do it there deliberately and commit.
+  - **After merging into `main`, sync its deps** when `package.json` changed: run
+    `npm install` **with the `main` worktree as the working directory**. Running
+    `npm install --prefix ../arrivio` from inside another package directory makes
+    npm add the *current* package as a `file:` dependency of the target and create a
+    junction `node_modules/<name>` → the other worktree (this happened; reverted by
+    hand).
+  - **Check the other worktree first** (`git -C ../arrivio status`) for uncommitted
+    drift before you start, and port or discard it deliberately.
+  - **Keep worktrees short-lived**: merge, then `git worktree remove <dir>`. A
+    worktree doubles `node_modules` (and OneDrive syncs both copies).
+  - The pre-push hook runs the full gate **in the worktree you push from**, so a
+    stale `node_modules` there blocks the push.
 
 ## Build / native config
 
@@ -200,7 +221,35 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
-### Organization review — reviewer role, richer org profile, geocoding (current session)
+### Multilingual SEO + i18n — SSG export, internal links, structured data (current session)
+
+Shipped the public-SEO surface and merged it to `main`. Architecture + invariants:
+"Web SEO export, runtime UI localization & hosting" above; per-phase status:
+`docs/i18n-seo-implementation-plan.md` §0.
+
+**Done (merged):** locale-prefixed public routes + static (SSG) export; per-language
+sitemaps (hreflang, `<lastmod>`, image entries) + sitemap index + `robots.txt`;
+`generateSeo` + JSON-LD (Organization/Service/Event/WebPage/CollectionPage/AboutPage/
+FAQPage/BreadcrumbList); admin indexing panel; runtime UI localization
+(`language_resources` → Storage, versioned files); translatable org/queue content incl.
+the structured address block; `/features` marketing pages; **real `<a href>` internal
+links on every indexable page**; OG previews (brand card, Supabase 1200×630 crops,
+`og:image:width/height`); **FAQPage** on `/features`; **opening hours** (`hoursAvailable`
+on the queue `Service`, `openingHoursSpecification` on the event `Place`); deep-link
+config + `.well-known`; **`build:web` origin guard** (refuses a localhost/missing
+`EXPO_PUBLIC_SITE_URL`); event `going_count` → "spots left" + `remainingAttendeeCapacity`.
+
+**Left:** hosting + Google Search Console; `SearchAction`; `ImageObject` dimensions;
+`priceRange`/`sameAs`; ShareRow on queue/org pages; native share sheet; event QR; fill
+the Apple Team ID + Play App Signing SHA-256; `.well-known` Content-Type entry for the
+host. Full list: `TASKS.md` §L.
+
+**Gotchas to keep:** the exported HTML comes from each page's **SSG preview branch**
+(`if (!entity && publicEntity)`) — links/metadata must live there, not only in the
+interactive branch; `PublicLink` renders a bare `<a>` on web (a raw anchor takes no RN
+style props) and a Pressable on native.
+
+### Organization review — reviewer role, richer org profile, geocoding (previous session)
 
 Confirming an org is the **publish gate**: browse/search filter on `organizations.status='confirmed'`,
 so the reviewer decides whether an owner's queues become publicly discoverable. Made the submit
@@ -304,7 +353,7 @@ cascades its `operator_assignments` away, by design.
   The picker renders **non-selectable "closed" cells** for out-of-hours positions; a range may span
   them.
 
-### Premium branding — logo, amber accent, features page (current session)
+### Premium branding — logo, amber accent, features page (previous session)
 
 - **Logo**: the Arrivio mark is now a vector component `src/components/arrivio-logo.tsx`
   (`ArrivioLogo`, `gradient` = brand teal→green for the home icon, `color` = tinted glyph). The
@@ -330,7 +379,7 @@ cascades its `operator_assignments` away, by design.
   Personal (consumer) and Business (owner) plans include; reached from the mark on any premium
   button/label and from the subscription page. i18n `features.*`.
 
-### J3 — subscriber freed-slot alerts + range picker (current session)
+### J3 — subscriber freed-slot alerts + range picker (previous session)
 
 Consumer subscribers watch a **range of slots** and get the first offer when a slot frees.
 
@@ -680,7 +729,7 @@ eslint ✅, jest ✅. Phase 3-5 smoke-tested live via minted HS256 token +
 Playwright UI. Backend running: `backend/server.pid` (dist/server.js,
 localhost:3000). Web dev: expo start port 8081.
 
-### Monetization model decided: subscriptions only, no ticket money (current session)
+### Monetization model decided: subscriptions only, no ticket money (previous session)
 
 Decision (pre-launch, breaking changes allowed):
 - **Paid queue = informational flag.** The customer sees the price and pays the organizer at
@@ -808,67 +857,25 @@ unlisted hidden from browse but readable by id.
 sets true, which skips the amount check and broke the mismatch test). `payments.test.ts` now
 cleans intents in `afterEach` (leaked pending intents could finalize the wrong queue).
 
-### Monetization + Analytics + Global Assignments + vPOS (prior session)
+### Monetization + Analytics + Global Assignments + vPOS (earlier session)
 
-**Objectives**: Paid queues (commission per ticket), premium subscription ($99/mo lower rates), mock payment service (swappable), refund flow, analytics dashboard (free/premium), global org-scoped assignments. Payment provider abstraction: mock / vPOS sandbox / vPOS live. `EXPO_PUBLIC_PAYMENT_PROVIDER` = `mock` (default) | `vpos-test` | `vpos-live`. Details in `src/lib/payment/index.ts`.
+**Objectives**: paid queues (commission per ticket), premium subscription (lower
+rates), mock payment service (swappable), refund flow, analytics dashboard
+(free/premium), global org-scoped assignments, payment-provider abstraction
+(`EXPO_PUBLIC_PAYMENT_PROVIDER` = `mock` | `vpos-test` | `vpos-live`).
 
-### Done
-
-- DB migration `20260725221700_paid_queues.sql`: paid_queue flag + price/currency on queues, payment tracking on tickets, subscription on orgs, subscription_plans + payouts tables.
-- DB migration `20260725233800_global_assignments.sql`: scope + organization_id on queue_assignments, nullable queue_id on queue_assignments + operator_assignments.
-- TypeScript types (`src/types/database.ts`) regenerated from Supabase.
-- Mock payment service: `mock.ts` (processPayment, refundPayment), `fees.ts` (calculateFees), `index.ts`.
-- Paid queue toggle + price/currency in create queue wizard (step 3).
-- Booking flow (`book.tsx`): uses `payAndBook` for paid queues.
-- Refund flow: `refundTicket()` API + refund button (danger variant, confirm dialog) in payments page.
-- Org subscription page (`organizations/[id]/subscription/`): plan cards, upgrade/downgrade.
-- Org detail page: Payments + Analytics buttons in header.
-- Payments page (`organizations/[id]/payments/`): payout history + paid tickets with refund.
-- Analytics dashboard (`organizations/[id]/analytics/`):
-  - Free: queue summary (status, mode), ticket status breakdown, top 5 queues.
-  - Premium: revenue/fees/payout cards, 7d/30d volume, daily bar chart (14d), check-in rate + avg times, service popularity (top + unused), operator workload, queue performance (completion/no-show), category usage.
-  - Global assignments included: `queue_assignments` query uses `.or()` for scope=org + queue-level. operator_assignments includes null queue_id. Names labeled "Global" when scope=org. UI shows 🌐 icon.
-- Operators screen (`owner/queues/[id]/operators.tsx`): two-list tree (Global + Queue), uses `getAllAssignments()` + `setOperatorAssignments()` (direct delete+insert).
-- `src/lib/api/operators.ts`: `getQueueOperators`, `getMyOperatorAssignmentIds` accept optional orgId to include global assignments; `setOperatorAssignments` uses direct delete+insert.
-- `src/lib/api/queue-assignments.ts`: `getOrgAssignments`, `getAllAssignments`, `createOrgAssignment`.
-- `src/app/(app)/operator/index.tsx`: passes orgId to `getMyOperatorAssignmentIds` for ticket counts.
-- `src/app/(app)/operator/queues/[id].tsx`: loads queue first, passes orgId for global assignments in ticket filtering + operator list.
-- i18n (en + es): refund, analytics, global assignment keys.
-- vPOS provider layer (`src/lib/payment/`): `types.ts` (PaymentProvider iface: sync vs redirect modes), `mock.ts` (sync), `vpos.ts` (AmeriaBank vPOS 3.1 REST: InitPayment → hosted pay page `/Payments/Pay?id=` → BackURL callback → GetPaymentDetails confirm; RefundPayment needs amount; CancelPayment within 72h), `index.ts` (env selector `EXPO_PUBLIC_PAYMENT_PROVIDER`), `pending-booking.ts` (AsyncStorage booking intent), `redirect.ts` (back URL / open hosted page).
-- Booking redirect flow: `startRedirectBooking()` stashes intent + InitPayment; `src/app/(app)/payment/callback.tsx` route (BackURL target) → `completeRedirectBooking()` → GetPaymentDetails → `finalizePaidBooking()` (shared with mock `payAndBook`).
-- `refundTicket(ticketId, paymentId, amount?)` now passes amount (vPOS requires it); payments page passes `amount_paid`.
-- vPOS test creds (sandbox defaults in code, from PDF): ClientID `04bb81c0-cc5f-4953-abd1-304e84948d55`, user `3d19541048`, pass `lazY2k`; test card `4083060013681818` 05/28 CVV 233; OrderID range 4542001-4543000; amount 10 AMD. Test gateway currently returns HTTP 500 on InitPayment even with wrong creds — merchant likely not activated (bank asked to confirm receipt by email). Do NOT burn sandbox requests until user confirms.
-- `.env.example` documents all `EXPO_PUBLIC_VPOS_*` vars.
-- All commits pushed to `origin/main`.
-
-### Active
-
-(none)
-
-### Blocked
-
-- vPOS sandbox verification: test gateway returns HTTP 500 on InitPayment (even with deliberately wrong creds) — likely test merchant not activated. Bank asked to confirm receipt by email; user must confirm + ask bank to activate before sandbox testing (budget: ≤2 successful requests; need ≥5 successful payments for bank to consider testing complete).
-- Pre-existing tsc errors in `book.tsx` + `tickets.ts`: RPC `get_queue_operator_count` + `get_next_ticket_number` not in generated types. Not caused by this work.
-
-### Next
-
-1. Confirm test merchant activation with bank, then 1-2 sandbox calls (InitPayment, then full pay flow via Playwright w/ test card if InitPayment works).
-2. Future: move vPOS creds to server-side proxy (Supabase Edge Function) for production; attendance mode enable; E2E tests; new feature.
-
-### Relevant files
-
-- `supabase/migrations/20260725221700_paid_queues.sql`
-- `supabase/migrations/20260725233800_global_assignments.sql`
-- `src/types/database.ts`
-- `src/lib/payment/` — `types.ts`, `mock.ts`, `vpos.ts` (backend placeholder), `index.ts`, `fees.ts`, `redirect.ts`
-- `src/lib/api/payment.ts`, `analytics.ts`, `queue-assignments.ts`, `operators.ts`
-- `src/app/(app)/payment/callback.tsx`
-- `src/app/(app)/organizations/[id]/payments/index.tsx`
-- `src/app/(app)/organizations/[id]/analytics/index.tsx`
-- `src/app/(app)/organizations/[id]/subscription/index.tsx`
-- `src/app/(app)/owner/queues/[id]/operators.tsx`
-- `src/app/(app)/queues/create.tsx`
-- `src/app/(app)/user/queues/[id]/book.tsx`
-- `src/app/(app)/operator/index.tsx`
-- `src/app/(app)/operator/queues/[id].tsx`
-- `src/i18n/locales/en.json`, `es.json`
+**Current truth:**
+- Paid queues became **informational only** — the platform collects no ticket money
+  (see "Monetization model decided" above). The ticket-payment routes are frozen but
+  kept green for a possible sub-merchant model: `/api/payments/initiate`, `/mock-pay`,
+  `/refund`. Live: the Ameria callback (subscription finalize) and `/status/:orderId`.
+- Analytics dashboard, global/org-scoped assignments, the operators screen and the mock
+  payment service shipped and are in use.
+- **vPOS/Ameria sandbox is still blocked** on merchant activation at the bank (the test
+  gateway 500s on InitPayment even with deliberately wrong credentials). Tracked as `I7`
+  in `TASKS.md`; do not burn sandbox requests until the bank confirms.
+- Deleted in the later subscription/monetization cleanup — **do not look for them**: the
+  org payments screen, `src/lib/payment/fees.ts`, and the org-scoped subscription page
+  (now `/account/subscription`).
+- Migrations from that session: `20260725221700_paid_queues.sql`,
+  `20260725233800_global_assignments.sql`.

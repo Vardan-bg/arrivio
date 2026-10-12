@@ -1,9 +1,38 @@
 # Arrivio — Multilingual Content & Automated SEO Implementation Plan
 
-> Status: **plan, not implemented**. Nothing in this document has been coded.
-> Branch / worktree: `task/multilingual-seo-plan` at `../arrivio-seo-plan`.
+> **Status (2026-10): implemented and merged to `main`.** Phases 2–6 are done,
+> Phase 7 is partial, Phase 8 shipped in a different shape than planned — see §0.
+> §2 ("current repository findings") describes the repo **before** the work and is
+> kept as the historical baseline. Phase headers in §13 carry the status.
 > Every claim below is tagged **[verified]** (read from the repo / live DB) or
 > **[assumption]** (needs confirmation before acting).
+
+---
+
+## 0. Implementation status (what actually shipped)
+
+**The rendering decision changed.** §6.4 recommended `web.output: "server"` (SSR).
+We shipped a **static export (SSG)** instead: Expo SDK 57 SSR was not stable enough
+and SSR/static cannot coexist in one project. Consequences: no server runtime, the
+export is hosting-independent, and `robots.txt` + sitemaps are written by a
+post-export script (`scripts/generate-web-seo.mjs`). Invariants live in AGENTS.md →
+"Web SEO export, runtime UI localization & hosting".
+
+| Phase | Status |
+| --- | --- |
+| 1 Investigation & contracts | done (this doc) |
+| 2 i18n foundation | done — locale-prefixed `src/app/[locale]/**`, `resolve-locale`, header switcher, DB language list |
+| 3 Multilingual entity data | done — `*_translations` tables, `default_locale`, TranslationEditor, structured + translatable address block |
+| 4 Automatic SEO infrastructure | done — `src/lib/seo/*` (`generateSeo`), `<SeoHead>`, JSON-LD, canonical/hreflang, guarded `EXPO_PUBLIC_SITE_URL` |
+| 5 Indexing administration | done — `static_route_indexing` + admin indexing panel |
+| 6 Sitemap & rendering pipeline | done **as SSG** — per-locale sitemaps + index + `robots.txt`; **hosting/CI still not configured** |
+| 7 Image optimization | **partial** — `ogImageUrl` (1200×630 OG via Supabase `render/image`) done; thumb/card variants and replaced-image cleanup not done |
+| 8 Translation automation | **done for UI locale files** (`en.json` → any language, published to Storage, K1); AI translation of *entity content* still open |
+
+**Left** (full list in `TASKS.md` §L): hosting + Google Search Console, `SearchAction`,
+`ImageObject` dimensions, `priceRange`/`sameAs`, ShareRow on queue/org pages, native
+share sheet, deep-link Apple Team ID / Play SHA-256, and the `.well-known`
+Content-Type entry for the chosen host.
 
 ---
 
@@ -393,7 +422,7 @@ src/app/
 - **Risk to spike**: verify Expo Router resolves `/attendance` (static segment) ahead of
   `/[locale]/...` and that `(public)/[locale]` does not swallow other top-level routes.
 
-### 6.4 SSG vs SSR tradeoff (recommendation)
+### 6.4 SSG vs SSR tradeoff (recommendation) — **superseded, see §0**
 
 | Dimension | `static` (SSG) | `server` (SSR) |
 |---|---|---|
@@ -677,13 +706,13 @@ route, move sitemap/robots from build files to `+api.ts`.
 Each phase is independently reviewable. "Complexity" is rough (S/M/L).
 Dependencies noted; parallelizable work flagged.
 
-### Phase 1 — Investigation & contracts **(largely done — this document)**
+### Phase 1 — Investigation & contracts **(done — this document)**
 - Objective: lock page types, route shape, DB design, rendering decision.
 - Files: this doc; spikes for `(public)/[locale]` routing and `output` mode.
 - Deliverable: approved plan + open questions answered.
 - Complexity: S.
 
-### Phase 2 — i18n foundation
+### Phase 2 — i18n foundation **(done)**
 - Objective: UI language switcher, persistence, locale resolution, localized public URLs.
 - Files: `src/lib/i18n/resolve-locale.ts` (new), `src/i18n/index.ts`,
   `backend/src/routes/auth.ts` (return `locale`), `src/contexts/auth.tsx` (use it),
@@ -699,7 +728,7 @@ Dependencies noted; parallelizable work flagged.
 - DoD: an anonymous `/{locale}/` page renders with the correct UI language and persists.
 - Complexity: M.
 
-### Phase 3 — Multilingual entity data
+### Phase 3 — Multilingual entity data **(done)**
 - Objective: translation tables + default_locale + content-language editor.
 - Files: new migrations (§5.1), `src/lib/api/translations.ts`,
   `src/components/org-form.tsx`, `src/app/(app)/queues/create.tsx`,
@@ -713,7 +742,7 @@ Dependencies noted; parallelizable work flagged.
 - DoD: an owner can add/remove an Armenian name/description for a queue independently of UI.
 - Complexity: L.
 
-### Phase 4 — Automatic SEO infrastructure
+### Phase 4 — Automatic SEO infrastructure **(done)**
 - Objective: page types, generator, `<SeoHead>`, canonical/hreflang, JSON-LD, initial HTML.
 - Files: `src/lib/seo/*` (new), public route wrappers call `<SeoHead>`,
   `src/lib/seo/jsonld/*`, `EXPO_PUBLIC_SITE_URL` wiring (`app.config.js`, `.env.example`).
@@ -724,7 +753,7 @@ Dependencies noted; parallelizable work flagged.
 - DoD: `curl`-ing a public page returns full, correct metadata in the HTML.
 - Complexity: L.
 
-### Phase 5 — Indexing administration
+### Phase 5 — Indexing administration **(done)**
 - Objective: `is_indexable`, auto catalog, admin toggle, server enforcement, noindex output.
 - Files: migration (§5.2); `backend/src/routes/seo-admin.ts`
   (`GET /api/seo/catalog`, `PATCH /api/admin/indexing`); `src/lib/api/seo-admin.ts`;
@@ -735,7 +764,7 @@ Dependencies noted; parallelizable work flagged.
 - DoD: admin can index/deindex any public page (incl. dynamic instances), enforced server-side.
 - Complexity: M.
 
-### Phase 6 — Sitemap & rendering pipeline
+### Phase 6 — Sitemap & rendering pipeline **(done — shipped as SSG, not SSR)**
 - Objective: sitemap/robots generation, chosen rendering mode, rebuild/invalidation, deploy.
 - Files: `scripts/generate-sitemap.mjs` (SSG) **or** `src/app/sitemap.xml+api.ts` +
   `robots.txt+api.ts` (SSR); hosting/CI config; `app.json` `web.output`.
@@ -745,7 +774,7 @@ Dependencies noted; parallelizable work flagged.
 - DoD: crawler can fetch `sitemap.xml` + `robots.txt` on the site domain; pages render.
 - Complexity: M–L (M under SSR, L under SSG with the rebuild pipeline).
 
-### Phase 7 — Image optimization
+### Phase 7 — Image optimization **(partial — OG only)**
 - Objective: `thumb`/`card`/`og` variants, OG selection, cleanup.
 - Files: `src/lib/images/variants.ts`, `src/lib/upload-image.ts`,
   `src/components/queue-cover-picker*.tsx`, `generateSeo` image fallback chain.
@@ -755,7 +784,7 @@ Dependencies noted; parallelizable work flagged.
 - DoD: public pages reference a 1200×630 OG image that loads without auth.
 - Complexity: M.
 
-### Phase 8 — Translation automation (future, separate)
+### Phase 8 — Translation automation **(UI locale files done; entity content open)**
 - Objective: AI translation via a replaceable backend provider.
 - Files: backend `src/lib/translate/*` + `src/routes/translations.ts`; editor actions in
   `org-form.tsx` / manage screens ("translate all", "translate changed", "regenerate this
