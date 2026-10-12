@@ -433,57 +433,77 @@ export const TranslationEditor = forwardRef<
           ) : null}
         </>
       ) : null}
-      <ThemedInput
-        value={fields.name}
-        onChangeText={(v) => patch({ name: v })}
-        placeholder={t('common.name', 'Name')}
-      />
-      <ThemedInput
-        value={fields.description}
-        onChangeText={(v) => patch({ description: v })}
-        placeholder={t('queue.description', 'Description')}
-        multiline
-      />
-      {includeLocation ? (
-        <>
-          <ThemedInput
-            value={fields.address}
-            onChangeText={(v) => patch({ address: v })}
-            placeholder={t('org.address', 'Address')}
-          />
-          <ThemedInput
-            value={fields.country}
-            onChangeText={(v) => patch({ country: v })}
-            placeholder={t('queue.country')}
-          />
-          <ThemedInput
-            value={fields.city}
-            onChangeText={(v) => patch({ city: v })}
-            placeholder={t('queue.city')}
-          />
-          <ThemedInput
-            value={fields.stateRegion}
-            onChangeText={(v) => patch({ stateRegion: v })}
-            placeholder={t('queue.stateRegion')}
-          />
-          <ThemedInput
-            value={fields.postcode}
-            onChangeText={(v) => patch({ postcode: v })}
-            placeholder={t('queue.postcode')}
-          />
-          <LocationPicker
-            latitude={coords.latitude}
-            longitude={coords.longitude}
-            onLocationSelect={handleLocationSelect}
-          />
-        </>
-      ) : null}
+      {/*
+        While a generation runs, the whole text block is locked: typing into the
+        target would only make the incoming result get discarded, and switching
+        language would hide the language being generated. Locking makes the card
+        read as "work in progress" (the button spinner explains why).
+      */}
+      <View
+        style={[styles.fields, aiBusy ? styles.fieldsLocked : null]}
+        pointerEvents={aiBusy ? 'none' : 'auto'}
+      >
+        <ThemedInput
+          value={fields.name}
+          onChangeText={(v) => patch({ name: v })}
+          placeholder={t('common.name', 'Name')}
+          editable={!aiBusy}
+        />
+        <ThemedInput
+          value={fields.description}
+          onChangeText={(v) => patch({ description: v })}
+          placeholder={t('queue.description', 'Description')}
+          multiline
+          editable={!aiBusy}
+        />
+        {includeLocation ? (
+          <>
+            <ThemedInput
+              value={fields.address}
+              onChangeText={(v) => patch({ address: v })}
+              placeholder={t('org.address', 'Address')}
+              editable={!aiBusy}
+            />
+            <ThemedInput
+              value={fields.country}
+              onChangeText={(v) => patch({ country: v })}
+              placeholder={t('queue.country')}
+              editable={!aiBusy}
+            />
+            <ThemedInput
+              value={fields.city}
+              onChangeText={(v) => patch({ city: v })}
+              placeholder={t('queue.city')}
+              editable={!aiBusy}
+            />
+            <ThemedInput
+              value={fields.stateRegion}
+              onChangeText={(v) => patch({ stateRegion: v })}
+              placeholder={t('queue.stateRegion')}
+              editable={!aiBusy}
+            />
+            <ThemedInput
+              value={fields.postcode}
+              onChangeText={(v) => patch({ postcode: v })}
+              placeholder={t('queue.postcode')}
+              editable={!aiBusy}
+            />
+            <LocationPicker
+              latitude={coords.latitude}
+              longitude={coords.longitude}
+              onLocationSelect={handleLocationSelect}
+            />
+          </>
+        ) : null}
+      </View>
     </ThemedView>
   );
 });
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.two },
+  fields: { gap: Spacing.two },
+  fieldsLocked: { opacity: 0.6 },
   trigger: {
     flexDirection: 'row',
     alignItems: 'center',

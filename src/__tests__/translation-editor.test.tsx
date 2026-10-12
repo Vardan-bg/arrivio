@@ -145,8 +145,12 @@ describe('TranslationEditor draft-only AI generation', () => {
     await editSourceSwitchAndGenerate(utils);
     await waitFor(() => expect(api().aiTranslateQueue).toHaveBeenCalled());
 
-    // The user types in the target language while the job runs.
-    await fireEvent.changeText(utils.getByPlaceholderText('Name'), 'User text');
+    // The UI lock prevents edits while generating (fields are disabled), so
+    // drive the handler directly: the revision guard is defense-in-depth for
+    // any future edit path that bypasses the lock.
+    await act(async () => {
+      utils.getByPlaceholderText('Name').props.onChangeText('User text');
+    });
     await act(async () => {
       resolveJob(jobResult('KI Name'));
     });
