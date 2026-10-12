@@ -1,8 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { config } from '../config';
-
 export type LocaleJson = Record<string, unknown>;
 
 /**
@@ -25,64 +23,179 @@ export function readEnglishLocale(): LocaleJson {
   throw new Error('en.json not found (expected src/i18n/locales/en.json)');
 }
 
-/** Replaceable translation provider (K1). */
-export interface TranslationProvider {
-  translate(source: LocaleJson, locale: string, englishName: string): Promise<LocaleJson>;
+export type LocaleLeaf = { path: string[]; value: string };
+
+/**
+ * All string leaves of a locale file, in document order. The translation
+ * feed sends leaves keyed by their dot-joined path so the model can use the
+ * key as disambiguation context (`book.title` is the booking screen title,
+ * not a book); the response is rehydrated by path afterwards.
+ */
+export function flattenLocale(source: LocaleJson): LocaleLeaf[] {
+  const leaves: LocaleLeaf[] = [];
+  const walk = (node: LocaleJson, path: string[]) => {
+    for (const [key, value] of Object.entries(node)) {
+      if (typeof value === 'string') {
+        leaves.push({ path: [...path, key], value });
+      } else if (value && typeof value === 'object' && !Array.isArray(value)) {
+        walk(value as LocaleJson, [...path, key]);
+      }
+    }
+  };
+  walk(source, []);
+  return leaves;
 }
 
-/** Dev/test default: echo the source so the download plumbing is testable. */
-const noopProvider: TranslationProvider = {
-  async translate(source) {
-    return structuredClone(source);
-  },
-};
-
-/** OpenAI-compatible chat completions with JSON output. */
-const openaiProvider: TranslationProvider = {
-  async translate(source, locale, englishName) {
-    if (!config.translate.apiKey) {
-      throw new Error('TRANSLATE_API_KEY is not set');
-    }
-    const res = await fetch(`${config.translate.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${config.translate.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: config.translate.model,
-        response_format: { type: 'json_object' },
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You translate UI locale JSON files. Translate every string value into the target language. Keep all JSON keys and the structure identical. Do not translate interpolation placeholders such as {{count}} or {{name}}, the brand name Arrivio, or ISO/technical codes. Return only the JSON object.',
-          },
-          {
-            role: 'user',
-            content: `Target language: ${englishName} (${locale}).\n\n${JSON.stringify(source)}`,
-          },
-        ],
-      }),
-    });
-    if (!res.ok) {
-      throw new Error(`translate provider failed: HTTP ${res.status}`);
-    }
-    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) throw new Error('translate provider returned no content');
-    return JSON.parse(content) as LocaleJson;
-  },
-};
-
-export function getTranslationProvider(): TranslationProvider {
-  return config.translate.provider === 'openai' ? openaiProvider : noopProvider;
+/**
+ * Dot-joined path: the model-facing key of a locale string. Locale keys never
+ * contain dots (guarded by a test), so the join is unambiguous.
+ */
+export function pathString(path: string[]): string {
+  return path.join('.');
 }
 
-export async function translateLocale(
+/** Model-facing payload of one chunk, keyed by path: `{"book.title": "Book"}`. */
+export function localeChunkEntries(chunk: LocaleLeaf[]): Record<string, string> {
+  const entries: Record<string, string> = {};
+  for (const leaf of chunk) entries[pathString(leaf.path)] = leaf.value;
+  if (Object.keys(entries).length !== chunk.length) {
+    throw new Error('locale chunk keys collide — a key contains a dot?');
+  }
+  return entries;
+}
+
+/** Group leaves into chunks bounded by their serialized keyed size. */
+export function chunkLocaleLeaves(leaves: LocaleLeaf[], maxChars = 6000): LocaleLeaf[][] {
+  const chunks: LocaleLeaf[][] = [];
+  let current: LocaleLeaf[] = [];
+  let size = 2; // '{}'
+  for (const leaf of leaves) {
+    // Entry as sent: "book.title":"Book",
+    const entrySize =
+      JSON.stringify(pathString(leaf.path)).length + JSON.stringify(leaf.value).length + 2;
+    if (size + entrySize > maxChars && current.length > 0) {
+      chunks.push(current);
+      current = [];
+      size = 2;
+    }
+    current.push(leaf);
+    size += entrySize;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
+export function pathKey(path: string[]): string {
+  return JSON.stringify(path);
+}
+
+const PLACEHOLDER_RE = /\{\{[^{}]*\}\}/g;
+
+/** Interpolation placeholders (`{{name}}`) of a locale string, in order. */
+export function placeholderTokens(value: string): string[] {
+  return value.match(PLACEHOLDER_RE) ?? [];
+}
+
+/**
+ * True when `translated` keeps exactly the placeholders of `source` — no
+ * rename, loss or duplication; position may follow the target language word
+ * order. Whitespace inside the braces is ignored (i18next trims it too).
+ */
+export function placeholdersMatch(source: string, translated: string): boolean {
+  const normalize = (token: string) => token.replace(/\s+/g, '');
+  const expected = placeholderTokens(source).map(normalize).sort();
+  const actual = placeholderTokens(translated).map(normalize).sort();
+  return expected.length === actual.length && expected.every((token, i) => token === actual[i]);
+}
+
+/**
+ * Scripts expected in the UI of each non-Latin-script locale (the seeds in
+ * the `languages` table). Latin-script languages are absent: for them the
+ * check below is a no-op.
+ */
+const LOCALE_SCRIPTS: Record<string, string[]> = {
+  'zh-CN': ['Han'],
+  hi: ['Devanagari'],
+  mr: ['Devanagari'],
+  ar: ['Arabic'],
+  ur: ['Arabic'],
+  fa: ['Arabic'],
+  bn: ['Bengali'],
+  ru: ['Cyrillic'],
+  uk: ['Cyrillic'],
+  ja: ['Han', 'Hiragana', 'Katakana'],
+  ko: ['Hangul', 'Han'],
+  th: ['Thai'],
+  he: ['Hebrew'],
+  ta: ['Tamil'],
+  te: ['Telugu'],
+  am: ['Ethiopic'],
+  el: ['Greek'],
+  hy: ['Armenian'],
+};
+
+/** Technical tokens that stay Latin in every locale (see the prompt). */
+const ALLOWED_LATIN_WORDS = new Set([
+  'arrivio', 'ai', 'api', 'apis', 'csv', 'fifo', 'gps', 'hh', 'id', 'mb', 'mm',
+  'qr', 'rsvp', 'ui', 'url', 'dd', 'yyyy',
+]);
+
+const LATIN_WORD_RE = /\p{Script=Latin}[\p{Script=Latin}\p{M}'’]*/gu;
+
+/** Latin words in a non-Latin translation, ignoring tokens that may stay. */
+function latinLeakWords(value: string): string[] {
+  const stripped = value
+    .replace(PLACEHOLDER_RE, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, ' ');
+  return (stripped.match(LATIN_WORD_RE) ?? [])
+    .map((word) => word.toLowerCase())
+    .filter((word) => word.length >= 2 && !ALLOWED_LATIN_WORDS.has(word));
+}
+
+/**
+ * Script sanity of a translated value for its locale: `null` when written in
+ * the locale's expected script(s) (Latin is always allowed for brand and
+ * technical tokens), otherwise a short reason. Latin-script and unknown
+ * locales pass. Mirrors `placeholdersMatch`: a mixed-script value or an
+ * untranslated English word fails the locale instead of shipping.
+ */
+export function scriptIssue(value: string, locale: string): string | null {
+  const scripts = LOCALE_SCRIPTS[locale];
+  if (!scripts) return null;
+  const allowedChar = new RegExp(
+    `^[\\p{Script=Common}\\p{Script=Inherited}\\p{Script=Latin}${scripts
+      .map((script) => `\\p{Script=${script}}`)
+      .join('')}]$`,
+    'u',
+  );
+  for (const char of value) {
+    if (!allowedChar.test(char)) return `unexpected script character "${char}"`;
+  }
+  const leaked = latinLeakWords(value);
+  if (leaked.length > 0) {
+    return `untranslated Latin words: ${leaked.slice(0, 3).join(', ')}`;
+  }
+  return null;
+}
+
+/** Rebuild a locale file from the source plus translated values by path. */
+export function rehydrateLocale(
   source: LocaleJson,
-  locale: string,
-  englishName: string,
-): Promise<LocaleJson> {
-  return getTranslationProvider().translate(source, locale, englishName);
+  translations: Map<string, string>,
+): LocaleJson {
+  const clone = structuredClone(source);
+  const apply = (node: LocaleJson, path: string[]) => {
+    for (const [key, value] of Object.entries(node)) {
+      const next = [...path, key];
+      if (typeof value === 'string') {
+        const translated = translations.get(pathKey(next));
+        if (translated !== undefined) node[key] = translated;
+      } else if (value && typeof value === 'object' && !Array.isArray(value)) {
+        apply(node[key] as LocaleJson, next);
+      }
+    }
+  };
+  apply(clone, []);
+  return clone;
 }

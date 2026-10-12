@@ -1,5 +1,9 @@
 import dotenv from 'dotenv';
 
+// Captured before dotenv so a programmatic value (tests set a unique JOB_SCOPE)
+// wins even though `.env.local` is loaded with `override: true`.
+const envJobScope = process.env.JOB_SCOPE;
+
 // Base config, then an optional per-machine override (gitignored). `.env.local`
 // is how a developer points the backend/tests at the local Docker DB without
 // touching the committed `.env`.
@@ -55,15 +59,115 @@ export const config = {
   sms: {
     provider: optional('SMS_PROVIDER', 'noop'),
   },
-  /** K1: AI translation of the UI locale files. 'noop' returns the source
-   *  unchanged (dev/tests); 'openai' calls an OpenAI-compatible chat endpoint.
-   *  The API key is backend-only. */
-  translate: {
-    provider: optional('TRANSLATE_PROVIDER', 'noop'),
-    apiKey: optional('TRANSLATE_API_KEY', ''),
-    baseUrl: optional('TRANSLATE_BASE_URL', 'https://api.openai.com/v1').replace(/\/$/, ''),
-    model: optional('TRANSLATE_MODEL', 'gpt-4o-mini'),
+  /** Shared AI layer (translation today; chat and other purposes later).
+   *  Providers are OpenAI-compatible chat endpoints; only providers with an
+   *  API key are used, in `AI_PROVIDER_ORDER` order (default: registry order)
+   *  with fallback to the next one. All keys are BACKEND ONLY. */
+  ai: {
+    providerOrder: optional('AI_PROVIDER_ORDER', '')
+      .split(',')
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean),
+    /** Optional separate chain for chat purposes (falls back to providerOrder). */
+    chatProviderOrder: optional('AI_CHAT_PROVIDER_ORDER', '')
+      .split(',')
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean),
+    timeoutMs: Number(optional('AI_TIMEOUT_MS', '180000')),
+    providers: {
+      gemini: {
+        apiKey: optional('AI_GEMINI_API_KEY', ''),
+        // Flash-Lite: fast, non-reasoning by default (probed 2026-10).
+        model: optional('AI_GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        chatModel: optional('AI_GEMINI_CHAT_MODEL', ''),
+        baseUrl: optional('AI_GEMINI_BASE_URL', ''),
+      },
+      groq: {
+        apiKey: optional('AI_GROQ_API_KEY', ''),
+        // Qwen disables reasoning via reasoning_effort=none (per-provider
+        // option in ai.ts). gpt-oss cannot disable it — only "low".
+        model: optional('AI_GROQ_MODEL', 'qwen/qwen3.8-27b'),
+        chatModel: optional('AI_GROQ_CHAT_MODEL', ''),
+        baseUrl: optional('AI_GROQ_BASE_URL', ''),
+      },
+      openrouter: {
+        apiKey: optional('AI_OPENROUTER_API_KEY', ''),
+        // Free-only guard in ai.ts: must be "openrouter/free" or end ":free".
+        // A pinned :free model follows JSON instructions far better than the
+        // router (and the router is slow); it can change — pick another :free id.
+        model: optional(
+          'AI_OPENROUTER_MODEL',
+          'nvidia/nemotron-3-super-120b-a12b:free',
+        ),
+        chatModel: optional('AI_OPENROUTER_CHAT_MODEL', ''),
+        baseUrl: optional('AI_OPENROUTER_BASE_URL', ''),
+      },
+      cloudflare: {
+        apiKey: optional('AI_CLOUDFLARE_API_KEY', ''),
+        accountId: optional('AI_CLOUDFLARE_ACCOUNT_ID', ''),
+        // Non-reasoning Llama 3.3: Workers AI's OpenAI-compat endpoint ignores
+        // thinking-off knobs for Qwen3 (probed), so avoid reasoning models here.
+        model: optional('AI_CLOUDFLARE_MODEL', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'),
+        chatModel: optional('AI_CLOUDFLARE_CHAT_MODEL', ''),
+        baseUrl: optional('AI_CLOUDFLARE_BASE_URL', ''),
+      },
+      mistral: {
+        apiKey: optional('AI_MISTRAL_API_KEY', ''),
+        model: optional('AI_MISTRAL_MODEL', 'ministral-8b-latest'),
+        chatModel: optional('AI_MISTRAL_CHAT_MODEL', ''),
+        baseUrl: optional('AI_MISTRAL_BASE_URL', ''),
+      },
+      cohere: {
+        apiKey: optional('AI_COHERE_API_KEY', ''),
+        model: optional('AI_COHERE_MODEL', 'command-a-03-2025'),
+        chatModel: optional('AI_COHERE_CHAT_MODEL', ''),
+        baseUrl: optional('AI_COHERE_BASE_URL', ''),
+      },
+      nvidia: {
+        apiKey: optional('AI_NVIDIA_API_KEY', ''),
+        model: optional('AI_NVIDIA_MODEL', 'nvidia/nemotron-3-super-120b-a12b'),
+        chatModel: optional('AI_NVIDIA_CHAT_MODEL', ''),
+        baseUrl: optional('AI_NVIDIA_BASE_URL', ''),
+      },
+      zai: {
+        apiKey: optional('AI_ZAI_API_KEY', ''),
+        model: optional('AI_ZAI_MODEL', 'glm-4.7-flash'),
+        chatModel: optional('AI_ZAI_CHAT_MODEL', ''),
+        baseUrl: optional('AI_ZAI_BASE_URL', ''),
+      },
+    },
+    /** Any other OpenAI-compatible endpoint. */
+    custom: {
+      apiKey: optional('AI_API_KEY', ''),
+      baseUrl: optional('AI_BASE_URL', '').replace(/\/$/, ''),
+      model: optional('AI_MODEL', ''),
+    },
+    limits: {
+      /** Off outside production by default: dev has no restrictions. */
+      enforce: optional(
+        'AI_ENFORCE_LIMITS',
+        process.env.NODE_ENV === 'production' ? 'true' : 'false',
+      ) === 'true',
+      /** Entity AI-translate jobs per account per rolling 7 days (0 = unlimited). */
+      entityTranslatePerWeek: Number(optional('AI_ENTITY_TRANSLATE_WEEKLY_LIMIT', '1')),
+    },
   },
+  /** Dedicated text-translation APIs (no token spend; character-based free
+   *  tiers). Used for the UI locale file before the AI chain; the AI chain
+   *  stays as automatic fallback. Both keys are BACKEND ONLY.
+   *  - Google Cloud Translation v2: 500k chars/month free (billing account).
+   *  - Azure Translator F0: 2M chars/month free. */
+  textTranslate: {
+    googleApiKey: optional('GOOGLE_TRANSLATE_API_KEY', ''),
+    azureKey: optional('AZURE_TRANSLATOR_KEY', ''),
+    azureRegion: optional('AZURE_TRANSLATOR_REGION', ''),
+  },
+  /** Isolates `ai_jobs` between workers sharing one database: a worker only
+   *  claims and requeues jobs with its own scope. Dev defaults to 'dev', tests
+   *  set a unique value, production defaults to 'default' (all replicas share
+   *  it; the atomic claim still guarantees one worker per job). */
+  jobScope:
+    envJobScope || optional('JOB_SCOPE', process.env.NODE_ENV === 'production' ? 'default' : 'dev'),
   /** Minutes before a booking slot to send each reminder tier. */
   reminderOffsetsMinutes: optional('REMINDER_OFFSETS_MINUTES', '60,30,10')
     .split(',')

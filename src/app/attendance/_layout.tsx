@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { Stack } from 'expo-router';
 
 import { HeaderLeft } from '@/components/header-left';
-import { HeaderRight } from '@/components/header-right';
+import { HeaderLocaleAuth } from '@/components/header-locale-auth';
 import { NoIndexHead } from '@/components/no-index-head';
 
 /**
@@ -17,7 +17,7 @@ export default function AttendanceLayout() {
       <NoIndexHead />
       <Stack
         screenOptions={{
-          headerRight: () => <HeaderRight />,
+          headerRight: () => <HeaderLocaleAuth />,
           headerLeft: () => <HeaderLeft />,
         }}
       />

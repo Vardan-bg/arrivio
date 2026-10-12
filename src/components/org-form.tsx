@@ -6,9 +6,11 @@ import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useLocale } from '@/contexts/locale';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
 import { geocodeAddress } from '@/lib/api/geo';
+import { translateGeoAddress } from '@/lib/geocode';
 import { LocationPicker } from '@/components/location-picker';
 import { PickerModal } from '@/components/picker-modal';
 
@@ -90,6 +92,7 @@ export function OrgForm({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { locale } = useLocale();
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState(false);
 
@@ -131,7 +134,7 @@ export function OrgForm({
     });
   }
 
-  function handleLocationSelect(
+  async function handleLocationSelect(
     lat: number,
     lng: number,
     addr: {
@@ -143,22 +146,28 @@ export function OrgForm({
       countryCode: string;
     },
   ) {
-    // Map pick → structured location + coordinates (same matching as the queue flow).
+    // Map pick → structured location + coordinates. The geocoder answers in
+    // English; the address is translated into the current UI language before it
+    // fills the fields, while the ISO code and the country match are derived
+    // from the original English result.
     const cc = addr.countryCode || value.countryCode;
     let match = cc ? COUNTRIES.find((c) => c.code === cc) : null;
     if (!match && addr.country) {
       match = COUNTRIES.find((c) => c.name.toLowerCase() === addr.country.toLowerCase()) ?? null;
     }
+    const localized = await translateGeoAddress(addr, locale);
     const city =
-      match && addr.city && match.cities.includes(addr.city) ? addr.city : addr.city || value.city;
+      match && localized.city && match.cities.includes(localized.city)
+        ? localized.city
+        : localized.city || value.city;
     onPatch({
       latitude: lat,
       longitude: lng,
-      address: addr.address || value.address,
+      address: localized.address || value.address,
       city,
-      postcode: addr.postcode || value.postcode,
-      stateRegion: addr.stateRegion || value.stateRegion,
-      country: match ? match.name : addr.country || value.country,
+      postcode: localized.postcode || value.postcode,
+      stateRegion: localized.stateRegion || value.stateRegion,
+      country: localized.country || (match ? match.name : '') || value.country,
       countryCode: cc,
     });
   }

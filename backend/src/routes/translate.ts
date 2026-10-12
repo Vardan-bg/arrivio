@@ -1,57 +1,57 @@
 import type { FastifyInstance } from 'fastify';
 
 import { sql } from '../db';
+import { aiConfigured } from '../lib/ai';
+import { AI_LOCALES_PURPOSE, enqueueAiJob, MAX_LOCALES_PER_JOB, parseLocaleList } from '../lib/aiJobs';
 import { isAdmin } from '../lib/orgs';
-import { readEnglishLocale, translateLocale } from '../lib/translate';
-
-const MAX_LOCALES = 20;
+import { resolveTextTranslators } from '../lib/textTranslate';
 
 /**
  * Admin-only: translate the English UI locale file into the selected languages.
- * The result is returned as `{ files: { <locale>: <json> } }` for the admin to
- * download and drop into `src/i18n/locales/`.
+ * The work runs on the shared AI job queue; the response carries the job id and
+ * the admin screen polls `GET /api/ai/jobs/:id` for progress. The worker saves
+ * every finished locale as a PG draft (`language_resources`) before marking the
+ * job done — a closed or refreshed admin screen loses nothing; publishing the
+ * drafts stays a separate explicit step.
+ * `useAi: true` (the "Use AI" checkbox on, the default) translates with the AI
+ * chain first and falls back to the dedicated text-translation APIs; `false`
+ * pins the job to the text APIs (no AI tokens) and is refused when none is
+ * configured. A job is refused only when neither path can serve it.
  */
 export async function translateRoutes(app: FastifyInstance) {
-  app.post<{ Body: { locales?: unknown } }>(
+  app.post<{ Body: { locales?: unknown; useAi?: unknown } }>(
     '/api/admin/translate-locales',
     { preHandler: app.requireAuth },
     async (request, reply) => {
       if (!(await isAdmin(request.userId))) {
         return reply.code(403).send({ error: 'forbidden' });
       }
-      const raw = request.body?.locales;
-      const locales = Array.isArray(raw)
-        ? [...new Set(raw.filter((l): l is string => typeof l === 'string' && l.trim() !== '').map((l) => l.trim()))]
-        : [];
+      const locales = parseLocaleList(request.body?.locales);
       if (locales.length === 0) {
         return reply.code(400).send({ error: 'locales_required' });
       }
-      if (locales.length > MAX_LOCALES) {
+      if (locales.length > MAX_LOCALES_PER_JOB) {
         return reply.code(400).send({ error: 'too_many_locales' });
       }
-
-      let source;
-      try {
-        source = readEnglishLocale();
-      } catch (err) {
-        request.log.error(err);
-        return reply.code(500).send({ error: 'source_locale_unavailable' });
+      const known = await sql<{ code: string }[]>`
+        select code from languages where code in ${sql(locales)}`;
+      if (known.length !== locales.length) {
+        return reply.code(400).send({ error: 'unknown_locale' });
       }
-
-      const names = await sql<{ code: string; english_name: string }[]>`
-        select code, english_name from languages where code in ${sql(locales)}`;
-      const nameMap = new Map(names.map((n) => [n.code, n.english_name]));
-
-      const files: Record<string, unknown> = {};
-      try {
-        for (const locale of locales) {
-          files[locale] = await translateLocale(source, locale, nameMap.get(locale) ?? locale);
-        }
-      } catch (err) {
-        request.log.error(err);
-        return reply.code(502).send({ error: 'translation_failed' });
+      const useAi = request.body?.useAi !== false;
+      const hasText = resolveTextTranslators().length > 0;
+      if (!hasText) {
+        // An AI-first job can still run without text APIs; without AI either
+        // (or a text-only job with no text APIs) there is no path to serve it.
+        if (!useAi) return reply.code(409).send({ error: 'text_translate_not_configured' });
+        if (!aiConfigured()) return reply.code(503).send({ error: 'ai_not_configured' });
       }
-      return { files };
+      const job = await enqueueAiJob({
+        userId: request.userId,
+        purpose: AI_LOCALES_PURPOSE,
+        input: { locales, useAi },
+      });
+      return { jobId: job.id };
     },
   );
 }

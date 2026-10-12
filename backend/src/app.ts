@@ -19,7 +19,9 @@ import { geoRoutes } from './routes/geo';
 import { seoRoutes } from './routes/seo';
 import { translationRoutes } from './routes/translations';
 import { translateRoutes } from './routes/translate';
+import { translateTextRoutes } from './routes/translate-text';
 import { localeRoutes } from './routes/locales';
+import { aiJobRoutes } from './routes/ai-jobs';
 import { realtime } from './plugins/realtime';
 import { attendanceRoutes } from './routes/attendance';
 
@@ -50,7 +52,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(seoRoutes);
   await app.register(translationRoutes);
   await app.register(translateRoutes);
+  await app.register(translateTextRoutes);
   await app.register(localeRoutes);
+  await app.register(aiJobRoutes);
   await app.register(attendanceRoutes);
   await app.register(realtime);
 

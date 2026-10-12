@@ -1,0 +1,54 @@
+import { apiFetch } from '@/lib/api-client';
+
+export type AiJobStatus = 'queued' | 'running' | 'done' | 'failed';
+
+export type AiJob = {
+  id: string;
+  purpose: string;
+  status: AiJobStatus;
+  result: Record<string, unknown> | null;
+  error: string | null;
+  provider: string | null;
+  model: string | null;
+  attempts: number;
+  /** Target language count (0 when the job carries no locale list). */
+  locales: number;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+
+export async function getAiJob(jobId: string): Promise<AiJob> {
+  const { job } = await apiFetch<{ job: AiJob }>(`/api/ai/jobs/${jobId}`);
+  return job;
+}
+
+/**
+ * Newest translation job for an org/queue, or null. This is the "generating"
+ * marker an entity page reads on mount: the job row survives a refresh, so
+ * the status banner reappears after reloading the page mid-generation.
+ */
+export async function getLatestEntityJob(
+  entity: 'org' | 'queue',
+  id: string,
+): Promise<AiJob | null> {
+  const { job } = await apiFetch<{ job: AiJob | null }>(`/api/ai/jobs?entity=${entity}&id=${id}`);
+  return job;
+}
+
+/** Poll a queued AI job until it finishes; throws with the job error on failure. */
+export async function waitForAiJob(
+  jobId: string,
+  opts: { intervalMs?: number; timeoutMs?: number } = {},
+): Promise<AiJob> {
+  const intervalMs = opts.intervalMs ?? 2500;
+  const timeoutMs = opts.timeoutMs ?? 10 * 60 * 1000;
+  const startedAt = Date.now();
+  for (;;) {
+    const job = await getAiJob(jobId);
+    if (job.status === 'done') return job;
+    if (job.status === 'failed') throw new Error(job.error ?? 'ai job failed');
+    if (Date.now() - startedAt > timeoutMs) throw new Error('ai job timed out');
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+}

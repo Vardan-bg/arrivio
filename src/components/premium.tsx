@@ -29,8 +29,6 @@ import { useTheme } from '@/hooks/use-theme';
  * entitlement: it stays visible but dimmed and inert, shows a tooltip on hover
  * (web) / long-press (native), and routes any press to the info page.
  */
-const FEATURES_ROUTE = `${lhref('')}/features`;
-
 type LockedProps = { locked?: boolean; onLockedPress?: () => void };
 
 /** Hover (web) / long-press (native) state that reveals a locked control's tooltip. */
@@ -119,7 +117,7 @@ export function PremiumButton({
   const router = useRouter();
   const dim = disabled || loading;
   const { showTooltip, hoverProps } = useLockHover(locked);
-  const openFeatures = onLockedPress ?? (() => router.push(FEATURES_ROUTE as any));
+  const openFeatures = onLockedPress ?? (() => router.push(`${lhref('')}/features` as any));
   return (
     <View
       style={[
@@ -167,7 +165,7 @@ export function PremiumLabel({ children, locked, onLockedPress }: { children: Re
   if (!locked) return chip;
   return (
     <Pressable
-      onPress={onLockedPress ?? (() => router.push(FEATURES_ROUTE as any))}
+      onPress={onLockedPress ?? (() => router.push(`${lhref('')}/features` as any))}
       style={styles.chipPress}
       accessibilityRole="button"
       {...hoverProps}
@@ -202,7 +200,7 @@ export function PremiumLock({
       <Pressable
         style={StyleSheet.absoluteFill}
         accessibilityRole="button"
-        onPress={onLockedPress ?? (() => router.push(FEATURES_ROUTE as any))}
+        onPress={onLockedPress ?? (() => router.push(`${lhref('')}/features` as any))}
         {...hoverProps}
       />
       <PremiumTooltip visible={showTooltip} />

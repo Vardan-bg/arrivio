@@ -146,3 +146,67 @@ export async function cleanupFixture(ids: TestIds): Promise<void> {
     await sql`delete from auth.users where id in ${sql(ids.userIds)}`;
   }
 }
+
+export type LanguageResourceSnapshot = {
+  code: string;
+  data: unknown;
+  version: string;
+  updated_by: string | null;
+  updated_at: Date;
+  published_version: string | null;
+  published_at: Date | null;
+};
+
+/** Capture stored locale drafts so a test that rewrites them can restore. */
+export async function snapshotLanguageResources(
+  codes: string[],
+): Promise<LanguageResourceSnapshot[]> {
+  return sql<LanguageResourceSnapshot[]>`
+    select code, data, version, updated_by, updated_at, published_version, published_at
+    from language_resources where code in ${sql(codes)}`;
+}
+
+/** Delete the codes a test may have rewritten, then re-insert the snapshot. */
+export async function restoreLanguageResources(
+  codes: string[],
+  snapshot: LanguageResourceSnapshot[],
+): Promise<void> {
+  await sql`delete from language_resources where code in ${sql(codes)}`;
+  for (const row of snapshot) {
+    await sql`
+      insert into language_resources
+        (code, data, version, updated_by, updated_at, published_version, published_at)
+      values (${row.code}, ${sql.json(row.data as never)}, ${row.version}, ${row.updated_by},
+              ${row.updated_at}, ${row.published_version}, ${row.published_at})`;
+  }
+}
+
+/** Replace Latin letters outside placeholders with `letter` (a letter of the
+ *  target locale's script), keeping placeholders verbatim. */
+export function scriptifyValue(value: string, letter: string): string {
+  return value.replace(/\{\{[^{}]*\}\}|[A-Za-z]/g, (match) =>
+    match.startsWith('{{') ? match : letter,
+  );
+}
+
+/** One letter of the script a fake AI translator substitutes per locale. */
+const FAKE_TRANSLATION_LETTERS: Record<string, string> = {
+  hy: 'ա', hi: 'क', mr: 'क', ar: 'ا', fa: 'ا', ur: 'ا', bn: 'ব', ru: 'д', uk: 'д',
+  'zh-CN': '汉', ja: 'あ', ko: '한', th: 'ก', he: 'א', ta: 'த', te: 'త', am: 'አ', el: 'α',
+};
+
+/**
+ * A fake AI translation for tests: every Latin letter becomes a letter of the
+ * locale's script, so mocked output passes the script guard exactly like a
+ * real translation of a non-Latin locale would. Latin locales echo the input.
+ */
+export function fakeTranslateEntries(
+  locale: string,
+  entries: Record<string, string>,
+): Record<string, string> {
+  const letter = FAKE_TRANSLATION_LETTERS[locale];
+  if (!letter) return entries;
+  return Object.fromEntries(
+    Object.entries(entries).map(([key, value]) => [key, scriptifyValue(value, letter)]),
+  );
+}

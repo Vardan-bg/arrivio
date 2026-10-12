@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import Head from 'expo-router/head';
 
 import { availableLocales } from '@/lib/seo/available-locales';
+import { seoDataId } from '@/lib/seo/data-id';
 import type { SeoMeta } from '@/lib/seo/types';
 
 /**
@@ -9,7 +10,7 @@ import type { SeoMeta } from '@/lib/seo/types';
  * in the delivered HTML; on native the head is a no-op. Uses `createElement`
  * with string tags so DOM elements type-check in an RN project.
  */
-export function SeoHead({ meta, data }: { meta: SeoMeta; data?: unknown }) {
+export function SeoHead({ meta }: { meta: SeoMeta }) {
   const children: ReactNode[] = [
     createElement('title', { key: 'title' }, meta.title),
     createElement('meta', { key: 'desc', name: 'description', content: meta.description ?? '' }),
@@ -83,18 +84,6 @@ export function SeoHead({ meta, data }: { meta: SeoMeta; data?: unknown }) {
     );
   });
 
-  // Serialize the entity data so the client's first render matches the static
-  // HTML (avoids a hydration mismatch). Read via `readInitial`.
-  if (data !== undefined) {
-    children.push(
-      createElement(
-        'script',
-        { key: 'seo-data', type: 'application/json', id: '__seo_entity__' },
-        JSON.stringify(data),
-      ),
-    );
-  }
-
   // The exported locale set, so the client derives identical hreflang/canonical
   // (never referencing a page that was not exported).
   children.push(
@@ -109,9 +98,14 @@ export function SeoHead({ meta, data }: { meta: SeoMeta; data?: unknown }) {
 }
 
 /**
- * Serialize arbitrary page data for hydration (same idea as `SeoHead`'s entity
- * payload) so a prerendered list/page can be read on the client's first render.
+ * Serialize page data for hydration so a prerendered list/page can be read on
+ * the client's first render (`readInitial` / `readInitialDiscovery`). The id is
+ * derived from the reader's cache key — pages must never share one.
  */
-export function SeoData({ id, data }: { id: string; data: unknown }) {
-  return createElement('script', { type: 'application/json', id }, JSON.stringify(data));
+export function SeoData({ cacheKey, data }: { cacheKey: string; data: unknown }) {
+  return createElement(
+    'script',
+    { type: 'application/json', id: seoDataId(cacheKey) },
+    JSON.stringify(data),
+  );
 }

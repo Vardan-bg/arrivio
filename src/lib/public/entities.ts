@@ -1,3 +1,4 @@
+import { seoDataId } from '@/lib/seo/data-id';
 import { restGet } from '@/lib/public/rest';
 
 /** A translation row; `name`/`description` are the translated text. */
@@ -222,11 +223,13 @@ export function readCachedEntity<T>(key: string): T | null {
 /**
  * First-render data source for public pages. During static export the build
  * cache is used; during client hydration the entity serialized into the HTML by
- * `<SeoHead data=…>` is read, so the first client render matches the markup.
+ * `<SeoData cacheKey=…>` is read, so the first client render matches the markup.
+ * The payload id is derived from the key, so a screen can never read the
+ * payload another mounted screen serialized (see `seoDataId`).
  */
 export function readInitial<T>(cacheKey: string): T | null {
   if (typeof document !== 'undefined') {
-    const el = document.getElementById('__seo_entity__');
+    const el = document.getElementById(seoDataId(cacheKey));
     if (el?.textContent) {
       try {
         return JSON.parse(el.textContent) as T;

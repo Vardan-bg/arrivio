@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { SeoHead } from '@/components/seo-head';
+import { SeoData, SeoHead } from '@/components/seo-head';
 import {
   getPublicEvent,
   getPublicOrganization,
@@ -60,5 +60,10 @@ export function EntitySeo({
         : { kind: 'organization', org: entity as PublicOrganization };
 
   const meta = generateSeo({ entity: seoEntity, locale, availableLocales: availableLocales() });
-  return <SeoHead meta={meta} data={entity} />;
+  return (
+    <>
+      <SeoHead meta={meta} />
+      {id ? <SeoData cacheKey={keyOf(kind, id)} data={entity} /> : null}
+    </>
+  );
 }

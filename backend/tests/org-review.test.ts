@@ -27,6 +27,33 @@ describe('organization review gate', () => {
     await closeApp();
   });
 
+  it('stores default_locale on create and rejects an unknown locale', async () => {
+    const app = await getApp();
+    const user = await createUser(`org-locale-${Date.now()}@arrivio.test`);
+    ids.userIds.push(user.id);
+    const token = await login(user.email);
+
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/api/orgs',
+      headers: auth(token),
+      payload: { name: 'Locale Org', default_locale: 'zz-ZZ' },
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json()).toEqual({ error: 'unknown_locale' });
+
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/api/orgs',
+      headers: auth(token),
+      payload: { name: 'Locale Org', default_locale: 'hy' },
+    });
+    expect(ok.statusCode).toBe(200);
+    const org = (ok.json() as { org: { id: string; default_locale: string } }).org;
+    ids.orgIds.push(org.id);
+    expect(org.default_locale).toBe('hy');
+  });
+
   it('rejects submit while the org is incomplete', async () => {
     const app = await getApp();
     const res = await app.inject({

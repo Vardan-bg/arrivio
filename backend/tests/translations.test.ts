@@ -195,4 +195,54 @@ describe('translations', () => {
     const body = get.json() as { canonical: { latitude: number | null } };
     expect(Number(body.canonical.latitude)).toBeCloseTo(40.1772);
   });
+
+  it('treats an identical save as a no-op without touching the manual marker', async () => {
+    const payload = { name: 'Նույնը', description: 'Նկարագրություն' };
+    const first = await app.inject({
+      method: 'PUT',
+      url: `/api/orgs/${orgId}/translations/hy`,
+      headers: auth(ownerToken),
+      payload,
+    });
+    expect(first.statusCode).toBe(200);
+    expect((first.json() as { changed: boolean }).changed).toBe(true);
+
+    const [before] = await sql<{ updated_at: Date; manual_edited_at: Date | null }[]>`
+      select updated_at, manual_edited_at from organization_translations
+      where organization_id = ${orgId} and locale = 'hy'`;
+    expect(before.manual_edited_at).not.toBeNull();
+
+    const second = await app.inject({
+      method: 'PUT',
+      url: `/api/orgs/${orgId}/translations/hy`,
+      headers: auth(ownerToken),
+      payload,
+    });
+    expect(second.statusCode).toBe(200);
+    expect((second.json() as { changed: boolean }).changed).toBe(false);
+
+    const [after] = await sql<{ updated_at: Date; manual_edited_at: Date | null }[]>`
+      select updated_at, manual_edited_at from organization_translations
+      where organization_id = ${orgId} and locale = 'hy'`;
+    expect(after.updated_at.getTime()).toBe(before.updated_at.getTime());
+    expect(after.manual_edited_at?.getTime()).toBe(before.manual_edited_at?.getTime());
+  });
+
+  it('does not bump the canonical row when the default-locale save is unchanged', async () => {
+    const [org] = await sql<{ name: string; description: string | null }[]>`
+      select name, description from organizations where id = ${orgId}`;
+    const [before] = await sql<{ updated_at: Date }[]>`
+      select updated_at from organizations where id = ${orgId}`;
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/api/orgs/${orgId}/translations/en`,
+      headers: auth(ownerToken),
+      payload: { name: org.name, description: org.description ?? '' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as { changed: boolean }).changed).toBe(false);
+    const [after] = await sql<{ updated_at: Date }[]>`
+      select updated_at from organizations where id = ${orgId}`;
+    expect(after.updated_at.getTime()).toBe(before.updated_at.getTime());
+  });
 });

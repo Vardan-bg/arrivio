@@ -184,7 +184,7 @@ Key tables (columns abbreviated):
   and `backend/`). E2E: `e2e/*.spec.ts` (Playwright, `playwright.config.ts`).
 - Backend tests: `backend/tests/*.test.ts` (vitest, live/local DB).
 - Hooks: `.githooks/pre-commit` (`npm run check`), `.githooks/pre-push` (`npm run test:all`).
-- Scripts: `scripts/install-hooks.mjs`, `scripts/local-db-*.mjs`, `scripts/set-api-url.mjs`.
+- Scripts: `scripts/install-hooks.mjs`, `scripts/local-db-*.mjs`, `scripts/switch-env.mjs`.
 - `src/types/database.ts` is generated but stale in places (e.g. `organizations` lacks
   translatable scope; `profiles.locale` present at line ~846).
 

@@ -21,6 +21,7 @@ const EDITABLE = [
   'contact_phone',
   'website',
   'registration_id',
+  'default_locale',
 ] as const;
 
 /**
@@ -63,6 +64,15 @@ export async function orgRoutes(app: FastifyInstance) {
       }
       if (await getMyOrganization(request.userId)) {
         return reply.code(409).send({ error: 'org_exists' });
+      }
+      // `default_locale` is the language the canonical content is written in;
+      // the translations feature generates every other language from it.
+      if (body.default_locale !== undefined) {
+        const locale = typeof body.default_locale === 'string' ? body.default_locale.trim() : '';
+        const [known] = await sql<{ code: string }[]>`
+          select code from languages where code = ${locale}`;
+        if (!known) return reply.code(400).send({ error: 'unknown_locale' });
+        body.default_locale = locale;
       }
       const data: Record<string, unknown> = { owner_id: request.userId };
       for (const k of EDITABLE) {

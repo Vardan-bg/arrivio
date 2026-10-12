@@ -1,5 +1,6 @@
 import { lhref } from '@/lib/i18n/href';
 import { TranslationEditor, type TranslationEditorHandle } from '@/components/translation-editor';
+import { EntityTranslationsStatus } from '@/components/entity-translations-status';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
@@ -15,6 +16,7 @@ import { TimeInput } from '@/components/time-input';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
+import { useLocalizedEntityName } from '@/hooks/use-localized-entity-name';
 import { Button } from '@/components/button';
 import { SOUND_NAMES, playCallSound } from '@/lib/sound';
 
@@ -98,6 +100,9 @@ export default function QueueManageScreen() {
 
   // Queue fields
   const [name, setName] = useState('');
+  // Bumped after the content editor saves, so the title re-reads its translation.
+  const [contentVersion, setContentVersion] = useState(0);
+  const displayName = useLocalizedEntityName('queue', id, name, contentVersion);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [capacity, setCapacity] = useState('');
   const [status, setStatus] = useState<'active' | 'paused' | 'closed'>('active');
@@ -292,6 +297,7 @@ export default function QueueManageScreen() {
       });
       if (!queue) setError(t('common.error'));
       await trRef.current?.saveAll();
+      setContentVersion((v) => v + 1);
     } catch (error) {
       setError(queueMutationError(error, t));
     } finally {
@@ -302,7 +308,7 @@ export default function QueueManageScreen() {
   const sections = (
     <>
       <ThemedView style={[styles.headerSection, { borderColor: theme.border }]}>
-        <ThemedText type="title">{name || t('common.loading')}</ThemedText>
+        <ThemedText type="title">{displayName || t('common.loading')}</ThemedText>
         <ThemedText type="small">
           {t(`queue.modeName.${mode}`)} · {t(`queue.statusName.${status}`)}
         </ThemedText>
@@ -632,6 +638,7 @@ export default function QueueManageScreen() {
       </Pressable>
 
       <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}>
+        <EntityTranslationsStatus entity="queue" id={id} />
         {error && <ThemedText style={{ color: 'red', textAlign: 'center' }}>{error}</ThemedText>}
 
         {sections}

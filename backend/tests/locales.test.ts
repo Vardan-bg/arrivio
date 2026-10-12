@@ -2,8 +2,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { config } from '../src/config';
 import { sql } from '../src/db';
-import { publishAll } from '../src/lib/locales';
-import { auth, closeApp, createUser, getApp, login } from './helpers';
+import { refreshManifest } from '../src/lib/locales';
+import {
+  auth,
+  closeApp,
+  createUser,
+  getApp,
+  login,
+  restoreLanguageResources,
+  snapshotLanguageResources,
+  type LanguageResourceSnapshot,
+} from './helpers';
 
 const stamp = Date.now();
 const adminEmail = `loc-admin-${stamp}@arrivio.test`;
@@ -14,6 +23,7 @@ let app: Awaited<ReturnType<typeof getApp>>;
 let adminToken = '';
 let userToken = '';
 let version = '';
+let draftsBefore: LanguageResourceSnapshot[] = [];
 const userIds: string[] = [];
 
 async function publicLocales(): Promise<Response> {
@@ -22,6 +32,10 @@ async function publicLocales(): Promise<Response> {
 
 beforeAll(async () => {
   app = await getApp();
+  // This suite overwrites the real draft for CODE and publishes a test
+  // version to public Storage; capture the row so it can be put back.
+  draftsBefore = await snapshotLanguageResources([CODE]);
+
   const admin = await createUser(adminEmail);
   userIds.push(admin.id);
   await sql`update profiles set is_admin = true where id = ${admin.id}`;
@@ -33,10 +47,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await sql`delete from language_resources where code = ${CODE}`;
-  // Rebuild the published manifest so the test language does not linger in
-  // Storage (the export set reads it).
-  await publishAll().catch(() => {});
+  await restoreLanguageResources([CODE], draftsBefore);
+  // Point the published manifest back at the restored rows (the test language
+  // must not linger in Storage — the export set reads it).
+  await refreshManifest().catch(() => {});
   if (userIds.length) await sql`delete from auth.users where id in ${sql(userIds)}`;
   await closeApp();
 });
@@ -83,6 +97,14 @@ describe('UI locale publishing', () => {
       select data, version from language_resources where code = ${CODE}`;
     expect(row.version).toBe(version);
     expect(row.data.greeting).toBe('Բարև');
+
+    // The draft alone must not reach the app: the manifest advertises only
+    // published rows (a draft's file was never uploaded → 404 → English).
+    const manifestRes = await publicLocales();
+    const manifest = (await manifestRes.json()) as {
+      languages: Record<string, { version: string }>;
+    };
+    expect(manifest.languages[CODE]?.version).not.toBe(version);
   });
 
   it('publishes the versioned file + manifest to Storage (public)', async () => {
@@ -110,13 +132,46 @@ describe('UI locale publishing', () => {
     expect(body.languages[CODE]?.file).toBe(`${CODE}.${version}.json`);
   });
 
-  it('publishes all stored languages', async () => {
+  it('reports draft vs published state (server-backed list)', async () => {
+    const list = await app.inject({
+      method: 'GET',
+      url: '/api/admin/language-resources',
+      headers: auth(adminToken),
+    });
+    expect(list.statusCode, list.body).toBe(200);
+    const { resources } = list.json() as {
+      resources: { code: string; version: string; publishedVersion: string | null }[];
+    };
+    const row = resources.find((r) => r.code === CODE);
+    expect(row?.version).toBe(version);
+    // Published by the previous test: versions match → UI shows "Published".
+    expect(row?.publishedVersion).toBe(version);
+
+    const one = await app.inject({
+      method: 'GET',
+      url: `/api/admin/language-resources/${CODE}`,
+      headers: auth(adminToken),
+    });
+    expect(one.statusCode).toBe(200);
+    const body = one.json() as { resource: { data: { greeting: string } } };
+    expect(body.resource.data.greeting).toBe('Բարև');
+
+    const forbidden = await app.inject({
+      method: 'GET',
+      url: '/api/admin/language-resources',
+      headers: auth(userToken),
+    });
+    expect(forbidden.statusCode).toBe(403);
+  });
+
+  it('publishes the selected stored languages', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/admin/language-resources/publish-all',
       headers: auth(adminToken),
+      payload: { codes: [CODE] },
     });
     expect(res.statusCode, res.body).toBe(200);
-    expect((res.json() as { codes: string[] }).codes).toContain(CODE);
+    expect((res.json() as { codes: string[] }).codes).toEqual([CODE]);
   });
 });

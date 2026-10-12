@@ -23,15 +23,12 @@ export async function getOrganizationById(id: string): Promise<Organization | nu
   return org;
 }
 
+/** The backend whitelists the writable columns, so the whole form value can be
+ *  forwarded — cherry-picking here silently dropped the structured address. */
 export async function createOrganization(org: Partial<Organization>): Promise<Organization | null> {
   const { org: created } = await apiFetch<{ org: Organization }>('/api/orgs', {
     method: 'POST',
-    body: {
-      name: org.name,
-      description: org.description ?? null,
-      address: org.address ?? null,
-      logo_svg: org.logo_svg ?? null,
-    },
+    body: { ...org },
   });
   return created;
 }

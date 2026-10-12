@@ -18,7 +18,7 @@ import { getOccurrenceFeed, type DiscoveryOccurrence } from '@/lib/api/attendanc
 import { readInitialDiscovery, type CategoryFeed } from '@/lib/public/discovery';
 import { feedRanges } from '@/lib/discovery';
 import { getCategory, QUEUE_CATEGORIES } from '@/lib/constants/categories';
-import { SeoHead } from '@/components/seo-head';
+import { SeoData, SeoHead } from '@/components/seo-head';
 import { generateSeo } from '@/lib/seo/generator';
 import { availableLocales } from '@/lib/seo/available-locales';
 
@@ -86,7 +86,10 @@ export default function CategoryOrgsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title, headerBackTitle: t('common.back') }} />
-      <SeoHead meta={seoMeta} data={initialFeed ?? undefined} />
+      <SeoHead meta={seoMeta} />
+      {initialFeed ? (
+        <SeoData cacheKey={`category:${category}`} data={initialFeed} />
+      ) : null}
       {loading ? (
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>

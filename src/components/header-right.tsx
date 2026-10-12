@@ -12,14 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
 import { useThemeContext } from '@/contexts/theme';
 import { getAccountSubscription, type Entitlements } from '@/lib/api/account';
-
-const DASHBOARDS: Record<UserRole, string> = {
-  owner: `${lhref('')}/owner`,
-  user: lhref('/'),
-  operator: `${lhref('')}/operator`,
-  monitor: lhref('/'),
-  reviewer: `${lhref('')}/admin/orgs`,
-};
+import { dashboardForRole } from '@/lib/role-dashboards';
 
 export function HeaderRight() {
   const { t } = useTranslation();
@@ -52,13 +45,18 @@ export function HeaderRight() {
 
   const switchableRoles = availableRoles;
   // Owner role (or being in the owner area) → Business plans; otherwise Personal.
-  const inOwnerArea = pathname.startsWith('/owner') || pathname.startsWith('/organizations');
+  // Prefix-tolerant: `usePathname()` may or may not carry the locale segment.
+  const inOwnerArea =
+    pathname.startsWith('/owner') ||
+    pathname.startsWith('/organizations') ||
+    pathname.startsWith(`${lhref('')}/owner`) ||
+    pathname.startsWith(`${lhref('')}/organizations`);
   const subscriptionKind = activeView === 'owner' || inOwnerArea ? 'owner' : 'consumer';
 
   function handleSwitch(r: UserRole) {
     switchView(r);
     setShowDropdown(false);
-    router.replace(DASHBOARDS[r] as any);
+    router.replace(dashboardForRole(r) as any);
   }
 
   const close = () => setShowDropdown(false);

@@ -112,7 +112,7 @@ export default function UserQueueScreen() {
   // Static export / first client render: the interactive screen's data is
   // fetched in an effect, so without this the prerendered HTML would be just a
   // loader. Render the public entity from the build cache (SSG) or the
-  // serialized `__seo_entity__` (hydration) so the page is crawlable.
+  // serialized hydration payload so the page is crawlable.
   const publicQueue = readInitial<PublicQueue>(`queue:${id}`);
   if (!queue && publicQueue) {
     const text = localizeByName(

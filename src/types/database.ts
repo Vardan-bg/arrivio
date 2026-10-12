@@ -543,6 +543,7 @@ export type Database = {
           country: string | null
           country_code: string | null
           created_at: string
+          default_locale: string
           description: string | null
           flat_fee: number | null
           id: string
@@ -574,6 +575,7 @@ export type Database = {
           country?: string | null
           country_code?: string | null
           created_at?: string
+          default_locale?: string
           description?: string | null
           flat_fee?: number | null
           id?: string
@@ -605,6 +607,7 @@ export type Database = {
           country?: string | null
           country_code?: string | null
           created_at?: string
+          default_locale?: string
           description?: string | null
           flat_fee?: number | null
           id?: string
@@ -1036,6 +1039,7 @@ export type Database = {
           cover_image_url: string | null
           created_at: string
           currency: string
+          default_locale: string
           description: string | null
           featured_until: string | null
           id: string
@@ -1070,6 +1074,7 @@ export type Database = {
           cover_image_url?: string | null
           created_at?: string
           currency?: string
+          default_locale?: string
           description?: string | null
           featured_until?: string | null
           id?: string
@@ -1104,6 +1109,7 @@ export type Database = {
           cover_image_url?: string | null
           created_at?: string
           currency?: string
+          default_locale?: string
           description?: string | null
           featured_until?: string | null
           id?: string

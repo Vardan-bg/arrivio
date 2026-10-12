@@ -6,7 +6,7 @@ import { View } from 'react-native';
 
 import { ArrivioLogo } from '@/components/arrivio-logo';
 import { HeaderLeft } from '@/components/header-left';
-import { HeaderRight } from '@/components/header-right';
+import { HeaderLocaleAuth } from '@/components/header-locale-auth';
 import { LocationChip } from '@/components/location-chip';
 import { NoIndexHead } from '@/components/no-index-head';
 import { ThemedText } from '@/components/themed-text';
@@ -66,7 +66,7 @@ export default function AppLayout() {
       <NoIndexHead />
       <Stack
         screenOptions={{
-          headerRight: () => <HeaderRight />,
+          headerRight: () => <HeaderLocaleAuth />,
           headerLeft: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: Spacing.three }}>
               <HeaderLeft />

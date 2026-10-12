@@ -185,8 +185,8 @@ export default function AttendanceEventScreen() {
   }
 
   // Static export / first client render: render the public event from the build
-  // cache (SSG) or serialized `__seo_entity__` (hydration) so the prerendered
-  // HTML is crawlable instead of a loader.
+  // cache (SSG) or the serialized hydration payload so the prerendered HTML is
+  // crawlable instead of a loader.
   const publicEvent = readInitial<PublicEvent>(`event:${id}`);
   if (!occurrence && publicEvent) {
     const q = publicEvent.queues;

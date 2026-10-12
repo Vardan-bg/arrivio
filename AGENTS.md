@@ -77,6 +77,20 @@ Postgres**, not the hosted Supabase project (which is slow and rate-limited).
   `.env.local` (override). Delete it to fall back to the hosted project. The
   local JWT secret is `super-secret-jwt-token-with-at-least-32-characters-long`;
   the local service key is `sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz`.
+- **Switch the whole data plane in one command** (`scripts/switch-env.mjs`):
+  `npm run env:local` (client `.env.local` → local Supabase + API on 127.0.0.1,
+  `backend/.env.local` enabled), `npm run env:lan` (same, auto-detected LAN host
+  for a device; or `node scripts/switch-env.mjs local <host>` for Tailscale/the
+  Android emulator's 10.0.2.2), `npm run env:hosted` (client falls back to
+  `.env` = hosted project, `backend/.env.local` renamed `.env.local.disabled`),
+  `npm run env:status` (resolved values + mixed-plane warning). **Both sides must
+  be on the same plane:** a backend on the local JWT secret issues tokens hosted
+  PostgREST rejects (401 on every read), and vice versa. Metro and the backend
+  read env at startup — restart both after switching. `env:check` is wired as a
+  pre-hook on every start script (client `prestart`/`prestart:client`/`preweb`/
+  `preandroid`/`preios`, backend `predev`/`prestart`), so a mixed plane fails the
+  boot instead of 401ing later. Start scripts are env-agnostic: `npm start`
+  (Expo Go), `npm run start:client` (dev-client), `npm run backend:dev` (root).
 - **Remote caveat:** the live project's migration history still lists the old
   versions and does not yet know the baseline. Before any `supabase db push`,
   run `supabase migration repair --status applied 20260101000000` so the baseline
@@ -177,6 +191,11 @@ Invariants (do not regress):
   uses the same set via `src/lib/seo/available-locales.ts` (serialized as
   `__seo_langs__` so the client matches the prerendered HTML); sitemaps are
   derived by scanning `dist/` and filtered by `is_indexable`.
+- **Hydration payloads are keyed per page (`seoDataId`), never a shared DOM id.**
+  `SeoData`/`readInitial`/`readInitialDiscovery` derive the script id from the
+  reader's cache key; expo-router keeps the previous screen mounted, so the old
+  single `__seo_entity__` element let home parse the org page's entity as its
+  feed and crash (`initialFeed.events.length`).
 - The export is **hosting-independent** and runs locally today. Weekly/manual
   regeneration is a future scheduling option — **no CI/deploy is configured**.
 - **The site origin is guarded.** `EXPO_PUBLIC_SITE_URL` is baked into
@@ -189,10 +208,26 @@ Invariants (do not regress):
 **Runtime UI localization (kept independent of SEO).** Generated locale JSON is
 stored in PG (`language_resources`, source) and published by the backend
 (`/api/admin/language-resources/...`) to the public `locales` Storage bucket as
-`manifest.json` + versioned `<code>.<version>.json` (immutable cache). The app
+`manifest.json` + versioned `<code>.<version>.json` (immutable cache). The PG row
+is the **draft**; `published_version`/`published_at` record what is live in
+Storage, `GET /api/admin/language-resources` lists draft-vs-published state (and
+`/:code` returns one draft's data). The translation worker saves each finished
+locale as a PG draft **before marking the job done** — a closed or refreshed
+admin screen loses nothing; the panel only marks failed languages and publishes
+the checked selection. The app
 loads them at runtime (`src/lib/i18n/runtime.ts`, AsyncStorage-cached, bundled
 `en`/`es` fallback); the static export fetches the same files at build time. A
 language can be published for the app before its SEO pages are regenerated.
+**Manifest invariant:** the manifest lists only rows with
+`published_version = version` — a generated draft has no uploaded file, so
+listing it makes the app fetch a 404 and silently fall back to English.
+`publishLanguage`/`publishAll` therefore upload the file, **mark published, then
+rebuild the manifest**; never build it from all rows. Any test that writes or
+publishes `language_resources` must snapshot/restore the rows
+(`snapshotLanguageResources`/`restoreLanguageResources`) and call
+`refreshManifest()` after restoring published rows — the suite once wiped the
+dev `hy` draft, published a 2-key test file and dropped hy from the manifest
+(app fell back to English).
 
 **Future static hosting: Cloudflare Pages Free (preferred).** Not configured yet.
 Benefits: atomic deploys (each deploy replaces the previous, instant rollback),
@@ -226,7 +261,144 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
-### Multilingual SEO + i18n — SSG export, internal links, structured data (current session)
+### Entity-content AI translate + shared AI layer (current session)
+
+Backend AI layer — `backend/src/lib/ai.ts` (OpenAI-compatible provider registry: env
+`AI_<PROVIDER>_API_KEY` + `AI_<PROVIDER>_MODEL`, `AI_PROVIDER_ORDER` fallback, custom endpoint
+via `AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`; free tiers gemini/groq/openrouter/cloudflare/
+mistral/cohere/nvidia/zai), `aiPurposes.ts` (per-goal instruction registry: `translate.locales`,
+`translate.entity`; chat later), `aiJobs.ts` (shared `ai_jobs` queue: routes enqueue, backend
+worker claims serially with `for update skip locked`, attempts/requeue, 30-min stale-running
+requeue, instant `pg_notify('arrivio_ai_job')` + 5s interval safety net). Poll
+`GET /api/ai/jobs/:id` (owner or admin).
+
+Entity translation — `POST /api/orgs|queues/:id/translations/ai` `{locales, overwrite}`:
+owner-gated, `aiConfigured()` => 503, per-account weekly quota (enforced only when
+`AI_ENFORCE_LIMITS` / NODE_ENV=production; `AI_ENTITY_TRANSLATE_WEEKLY_LIMIT=1`, 0=off) → 429
+`translate_limit` + `retryAt`. Worker re-checks ownership, skips manually edited rows unless
+`overwrite`, writes `ai_translated_at`/`ai_model`/`ai_content_hash`/`field_hashes` (source
+hashes) and clears `manual_edited_at`. PUT translations now merges absent fields, no-ops on
+identical content (no `updated_at` bump, no manual marker) and sets/clears `manual_edited_at`
+by comparing content hash vs `ai_content_hash`. GET translations adds per-row `status`
+(`ai` | `ai_outdated` | `manual` | `manual_outdated` | `empty`) + `stale_fields`. Editor shows
+the status, an AI translate button (re-translate label when manual) and picker markers.
+Admin `/api/admin/translate-locales` runs through the same queue (returns `{jobId}`); the
+worker persists each finished locale as a `language_resources` draft itself (the admin
+screen only polls for progress/messages and reloads — refresh-safe), and the
+`TRANSLATE_*` env vars were replaced by `AI_*` (provider seam deleted).
+
+Gotchas: `ai_jobs.scope` isolates workers sharing one database — a worker claims and requeues
+only jobs in its own scope (`JOB_SCOPE`; dev defaults `dev`, production `default`, tests get a
+unique per-worker scope from `tests/setup.ts`), so a live dev backend and a test run can use
+the local DB at the same time. Migrations `20261025000000_ai_translate_jobs.sql` +
+`20261025000100_ai_job_scope.sql` (applied live + local). Tests: `ai.test.ts` (provider HTTP
+contract), `translate.test.ts` + `ai-quota.test.ts` + `entity-ai-translate.test.ts` +
+`job-scope.test.ts` (queue/status/quota/scope flows, `vi.mock` of `lib/ai`), plus
+change-detection cases in `translations.test.ts`.
+
+Translation feed: locale files are flattened to string leaves and sent keyed by their
+dot-joined path (`{"book.title":"Book"}` chunks, ~6000 chars; keys give the model
+disambiguation context — a quality fix, not a token optimization), `temperature: 0.3`,
+rehydrated by path. The system prompt sets the product context (booking/queue app), demands
+native-speaker naturalness, translation of every word, single-script output, and lists the
+tokens that stay Latin (Arrivio, RSVP, QR, AI, UI, URL, YYYY-MM-DD…). Entity content stays a
+small JSON object (temperature 0). Reasoning is explicitly off per provider (`providerOptions`
+in `ai.ts`): groq qwen
+`reasoning_effort:'none'` (true off) / gpt-oss `'low'` (cannot disable), zai
+`thinking:{type:'disabled'}`, openrouter `reasoning:{enabled:false}`; Cloudflare's
+OpenAI-compat endpoint **ignores** thinking-off knobs for Qwen3 (probed — reasoning eats the
+whole budget, empty content), so its default is non-reasoning Llama 3.3 + `max_tokens: 8192`.
+Benchmark on a real 6KB chunk (253 strings, 2026-10): gemini-3.5-flash-lite ~5s · groq
+qwen3.8-27b (none) ~4s · gpt-oss-20b (low) ~2s · cf llama-3.3 ~8–60s · openrouter
+nemotron:free (reasoning off) ~35s · zai currently 429/timeout. Defaults: gemini-3.5-flash-lite
+→ groq qwen3.8-27b → cf llama-3.3-70b-fp8-fast → zai glm-4.7-flash → openrouter
+nemotron:free. Full en.json (715 strings, 4 chunks) translates end-to-end in ~15s (two locales
+~35s). Admin locale jobs are partial-safe: each locale retries once inside the job, finished
+locales are returned even when others fail (`result: { files, errors }`), the admin screen
+marks failed languages and offers "Retry failed", and `MAX_LOCALES_PER_JOB = 50` covers
+"select all". Every AI attempt logs `ai call ok|failed` (purpose/provider/model/ms/err) via
+the job logger.
+
+Purpose groups split translation from chat: `AI_CHAT_PROVIDER_ORDER` and
+`AI_<PROVIDER>_CHAT_MODEL` let chat use stronger/reasoning models while translation keeps the
+fast ones (chat purposes do not get the thinking-off options). OpenRouter only ever gets free
+models (`openrouter/free` or a `:free` id — enforced in `resolveAiProviders`, not just env).
+Providers accept `AI_<PROVIDER>_BASE_URL`; the Z.ai international key uses
+`https://api.z.ai/api/paas/v4`.
+
+**Order is "Use AI" (ON = AI first).** A locale/entity translation job with `useAi` true
+(the route default; the admin screen's toggle starts off) runs the AI chain first and falls back
+to the dedicated text-translation APIs when every AI provider fails; `useAi: false` pins the
+job to the text APIs (no AI tokens) and fails the locale when they are down. The route only
+refuses a job when *neither* path is available (`409 text_translate_not_configured` /
+`503 ai_not_configured`). Dedicated text-translation APIs (`lib/textTranslate.ts`), in
+priority order (`resolveTextTranslators` → Google Cloud Translation v2
+`GOOGLE_TRANSLATE_API_KEY`, 500k chars/mo free, then Azure Translator F0
+`AZURE_TRANSLATOR_KEY`/`AZURE_TRANSLATOR_REGION`, 2M chars/mo free); `translateTexts`
+returns the first success, `null` when none is configured, and throws (all provider errors
+joined) only when every configured one fails. Values-only batches (~100 strings/request,
+20k chars), order-preserving, empties skipped, provider code quirks mapped (`zh-CN`→`zh-Hans`
+on Azure, `fil`→`tl` on Google). This chain serves **both** the UI locale file
+(`translate.locales`) and entity content (`translate.entity`); on the entity path the
+human-text fields are translated and the code fields (`UNTRANSLATED_FIELDS` = `postcode`,
+`country_code`) are carried over untranslated. Admin `/admin/seo` has
+Indexing | Languages tabs; language drafts render as a wrapping grid with `Draft`/`Published`
+status and a single "Publish selected" (published rows are not re-selectable). Because
+`version` is a content hash, regenerating unchanged source through the same provider yields
+no new version: the screen then says "nothing to publish — identical to the published
+version" (`partitionGeneratedLocales` in `src/lib/api/seo-admin.ts`) instead of silently
+showing a Published row.
+
+**Placeholder protection (both paths; a bad `hi.json` from the text APIs motivated it).**
+Live probes on the real Google/Azure endpoints: both translate the *name inside* the braces
+(`{{count}}` → `{{संख्या}}`/`{{गिनती}}`), sometimes rename only some of them, drop others
+entirely or mangle the braces, and Google **strips private-use sentinels** / Azure corrupts
+them — so PUA masking is not viable and HTML mode is worse (Azure translates tag *attributes*,
+e.g. `class` → `क्लास`). The working mask is numeric: each `{{...}}` is sent as `{{0}}`,
+`{{1}}`… (digits are copied verbatim by both engines; verified end-to-end on hi/es/ar) and
+restored from the collected tokens afterwards; per-string, so indexes restart per value.
+`restorePlaceholders` fails the batch when a mask is missing, duplicated or out of range
+(digits localized to any script are still accepted — `numericValue` walks the Unicode Nd
+block, NFKC does **not** cover Arabic-Indic/Devanagari), so `translateTexts` falls through to
+the next provider, then the AI chain (Use AI on) or the per-locale error, instead of
+shipping broken text. AI path: the `translate.locales`
+prompt *already* required verbatim placeholders (verified live with gemini-3.5-flash-lite on
+hi/ar — all tokens kept, so not an accident); the worker now also re-validates every returned
+string with `placeholdersMatch` (shared with `placeholderTokens` in `lib/translate.ts`) and
+fails the whole locale into `result.errors` on a rename/drop/duplicate — position may change
+with word order. The worker also runs `scriptIssue` (`lib/translate.ts`) per returned string:
+a char outside the locale's expected script set (per-language seed table, Latin/Common always
+allowed) or a Latin word not in the technical allowlist fails the locale into `result.errors`
+— catches `नudge` and Cyrillic-in-Devanagari mechanically. Tests: masking/restore/corruption/
+script-digit cases in `textTranslate.test.ts` (plus the chain fallback on a lost placeholder)
+and placeholder-mangling + English-leak AI locale cases in `translate.test.ts`, script-guard
+units in `ai.test.ts`.
+
+Create-time translation UX: creating an org/queue enqueues the unmetered text-API entity
+job and **redirects immediately** (no post-create status screen / Continue button). The job
+row is the pending marker: `GET /api/ai/jobs?entity=org|queue&id=` (same owner/admin gate as
+the translate route, `canTranslateEntity`; result filtered to the worker's `JOB_SCOPE`)
+returns the newest entity job, so `EntityTranslationsStatus` on the org/queue page survives a
+refresh — spinner + count while queued/running, then a brief done/failed line. Nothing is
+stored on the entity; `create-translations-note.tsx` was deleted.
+
+**Locale routing gotcha:** never call `lhref()` in a module-level constant — it runs at import
+time, freezes the default locale and pins every role switch to `/en/...`; the `[locale]`
+layout then treats the URL segment as the app language, so the whole UI flips to English
+(that is exactly what "select owner → page in English" was). Build routes per call
+(`dashboardForRole()` in `src/lib/role-dashboards.ts`) or inline `lhref()` in the handler:
+previously frozen in `header-right.tsx`, `operator/index.tsx`, `premium.tsx`'s
+`FEATURES_ROUTE`, and the legacy `owner/queues/[id].tsx` redirect. Regression:
+`src/__tests__/role-dashboards.test.ts`.
+
+Also this session: `SeoHead data=` was removed and every page serializes its
+hydration payload through `<SeoData cacheKey=…>`; readers derive the DOM id with
+`seoDataId` (`src/lib/seo/data-id.ts`). Regression: `src/__tests__/seo-data-id.test.ts`.
+Admin Languages tab: a regenerate that is byte-identical to the published
+version now says "nothing to publish" instead of silently doing nothing
+(`partitionGeneratedLocales`, `src/lib/api/seo-admin.ts`).
+
+### Multilingual SEO + i18n — SSG export, internal links, structured data (previous session)
 
 Shipped the public-SEO surface and merged it to `main`. Architecture + invariants:
 "Web SEO export, runtime UI localization & hosting" above; per-phase status:

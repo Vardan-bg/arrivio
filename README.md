@@ -41,6 +41,30 @@ eas.json        EAS build profiles (development / preview / production)
 
 ---
 
+## Quickstart (local dev)
+
+Pick the data plane once per session, then start both processes in two terminals:
+
+```bash
+npm run env:local        # client + backend -> local Docker Supabase + local JWT secret
+npm run backend:dev      # terminal 1: Fastify on :3000 (tsx watch)
+npm start                # terminal 2: Metro on :8081 (Expo Go)
+```
+
+- The switch only writes env files. Every start script runs `env:check` first and
+  **refuses to boot on a mixed plane** — a backend on the local JWT secret issues
+  tokens hosted PostgREST rejects (401 on every read), and vice versa.
+  `npm run env:status` prints the resolved values.
+- **Env is decided by the switch, not by the start command.** `npm start` = Expo
+  Go, `npm run start:client` = development build (`expo start --dev-client`),
+  `npm run web` = web, `npm run android` / `npm run ios` = Metro + open.
+- Physical device: re-switch with a reachable host (`npm run env:lan`, or
+  `node scripts/switch-env.mjs local <host>` for Tailscale / the emulator's
+  `10.0.2.2`), then `npm start`.
+- No local stack? `npm run env:hosted` points both sides at the hosted project.
+
+---
+
 ## 1. Frontend
 
 ### Install
@@ -79,7 +103,7 @@ Build-time-only (read by `app.config.js`, never in the JS bundle):
 | Command | What it does |
 |---|---|
 | `npm start` | Metro for **Expo Go** (`expo start --go`) → prints `exp://<LAN-IP>:8081` |
-| `npm run start:dev` | Metro for a **development build** (`expo start --dev-client`) |
+| `npm run start:client` | Metro for a **development build** (`expo start --dev-client`) |
 | `npm run web` | Web app at `http://localhost:8081` |
 | `npm run android` | Metro + open Android (`expo start --android`); add `-- --go` to force Expo Go |
 | `npm run ios` | Metro + open iOS simulator |
@@ -96,7 +120,7 @@ While the CLI is running, press **`s`** to switch between Expo Go and the dev bu
 
 ### Expo Go vs development build
 
-| Client on phone | `npm start` (`--go`) | `npm run start:dev` (`--dev-client`) | Push notifications |
+| Client on phone | `npm start` (`--go`) | `npm run start:client` (`--dev-client`) | Push notifications |
 |---|---|---|---|
 | Expo Go | ✅ | ❌ | ❌ |
 | Development build | ❌ | ✅ | ✅ |
@@ -148,6 +172,9 @@ pnpm typecheck  # tsc --noEmit
 pnpm test       # vitest (integration, hits the LIVE DB)
 ```
 
+From the repo root: `npm run backend:dev` / `backend:build` / `backend:start`.
+`dev` and `start` run `env:check` first, so a mixed data plane fails the boot.
+
 Health check: `GET http://localhost:3000/health`.
 
 ### Docker
@@ -178,7 +205,7 @@ npx eas-cli build --profile development --platform android   # dev client, APK
 
 - First run offers to generate an Android keystore → accept (stored on Expo's servers).
 - When done, EAS gives a URL/QR. Open it on the phone, download the **APK**, allow "install unknown apps", install.
-- Then run `npm run start:dev` and open the installed **arrivio** app.
+- Then run `npm run start:client` and open the installed **arrivio** app.
 
 Other profiles:
 

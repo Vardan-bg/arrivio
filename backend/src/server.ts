@@ -3,6 +3,7 @@ import { config } from './config';
 import { sql } from './db';
 import { startReminderScheduler, stopReminderScheduler } from './lib/reminders';
 import { startFreedSlotScheduler, stopFreedSlotScheduler } from './lib/freedSlots';
+import { startAiJobScheduler, stopAiJobScheduler } from './lib/aiJobs';
 
 async function main() {
   const app = await buildApp();
@@ -13,10 +14,14 @@ async function main() {
   startFreedSlotScheduler(app.log);
   app.log.info({ claimMinutes: config.freedSlotClaimMinutes }, 'freed-slot scheduler started');
 
+  startAiJobScheduler(app.log);
+  app.log.info('ai job scheduler started');
+
   const shutdown = async (signal: string) => {
     app.log.info({ signal }, 'shutting down');
     stopReminderScheduler();
     stopFreedSlotScheduler();
+    stopAiJobScheduler();
     await app.close();
     await sql.end();
     process.exit(0);

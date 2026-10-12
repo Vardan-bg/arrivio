@@ -35,7 +35,7 @@ export default function OrgQueuesScreen() {
 
   // Prerendered queue list (build cache / serialized payload); the effect below
   // refines it on the client.
-  const initialQueues = readInitialDiscovery<OrgQueueItem[]>(`orgqueues:${id}`, '__org_queues__');
+  const initialQueues = readInitialDiscovery<OrgQueueItem[]>(`orgqueues:${id}`);
   const [queues, setQueues] = useState<OrgQueueItem[]>(initialQueues ?? []);
   const [loading, setLoading] = useState(initialQueues == null);
 
@@ -54,7 +54,7 @@ export default function OrgQueuesScreen() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('browse.queuesTitle'), headerBackTitle: t('common.back') }} />
       <EntitySeo kind="organization" id={id} locale={locale} />
-      {initialQueues ? <SeoData id="__org_queues__" data={initialQueues} /> : null}
+      {initialQueues ? <SeoData cacheKey={`orgqueues:${id}`} data={initialQueues} /> : null}
       {loading ? (
         <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
       ) : (

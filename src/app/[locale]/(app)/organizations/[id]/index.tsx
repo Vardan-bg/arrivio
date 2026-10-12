@@ -14,9 +14,11 @@ import { Segmented } from '@/components/segmented';
 import { StatCard } from '@/components/stat-card';
 import { emptyOrgForm, OrgForm, type OrgFormValue } from '@/components/org-form';
 import { TranslationEditor, type TranslationEditorHandle } from '@/components/translation-editor';
+import { EntityTranslationsStatus } from '@/components/entity-translations-status';
 import { ApiError } from '@/lib/api-client';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useLocalizedEntityName } from '@/hooks/use-localized-entity-name';
 import {
   getOrganizationById,
   submitOrganizationForConfirmation,
@@ -77,6 +79,9 @@ export default function OrgDetailScreen() {
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // Bumped after the content editor saves, so the title re-reads its translation.
+  const [contentVersion, setContentVersion] = useState(0);
+  const displayName = useLocalizedEntityName('org', id, org?.name ?? '', contentVersion);
 
   const patch = (p: Partial<OrgFormValue>) => setForm((prev) => ({ ...prev, ...p }));
 
@@ -158,6 +163,7 @@ export default function OrgDetailScreen() {
     });
     if (updated) setOrg(updated);
     await trRef.current?.saveAll();
+    setContentVersion((v) => v + 1);
     setSaving(false);
     setEditing(false);
   }
@@ -210,7 +216,7 @@ export default function OrgDetailScreen() {
   return (
     <RequireRole role="owner">
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-        <Stack.Screen options={{ title: org.name }} />
+        <Stack.Screen options={{ title: displayName || t('org.detail') }} />
 
         <FlatList
           data={tab === 'open' ? openQueues : closedQueues}
@@ -218,6 +224,7 @@ export default function OrgDetailScreen() {
           contentContainerStyle={styles.list}
           ListHeaderComponent={
             <View style={styles.headerBlock}>
+              <EntityTranslationsStatus entity="org" id={org.id} />
               {editing ? (
                 <View style={{ gap: Spacing.two }}>
                   <OrgForm value={form} onPatch={patch} hideText hideLocation />
@@ -239,7 +246,7 @@ export default function OrgDetailScreen() {
                 <>
                   <View style={styles.titleRow}>
                     <ThemedText style={styles.orgTitle} numberOfLines={1}>
-                      {org.name}
+                      {displayName}
                     </ThemedText>
                     {org.status !== 'confirmed' && (
                       <View style={[styles.planBadge, { borderColor: theme.warning }]}>

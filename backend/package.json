@@ -4,8 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "predev": "node ../scripts/switch-env.mjs check",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
+    "prestart": "node ../scripts/switch-env.mjs check",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config tests/vitest.config.ts",
     "test:watch": "vitest --config tests/vitest.config.ts",

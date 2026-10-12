@@ -4,37 +4,39 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { Button } from '@/components/button';
+import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { useLocale } from '@/contexts/locale';
+import { waitForAiJob } from '@/lib/api/ai';
 import {
   addLanguage,
+  getLanguageResourceData,
+  getLanguageResources,
   getSeoCatalog,
+  partitionGeneratedLocales,
   publishAllLanguageResources,
-  publishLanguageResources,
-  saveLanguageResources,
+  requestLocaleTranslations,
   setIndexable,
-  translateLocales,
+  type LanguageResourceMeta,
   type SeoCatalogItem,
   type SeoPageType,
 } from '@/lib/api/seo-admin';
 
 const PAGE_SIZE = 20;
 const TYPES: (SeoPageType | 'all')[] = ['all', 'static', 'organization', 'queue', 'event'];
-const COUNTS_KEY = 'arrivio.translateCounts';
 
 /** Admin-only: control whether each public page is eligible for indexing. */
 export default function SeoAdminScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { profile, isLoading } = useAuth();
-  const { languages, refreshLanguages } = useLocale();
+  const { languages, refreshLanguages, locale: currentLocale } = useLocale();
 
   const [items, setItems] = useState<SeoCatalogItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -42,21 +44,32 @@ export default function SeoAdminScreen() {
   const [q, setQ] = useState('');
   const [type, setType] = useState<SeoPageType | 'all'>('all');
   const [loading, setLoading] = useState(true);
+  /** SEO tools and language tools live in separate tabs. */
+  const [tab, setTab] = useState<'indexing' | 'languages'>('indexing');
   const [lang, setLang] = useState({ code: '', english: '', native: '', flag: '', rtl: false });
   const [adding, setAdding] = useState(false);
 
   const [selected, setSelected] = useState<string[]>([]);
   const [translating, setTranslating] = useState(false);
-  const [translated, setTranslated] = useState<Record<string, Record<string, unknown>> | null>(null);
+  /** Off (default): dedicated text-translation APIs only — no AI tokens. */
+  const [useAi, setUseAi] = useState(false);
+  /** Locales from the last run that failed (finished ones stay publishable). */
+  const [failed, setFailed] = useState<string[]>([]);
   const [translateMsg, setTranslateMsg] = useState<string | null>(null);
-  /** Language code currently publishing ('*' = publish-all). */
-  const [publishing, setPublishing] = useState<string | null>(null);
+  /** Stored drafts from the server (survive a refresh). */
+  const [resources, setResources] = useState<LanguageResourceMeta[]>([]);
+  /** Drafts checked for the next publish. */
+  const [publishSelection, setPublishSelection] = useState<string[]>([]);
+  const [publishing, setPublishing] = useState(false);
   const [publishMsg, setPublishMsg] = useState<string | null>(null);
-  /** How many times each language's UI file has been generated (local). */
-  const [counts, setCounts] = useState<Record<string, number>>({});
 
   const translatable = languages.filter((l) => l.code !== 'en');
   const allSelected = translatable.length > 0 && selected.length === translatable.length;
+
+  const nameOf = (code: string) => languages.find((l) => l.code === code)?.nativeName ?? code;
+
+  /** Stored draft for a language code (undefined = never generated). */
+  const resourceOf = (code: string) => resources.find((r) => r.code === code);
 
   const fieldPlaceholders: Record<'code' | 'english' | 'native' | 'flag', string> = {
     code: t('admin.fieldCode', 'code, e.g. hy'),
@@ -65,36 +78,78 @@ export default function SeoAdminScreen() {
     flag: t('admin.fieldFlag', 'flag, 1 emoji (e.g. 🇦🇲)'),
   };
 
-  useEffect(() => {
-    AsyncStorage.getItem(COUNTS_KEY)
-      .then((raw) => {
-        if (raw) setCounts(JSON.parse(raw) as Record<string, number>);
-      })
-      .catch(() => {});
+  const loadResources = useCallback(async () => {
+    const rows = await getLanguageResources();
+    setResources(rows);
+    // Default the publish selection to everything with unpublished changes.
+    setPublishSelection(rows.filter((r) => r.version !== r.publishedVersion).map((r) => r.code));
+    return rows;
   }, []);
 
-  function bumpCounts(codes: string[]) {
-    setCounts((prev) => {
-      const next = { ...prev };
-      for (const code of codes) next[code] = (next[code] ?? 0) + 1;
-      void AsyncStorage.setItem(COUNTS_KEY, JSON.stringify(next)).catch(() => {});
-      return next;
-    });
+  useEffect(() => {
+    if (!profile?.is_admin) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadResources().catch(() => {});
+  }, [profile?.is_admin, loadResources]);
+
+  function togglePublish(code: string) {
+    const resource = resourceOf(code);
+    // Published drafts are not selectable — a language only re-enters the
+    // publish list when a new draft version exists.
+    if (resource && resource.version === resource.publishedVersion) return;
+    setPublishSelection((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
+    );
   }
 
   function toggleLocale(code: string) {
     setSelected((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
   }
 
-  async function runTranslate() {
-    if (selected.length === 0) return;
+  async function runTranslate(locales: string[] = selected) {
+    if (locales.length === 0) return;
     setTranslating(true);
     setTranslateMsg(null);
     try {
-      const files = await translateLocales(selected);
-      setTranslated(files);
-      bumpCounts(Object.keys(files));
-      setTranslateMsg(t('admin.translateReady', { count: Object.keys(files).length }));
+      const jobId = await requestLocaleTranslations(locales, useAi);
+      setTranslateMsg(t('admin.translateQueued', 'Translating… this can take a few minutes.'));
+      const job = await waitForAiJob(jobId, { timeoutMs: 45 * 60 * 1000 });
+      const result = (job.result ?? {}) as {
+        files?: Record<string, unknown>;
+        errors?: Record<string, string>;
+      };
+      const files = Object.keys(result.files ?? {});
+      const failedCodes = Object.keys(result.errors ?? {});
+      setFailed(failedCodes);
+      // The worker already saved every finished file as a PG draft while the
+      // job ran (refresh-safe); this reload just reflects the new draft state.
+      const rows = await loadResources();
+      // A finished locale whose version is still the published one was
+      // regenerated byte-identically (same deterministic APIs, no source
+      // change) — nothing new to publish; say so instead of silent nothing.
+      const { saved, unchanged } = partitionGeneratedLocales(files, rows);
+      const unchangedMsg =
+        unchanged.length > 0
+          ? t('admin.translateUnchanged', { codes: unchanged.map(nameOf).join(', ') })
+          : null;
+      setTranslateMsg(
+        failedCodes.length > 0
+          ? [
+              t('admin.translatePartial', {
+                ready: saved.length,
+                failed: failedCodes.length,
+                codes: failedCodes.map(nameOf).join(', '),
+              }),
+              unchangedMsg,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : saved.length === 0
+            ? (unchangedMsg ?? t('common.notFound'))
+            : [t('admin.translateSaved', { count: saved.length }), unchangedMsg]
+                .filter(Boolean)
+                .join(' · '),
+      );
     } catch {
       setTranslateMsg(t('common.error'));
     } finally {
@@ -102,52 +157,41 @@ export default function SeoAdminScreen() {
     }
   }
 
-  async function saveLocale(code: string) {
-    const data = translated?.[code];
-    if (!data) return;
-    const json = JSON.stringify(data, null, 2);
-    if (Platform.OS === 'web') {
-      const blob = new Blob([json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${code}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } else {
-      await Clipboard.setStringAsync(json);
-      setTranslateMsg(t('admin.translateCopied', { file: `${code}.json` }));
-    }
-  }
-
-  /** Save the generated JSON to PG, then publish it to Storage (versioned). */
-  async function publishLocale(code: string) {
-    const data = translated?.[code];
-    if (!data) return;
-    setPublishing(code);
-    setPublishMsg(null);
+  /** Download one stored draft (works after refresh; data comes from PG). */
+  async function downloadResource(code: string) {
     try {
-      await saveLanguageResources(code, data);
-      await publishLanguageResources(code);
-      setPublishMsg(t('admin.published', { code }));
+      const data = await getLanguageResourceData(code);
+      const json = JSON.stringify(data, null, 2);
+      if (Platform.OS === 'web') {
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${code}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } else {
+        await Clipboard.setStringAsync(json);
+        setPublishMsg(t('admin.translateCopied', { file: `${code}.json` }));
+      }
     } catch {
       setPublishMsg(t('common.error'));
-    } finally {
-      setPublishing(null);
     }
   }
 
-  /** Republish every stored locale + the manifest. */
-  async function publishAll() {
-    setPublishing('*');
+  /** Publish the checked drafts (one manifest rebuild server-side). */
+  async function publishSelected() {
+    if (publishSelection.length === 0) return;
+    setPublishing(true);
     setPublishMsg(null);
     try {
-      const codes = await publishAllLanguageResources();
+      const codes = await publishAllLanguageResources(publishSelection);
       setPublishMsg(t('admin.publishedAll', { count: codes.length }));
+      await loadResources();
     } catch {
       setPublishMsg(t('common.error'));
     } finally {
-      setPublishing(null);
+      setPublishing(false);
     }
   }
 
@@ -172,7 +216,7 @@ export default function SeoAdminScreen() {
   );
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, type]);
@@ -197,6 +241,17 @@ export default function SeoAdminScreen() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('admin.seoTitle', 'Search indexing') }} />
       <ScrollView contentContainerStyle={styles.scroll}>
+        <Segmented
+          options={[
+            { value: 'indexing', label: t('admin.tabIndexing', 'Indexing') },
+            { value: 'languages', label: t('admin.tabLanguages', 'Languages') },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+
+        {tab === 'indexing' ? (
+          <>
         <View style={styles.filters}>
           <TextInput
             value={q}
@@ -254,7 +309,11 @@ export default function SeoAdminScreen() {
           </ThemedText>
           <Button title="›" variant="secondary" disabled={!canNext} onPress={() => load(offset + PAGE_SIZE)} />
         </View>
+          </>
+        ) : null}
 
+        {tab === 'languages' ? (
+          <>
         <ThemedView style={[styles.card, { borderColor: theme.border }]}>
           <ThemedText type="smallBold">{t('admin.addLanguage', 'Add language')}</ThemedText>
           <View style={styles.langRow}>
@@ -303,7 +362,10 @@ export default function SeoAdminScreen() {
         <ThemedView style={[styles.card, { borderColor: theme.border }]}>
           <ThemedText type="smallBold">{t('admin.translateTitle', 'Translate UI')}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {t('admin.translateHint', 'Generate locale files from English, then download and drop them into src/i18n/locales/.')}
+            {t(
+              'admin.translateHint',
+              'Generate AI drafts for the selected languages — saved automatically; publish to make them live in the app.',
+            )}
           </ThemedText>
           <View style={styles.chips}>
             <Pressable
@@ -316,63 +378,132 @@ export default function SeoAdminScreen() {
                 {allSelected ? t('admin.clearAll', 'Clear') : t('admin.selectAll', 'Select all')}
               </ThemedText>
             </Pressable>
-            {translatable.map((l) => (
-              <Pressable
-                key={l.code}
-                onPress={() => toggleLocale(l.code)}
-                style={[
-                  styles.chip,
-                  { borderColor: theme.border },
-                  selected.includes(l.code) && { backgroundColor: theme.backgroundSelected },
-                ]}
-              >
-                <ThemedText type="small">{l.nativeName}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {counts[l.code] ?? 0}
-                </ThemedText>
-              </Pressable>
-            ))}
+            {translatable.map((l) => {
+              const draft = resourceOf(l.code);
+              const isDraft = draft !== undefined && draft.version !== draft.publishedVersion;
+              return (
+                <Pressable
+                  key={l.code}
+                  onPress={() => toggleLocale(l.code)}
+                  style={[
+                    styles.chip,
+                    {
+                      borderColor:
+                        l.code === currentLocale ? theme.primary : theme.border,
+                    },
+                    selected.includes(l.code) && { backgroundColor: theme.backgroundSelected },
+                    failed.includes(l.code) && { borderColor: theme.danger },
+                  ]}
+                >
+                  <ThemedText type="small">
+                    {[l.flag, l.nativeName].filter(Boolean).join(' ')}
+                  </ThemedText>
+                  {selected.includes(l.code) ? (
+                    <ThemedText type="small" style={{ color: theme.primary }}>
+                      ✓
+                    </ThemedText>
+                  ) : null}
+                  {isDraft ? (
+                    <ThemedText type="small" style={{ color: theme.primary }}>
+                      ●
+                    </ThemedText>
+                  ) : draft ? (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      ✓
+                    </ThemedText>
+                  ) : null}
+                </Pressable>
+              );
+            })}
           </View>
           <View style={styles.langRow}>
+            <ThemedText type="small">{t('admin.useAi', 'Use AI')}</ThemedText>
+            <Switch value={useAi} onValueChange={setUseAi} />
             <Button
-              title={t('admin.translateGenerate', 'Generate')}
+              title={t('admin.translateGenerate', 'Generate translation')}
               loading={translating}
               disabled={selected.length === 0}
-              onPress={runTranslate}
+              onPress={() => void runTranslate()}
             />
-            <Button
-              title={t('admin.publishAll', 'Publish all')}
-              variant="secondary"
-              loading={publishing === '*'}
-              disabled={publishing !== null}
-              onPress={publishAll}
-            />
-            {translated &&
-              Object.keys(translated).map((code) => (
-                <Button
-                  key={code}
-                  title={t('admin.publishOne', { code })}
-                  loading={publishing === code}
-                  disabled={publishing !== null && publishing !== code}
-                  onPress={() => publishLocale(code)}
-                />
-              ))}
-            {translated &&
-              Object.keys(translated).map((code) => (
-                <Button
-                  key={`dl-${code}`}
-                  title={`⬇ ${code}.json`}
-                  variant="secondary"
-                  onPress={() => saveLocale(code)}
-                />
-              ))}
+            {failed.length > 0 && (
+              <Button
+                title={t('admin.translateRetryFailed', { count: failed.length })}
+                variant="secondary"
+                loading={translating}
+                disabled={translating}
+                onPress={() => void runTranslate(failed)}
+              />
+            )}
           </View>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t(
+              'admin.useAiHint',
+              'On: translate with the AI chain, falling back to the dedicated translation APIs. Off: dedicated APIs only, no AI tokens.',
+            )}
+          </ThemedText>
+
+          <ThemedText type="smallBold">
+            {t('admin.draftsTitle', 'Drafts')}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t(
+              'admin.draftsHint',
+              'Saved in the database (survives refresh). Publish to make them live; ⬇ downloads a backup copy.',
+            )}
+          </ThemedText>
+          {resources.length === 0 ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('admin.noDrafts', 'No generated translations yet.')}
+            </ThemedText>
+          ) : (
+            <View style={styles.draftsGrid}>
+              {resources.map((r) => {
+              const published = r.publishedVersion === r.version;
+              const checked = !published && publishSelection.includes(r.code);
+              return (
+                <Pressable
+                  key={r.code}
+                  onPress={() => togglePublish(r.code)}
+                  style={[
+                    styles.draftCard,
+                    { borderColor: theme.border },
+                    published && { opacity: 0.65 },
+                  ]}
+                >
+                  <ThemedText>{published ? '✓' : checked ? '☑' : '☐'}</ThemedText>
+                  <View style={styles.rowText}>
+                    <ThemedText type="smallBold">{nameOf(r.code)}</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {published
+                        ? t('admin.statusPublished', 'Published')
+                        : t('admin.statusDraft', 'Draft')}
+                      {' · '}
+                      {r.version.slice(0, 8)}
+                    </ThemedText>
+                  </View>
+                  <Pressable onPress={() => void downloadResource(r.code)} hitSlop={8}>
+                    <ThemedText type="small">⬇</ThemedText>
+                  </Pressable>
+                </Pressable>
+              );
+              })}
+            </View>
+          )}
+          <Button
+            title={t('admin.publishSelected', { count: publishSelection.length })}
+            variant="secondary"
+            loading={publishing}
+            disabled={publishing || publishSelection.length === 0}
+            onPress={() => void publishSelected()}
+          />
           {(publishMsg ?? translateMsg) && (
             <ThemedText type="small" themeColor="textSecondary">
               {publishMsg ?? translateMsg}
             </ThemedText>
           )}
         </ThemedView>
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -404,5 +535,18 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   langRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center', flexWrap: 'wrap' },
+  draftsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  draftCard: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 200,
+    minWidth: 140,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: Spacing.two,
+  },
   langInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, minWidth: 90, flex: 1 },
 });

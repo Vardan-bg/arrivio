@@ -7,6 +7,7 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     pool: 'forks',
     fileParallelism: false,
+    setupFiles: [resolve(__dirname, 'setup.ts')],
     testTimeout: 30_000,
     hookTimeout: 30_000,
     env: {
@@ -14,6 +15,12 @@ export default defineConfig({
       // Keep the amount-verification path active in tests; backend/.env sets
       // AMERIA_TEST_OVERRIDE=true for local sandbox runs, which skips it.
       AMERIA_TEST_OVERRIDE: 'false',
+      // Never let a real Google/Azure key in backend/.env turn the integration
+      // tests into live network calls: with these empty, translateTexts()
+      // returns null and the AI chain (mocked) runs. dotenv does not override
+      // values already present in process.env.
+      GOOGLE_TRANSLATE_API_KEY: '',
+      AZURE_TRANSLATOR_KEY: '',
     },
   },
 });

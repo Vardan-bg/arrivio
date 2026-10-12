@@ -1,16 +1,48 @@
 import type { FastifyInstance } from 'fastify';
 
 import { sql } from '../db';
-import { hashJson, publishAll, publishLanguage } from '../lib/locales';
+import {
+  getLanguageResource,
+  listLanguageResources,
+  publishAll,
+  publishLanguage,
+  saveLanguageResource,
+} from '../lib/locales';
 import { isAdmin } from '../lib/orgs';
 
 /**
  * Admin-only UI locale publishing. The generated locale JSON is saved to PG
- * (source), then published as a versioned public object in the `locales`
- * Storage bucket + a refreshed manifest (delivery). The app and the static SEO
- * export both read from Storage.
+ * (draft, source of truth), then published as a versioned public object in the
+ * `locales` Storage bucket + a refreshed manifest (delivery). The app and the
+ * static SEO export both read from Storage.
  */
 export async function localeRoutes(app: FastifyInstance) {
+  /** Draft state for every stored language (drives the admin panel). */
+  app.get(
+    '/api/admin/language-resources',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!(await isAdmin(request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      return { resources: await listLanguageResources() };
+    },
+  );
+
+  /** One stored draft including its data (download). */
+  app.get<{ Params: { code: string } }>(
+    '/api/admin/language-resources/:code',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!(await isAdmin(request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const resource = await getLanguageResource(request.params.code);
+      if (!resource) return reply.code(404).send({ error: 'not_found' });
+      return { resource };
+    },
+  );
+
   app.put<{ Params: { code: string }; Body: { resources?: unknown } }>(
     '/api/admin/language-resources/:code',
     { preHandler: app.requireAuth },
@@ -27,13 +59,7 @@ export async function localeRoutes(app: FastifyInstance) {
         select code from languages where code = ${code}`;
       if (!lang) return reply.code(404).send({ error: 'unknown_language' });
 
-      const version = hashJson(resources);
-      await sql`
-        insert into language_resources (code, data, version, updated_by, updated_at)
-        values (${code}, ${sql.json(resources as never)}, ${version}, ${request.userId}, now())
-        on conflict (code) do update set
-          data = excluded.data, version = excluded.version,
-          updated_by = excluded.updated_by, updated_at = now()`;
+      const version = await saveLanguageResource(code, resources, request.userId);
       return { ok: true, version };
     },
   );
@@ -55,16 +81,20 @@ export async function localeRoutes(app: FastifyInstance) {
     },
   );
 
-  app.post(
+  app.post<{ Body: { codes?: unknown } }>(
     '/api/admin/language-resources/publish-all',
     { preHandler: app.requireAuth },
     async (request, reply) => {
       if (!(await isAdmin(request.userId))) {
         return reply.code(403).send({ error: 'forbidden' });
       }
+      const raw = request.body?.codes;
+      const codes = Array.isArray(raw)
+        ? raw.filter((code): code is string => typeof code === 'string' && code.trim() !== '')
+        : undefined;
       try {
-        const codes = await publishAll();
-        return { ok: true, codes };
+        const published = await publishAll(codes);
+        return { ok: true, codes: published };
       } catch (err) {
         request.log.error(err);
         return reply.code(502).send({ error: 'publish_failed' });

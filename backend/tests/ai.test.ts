@@ -1,0 +1,282 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  chatWithProvider,
+  parseAiJson,
+  providerChainForGroup,
+  type AiConfigShape,
+  type AiProvider,
+} from '../src/lib/ai';
+import {
+  chunkLocaleLeaves,
+  flattenLocale,
+  localeChunkEntries,
+  pathKey,
+  readEnglishLocale,
+  rehydrateLocale,
+  scriptIssue,
+} from '../src/lib/translate';
+
+const provider: AiProvider = {
+  id: 'test',
+  label: 'Test',
+  baseUrl: 'https://ai.test/v1',
+  apiKey: 'test-key',
+  model: 'test-model',
+};
+
+function chatResponse(content: string, status = 200) {
+  return new Response(
+    JSON.stringify({
+      choices: [{ message: { content } }],
+      usage: { total_tokens: 5 },
+    }),
+    { status, headers: { 'Content-Type': 'application/json' } },
+  );
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('parseAiJson', () => {
+  it('parses plain JSON', () => {
+    expect(parseAiJson('{"a":1}')).toEqual({ a: 1 });
+  });
+
+  it('parses fenced JSON', () => {
+    expect(parseAiJson('```json\n{"a":"b"}\n```')).toEqual({ a: 'b' });
+  });
+
+  it('parses JSON embedded in prose', () => {
+    expect(parseAiJson('Here you go: {"a":2} enjoy')).toEqual({ a: 2 });
+  });
+
+  it('rejects input without JSON', () => {
+    expect(() => parseAiJson('no json here')).toThrow();
+  });
+});
+
+describe('chatWithProvider', () => {
+  it('sends an OpenAI-compatible request and parses the reply', async () => {
+    const fetchMock = vi.fn(async () => chatResponse('{"a":1}'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const out = await chatWithProvider(provider, {
+      messages: [{ role: 'system', content: 'sys' }],
+      json: true,
+      timeoutMs: 1000,
+    });
+
+    expect(out.json).toEqual({ a: 1 });
+    expect(out.provider).toBe('test');
+    expect(out.model).toBe('test-model');
+    expect(out.usage).toEqual({ total_tokens: 5 });
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://ai.test/v1/chat/completions');
+    const body = JSON.parse(init.body as string) as Record<string, unknown>;
+    expect(body.model).toBe('test-model');
+    expect(body.response_format).toEqual({ type: 'json_object' });
+    expect(body.messages).toEqual([{ role: 'system', content: 'sys' }]);
+    expect((init.headers as Record<string, string>).authorization).toBe('Bearer test-key');
+  });
+
+  it('omits the JSON response format when the purpose is not JSON', async () => {
+    const fetchMock = vi.fn(async () => chatResponse('plain text'));
+    vi.stubGlobal('fetch', fetchMock);
+    const out = await chatWithProvider(provider, {
+      messages: [{ role: 'user', content: 'hi' }],
+      json: false,
+      timeoutMs: 1000,
+    });
+    expect(out.json).toBe('plain text');
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).not.toHaveProperty('response_format');
+  });
+
+  it('throws with the provider and status on failure', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('rate limited', { status: 429 })),
+    );
+    await expect(
+      chatWithProvider(provider, { messages: [], json: false, timeoutMs: 1000 }),
+    ).rejects.toThrow(/test: HTTP 429/);
+  });
+
+  it('throws when the reply carries no content', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ choices: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    await expect(
+      chatWithProvider(provider, { messages: [], json: false, timeoutMs: 1000 }),
+    ).rejects.toThrow(/empty response/);
+  });
+
+  it('prefixes invalid-JSON failures with the provider', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => chatResponse('not json at all')));
+    await expect(
+      chatWithProvider(provider, { messages: [], json: true, timeoutMs: 1000 }),
+    ).rejects.toThrow(/^test: ai response was not valid JSON$/);
+  });
+
+  it('includes temperature when the purpose sets one', async () => {
+    const fetchMock = vi.fn(async () => chatResponse('{"a":1}'));
+    vi.stubGlobal('fetch', fetchMock);
+    await chatWithProvider(provider, { messages: [], json: true, timeoutMs: 1000, temperature: 0 });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string).temperature).toBe(0);
+  });
+
+  it('merges per-provider options into the request body', async () => {
+    const fetchMock = vi.fn(async () => chatResponse('{"a":1}'));
+    vi.stubGlobal('fetch', fetchMock);
+    await chatWithProvider(
+      { ...provider, options: { reasoning_effort: 'none', max_tokens: 8192 } },
+      { messages: [], json: true, timeoutMs: 1000 },
+    );
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as Record<string, unknown>;
+    expect(body.reasoning_effort).toBe('none');
+    expect(body.max_tokens).toBe(8192);
+  });
+});
+
+describe('providerChainForGroup', () => {
+  const groupConfig: AiConfigShape = {
+    providerOrder: ['groq', 'gemini'],
+    chatProviderOrder: [],
+    providers: {
+      groq: { apiKey: 'k1', model: 'fast', chatModel: '', baseUrl: '' },
+      gemini: { apiKey: 'k2', model: 'flash', chatModel: 'pro', baseUrl: '' },
+    },
+    custom: { apiKey: '', baseUrl: '', model: '' },
+  };
+
+  it('uses the translation order and models by default', () => {
+    expect(
+      providerChainForGroup(groupConfig, 'translate').map((p) => `${p.id}:${p.model}`),
+    ).toEqual(['groq:fast', 'gemini:flash']);
+  });
+
+  it('falls back to the shared order but swaps chat models', () => {
+    expect(
+      providerChainForGroup(groupConfig, 'chat').map((p) => `${p.id}:${p.model}`),
+    ).toEqual(['groq:fast', 'gemini:pro']);
+  });
+
+  it('uses the chat order when configured', () => {
+    const chatConfig = { ...groupConfig, chatProviderOrder: ['gemini'] };
+    expect(
+      providerChainForGroup(chatConfig, 'chat').map((p) => `${p.id}:${p.model}`),
+    ).toEqual(['gemini:pro']);
+  });
+
+  it('enforces the OpenRouter free guard on chat models too', () => {
+    const orConfig: AiConfigShape = {
+      ...groupConfig,
+      providerOrder: ['openrouter'],
+      providers: {
+        openrouter: { apiKey: 'k', model: 'cheap:free', chatModel: 'paid/model', baseUrl: '' },
+      },
+    };
+    expect(providerChainForGroup(orConfig, 'translate')).toHaveLength(1);
+    expect(providerChainForGroup(orConfig, 'chat')).toHaveLength(0);
+  });
+
+  it('adds translation thinking-off options per provider/model', () => {
+    const qwenConfig: AiConfigShape = {
+      ...groupConfig,
+      providerOrder: ['groq'],
+      providers: { groq: { apiKey: 'k', model: 'qwen/qwen3.8-27b', chatModel: '', baseUrl: '' } },
+    };
+    expect(providerChainForGroup(qwenConfig, 'translate')[0].options).toEqual({
+      reasoning_effort: 'none',
+    });
+
+    const gptOssConfig: AiConfigShape = {
+      ...groupConfig,
+      providerOrder: ['groq'],
+      providers: { groq: { apiKey: 'k', model: 'openai/gpt-oss-20b', chatModel: '', baseUrl: '' } },
+    };
+    expect(providerChainForGroup(gptOssConfig, 'translate')[0].options).toEqual({
+      reasoning_effort: 'low',
+    });
+
+    // Chat keeps model defaults (reasoning may be wanted there).
+    expect(providerChainForGroup(qwenConfig, 'chat')[0].options).toBeUndefined();
+  });
+});
+
+describe('locale flatten/chunk/rehydrate', () => {
+  it('flattens nested locale objects to string leaves in document order', () => {
+    const source = { a: 'one', b: { c: 'two', d: { e: 'three' } }, num: 5, empty: null };
+    expect(flattenLocale(source)).toEqual([
+      { path: ['a'], value: 'one' },
+      { path: ['b', 'c'], value: 'two' },
+      { path: ['b', 'd', 'e'], value: 'three' },
+    ]);
+  });
+
+  it('chunks leaves in order without losing any', () => {
+    const leaves = Array.from({ length: 30 }, (_, i) => ({
+      path: [`key${i}`],
+      value: 'x'.repeat(500),
+    }));
+    const chunks = chunkLocaleLeaves(leaves, 2000);
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.flat()).toEqual(leaves);
+  });
+
+  it('never emits an empty trailing chunk for one oversized value', () => {
+    const leaves = [{ path: ['a'], value: 'x'.repeat(5000) }];
+    expect(chunkLocaleLeaves(leaves, 2000)).toEqual([leaves]);
+  });
+
+  it('rehydrates translated values by path and leaves the source untouched', () => {
+    const source = { a: 'one', b: { c: 'two', keep: 3 } };
+    const translated = rehydrateLocale(source, new Map([[pathKey(['b', 'c']), 'dos']]));
+    expect(translated).toEqual({ a: 'one', b: { c: 'dos', keep: 3 } });
+    expect(source.b.c).toBe('two');
+  });
+
+  it('keys chunk entries by dot-joined path', () => {
+    expect(
+      localeChunkEntries([
+        { path: ['book', 'title'], value: 'Book' },
+        { path: ['days', 'sun'], value: 'Sun' },
+      ]),
+    ).toEqual({ 'book.title': 'Book', 'days.sun': 'Sun' });
+  });
+
+  it('keeps every English locale key dot-free so the path join is unambiguous', () => {
+    for (const leaf of flattenLocale(readEnglishLocale())) {
+      for (const segment of leaf.path) expect(segment).not.toContain('.');
+    }
+  });
+});
+
+describe('translation script guard', () => {
+  it('accepts native script, Latin brand tokens and placeholders', () => {
+    expect(scriptIssue('लोड हो रहा है…', 'hi')).toBeNull();
+    expect(scriptIssue('Arrivio में आपका स्वागत है', 'hi')).toBeNull();
+    expect(scriptIssue('{{count}} प्रतीक्षा कर रहे हैं', 'hi')).toBeNull();
+  });
+
+  it('flags mixed scripts and untranslated English words', () => {
+    expect(scriptIssue('पूर्валोकन', 'hi')).toContain('unexpected script');
+    expect(scriptIssue('लोड हो रहा है loading', 'hi')).toContain('untranslated Latin words');
+  });
+
+  it('is a no-op for Latin-script and unknown locales', () => {
+    expect(scriptIssue('Loading…', 'fr')).toBeNull();
+    expect(scriptIssue('anything goes', 'zz')).toBeNull();
+  });
+});

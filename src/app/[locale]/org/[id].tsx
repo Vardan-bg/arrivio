@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { PublicLink } from '@/components/public-link';
 import { PublicShell } from '@/components/public/public-shell';
-import { SeoHead } from '@/components/seo-head';
+import { SeoData, SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
 import { lhref } from '@/lib/i18n/href';
 import { availableLocales } from '@/lib/seo/available-locales';
@@ -56,7 +56,8 @@ export default function PublicOrganizationPage() {
 
   return (
     <>
-      <SeoHead meta={meta} data={org} />
+      <SeoHead meta={meta} />
+      <SeoData cacheKey={`organization:${id}`} data={org} />
       <PublicShell title={text.name} description={text.description}>
         {org.city ? <ThemedText type="small">{org.city}</ThemedText> : null}
         <PublicLink href={`${lhref('/browse/org/')}${org.id}`} label={t('browse.queuesTitle')}>

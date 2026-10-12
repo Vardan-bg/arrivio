@@ -472,8 +472,15 @@ Shipped in the multilingual-SEO sessions; architecture + invariants in AGENTS.md
   language dropdown as name/description; "Use this location" switches the editor to
   English and fills the structured fields (extra `organization_translations` columns); org
   no longer has a standalone `address` column (done: `ccc8bbf`).
-- **Residual (not done):** the "AI translate" action **inside** the translation editor for
-  *entity content* (as opposed to UI locale files, K1). Tracked here until it is picked up.
+- [x] **K7 — Entity-content AI translate + shared AI layer.** Org/queue text translates from
+  the canonical/default locale through the shared AI job queue (`ai_jobs` + backend worker,
+  instant `pg_notify` kick, retries, provider fallback across free OpenAI-compatible
+  endpoints). Per-translation state (`ai_translated_at`, `ai_model`, `ai_content_hash`,
+  `manual_edited_at`, `field_hashes`) drives the editor status (AI / AI outdated / manual /
+  manual outdated); an identical save is a no-op and sets no manual marker. Weekly quota per
+  account (`AI_ENTITY_TRANSLATE_WEEKLY_LIMIT`, off in dev/test). K1's
+  `/api/admin/translate-locales` runs through the same queue and returns `{ jobId }`
+  (poll `GET /api/ai/jobs/:id`).
 
 ## L — SEO & share ideas (leftovers only)
 

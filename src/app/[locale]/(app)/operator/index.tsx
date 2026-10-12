@@ -14,18 +14,11 @@ import { useAuth, type UserRole } from '@/contexts/auth';
 import { getMyOperatorQueues } from '@/lib/api/queues';
 import { getMyPendingInvitations } from '@/lib/api/invitations';
 import { getMyOperatorAssignmentIds } from '@/lib/api/operators';
+import { dashboardForRole } from '@/lib/role-dashboards';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
 
 type Queue = Tables<'queues'>;
-
-const DASHBOARDS: Record<UserRole, string> = {
-  owner: `${lhref('')}/owner`,
-  user: lhref('/'),
-  operator: `${lhref('')}/operator`,
-  monitor: lhref('/'),
-  reviewer: `${lhref('')}/admin/orgs`,
-};
 
 export default function OperatorDashboard() {
   const { t } = useTranslation();
@@ -112,7 +105,7 @@ export default function OperatorDashboard() {
   function handleSwitch(r: UserRole) {
     switchView(r);
     setShowSwitcher(false);
-    router.replace(DASHBOARDS[r] as any);
+    router.replace(dashboardForRole(r) as any);
   }
 
   if (loading) {

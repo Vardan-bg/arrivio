@@ -18,13 +18,16 @@ import { TimeInput } from '@/components/time-input';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
+import { useLocale } from '@/contexts/locale';
 import { RequireRole } from '@/lib/guards';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
 import { CALENDAR_HORIZONS, type CalendarHorizon } from '@/lib/calendar-horizon';
 import { QUEUE_MODES, getQueueModeConfig, type QueueMode } from '@/lib/queue-modes';
+import { translateGeoAddress } from '@/lib/geocode';
 import { getMyOrganization } from '@/lib/api/organizations';
 import { createQueue } from '@/lib/api/queues';
+import { generateCreateTranslations } from '@/lib/api/translations';
 import { queueMutationError } from '@/lib/queue-errors';
 import { createQueueMonitor } from '@/lib/api/monitors';
 import { createAttendanceOccurrence } from '@/lib/api/attendance';
@@ -94,7 +97,11 @@ export default function CreateQueueScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { user } = useAuth();
+  const { locale, languages } = useLocale();
   const { orgId } = useLocalSearchParams<{ orgId?: string }>();
+  const targetLocales = languages.map((lang) => lang.code).filter((code) => code !== locale);
+  // The languages list can be a bundled fallback: only pin a locale the DB knows.
+  const knownLocale = languages.some((lang) => lang.code === locale) ? locale : undefined;
 
   // Step
   const [step, setStep] = useState(orgId ? 2 : 1);
@@ -128,7 +135,7 @@ export default function CreateQueueScreen() {
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
 
-  function handleLocationSelect(
+  async function handleLocationSelect(
     lat: number,
     lng: number,
     addr: {
@@ -140,22 +147,25 @@ export default function CreateQueueScreen() {
       countryCode: string;
     },
   ) {
-    setLatitude(String(lat));
-    setLongitude(String(lng));
-    setAddress(addr.address || '');
-    setPostcode(addr.postcode || '');
-    setStateRegion(addr.stateRegion || '');
+    // The geocoder answers in English; derive the ISO code / country match from
+    // that original result, then fill the fields in the current UI language.
     const cc = addr.countryCode || '';
-    setCountryCode(cc);
     let match = cc ? COUNTRIES.find((c) => c.code === cc) : null;
     if (!match && addr.country) {
       match = COUNTRIES.find((c) => c.name.toLowerCase() === addr.country!.toLowerCase()) ?? null;
     }
-    setCountry(match ? match.name : addr.country || '');
-    if (match && addr.city && match.cities.includes(addr.city)) {
-      setCity(addr.city);
+    const localized = await translateGeoAddress(addr, locale);
+    setLatitude(String(lat));
+    setLongitude(String(lng));
+    setAddress(localized.address || '');
+    setPostcode(localized.postcode || '');
+    setStateRegion(localized.stateRegion || '');
+    setCountryCode(cc);
+    setCountry(localized.country || (match ? match.name : ''));
+    if (match && localized.city && match.cities.includes(localized.city)) {
+      setCity(localized.city);
     } else {
-      setCity(addr.city || '');
+      setCity(localized.city || '');
     }
   }
 
@@ -296,6 +306,7 @@ export default function CreateQueueScreen() {
       latitude: parseFloat(latitude),
       longitude: parseFloat(longitude),
         working_hours: buildWorkingHoursJson() as any,
+      default_locale: knownLocale,
       });
     } catch (e) {
       setError(queueMutationError(e, t));
@@ -324,6 +335,10 @@ export default function CreateQueueScreen() {
       }
     }
     createQueueMonitor(queue.id).catch(() => {});
+    // Queue the (unmetered, text-API) translations and leave immediately: the
+    // job row itself is the pending marker and the manage screen renders the
+    // status banner from it. Never throws — creation must not fail for this.
+    await generateCreateTranslations('queue', queue.id, targetLocales);
     setLoading(false);
     router.replace(`${lhref('')}/owner/queues/${queue.id}/manage` as any);
   }
@@ -519,6 +534,12 @@ export default function CreateQueueScreen() {
             contentContainerStyle={{ gap: Spacing.three, paddingBottom: 40 }}
           >
             <ThemedText type="title">{t('queue.basicInfo')}</ThemedText>
+
+            {targetLocales.length > 0 ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('translations.createHint', { count: targetLocales.length })}
+              </ThemedText>
+            ) : null}
 
             <SectionCard>
               <ThemedText type="small">{t('queue.name')}</ThemedText>

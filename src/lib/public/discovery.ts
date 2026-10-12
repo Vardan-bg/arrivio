@@ -1,5 +1,6 @@
 import { restGet } from './rest';
 
+import { seoDataId } from '@/lib/seo/data-id';
 import type { DiscoveryOccurrence } from '@/lib/api/attendance';
 import type { OrgWithDistance, ServiceDiscoverItem } from '@/lib/api/browse';
 import { feedRanges } from '@/lib/discovery';
@@ -67,12 +68,13 @@ export function readCachedDiscovery<T>(key: string): T | null {
 
 /**
  * First-render data source for discovery pages: the build-time cache during
- * static export, the serialized `__seo_entity__` during client hydration (so
- * the first render matches the prerendered HTML).
+ * static export, the serialized payload during client hydration (so the first
+ * render matches the prerendered HTML). The payload id is derived from `key`,
+ * so a screen can never read what another mounted screen serialized.
  */
-export function readInitialDiscovery<T>(key: string, elementId = '__seo_entity__'): T | null {
+export function readInitialDiscovery<T>(key: string): T | null {
   if (typeof document !== 'undefined') {
-    const el = document.getElementById(elementId);
+    const el = document.getElementById(seoDataId(key));
     if (el?.textContent) {
       try {
         return JSON.parse(el.textContent) as T;

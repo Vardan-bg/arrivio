@@ -1,5 +1,5 @@
 import { lhref } from '@/lib/i18n/href';
-import { SeoHead } from '@/components/seo-head';
+import { SeoData, SeoHead } from '@/components/seo-head';
 import { generateSeo } from '@/lib/seo/generator';
 import { availableLocales } from '@/lib/seo/available-locales';
 import { useCallback, useRef, useState } from 'react';
@@ -292,7 +292,8 @@ export default function UserDashboard() {
     // between the header and the tabs on device (web has no inset, so it looked
     // fine there).
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <SeoHead meta={homeSeo} data={initialFeed ?? undefined} />
+      <SeoHead meta={homeSeo} />
+      {initialFeed ? <SeoData cacheKey="home" data={initialFeed} /> : null}
       <ThemedView style={styles.tabRow}>
         <Pressable
           style={[styles.tab, tab === 'browse' && { backgroundColor: theme.backgroundSelected }]}
