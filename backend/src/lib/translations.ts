@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
 
+import type postgres from 'postgres';
+
 import { sql } from '../db';
 
 /**
  * Translatable entity content: the fields every `*_translations` row stores,
- * the canonical source shape, and the AI/manual lifecycle state derived from
- * the per-row markers. Used by both the translation routes and the AI job
- * worker so save-time and translate-time agree on what "changed" means.
+ * the canonical source shape, and the AI/manual origin state derived from the
+ * per-row markers. Used by the translation routes (single + batch saves) and
+ * the AI job worker so save-time and translate-time agree on what "changed"
+ * means.
  */
 
 export const TRANSLATION_FIELDS = [
@@ -27,13 +30,14 @@ export const UNTRANSLATED_FIELDS: TranslationField[] = ['postcode', 'country_cod
 export type EntityContent = Record<TranslationField, string>;
 export type EntityKind = 'org' | 'queue';
 
-export type TranslationStatus = 'ai' | 'ai_outdated' | 'manual' | 'manual_outdated' | 'empty';
+/** `ai` = stored text is exactly the AI output, `manual` = edited or written
+ *  by hand, `empty` = no text yet. Freshness is not tracked by design. */
+export type TranslationStatus = 'ai' | 'manual' | 'empty';
 
 export type TranslationRowData = Record<TranslationField, string | null> & {
   ai_translated_at: Date | string | null;
   ai_content_hash: string | null;
   manual_edited_at: Date | string | null;
-  field_hashes: Record<string, string> | null;
 };
 
 export type CanonicalData = {
@@ -42,6 +46,9 @@ export type CanonicalData = {
   latitude: number | null;
   longitude: number | null;
 };
+
+/** The shared client or a transaction handle (`sql.begin`) — same query surface. */
+export type TranslationDb = postgres.ISql;
 
 const TABLES: Record<EntityKind, { table: string; idColumn: string; parent: string }> = {
   org: { table: 'organization_translations', idColumn: 'organization_id', parent: 'organizations' },
@@ -84,8 +91,7 @@ export function contentFromAi(raw: unknown): EntityContent {
     const value = record[field];
     if (value == null) content[field] = '';
     else if (typeof value === 'string') content[field] = value;
-    else if (typeof value === 'number' || typeof value === 'boolean')
-      content[field] = String(value);
+    else if (typeof value === 'number' || typeof value === 'boolean') content[field] = String(value);
     else throw new Error(`ai response field "${field}" is not text`);
   }
   return content;
@@ -95,42 +101,23 @@ export function contentHash(content: EntityContent): string {
   return hashValue(TRANSLATION_FIELDS.map((field) => content[field]).join('\u0000'));
 }
 
-/** Hash of every canonical source value at AI translation time. */
-export function sourceHashes(canonical: EntityContent): Record<TranslationField, string> {
-  const hashes = {} as Record<TranslationField, string>;
-  for (const field of TRANSLATION_FIELDS) hashes[field] = hashValue(canonical[field]);
-  return hashes;
-}
-
 export function hasAnyContent(content: EntityContent): boolean {
   return TRANSLATION_FIELDS.some((field) => content[field] !== '');
 }
 
 /**
- * Lifecycle state of one translation row:
- *  - `empty`            row exists but has no text
- *  - `manual`           content differs from the AI output (or predates AI)
- *  - `ai`               content is exactly what AI produced
- *  - `*_outdated`       a canonical source field changed after the AI snapshot
+ * AI/manual origin of one translation row: `empty` without text, `ai` when the
+ * stored content is exactly what the AI produced, `manual` otherwise (no AI
+ * origin, or edited after generation).
  */
-export function translationStatus(
-  row: TranslationRowData,
-  canonical: EntityContent,
-): { status: TranslationStatus; stale_fields: TranslationField[] } {
+export function translationStatus(row: TranslationRowData): TranslationStatus {
   const content = normalizeContent(row);
-  if (!hasAnyContent(content)) return { status: 'empty', stale_fields: [] };
-  if (!row.ai_translated_at) return { status: 'manual', stale_fields: [] };
-  const stale = TRANSLATION_FIELDS.filter(
-    (field) => (row.field_hashes ?? {})[field] !== hashValue(canonical[field]),
-  );
-  const base = contentHash(content) === row.ai_content_hash ? 'ai' : 'manual';
-  return {
-    status: `${base}${stale.length ? '_outdated' : ''}` as TranslationStatus,
-    stale_fields: stale,
-  };
+  if (!hasAnyContent(content)) return 'empty';
+  if (!row.ai_translated_at) return 'manual';
+  return contentHash(content) === row.ai_content_hash ? 'ai' : 'manual';
 }
 
-/** True when the row holds content a re-translate would overwrite. */
+/** True when the row holds content a create-time re-translate would overwrite. */
 export function isManuallyEdited(row: TranslationRowData): boolean {
   const content = normalizeContent(row);
   if (!hasAnyContent(content)) return false;
@@ -138,8 +125,12 @@ export function isManuallyEdited(row: TranslationRowData): boolean {
   return contentHash(content) !== row.ai_content_hash;
 }
 
-export async function loadCanonical(kind: EntityKind, id: string): Promise<CanonicalData | null> {
-  const [row] = await sql<
+export async function loadCanonical(
+  kind: EntityKind,
+  id: string,
+  db: TranslationDb = sql,
+): Promise<CanonicalData | null> {
+  const [row] = await db<
     {
       default_locale: string;
       name: string | null;
@@ -155,7 +146,7 @@ export async function loadCanonical(kind: EntityKind, id: string): Promise<Canon
     }[]
   >`select default_locale, name, description, address, city, state_region, postcode, country,
            country_code, latitude, longitude
-    from ${sql(TABLES[kind].parent)} where id = ${id}`;
+    from ${db(TABLES[kind].parent)} where id = ${id}`;
   if (!row) return null;
   return {
     defaultLocale: row.default_locale,
@@ -169,24 +160,21 @@ export async function loadTranslationRow(
   kind: EntityKind,
   id: string,
   locale: string,
+  db: TranslationDb = sql,
 ): Promise<TranslationRowData | null> {
   const { table, idColumn } = TABLES[kind];
-  const [row] = await sql<TranslationRowData[]>`
+  const [row] = await db<TranslationRowData[]>`
     select name, description, address, city, state_region, postcode, country, country_code,
-           ai_translated_at, ai_content_hash, manual_edited_at, field_hashes
-    from ${sql(table)}
-    where ${sql(idColumn)} = ${id} and locale = ${locale}`;
+           ai_translated_at, ai_content_hash, manual_edited_at
+    from ${db(table)}
+    where ${db(idColumn)} = ${id} and locale = ${locale}`;
   return row ?? null;
 }
 
 export type TranslationBundle = {
   defaultLocale: string;
   canonical: EntityContent & { latitude: number | null; longitude: number | null };
-  translations: (TranslationRowData & {
-    locale: string;
-    status: TranslationStatus;
-    stale_fields: TranslationField[];
-  })[];
+  translations: (TranslationRowData & { locale: string; status: TranslationStatus })[];
 };
 
 export async function translationBundle(
@@ -198,7 +186,7 @@ export async function translationBundle(
   const { table, idColumn } = TABLES[kind];
   const rows = await sql<(TranslationRowData & { locale: string })[]>`
     select locale, name, description, address, city, state_region, postcode, country, country_code,
-           ai_translated_at, ai_content_hash, manual_edited_at, field_hashes
+           ai_translated_at, ai_content_hash, manual_edited_at
     from ${sql(table)} where ${sql(idColumn)} = ${id} order by locale`;
   return {
     defaultLocale: canonical.defaultLocale,
@@ -207,18 +195,28 @@ export async function translationBundle(
       latitude: canonical.latitude,
       longitude: canonical.longitude,
     },
-    translations: rows.map((row) => ({
-      ...row,
-      ...translationStatus(row, canonical.content),
-    })),
+    translations: rows.map((row) => ({ ...row, status: translationStatus(row) })),
   };
 }
 
 /**
- * Manual save. A save that does not change the stored content is a no-op (no
- * `updated_at` bump, no manual marker). When the content changes, the manual
- * marker is set only if the new content differs from the AI output — restoring
- * the AI text clears it. AI columns are never touched here.
+ * AI origin of a saved draft: the job whose output the editor is confirming.
+ * Stamping these values keeps the AI-vs-manual distinction (`contentHash`
+ * equality with the stored text = untouched AI output).
+ */
+export type AiOrigin = {
+  contentHash: string;
+  model: string | null;
+  translatedAt: Date | string | null;
+};
+
+/**
+ * Persist one locale. A save whose content is identical to the stored content
+ * is a no-op (no `updated_at` bump, no manual marker) — unless it carries an
+ * AI origin, which must be stamped even for identical text (the user is
+ * confirming AI output). Without an origin the existing AI columns are kept,
+ * and the manual marker is derived by comparing the content to the stored AI
+ * output hash: restoring the AI text clears it.
  */
 export async function saveManualTranslation(
   kind: EntityKind,
@@ -227,58 +225,64 @@ export async function saveManualTranslation(
   content: EntityContent,
   userId: string,
   existing: TranslationRowData | null,
+  opts: { db?: TranslationDb; aiOrigin?: AiOrigin | null } = {},
 ): Promise<{ changed: boolean }> {
-  if (!hasAnyContent(content)) {
-    if (!existing) return { changed: false };
+  const db = opts.db ?? sql;
+  const origin = opts.aiOrigin ?? null;
+  if (!origin) {
+    if (!hasAnyContent(content) && !existing) return { changed: false };
+    if (existing && contentHash(content) === contentHash(normalizeContent(existing))) {
+      return { changed: false };
+    }
   }
-  if (existing && contentHash(content) === contentHash(normalizeContent(existing))) {
-    return { changed: false };
-  }
-  const restoresAi = existing?.ai_content_hash
-    ? contentHash(content) === existing.ai_content_hash
-    : false;
+  const aiContentHash = origin ? origin.contentHash : (existing?.ai_content_hash ?? null);
+  const manualAt = aiContentHash && contentHash(content) === aiContentHash ? null : new Date();
   const { table, idColumn } = TABLES[kind];
-  await sql`
-    insert into ${sql(table)}
-      (${sql(idColumn)}, locale, name, description, address, city, state_region, postcode, country,
-       country_code, manual_edited_at, updated_by, updated_at)
+  await db`
+    insert into ${db(table)} as t
+      (${db(idColumn)}, locale, name, description, address, city, state_region, postcode, country,
+       country_code, ai_translated_at, ai_model, ai_content_hash, manual_edited_at, updated_by,
+       updated_at)
     values (${id}, ${locale}, ${content.name}, ${content.description}, ${content.address},
             ${content.city}, ${content.state_region}, ${content.postcode}, ${content.country},
-            ${content.country_code}, ${restoresAi ? null : new Date()}, ${userId}, now())
-    on conflict (${sql(idColumn)}, locale) do update set
+            ${content.country_code}, ${origin?.translatedAt ?? null}, ${origin?.model ?? null},
+            ${origin?.contentHash ?? null}, ${manualAt}, ${userId}, now())
+    on conflict (${db(idColumn)}, locale) do update set
       name = excluded.name, description = excluded.description, address = excluded.address,
       city = excluded.city, state_region = excluded.state_region, postcode = excluded.postcode,
       country = excluded.country, country_code = excluded.country_code,
+      ai_translated_at = coalesce(excluded.ai_translated_at, t.ai_translated_at),
+      ai_model = coalesce(excluded.ai_model, t.ai_model),
+      ai_content_hash = coalesce(excluded.ai_content_hash, t.ai_content_hash),
       manual_edited_at = excluded.manual_edited_at,
       updated_by = excluded.updated_by, updated_at = now()`;
   return { changed: true };
 }
 
-/** Worker-side upsert of an AI translation, with the full AI metadata. */
+/** Worker-side upsert of an AI translation (create-time apply mode). */
 export async function applyAiTranslation(
   kind: EntityKind,
   id: string,
   locale: string,
   content: EntityContent,
-  meta: { userId: string; provider: string; model: string; canonical: EntityContent },
+  meta: { userId: string; provider: string; model: string },
 ): Promise<void> {
   const { table, idColumn } = TABLES[kind];
   await sql`
     insert into ${sql(table)}
       (${sql(idColumn)}, locale, name, description, address, city, state_region, postcode, country,
-       country_code, ai_translated_at, ai_model, ai_content_hash, field_hashes, manual_edited_at,
+       country_code, ai_translated_at, ai_model, ai_content_hash, manual_edited_at,
        updated_by, updated_at)
     values (${id}, ${locale}, ${content.name}, ${content.description}, ${content.address},
             ${content.city}, ${content.state_region}, ${content.postcode}, ${content.country},
             ${content.country_code}, now(), ${`${meta.provider}:${meta.model}`},
-            ${contentHash(content)}, ${sql.json(sourceHashes(meta.canonical) as never)}, null,
-            ${meta.userId}, now())
+            ${contentHash(content)}, null, ${meta.userId}, now())
     on conflict (${sql(idColumn)}, locale) do update set
       name = excluded.name, description = excluded.description, address = excluded.address,
       city = excluded.city, state_region = excluded.state_region, postcode = excluded.postcode,
       country = excluded.country, country_code = excluded.country_code,
       ai_translated_at = excluded.ai_translated_at, ai_model = excluded.ai_model,
-      ai_content_hash = excluded.ai_content_hash, field_hashes = excluded.field_hashes,
+      ai_content_hash = excluded.ai_content_hash,
       manual_edited_at = excluded.manual_edited_at,
       updated_by = excluded.updated_by, updated_at = now()`;
 }

@@ -814,19 +814,14 @@
     "editingTranslation": "Editing a translation",
     "statusMissing": "No translation yet",
     "statusAi": "AI translation",
-    "statusAiOutdated": "AI translation · source changed",
     "statusManual": "Edited manually",
-    "statusManualOutdated": "Edited manually · source changed",
     "aiTranslate": "Translate with AI",
     "aiRetranslate": "Re-translate with AI (overwrites manual edits)",
-    "aiSaveFirst": "Save your edits first.",
+    "aiDiscarded": "You edited this language while it was generating — the result was discarded. Translate again to replace it.",
     "aiLimit": "Weekly AI translation limit reached.",
     "aiNotConfigured": "AI is not configured on the server.",
-    "aiSkippedManual": "Skipped: this translation was edited manually. Re-translate to overwrite it.",
     "aiSkipped": "Skipped.",
     "markerAi": "AI",
-    "markerAiOutdated": "AI!",
-    "markerManual": "✎",
-    "markerManualOutdated": "✎!"
+    "markerManual": "✎"
   }
 }

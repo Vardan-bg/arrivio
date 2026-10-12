@@ -139,58 +139,88 @@ describe('entity AI translation', () => {
         ai_model: string | null;
         ai_content_hash: string | null;
         manual_edited_at: Date | null;
-        field_hashes: Record<string, string>;
       }[]
-    >`select name, ai_translated_at, ai_model, ai_content_hash, manual_edited_at, field_hashes
+    >`select name, ai_translated_at, ai_model, ai_content_hash, manual_edited_at
       from organization_translations where organization_id = ${orgId} and locale = 'hy'`;
     expect(row.name).toBe('AI Name');
     expect(row.ai_translated_at).not.toBeNull();
     expect(row.ai_model).toBe('gemini:test-model');
     expect(row.ai_content_hash).toBeTruthy();
     expect(row.manual_edited_at).toBeNull();
-    expect(Object.keys(row.field_hashes).sort()).toEqual([
-      'address',
-      'city',
-      'country',
-      'country_code',
-      'description',
-      'name',
-      'postcode',
-      'state_region',
-    ]);
 
     const bundle = await app.inject({
       method: 'GET',
       url: `/api/orgs/${orgId}/translations`,
       headers: auth(ownerToken),
     });
-    const body = bundle.json() as {
-      translations: { locale: string; status: string; stale_fields: string[] }[];
-    };
+    const body = bundle.json() as { translations: { locale: string; status: string }[] };
     const hy = body.translations.find((row) => row.locale === 'hy');
     expect(hy?.status).toBe('ai');
-    expect(hy?.stale_fields).toEqual([]);
   });
 
-  it('flags the translation outdated when the canonical source changes', async () => {
+  it('generates draft-only translations without persisting them', async () => {
     const app = await getApp();
-    await app.inject({
-      method: 'PUT',
-      url: `/api/orgs/${orgId}/translations/en`,
-      headers: auth(ownerToken),
-      payload: { name: 'Sunrise Cafe 2' },
+    // The job must translate the client's source snapshot, not the stored
+    // canonical text (the editor may hold unsaved source edits).
+    // Holder object: TS cannot track closure assignments on a plain `let`.
+    const captured: { source: Record<string, unknown> | null } = { source: null };
+    mockedChat.mockImplementationOnce(async ({ input }) => {
+      captured.source = (input as { content: Record<string, unknown> }).content;
+      return { json: AI_CONTENT, text: '{}', provider: 'gemini', model: 'test-model', usage: null };
     });
-    const bundle = await app.inject({
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/orgs/${orgId}/translations/ai`,
+      headers: auth(ownerToken),
+      payload: {
+        locales: ['de'],
+        draftOnly: true,
+        source: { name: 'Unsaved Source', description: 'Draft', country_code: 'AM' },
+      },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const jobId = (res.json() as { jobId: string }).jobId;
+    await runAiJobPass();
+
+    const jobRes = await app.inject({
       method: 'GET',
-      url: `/api/orgs/${orgId}/translations`,
+      url: `/api/ai/jobs/${jobId}`,
       headers: auth(ownerToken),
     });
-    const body = bundle.json() as {
-      translations: { locale: string; status: string; stale_fields: string[] }[];
+    const { job } = jobRes.json() as {
+      job: {
+        status: string;
+        provider: string;
+        result: { translations: Record<string, Record<string, unknown>> };
+      };
     };
-    const hy = body.translations.find((row) => row.locale === 'hy');
-    expect(hy?.status).toBe('ai_outdated');
-    expect(hy?.stale_fields).toEqual(['name']);
+    expect(job.status).toBe('done');
+    expect(job.provider).toBe('gemini');
+    expect(captured.source?.name).toBe('Unsaved Source');
+    const generated = job.result.translations.de;
+    expect(generated.name).toBe('AI Name');
+    expect(typeof generated.contentHash).toBe('string');
+
+    // Nothing was written: the generated text is a draft until Save.
+    const [row] = await sql`
+      select name from organization_translations
+      where organization_id = ${orgId} and locale = 'de'`;
+    expect(row).toBeUndefined();
+
+    await sql`delete from ai_jobs where id = ${jobId}`;
+  });
+
+  it('requires a source snapshot for draft-only jobs', async () => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/orgs/${orgId}/translations/ai`,
+      headers: auth(ownerToken),
+      payload: { locales: ['de'], draftOnly: true },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: 'source_required' });
   });
 
   it('marks a manual edit, skips it on re-translate, and overwrites only on request', async () => {
@@ -211,9 +241,7 @@ describe('entity AI translation', () => {
       headers: auth(ownerToken),
     });
     const manualBody = manual.json() as { translations: { locale: string; status: string }[] };
-    expect(manualBody.translations.find((row) => row.locale === 'hy')?.status).toBe(
-      'manual_outdated',
-    );
+    expect(manualBody.translations.find((row) => row.locale === 'hy')?.status).toBe('manual');
 
     // Without overwrite the worker leaves manual content alone.
     const skipRes = await app.inject({
@@ -266,6 +294,142 @@ describe('entity AI translation', () => {
       where organization_id = ${orgId} and locale = 'hy'`;
     expect(row.name).toBe('AI Name');
     expect(row.manual_edited_at).toBeNull();
+  });
+
+  it('batch save writes the canonical language and stamps AI origin together', async () => {
+    const app = await getApp();
+    // Generate a draft (nothing persisted), then confirm it with one batch
+    // that also edits the canonical language — the editor's acceptance flow.
+    const gen = await app.inject({
+      method: 'POST',
+      url: `/api/orgs/${orgId}/translations/ai`,
+      headers: auth(ownerToken),
+      payload: { locales: ['it'], draftOnly: true, source: { name: 'Source' } },
+    });
+    const jobId = (gen.json() as { jobId: string }).jobId;
+    await runAiJobPass();
+    const jobRes = await app.inject({
+      method: 'GET',
+      url: `/api/ai/jobs/${jobId}`,
+      headers: auth(ownerToken),
+    });
+    const job = (
+      jobRes.json() as {
+        job: { result: { translations: Record<string, Record<string, unknown>> } };
+      }
+    ).job;
+    const { contentHash, ...generatedContent } = job.result.translations.it as Record<
+      string,
+      string
+    > & { contentHash: string };
+
+    const batch = await app.inject({
+      method: 'POST',
+      url: `/api/orgs/${orgId}/translations/batch`,
+      headers: auth(ownerToken),
+      payload: {
+        translations: [
+          { locale: 'en', name: 'Batch Source' },
+          { locale: 'it', ...generatedContent, aiJobId: jobId },
+        ],
+      },
+    });
+    expect(batch.statusCode, batch.body).toBe(200);
+
+    const [canonical] = await sql<{ name: string }[]>`
+      select name from organizations where id = ${orgId}`;
+    expect(canonical.name).toBe('Batch Source');
+
+    const [row] = await sql<
+      {
+        ai_translated_at: Date | null;
+        ai_model: string | null;
+        ai_content_hash: string | null;
+        manual_edited_at: Date | null;
+      }[]
+    >`select ai_translated_at, ai_model, ai_content_hash, manual_edited_at
+      from organization_translations where organization_id = ${orgId} and locale = 'it'`;
+    expect(row.ai_translated_at).not.toBeNull();
+    expect(row.ai_model).toBe('gemini:test-model');
+    expect(row.ai_content_hash).toBe(contentHash);
+    expect(row.manual_edited_at).toBeNull();
+
+    const bundle = await app.inject({
+      method: 'GET',
+      url: `/api/orgs/${orgId}/translations`,
+      headers: auth(ownerToken),
+    });
+    const bundleBody = bundle.json() as { translations: { locale: string; status: string }[] };
+    expect(bundleBody.translations.find((t) => t.locale === 'it')?.status).toBe('ai');
+
+    // Editing the generated text (same origin job) flips it to manual while
+    // keeping the AI output hash as the comparison baseline.
+    const edited = await app.inject({
+      method: 'POST',
+      url: `/api/orgs/${orgId}/translations/batch`,
+      headers: auth(ownerToken),
+      payload: { translations: [{ locale: 'it', name: 'My edit', aiJobId: jobId }] },
+    });
+    expect(edited.statusCode, edited.body).toBe(200);
+
+    const [after] = await sql<
+      { ai_content_hash: string | null; manual_edited_at: Date | null }[]
+    >`select ai_content_hash, manual_edited_at
+      from organization_translations where organization_id = ${orgId} and locale = 'it'`;
+    expect(after.ai_content_hash).toBe(contentHash);
+    expect(after.manual_edited_at).not.toBeNull();
+
+    const editedBundle = await app.inject({
+      method: 'GET',
+      url: `/api/orgs/${orgId}/translations`,
+      headers: auth(ownerToken),
+    });
+    const editedBody = editedBundle.json() as {
+      translations: { locale: string; status: string }[];
+    };
+    expect(editedBody.translations.find((t) => t.locale === 'it')?.status).toBe('manual');
+
+    await sql`delete from ai_jobs where id = ${jobId}`;
+  });
+
+  it('batch save is atomic: an invalid entry writes nothing', async () => {
+    const app = await getApp();
+    const [before] = await sql<{ name: string }[]>`
+      select name from organization_translations
+      where organization_id = ${orgId} and locale = 'hy'`;
+
+    const unknownLocale = await app.inject({
+      method: 'POST',
+      url: `/api/orgs/${orgId}/translations/batch`,
+      headers: auth(ownerToken),
+      payload: {
+        translations: [
+          { locale: 'hy', name: 'Should not land' },
+          { locale: 'zz-ZZ', name: 'Unknown' },
+        ],
+      },
+    });
+    expect(unknownLocale.statusCode).toBe(400);
+    expect(unknownLocale.json()).toEqual({ error: 'unknown_locale' });
+
+    const badOrigin = await app.inject({
+      method: 'POST',
+      url: `/api/orgs/${orgId}/translations/batch`,
+      headers: auth(ownerToken),
+      payload: {
+        translations: [
+          { locale: 'hy', name: 'Should not land either' },
+          { locale: 'it', name: 'x', aiJobId: '11111111-1111-1111-1111-111111111111' },
+        ],
+      },
+    });
+    expect(badOrigin.statusCode).toBe(400);
+    expect(badOrigin.json()).toEqual({ error: 'invalid_ai_job' });
+
+    const [after] = await sql<{ name: string }[]>`
+      select name from organization_translations
+      where organization_id = ${orgId} and locale = 'hy'`;
+    expect(after.name).toBe(before.name);
   });
 
   it('translates entity content through the text APIs when configured', async () => {
@@ -439,7 +603,25 @@ describe('entity AI translation', () => {
     });
     expect(wrongEntityKind.statusCode).toBe(403);
 
+    // A draft-only job (the editor's generation) must not drive the banner: it
+    // persists nothing, so "Translations generated…" keeps referring to the
+    // last applying job.
+    const draft = await app.inject({
+      method: 'POST',
+      url: `/api/queues/${queueId}/translations/ai`,
+      headers: auth(ownerToken),
+      payload: { locales: ['de'], draftOnly: true, source: { name: 'Draft source' } },
+    });
+    expect(draft.statusCode, draft.body).toBe(200);
+    const draftJobId = (draft.json() as { jobId: string }).jobId;
+    const stillMarker = await app.inject({
+      method: 'GET',
+      url: `/api/ai/jobs?entity=queue&id=${queueId}`,
+      headers: auth(ownerToken),
+    });
+    expect((stillMarker.json() as { job: { id: string } }).job.id).toBe(jobId);
+
     // Leave no queued job behind for later files in this worker.
-    await sql`delete from ai_jobs where id = ${jobId}`;
+    await sql`delete from ai_jobs where id in ${sql([jobId, draftJobId])}`;
   });
 });

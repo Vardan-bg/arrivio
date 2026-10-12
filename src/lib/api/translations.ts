@@ -1,6 +1,8 @@
 import { apiFetch } from '@/lib/api-client';
 
-export type TranslationStatus = 'ai' | 'ai_outdated' | 'manual' | 'manual_outdated' | 'empty';
+/** `ai` = stored text is exactly the AI output, `manual` = edited/written by
+ *  hand, `empty` = no text yet. Freshness is not tracked by design. */
+export type TranslationStatus = 'ai' | 'manual' | 'empty';
 
 export type TranslationRow = {
   locale: string;
@@ -14,10 +16,8 @@ export type TranslationRow = {
   country_code?: string | null;
   latitude?: number | null;
   longitude?: number | null;
-  /** Lifecycle state of the translation (absent on the canonical row). */
+  /** Origin of the stored text (absent on the canonical row). */
   status?: TranslationStatus;
-  /** Canonical fields that changed after the last AI translation. */
-  stale_fields?: string[];
   ai_translated_at?: string | null;
   manual_edited_at?: string | null;
 };
@@ -44,23 +44,39 @@ export type TranslationInput = {
 /** `changed: false` means the save was a no-op (content identical). */
 export type SaveTranslationResult = { ok: true; changed: boolean };
 
+/**
+ * One locale of an atomic batch save. `aiJobId` attaches the draft-only AI job
+ * the text was generated from, so the backend can stamp the AI origin (and the
+ * manual marker when the user edited the generated text).
+ */
+export type TranslationSaveEntry = TranslationInput & { locale: string; aiJobId?: string };
+
 export function getOrgTranslations(orgId: string): Promise<TranslationBundle> {
   return apiFetch(`/api/orgs/${orgId}/translations`);
 }
 
-export function saveOrgTranslation(
+/** Save every edited locale in one transaction (all land, or none). */
+export function saveOrgTranslations(
   orgId: string,
-  locale: string,
-  body: TranslationInput,
+  translations: TranslationSaveEntry[],
 ): Promise<SaveTranslationResult> {
-  return apiFetch(`/api/orgs/${orgId}/translations/${locale}`, { method: 'PUT', body });
+  return apiFetch(`/api/orgs/${orgId}/translations/batch`, {
+    method: 'POST',
+    body: { translations },
+  });
 }
 
 export type AiTranslateInput = {
   locales: string[];
-  overwrite?: boolean;
   /** false = dedicated text-translation APIs only (no AI tokens); default true. */
   useAi?: boolean;
+  /**
+   * Editor draft generation: translate `source` (the current canonical editor
+   * fields, unsaved edits included) and return the generated fields in the job
+   * result. Nothing is persisted — the explicit Save confirms the drafts.
+   */
+  draftOnly?: boolean;
+  source?: TranslationInput;
 };
 
 export function aiTranslateOrg(orgId: string, body: AiTranslateInput): Promise<{ jobId: string }> {
@@ -71,12 +87,15 @@ export function getQueueTranslations(queueId: string): Promise<TranslationBundle
   return apiFetch(`/api/queues/${queueId}/translations`);
 }
 
-export function saveQueueTranslation(
+/** Save every edited locale in one transaction (all land, or none). */
+export function saveQueueTranslations(
   queueId: string,
-  locale: string,
-  body: TranslationInput,
+  translations: TranslationSaveEntry[],
 ): Promise<SaveTranslationResult> {
-  return apiFetch(`/api/queues/${queueId}/translations/${locale}`, { method: 'PUT', body });
+  return apiFetch(`/api/queues/${queueId}/translations/batch`, {
+    method: 'POST',
+    body: { translations },
+  });
 }
 
 export function aiTranslateQueue(
@@ -89,8 +108,9 @@ export function aiTranslateQueue(
 /**
  * Create-time auto-translation: translate a freshly created org/queue into
  * every other enabled language, using the dedicated text APIs only (no AI
- * tokens, and therefore unmetered). Never throws — creation must not fail
- * because translation is unavailable; returns the job id, or null when
+ * tokens, and therefore unmetered). Applied server-side (the create-time
+ * workflow persists translations directly). Never throws — creation must not
+ * fail because translation is unavailable; returns the job id, or null when
  * nothing was queued (no targets, or no text API configured).
  */
 export async function generateCreateTranslations(

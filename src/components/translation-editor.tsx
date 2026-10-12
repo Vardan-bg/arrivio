@@ -18,10 +18,10 @@ import {
   aiTranslateQueue,
   getOrgTranslations,
   getQueueTranslations,
-  saveOrgTranslation,
-  saveQueueTranslation,
+  saveOrgTranslations,
+  saveQueueTranslations,
   type TranslationBundle,
-  type TranslationInput,
+  type TranslationSaveEntry,
   type TranslationStatus,
 } from '@/lib/api/translations';
 import { translateGeoAddress, type GeoAddress } from '@/lib/geocode';
@@ -65,6 +65,38 @@ function fieldsFor(bundle: TranslationBundle, locale: string): Fields {
   };
 }
 
+/** A generated draft row as returned in a draft-only job's result. */
+type GeneratedRow = Partial<
+  Record<'name' | 'description' | 'address' | 'city' | 'state_region' | 'postcode' | 'country' | 'country_code', string>
+> & { contentHash?: unknown };
+
+function fieldsFrom(row: GeneratedRow): Fields {
+  return {
+    name: row.name ?? '',
+    description: row.description ?? '',
+    address: row.address ?? '',
+    city: row.city ?? '',
+    stateRegion: row.state_region ?? '',
+    postcode: row.postcode ?? '',
+    country: row.country ?? '',
+    countryCode: row.country_code ?? '',
+  };
+}
+
+/** Editor fields → the wire shape used for AI sources and saves. */
+function contentOf(fields: Fields) {
+  return {
+    name: fields.name,
+    description: fields.description,
+    address: fields.address,
+    city: fields.city,
+    state_region: fields.stateRegion,
+    postcode: fields.postcode,
+    country: fields.country,
+    country_code: fields.countryCode,
+  };
+}
+
 function Flag({ code }: { code: string }) {
   const uri = flagUrl(code);
   if (!uri) return null;
@@ -75,9 +107,11 @@ export type TranslationEditorHandle = { saveAll: () => Promise<void> };
 
 /**
  * Content-language editor for an entity. Pick a language, edit its text; drafts
- * are kept per language so switching does not lose unsaved edits. The host
- * screen's Save calls `saveAll()` (via ref), which persists every edited
- * language at once (the default language writes the canonical columns).
+ * are kept per language so switching does not lose unsaved edits. AI generation
+ * is just another way of filling the target language's fields: it translates
+ * the current canonical-language draft (unsaved edits included) and returns the
+ * text as an unsaved draft — only the host screen's Save persists anything,
+ * atomically via the batch endpoint.
  */
 export const TranslationEditor = forwardRef<
   TranslationEditorHandle,
@@ -95,20 +129,35 @@ export const TranslationEditor = forwardRef<
     longitude: null,
   });
   const [open, setOpen] = useState(false);
-  /** Unsaved edits exist for the current language (blocks AI translate). */
-  const [dirty, setDirty] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMsg, setAiMsg] = useState<string | null>(null);
+  /** Unsaved drafts per language (the current one lives in `fields`). */
   const drafts = useRef<Record<string, Fields>>({});
+  /** Languages with unsaved edits; Save persists exactly these. */
   const edited = useRef<Set<string>>(new Set());
+  /** Draft-only AI job each language's generated text came from (Save origin). */
+  const aiJobIds = useRef<Record<string, string>>({});
+  /** Per-language edit counter: a generation whose target was edited while the
+   *  job ran is discarded instead of overwriting the newer text. */
+  const revisions = useRef<Record<string, number>>({});
+  /** False after unmount: ends an in-flight generation poll. */
+  const alive = useRef(true);
   // Initial content language: the topbar language when it is editable, captured
   // once so a later topbar change never discards unsaved drafts.
   const initialLocaleRef = useRef(
     languages.some((lang) => lang.code === uiLocale) ? uiLocale : null,
   );
 
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+
   const load = kind === 'org' ? getOrgTranslations : getQueueTranslations;
-  const save = kind === 'org' ? saveOrgTranslation : saveQueueTranslation;
+  const saveBatch = kind === 'org' ? saveOrgTranslations : saveQueueTranslations;
+  const requestAi = kind === 'org' ? aiTranslateOrg : aiTranslateQueue;
 
   useEffect(() => {
     let cancelled = false;
@@ -123,10 +172,11 @@ export const TranslationEditor = forwardRef<
           latitude: b.canonical.latitude ?? null,
           longitude: b.canonical.longitude ?? null,
         });
-        setDirty(false);
         setAiMsg(null);
         drafts.current = {};
         edited.current = new Set();
+        aiJobIds.current = {};
+        revisions.current = {};
       })
       .catch(() => {});
     return () => {
@@ -139,11 +189,11 @@ export const TranslationEditor = forwardRef<
     bundle && !isDefault ? bundle.translations.find((x) => x.locale === locale) : null;
   const currentStatus = currentRow?.status;
 
-  /** Patch the current language's fields and mark it dirty. */
+  /** Patch the current language's fields, marking it dirty for Save. */
   function patch(p: Partial<Fields>) {
     setFields((prev) => ({ ...prev, ...p }));
     edited.current.add(locale);
-    setDirty(true);
+    revisions.current[locale] = (revisions.current[locale] ?? 0) + 1;
   }
 
   /** Switch language, stashing the current draft and restoring the next one. */
@@ -156,6 +206,13 @@ export const TranslationEditor = forwardRef<
     setLocale(next);
     setFields(drafts.current[next] ?? fieldsFor(bundle, next));
     setOpen(false);
+  }
+
+  /** The canonical-language editor state, unsaved edits included — the source
+   *  AI generation translates from. */
+  function sourceSnapshot(): Fields {
+    if (!bundle) return EMPTY;
+    return drafts.current[bundle.defaultLocale] ?? fieldsFor(bundle, bundle.defaultLocale);
   }
 
   /**
@@ -180,31 +237,29 @@ export const TranslationEditor = forwardRef<
     });
   }
 
-  /** Persist every edited language (called by the host screen's Save). */
+  /**
+   * Persist every edited language (called by the host screen's Save). One
+   * atomic batch: either all languages land or none — on failure the drafts
+   * stay intact for a retry. AI-generated drafts carry the job they came from
+   * so the backend can stamp the AI origin.
+   */
   async function saveAll() {
     if (!bundle) return;
-    const targets: [string, Fields][] = [];
+    const entries: TranslationSaveEntry[] = [];
     for (const loc of edited.current) {
       const f = loc === locale ? fields : drafts.current[loc];
-      if (f) targets.push([loc, f]);
+      if (!f) continue;
+      const jobId = aiJobIds.current[loc];
+      entries.push({
+        locale: loc,
+        ...contentOf(f),
+        ...(includeLocation ? { latitude: coords.latitude, longitude: coords.longitude } : {}),
+        ...(jobId ? { aiJobId: jobId } : {}),
+      });
     }
-    if (targets.length === 0) return;
+    if (entries.length === 0) return;
 
-    for (const [loc, f] of targets) {
-      const location: TranslationInput = includeLocation
-        ? {
-            address: f.address,
-            city: f.city,
-            state_region: f.stateRegion,
-            postcode: f.postcode,
-            country: f.country,
-            country_code: f.countryCode,
-            latitude: coords.latitude,
-            longitude: coords.longitude,
-          }
-        : {};
-      await save(id, loc, { name: f.name, description: f.description, ...location });
-    }
+    await saveBatch(id, entries);
 
     const fresh = await load(id);
     setBundle(fresh);
@@ -213,23 +268,20 @@ export const TranslationEditor = forwardRef<
       latitude: fresh.canonical.latitude ?? null,
       longitude: fresh.canonical.longitude ?? null,
     });
-    setDirty(false);
     setAiMsg(null);
     drafts.current = {};
     edited.current = new Set();
+    aiJobIds.current = {};
+    revisions.current = {};
   }
 
-  /** Lifecycle label for a translation row (the current language). */
+  /** Origin label for a translation row. */
   function statusLabel(status: TranslationStatus | undefined): string {
     switch (status) {
       case 'ai':
         return t('translations.statusAi', 'AI translation');
-      case 'ai_outdated':
-        return t('translations.statusAiOutdated', 'AI translation · source changed');
       case 'manual':
         return t('translations.statusManual', 'Edited manually');
-      case 'manual_outdated':
-        return t('translations.statusManualOutdated', 'Edited manually · source changed');
       default:
         return t('translations.statusMissing', 'No translation yet');
     }
@@ -242,59 +294,58 @@ export const TranslationEditor = forwardRef<
     switch (row?.status) {
       case 'ai':
         return t('translations.markerAi', 'AI');
-      case 'ai_outdated':
-        return t('translations.markerAiOutdated', 'AI!');
       case 'manual':
         return t('translations.markerManual', '✎');
-      case 'manual_outdated':
-        return t('translations.markerManualOutdated', '✎!');
       default:
         return null;
     }
   }
 
   /**
-   * Queue an AI translation of the current language (one job, shared worker).
-   * A manually edited row is only overwritten with the explicit re-translate
-   * button; the job result is applied server-side, then the bundle is reloaded.
+   * Generate the current language as an unsaved draft (one job, shared worker).
+   * The job translates the current canonical editor fields — unsaved source
+   * edits included — and returns the text in its result; nothing is persisted.
+   * A result for a target that was edited while the job ran is discarded.
    */
   async function runAi() {
     if (!bundle || isDefault) return;
+    const target = locale;
     setAiBusy(true);
     setAiMsg(null);
     try {
-      const overwrite = currentStatus === 'manual' || currentStatus === 'manual_outdated';
-      const { jobId } =
-        kind === 'org'
-          ? await aiTranslateOrg(id, { locales: [locale], overwrite })
-          : await aiTranslateQueue(id, { locales: [locale], overwrite });
-      const job = await waitForAiJob(jobId);
-      const result = (job.result ?? {}) as {
-        applied?: string[];
-        skipped?: { locale: string; reason: string }[];
-      };
-      const fresh = await load(id);
-      setBundle(fresh);
-      setFields(fieldsFor(fresh, locale));
-      setCoords({
-        latitude: fresh.canonical.latitude ?? null,
-        longitude: fresh.canonical.longitude ?? null,
+      const revisionAtStart = revisions.current[target] ?? 0;
+      const { jobId } = await requestAi(id, {
+        locales: [target],
+        draftOnly: true,
+        source: contentOf(sourceSnapshot()),
       });
-      setDirty(false);
-      drafts.current = {};
-      edited.current = new Set();
-      const skip = result.skipped?.find((entry) => entry.locale === locale);
-      if (skip?.reason === 'manual_edits') {
+      const job = await waitForAiJob(jobId, { stopped: () => !alive.current });
+      const result = (job.result ?? {}) as {
+        translations?: Record<string, GeneratedRow | undefined>;
+      };
+      const generated = result.translations?.[target];
+      if (!generated) {
+        setAiMsg(t('translations.aiSkipped', 'Skipped.'));
+        return;
+      }
+      if ((revisions.current[target] ?? 0) !== revisionAtStart) {
+        // The user typed in this language while the job ran: their text wins.
         setAiMsg(
           t(
-            'translations.aiSkippedManual',
-            'Skipped: this translation was edited manually. Re-translate to overwrite it.',
+            'translations.aiDiscarded',
+            'You edited this language while it was generating — the result was discarded. Translate again to replace it.',
           ),
         );
-      } else if (!result.applied?.includes(locale)) {
-        setAiMsg(t('translations.aiSkipped', 'Skipped.'));
+        return;
       }
+      const generatedFields = fieldsFrom(generated);
+      aiJobIds.current[target] = jobId;
+      edited.current.add(target);
+      // The user may have switched languages while the job ran.
+      if (target === locale) setFields(generatedFields);
+      else drafts.current[target] = generatedFields;
     } catch (err) {
+      if (!alive.current) return; // unmounted: the poll cancellation is not an error
       setAiMsg(
         err instanceof ApiError && err.code === 'translate_limit'
           ? t('translations.aiLimit', 'Weekly AI translation limit reached.')
@@ -303,7 +354,7 @@ export const TranslationEditor = forwardRef<
             : t('common.error'),
       );
     } finally {
-      setAiBusy(false);
+      if (alive.current) setAiBusy(false);
     }
   }
 
@@ -317,6 +368,7 @@ export const TranslationEditor = forwardRef<
         disabled={aiBusy}
         style={[styles.trigger, { borderColor: theme.border }]}
         accessibilityRole="button"
+        testID="content-locale-trigger"
       >
         <View style={styles.triggerInner}>
           <Flag code={locale} />
@@ -337,7 +389,11 @@ export const TranslationEditor = forwardRef<
               keyExtractor={(item) => item.code}
               style={styles.list}
               renderItem={({ item }) => (
-                <Pressable onPress={() => changeLocale(item.code)} style={styles.row}>
+                <Pressable
+                  onPress={() => changeLocale(item.code)}
+                  style={styles.row}
+                  testID={`content-locale-${item.code}`}
+                >
                   <Flag code={item.code} />
                   <ThemedText style={styles.rowLabel}>{item.nativeName}</ThemedText>
                   {markerFor(item.code) ? (
@@ -361,20 +417,15 @@ export const TranslationEditor = forwardRef<
         <>
           <Button
             title={
-              currentStatus === 'manual' || currentStatus === 'manual_outdated'
+              currentStatus === 'manual'
                 ? t('translations.aiRetranslate', 'Re-translate with AI (overwrites manual edits)')
                 : t('translations.aiTranslate', 'Translate with AI')
             }
             variant="secondary"
             loading={aiBusy}
-            disabled={dirty || aiBusy}
+            disabled={aiBusy}
             onPress={() => void runAi()}
           />
-          {dirty ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('translations.aiSaveFirst', 'Save your edits first.')}
-            </ThemedText>
-          ) : null}
           {aiMsg ? (
             <ThemedText type="small" themeColor="textSecondary">
               {aiMsg}
@@ -449,13 +500,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  sheet: {
-    width: 260,
-    maxHeight: 420,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: Spacing.two,
-  },
+  sheet: { width: 260, maxHeight: 420, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

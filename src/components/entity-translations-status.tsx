@@ -45,7 +45,9 @@ export function EntityTranslationsStatus({ entity, id }: { entity: 'org' | 'queu
       setCount(job.locales);
       setStatus('generating');
       try {
-        const done = await waitForAiJob(job.id);
+        // `stopped` ends the poll on unmount: a page visit must not leave a
+        // request loop running (visits used to stack polls on the same job).
+        const done = await waitForAiJob(job.id, { stopped: () => cancelled });
         if (cancelled) return;
         const applied = (done.result as { applied?: unknown } | null)?.applied;
         if (Array.isArray(applied)) setCount(applied.length);

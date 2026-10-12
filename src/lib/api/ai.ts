@@ -36,15 +36,20 @@ export async function getLatestEntityJob(
   return job;
 }
 
-/** Poll a queued AI job until it finishes; throws with the job error on failure. */
+/**
+ * Poll a queued AI job until it finishes; throws with the job error on failure.
+ * `stopped` is checked every iteration so an unmounted screen cancels its poll
+ * instead of stacking another request loop on the same job.
+ */
 export async function waitForAiJob(
   jobId: string,
-  opts: { intervalMs?: number; timeoutMs?: number } = {},
+  opts: { intervalMs?: number; timeoutMs?: number; stopped?: () => boolean } = {},
 ): Promise<AiJob> {
   const intervalMs = opts.intervalMs ?? 2500;
   const timeoutMs = opts.timeoutMs ?? 10 * 60 * 1000;
   const startedAt = Date.now();
   for (;;) {
+    if (opts.stopped?.()) throw new Error('cancelled');
     const job = await getAiJob(jobId);
     if (job.status === 'done') return job;
     if (job.status === 'failed') throw new Error(job.error ?? 'ai job failed');

@@ -380,7 +380,27 @@ row is the pending marker: `GET /api/ai/jobs?entity=org|queue&id=` (same owner/a
 the translate route, `canTranslateEntity`; result filtered to the worker's `JOB_SCOPE`)
 returns the newest entity job, so `EntityTranslationsStatus` on the org/queue page survives a
 refresh — spinner + count while queued/running, then a brief done/failed line. Nothing is
-stored on the entity; `create-translations-note.tsx` was deleted.
+stored on the entity; `create-translations-note.tsx` was deleted. Draft-only jobs (the
+editor's generation) are **excluded** from that marker query — they persist nothing, so the
+"Translations generated…" banner must not report them.
+
+**Editor AI is draft-only.** `translation-editor.tsx` generates into local fields and never
+persists: the editor sends the current canonical fields (unsaved edits included) as
+`draftOnly: true` + `source`, the worker returns the generated content (with its
+`contentHash`) in `result.translations[<locale>]`, and only the host's Save writes. Freshness
+tracking is gone by design (`ai_outdated`/`stale_fields`/source `field_hashes` removed —
+migration `20261026000000_drop_translation_source_hashes.sql`); `ai_content_hash` stays as
+the AI-output hash behind the simple ai/manual origin. Save is one **atomic batch**
+(`POST /api/orgs|queues/:id/translations/batch`, all-or-none via `sql.begin`, helpers take a
+`TranslationDb` tx handle) and each AI-generated entry carries its `aiJobId`; the backend
+validates the job (owner, done, draftOnly, same entity+locale) and stamps
+`ai_translated_at`/`ai_model`/`ai_content_hash`, deriving `manual_edited_at` by hash
+comparison. A generation whose target was edited while the job ran is discarded (per-language
+revision counter) with an `aiDiscarded` message. Cancellation: `waitForAiJob` takes
+`stopped` so unmounting stops the poll (visits used to stack request loops); the scheduler
+requeues this scope's stale 'running' jobs immediately on startup for non-default scopes
+(dev restarts no longer strand the UI for 30 min; the default scope keeps the 30-min
+multi-replica rule). Create-time auto-translation keeps the apply mode (writes rows).
 
 **Locale routing gotcha:** never call `lhref()` in a module-level constant — it runs at import
 time, freezes the default locale and pins every role switch to `/en/...`; the `[locale]`

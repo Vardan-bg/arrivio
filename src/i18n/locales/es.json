@@ -814,19 +814,14 @@
     "editingTranslation": "Editando una traducción",
     "statusMissing": "Aún sin traducción",
     "statusAi": "Traducción con IA",
-    "statusAiOutdated": "Traducción con IA · el original cambió",
     "statusManual": "Editado manualmente",
-    "statusManualOutdated": "Editado manualmente · el original cambió",
     "aiTranslate": "Traducir con IA",
     "aiRetranslate": "Retraducir con IA (reemplaza ediciones manuales)",
-    "aiSaveFirst": "Guarda tus cambios primero.",
+    "aiDiscarded": "Editaste este idioma mientras se generaba: el resultado se descartó. Vuelve a traducir para reemplazarlo.",
     "aiLimit": "Límite semanal de traducción con IA alcanzado.",
     "aiNotConfigured": "La IA no está configurada en el servidor.",
-    "aiSkippedManual": "Omitido: esta traducción fue editada manualmente. Usa retraducir para reemplazarla.",
     "aiSkipped": "Omitido.",
     "markerAi": "IA",
-    "markerAiOutdated": "IA!",
-    "markerManual": "✎",
-    "markerManualOutdated": "✎!"
+    "markerManual": "✎"
   }
 }

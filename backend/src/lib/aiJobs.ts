@@ -23,13 +23,17 @@ import {
 import {
   applyAiTranslation,
   contentFromAi,
+  contentHash,
   isManuallyEdited,
   loadCanonical,
   loadTranslationRow,
+  normalizeContent,
   TRANSLATION_FIELDS,
   UNTRANSLATED_FIELDS,
+  type CanonicalData,
   type EntityContent,
   type EntityKind,
+  type TranslationField,
 } from './translations';
 
 /**
@@ -389,12 +393,15 @@ export async function canTranslateEntity(
  * Newest entity-translation job for one entity in this worker's scope. The
  * job row is the "being translated" marker an entity page reads on mount —
  * nothing is written to the entity itself, so the state survives a client
- * refresh while the job runs.
+ * refresh while the job runs. Draft-only jobs (the editor's generation) are
+ * excluded: they persist nothing, so the post-create banner must not report
+ * them as generated translations.
  */
 export async function getLatestEntityJob(entity: EntityKind, id: string): Promise<AiJob | null> {
   const [job] = await sql<AiJob[]>`
     select * from ai_jobs
     where purpose = ${AI_ENTITY_PURPOSE} and scope = ${config.jobScope}
+      and coalesce(input ->> 'draftOnly', 'false') <> 'true'
       and input ->> 'entity' = ${entity} and input ->> 'id' = ${id}
     order by created_at desc
     limit 1`;
@@ -477,10 +484,15 @@ async function translateEntityContent(
 }
 
 /**
- * Translate one entity (org/queue) into every requested locale. Re-checks
- * ownership at claim time (the job may run long after the route accepted it),
- * skips the default locale and — unless `overwrite` — manually edited rows,
- * and applies each locale as soon as it finishes.
+ * Translate one entity (org/queue) into every requested locale. Two modes:
+ *  - `draftOnly` (the editor): translate the client-provided source snapshot
+ *    (unsaved canonical edits included) and RETURN the generated fields in
+ *    `result.translations`; nothing is persisted — the editor keeps them as
+ *    drafts and the explicit Save confirms them.
+ *  - apply (create-time): translate the stored canonical content and write
+ *    each locale's row directly, skipping manually edited rows unless
+ *    `overwrite`.
+ * Ownership is re-checked at claim time either way.
  */
 async function handleTranslateEntity(job: AiJob, log?: FastifyBaseLogger): Promise<JobOutcome> {
   const raw = (job.input ?? {}) as {
@@ -489,11 +501,14 @@ async function handleTranslateEntity(job: AiJob, log?: FastifyBaseLogger): Promi
     locales?: unknown;
     overwrite?: unknown;
     useAi?: unknown;
+    draftOnly?: unknown;
+    source?: unknown;
   };
   const entity: EntityKind | null =
     raw.entity === 'org' || raw.entity === 'queue' ? (raw.entity as EntityKind) : null;
   const id = typeof raw.id === 'string' ? raw.id : '';
   const locales = parseLocaleList(raw.locales);
+  const draftOnly = raw.draftOnly === true;
   const overwrite = raw.overwrite === true;
   const useAi = raw.useAi !== false;
   if (!entity || !id || locales.length === 0) throw new Error('invalid_job_input');
@@ -503,6 +518,18 @@ async function handleTranslateEntity(job: AiJob, log?: FastifyBaseLogger): Promi
   const canonical = await loadCanonical(entity, id);
   if (!canonical) throw new Error('not_found');
   const names = await languageNames(locales);
+
+  if (draftOnly) {
+    return translateEntityDraft(
+      entity,
+      locales,
+      useAi,
+      raw.source,
+      canonical,
+      names,
+      log,
+    );
+  }
 
   const applied: string[] = [];
   const skipped: { locale: string; reason: string }[] = [];
@@ -535,13 +562,73 @@ async function handleTranslateEntity(job: AiJob, log?: FastifyBaseLogger): Promi
       userId: job.user_id,
       provider: last.provider,
       model: last.model,
-      canonical: canonical.content,
     });
     applied.push(locale);
   }
 
   return {
     result: { applied, skipped },
+    provider: last?.provider ?? null,
+    model: last?.model ?? null,
+    usage: last?.usage ?? null,
+  };
+}
+
+/**
+ * Draft-only entity translation: translate the editor's current source
+ * snapshot and return the generated fields (with their content hash, so the
+ * Save that later confirms them can stamp the AI origin) without touching any
+ * stored translation. The source language is the entity's stored default
+ * locale (authoritative, not client input).
+ */
+async function translateEntityDraft(
+  entity: EntityKind,
+  locales: string[],
+  useAi: boolean,
+  rawSource: unknown,
+  canonical: CanonicalData,
+  names: Map<string, string>,
+  log?: FastifyBaseLogger,
+): Promise<JobOutcome> {
+  const source = normalizeContent((rawSource ?? {}) as Partial<Record<TranslationField, unknown>>);
+  const translations: Record<string, EntityContent & { contentHash: string }> = {};
+  const errors: Record<string, string> = {};
+  let last: EntityTranslation | null = null;
+
+  for (const locale of locales) {
+    if (locale === canonical.defaultLocale) {
+      errors[locale] = 'default_locale';
+      continue;
+    }
+    const languageName = names.get(locale);
+    if (!languageName) {
+      errors[locale] = 'unknown_language';
+      continue;
+    }
+    try {
+      const translated = await translateEntityContent(
+        source,
+        canonical.defaultLocale,
+        locale,
+        languageName,
+        useAi,
+        log,
+      );
+      translations[locale] = {
+        ...translated.content,
+        contentHash: contentHash(translated.content),
+      };
+      last = translated;
+    } catch (err) {
+      errors[locale] = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  if (Object.keys(translations).length === 0) {
+    throw new Error(`draft translation failed: ${Object.values(errors).join(' | ') || 'no locales'}`);
+  }
+  return {
+    result: { translations, ...(Object.keys(errors).length > 0 ? { errors } : {}) },
     provider: last?.provider ?? null,
     model: last?.model ?? null,
     usage: last?.usage ?? null,
@@ -580,13 +667,31 @@ async function finishJob(job: AiJob, log?: FastifyBaseLogger): Promise<void> {
   }
 }
 
-/** Process queued jobs one at a time; returns how many were handled. */
-export async function runAiJobPass(log?: FastifyBaseLogger): Promise<number> {
-  // A crash can leave rows 'running'; requeue them so attempts eventually fail.
+/**
+ * Requeue 'running' rows that cannot still be running. The default scope is
+ * shared by replicas, so it only requeues rows older than
+ * STALE_RUNNING_MINUTES (a live replica may own them). Non-default scopes are
+ * single-worker by construction (dev/test `JOB_SCOPE`): at startup everything
+ * left 'running' belongs to a dead process and is requeued at once — a dev
+ * backend restart must not leave the UI polling a stuck job for 30 minutes.
+ */
+async function requeueStaleRunningJobs(atStartup = false): Promise<void> {
+  if (atStartup && config.jobScope !== 'default') {
+    await sql`
+      update ai_jobs set status = 'queued', started_at = null
+      where status = 'running' and scope = ${config.jobScope}`;
+    return;
+  }
   await sql`
     update ai_jobs set status = 'queued', started_at = null
     where status = 'running' and scope = ${config.jobScope}
       and started_at < now() - ${STALE_RUNNING_MINUTES} * interval '1 minute'`;
+}
+
+/** Process queued jobs one at a time; returns how many were handled. */
+export async function runAiJobPass(log?: FastifyBaseLogger): Promise<number> {
+  // A crash can leave rows 'running'; requeue them so attempts eventually fail.
+  await requeueStaleRunningJobs();
   let processed = 0;
   for (;;) {
     const job = await claimNextJob();
@@ -633,6 +738,9 @@ export function startAiJobScheduler(log: FastifyBaseLogger): void {
   }
   timer = setInterval(() => void tick(), 5000);
   timer.unref?.();
+  // A restart orphaned whatever was running: heal this worker's scope before
+  // the first tick (a job requeued here is claimed on the next pass).
+  void requeueStaleRunningJobs(true).catch((err) => log.error({ err }, 'startup job requeue failed'));
   void tick();
 }
 
