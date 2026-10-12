@@ -65,6 +65,14 @@ Frontend env vars (`EXPO_PUBLIC_*` are embedded in the client bundle — never p
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key (public) |
 | `EXPO_PUBLIC_API_URL` | Backend base URL, e.g. `http://localhost:3000` |
 | `EXPO_PUBLIC_PAYMENT_PROVIDER` | `mock` \| `vpos-test` \| `vpos-live` |
+| `EXPO_PUBLIC_SITE_URL` | Public origin of the web build — baked into canonical/og:url/hreflang, the sitemaps and `robots.txt`. `npm run build:web` **refuses** a localhost/missing value; set `SEO_ALLOW_DEV_SITE_URL=1` for a local preview export |
+| `SEO_ALLOW_DEV_SITE_URL` | `1` opts a local preview export out of the origin guard above |
+
+Build-time-only (read by `app.config.js`, never in the JS bundle):
+
+| Var | Meaning |
+|---|---|
+| `GOOGLE_MAPS_API_KEY` | Google Maps SDK key for the native map picker (Android required, iOS only if the Google provider is used). Restrict it by package + SHA-1 in Google Cloud |
 
 ### Run
 
@@ -212,10 +220,13 @@ JS-only changes do not.
 
 | Command | Scope |
 |---|---|
+| `npm run test:all` | **The gate before pushing** — typecheck → lint → client jest → backend vitest |
+| `npm run check` | typecheck + lint + client jest (what the pre-commit hook runs) |
 | `npm test` | Frontend unit/component (Jest + jest-expo) |
 | `npm run test:e2e` | Web e2e (Playwright; starts `npm run web`) |
 | `npm run lint` | ESLint (expo) |
 | `npx tsc --noEmit` | Frontend typecheck |
+| `npm run build:web` | Static web export + SEO step (per-locale HTML, sitemaps, `robots.txt`). **Refuses** to run with a localhost/missing `EXPO_PUBLIC_SITE_URL` — see §1 Environment |
 | `cd backend && pnpm test` | Backend integration tests (vitest, live DB) |
 
 > Backend tests create and clean up fixtures against the **live** database; make sure
@@ -224,6 +235,12 @@ JS-only changes do not.
 ---
 
 ## 5. Notes & gotchas
+
+- **Route trees:** `src/app/[locale]/**` is the **public, anonymous, prerendered** tree
+  (home, browse, org, queue, event, features); `src/app/[locale]/(app)/**` is the gated
+  app. The exported HTML for a public page comes from that page's **SSG preview branch**
+  (`if (!entity && publicEntity)`) — anything only in the interactive branch (links,
+  metadata) will NOT be in the HTML a crawler sees.
 
 - **Payments:** ticket money is informational only — the customer pays the organizer at the
   venue. Platform revenue = account subscriptions. The Ameria vPOS flow is used only for

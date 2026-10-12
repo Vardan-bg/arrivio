@@ -333,7 +333,7 @@ _Order: J2 done → J1 done → J3 done → J4 done → J5 next._
 
 ---
 
-## K — Branding & premium surface (done this month)
+## Branding & premium surface (done)
 
 - [x] **K1 — Arrivio logo + app/brand assets**
   - Vector `ArrivioLogo` (gradient header mark); icon / splash / favicon / PWA / Apple-touch /
@@ -352,7 +352,7 @@ _Order: J2 done → J1 done → J3 done → J4 done → J5 next._
 
 ---
 
-## L — Home discovery, events & covers (done)
+## Home discovery, events & covers (done)
 
 Plan: `DISCOVERY_PLAN.md`. Locked decisions: unified categories (relabel + sports/hobbies/
 business/community; stored values stable), two-section Browse (Happening soon + Book nearby),
@@ -400,24 +400,30 @@ now injects `arrivio.auth-token` via a `global.fetch` wrapper; `seedSupabaseSess
 
 ## Next up
 
-Model/creation/monetization model work is done (F1–F5, G1–G5, H1–H5; ticket money removed).
-Remaining is mostly product work and hygiene.
+Model/creation/monetization work is done (F1–F5, G1–G5, H1–H5; ticket money removed), and
+the public SEO surface is done too (see §K/§L). Remaining is product work, hosting and hygiene.
 
-- **Money model (blocked on the bank):** ask Ameria about **sub-merchants / marketplace split
-  payments** and about **mass payouts / Visa Direct**. That single answer decides whether we
+- **SEO / public site — biggest remaining chunk (§L):** pick hosting (Cloudflare Pages Free
+  is the documented choice), then Google Search Console verify + submit the sitemap; fill the
+  Apple Team ID + Play App Signing SHA-256 for deep links; add the `.well-known` Content-Type
+  header for the host; then `SearchAction`, `ImageObject` dimensions, `priceRange`/`sameAs`,
+  ShareRow on queue/org pages, native share sheet, event QR.
+- **Money model (blocked on the bank, I7):** ask Ameria about **sub-merchants / marketplace
+  split payments** and **mass payouts / Visa Direct**. That single answer decides whether we
   ever re-enable ticket payments (split at sale, org refunds itself — recommended) or keep
   the current "pay at the venue" model forever.
-- **Cheap wins:** G6 (personal analytics), H7 (tier cleanup), I11 (keep financial history on
-  account deletion). (I6 root-jest fixed this session.)
-- **Product (B2C monetization):** J2 done (reworked), J1 done, J3 done, J4 done → **J5 next**.
-- **J1 activation:** push provider defaults to `noop`; set `PUSH_PROVIDER=expo` in
-  `backend/.env` to deliver real reminders (done locally). SMS/WhatsApp remain no-op
-  until a provider is chosen. Android push additionally needs, all now configured:
-  `google-services.json` (gitignored, supplied via the `GOOGLE_SERVICES_JSON` EAS **file**
-  env var read by `app.config.js`) and the FCM V1 service-account key uploaded to EAS.
-- **Public queue page:** the forecast endpoint is public-ready (`optionalAuth`, no login), but the
-  app currently has no anonymous route (everything is under `(app)`), so "not signed in" today
-  means "signed-out app user". A genuinely anonymous public page is a separate task.
+- **Product (B2C monetization):** J1–J4 done → **J5 next** ("All my places" panel).
+- **Cheap wins / hygiene:** G6 (personal-queue analytics scope), I11 (keep financial history
+  on account deletion — `SET NULL` instead of `CASCADE`), I8 (hardcoded colors), I9
+  (NativeWind decision), I12 (timezone-aware analytics).
+- **J1 activation:** `PUSH_PROVIDER` defaults to `noop`; set it to `expo` in `backend/.env`
+  to deliver real reminders (done locally). SMS/WhatsApp remain no-op until a provider is
+  chosen. Android push needs `google-services.json` (gitignored; supplied via the
+  `GOOGLE_SERVICES_JSON` EAS **file** env var read by `app.config.js`) and the FCM V1
+  service-account key uploaded to EAS.
+- **Public surface:** the public tree (`src/app/[locale]/**`) is now genuinely anonymous
+  (AGENTS.md → Conventions), so the old "no anonymous route yet" caveat no longer applies to
+  the SEO pages. Booking/watch are action pages and are `noindex`.
 
 ## Open decisions summary
 
@@ -438,32 +444,38 @@ Remaining is mostly product work and hygiene.
 12. ~~Freed-slot fairness~~ **Decided:** FIFO by subscription time + claim window + cascade;
     "auto-apply" opt-in. (J3)
 
-## K — i18n & SEO follow-ups (next sessions)
+## K — i18n & SEO follow-ups (all done)
 
-- **K1 — AI translation of UI locale files.** Backend translates the English locale file
-  (`src/i18n/locales/en.json`) into any selected language(s) via a replaceable AI provider; admin
-  picks languages and **downloads** the result (single file or archive) to drop into
-  `src/i18n/locales/`. (Separate from user-content translations, which use `*_translations`.)
-- **K2 — Org address parity with queue.** The org editor should use the same **map + structured
-  address** fields as the queue (geocode "use this location"), and those fields must be translatable.
-- **K3 — "Use this location" fills address for the current content language AND English.** If the
-  geocoder does not support the current language, still populate the fields from the default
-  (English) so the user sees them filled.
-- **K4 — De-duplicate default-language text fields.** Org/queue edit forms still show
-  `name`/`description`/`address` (canonical columns) next to `TranslationEditor`, which also edits
-  the default language. Decide: when **editing**, hide the text fields in the main form and let the
-  TranslationEditor own text; the create flow still needs `name`.
-- **K5 — Worldwide "most-attended events"** feed for the anonymous home (reuse the public
-  occurrences endpoint, order by registration count).
-- **K6 — Org address block redesign** (follow-up to K2/K3):
-  - The translatable **address block** gets the same **language dropdown** as name/description
-    (and, later, an "AI translate" button for the other languages).
-  - **"Use this location"** should switch the editor to **English** and populate the English
-    fields (structured: address/city/state_region/postcode/country — needs extra
-    `organization_translations` columns, i.e. a migration).
-  - Org no longer has a standalone `address` field (done: `ccc8bbf`).
+Shipped in the multilingual-SEO sessions; architecture + invariants in AGENTS.md →
+"Web SEO export, runtime UI localization & hosting", per-phase status in
+`docs/i18n-seo-implementation-plan.md` §0.
 
-## L — SEO & share ideas (backlog, not started)
+- [x] **K1 — AI translation of UI locale files.** The backend translates the English
+  locale file into the selected languages via a replaceable AI provider; the admin picks
+  languages and **publishes** them (`language_resources` in PG → public `locales` Storage
+  bucket as `manifest.json` + versioned `<code>.<version>.json`), which the app loads at
+  runtime and the static export fetches at build time. Routes:
+  `/api/admin/language-resources/:code`, `/publish`, `/publish-all`.
+- [x] **K2 — Org address parity with queue.** The org editor uses the same structured
+  address + map as the queue (country/city pickers, geocode "use this location") and the
+  fields are translatable.
+- [x] **K3 — "Use this location" fills the current content language AND English.** Single
+  button; the structured fields are written for the current language and for English.
+- [x] **K4 — De-duplicate default-language text fields.** On edit screens the canonical
+  `name`/`description`/`address` fields are no longer shown next to the TranslationEditor,
+  which owns text (the create flow still needs `name`). See the comments in
+  `src/components/org-form.tsx` and `owner/queues/[id]/manage.tsx`.
+- [x] **K5 — Worldwide "most-attended events"** section on the home page
+  (`home.mostAttended`) — the public occurrences feed without a city filter, ordered by
+  registration count.
+- [x] **K6 — Org address block redesign.** The translatable address block has the same
+  language dropdown as name/description; "Use this location" switches the editor to
+  English and fills the structured fields (extra `organization_translations` columns); org
+  no longer has a standalone `address` column (done: `ccc8bbf`).
+- **Residual (not done):** the "AI translate" action **inside** the translation editor for
+  *entity content* (as opposed to UI locale files, K1). Tracked here until it is picked up.
+
+## L — SEO & share ideas (leftovers only)
 
 Context: the SSG export, per-language sitemaps (lastmod + images), rich JSON-LD, brand OG
 fallback, runtime UI localization and social share row landed in the multilingual-SEO sessions

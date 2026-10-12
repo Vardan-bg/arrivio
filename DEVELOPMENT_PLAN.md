@@ -1,7 +1,12 @@
 # Arrivio — Development Plan
 
 > Derived from q-master (TASKS.md, ARCHITECTURE.md, data-model.puml) parity analysis, adapted to
-> Expo + Supabase stack. Status: 2026-07-21.
+> Expo + Supabase stack. Written 2026-07-21.
+>
+> **Superseded as the working backlog by `TASKS.md`** (sections F–L plus the I-series). Phases
+> B–F below are largely done: account↔org + verification (F), personal queues (G), account
+> subscriptions (H), attendance MVP, and the multilingual SEO/i18n + public-site work. Read this
+> doc for the original phase framing; read `TASKS.md` for what is actually open.
 
 ## Current state (done)
 
