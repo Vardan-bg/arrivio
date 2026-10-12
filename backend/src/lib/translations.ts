@@ -117,14 +117,6 @@ export function translationStatus(row: TranslationRowData): TranslationStatus {
   return contentHash(content) === row.ai_content_hash ? 'ai' : 'manual';
 }
 
-/** True when the row holds content a create-time re-translate would overwrite. */
-export function isManuallyEdited(row: TranslationRowData): boolean {
-  const content = normalizeContent(row);
-  if (!hasAnyContent(content)) return false;
-  if (!row.ai_translated_at) return true;
-  return contentHash(content) !== row.ai_content_hash;
-}
-
 export async function loadCanonical(
   kind: EntityKind,
   id: string,

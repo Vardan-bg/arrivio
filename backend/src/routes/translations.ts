@@ -132,7 +132,6 @@ async function saveTranslation(
 
 type AiRequestBody = {
   locales?: unknown;
-  overwrite?: unknown;
   useAi?: unknown;
   draftOnly?: unknown;
   source?: unknown;
@@ -182,7 +181,6 @@ async function requestAiTranslation(
       entity: kind,
       id,
       locales,
-      overwrite: body?.overwrite === true,
       useAi,
       ...(draftOnly ? { draftOnly: true, source: body?.source } : {}),
     },

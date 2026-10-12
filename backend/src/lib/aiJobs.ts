@@ -24,9 +24,7 @@ import {
   applyAiTranslation,
   contentFromAi,
   contentHash,
-  isManuallyEdited,
   loadCanonical,
-  loadTranslationRow,
   normalizeContent,
   TRANSLATION_FIELDS,
   UNTRANSLATED_FIELDS,
@@ -485,13 +483,12 @@ async function translateEntityContent(
 
 /**
  * Translate one entity (org/queue) into every requested locale. Two modes:
+ *  - apply (create-time): translate the stored canonical content and write
+ *    each locale's row directly.
  *  - `draftOnly` (the editor): translate the client-provided source snapshot
  *    (unsaved canonical edits included) and RETURN the generated fields in
  *    `result.translations`; nothing is persisted — the editor keeps them as
  *    drafts and the explicit Save confirms them.
- *  - apply (create-time): translate the stored canonical content and write
- *    each locale's row directly, skipping manually edited rows unless
- *    `overwrite`.
  * Ownership is re-checked at claim time either way.
  */
 async function handleTranslateEntity(job: AiJob, log?: FastifyBaseLogger): Promise<JobOutcome> {
@@ -499,7 +496,6 @@ async function handleTranslateEntity(job: AiJob, log?: FastifyBaseLogger): Promi
     entity?: unknown;
     id?: unknown;
     locales?: unknown;
-    overwrite?: unknown;
     useAi?: unknown;
     draftOnly?: unknown;
     source?: unknown;
@@ -509,7 +505,6 @@ async function handleTranslateEntity(job: AiJob, log?: FastifyBaseLogger): Promi
   const id = typeof raw.id === 'string' ? raw.id : '';
   const locales = parseLocaleList(raw.locales);
   const draftOnly = raw.draftOnly === true;
-  const overwrite = raw.overwrite === true;
   const useAi = raw.useAi !== false;
   if (!entity || !id || locales.length === 0) throw new Error('invalid_job_input');
   if (locales.length > MAX_LOCALES_PER_JOB) throw new Error('too_many_locales');
@@ -520,15 +515,7 @@ async function handleTranslateEntity(job: AiJob, log?: FastifyBaseLogger): Promi
   const names = await languageNames(locales);
 
   if (draftOnly) {
-    return translateEntityDraft(
-      entity,
-      locales,
-      useAi,
-      raw.source,
-      canonical,
-      names,
-      log,
-    );
+    return translateEntityDraft(entity, locales, useAi, raw.source, canonical, names, log);
   }
 
   const applied: string[] = [];
@@ -543,11 +530,6 @@ async function handleTranslateEntity(job: AiJob, log?: FastifyBaseLogger): Promi
     const languageName = names.get(locale);
     if (!languageName) {
       skipped.push({ locale, reason: 'unknown_language' });
-      continue;
-    }
-    const existing = await loadTranslationRow(entity, id, locale);
-    if (existing && isManuallyEdited(existing) && !overwrite) {
-      skipped.push({ locale, reason: 'manual_edits' });
       continue;
     }
     last = await translateEntityContent(

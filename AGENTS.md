@@ -272,16 +272,19 @@ worker claims serially with `for update skip locked`, attempts/requeue, 30-min s
 requeue, instant `pg_notify('arrivio_ai_job')` + 5s interval safety net). Poll
 `GET /api/ai/jobs/:id` (owner or admin).
 
-Entity translation — `POST /api/orgs|queues/:id/translations/ai` `{locales, overwrite}`:
-owner-gated, `aiConfigured()` => 503, per-account weekly quota (enforced only when
-`AI_ENFORCE_LIMITS` / NODE_ENV=production; `AI_ENTITY_TRANSLATE_WEEKLY_LIMIT=1`, 0=off) → 429
-`translate_limit` + `retryAt`. Worker re-checks ownership, skips manually edited rows unless
-`overwrite`, writes `ai_translated_at`/`ai_model`/`ai_content_hash`/`field_hashes` (source
-hashes) and clears `manual_edited_at`. PUT translations now merges absent fields, no-ops on
+Entity translation — `POST /api/orgs|queues/:id/translations/ai`
+`{locales, useAi, draftOnly?, source?}`: owner-gated, `aiConfigured()` => 503 for the AI path,
+per-account weekly quota (enforced only when `AI_ENFORCE_LIMITS` / NODE_ENV=production;
+`AI_ENTITY_TRANSLATE_WEEKLY_LIMIT=1`, 0=off) → 429 `translate_limit` + `retryAt`. Two modes:
+**apply** (create-time) translates the stored canonical content and writes each locale's row
+(`ai_translated_at`/`ai_model`/`ai_content_hash`, clearing `manual_edited_at`); **draftOnly**
+(the editor) translates the client's `source` snapshot and returns the text in the job
+result — nothing is persisted until Save. PUT translations merges absent fields, no-ops on
 identical content (no `updated_at` bump, no manual marker) and sets/clears `manual_edited_at`
-by comparing content hash vs `ai_content_hash`. GET translations adds per-row `status`
-(`ai` | `ai_outdated` | `manual` | `manual_outdated` | `empty`) + `stale_fields`. Editor shows
-the status, an AI translate button (re-translate label when manual) and picker markers.
+by comparing the content hash vs `ai_content_hash`; the editor's Save uses the atomic batch
+endpoint instead. GET translations adds per-row `status` (`ai` | `manual` | `empty`). Editor
+shows the status, an AI translate button (re-translate label when manual), picker markers,
+and locks the whole block while a generation runs.
 Admin `/api/admin/translate-locales` runs through the same queue (returns `{jobId}`); the
 worker persists each finished locale as a `language_resources` draft itself (the admin
 screen only polls for progress/messages and reloads — refresh-safe), and the
@@ -396,7 +399,10 @@ the AI-output hash behind the simple ai/manual origin. Save is one **atomic batc
 validates the job (owner, done, draftOnly, same entity+locale) and stamps
 `ai_translated_at`/`ai_model`/`ai_content_hash`, deriving `manual_edited_at` by hash
 comparison. A generation whose target was edited while the job ran is discarded (per-language
-revision counter) with an `aiDiscarded` message. Cancellation: `waitForAiJob` takes
+revision counter) with an `aiDiscarded` message. While a generation runs the whole block
+(trigger, fields, location picker) is disabled and dimmed — typing into the target would only
+make the result get discarded, and switching language would hide the generated language. The
+manage screen's Save exits to the previous view on success (it had no visible feedback). Cancellation: `waitForAiJob` takes
 `stopped` so unmounting stops the poll (visits used to stack request loops); the scheduler
 requeues this scope's stale 'running' jobs immediately on startup for non-default scopes
 (dev restarts no longer strand the UI for 30 min; the default scope keeps the 30-min

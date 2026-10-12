@@ -18,6 +18,14 @@ export is hosting-independent, and `robots.txt` + sitemaps are written by a
 post-export script (`scripts/generate-web-seo.mjs`). Invariants live in AGENTS.md →
 "Web SEO export, runtime UI localization & hosting".
 
+**Entity-content translation changed shape (2026-10).** The editor's AI generation is
+draft-only: it translates the current (unsaved) canonical fields and fills the target
+language's local draft; only Save persists — one atomic batch — stamping each generated
+locale's AI origin from its job id (`ai_translated_at`/`ai_model`/`ai_content_hash`).
+Freshness tracking (`field_hashes`, `ai_outdated`/`manual_outdated`, `stale_fields`) was
+removed by design (migration `20261026000000_drop_translation_source_hashes.sql`). See
+AGENTS.md → "Editor AI is draft-only".
+
 | Phase | Status |
 | --- | --- |
 | 1 Investigation & contracts | done (this doc) |

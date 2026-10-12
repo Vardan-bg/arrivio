@@ -296,9 +296,15 @@ export default function QueueManageScreen() {
         monitor_sound: monitorSound,
         working_hours: buildWorkingHoursJson() as any,
       });
-      if (!queue) setError(t('common.error'));
+      if (!queue) {
+        setError(t('common.error'));
+        return;
+      }
       await trRef.current?.saveAll();
       setContentVersion((v) => v + 1);
+      // Saved: leave the form (same as the other form screens) instead of
+      // staying on a screen with no visible feedback.
+      if (router.canGoBack()) router.back();
     } catch (error) {
       setError(queueMutationError(error, t));
     } finally {

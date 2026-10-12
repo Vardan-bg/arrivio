@@ -223,7 +223,7 @@ describe('entity AI translation', () => {
     expect(res.json()).toEqual({ error: 'source_required' });
   });
 
-  it('marks a manual edit, skips it on re-translate, and overwrites only on request', async () => {
+  it('marks manual edits and clears the marker when the AI text is restored', async () => {
     const app = await getApp();
 
     const put = await app.inject({
@@ -243,57 +243,67 @@ describe('entity AI translation', () => {
     const manualBody = manual.json() as { translations: { locale: string; status: string }[] };
     expect(manualBody.translations.find((row) => row.locale === 'hy')?.status).toBe('manual');
 
-    // Without overwrite the worker leaves manual content alone.
-    const skipRes = await app.inject({
+    // The AI output hash stays as the comparison baseline for the row.
+    const [edited] = await sql<
+      { name: string; ai_content_hash: string | null; manual_edited_at: Date | null }[]
+    >`select name, ai_content_hash, manual_edited_at from organization_translations
+      where organization_id = ${orgId} and locale = 'hy'`;
+    expect(edited.name).toBe('Ձեռքով թարգմանված');
+    expect(edited.ai_content_hash).toBeTruthy();
+    expect(edited.manual_edited_at).not.toBeNull();
+
+    // Restoring the AI text via a save clears the manual marker (`ai` again):
+    // the only field that had changed was the name.
+    const restore = await app.inject({
+      method: 'PUT',
+      url: `/api/orgs/${orgId}/translations/hy`,
+      headers: auth(ownerToken),
+      payload: { name: 'AI Name' },
+    });
+    expect(restore.statusCode, restore.body).toBe(200);
+
+    const restored = await app.inject({
+      method: 'GET',
+      url: `/api/orgs/${orgId}/translations`,
+      headers: auth(ownerToken),
+    });
+    const restoredBody = restored.json() as {
+      translations: { locale: string; status: string }[];
+    };
+    expect(restoredBody.translations.find((row) => row.locale === 'hy')?.status).toBe('ai');
+
+    const [row] = await sql<{ manual_edited_at: Date | null }[]>`
+      select manual_edited_at from organization_translations
+      where organization_id = ${orgId} and locale = 'hy'`;
+    expect(row.manual_edited_at).toBeNull();
+  });
+
+  it('apply mode (create-time) replaces rows unconditionally', async () => {
+    const app = await getApp();
+    // A manual row exists; the create-time path always writes (its only caller
+    // runs on a fresh entity, and the editor no longer uses apply mode).
+    await app.inject({
+      method: 'PUT',
+      url: `/api/orgs/${orgId}/translations/hy`,
+      headers: auth(ownerToken),
+      payload: { name: 'Ձեռքով' },
+    });
+
+    const res = await app.inject({
       method: 'POST',
       url: `/api/orgs/${orgId}/translations/ai`,
       headers: auth(ownerToken),
       payload: { locales: ['hy'] },
     });
-    const skipJobId = (skipRes.json() as { jobId: string }).jobId;
+    const jobId = (res.json() as { jobId: string }).jobId;
     await runAiJobPass();
-    const skipJob = await app.inject({
-      method: 'GET',
-      url: `/api/ai/jobs/${skipJobId}`,
-      headers: auth(ownerToken),
-    });
-    const skipBody = skipJob.json() as {
-      job: {
-        status: string;
-        result: { applied: string[]; skipped: { locale: string; reason: string }[] };
-      };
-    };
-    expect(skipBody.job.status).toBe('done');
-    expect(skipBody.job.result.applied).toEqual([]);
-    expect(skipBody.job.result.skipped).toEqual([{ locale: 'hy', reason: 'manual_edits' }]);
-
-    const [kept] = await sql<{ name: string }[]>`
-      select name from organization_translations
-      where organization_id = ${orgId} and locale = 'hy'`;
-    expect(kept.name).toBe('Ձեռքով թարգմանված');
-
-    // With overwrite the AI output replaces it and the manual marker clears.
-    const overwriteRes = await app.inject({
-      method: 'POST',
-      url: `/api/orgs/${orgId}/translations/ai`,
-      headers: auth(ownerToken),
-      payload: { locales: ['hy'], overwrite: true },
-    });
-    const overwriteJobId = (overwriteRes.json() as { jobId: string }).jobId;
-    await runAiJobPass();
-    const overwriteJob = await app.inject({
-      method: 'GET',
-      url: `/api/ai/jobs/${overwriteJobId}`,
-      headers: auth(ownerToken),
-    });
-    const overwriteBody = overwriteJob.json() as { job: { result: { applied: string[] } } };
-    expect(overwriteBody.job.result.applied).toEqual(['hy']);
 
     const [row] = await sql<{ name: string; manual_edited_at: Date | null }[]>`
       select name, manual_edited_at from organization_translations
       where organization_id = ${orgId} and locale = 'hy'`;
     expect(row.name).toBe('AI Name');
     expect(row.manual_edited_at).toBeNull();
+    await sql`delete from ai_jobs where id = ${jobId}`;
   });
 
   it('batch save writes the canonical language and stamps AI origin together', async () => {

@@ -475,12 +475,18 @@ Shipped in the multilingual-SEO sessions; architecture + invariants in AGENTS.md
 - [x] **K7 — Entity-content AI translate + shared AI layer.** Org/queue text translates from
   the canonical/default locale through the shared AI job queue (`ai_jobs` + backend worker,
   instant `pg_notify` kick, retries, provider fallback across free OpenAI-compatible
-  endpoints). Per-translation state (`ai_translated_at`, `ai_model`, `ai_content_hash`,
-  `manual_edited_at`, `field_hashes`) drives the editor status (AI / AI outdated / manual /
-  manual outdated); an identical save is a no-op and sets no manual marker. Weekly quota per
-  account (`AI_ENTITY_TRANSLATE_WEEKLY_LIMIT`, off in dev/test). K1's
-  `/api/admin/translate-locales` runs through the same queue and returns `{ jobId }`
-  (poll `GET /api/ai/jobs/:id`).
+  endpoints). Editor AI is **draft-only**: it translates the current (unsaved) canonical
+  fields and fills the target language's local draft; nothing persists until Save, which is
+  one **atomic batch** carrying each generated locale's `aiJobId` so the backend stamps the
+  AI origin. Per-row state (`ai_translated_at`, `ai_model`, `ai_content_hash`,
+  `manual_edited_at`) drives the simple `ai` | `manual` | `empty` status; an identical save
+  is a no-op. Freshness tracking was removed by design (`field_hashes` dropped,
+  migration `20261026000000`). Weekly quota per account (`AI_ENTITY_TRANSLATE_WEEKLY_LIMIT`,
+  off in dev/test). K1's `/api/admin/translate-locales` runs through the same queue and
+  returns `{ jobId }` (poll `GET /api/ai/jobs/:id`).
+  **Left (editor follow-ups):** bulk "generate all missing languages" in one action; optional
+  per-row progress in the picker (today the whole block locks per generation); no draft
+  recovery after reload (accepted).
 
 ## L — SEO & share ideas (leftovers only)
 
