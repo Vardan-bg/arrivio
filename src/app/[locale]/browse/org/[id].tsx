@@ -27,7 +27,11 @@ export async function generateStaticParams({ params }: { params: { locale: strin
 export default function OrgQueuesScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { id, category, locale = 'en' } = useLocalSearchParams<{
+  const {
+    id,
+    category,
+    locale = 'en',
+  } = useLocalSearchParams<{
     id: string;
     category?: string;
     locale: string;
@@ -47,22 +51,30 @@ export default function OrgQueuesScreen() {
         setQueues(data);
         setLoading(false);
       });
-    }, [id, category])
+    }, [id, category]),
   );
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: t('browse.queuesTitle'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen
+        options={{ title: t('browse.queuesTitle'), headerBackTitle: t('common.back') }}
+      />
       <EntitySeo kind="organization" id={id} locale={locale} />
       {initialQueues ? <SeoData cacheKey={`orgqueues:${id}`} data={initialQueues} /> : null}
       {loading ? (
-        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
       ) : (
         <FlatList
           data={queues}
           keyExtractor={(q) => q.id}
           contentContainerStyle={styles.list}
-          ListEmptyComponent={<ThemedView style={styles.center}><ThemedText>{t('browse.noQueues')}</ThemedText></ThemedView>}
+          ListEmptyComponent={
+            <ThemedView style={styles.center}>
+              <ThemedText>{t('browse.noQueues')}</ThemedText>
+            </ThemedView>
+          }
           renderItem={({ item }) => (
             <PublicLink href={`${lhref('/queues/')}${item.id}`} label={item.name}>
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
@@ -85,7 +97,13 @@ export default function OrgQueuesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.four,
+  },
   list: { padding: Spacing.four, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, borderWidth: 1 },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

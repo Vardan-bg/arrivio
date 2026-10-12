@@ -108,11 +108,12 @@ describe('chatWithProvider', () => {
   it('throws when the reply carries no content', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        new Response(JSON.stringify({ choices: [] }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ choices: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
       ),
     );
     await expect(
@@ -121,7 +122,10 @@ describe('chatWithProvider', () => {
   });
 
   it('prefixes invalid-JSON failures with the provider', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => chatResponse('not json at all')));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => chatResponse('not json at all')),
+    );
     await expect(
       chatWithProvider(provider, { messages: [], json: true, timeoutMs: 1000 }),
     ).rejects.toThrow(/^test: ai response was not valid JSON$/);
@@ -167,16 +171,17 @@ describe('providerChainForGroup', () => {
   });
 
   it('falls back to the shared order but swaps chat models', () => {
-    expect(
-      providerChainForGroup(groupConfig, 'chat').map((p) => `${p.id}:${p.model}`),
-    ).toEqual(['groq:fast', 'gemini:pro']);
+    expect(providerChainForGroup(groupConfig, 'chat').map((p) => `${p.id}:${p.model}`)).toEqual([
+      'groq:fast',
+      'gemini:pro',
+    ]);
   });
 
   it('uses the chat order when configured', () => {
     const chatConfig = { ...groupConfig, chatProviderOrder: ['gemini'] };
-    expect(
-      providerChainForGroup(chatConfig, 'chat').map((p) => `${p.id}:${p.model}`),
-    ).toEqual(['gemini:pro']);
+    expect(providerChainForGroup(chatConfig, 'chat').map((p) => `${p.id}:${p.model}`)).toEqual([
+      'gemini:pro',
+    ]);
   });
 
   it('enforces the OpenRouter free guard on chat models too', () => {

@@ -136,8 +136,23 @@ const LOCALE_SCRIPTS: Record<string, string[]> = {
 
 /** Technical tokens that stay Latin in every locale (see the prompt). */
 const ALLOWED_LATIN_WORDS = new Set([
-  'arrivio', 'ai', 'api', 'apis', 'csv', 'fifo', 'gps', 'hh', 'id', 'mb', 'mm',
-  'qr', 'rsvp', 'ui', 'url', 'dd', 'yyyy',
+  'arrivio',
+  'ai',
+  'api',
+  'apis',
+  'csv',
+  'fifo',
+  'gps',
+  'hh',
+  'id',
+  'mb',
+  'mm',
+  'qr',
+  'rsvp',
+  'ui',
+  'url',
+  'dd',
+  'yyyy',
 ]);
 
 const LATIN_WORD_RE = /\p{Script=Latin}[\p{Script=Latin}\p{M}'’]*/gu;
@@ -180,10 +195,7 @@ export function scriptIssue(value: string, locale: string): string | null {
 }
 
 /** Rebuild a locale file from the source plus translated values by path. */
-export function rehydrateLocale(
-  source: LocaleJson,
-  translations: Map<string, string>,
-): LocaleJson {
+export function rehydrateLocale(source: LocaleJson, translations: Map<string, string>): LocaleJson {
   const clone = structuredClone(source);
   const apply = (node: LocaleJson, path: string[]) => {
     for (const [key, value] of Object.entries(node)) {

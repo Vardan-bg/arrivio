@@ -63,10 +63,7 @@ export type AiTranslateInput = {
   useAi?: boolean;
 };
 
-export function aiTranslateOrg(
-  orgId: string,
-  body: AiTranslateInput,
-): Promise<{ jobId: string }> {
+export function aiTranslateOrg(orgId: string, body: AiTranslateInput): Promise<{ jobId: string }> {
   return apiFetch(`/api/orgs/${orgId}/translations/ai`, { method: 'POST', body });
 }
 

@@ -84,7 +84,8 @@ export function contentFromAi(raw: unknown): EntityContent {
     const value = record[field];
     if (value == null) content[field] = '';
     else if (typeof value === 'string') content[field] = value;
-    else if (typeof value === 'number' || typeof value === 'boolean') content[field] = String(value);
+    else if (typeof value === 'number' || typeof value === 'boolean')
+      content[field] = String(value);
     else throw new Error(`ai response field "${field}" is not text`);
   }
   return content;
@@ -123,7 +124,10 @@ export function translationStatus(
     (field) => (row.field_hashes ?? {})[field] !== hashValue(canonical[field]),
   );
   const base = contentHash(content) === row.ai_content_hash ? 'ai' : 'manual';
-  return { status: `${base}${stale.length ? '_outdated' : ''}` as TranslationStatus, stale_fields: stale };
+  return {
+    status: `${base}${stale.length ? '_outdated' : ''}` as TranslationStatus,
+    stale_fields: stale,
+  };
 }
 
 /** True when the row holds content a re-translate would overwrite. */
@@ -178,10 +182,17 @@ export async function loadTranslationRow(
 export type TranslationBundle = {
   defaultLocale: string;
   canonical: EntityContent & { latitude: number | null; longitude: number | null };
-  translations: (TranslationRowData & { locale: string; status: TranslationStatus; stale_fields: TranslationField[] })[];
+  translations: (TranslationRowData & {
+    locale: string;
+    status: TranslationStatus;
+    stale_fields: TranslationField[];
+  })[];
 };
 
-export async function translationBundle(kind: EntityKind, id: string): Promise<TranslationBundle | null> {
+export async function translationBundle(
+  kind: EntityKind,
+  id: string,
+): Promise<TranslationBundle | null> {
   const canonical = await loadCanonical(kind, id);
   if (!canonical) return null;
   const { table, idColumn } = TABLES[kind];

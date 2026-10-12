@@ -8,7 +8,11 @@ const textTranslateConfig = vi.hoisted(() => ({
 }));
 vi.mock('../src/config', () => ({ config: { textTranslate: textTranslateConfig } }));
 
-import { createAzureTranslator, createGoogleTranslator, translateTexts } from '../src/lib/textTranslate';
+import {
+  createAzureTranslator,
+  createGoogleTranslator,
+  translateTexts,
+} from '../src/lib/textTranslate';
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -43,7 +47,9 @@ describe('google translate api', () => {
   it('batches large inputs by item count and keeps the order', async () => {
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
       const body = JSON.parse(init.body as string) as { q: string[] };
-      return jsonResponse({ data: { translations: body.q.map((text) => ({ translatedText: `x:${text}` })) } });
+      return jsonResponse({
+        data: { translations: body.q.map((text) => ({ translatedText: `x:${text}` })) },
+      });
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -59,7 +65,10 @@ describe('google translate api', () => {
   });
 
   it('prefixes API failures with the provider', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('quota exceeded', { status: 403 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('quota exceeded', { status: 403 })),
+    );
     await expect(google.translate(['Hi'], 'en', 'es')).rejects.toThrow(/^google: HTTP 403/);
   });
 
@@ -68,7 +77,9 @@ describe('google translate api', () => {
       const body = JSON.parse(init.body as string) as { q: string[] };
       expect(body.q).toEqual(['Step {{0}}', '{{0}} waiting']);
       return jsonResponse({
-        data: { translations: body.q.map((text) => ({ translatedText: text.replace('Step', 'Paso') })) },
+        data: {
+          translations: body.q.map((text) => ({ translatedText: text.replace('Step', 'Paso') })),
+        },
       });
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -81,7 +92,9 @@ describe('google translate api', () => {
   it('restores a mask whose digits arrived in another script', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => jsonResponse({ data: { translations: [{ translatedText: 'चरण {{०}}' }] } })),
+      vi.fn(async () =>
+        jsonResponse({ data: { translations: [{ translatedText: 'चरण {{०}}' }] } }),
+      ),
     );
     await expect(google.translate(['Step {{number}}'], 'en', 'hi')).resolves.toEqual([
       'चरण {{number}}',
@@ -93,7 +106,9 @@ describe('google translate api', () => {
       const body = JSON.parse(init.body as string) as { q: string[] };
       return jsonResponse({
         data: {
-          translations: body.q.map((text) => ({ translatedText: text.replace(/\{\{\d+\}\}/g, '') })),
+          translations: body.q.map((text) => ({
+            translatedText: text.replace(/\{\{\d+\}\}/g, ''),
+          })),
         },
       });
     });
@@ -136,7 +151,10 @@ describe('azure translate api', () => {
   });
 
   it('prefixes API failures with the provider', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 401 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('nope', { status: 401 })),
+    );
     await expect(azure.translate(['Hi'], 'en', 'es')).rejects.toThrow(/^azure: HTTP 401/);
   });
 
@@ -196,7 +214,10 @@ describe('text translation chain', () => {
   it('throws with every provider error when all fail', async () => {
     textTranslateConfig.googleApiKey = 'G';
     textTranslateConfig.azureKey = 'A';
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 500 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('x', { status: 500 })),
+    );
 
     await expect(translateTexts(['Hi'], 'en', 'es')).rejects.toThrow(
       /all text translation providers failed: google:.*azure:/,

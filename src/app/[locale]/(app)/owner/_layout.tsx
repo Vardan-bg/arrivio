@@ -9,7 +9,12 @@ export default function OwnerLayout() {
   const { t } = useTranslation();
   return (
     <RequireRole role="owner">
-      <Stack screenOptions={{ headerRight: () => <HeaderLocaleAuth />, headerLeft: () => <HeaderLeft /> }}>
+      <Stack
+        screenOptions={{
+          headerRight: () => <HeaderLocaleAuth />,
+          headerLeft: () => <HeaderLeft />,
+        }}
+      >
         <Stack.Screen name="index" options={{ title: t('role.owner') }} />
         <Stack.Screen name="queues/[id]" options={{ headerShown: false }} />
       </Stack>

@@ -60,7 +60,15 @@ type TextFieldProps = {
   multiline?: boolean;
 };
 
-function OrgTextField({ field, label, value, onPatch, placeholder, keyboardType, multiline }: TextFieldProps) {
+function OrgTextField({
+  field,
+  label,
+  value,
+  onPatch,
+  placeholder,
+  keyboardType,
+  multiline,
+}: TextFieldProps) {
   return (
     <ThemedInput
       label={label}
@@ -241,7 +249,12 @@ export function OrgForm({
             value={value.stateRegion}
             onPatch={onPatch}
           />
-          <OrgTextField field="postcode" label={t('queue.postcode')} value={value.postcode} onPatch={onPatch} />
+          <OrgTextField
+            field="postcode"
+            label={t('queue.postcode')}
+            value={value.postcode}
+            onPatch={onPatch}
+          />
           <LocationPicker
             onLocationSelect={handleLocationSelect}
             latitude={value.latitude}
@@ -254,7 +267,11 @@ export function OrgForm({
               disabled={locating}
               style={[
                 styles.chip,
-                { borderColor: theme.primary, alignSelf: 'flex-start', opacity: locating ? 0.5 : 1 },
+                {
+                  borderColor: theme.primary,
+                  alignSelf: 'flex-start',
+                  opacity: locating ? 0.5 : 1,
+                },
               ]}
             >
               <ThemedText type="small" style={{ color: theme.primary }}>

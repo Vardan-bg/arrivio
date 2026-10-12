@@ -1,13 +1,6 @@
 import { lhref } from '@/lib/i18n/href';
 import { useState, type ReactNode } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -30,6 +23,12 @@ import { useTheme } from '@/hooks/use-theme';
  * (web) / long-press (native), and routes any press to the info page.
  */
 type LockedProps = { locked?: boolean; onLockedPress?: () => void };
+
+/** The premium info page for the current locale. Built per call, never a
+ *  module constant — `lhref` reads the active locale when it runs. */
+function featuresRoute(): string {
+  return `${lhref('')}/features`;
+}
 
 /** Hover (web) / long-press (native) state that reveals a locked control's tooltip. */
 function useLockHover(locked?: boolean) {
@@ -75,7 +74,7 @@ function PremiumTooltip({ visible }: { visible: boolean }) {
   const theme = useTheme();
   if (!visible) return null;
   return (
-          <View style={[styles.tooltipWrap, { pointerEvents: 'none' }]}>
+    <View style={[styles.tooltipWrap, { pointerEvents: 'none' }]}>
       <View
         style={[
           styles.tooltip,
@@ -117,7 +116,7 @@ export function PremiumButton({
   const router = useRouter();
   const dim = disabled || loading;
   const { showTooltip, hoverProps } = useLockHover(locked);
-  const openFeatures = onLockedPress ?? (() => router.push(`${lhref('')}/features` as any));
+  const openFeatures = onLockedPress ?? (() => router.push(featuresRoute() as any));
   return (
     <View
       style={[
@@ -136,9 +135,7 @@ export function PremiumButton({
         style={styles.body}
         {...hoverProps}
       >
-        <Text style={[styles.label, { color: theme.premium }]}>
-          {loading ? '…' : title}
-        </Text>
+        <Text style={[styles.label, { color: theme.premium }]}>{loading ? '…' : title}</Text>
       </Pressable>
       <PremiumTooltip visible={showTooltip} />
     </View>
@@ -149,7 +146,11 @@ export function PremiumButton({
  * A label about a subscriber feature, bordered in the premium accent. With
  * `locked` it dims and opens the features page when pressed.
  */
-export function PremiumLabel({ children, locked, onLockedPress }: { children: ReactNode } & LockedProps) {
+export function PremiumLabel({
+  children,
+  locked,
+  onLockedPress,
+}: { children: ReactNode } & LockedProps) {
   const theme = useTheme();
   const router = useRouter();
   const { showTooltip, hoverProps } = useLockHover(locked);
@@ -165,7 +166,7 @@ export function PremiumLabel({ children, locked, onLockedPress }: { children: Re
   if (!locked) return chip;
   return (
     <Pressable
-      onPress={onLockedPress ?? (() => router.push(`${lhref('')}/features` as any))}
+      onPress={onLockedPress ?? (() => router.push(featuresRoute() as any))}
       style={styles.chipPress}
       accessibilityRole="button"
       {...hoverProps}
@@ -194,13 +195,11 @@ export function PremiumLock({
   if (!locked) return <>{children}</>;
   return (
     <View style={style}>
-        <View style={[styles.lockedContent, { pointerEvents: 'none' }]}>
-        {children}
-      </View>
+      <View style={[styles.lockedContent, { pointerEvents: 'none' }]}>{children}</View>
       <Pressable
         style={StyleSheet.absoluteFill}
         accessibilityRole="button"
-        onPress={onLockedPress ?? (() => router.push(`${lhref('')}/features` as any))}
+        onPress={onLockedPress ?? (() => router.push(featuresRoute() as any))}
         {...hoverProps}
       />
       <PremiumTooltip visible={showTooltip} />

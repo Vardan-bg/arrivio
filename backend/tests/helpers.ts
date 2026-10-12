@@ -37,7 +37,12 @@ export async function createUser(
   const res = await app.inject({
     method: 'POST',
     url: '/api/auth/signup',
-    payload: { email, password: 'testpass123', isOwner: opts.isOwner ?? false, isOperator: opts.isOperator ?? false },
+    payload: {
+      email,
+      password: 'testpass123',
+      isOwner: opts.isOwner ?? false,
+      isOperator: opts.isOperator ?? false,
+    },
   });
   if (res.statusCode !== 201 && res.statusCode !== 200) {
     throw new Error(`signup failed (${res.statusCode}): ${res.body}`);
@@ -191,8 +196,24 @@ export function scriptifyValue(value: string, letter: string): string {
 
 /** One letter of the script a fake AI translator substitutes per locale. */
 const FAKE_TRANSLATION_LETTERS: Record<string, string> = {
-  hy: 'ա', hi: 'क', mr: 'क', ar: 'ا', fa: 'ا', ur: 'ا', bn: 'ব', ru: 'д', uk: 'д',
-  'zh-CN': '汉', ja: 'あ', ko: '한', th: 'ก', he: 'א', ta: 'த', te: 'త', am: 'አ', el: 'α',
+  hy: 'ա',
+  hi: 'क',
+  mr: 'क',
+  ar: 'ا',
+  fa: 'ا',
+  ur: 'ا',
+  bn: 'ব',
+  ru: 'д',
+  uk: 'д',
+  'zh-CN': '汉',
+  ja: 'あ',
+  ko: '한',
+  th: 'ก',
+  he: 'א',
+  ta: 'த',
+  te: 'త',
+  am: 'አ',
+  el: 'α',
 };
 
 /**

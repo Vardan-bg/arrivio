@@ -87,9 +87,7 @@ export default function CategoryOrgsScreen() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title, headerBackTitle: t('common.back') }} />
       <SeoHead meta={seoMeta} />
-      {initialFeed ? (
-        <SeoData cacheKey={`category:${category}`} data={initialFeed} />
-      ) : null}
+      {initialFeed ? <SeoData cacheKey={`category:${category}`} data={initialFeed} /> : null}
       {loading ? (
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>

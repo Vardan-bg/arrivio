@@ -301,7 +301,6 @@ export default function UserQueueScreen() {
             />
           </View>
         )}
-
       </ScrollView>
     </SafeAreaView>
   );

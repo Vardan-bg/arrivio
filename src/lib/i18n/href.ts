@@ -15,3 +15,14 @@ export function lhref(path: string): string {
   if (!p.startsWith('/')) p = `/${p}`;
   return `/${locale}${p === '/' ? '' : p}`;
 }
+
+/**
+ * True when `pathname` is inside an app area (`owner`, `organizations`, …),
+ * with or without the locale prefix. Boundary-aware: `/owner` and `/owner/x`
+ * match, `/owners` does not.
+ */
+export function pathInArea(pathname: string, area: string): boolean {
+  return [`/${area}`, `${lhref('')}/${area}`].some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}

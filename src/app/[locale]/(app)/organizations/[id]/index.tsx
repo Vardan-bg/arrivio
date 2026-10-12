@@ -272,7 +272,9 @@ export default function OrgDetailScreen() {
                     <ActionChip
                       icon={<BarChart3 size={14} color={theme.primary} />}
                       label={t('org.analytics')}
-                      onPress={() => router.push(`${lhref('')}/organizations/${org.id}/analytics` as any)}
+                      onPress={() =>
+                        router.push(`${lhref('')}/organizations/${org.id}/analytics` as any)
+                      }
                     />
                     <ActionChip
                       icon={<Users size={14} color={theme.primary} />}
@@ -390,7 +392,9 @@ export default function OrgDetailScreen() {
                 <View style={styles.cardActions}>
                   <Button
                     title={t('queue.manage.title')}
-                    onPress={() => router.push(`${lhref('')}/owner/queues/${item.id}/manage` as any)}
+                    onPress={() =>
+                      router.push(`${lhref('')}/owner/queues/${item.id}/manage` as any)
+                    }
                   />
                   <Button
                     title={t('common.open')}
@@ -405,7 +409,9 @@ export default function OrgDetailScreen() {
                         typeof window !== 'undefined'
                           ? `${window.location.protocol}//${window.location.host}`
                           : '';
-                      await Clipboard.setStringAsync(`${base}${lhref('/queues/' + item.id + '/operator/sign-in')}`);
+                      await Clipboard.setStringAsync(
+                        `${base}${lhref('/queues/' + item.id + '/operator/sign-in')}`,
+                      );
                     }}
                   />
                 </View>

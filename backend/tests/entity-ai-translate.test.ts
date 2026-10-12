@@ -1,6 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { auth, cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, login } from './helpers';
+import {
+  auth,
+  cleanupFixture,
+  closeApp,
+  createOrg,
+  createQueue,
+  createUser,
+  getApp,
+  login,
+} from './helpers';
 
 vi.mock('../src/lib/ai', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/ai')>();
@@ -139,9 +148,16 @@ describe('entity AI translation', () => {
     expect(row.ai_model).toBe('gemini:test-model');
     expect(row.ai_content_hash).toBeTruthy();
     expect(row.manual_edited_at).toBeNull();
-    expect(Object.keys(row.field_hashes).sort()).toEqual(
-      ['address', 'city', 'country', 'country_code', 'description', 'name', 'postcode', 'state_region'],
-    );
+    expect(Object.keys(row.field_hashes).sort()).toEqual([
+      'address',
+      'city',
+      'country',
+      'country_code',
+      'description',
+      'name',
+      'postcode',
+      'state_region',
+    ]);
 
     const bundle = await app.inject({
       method: 'GET',
@@ -214,7 +230,10 @@ describe('entity AI translation', () => {
       headers: auth(ownerToken),
     });
     const skipBody = skipJob.json() as {
-      job: { status: string; result: { applied: string[]; skipped: { locale: string; reason: string }[] } };
+      job: {
+        status: string;
+        result: { applied: string[]; skipped: { locale: string; reason: string }[] };
+      };
     };
     expect(skipBody.job.status).toBe('done');
     expect(skipBody.job.result.applied).toEqual([]);

@@ -65,7 +65,11 @@ async function updateCoordinates(
   current: { latitude: number | null; longitude: number | null },
 ): Promise<boolean> {
   const nextLat =
-    'latitude' in body ? (typeof body.latitude === 'number' ? body.latitude : null) : current.latitude;
+    'latitude' in body
+      ? typeof body.latitude === 'number'
+        ? body.latitude
+        : null
+      : current.latitude;
   const nextLng =
     'longitude' in body
       ? typeof body.longitude === 'number'

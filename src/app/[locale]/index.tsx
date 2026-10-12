@@ -97,7 +97,9 @@ export default function UserDashboard() {
       if (ids.length > 0) {
         listClients()
           .then((rows) =>
-            setClientNames(Object.fromEntries(rows.map((c) => [c.id, c.name])) as Record<string, string>),
+            setClientNames(
+              Object.fromEntries(rows.map((c) => [c.id, c.name])) as Record<string, string>,
+            ),
           )
           .catch(() => {});
       }
@@ -245,20 +247,28 @@ export default function UserDashboard() {
   const shownItems: MyItem[] =
     myView === 'active'
       ? [
-          ...upcomingRegistrations.map(
-            (r): MyItem => ({ kind: 'event', key: `reg-${r.id}`, registration: r }),
-          ),
-          ...activeTickets.map(
-            (tk): MyItem => ({ kind: 'ticket', key: `tk-${tk.id}`, ticket: tk }),
-          ),
+          ...upcomingRegistrations.map((r): MyItem => ({
+            kind: 'event',
+            key: `reg-${r.id}`,
+            registration: r,
+          })),
+          ...activeTickets.map((tk): MyItem => ({
+            kind: 'ticket',
+            key: `tk-${tk.id}`,
+            ticket: tk,
+          })),
         ]
       : [
-          ...pastRegistrations.map(
-            (r): MyItem => ({ kind: 'event', key: `reg-${r.id}`, registration: r }),
-          ),
-          ...archivedTickets.map(
-            (tk): MyItem => ({ kind: 'ticket', key: `tk-${tk.id}`, ticket: tk }),
-          ),
+          ...pastRegistrations.map((r): MyItem => ({
+            kind: 'event',
+            key: `reg-${r.id}`,
+            registration: r,
+          })),
+          ...archivedTickets.map((tk): MyItem => ({
+            kind: 'ticket',
+            key: `tk-${tk.id}`,
+            ticket: tk,
+          })),
         ];
 
   const renderCategoryChip = (cat: (typeof QUEUE_CATEGORIES)[number]) => (
@@ -486,9 +496,7 @@ export default function UserDashboard() {
                       {(item.registration.rsvpStatus === 'going' ||
                         item.registration.rsvpStatus === 'maybe' ||
                         item.registration.rsvpStatus === 'waitlisted') && (
-                        <Pressable
-                          onPress={() => handleCancelRegistration(item.registration.id)}
-                        >
+                        <Pressable onPress={() => handleCancelRegistration(item.registration.id)}>
                           <ThemedText type="small" style={{ color: '#b91c1c' }}>
                             {t('attendance.cancelRsvp')}
                           </ThemedText>

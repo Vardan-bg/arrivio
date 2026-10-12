@@ -11,9 +11,18 @@ vi.mock('../src/lib/ai', async (importOriginal) => {
   return { ...actual, aiChat: vi.fn(), aiConfigured: vi.fn(() => true) };
 });
 
-const { auth, cleanupFixture, closeApp, createOrg, createUser, fakeTranslateEntries, getApp, login, restoreLanguageResources, snapshotLanguageResources } = await import(
-  './helpers'
-);
+const {
+  auth,
+  cleanupFixture,
+  closeApp,
+  createOrg,
+  createUser,
+  fakeTranslateEntries,
+  getApp,
+  login,
+  restoreLanguageResources,
+  snapshotLanguageResources,
+} = await import('./helpers');
 const { sql } = await import('../src/db');
 const { aiChat } = await import('../src/lib/ai');
 const { runAiJobPass } = await import('../src/lib/aiJobs');

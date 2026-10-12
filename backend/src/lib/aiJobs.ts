@@ -234,7 +234,12 @@ async function translateLocaleFile(
     try {
       const translated = await translateLeavesWithAi(leaves, locale, languageName, log);
       log?.info(
-        { purpose: AI_LOCALES_PURPOSE, provider: translated.provider, locale, strings: leaves.length },
+        {
+          purpose: AI_LOCALES_PURPOSE,
+          provider: translated.provider,
+          locale,
+          strings: leaves.length,
+        },
         'ai translate ok',
       );
       return {
@@ -253,7 +258,12 @@ async function translateLocaleFile(
   }
 
   try {
-    const translated = await translateTexts(leaves.map((leaf) => leaf.value), 'en', locale, log);
+    const translated = await translateTexts(
+      leaves.map((leaf) => leaf.value),
+      'en',
+      locale,
+      log,
+    );
     if (!translated) throw new Error('no text translation provider configured');
     if (translated.values.length !== leaves.length) {
       throw new Error(`expected ${leaves.length} translations, got ${translated.values.length}`);
@@ -261,7 +271,12 @@ async function translateLocaleFile(
     const translations = new Map<string, string>();
     leaves.forEach((leaf, index) => translations.set(pathKey(leaf.path), translated.values[index]));
     log?.info(
-      { purpose: AI_LOCALES_PURPOSE, provider: translated.provider, locale, strings: leaves.length },
+      {
+        purpose: AI_LOCALES_PURPOSE,
+        provider: translated.provider,
+        locale,
+        strings: leaves.length,
+      },
       'text translate ok',
     );
     return {
@@ -430,7 +445,10 @@ async function translateEntityContent(
     ENTITY_TEXT_FIELDS.forEach((field, index) => {
       translated[field] = result.values[index];
     });
-    log?.info({ purpose: AI_ENTITY_PURPOSE, provider: result.provider, locale }, 'text translate ok');
+    log?.info(
+      { purpose: AI_ENTITY_PURPOSE, provider: result.provider, locale },
+      'text translate ok',
+    );
     return { content: translated, provider: result.provider, model: result.model, usage: null };
   } catch (err) {
     const textFailure = err instanceof Error ? err.message : String(err);
@@ -548,7 +566,7 @@ export async function runAiJobPass(log?: FastifyBaseLogger): Promise<number> {
   await sql`
     update ai_jobs set status = 'queued', started_at = null
     where status = 'running' and scope = ${config.jobScope}
-      and started_at < now() - interval '30 minutes'`;
+      and started_at < now() - ${STALE_RUNNING_MINUTES} * interval '1 minute'`;
   let processed = 0;
   for (;;) {
     const job = await claimNextJob();

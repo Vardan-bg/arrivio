@@ -201,7 +201,8 @@ export async function listPublicQueues(limit = 5000): Promise<CatalogRow[]> {
 
 export async function listPublicEvents(limit = 5000): Promise<CatalogRow[]> {
   return restGet<CatalogRow[]>('attendance_occurrences', {
-    select: 'id,starts_at,updated_at,status,queues!inner(name,is_indexable,status,visibility,organization_id)',
+    select:
+      'id,starts_at,updated_at,status,queues!inner(name,is_indexable,status,visibility,organization_id)',
     status: 'eq.active',
     ends_at: `gt.${new Date().toISOString()}`,
     limit: String(limit),
@@ -300,7 +301,9 @@ export function primeEventPages(): Promise<PageRef[]> {
     for (const e of rows) entityCache.set(`event:${e.id}`, e);
     return rows.map((e) => ({
       id: e.id,
-      locales: e.queues ? translationLocales(e.queues.default_locale, e.queues.queue_translations) : [],
+      locales: e.queues
+        ? translationLocales(e.queues.default_locale, e.queues.queue_translations)
+        : [],
     }));
   })();
   return eventPagesPromise;

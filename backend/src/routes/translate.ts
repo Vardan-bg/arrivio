@@ -2,7 +2,12 @@ import type { FastifyInstance } from 'fastify';
 
 import { sql } from '../db';
 import { aiConfigured } from '../lib/ai';
-import { AI_LOCALES_PURPOSE, enqueueAiJob, MAX_LOCALES_PER_JOB, parseLocaleList } from '../lib/aiJobs';
+import {
+  AI_LOCALES_PURPOSE,
+  enqueueAiJob,
+  MAX_LOCALES_PER_JOB,
+  parseLocaleList,
+} from '../lib/aiJobs';
 import { isAdmin } from '../lib/orgs';
 import { resolveTextTranslators } from '../lib/textTranslate';
 

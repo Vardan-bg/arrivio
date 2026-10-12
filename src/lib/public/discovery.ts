@@ -94,7 +94,10 @@ function countTickets(rows: { queue_id: string }[]): Map<string, number> {
   return counts;
 }
 
-function buildOccurrences(rows: OccurrenceRow[], going: Map<string, number>): DiscoveryOccurrence[] {
+function buildOccurrences(
+  rows: OccurrenceRow[],
+  going: Map<string, number>,
+): DiscoveryOccurrence[] {
   return rows
     .filter((r) => r.queues)
     .map((r) => {
@@ -170,7 +173,12 @@ export function primePublicDiscovery(): Promise<void> {
 
     // Services ("Book nearby"): booking/walk-in queues of confirmed orgs.
     const services: ServiceDiscoverItem[] = queues
-      .filter((q) => q.organization_id && orgName.has(q.organization_id) && (q.mode === 'booking' || q.mode === 'queue'))
+      .filter(
+        (q) =>
+          q.organization_id &&
+          orgName.has(q.organization_id) &&
+          (q.mode === 'booking' || q.mode === 'queue'),
+      )
       .map((q) => ({
         id: q.id,
         name: q.name,
@@ -222,7 +230,8 @@ export function primePublicDiscovery(): Promise<void> {
     }
 
     const going = new Map<string, number>();
-    for (const r of registrations) going.set(r.occurrence_id, (going.get(r.occurrence_id) ?? 0) + 1);
+    for (const r of registrations)
+      going.set(r.occurrence_id, (going.get(r.occurrence_id) ?? 0) + 1);
     const events = buildOccurrences(occRows, going);
     const popular = [...events].sort((a, b) => b.goingCount - a.goingCount).slice(0, 10);
 
@@ -243,7 +252,11 @@ export function primePublicDiscovery(): Promise<void> {
     const today = events.filter((e) => within(e, ranges.today));
     const weekend = events.filter((e) => within(e, ranges.weekend));
     const upcoming = events.filter((e) => within(e, ranges.upcoming));
-    const range: HomeFeed['range'] = today.length ? 'today' : weekend.length ? 'weekend' : 'upcoming';
+    const range: HomeFeed['range'] = today.length
+      ? 'today'
+      : weekend.length
+        ? 'weekend'
+        : 'upcoming';
     const initial = today.length ? today : weekend.length ? weekend : upcoming;
     cache.set('home', { services, popular, events: initial, range } satisfies HomeFeed);
   })();

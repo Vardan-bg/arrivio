@@ -114,7 +114,17 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
       ? ai.chatProviderOrder
       : ai.providerOrder.length > 0
         ? ai.providerOrder
-        : ['gemini', 'groq', 'cloudflare', 'mistral', 'cohere', 'nvidia', 'zai', 'openrouter', 'custom'];
+        : [
+            'gemini',
+            'groq',
+            'cloudflare',
+            'mistral',
+            'cohere',
+            'nvidia',
+            'zai',
+            'openrouter',
+            'custom',
+          ];
   const providers: AiProvider[] = [];
   for (const id of order) {
     if (id === 'custom') {

@@ -1,4 +1,4 @@
-import { lhref } from '@/lib/i18n/href';
+import { lhref, pathInArea } from '@/lib/i18n/href';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -45,12 +45,7 @@ export function HeaderRight() {
 
   const switchableRoles = availableRoles;
   // Owner role (or being in the owner area) → Business plans; otherwise Personal.
-  // Prefix-tolerant: `usePathname()` may or may not carry the locale segment.
-  const inOwnerArea =
-    pathname.startsWith('/owner') ||
-    pathname.startsWith('/organizations') ||
-    pathname.startsWith(`${lhref('')}/owner`) ||
-    pathname.startsWith(`${lhref('')}/organizations`);
+  const inOwnerArea = pathInArea(pathname, 'owner') || pathInArea(pathname, 'organizations');
   const subscriptionKind = activeView === 'owner' || inOwnerArea ? 'owner' : 'consumer';
 
   function handleSwitch(r: UserRole) {
@@ -74,12 +69,7 @@ export function HeaderRight() {
         renders above everything on every platform; the transparent backdrop
         also closes it on outside tap.
       */}
-      <Modal
-        visible={showDropdown}
-        transparent
-        animationType="fade"
-        onRequestClose={close}
-      >
+      <Modal visible={showDropdown} transparent animationType="fade" onRequestClose={close}>
         <View style={styles.backdrop}>
           {/* Backdrop is a sibling of the menu, not its parent: a tap on the
               menu must not bubble to the close handler (RN's stopPropagation
@@ -216,7 +206,9 @@ export function HeaderRight() {
                   accessibilityRole="button"
                   onPress={() => {
                     close();
-                    router.push(`${lhref('')}/account/subscription?kind=${subscriptionKind}` as any);
+                    router.push(
+                      `${lhref('')}/account/subscription?kind=${subscriptionKind}` as any,
+                    );
                   }}
                   style={styles.menuItem}
                 >
@@ -297,6 +289,12 @@ const styles = StyleSheet.create({
   },
   menuItemLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   divider: { height: 1, marginVertical: Spacing.one },
-  switchTrack: { width: 28, height: 16, borderRadius: 8, justifyContent: 'center', paddingHorizontal: 2 },
+  switchTrack: {
+    width: 28,
+    height: 16,
+    borderRadius: 8,
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
   switchKnob: { width: 12, height: 12, borderRadius: 6 },
 });

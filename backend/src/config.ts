@@ -95,10 +95,7 @@ export const config = {
         // Free-only guard in ai.ts: must be "openrouter/free" or end ":free".
         // A pinned :free model follows JSON instructions far better than the
         // router (and the router is slow); it can change — pick another :free id.
-        model: optional(
-          'AI_OPENROUTER_MODEL',
-          'nvidia/nemotron-3-super-120b-a12b:free',
-        ),
+        model: optional('AI_OPENROUTER_MODEL', 'nvidia/nemotron-3-super-120b-a12b:free'),
         chatModel: optional('AI_OPENROUTER_CHAT_MODEL', ''),
         baseUrl: optional('AI_OPENROUTER_BASE_URL', ''),
       },
@@ -144,10 +141,9 @@ export const config = {
     },
     limits: {
       /** Off outside production by default: dev has no restrictions. */
-      enforce: optional(
-        'AI_ENFORCE_LIMITS',
-        process.env.NODE_ENV === 'production' ? 'true' : 'false',
-      ) === 'true',
+      enforce:
+        optional('AI_ENFORCE_LIMITS', process.env.NODE_ENV === 'production' ? 'true' : 'false') ===
+        'true',
       /** Entity AI-translate jobs per account per rolling 7 days (0 = unlimited). */
       entityTranslatePerWeek: Number(optional('AI_ENTITY_TRANSLATE_WEEKLY_LIMIT', '1')),
     },

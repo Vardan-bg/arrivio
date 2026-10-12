@@ -1,4 +1,4 @@
-import { lhref } from '@/lib/i18n/href';
+import { lhref, pathInArea } from '@/lib/i18n/href';
 import { setCurrentLocale } from '@/lib/i18n/current';
 
 describe('lhref', () => {
@@ -26,5 +26,24 @@ describe('lhref', () => {
   it('falls back to the default locale when unset', () => {
     setCurrentLocale('');
     expect(lhref('/queues/x')).toBe('/en/queues/x');
+  });
+});
+
+describe('pathInArea', () => {
+  afterEach(() => setCurrentLocale('en'));
+
+  it('matches the area with or without the locale prefix', () => {
+    setCurrentLocale('hy');
+    expect(pathInArea('/hy/owner', 'owner')).toBe(true);
+    expect(pathInArea('/hy/owner/queues/q1/manage', 'owner')).toBe(true);
+    expect(pathInArea('/owner/queues/q1', 'owner')).toBe(true);
+    expect(pathInArea('/hy/organizations/o1', 'organizations')).toBe(true);
+    expect(pathInArea('/hy/operator', 'owner')).toBe(false);
+    expect(pathInArea('/hy/user', 'owner')).toBe(false);
+  });
+
+  it('is boundary-aware', () => {
+    expect(pathInArea('/en/owners', 'owner')).toBe(false);
+    expect(pathInArea('/ownerish', 'owner')).toBe(false);
   });
 });

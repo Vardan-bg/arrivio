@@ -278,35 +278,36 @@ export default function CreateQueueScreen() {
     let queue;
     try {
       queue = await createQueue({
-      organization_id: scope === 'org' ? org?.id ?? null : null,
-      // Only a confirmed organization can list queues in search; everything
-      // else (direct-link scope, unconfirmed org) stays reachable by link only.
-      visibility: scope === 'org' && org?.status === 'confirmed' ? 'listed' : 'unlisted',
-      owner_id: user.id,
-      name: name.trim(),
-      description: description.trim() || null,
-      cover_image_url: coverUrl,
-      mode: mode!,
-      // Booking queues start paused: they can only be activated once a service
-      // has an operator (enforced in the DB).
-      status: modeCfg.initialStatus,
-      category: category || 'other',
-      capacity: capacity ? parseInt(capacity, 10) : null,
-       is_paid: modeCfg.paidTickets ? isPaid : false,
-       ticket_price: modeCfg.paidTickets && isPaid && parsedPrice && parsedPrice > 0 ? parsedPrice : null,
-       currency: modeCfg.paidTickets && isPaid ? currency : 'USD',
-       slot_duration: modeCfg.slots ? parseInt(slotDuration, 10) : null,
-       calendar_horizon: modeCfg.slots ? calendarHorizon : 'month',
-       address: address.trim(),
-      city: city.trim(),
-      postcode: postcode.trim() || null,
-      state_region: stateRegion.trim() || null,
-      country: country.trim(),
-      country_code: countryCode || null,
-      latitude: parseFloat(latitude),
-      longitude: parseFloat(longitude),
+        organization_id: scope === 'org' ? (org?.id ?? null) : null,
+        // Only a confirmed organization can list queues in search; everything
+        // else (direct-link scope, unconfirmed org) stays reachable by link only.
+        visibility: scope === 'org' && org?.status === 'confirmed' ? 'listed' : 'unlisted',
+        owner_id: user.id,
+        name: name.trim(),
+        description: description.trim() || null,
+        cover_image_url: coverUrl,
+        mode: mode!,
+        // Booking queues start paused: they can only be activated once a service
+        // has an operator (enforced in the DB).
+        status: modeCfg.initialStatus,
+        category: category || 'other',
+        capacity: capacity ? parseInt(capacity, 10) : null,
+        is_paid: modeCfg.paidTickets ? isPaid : false,
+        ticket_price:
+          modeCfg.paidTickets && isPaid && parsedPrice && parsedPrice > 0 ? parsedPrice : null,
+        currency: modeCfg.paidTickets && isPaid ? currency : 'USD',
+        slot_duration: modeCfg.slots ? parseInt(slotDuration, 10) : null,
+        calendar_horizon: modeCfg.slots ? calendarHorizon : 'month',
+        address: address.trim(),
+        city: city.trim(),
+        postcode: postcode.trim() || null,
+        state_region: stateRegion.trim() || null,
+        country: country.trim(),
+        country_code: countryCode || null,
+        latitude: parseFloat(latitude),
+        longitude: parseFloat(longitude),
         working_hours: buildWorkingHoursJson() as any,
-      default_locale: knownLocale,
+        default_locale: knownLocale,
       });
     } catch (e) {
       setError(queueMutationError(e, t));
@@ -439,7 +440,10 @@ export default function CreateQueueScreen() {
                 <Pressable
                   style={[
                     styles.card,
-                    scope === 'org' && { borderColor: theme.primary, backgroundColor: theme.backgroundSelected },
+                    scope === 'org' && {
+                      borderColor: theme.primary,
+                      backgroundColor: theme.backgroundSelected,
+                    },
                     !org && styles.cardDisabled,
                   ]}
                   onPress={() => {
@@ -454,16 +458,25 @@ export default function CreateQueueScreen() {
                     <ThemedText type="subtitle">{t('queue.scopeOrg')}</ThemedText>
                   </View>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {org?.status === 'confirmed' ? t('queue.scopeOrgDesc') : t('queue.scopeOrgPending')}
+                    {org?.status === 'confirmed'
+                      ? t('queue.scopeOrgDesc')
+                      : t('queue.scopeOrgPending')}
                   </ThemedText>
                   {org && <ThemedText type="small">{org.name}</ThemedText>}
-                  {!org && <ThemedText type="small" themeColor="textSecondary">{t('queue.scopeNoOrg')}</ThemedText>}
+                  {!org && (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {t('queue.scopeNoOrg')}
+                    </ThemedText>
+                  )}
                 </Pressable>
 
                 <Pressable
                   style={[
                     styles.card,
-                    scope === 'direct' && { borderColor: theme.primary, backgroundColor: theme.backgroundSelected },
+                    scope === 'direct' && {
+                      borderColor: theme.primary,
+                      backgroundColor: theme.backgroundSelected,
+                    },
                   ]}
                   onPress={() => {
                     setScope('direct');
@@ -475,7 +488,9 @@ export default function CreateQueueScreen() {
                     <Link2 size={18} color={theme.text} />
                     <ThemedText type="subtitle">{t('queue.scopeDirect')}</ThemedText>
                   </View>
-                  <ThemedText type="small" themeColor="textSecondary">{t('queue.scopeDirectDesc')}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('queue.scopeDirectDesc')}
+                  </ThemedText>
                 </Pressable>
 
                 {error && <ThemedText style={{ color: theme.danger }}>{error}</ThemedText>}
@@ -705,7 +720,10 @@ export default function CreateQueueScreen() {
                   {dateOverrides.map((ov, i) => (
                     <View key={i} style={styles.overrideRow}>
                       <View style={styles.overrideFields}>
-                        <DateInput value={ov.date} onChange={(v) => updateDateOverride(i, { date: v })} />
+                        <DateInput
+                          value={ov.date}
+                          onChange={(v) => updateDateOverride(i, { date: v })}
+                        />
                         <View style={styles.overrideControls}>
                           <Pressable
                             style={[styles.dayToggle, { backgroundColor: theme.backgroundElement }]}
@@ -731,11 +749,17 @@ export default function CreateQueueScreen() {
                         </View>
                       </View>
                       <Pressable onPress={() => removeDateOverride(i)}>
-                        <ThemedText style={[styles.removeBtn, { color: theme.danger }]}>✕</ThemedText>
+                        <ThemedText style={[styles.removeBtn, { color: theme.danger }]}>
+                          ✕
+                        </ThemedText>
                       </Pressable>
                     </View>
                   ))}
-                  <Button title={t('queue.addOverride')} variant="secondary" onPress={addDateOverride} />
+                  <Button
+                    title={t('queue.addOverride')}
+                    variant="secondary"
+                    onPress={addDateOverride}
+                  />
                 </SectionCard>
               </>
             )}
@@ -806,32 +830,46 @@ export default function CreateQueueScreen() {
 
             <SectionCard>
               <View style={styles.reviewRow}>
-                <ThemedText type="small" themeColor="textSecondary">{t('queue.mode')}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('queue.mode')}
+                </ThemedText>
                 <ThemedText>{t(MODES.find((m) => m.value === mode)?.labelKey ?? '')}</ThemedText>
               </View>
               <View style={styles.reviewRow}>
-                <ThemedText type="small" themeColor="textSecondary">{t('queue.org')}</ThemedText>
-                <ThemedText>{scope === 'org' ? org?.name ?? '—' : t('queue.scopeDirect')}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('queue.org')}
+                </ThemedText>
+                <ThemedText>
+                  {scope === 'org' ? (org?.name ?? '—') : t('queue.scopeDirect')}
+                </ThemedText>
               </View>
               <View style={styles.reviewRow}>
-                <ThemedText type="small" themeColor="textSecondary">{t('queue.name')}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('queue.name')}
+                </ThemedText>
                 <ThemedText>{name}</ThemedText>
               </View>
               {description ? (
                 <View style={styles.reviewRow}>
-                  <ThemedText type="small" themeColor="textSecondary">{t('queue.description')}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('queue.description')}
+                  </ThemedText>
                   <ThemedText>{description}</ThemedText>
                 </View>
               ) : null}
               {capacity ? (
                 <View style={styles.reviewRow}>
-                  <ThemedText type="small" themeColor="textSecondary">{t('queue.capacity')}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('queue.capacity')}
+                  </ThemedText>
                   <ThemedText>{capacity}</ThemedText>
                 </View>
               ) : null}
               {modeCfg.occurrences && (
                 <View style={styles.reviewRow}>
-                  <ThemedText type="small" themeColor="textSecondary">{t('attendance.eventTime')}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('attendance.eventTime')}
+                  </ThemedText>
                   <ThemedText>
                     {attendanceDate} · {attendanceStart}–{attendanceEnd}
                   </ThemedText>
@@ -839,13 +877,17 @@ export default function CreateQueueScreen() {
               )}
               {address || city || country ? (
                 <View style={styles.reviewRow}>
-                  <ThemedText type="small" themeColor="textSecondary">{t('queue.location')}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('queue.location')}
+                  </ThemedText>
                   <ThemedText>{[address, city, country].filter(Boolean).join(', ')}</ThemedText>
                 </View>
               ) : null}
               {Object.keys(buildWorkingHoursJson()).filter((k) => k !== 'overrides').length > 0 && (
                 <View style={styles.reviewRow}>
-                  <ThemedText type="small" themeColor="textSecondary">{t('queue.workingHours')}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('queue.workingHours')}
+                  </ThemedText>
                   <ThemedText>
                     {Object.keys(buildWorkingHoursJson()).filter((k) => k !== 'overrides').length}{' '}
                     {t('days.active')}
@@ -854,7 +896,9 @@ export default function CreateQueueScreen() {
               )}
               {dateOverrides.filter((o) => o.date.trim()).length > 0 && (
                 <View style={styles.reviewRow}>
-                  <ThemedText type="small" themeColor="textSecondary">{t('queue.dateOverrides')}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('queue.dateOverrides')}
+                  </ThemedText>
                   <ThemedText>
                     {dateOverrides.filter((o) => o.date.trim()).length} {t('days.dates')}
                   </ThemedText>

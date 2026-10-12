@@ -19,7 +19,11 @@ function withDocument(elements: Record<string, StubElement>, run: () => void) {
 describe('hydration payload ids', () => {
   it('home reads only its own serialized feed, never another page payload', () => {
     withDocument(
-      { [seoDataId('home')]: { textContent: '{"events":[],"services":[],"popular":[],"range":"today"}' } },
+      {
+        [seoDataId('home')]: {
+          textContent: '{"events":[],"services":[],"popular":[],"range":"today"}',
+        },
+      },
       () => {
         expect(readInitialDiscovery<{ range: string }>('home')?.range).toBe('today');
         // A payload element of another page (or none) must not leak in.

@@ -1,4 +1,4 @@
-import { lhref } from '@/lib/i18n/href';
+import { lhref, pathInArea } from '@/lib/i18n/href';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
@@ -8,8 +8,8 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 function homeForPath(pathname: string): string {
-  if (pathname.startsWith(`${lhref('')}/owner`) || pathname.startsWith('/owner')) return `${lhref('')}/owner`;
-  if (pathname.startsWith(`${lhref('')}/operator`) || pathname.startsWith('/operator')) return `${lhref('')}/operator`;
+  if (pathInArea(pathname, 'owner')) return `${lhref('')}/owner`;
+  if (pathInArea(pathname, 'operator')) return `${lhref('')}/operator`;
   return lhref('/');
 }
 

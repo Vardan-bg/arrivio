@@ -1,6 +1,10 @@
 import { partitionGeneratedLocales, type LanguageResourceMeta } from '@/lib/api/seo-admin';
 
-function resource(code: string, version: string, publishedVersion: string | null): LanguageResourceMeta {
+function resource(
+  code: string,
+  version: string,
+  publishedVersion: string | null,
+): LanguageResourceMeta {
   return { code, version, publishedVersion, updatedAt: '', publishedAt: null };
 }
 

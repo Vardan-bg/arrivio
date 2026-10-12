@@ -30,7 +30,10 @@ export default function OperatorDashboard() {
   const [pendingCount, setPendingCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const switchableRoles = useMemo(() => availableRoles.filter((r) => r !== 'operator'), [availableRoles]);
+  const switchableRoles = useMemo(
+    () => availableRoles.filter((r) => r !== 'operator'),
+    [availableRoles],
+  );
 
   const channelsRef = useRef<ReturnType<typeof supabase.channel>[]>([]);
 
@@ -40,12 +43,26 @@ export default function OperatorDashboard() {
     setQueues(d);
     const counts: Record<string, number> = {};
     for (const q of d) {
-      const myAsgnIds = await getMyOperatorAssignmentIds(q.id, profile.id, q.organization_id ?? undefined);
+      const myAsgnIds = await getMyOperatorAssignmentIds(
+        q.id,
+        profile.id,
+        q.organization_id ?? undefined,
+      );
       let total = 0;
       if (myAsgnIds.length > 0) {
         const [{ count: c1 }, { count: c2 }] = await Promise.all([
-          supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', q.id).in('status', ['waiting', 'called', 'in_progress']).is('assignment_id', null),
-          supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', q.id).in('status', ['waiting', 'called', 'in_progress']).in('assignment_id', myAsgnIds),
+          supabase
+            .from('tickets')
+            .select('id', { count: 'exact', head: true })
+            .eq('queue_id', q.id)
+            .in('status', ['waiting', 'called', 'in_progress'])
+            .is('assignment_id', null),
+          supabase
+            .from('tickets')
+            .select('id', { count: 'exact', head: true })
+            .eq('queue_id', q.id)
+            .in('status', ['waiting', 'called', 'in_progress'])
+            .in('assignment_id', myAsgnIds),
         ]);
         total = (c1 ?? 0) + (c2 ?? 0);
       } else {
@@ -61,14 +78,11 @@ export default function OperatorDashboard() {
     useCallback(() => {
       if (!user || !profile) return;
       setLoading(true);
-      Promise.all([
-        getMyPendingInvitations(),
-        refetchCounts(),
-      ]).then(([invites]) => {
+      Promise.all([getMyPendingInvitations(), refetchCounts()]).then(([invites]) => {
         setPendingCount(invites.length);
         setLoading(false);
       });
-    }, [user, profile, refetchCounts])
+    }, [user, profile, refetchCounts]),
   );
 
   useEffect(() => {
@@ -78,18 +92,35 @@ export default function OperatorDashboard() {
     const channels = qIds.map((qid) => {
       const ch = supabase
         .channel(`dash-tickets:${qid}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'tickets', filter: `queue_id=eq.${qid}` }, () => {
-          const queue = queues.find((q) => q.id === qid);
-          getMyOperatorAssignmentIds(qid, profile.id, queue?.organization_id ?? undefined).then((myAsgnIds) => {
-            const p = myAsgnIds.length > 0
-              ? Promise.all([
-                  supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', qid).in('status', ['waiting', 'called', 'in_progress']).is('assignment_id', null),
-                  supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('queue_id', qid).in('status', ['waiting', 'called', 'in_progress']).in('assignment_id', myAsgnIds),
-                ]).then(([c1, c2]) => (c1.count ?? 0) + (c2.count ?? 0))
-              : Promise.resolve(0);
-            p.then((t) => setTicketCounts((prev) => ({ ...prev, [qid]: t })));
-          });
-        })
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'tickets', filter: `queue_id=eq.${qid}` },
+          () => {
+            const queue = queues.find((q) => q.id === qid);
+            getMyOperatorAssignmentIds(qid, profile.id, queue?.organization_id ?? undefined).then(
+              (myAsgnIds) => {
+                const p =
+                  myAsgnIds.length > 0
+                    ? Promise.all([
+                        supabase
+                          .from('tickets')
+                          .select('id', { count: 'exact', head: true })
+                          .eq('queue_id', qid)
+                          .in('status', ['waiting', 'called', 'in_progress'])
+                          .is('assignment_id', null),
+                        supabase
+                          .from('tickets')
+                          .select('id', { count: 'exact', head: true })
+                          .eq('queue_id', qid)
+                          .in('status', ['waiting', 'called', 'in_progress'])
+                          .in('assignment_id', myAsgnIds),
+                      ]).then(([c1, c2]) => (c1.count ?? 0) + (c2.count ?? 0))
+                    : Promise.resolve(0);
+                p.then((t) => setTicketCounts((prev) => ({ ...prev, [qid]: t })));
+              },
+            );
+          },
+        )
         .subscribe();
       return ch;
     });
@@ -111,7 +142,9 @@ export default function OperatorDashboard() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
@@ -129,17 +162,26 @@ export default function OperatorDashboard() {
             )}
           </ThemedView>
         </ThemedView>
-        <ThemedText>{t('home.welcome')}{profile?.first_name ? `, ${profile.first_name}` : ''}!</ThemedText>
+        <ThemedText>
+          {t('home.welcome')}
+          {profile?.first_name ? `, ${profile.first_name}` : ''}!
+        </ThemedText>
 
         {showSwitcher && switchableRoles.length > 1 && (
           <ThemedView type="backgroundSelected" style={styles.switcher}>
             {switchableRoles.map((r) => (
               <Pressable
                 key={r}
-                style={[styles.switcherItem, r === activeView && { backgroundColor: theme.backgroundSelected }]}
+                style={[
+                  styles.switcherItem,
+                  r === activeView && { backgroundColor: theme.backgroundSelected },
+                ]}
                 onPress={() => handleSwitch(r)}
               >
-                <ThemedText>{t(`role.${r}`)}{r === activeView ? ' ✓' : ''}</ThemedText>
+                <ThemedText>
+                  {t(`role.${r}`)}
+                  {r === activeView ? ' ✓' : ''}
+                </ThemedText>
               </Pressable>
             ))}
           </ThemedView>
@@ -153,7 +195,11 @@ export default function OperatorDashboard() {
         ListEmptyComponent={
           <ThemedView style={styles.center}>
             <ThemedText>{t('home.noQueues')}</ThemedText>
-            {pendingCount > 0 && <ThemedText type="small">{t('queue.manage.pendingInvites')}: {pendingCount}</ThemedText>}
+            {pendingCount > 0 && (
+              <ThemedText type="small">
+                {t('queue.manage.pendingInvites')}: {pendingCount}
+              </ThemedText>
+            )}
           </ThemedView>
         }
         renderItem={({ item }) => (
@@ -161,7 +207,9 @@ export default function OperatorDashboard() {
             <ThemedView type="backgroundElement" style={styles.card}>
               <ThemedText type="subtitle">{item.name}</ThemedText>
               {item.description && <ThemedText>{item.description}</ThemedText>}
-              <ThemedText type="small">{t(`queue.modeName.${item.mode}`)} · {t(`queue.statusName.${item.status}`)}</ThemedText>
+              <ThemedText type="small">
+                {t(`queue.modeName.${item.mode}`)} · {t(`queue.statusName.${item.status}`)}
+              </ThemedText>
               <ThemedText type="small">{ticketCounts[item.id] ?? 0} tickets</ThemedText>
             </ThemedView>
           </Pressable>
@@ -169,16 +217,24 @@ export default function OperatorDashboard() {
       />
 
       {pendingCount > 0 && (
-        <Button title={`${t('queue.manage.pendingInvites')} (${pendingCount})`} onPress={() => router.push(`${lhref('')}/invitations` as any)} />
+        <Button
+          title={`${t('queue.manage.pendingInvites')} (${pendingCount})`}
+          onPress={() => router.push(`${lhref('')}/invitations` as any)}
+        />
       )}
-
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.four,
+  },
   header: { padding: Spacing.four, paddingBottom: Spacing.two, gap: Spacing.one },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   roleBadge: {

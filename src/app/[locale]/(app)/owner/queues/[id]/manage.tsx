@@ -249,7 +249,8 @@ export default function QueueManageScreen() {
     setError(null);
     // Listed queues must belong to the confirmed account organization. Owners
     // can attach while it is pending, then list it after confirmation.
-    const nextOrgId = action === 'attach' ? myOrg?.id ?? null : action === 'detach' ? null : organizationId;
+    const nextOrgId =
+      action === 'attach' ? (myOrg?.id ?? null) : action === 'detach' ? null : organizationId;
     const nextVisibility =
       action === 'detach'
         ? 'unlisted'
@@ -312,7 +313,14 @@ export default function QueueManageScreen() {
         <ThemedText type="small">
           {t(`queue.modeName.${mode}`)} · {t(`queue.statusName.${status}`)}
         </ThemedText>
-        <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, backgroundColor: 'transparent' }}>
+        <ThemedView
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: Spacing.two,
+            backgroundColor: 'transparent',
+          }}
+        >
           <Button
             title={t('queue.manage.sectionOperators')}
             onPress={() => router.push(`${lhref('')}/owner/queues/${id}/operators` as any)}
@@ -349,7 +357,9 @@ export default function QueueManageScreen() {
           />
         )}
         {!organizationId && !myOrg && (
-          <ThemedText type="small" themeColor="textSecondary">{t('queue.noOrgToAttach')}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('queue.noOrgToAttach')}
+          </ThemedText>
         )}
         {organizationId && visibility === 'unlisted' && myOrg?.status === 'confirmed' && (
           <Button
@@ -379,9 +389,12 @@ export default function QueueManageScreen() {
         <ThemedInput value={capacity} onChangeText={setCapacity} keyboardType="number-pad" />
 
         <ThemedText type="small">{t('queue.statusName.active')}</ThemedText>
-        <ThemedView style={{ flexDirection: 'row', gap: Spacing.two, backgroundColor: 'transparent' }}>
+        <ThemedView
+          style={{ flexDirection: 'row', gap: Spacing.two, backgroundColor: 'transparent' }}
+        >
           {(['active', 'paused', 'closed'] as const).map((s) => {
-            const blocked = s === 'active' && modeCfg.requiresStaffedServiceToActivate && !hasStaffedService;
+            const blocked =
+              s === 'active' && modeCfg.requiresStaffedServiceToActivate && !hasStaffedService;
             return (
               <Pressable
                 key={s}
@@ -444,7 +457,9 @@ export default function QueueManageScreen() {
       {modeCfg.slots && (
         <CollapsibleSection title={t('queue.slotConfig')}>
           <ThemedText type="small">{t('queue.slotDuration')}</ThemedText>
-          <ThemedView style={[styles.slotDurationGroup, { backgroundColor: theme.backgroundSelected }]}>
+          <ThemedView
+            style={[styles.slotDurationGroup, { backgroundColor: theme.backgroundSelected }]}
+          >
             <Pressable
               style={[styles.stepBtn, { backgroundColor: theme.backgroundSelected }]}
               onPress={() =>
@@ -502,7 +517,14 @@ export default function QueueManageScreen() {
               </ThemedView>
             ) : null}
             <ThemedText type="small">{t('queue.monitorConsoleUrl')}</ThemedText>
-            <ThemedView style={{ flexDirection: 'row', gap: Spacing.one, alignItems: 'center', backgroundColor: 'transparent' }}>
+            <ThemedView
+              style={{
+                flexDirection: 'row',
+                gap: Spacing.one,
+                alignItems: 'center',
+                backgroundColor: 'transparent',
+              }}
+            >
               <ThemedInput
                 value={`${Platform.OS === 'web' ? window.location.origin : ''}/monitor/${id}/sign-in`}
                 editable={false}
@@ -538,7 +560,9 @@ export default function QueueManageScreen() {
             <ThemedText type="small" style={{ marginTop: Spacing.two }}>
               {t('queue.monitorTheme')}
             </ThemedText>
-            <ThemedView style={{ flexDirection: 'row', gap: Spacing.two, backgroundColor: 'transparent' }}>
+            <ThemedView
+              style={{ flexDirection: 'row', gap: Spacing.two, backgroundColor: 'transparent' }}
+            >
               {(['auto', 'light', 'dark'] as const).map((opt) => (
                 <Pressable
                   key={opt}
@@ -555,7 +579,14 @@ export default function QueueManageScreen() {
             <ThemedText type="small" style={{ marginTop: Spacing.two }}>
               {t('queue.monitorSound')}
             </ThemedText>
-            <ThemedView style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center', backgroundColor: 'transparent' }}>
+            <ThemedView
+              style={{
+                flexDirection: 'row',
+                gap: Spacing.two,
+                alignItems: 'center',
+                backgroundColor: 'transparent',
+              }}
+            >
               <ThemedView style={{ flex: 1, backgroundColor: 'transparent' }}>
                 <PickerModal
                   value={monitorSound}
@@ -598,7 +629,14 @@ export default function QueueManageScreen() {
       </CollapsibleSection>
 
       <CollapsibleSection title={t('queue.categoryLabel')}>
-        <ThemedView style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one, backgroundColor: 'transparent' }}>
+        <ThemedView
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: Spacing.one,
+            backgroundColor: 'transparent',
+          }}
+        >
           {QUEUE_CATEGORIES.map((cat) => (
             <Pressable
               key={cat.value}
@@ -621,7 +659,10 @@ export default function QueueManageScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]} edges={['left', 'right', 'bottom']}>
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.backgroundElement }]}
+        edges={['left', 'right', 'bottom']}
+      >
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
@@ -630,7 +671,10 @@ export default function QueueManageScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.backgroundElement }]}
+      edges={['left', 'right', 'bottom']}
+    >
       <Stack.Screen options={{ title: t('queue.manage.title') }} />
 
       <Pressable style={styles.backBtn} onPress={() => router.back()}>
@@ -702,7 +746,12 @@ const styles = StyleSheet.create({
     padding: Spacing.one,
     borderRadius: 10,
   },
-  row: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center', backgroundColor: 'transparent' },
+  row: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+  },
   half: { flex: 1, backgroundColor: 'transparent' },
   dayRow: {
     flexDirection: 'row',
@@ -714,7 +763,12 @@ const styles = StyleSheet.create({
   dayToggleFixed: { width: 96 },
   timeRowFixed: { width: 240 },
   dayToggle: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 6 },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, backgroundColor: 'transparent' },
+  timeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    backgroundColor: 'transparent',
+  },
   chip: {
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
@@ -728,8 +782,18 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
   },
-  credRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center', backgroundColor: 'transparent' },
-  changePassRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center', backgroundColor: 'transparent' },
+  credRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+  },
+  changePassRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+  },
   stepBtn: {
     width: 36,
     height: 36,

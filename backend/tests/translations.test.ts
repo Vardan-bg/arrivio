@@ -67,7 +67,10 @@ describe('translations', () => {
       url: `/api/orgs/${orgId}/translations`,
       headers: auth(ownerToken),
     });
-    const body = res.json() as { defaultLocale: string; translations: { locale: string; name: string }[] };
+    const body = res.json() as {
+      defaultLocale: string;
+      translations: { locale: string; name: string }[];
+    };
     expect(body.defaultLocale).toBe('en');
     expect(body.translations.find((t) => t.locale === 'hy')?.name).toBe('Թարգմանված');
   });
@@ -99,7 +102,9 @@ describe('translations', () => {
     });
     expect(put.statusCode).toBe(200);
 
-    const [row] = await sql<{ address: string; city: string; country: string; country_code: string }[]>`
+    const [row] = await sql<
+      { address: string; city: string; country: string; country_code: string }[]
+    >`
       select address, city, country, country_code from organization_translations
       where organization_id = ${orgId} and locale = 'hy'`;
     expect(row.address).toBe('5 Abovyan St');

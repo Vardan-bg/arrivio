@@ -16,13 +16,7 @@ type Status = 'idle' | 'generating' | 'done' | 'failed';
  * while the job is still queued/running; it polls the job, reports the outcome
  * and hides itself. Purely informational — nothing blocks the page.
  */
-export function EntityTranslationsStatus({
-  entity,
-  id,
-}: {
-  entity: 'org' | 'queue';
-  id: string;
-}) {
+export function EntityTranslationsStatus({ entity, id }: { entity: 'org' | 'queue'; id: string }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [status, setStatus] = useState<Status>('idle');

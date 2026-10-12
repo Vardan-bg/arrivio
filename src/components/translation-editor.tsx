@@ -119,7 +119,10 @@ export const TranslationEditor = forwardRef<
         setBundle(b);
         setLocale(start);
         setFields(fieldsFor(b, start));
-        setCoords({ latitude: b.canonical.latitude ?? null, longitude: b.canonical.longitude ?? null });
+        setCoords({
+          latitude: b.canonical.latitude ?? null,
+          longitude: b.canonical.longitude ?? null,
+        });
         setDirty(false);
         setAiMsg(null);
         drafts.current = {};
@@ -132,7 +135,8 @@ export const TranslationEditor = forwardRef<
   }, [id, load]);
 
   const isDefault = bundle ? locale === bundle.defaultLocale : false;
-  const currentRow = bundle && !isDefault ? bundle.translations.find((x) => x.locale === locale) : null;
+  const currentRow =
+    bundle && !isDefault ? bundle.translations.find((x) => x.locale === locale) : null;
   const currentStatus = currentRow?.status;
 
   /** Patch the current language's fields and mark it dirty. */
@@ -445,7 +449,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  sheet: { width: 260, maxHeight: 420, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two },
+  sheet: {
+    width: 260,
+    maxHeight: 420,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: Spacing.two,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

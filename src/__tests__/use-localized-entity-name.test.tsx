@@ -13,7 +13,9 @@ jest.mock('@/lib/api/translations', () => ({
 
 const api = () => jest.requireMock('@/lib/api/translations');
 
-function bundle(translations: { locale: string; name: string | null; description: string | null }[]) {
+function bundle(
+  translations: { locale: string; name: string | null; description: string | null }[],
+) {
   return {
     defaultLocale: 'hy',
     canonical: { locale: 'hy', name: 'Հերթի անունը', description: null },

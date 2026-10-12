@@ -60,10 +60,15 @@ async function buildManifest(): Promise<Manifest> {
 }
 
 async function uploadResource(row: ResourceRow): Promise<void> {
-  await uploadPublicObject(LOCALES_BUCKET, `${row.code}.${row.version}.json`, JSON.stringify(row.data), {
-    contentType: 'application/json',
-    cacheControl: IMMUTABLE,
-  });
+  await uploadPublicObject(
+    LOCALES_BUCKET,
+    `${row.code}.${row.version}.json`,
+    JSON.stringify(row.data),
+    {
+      contentType: 'application/json',
+      cacheControl: IMMUTABLE,
+    },
+  );
 }
 
 async function uploadManifest(manifest: Manifest): Promise<void> {

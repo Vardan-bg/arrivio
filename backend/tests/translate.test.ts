@@ -37,8 +37,27 @@ const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as s
 
 /** Every locale code this suite translates (its drafts get snapshot/restored). */
 const SELECT_ALL_LOCALES = [
-  'zh-CN', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'id', 'ur', 'ru', 'de',
-  'ja', 'vi', 'tr', 'ko', 'it', 'th', 'fa', 'pl', 'nl', 'sv',
+  'zh-CN',
+  'hi',
+  'es',
+  'ar',
+  'fr',
+  'bn',
+  'pt',
+  'id',
+  'ur',
+  'ru',
+  'de',
+  'ja',
+  'vi',
+  'tr',
+  'ko',
+  'it',
+  'th',
+  'fa',
+  'pl',
+  'nl',
+  'sv',
 ];
 const TOUCHED_LOCALES = ['hy', ...SELECT_ALL_LOCALES];
 
@@ -336,7 +355,10 @@ describe('ui locale translation (K1, AI job queue)', () => {
       headers: auth(adminToken),
     });
     const { job } = jobRes.json() as {
-      job: { status: string; result: { files: Record<string, unknown>; errors?: Record<string, string> } };
+      job: {
+        status: string;
+        result: { files: Record<string, unknown>; errors?: Record<string, string> };
+      };
     };
     expect(job.status).toBe('done');
     expect(Object.keys(job.result.files).sort()).toEqual(['fr', 'hy']);
@@ -372,7 +394,10 @@ describe('ui locale translation (K1, AI job queue)', () => {
       headers: auth(adminToken),
     });
     const { job } = jobRes.json() as {
-      job: { status: string; result: { files: Record<string, unknown>; errors?: Record<string, string> } };
+      job: {
+        status: string;
+        result: { files: Record<string, unknown>; errors?: Record<string, string> };
+      };
     };
     expect(job.status).toBe('done');
     expect(job.result.files.hy).toBeTruthy();

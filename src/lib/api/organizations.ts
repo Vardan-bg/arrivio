@@ -33,7 +33,10 @@ export async function createOrganization(org: Partial<Organization>): Promise<Or
   return created;
 }
 
-export async function updateOrganization(id: string, updates: Partial<Organization>): Promise<Organization | null> {
+export async function updateOrganization(
+  id: string,
+  updates: Partial<Organization>,
+): Promise<Organization | null> {
   const { org } = await apiFetch<{ org: Organization }>(`/api/orgs/${id}`, {
     method: 'PATCH',
     body: updates,
@@ -42,7 +45,9 @@ export async function updateOrganization(id: string, updates: Partial<Organizati
 }
 
 export async function submitOrganizationForConfirmation(id: string): Promise<Organization | null> {
-  const { org } = await apiFetch<{ org: Organization }>(`/api/orgs/${id}/submit`, { method: 'POST' });
+  const { org } = await apiFetch<{ org: Organization }>(`/api/orgs/${id}/submit`, {
+    method: 'POST',
+  });
   return org;
 }
 
@@ -100,9 +105,11 @@ export type NearbyOrganization = {
 export async function getOrganizationForReview(
   id: string,
 ): Promise<{ org: PendingOrganization; queues: ReviewQueue[]; nearby: NearbyOrganization[] }> {
-  return apiFetch<{ org: PendingOrganization; queues: ReviewQueue[]; nearby: NearbyOrganization[] }>(
-    `/api/admin/orgs/${id}`,
-  );
+  return apiFetch<{
+    org: PendingOrganization;
+    queues: ReviewQueue[];
+    nearby: NearbyOrganization[];
+  }>(`/api/admin/orgs/${id}`);
 }
 
 export async function reviewOrganization(

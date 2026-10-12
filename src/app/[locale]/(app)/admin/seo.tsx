@@ -252,256 +252,263 @@ export default function SeoAdminScreen() {
 
         {tab === 'indexing' ? (
           <>
-        <View style={styles.filters}>
-          <TextInput
-            value={q}
-            onChangeText={setQ}
-            placeholder="Search"
-            placeholderTextColor={theme.textSecondary}
-            style={[styles.search, { color: theme.text, borderColor: theme.border }]}
-          />
-          <View style={styles.chips}>
-            {TYPES.map((value) => (
-              <Pressable
-                key={value}
-                onPress={() => setType(value)}
-                style={[
-                  styles.chip,
-                  { borderColor: theme.border },
-                  type === value && { backgroundColor: theme.backgroundSelected },
-                ]}
-              >
-                <ThemedText type="small">{value}</ThemedText>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
-        {items.length === 0 ? (
-          <ThemedView style={styles.center}>
-            <ThemedText>{loading ? t('common.loading') : t('common.notFound')}</ThemedText>
-          </ThemedView>
-        ) : (
-          items.map((item) => (
-            <ThemedView
-              key={`${item.pageType}:${item.id}`}
-              style={[styles.row, { borderColor: theme.border }]}
-            >
-              <View style={styles.rowText}>
-                <ThemedText type="smallBold">{item.name}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {item.pageType} · {item.path}
-                </ThemedText>
+            <View style={styles.filters}>
+              <TextInput
+                value={q}
+                onChangeText={setQ}
+                placeholder="Search"
+                placeholderTextColor={theme.textSecondary}
+                style={[styles.search, { color: theme.text, borderColor: theme.border }]}
+              />
+              <View style={styles.chips}>
+                {TYPES.map((value) => (
+                  <Pressable
+                    key={value}
+                    onPress={() => setType(value)}
+                    style={[
+                      styles.chip,
+                      { borderColor: theme.border },
+                      type === value && { backgroundColor: theme.backgroundSelected },
+                    ]}
+                  >
+                    <ThemedText type="small">{value}</ThemedText>
+                  </Pressable>
+                ))}
               </View>
-              <Switch
-              value={item.isIndexable}
-              disabled={!item.toggleable}
-              onValueChange={() => toggle(item)}
-            />
-            </ThemedView>
-          ))
-        )}
+            </View>
 
-        <View style={styles.pager}>
-          <Button title="‹" variant="secondary" disabled={!canPrev} onPress={() => load(offset - PAGE_SIZE)} />
-          <ThemedText type="small">
-            {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} / {total}
-          </ThemedText>
-          <Button title="›" variant="secondary" disabled={!canNext} onPress={() => load(offset + PAGE_SIZE)} />
-        </View>
+            {items.length === 0 ? (
+              <ThemedView style={styles.center}>
+                <ThemedText>{loading ? t('common.loading') : t('common.notFound')}</ThemedText>
+              </ThemedView>
+            ) : (
+              items.map((item) => (
+                <ThemedView
+                  key={`${item.pageType}:${item.id}`}
+                  style={[styles.row, { borderColor: theme.border }]}
+                >
+                  <View style={styles.rowText}>
+                    <ThemedText type="smallBold">{item.name}</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {item.pageType} · {item.path}
+                    </ThemedText>
+                  </View>
+                  <Switch
+                    value={item.isIndexable}
+                    disabled={!item.toggleable}
+                    onValueChange={() => toggle(item)}
+                  />
+                </ThemedView>
+              ))
+            )}
+
+            <View style={styles.pager}>
+              <Button
+                title="‹"
+                variant="secondary"
+                disabled={!canPrev}
+                onPress={() => load(offset - PAGE_SIZE)}
+              />
+              <ThemedText type="small">
+                {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} / {total}
+              </ThemedText>
+              <Button
+                title="›"
+                variant="secondary"
+                disabled={!canNext}
+                onPress={() => load(offset + PAGE_SIZE)}
+              />
+            </View>
           </>
         ) : null}
 
         {tab === 'languages' ? (
           <>
-        <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-          <ThemedText type="smallBold">{t('admin.addLanguage', 'Add language')}</ThemedText>
-          <View style={styles.langRow}>
-            {(['code', 'english', 'native', 'flag'] as const).map((field) => (
-              <TextInput
-                key={field}
-                value={lang[field]}
-                onChangeText={(v) => setLang((prev) => ({ ...prev, [field]: v }))}
-                placeholder={fieldPlaceholders[field]}
-                autoCapitalize="none"
-                placeholderTextColor={theme.textSecondary}
-                style={[styles.langInput, { color: theme.text, borderColor: theme.border }]}
-              />
-            ))}
-          </View>
-          <View style={styles.langRow}>
-            <ThemedText type="small">{t('admin.rtl', 'Right-to-left')}</ThemedText>
-            <Switch
-              value={lang.rtl}
-              onValueChange={(v) => setLang((prev) => ({ ...prev, rtl: v }))}
-            />
-            <Button
-              title={t('common.add')}
-              loading={adding}
-              disabled={!lang.code || !lang.english || !lang.native}
-              onPress={async () => {
-                setAdding(true);
-                try {
-                  await addLanguage({
-                    code: lang.code,
-                    englishName: lang.english,
-                    nativeName: lang.native,
-                    flag: lang.flag || undefined,
-                    rtl: lang.rtl,
-                  });
-                  setLang({ code: '', english: '', native: '', flag: '', rtl: false });
-                  await refreshLanguages();
-                } finally {
-                  setAdding(false);
-                }
-              }}
-            />
-          </View>
-        </ThemedView>
+            <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+              <ThemedText type="smallBold">{t('admin.addLanguage', 'Add language')}</ThemedText>
+              <View style={styles.langRow}>
+                {(['code', 'english', 'native', 'flag'] as const).map((field) => (
+                  <TextInput
+                    key={field}
+                    value={lang[field]}
+                    onChangeText={(v) => setLang((prev) => ({ ...prev, [field]: v }))}
+                    placeholder={fieldPlaceholders[field]}
+                    autoCapitalize="none"
+                    placeholderTextColor={theme.textSecondary}
+                    style={[styles.langInput, { color: theme.text, borderColor: theme.border }]}
+                  />
+                ))}
+              </View>
+              <View style={styles.langRow}>
+                <ThemedText type="small">{t('admin.rtl', 'Right-to-left')}</ThemedText>
+                <Switch
+                  value={lang.rtl}
+                  onValueChange={(v) => setLang((prev) => ({ ...prev, rtl: v }))}
+                />
+                <Button
+                  title={t('common.add')}
+                  loading={adding}
+                  disabled={!lang.code || !lang.english || !lang.native}
+                  onPress={async () => {
+                    setAdding(true);
+                    try {
+                      await addLanguage({
+                        code: lang.code,
+                        englishName: lang.english,
+                        nativeName: lang.native,
+                        flag: lang.flag || undefined,
+                        rtl: lang.rtl,
+                      });
+                      setLang({ code: '', english: '', native: '', flag: '', rtl: false });
+                      await refreshLanguages();
+                    } finally {
+                      setAdding(false);
+                    }
+                  }}
+                />
+              </View>
+            </ThemedView>
 
-        <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-          <ThemedText type="smallBold">{t('admin.translateTitle', 'Translate UI')}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {t(
-              'admin.translateHint',
-              'Generate AI drafts for the selected languages — saved automatically; publish to make them live in the app.',
-            )}
-          </ThemedText>
-          <View style={styles.chips}>
-            <Pressable
-              onPress={() =>
-                setSelected(allSelected ? [] : translatable.map((l) => l.code))
-              }
-              style={[styles.chip, { borderColor: theme.primary }]}
-            >
-              <ThemedText type="small" style={{ color: theme.primary }}>
-                {allSelected ? t('admin.clearAll', 'Clear') : t('admin.selectAll', 'Select all')}
+            <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+              <ThemedText type="smallBold">{t('admin.translateTitle', 'Translate UI')}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t(
+                  'admin.translateHint',
+                  'Generate AI drafts for the selected languages — saved automatically; publish to make them live in the app.',
+                )}
               </ThemedText>
-            </Pressable>
-            {translatable.map((l) => {
-              const draft = resourceOf(l.code);
-              const isDraft = draft !== undefined && draft.version !== draft.publishedVersion;
-              return (
+              <View style={styles.chips}>
                 <Pressable
-                  key={l.code}
-                  onPress={() => toggleLocale(l.code)}
-                  style={[
-                    styles.chip,
-                    {
-                      borderColor:
-                        l.code === currentLocale ? theme.primary : theme.border,
-                    },
-                    selected.includes(l.code) && { backgroundColor: theme.backgroundSelected },
-                    failed.includes(l.code) && { borderColor: theme.danger },
-                  ]}
+                  onPress={() => setSelected(allSelected ? [] : translatable.map((l) => l.code))}
+                  style={[styles.chip, { borderColor: theme.primary }]}
                 >
-                  <ThemedText type="small">
-                    {[l.flag, l.nativeName].filter(Boolean).join(' ')}
+                  <ThemedText type="small" style={{ color: theme.primary }}>
+                    {allSelected
+                      ? t('admin.clearAll', 'Clear')
+                      : t('admin.selectAll', 'Select all')}
                   </ThemedText>
-                  {selected.includes(l.code) ? (
-                    <ThemedText type="small" style={{ color: theme.primary }}>
-                      ✓
-                    </ThemedText>
-                  ) : null}
-                  {isDraft ? (
-                    <ThemedText type="small" style={{ color: theme.primary }}>
-                      ●
-                    </ThemedText>
-                  ) : draft ? (
-                    <ThemedText type="small" themeColor="textSecondary">
-                      ✓
-                    </ThemedText>
-                  ) : null}
                 </Pressable>
-              );
-            })}
-          </View>
-          <View style={styles.langRow}>
-            <ThemedText type="small">{t('admin.useAi', 'Use AI')}</ThemedText>
-            <Switch value={useAi} onValueChange={setUseAi} />
-            <Button
-              title={t('admin.translateGenerate', 'Generate translation')}
-              loading={translating}
-              disabled={selected.length === 0}
-              onPress={() => void runTranslate()}
-            />
-            {failed.length > 0 && (
-              <Button
-                title={t('admin.translateRetryFailed', { count: failed.length })}
-                variant="secondary"
-                loading={translating}
-                disabled={translating}
-                onPress={() => void runTranslate(failed)}
-              />
-            )}
-          </View>
-          <ThemedText type="small" themeColor="textSecondary">
-            {t(
-              'admin.useAiHint',
-              'On: translate with the AI chain, falling back to the dedicated translation APIs. Off: dedicated APIs only, no AI tokens.',
-            )}
-          </ThemedText>
+                {translatable.map((l) => {
+                  const draft = resourceOf(l.code);
+                  const isDraft = draft !== undefined && draft.version !== draft.publishedVersion;
+                  return (
+                    <Pressable
+                      key={l.code}
+                      onPress={() => toggleLocale(l.code)}
+                      style={[
+                        styles.chip,
+                        {
+                          borderColor: l.code === currentLocale ? theme.primary : theme.border,
+                        },
+                        selected.includes(l.code) && { backgroundColor: theme.backgroundSelected },
+                        failed.includes(l.code) && { borderColor: theme.danger },
+                      ]}
+                    >
+                      <ThemedText type="small">
+                        {[l.flag, l.nativeName].filter(Boolean).join(' ')}
+                      </ThemedText>
+                      {selected.includes(l.code) ? (
+                        <ThemedText type="small" style={{ color: theme.primary }}>
+                          ✓
+                        </ThemedText>
+                      ) : null}
+                      {isDraft ? (
+                        <ThemedText type="small" style={{ color: theme.primary }}>
+                          ●
+                        </ThemedText>
+                      ) : draft ? (
+                        <ThemedText type="small" themeColor="textSecondary">
+                          ✓
+                        </ThemedText>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View style={styles.langRow}>
+                <ThemedText type="small">{t('admin.useAi', 'Use AI')}</ThemedText>
+                <Switch value={useAi} onValueChange={setUseAi} />
+                <Button
+                  title={t('admin.translateGenerate', 'Generate translation')}
+                  loading={translating}
+                  disabled={selected.length === 0}
+                  onPress={() => void runTranslate()}
+                />
+                {failed.length > 0 && (
+                  <Button
+                    title={t('admin.translateRetryFailed', { count: failed.length })}
+                    variant="secondary"
+                    loading={translating}
+                    disabled={translating}
+                    onPress={() => void runTranslate(failed)}
+                  />
+                )}
+              </View>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t(
+                  'admin.useAiHint',
+                  'On: translate with the AI chain, falling back to the dedicated translation APIs. Off: dedicated APIs only, no AI tokens.',
+                )}
+              </ThemedText>
 
-          <ThemedText type="smallBold">
-            {t('admin.draftsTitle', 'Drafts')}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {t(
-              'admin.draftsHint',
-              'Saved in the database (survives refresh). Publish to make them live; ⬇ downloads a backup copy.',
-            )}
-          </ThemedText>
-          {resources.length === 0 ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('admin.noDrafts', 'No generated translations yet.')}
-            </ThemedText>
-          ) : (
-            <View style={styles.draftsGrid}>
-              {resources.map((r) => {
-              const published = r.publishedVersion === r.version;
-              const checked = !published && publishSelection.includes(r.code);
-              return (
-                <Pressable
-                  key={r.code}
-                  onPress={() => togglePublish(r.code)}
-                  style={[
-                    styles.draftCard,
-                    { borderColor: theme.border },
-                    published && { opacity: 0.65 },
-                  ]}
-                >
-                  <ThemedText>{published ? '✓' : checked ? '☑' : '☐'}</ThemedText>
-                  <View style={styles.rowText}>
-                    <ThemedText type="smallBold">{nameOf(r.code)}</ThemedText>
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {published
-                        ? t('admin.statusPublished', 'Published')
-                        : t('admin.statusDraft', 'Draft')}
-                      {' · '}
-                      {r.version.slice(0, 8)}
-                    </ThemedText>
-                  </View>
-                  <Pressable onPress={() => void downloadResource(r.code)} hitSlop={8}>
-                    <ThemedText type="small">⬇</ThemedText>
-                  </Pressable>
-                </Pressable>
-              );
-              })}
-            </View>
-          )}
-          <Button
-            title={t('admin.publishSelected', { count: publishSelection.length })}
-            variant="secondary"
-            loading={publishing}
-            disabled={publishing || publishSelection.length === 0}
-            onPress={() => void publishSelected()}
-          />
-          {(publishMsg ?? translateMsg) && (
-            <ThemedText type="small" themeColor="textSecondary">
-              {publishMsg ?? translateMsg}
-            </ThemedText>
-          )}
-        </ThemedView>
+              <ThemedText type="smallBold">{t('admin.draftsTitle', 'Drafts')}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t(
+                  'admin.draftsHint',
+                  'Saved in the database (survives refresh). Publish to make them live; ⬇ downloads a backup copy.',
+                )}
+              </ThemedText>
+              {resources.length === 0 ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('admin.noDrafts', 'No generated translations yet.')}
+                </ThemedText>
+              ) : (
+                <View style={styles.draftsGrid}>
+                  {resources.map((r) => {
+                    const published = r.publishedVersion === r.version;
+                    const checked = !published && publishSelection.includes(r.code);
+                    return (
+                      <Pressable
+                        key={r.code}
+                        onPress={() => togglePublish(r.code)}
+                        style={[
+                          styles.draftCard,
+                          { borderColor: theme.border },
+                          published && { opacity: 0.65 },
+                        ]}
+                      >
+                        <ThemedText>{published ? '✓' : checked ? '☑' : '☐'}</ThemedText>
+                        <View style={styles.rowText}>
+                          <ThemedText type="smallBold">{nameOf(r.code)}</ThemedText>
+                          <ThemedText type="small" themeColor="textSecondary">
+                            {published
+                              ? t('admin.statusPublished', 'Published')
+                              : t('admin.statusDraft', 'Draft')}
+                            {' · '}
+                            {r.version.slice(0, 8)}
+                          </ThemedText>
+                        </View>
+                        <Pressable onPress={() => void downloadResource(r.code)} hitSlop={8}>
+                          <ThemedText type="small">⬇</ThemedText>
+                        </Pressable>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+              <Button
+                title={t('admin.publishSelected', { count: publishSelection.length })}
+                variant="secondary"
+                loading={publishing}
+                disabled={publishing || publishSelection.length === 0}
+                onPress={() => void publishSelected()}
+              />
+              {(publishMsg ?? translateMsg) && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {publishMsg ?? translateMsg}
+                </ThemedText>
+              )}
+            </ThemedView>
           </>
         ) : null}
       </ScrollView>
@@ -515,7 +522,15 @@ const styles = StyleSheet.create({
   filters: { gap: Spacing.two },
   search: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
   center: { padding: Spacing.three, alignItems: 'center' },
   row: {
     flexDirection: 'row',
@@ -548,5 +563,12 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: Spacing.two,
   },
-  langInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, minWidth: 90, flex: 1 },
+  langInput: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    minWidth: 90,
+    flex: 1,
+  },
 });

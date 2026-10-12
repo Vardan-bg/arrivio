@@ -68,24 +68,55 @@ export default function AppLayout() {
         screenOptions={{
           headerRight: () => <HeaderLocaleAuth />,
           headerLeft: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: Spacing.three }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                paddingLeft: Spacing.three,
+              }}
+            >
               <HeaderLeft />
               {showsLocationChip(pathname) && <LocationChip />}
             </View>
           ),
         }}
       >
-      <Stack.Screen name="create-org" options={{ title: t('org.create'), headerBackTitle: t('common.back') }} />
-      <Stack.Screen name="queues/create" options={{ title: t('queue.create'), headerBackTitle: t('common.back') }} />
-      <Stack.Screen name="organizations/[id]" options={{ title: t('org.detail'), headerBackTitle: t('common.back') }} />
-      <Stack.Screen name="owner" options={{ headerShown: false }} />
-      <Stack.Screen name="operator" options={{ headerShown: false }} />
-      <Stack.Screen name="monitor" options={{ headerShown: false }} />
-      <Stack.Screen name="invitations" options={{ title: t('queue.manage.pendingInvites'), headerBackTitle: t('common.back') }} />
-      <Stack.Screen name="admin/orgs" options={{ title: t('admin.title'), headerBackTitle: t('common.back') }} />
-      <Stack.Screen name="account/subscription" options={{ title: t('account.subscription'), headerBackTitle: t('common.back') }} />
-      <Stack.Screen name="user/watches" options={{ title: t('freedSlots.myWatches'), headerBackTitle: t('common.back') }} />
-      <Stack.Screen name="payment/callback" options={{ title: t('payment.title'), headerBackTitle: t('common.back') }} />
+        <Stack.Screen
+          name="create-org"
+          options={{ title: t('org.create'), headerBackTitle: t('common.back') }}
+        />
+        <Stack.Screen
+          name="queues/create"
+          options={{ title: t('queue.create'), headerBackTitle: t('common.back') }}
+        />
+        <Stack.Screen
+          name="organizations/[id]"
+          options={{ title: t('org.detail'), headerBackTitle: t('common.back') }}
+        />
+        <Stack.Screen name="owner" options={{ headerShown: false }} />
+        <Stack.Screen name="operator" options={{ headerShown: false }} />
+        <Stack.Screen name="monitor" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="invitations"
+          options={{ title: t('queue.manage.pendingInvites'), headerBackTitle: t('common.back') }}
+        />
+        <Stack.Screen
+          name="admin/orgs"
+          options={{ title: t('admin.title'), headerBackTitle: t('common.back') }}
+        />
+        <Stack.Screen
+          name="account/subscription"
+          options={{ title: t('account.subscription'), headerBackTitle: t('common.back') }}
+        />
+        <Stack.Screen
+          name="user/watches"
+          options={{ title: t('freedSlots.myWatches'), headerBackTitle: t('common.back') }}
+        />
+        <Stack.Screen
+          name="payment/callback"
+          options={{ title: t('payment.title'), headerBackTitle: t('common.back') }}
+        />
       </Stack>
     </Fragment>
   );

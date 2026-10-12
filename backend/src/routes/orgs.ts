@@ -154,7 +154,13 @@ export async function orgRoutes(app: FastifyInstance) {
   );
 
   app.get<{
-    Querystring: { status?: string; category?: string; q?: string; limit?: string; offset?: string };
+    Querystring: {
+      status?: string;
+      category?: string;
+      q?: string;
+      limit?: string;
+      offset?: string;
+    };
   }>('/api/admin/orgs', { preHandler: app.requireAuth }, async (request, reply) => {
     if (!(await canReview(request.userId))) {
       return reply.code(403).send({ error: 'forbidden' });
@@ -229,7 +235,12 @@ export async function orgRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: 'forbidden' });
       }
       const { status, note } = request.body ?? {};
-      if (status !== 'confirmed' && status !== 'rejected' && status !== 'pending' && status !== 'draft') {
+      if (
+        status !== 'confirmed' &&
+        status !== 'rejected' &&
+        status !== 'pending' &&
+        status !== 'draft'
+      ) {
         return reply.code(400).send({ error: 'invalid_status' });
       }
       const updated = await sql`
@@ -288,7 +299,7 @@ export async function orgRoutes(app: FastifyInstance) {
     },
   );
 
-    app.delete<{ Params: { id: string } }>(
+  app.delete<{ Params: { id: string } }>(
     '/api/orgs/:id',
     { preHandler: app.requireAuth },
     async (request, reply) => {

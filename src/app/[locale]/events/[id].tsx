@@ -29,7 +29,12 @@ import { PublicShell } from '@/components/public/public-shell';
 import { ShareRow } from '@/components/share-row';
 import { lhref } from '@/lib/i18n/href';
 import { localizedUrl } from '@/lib/seo/site';
-import { localizeByName, primeEventPages, readInitial, type PublicEvent } from '@/lib/public/entities';
+import {
+  localizeByName,
+  primeEventPages,
+  readInitial,
+  type PublicEvent,
+} from '@/lib/public/entities';
 
 type Confirmation = {
   registration: AttendanceRegistration;
@@ -88,7 +93,12 @@ function buildCalendarText(occurrence: AttendanceOccurrence): string {
 export default function AttendanceEventScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { id, registrationId, manageToken, locale = 'en' } = useLocalSearchParams<{
+  const {
+    id,
+    registrationId,
+    manageToken,
+    locale = 'en',
+  } = useLocalSearchParams<{
     id: string;
     registrationId?: string;
     manageToken?: string;
