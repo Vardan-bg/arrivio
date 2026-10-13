@@ -13,9 +13,7 @@ import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { authErrorMessage } from '@/lib/auth-utils';
 import { getQueueById } from '@/lib/api/queues';
-import type { Tables } from '@/types/database';
-
-type QueueRow = Tables<'queues'>;
+import type { Queue as QueueRow } from '@/types/entities';
 
 export default function MonitorSignInScreen() {
   const { t } = useTranslation();

@@ -33,10 +33,7 @@ import {
   type QueueLiveCounts,
   type QueueReport,
 } from '@/lib/api/queues';
-import type { Tables } from '@/types/database';
-
-type Organization = Tables<'organizations'>;
-type Queue = Tables<'queues'>;
+import type { Organization, Queue } from '@/types/entities';
 
 type QueueTab = 'open' | 'closed';
 

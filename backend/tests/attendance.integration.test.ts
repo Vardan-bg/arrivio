@@ -78,11 +78,16 @@ describe.skipIf(!runIntegration)('attendance integration', () => {
     expect(first.statusCode).toBe(200);
     const firstBody = first.json() as {
       registration: { id: string; rsvpStatus: string };
+      occurrence: { queueName: string; organizationName: string };
       qrData: string;
     };
     firstRegistrationId = firstBody.registration.id;
     firstQrSecret = firstBody.qrData.split('/').pop()!;
     expect(firstBody.registration.rsvpStatus).toBe('going');
+    // The RSVP response occurrence carries the entity text (regression: it used
+    // to select the dropped canonical columns and came back empty).
+    expect(firstBody.occurrence.queueName).toBe('attendance-mvp');
+    expect(firstBody.occurrence.organizationName).toContain('attendance-org-');
 
     const restoredAuthenticated = await app.inject({
       method: 'GET',

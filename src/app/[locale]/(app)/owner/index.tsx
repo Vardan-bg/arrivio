@@ -16,10 +16,7 @@ import { useAuth } from '@/contexts/auth';
 import { getMyOrganization } from '@/lib/api/organizations';
 import { getMyQueues, getQueuesLiveCounts, type QueueLiveCounts } from '@/lib/api/queues';
 import { RequireRole } from '@/lib/guards';
-import type { Tables } from '@/types/database';
-
-type Organization = Tables<'organizations'>;
-type Queue = Tables<'queues'>;
+import type { Organization, Queue } from '@/types/entities';
 
 const STATUS_RANK: Record<string, number> = { active: 0, paused: 1, closed: 2 };
 

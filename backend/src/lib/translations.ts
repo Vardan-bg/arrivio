@@ -50,6 +50,30 @@ export type CanonicalData = {
 /** The shared client or a transaction handle (`sql.begin`) — same query surface. */
 export type TranslationDb = postgres.ISql;
 
+/** One locale's text as exposed by the `*_with_content` views' JSON column. */
+type TranslationJson = Partial<Record<TranslationField, string | null>> & { locale?: string };
+
+/**
+ * Resolve entity text for a locale from a view's `translations` JSON: each field
+ * prefers that locale's row and falls back to the source-locale row. Mirrors the
+ * client's `resolveEntityContent` / `localizeByName`.
+ */
+export function resolveTranslationContent(
+  translations: unknown,
+  locale: string | null | undefined,
+  defaultLocale: string | null | undefined,
+): Record<TranslationField, string | null> {
+  const rows = Array.isArray(translations) ? (translations as TranslationJson[]) : [];
+  const source = defaultLocale ? rows.find((r) => r.locale === defaultLocale) : undefined;
+  const row = locale ? rows.find((r) => r.locale === locale) : undefined;
+  const out = {} as Record<TranslationField, string | null>;
+  for (const field of TRANSLATION_FIELDS) {
+    const value = row?.[field] ?? source?.[field];
+    out[field] = typeof value === 'string' && value ? value : null;
+  }
+  return out;
+}
+
 const TABLES: Record<EntityKind, { table: string; idColumn: string; parent: string }> = {
   org: { table: 'organization_translations', idColumn: 'organization_id', parent: 'organizations' },
   queue: { table: 'queue_translations', idColumn: 'queue_id', parent: 'queues' },
@@ -117,11 +141,17 @@ export function translationStatus(row: TranslationRowData): TranslationStatus {
   return contentHash(content) === row.ai_content_hash ? 'ai' : 'manual';
 }
 
+/**
+ * The entity's source content: `default_locale`, its source-locale translation
+ * row (the language other languages are translated from), and the physical
+ * coordinates that stay on the entity. Null when the entity does not exist.
+ */
 export async function loadCanonical(
   kind: EntityKind,
   id: string,
   db: TranslationDb = sql,
 ): Promise<CanonicalData | null> {
+  const { table, idColumn, parent } = TABLES[kind];
   const [row] = await db<
     {
       default_locale: string;
@@ -136,9 +166,11 @@ export async function loadCanonical(
       latitude: string | number | null;
       longitude: string | number | null;
     }[]
-  >`select default_locale, name, description, address, city, state_region, postcode, country,
-           country_code, latitude, longitude
-    from ${db(TABLES[kind].parent)} where id = ${id}`;
+  >`select e.default_locale, t.name, t.description, t.address, t.city, t.state_region,
+           t.postcode, t.country, t.country_code, e.latitude, e.longitude
+    from ${db(parent)} e
+    left join ${db(table)} t on t.${db(idColumn)} = e.id and t.locale = e.default_locale
+    where e.id = ${id}`;
   if (!row) return null;
   return {
     defaultLocale: row.default_locale,
@@ -249,6 +281,32 @@ export async function saveManualTranslation(
       manual_edited_at = excluded.manual_edited_at,
       updated_by = excluded.updated_by, updated_at = now()`;
   return { changed: true };
+}
+
+/**
+ * Merge a partial content body over the stored row and upsert it. Absent fields
+ * keep their stored value; the default/source locale is just another row.
+ */
+export async function mergeAndSaveTranslation(
+  kind: EntityKind,
+  id: string,
+  locale: string,
+  body: Partial<Record<TranslationField, unknown>>,
+  userId: string,
+  opts: { db?: TranslationDb; aiOrigin?: AiOrigin | null } = {},
+): Promise<{ changed: boolean }> {
+  const db = opts.db ?? sql;
+  const existing = await loadTranslationRow(kind, id, locale, db);
+  const base = existing ? normalizeContent(existing) : emptyContent();
+  const merged = { ...base };
+  for (const field of TRANSLATION_FIELDS) {
+    const value = body[field];
+    if (typeof value === 'string') merged[field] = value;
+  }
+  return saveManualTranslation(kind, id, locale, merged, userId, existing, {
+    db,
+    aiOrigin: opts.aiOrigin ?? null,
+  });
 }
 
 /** Worker-side upsert of an AI translation (create-time apply mode). */

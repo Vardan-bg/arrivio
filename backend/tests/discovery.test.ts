@@ -75,8 +75,15 @@ describe('attendance discovery feed', () => {
     queueId = (await createQueue(orgId, owner.id, { mode: 'attendance', name: 'discovery-event' }))
       .id;
     ids.queueIds.push(queueId);
-    await sql`update queues set visibility = 'listed', category = 'community', city = 'Yerevan'
+    await sql`update queues set visibility = 'listed', category = 'community'
               where id = ${queueId}`;
+    await sql`update queue_translations set city = 'Yerevan'
+              where queue_id = ${queueId} and locale = 'en'`;
+    // Non-source locale rows: the feed must render them when asked (locale param).
+    await sql`insert into queue_translations (queue_id, locale, name)
+              values (${queueId}, 'ru', 'День открытых дверей')`;
+    await sql`insert into organization_translations (organization_id, locale, name)
+              values (${orgId}, 'ru', 'Академия будущего')`;
     occurrenceId = await createOccurrence(owner.token, queueId, startsAt, endsAt);
 
     // Unlisted queue with an upcoming occurrence — must stay out of the feed.
@@ -84,8 +91,10 @@ describe('attendance discovery feed', () => {
       await createQueue(orgId, owner.id, { mode: 'attendance', name: 'hidden-event' })
     ).id;
     ids.queueIds.push(hiddenQueueId);
-    await sql`update queues set visibility = 'unlisted', category = 'community', city = 'Yerevan'
+    await sql`update queues set visibility = 'unlisted', category = 'community'
               where id = ${hiddenQueueId}`;
+    await sql`update queue_translations set city = 'Yerevan'
+              where queue_id = ${hiddenQueueId} and locale = 'en'`;
     hiddenOccurrenceId = await createOccurrence(owner.token, hiddenQueueId, startsAt, endsAt);
 
     // Already-finished occurrence on the listed queue — must stay out.
@@ -104,8 +113,10 @@ describe('attendance discovery feed', () => {
       await createQueue(draftOrgId, draftOwner.id, { mode: 'attendance', name: 'draft-event' })
     ).id;
     ids.queueIds.push(draftQueueId);
-    await sql`update queues set visibility = 'listed', category = 'community', city = 'Yerevan'
+    await sql`update queues set visibility = 'listed', category = 'community'
               where id = ${draftQueueId}`;
+    await sql`update queue_translations set city = 'Yerevan'
+              where queue_id = ${draftQueueId} and locale = 'en'`;
     draftOccurrenceId = await createOccurrence(draftOwner.token, draftQueueId, startsAt, endsAt);
 
     // Paused queue with an upcoming occurrence — must stay out of the feed.
@@ -117,18 +128,26 @@ describe('attendance discovery feed', () => {
       })
     ).id;
     ids.queueIds.push(pausedQueueId);
-    await sql`update queues set visibility = 'listed', category = 'community', city = 'Yerevan'
+    await sql`update queues set visibility = 'listed', category = 'community'
               where id = ${pausedQueueId}`;
+    await sql`update queue_translations set city = 'Yerevan'
+              where queue_id = ${pausedQueueId} and locale = 'en'`;
     pausedOccurrenceId = await createOccurrence(owner.token, pausedQueueId, startsAt, endsAt);
 
     // Direct-link (organization-less) attendance queue: never in the feed, but
     // its public page and the attendee's registration list must still work.
-    const orgless = await sql<{ id: string }[]>`
-      insert into queues (organization_id, owner_id, name, mode, status, category, visibility)
-      values (null, ${owner.id}, 'direct-event', 'attendance', 'active', 'other', 'unlisted')
-      returning id`;
-    ids.queueIds.push(orgless[0].id);
-    orglessOccurrenceId = await createOccurrence(owner.token, orgless[0].id, startsAt, endsAt);
+    const orgless = await sql.begin(async (tx) => {
+      const [row] = await tx<{ id: string }[]>`
+        insert into queues (organization_id, owner_id, mode, status, category, visibility)
+        values (null, ${owner.id}, 'attendance', 'active', 'other', 'unlisted')
+        returning id`;
+      await tx`
+        insert into queue_translations (queue_id, locale, name, updated_by)
+        values (${row.id}, 'en', 'direct-event', ${owner.id})`;
+      return row;
+    });
+    ids.queueIds.push(orgless.id);
+    orglessOccurrenceId = await createOccurrence(owner.token, orgless.id, startsAt, endsAt);
   });
 
   afterAll(async () => {
@@ -154,6 +173,20 @@ describe('attendance discovery feed', () => {
     expect(row.coverImageUrl).toBeNull();
     expect(row.goingCount).toBe(0);
     expect(row.startsAt).toBe(startsAt.toISOString());
+  });
+
+  it('localizes queue and organization names to the requested locale', async () => {
+    const ru = await feed('?locale=ru');
+    const row = ru.occurrences.find((o) => o.id === occurrenceId)!;
+    expect(row.queueName).toBe('День открытых дверей');
+    expect(row.organizationName).toBe('Академия будущего');
+    // Fields without a translation fall back to the source row.
+    expect(row.city).toBe('Yerevan');
+
+    // A locale without any row falls back to the source text.
+    const de = await feed('?locale=de');
+    const fallback = de.occurrences.find((o) => o.id === occurrenceId)!;
+    expect(fallback.queueName).toBe('discovery-event');
   });
 
   it('filters by category and city without leaking other rows', async () => {

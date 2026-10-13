@@ -121,13 +121,13 @@ export default function AttendanceEventScreen() {
     let cancelled = false;
     async function load() {
       try {
-        const event = await getAttendanceOccurrence(id);
+        const event = await getAttendanceOccurrence(id, locale);
         if (cancelled) return;
         setOccurrence(event);
         const restored = registrationId
-          ? await getAttendanceRegistration(registrationId, manageToken)
+          ? await getAttendanceRegistration(registrationId, manageToken, locale)
           : user
-            ? await getMyAttendanceRegistration(event.id)
+            ? await getMyAttendanceRegistration(event.id, locale)
             : null;
         if (cancelled || !restored) return;
         setConfirmation({
@@ -146,7 +146,7 @@ export default function AttendanceEventScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id, manageToken, registrationId, t, user]);
+  }, [id, manageToken, registrationId, t, user, locale]);
 
   async function handleRsvp() {
     if (!occurrence || submitting) return;
@@ -200,9 +200,8 @@ export default function AttendanceEventScreen() {
   const publicEvent = readInitial<PublicEvent>(`event:${id}`);
   if (!occurrence && publicEvent) {
     const q = publicEvent.queues;
-    const name = q
-      ? localizeByName(q, q.queue_translations, locale, q.default_locale).name
-      : t('common.appName');
+    const qText = q ? localizeByName(q.queue_translations, locale, q.default_locale) : null;
+    const name = qText?.name || t('common.appName');
     const date = new Date(publicEvent.starts_at).toLocaleString([], {
       dateStyle: 'medium',
       timeStyle: 'short',
@@ -214,7 +213,7 @@ export default function AttendanceEventScreen() {
         titleHref={`${lhref('/queues/')}${publicEvent.queue_id}`}
       >
         <EntitySeo kind="event" id={id} locale={locale} />
-        {q?.address ? <ThemedText type="small">{q.address}</ThemedText> : null}
+        {qText?.address ? <ThemedText type="small">{qText.address}</ThemedText> : null}
       </PublicShell>
     );
   }

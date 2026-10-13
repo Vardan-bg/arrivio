@@ -121,7 +121,7 @@ export async function clientRoutes(app: FastifyInstance) {
         select t.id, t.ticket_number, t.queue_id, q.name as queue_name,
                t.slot_start, t.status::text as status, t.client_paid
         from tickets t
-        left join queues q on q.id = t.queue_id
+        left join queues_with_content q on q.id = t.queue_id
         where t.client_id = ${request.params.id} and t.user_id = ${request.userId}
         order by t.slot_start desc nulls last, t.created_at desc`;
       return { client: clients[0], tickets };
@@ -145,7 +145,7 @@ export async function clientRoutes(app: FastifyInstance) {
              t.status::text as status, t.client_paid, t.ticket_number
       from tickets t
       join clients c on c.id = t.client_id
-      left join queues q on q.id = t.queue_id
+      left join queues_with_content q on q.id = t.queue_id
       where t.user_id = ${request.userId} and t.client_id is not null
       order by t.slot_start desc nulls last, t.created_at desc`;
     const header = ['client', 'queue', 'slot_start', 'status', 'paid', 'ticket_number'];

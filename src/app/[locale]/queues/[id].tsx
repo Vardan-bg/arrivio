@@ -29,9 +29,7 @@ import {
   readInitial,
   type PublicQueue,
 } from '@/lib/public/entities';
-import type { Tables } from '@/types/database';
-
-type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
+import type { Queue as QueueRow } from '@/types/entities';
 
 const ACTIVE_STATUSES = ['waiting', 'called', 'in_progress'];
 
@@ -90,11 +88,11 @@ export default function UserQueueScreen() {
       // reminders for this booking can be delivered.
       void registerForPush();
       setPageLoading(true);
-      getQueueById(id)
+      getQueueById(id, locale)
         .then(async (q) => {
           setQueue(q as QueueRow | null);
           if (q && getQueueModeConfig(q.mode).customerFlow === 'rsvp') {
-            const occurrence = await getNextAttendanceOccurrence(q.id).catch(() => null);
+            const occurrence = await getNextAttendanceOccurrence(q.id, locale).catch(() => null);
             if (occurrence) {
               router.replace(`${lhref('/events/')}${occurrence.id}` as any);
               return;
@@ -106,7 +104,7 @@ export default function UserQueueScreen() {
           setQueue(null);
           setPageLoading(false);
         });
-    }, [id, user]),
+    }, [id, user, locale]),
   );
 
   // Static export / first client render: the interactive screen's data is
@@ -116,20 +114,22 @@ export default function UserQueueScreen() {
   const publicQueue = readInitial<PublicQueue>(`queue:${id}`);
   if (!queue && publicQueue) {
     const text = localizeByName(
-      publicQueue,
       publicQueue.queue_translations,
       locale,
       publicQueue.default_locale,
     );
     const org = publicQueue.organizations;
+    const orgText = org
+      ? localizeByName(org.organization_translations, locale, org.default_locale)
+      : null;
     const category = publicQueue.category ? getCategory(publicQueue.category) : undefined;
     return (
       <PublicShell title={text.name} description={text.description}>
         <EntitySeo kind="queue" id={id} locale={locale} />
-        {publicQueue.address ? <ThemedText type="small">{publicQueue.address}</ThemedText> : null}
-        {org?.name ? (
-          <PublicLink href={`${lhref('/org/')}${org.id}`} label={org.name}>
-            <ThemedText type="linkPrimary">{org.name}</ThemedText>
+        {text.address ? <ThemedText type="small">{text.address}</ThemedText> : null}
+        {orgText?.name && org ? (
+          <PublicLink href={`${lhref('/org/')}${org.id}`} label={orgText.name}>
+            <ThemedText type="linkPrimary">{orgText.name}</ThemedText>
           </PublicLink>
         ) : null}
         {category ? (
@@ -166,17 +166,17 @@ export default function UserQueueScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: queue.name }} />
+      <Stack.Screen options={{ title: queue.name ?? '' }} />
       <EntitySeo kind="queue" id={id} locale={locale} />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll}>
         <ThemedView style={[styles.compactHeader, { borderColor: theme.border }]}>
           <ThemedText type="title">{queue.name}</ThemedText>
-          {queue.organization?.name && queue.organization_id && (
+          {queue.organization_name && queue.organization_id && (
             <PublicLink
               href={`${lhref('/org/')}${queue.organization_id}`}
-              label={queue.organization.name}
+              label={queue.organization_name}
             >
-              <ThemedText type="smallBold">{queue.organization.name}</ThemedText>
+              <ThemedText type="smallBold">{queue.organization_name}</ThemedText>
             </PublicLink>
           )}
           {address.length > 0 && <ThemedText type="small">{address}</ThemedText>}

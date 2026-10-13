@@ -279,6 +279,12 @@ as later files (baseline stays at `20260101000000_baseline.sql`).
 
 ### 5.1 Translation storage (design a — canonical columns stay)
 
+> **Superseded (2026-10):** for `organizations`/`queues` the canonical text columns were
+> dropped; every locale (the source one included) is now a `*_translations` row and
+> `default_locale` marks the source/fallback row. Reads use the `*_with_content` views.
+> See AGENTS.md "Translations-only content model" and migration
+> `20261027000000_translations_only_content.sql`. The text below is kept as history.
+
 Do **not** move existing text out of `organizations`/`queues`/`queue_assignments`/`categories`.
 Instead:
 - Canonical text columns remain the **default-language** content (no UI/API rewrite for reads).

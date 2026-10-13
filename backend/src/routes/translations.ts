@@ -14,17 +14,11 @@ import { getOrgRole, isAdmin } from '../lib/orgs';
 import { getStaffRole } from '../lib/tickets';
 import { resolveTextTranslators } from '../lib/textTranslate';
 import {
-  contentHash,
-  emptyContent,
   entityTable,
   loadCanonical,
-  loadTranslationRow,
-  normalizeContent,
-  saveManualTranslation,
+  mergeAndSaveTranslation,
   translationBundle,
-  TRANSLATION_FIELDS,
   type AiOrigin,
-  type EntityContent,
   type EntityKind,
   type TranslationDb,
 } from '../lib/translations';
@@ -50,17 +44,7 @@ async function canEditQueue(queueId: string, userId: string): Promise<boolean> {
   return (await getStaffRole(queueId, userId)) === 'owner' || (await isAdmin(userId));
 }
 
-/** Merge a request body over a base (absent fields keep the stored value). */
-function mergeBody(base: EntityContent, body: TranslationBody): EntityContent {
-  const merged = { ...base };
-  for (const field of TRANSLATION_FIELDS) {
-    const value = body[field];
-    if (typeof value === 'string') merged[field] = value;
-  }
-  return merged;
-}
-
-/** Coordinates are physical, so they always land on the canonical row. */
+/** Coordinates are physical, so they always land on the entity row. */
 async function updateCoordinates(
   kind: EntityKind,
   id: string,
@@ -86,11 +70,11 @@ async function updateCoordinates(
 }
 
 /**
- * Save one locale. The default locale writes the canonical columns; any other
- * locale upserts a `*_translations` row. A save whose content is identical to
- * the stored content is a no-op (no `updated_at` bump, no manual marker) —
- * unless it carries an AI origin, which is stamped even for identical text
- * (the user is confirming AI output; see `saveManualTranslation`).
+ * Save one locale (the source/default locale included — it is just another
+ * row). A save whose content is identical to the stored content is a no-op (no
+ * `updated_at` bump, no manual marker) — unless it carries an AI origin, which
+ * is stamped even for identical text (the user is confirming AI output; see
+ * `saveManualTranslation`).
  */
 async function saveTranslation(
   kind: EntityKind,
@@ -103,31 +87,17 @@ async function saveTranslation(
   const db = opts.db ?? sql;
   const canonical = await loadCanonical(kind, id, db);
   if (!canonical) return { error: 'not_found' };
-  let changed = false;
-  if (locale === canonical.defaultLocale) {
-    const merged = mergeBody(canonical.content, body);
-    if (contentHash(merged) !== contentHash(canonical.content)) {
-      await db`
-        update ${db(entityTable(kind))} set
-          name = ${merged.name}, description = ${merged.description}, address = ${merged.address},
-          city = ${merged.city}, state_region = ${merged.state_region}, postcode = ${merged.postcode},
-          country = ${merged.country}, country_code = ${merged.country_code},
-          updated_at = now()
-        where id = ${id}`;
-      changed = true;
-    }
-  } else {
-    const existing = await loadTranslationRow(kind, id, locale, db);
-    const base = existing ? normalizeContent(existing) : emptyContent();
-    const merged = mergeBody(base, body);
-    const result = await saveManualTranslation(kind, id, locale, merged, userId, existing, {
-      db,
-      aiOrigin: opts.aiOrigin ?? null,
-    });
-    changed = result.changed;
-  }
+  const result = await mergeAndSaveTranslation(kind, id, locale, body, userId, {
+    db,
+    aiOrigin: opts.aiOrigin ?? null,
+  });
   const coordsChanged = await updateCoordinates(kind, id, body, canonical, db);
-  return { ok: true, changed: changed || coordsChanged };
+  // The entity's `updated_at` feeds sitemap lastmod: a source-content edit must
+  // bump it (other locales do not change the default-language page).
+  if (result.changed && locale === canonical.defaultLocale) {
+    await db`update ${db(entityTable(kind))} set updated_at = now() where id = ${id}`;
+  }
+  return { ok: true, changed: result.changed || coordsChanged };
 }
 
 type AiRequestBody = {

@@ -64,20 +64,16 @@ export async function operatorRoutes(app: FastifyInstance) {
     { preHandler: app.requireAuth },
     async (request) => {
       const rows = await sql`
-        select q.*, o.name as organization_name
+        select q.*
         from queue_operators qo
-        join queues q on q.id = qo.queue_id
-        left join organizations o on o.id = q.organization_id
+        join queues_with_content q on q.id = qo.queue_id
         where qo.operator_id = ${request.userId}
           and qo.status = 'active'
           and q.status = 'active'
         order by q.created_at desc`;
-      return {
-        queues: rows.map(({ organization_name, ...queue }) => ({
-          ...queue,
-          organization: organization_name ? { name: organization_name } : null,
-        })),
-      };
+      // View rows carry the source text, all translation rows (JSON) and the
+      // organization name; the client resolves them for the active locale.
+      return { queues: rows };
     },
   );
 
@@ -334,8 +330,8 @@ export async function operatorRoutes(app: FastifyInstance) {
       select oi.id, oi.queue_id, oi.token, oi.created_at, q.name as queue_name,
              o.name as org_name, p.first_name, p.last_name
       from operator_invitations oi
-      join queues q on q.id = oi.queue_id
-      join organizations o on o.id = q.organization_id
+      join queues_with_content q on q.id = oi.queue_id
+      join organizations_with_content o on o.id = q.organization_id
       left join profiles p on p.id = oi.invited_by
       where oi.email = ${email} and oi.status = 'pending' and oi.expires_at > now()
       order by oi.created_at desc`;

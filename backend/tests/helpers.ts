@@ -106,22 +106,27 @@ export async function createQueue(
   const mode = opts.mode ?? 'queue';
   const status = opts.status ?? 'active';
   // A booking queue can only be active with a staffed service (DB trigger), so
-  // create it paused, add a service + operator, then activate it.
-  const rows = await sql`
-    insert into queues (organization_id, owner_id, name, mode, status, is_paid, ticket_price, currency, capacity)
-    values (
-      ${orgId},
-      ${ownerId},
-      ${opts.name},
-      ${mode},
-      ${mode === 'booking' && status === 'active' ? 'paused' : status},
-      ${opts.isPaid ?? false},
-      ${opts.price ?? null},
-      ${opts.currency ?? 'USD'},
-      ${opts.capacity ?? null}
-    )
-    returning id`;
-  const queue = rows[0] as { id: string };
+  // create it paused, add a service + operator, then activate it. Text is the
+  // source-locale translation row (translation rows are the only authored store).
+  const queue = await sql.begin(async (tx) => {
+    const [row] = await tx<{ id: string }[]>`
+      insert into queues (organization_id, owner_id, mode, status, is_paid, ticket_price, currency, capacity)
+      values (
+        ${orgId},
+        ${ownerId},
+        ${mode},
+        ${mode === 'booking' && status === 'active' ? 'paused' : status},
+        ${opts.isPaid ?? false},
+        ${opts.price ?? null},
+        ${opts.currency ?? 'USD'},
+        ${opts.capacity ?? null}
+      )
+      returning id`;
+    await tx`
+      insert into queue_translations (queue_id, locale, name, updated_by)
+      values (${row.id}, 'en', ${opts.name}, ${ownerId})`;
+    return row;
+  });
   if (mode === 'booking' && status === 'active') {
     const asgn = await sql`
       insert into queue_assignments (queue_id, name, scope, sort_order)

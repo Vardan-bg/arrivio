@@ -487,6 +487,17 @@ Shipped in the multilingual-SEO sessions; architecture + invariants in AGENTS.md
   **Left (editor follow-ups):** bulk "generate all missing languages" in one action; optional
   per-row progress in the picker (today the whole block locks per generation); no draft
   recovery after reload (accepted).
+- [x] **K8 — Translations-only content model.** The canonical org/queue text columns are gone;
+  every locale (the source one included) is a `*_translations` row and `default_locale` marks
+  the translation source/fallback. Reads use `organizations_with_content`/`queues_with_content`
+  views, queue creation moved to `POST /api/queues` (atomic queue + source row), and
+  `localizeByName(translations, locale, defaultLocale)` resolves per-field with source fallback.
+  Migration `20261027000000_translations_only_content.sql` (applied live + local). See AGENTS.md
+  "Translations-only content model".
+  **Follow-up:** feeds/lists now resolve per locale too — the views expose all translation rows
+  as JSON (`20261027000100_entity_translations_in_views.sql`), the attendance feed takes `locale`,
+  client reads map through `src/lib/entity-content.ts`, and SSG discovery caches are per locale
+  (the home feed rendered the source language before this).
 
 ## L — SEO & share ideas (leftovers only)
 

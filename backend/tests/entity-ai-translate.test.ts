@@ -347,7 +347,7 @@ describe('entity AI translation', () => {
     expect(batch.statusCode, batch.body).toBe(200);
 
     const [canonical] = await sql<{ name: string }[]>`
-      select name from organizations where id = ${orgId}`;
+      select name from organizations_with_content where id = ${orgId}`;
     expect(canonical.name).toBe('Batch Source');
 
     const [row] = await sql<
@@ -445,7 +445,7 @@ describe('entity AI translation', () => {
   it('translates entity content through the text APIs when configured', async () => {
     const app = await getApp();
     const [canon] = await sql<{ name: string; country: string; country_code: string }[]>`
-      select name, country, country_code from organizations where id = ${orgId}`;
+      select name, country, country_code from organizations_with_content where id = ${orgId}`;
     vi.mocked(translateTexts).mockImplementationOnce(async (texts) => ({
       values: texts.map((text) => (text ? `x:${text}` : text)),
       provider: 'google',

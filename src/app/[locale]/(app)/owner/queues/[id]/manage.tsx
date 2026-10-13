@@ -32,7 +32,7 @@ import {
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { CALENDAR_HORIZONS, type CalendarHorizon } from '@/lib/calendar-horizon';
 import { getQueueModeConfig } from '@/lib/queue-modes';
-import type { Tables } from '@/types/database';
+import type { Organization } from '@/types/entities';
 type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 type DayHours = { enabled: boolean; start: string; end: string };
 
@@ -95,7 +95,7 @@ export default function QueueManageScreen() {
   const trRef = useRef<TranslationEditorHandle>(null);
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<string>('listed');
-  const [myOrg, setMyOrg] = useState<Tables<'organizations'> | null>(null);
+  const [myOrg, setMyOrg] = useState<Organization | null>(null);
   const [scopeBusy, setScopeBusy] = useState(false);
 
   // Queue fields
@@ -153,7 +153,7 @@ export default function QueueManageScreen() {
         .catch(() => setMyOrg(null));
       getQueueById(id).then(async (q) => {
         if (q) {
-          setName(q.name);
+          setName(q.name ?? '');
           setCoverUrl(q.cover_image_url ?? null);
           setOrganizationId(q.organization_id ?? null);
           setVisibility(q.visibility ?? 'listed');

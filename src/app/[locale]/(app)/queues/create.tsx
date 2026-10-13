@@ -31,9 +31,7 @@ import { generateCreateTranslations } from '@/lib/api/translations';
 import { queueMutationError } from '@/lib/queue-errors';
 import { createQueueMonitor } from '@/lib/api/monitors';
 import { createAttendanceOccurrence } from '@/lib/api/attendance';
-import type { Tables } from '@/types/database';
-
-type Organization = Tables<'organizations'>;
+import type { Organization } from '@/types/entities';
 type QueueScope = 'org' | 'direct';
 
 interface ModeOption {
@@ -282,7 +280,6 @@ export default function CreateQueueScreen() {
         // Only a confirmed organization can list queues in search; everything
         // else (direct-link scope, unconfirmed org) stays reachable by link only.
         visibility: scope === 'org' && org?.status === 'confirmed' ? 'listed' : 'unlisted',
-        owner_id: user.id,
         name: name.trim(),
         description: description.trim() || null,
         cover_image_url: coverUrl,

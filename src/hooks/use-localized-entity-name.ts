@@ -31,12 +31,7 @@ export function useLocalizedEntityName(
     load(id)
       .then((bundle) => {
         if (cancelled) return;
-        const localized = localizeByName(
-          bundle.canonical,
-          bundle.translations,
-          locale,
-          bundle.defaultLocale,
-        );
+        const localized = localizeByName(bundle.translations, locale, bundle.defaultLocale);
         setResolved({ key, name: localized.name });
       })
       .catch(() => {});

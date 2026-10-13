@@ -29,16 +29,16 @@ const PAGES_CTE = sql`
     union all
     select 'organization', o.id::text, coalesce(o.name, ''), '/org/' || o.id,
            o.is_indexable, o.updated_at, true
-    from organizations o where o.status = 'confirmed'
+    from organizations_with_content o where o.status = 'confirmed'
     union all
     select 'queue', q.id::text, coalesce(q.name, ''), '/queues/' || q.id,
            q.is_indexable, q.updated_at, true
-    from queues q
+    from queues_with_content q
     where q.status = 'active' and q.visibility = 'listed' and q.organization_id is not null
     union all
     select 'event', ao.id::text, coalesce(q.name, ''), '/events/' || ao.id,
            q.is_indexable, ao.updated_at, true
-    from attendance_occurrences ao join queues q on q.id = ao.queue_id
+    from attendance_occurrences ao join queues_with_content q on q.id = ao.queue_id
     where ao.status = 'active'
     union all
     select 'static', 'noindex:' || v.path, v.path, v.path, false, now(), false

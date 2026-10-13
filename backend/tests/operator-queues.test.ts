@@ -44,8 +44,10 @@ describe('operator queue list', () => {
       headers: auth(operatorToken),
     });
     expect(response.statusCode).toBe(200);
-    const queues = (response.json() as { queues: { id: string; organization: { name: string } | null }[] }).queues;
+    const queues = (
+      response.json() as { queues: { id: string; organization_name: string | null }[] }
+    ).queues;
     expect(queues.map((queue) => queue.id)).toEqual([assignedQueueId]);
-    expect(queues[0]?.organization?.name).toContain('operator-queues-');
+    expect(queues[0]?.organization_name).toContain('operator-queues-');
   });
 });

@@ -12,6 +12,43 @@ import { sql } from '../db';
 import { config } from '../config';
 
 import { getStaffRole } from './tickets';
+import { resolveTranslationContent } from './translations';
+
+/** View JSON columns that let a reader resolve an occurrence's text. */
+type OccurrenceTranslationColumns = {
+  translations: unknown;
+  default_locale: string | null;
+  organization_translations: unknown;
+  organization_default_locale: string | null;
+};
+
+/** Resolve an occurrence's queue/org text for `locale` (source fallback). */
+function localizedOccurrenceText(
+  row: OccurrenceTranslationColumns,
+  locale: string | null | undefined,
+): {
+  queueName: string;
+  description: string | null;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  organizationName: string;
+} {
+  const queue = resolveTranslationContent(row.translations, locale, row.default_locale);
+  const org = resolveTranslationContent(
+    row.organization_translations,
+    locale,
+    row.organization_default_locale,
+  );
+  return {
+    queueName: queue.name ?? '',
+    description: queue.description,
+    address: queue.address,
+    city: queue.city,
+    country: queue.country,
+    organizationName: org.name ?? '',
+  };
+}
 
 export type RsvpStatus = 'going' | 'maybe' | 'declined' | 'waitlisted' | 'cancelled';
 export type RequestedRsvpStatus = Exclude<RsvpStatus, 'waitlisted' | 'cancelled'>;
@@ -84,18 +121,12 @@ export type RsvpInput = {
 
 type DateValue = string | Date;
 
-type OccurrenceDbRow = {
+type OccurrenceDbRow = OccurrenceTranslationColumns & {
   id: string;
   queue_id: string;
-  queue_name: string;
-  description: string | null;
   category: string;
   cover_image_url: string | null;
-  address: string | null;
-  city: string | null;
-  country: string | null;
   organization_id: string;
-  organization_name: string;
   starts_at: DateValue;
   ends_at: DateValue;
   timezone: string;
@@ -133,18 +164,13 @@ type RosterDbRow = RegistrationDbRow & {
   last_name: string | null;
 };
 
-type RegistrationWithOccurrenceDbRow = RegistrationDbRow & {
-  queue_id: string;
-  queue_name: string;
-  description: string | null;
-  category: string;
-  cover_image_url: string | null;
-  address: string | null;
-  city: string | null;
-  country: string | null;
-  organization_id: string;
-  organization_name: string;
-  starts_at: DateValue;
+type RegistrationWithOccurrenceDbRow = RegistrationDbRow &
+  OccurrenceTranslationColumns & {
+    queue_id: string;
+    category: string;
+    cover_image_url: string | null;
+    organization_id: string;
+    starts_at: DateValue;
   ends_at: DateValue;
   timezone: string;
   capacity: number | string | null;
@@ -234,19 +260,20 @@ function normalizedText(value: string | undefined, maxLength: number): string | 
   return text ? text.slice(0, maxLength) : null;
 }
 
-function mapOccurrence(row: OccurrenceDbRow): AttendanceOccurrence {
+function mapOccurrence(row: OccurrenceDbRow, locale?: string | null): AttendanceOccurrence {
+  const text = localizedOccurrenceText(row, locale);
   return {
     id: row.id,
     queueId: row.queue_id,
-    queueName: row.queue_name,
-    description: row.description,
+    queueName: text.queueName,
+    description: text.description,
     category: row.category,
     coverImageUrl: row.cover_image_url,
-    address: row.address,
-    city: row.city,
-    country: row.country,
+    address: text.address,
+    city: text.city,
+    country: text.country,
     organizationId: row.organization_id,
-    organizationName: row.organization_name,
+    organizationName: text.organizationName,
     startsAt: new Date(row.starts_at).toISOString(),
     endsAt: new Date(row.ends_at).toISOString(),
     timezone: row.timezone,
@@ -295,15 +322,14 @@ function invalidDate(value: string | null | undefined): Date | null {
 
 async function occurrenceRows(id: string): Promise<OccurrenceDbRow[]> {
   return sql<OccurrenceDbRow[]>`
-    select ao.id, ao.queue_id, q.name as queue_name, q.organization_id,
-           q.description, q.category, q.cover_image_url, q.address, q.city, q.country,
-           coalesce(o.name, '') as organization_name,
+    select ao.id, ao.queue_id, q.organization_id, q.category, q.cover_image_url,
+           q.translations, q.default_locale,
+           q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,
            ao.capacity, ao.registration_open_at, ao.registration_close_at,
            ao.status, ao.created_at, ao.updated_at
     from attendance_occurrences ao
-    join queues q on q.id = ao.queue_id
-    left join organizations o on o.id = q.organization_id
+    join queues_with_content q on q.id = ao.queue_id
     where ao.id = ${id} and q.mode = 'attendance'`;
 }
 
@@ -392,33 +418,36 @@ export async function createOccurrence(
     : { ok: false, code: 'invalid', error: 'Occurrence insert failed' };
 }
 
-export async function getPublicOccurrence(id: string): Promise<AttendanceOccurrence | null> {
+export async function getPublicOccurrence(
+  id: string,
+  locale?: string | null,
+): Promise<AttendanceOccurrence | null> {
   if (!isUuid(id)) return null;
   const rows = await occurrenceRows(id);
-  return rows[0] ? mapOccurrence(rows[0]) : null;
+  return rows[0] ? mapOccurrence(rows[0], locale) : null;
 }
 
 export async function getNextOccurrenceForQueue(
   queueId: string,
+  locale?: string | null,
 ): Promise<AttendanceOccurrence | null> {
   if (!isUuid(queueId)) return null;
   const rows = await sql<OccurrenceDbRow[]>`
-    select ao.id, ao.queue_id, q.name as queue_name, q.organization_id,
-           q.description, q.category, q.cover_image_url, q.address, q.city, q.country,
-           coalesce(o.name, '') as organization_name,
+    select ao.id, ao.queue_id, q.organization_id, q.category, q.cover_image_url,
+           q.translations, q.default_locale,
+           q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,
            ao.capacity, ao.registration_open_at, ao.registration_close_at,
            ao.status, ao.created_at, ao.updated_at
     from attendance_occurrences ao
-    join queues q on q.id = ao.queue_id
-    left join organizations o on o.id = q.organization_id
+    join queues_with_content q on q.id = ao.queue_id
     where ao.queue_id = ${queueId}
       and q.mode = 'attendance'
       and ao.status = 'active'
       and ao.ends_at > now()
     order by ao.starts_at asc
     limit 1`;
-  return rows[0] ? mapOccurrence(rows[0]) : null;
+  return rows[0] ? mapOccurrence(rows[0], locale) : null;
 }
 
 export type DiscoveryOccurrence = {
@@ -449,18 +478,14 @@ export type OccurrenceFeedFilters = {
   limit?: number;
   /** 'soon' (default) by start time; 'popular' by registration count. */
   sort?: 'soon' | 'popular';
+  /** Requested content locale; falls back to each queue's source row. */
+  locale?: string | null;
 };
 
-type DiscoveryOccurrenceDbRow = {
+type DiscoveryOccurrenceDbRow = OccurrenceTranslationColumns & {
   id: string;
   queue_id: string;
-  queue_name: string;
-  description: string | null;
   category: string;
-  organization_name: string;
-  address: string | null;
-  city: string | null;
-  country: string | null;
   latitude: number | null;
   longitude: number | null;
   cover_image_url: string | null;
@@ -471,17 +496,21 @@ type DiscoveryOccurrenceDbRow = {
   going_count: number | string;
 };
 
-function mapDiscoveryOccurrence(row: DiscoveryOccurrenceDbRow): DiscoveryOccurrence {
+function mapDiscoveryOccurrence(
+  row: DiscoveryOccurrenceDbRow,
+  locale?: string | null,
+): DiscoveryOccurrence {
+  const text = localizedOccurrenceText(row, locale);
   return {
     id: row.id,
     queueId: row.queue_id,
-    queueName: row.queue_name,
-    description: row.description,
+    queueName: text.queueName,
+    description: text.description,
     category: row.category,
-    organizationName: row.organization_name,
-    address: row.address,
-    city: row.city,
-    country: row.country,
+    organizationName: text.organizationName,
+    address: text.address,
+    city: text.city,
+    country: text.country,
     latitude: row.latitude,
     longitude: row.longitude,
     coverImageUrl: row.cover_image_url,
@@ -524,18 +553,17 @@ export async function listOccurrences(
                 ao.starts_at asc`;
 
   const rows = await sql<DiscoveryOccurrenceDbRow[]>`
-    select ao.id, ao.queue_id, q.name as queue_name, q.description, q.category,
-           q.address, q.city, q.country, q.latitude, q.longitude, q.cover_image_url,
-           o.name as organization_name,
+    select ao.id, ao.queue_id, q.category, q.latitude, q.longitude, q.cover_image_url,
+           q.translations, q.default_locale,
+           q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone, ao.capacity, ao.going_count
     from attendance_occurrences ao
-    join queues q on q.id = ao.queue_id
-    join organizations o on o.id = q.organization_id
+    join queues_with_content q on q.id = ao.queue_id
     where ao.status = 'active'
       and q.mode = 'attendance'
       and q.status = 'active'
       and q.visibility = 'listed'
-      and o.status = 'confirmed'
+      and q.organization_status = 'confirmed'
       and ao.ends_at >= now()
       ${categoryClause}
       ${cityClause}
@@ -543,7 +571,7 @@ export async function listOccurrences(
       ${toClause}
     ${orderClause}
     limit ${limit}`;
-  return rows.map(mapDiscoveryOccurrence);
+  return rows.map((row) => mapDiscoveryOccurrence(row, filters.locale));
 }
 
 export type MyAttendanceRegistration = {
@@ -565,7 +593,7 @@ export type MyAttendanceRegistration = {
   };
 };
 
-type MyRegistrationDbRow = {
+type MyRegistrationDbRow = OccurrenceTranslationColumns & {
   id: string;
   occurrence_id: string;
   rsvp_status: RsvpStatus;
@@ -573,46 +601,48 @@ type MyRegistrationDbRow = {
   starts_at: DateValue;
   ends_at: DateValue;
   queue_id: string;
-  queue_name: string;
   category: string;
-  organization_name: string;
   cover_image_url: string | null;
-  city: string | null;
-  address: string | null;
 };
 
-export async function listMyRegistrations(userId: string): Promise<MyAttendanceRegistration[]> {
+export async function listMyRegistrations(
+  userId: string,
+  locale?: string | null,
+): Promise<MyAttendanceRegistration[]> {
   if (!isUuid(userId)) return [];
   const rows = await sql<MyRegistrationDbRow[]>`
     select r.id, r.occurrence_id, r.rsvp_status, r.attendance_status,
-           ao.starts_at, ao.ends_at, ao.queue_id, q.name as queue_name, q.category,
-           q.cover_image_url, q.city, q.address,
-           coalesce(o.name, '') as organization_name
+           ao.starts_at, ao.ends_at, ao.queue_id, q.category,
+           q.cover_image_url,
+           q.translations, q.default_locale,
+           q.organization_translations, q.organization_default_locale
     from attendance_registrations r
     join attendance_occurrences ao on ao.id = r.occurrence_id
-    join queues q on q.id = ao.queue_id
-    left join organizations o on o.id = q.organization_id
+    join queues_with_content q on q.id = ao.queue_id
     where r.user_id = ${userId}
     order by ao.starts_at asc
     limit 200`;
-  return rows.map((row) => ({
-    id: row.id,
-    occurrenceId: row.occurrence_id,
-    rsvpStatus: row.rsvp_status,
-    attendanceStatus: row.attendance_status,
-    occurrence: {
-      id: row.occurrence_id,
-      queueId: row.queue_id,
-      queueName: row.queue_name,
-      queueCategory: row.category,
-      organizationName: row.organization_name,
-      coverImageUrl: row.cover_image_url,
-      city: row.city,
-      address: row.address,
-      startsAt: new Date(row.starts_at).toISOString(),
-      endsAt: new Date(row.ends_at).toISOString(),
-    },
-  }));
+  return rows.map((row) => {
+    const text = localizedOccurrenceText(row, locale);
+    return {
+      id: row.id,
+      occurrenceId: row.occurrence_id,
+      rsvpStatus: row.rsvp_status,
+      attendanceStatus: row.attendance_status,
+      occurrence: {
+        id: row.occurrence_id,
+        queueId: row.queue_id,
+        queueName: text.queueName,
+        queueCategory: row.category,
+        organizationName: text.organizationName,
+        coverImageUrl: row.cover_image_url,
+        city: text.city,
+        address: text.address,
+        startsAt: new Date(row.starts_at).toISOString(),
+        endsAt: new Date(row.ends_at).toISOString(),
+      },
+    };
+  });
 }
 
 export type OccurrenceForUser = {
@@ -623,9 +653,10 @@ export type OccurrenceForUser = {
 export async function getOccurrenceForUser(
   id: string,
   userId: string,
+  locale?: string | null,
 ): Promise<OccurrenceForUser | null> {
   if (!isUuid(id) || !isUuid(userId)) return null;
-  const occurrence = await getPublicOccurrence(id);
+  const occurrence = await getPublicOccurrence(id, locale);
   if (!occurrence) return null;
   const rows = await sql<RegistrationDbRow[]>`
     select id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
@@ -641,6 +672,7 @@ export async function getOccurrenceForUser(
 export async function getRegistrationForOccurrence(
   occurrenceId: string,
   userId: string,
+  locale?: string | null,
 ): Promise<RegistrationAccessResult | null> {
   if (!isUuid(occurrenceId) || !isUuid(userId)) return null;
   const rows = await sql<{ id: string }[]>`
@@ -651,7 +683,7 @@ export async function getRegistrationForOccurrence(
       and rsvp_status in ('going', 'maybe', 'waitlisted')
     order by created_at desc
     limit 1`;
-  return rows[0] ? getRegistration(rows[0].id, userId) : null;
+  return rows[0] ? getRegistration(rows[0].id, userId, undefined, locale) : null;
 }
 
 export type RegistrationAccessResult =
@@ -668,6 +700,7 @@ export async function getRegistration(
   registrationId: string,
   userId: string | null,
   manageToken?: string,
+  locale?: string | null,
 ): Promise<RegistrationAccessResult> {
   if (!isUuid(registrationId))
     return { ok: false, code: 'not_found', error: 'Registration not found' };
@@ -676,17 +709,15 @@ export async function getRegistration(
            r.rsvp_status, r.attendance_status, r.qr_secret_hash, r.manage_token_hash,
            r.recovery_code_hash, r.qr_secret_encrypted, r.recovery_code_encrypted,
            r.checked_in_at, r.checked_out_at, r.created_at, r.updated_at,
-           ao.queue_id, q.name as queue_name, q.description, q.category, q.cover_image_url,
-           q.address, q.city, q.country,
-           q.organization_id,
-           coalesce(o.name, '') as organization_name,
+           ao.queue_id, q.category, q.cover_image_url, q.organization_id,
+           q.translations, q.default_locale,
+           q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,
            ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
            ao.status, ao.created_at as occurrence_created_at, ao.updated_at as occurrence_updated_at
     from attendance_registrations r
     join attendance_occurrences ao on ao.id = r.occurrence_id
-    join queues q on q.id = ao.queue_id
-    left join organizations o on o.id = q.organization_id
+    join queues_with_content q on q.id = ao.queue_id
     where r.id = ${registrationId} and q.mode = 'attendance'`;
   const row = rows[0];
   if (!row) return { ok: false, code: 'not_found', error: 'Registration not found' };
@@ -696,18 +727,19 @@ export async function getRegistration(
   if (!authorized)
     return { ok: false, code: 'forbidden', error: 'Not allowed to view this registration' };
 
+  const text = localizedOccurrenceText(row, locale);
   const occurrence: AttendanceOccurrence = {
     id: row.occurrence_id,
     queueId: row.queue_id,
-    queueName: row.queue_name,
-    description: row.description,
+    queueName: text.queueName,
+    description: text.description,
     category: row.category,
     coverImageUrl: row.cover_image_url,
-    address: row.address,
-    city: row.city,
-    country: row.country,
+    address: text.address,
+    city: text.city,
+    country: text.country,
     organizationId: row.organization_id,
-    organizationName: row.organization_name,
+    organizationName: text.organizationName,
     startsAt: new Date(row.starts_at).toISOString(),
     endsAt: new Date(row.ends_at).toISOString(),
     timezone: row.timezone,
@@ -771,14 +803,14 @@ export async function rsvp(
     return await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtextextended(${occurrenceId}, 0))`;
       const occurrenceRowsInTx = await tx<OccurrenceDbRow[]>`
-        select ao.id, ao.queue_id, q.name as queue_name, q.organization_id,
-               coalesce(o.name, '') as organization_name,
+        select ao.id, ao.queue_id, q.organization_id,
+               q.translations, q.default_locale,
+               q.organization_translations, q.organization_default_locale,
                ao.starts_at, ao.ends_at, ao.timezone,
                ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
                ao.status, ao.created_at, ao.updated_at
         from attendance_occurrences ao
-        join queues q on q.id = ao.queue_id
-        left join organizations o on o.id = q.organization_id
+        join queues_with_content q on q.id = ao.queue_id
         where ao.id = ${occurrenceId} and q.mode = 'attendance'
         for update of ao`;
       const occurrenceRow = occurrenceRowsInTx[0];

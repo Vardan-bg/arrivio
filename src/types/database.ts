@@ -58,6 +58,71 @@ export type Database = {
           },
         ]
       }
+      ai_jobs: {
+        Row: {
+          attempts: number
+          created_at: string
+          error: string | null
+          finished_at: string | null
+          id: string
+          input: Json
+          max_attempts: number
+          model: string | null
+          provider: string | null
+          purpose: string
+          result: Json | null
+          scope: string
+          started_at: string | null
+          status: string
+          usage: Json | null
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          input?: Json
+          max_attempts?: number
+          model?: string | null
+          provider?: string | null
+          purpose: string
+          result?: Json | null
+          scope?: string
+          started_at?: string | null
+          status?: string
+          usage?: Json | null
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          input?: Json
+          max_attempts?: number
+          model?: string | null
+          provider?: string | null
+          purpose?: string
+          result?: Json | null
+          scope?: string
+          started_at?: string | null
+          status?: string
+          usage?: Json | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_jobs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       analytics_snapshots: {
         Row: {
           avg_wait_seconds: number | null
@@ -92,6 +157,13 @@ export type Database = {
             columns: ["queue_id"]
             isOneToOne: false
             referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "analytics_snapshots_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
             referencedColumns: ["id"]
           },
         ]
@@ -159,6 +231,7 @@ export type Database = {
           capacity: number | null
           created_at: string
           ends_at: string
+          going_count: number
           id: string
           queue_id: string
           registration_close_at: string | null
@@ -172,6 +245,7 @@ export type Database = {
           capacity?: number | null
           created_at?: string
           ends_at: string
+          going_count?: number
           id?: string
           queue_id: string
           registration_close_at?: string | null
@@ -185,6 +259,7 @@ export type Database = {
           capacity?: number | null
           created_at?: string
           ends_at?: string
+          going_count?: number
           id?: string
           queue_id?: string
           registration_close_at?: string | null
@@ -200,6 +275,13 @@ export type Database = {
             columns: ["queue_id"]
             isOneToOne: false
             referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_occurrences_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
             referencedColumns: ["id"]
           },
         ]
@@ -322,6 +404,106 @@ export type Database = {
             referencedRelation: "queues"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "categories_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      category_translations: {
+        Row: {
+          category_id: string
+          description: string | null
+          field_hashes: Json
+          locale: string
+          name: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          category_id: string
+          description?: string | null
+          field_hashes?: Json
+          locale: string
+          name?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          category_id?: string
+          description?: string | null
+          field_hashes?: Json
+          locale?: string
+          name?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "category_translations_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "category_translations_locale_fkey"
+            columns: ["locale"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "category_translations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clients: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          note: string | null
+          owner_id: string
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          note?: string | null
+          owner_id: string
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          note?: string | null
+          owner_id?: string
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clients_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
         ]
       }
       device_tokens: {
@@ -359,11 +541,90 @@ export type Database = {
           },
         ]
       }
+      language_resources: {
+        Row: {
+          code: string
+          data: Json
+          published_at: string | null
+          published_version: string | null
+          updated_at: string
+          updated_by: string | null
+          version: string
+        }
+        Insert: {
+          code: string
+          data: Json
+          published_at?: string | null
+          published_version?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          version: string
+        }
+        Update: {
+          code?: string
+          data?: Json
+          published_at?: string | null
+          published_version?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "language_resources_code_fkey"
+            columns: ["code"]
+            isOneToOne: true
+            referencedRelation: "languages"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "language_resources_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      languages: {
+        Row: {
+          code: string
+          created_at: string
+          enabled: boolean
+          english_name: string
+          flag: string | null
+          native_name: string
+          rtl: boolean
+          sort_order: number
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          enabled?: boolean
+          english_name: string
+          flag?: string | null
+          native_name: string
+          rtl?: boolean
+          sort_order?: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          enabled?: boolean
+          english_name?: string
+          flag?: string | null
+          native_name?: string
+          rtl?: boolean
+          sort_order?: number
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           channel: string
           content: string | null
           created_at: string
+          data: Json
           dedupe_key: string | null
           dispatched_at: string | null
           id: string
@@ -379,6 +640,7 @@ export type Database = {
           channel?: string
           content?: string | null
           created_at?: string
+          data?: Json
           dedupe_key?: string | null
           dispatched_at?: string | null
           id?: string
@@ -394,6 +656,7 @@ export type Database = {
           channel?: string
           content?: string | null
           created_at?: string
+          data?: Json
           dedupe_key?: string | null
           dispatched_at?: string | null
           id?: string
@@ -466,6 +729,13 @@ export type Database = {
             referencedRelation: "queues"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "operator_assignments_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
         ]
       }
       operator_invitations: {
@@ -524,6 +794,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "operator_invitations_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "operator_invitations_used_by_fkey"
             columns: ["used_by"]
             isOneToOne: false
@@ -532,31 +809,110 @@ export type Database = {
           },
         ]
       }
-      organizations: {
+      organization_translations: {
         Row: {
           address: string | null
-          category: string | null
+          ai_content_hash: string | null
+          ai_model: string | null
+          ai_translated_at: string | null
           city: string | null
+          country: string | null
+          country_code: string | null
+          description: string | null
+          locale: string
+          manual_edited_at: string | null
+          name: string | null
+          organization_id: string
+          postcode: string | null
+          state_region: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          address?: string | null
+          ai_content_hash?: string | null
+          ai_model?: string | null
+          ai_translated_at?: string | null
+          city?: string | null
+          country?: string | null
+          country_code?: string | null
+          description?: string | null
+          locale: string
+          manual_edited_at?: string | null
+          name?: string | null
+          organization_id: string
+          postcode?: string | null
+          state_region?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          address?: string | null
+          ai_content_hash?: string | null
+          ai_model?: string | null
+          ai_translated_at?: string | null
+          city?: string | null
+          country?: string | null
+          country_code?: string | null
+          description?: string | null
+          locale?: string
+          manual_edited_at?: string | null
+          name?: string | null
+          organization_id?: string
+          postcode?: string | null
+          state_region?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_translations_locale_fkey"
+            columns: ["locale"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "organization_translations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organization_translations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations_with_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organization_translations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          category: string | null
           commission_rate: number | null
           contact_email: string | null
           contact_phone: string | null
-          country: string | null
-          country_code: string | null
           created_at: string
           default_locale: string
-          description: string | null
           flat_fee: number | null
           id: string
+          is_indexable: boolean
           latitude: number | null
           logo_svg: string | null
           longitude: number | null
-          name: string
           owner_id: string
-          postcode: string | null
           registration_id: string | null
           review_note: string | null
           reviewed_at: string | null
-          state_region: string | null
           status: string
           submitted_at: string | null
           subscription_end: string | null
@@ -566,29 +922,22 @@ export type Database = {
           website: string | null
         }
         Insert: {
-          address?: string | null
           category?: string | null
-          city?: string | null
           commission_rate?: number | null
           contact_email?: string | null
           contact_phone?: string | null
-          country?: string | null
-          country_code?: string | null
           created_at?: string
           default_locale?: string
-          description?: string | null
           flat_fee?: number | null
           id?: string
+          is_indexable?: boolean
           latitude?: number | null
           logo_svg?: string | null
           longitude?: number | null
-          name: string
           owner_id: string
-          postcode?: string | null
           registration_id?: string | null
           review_note?: string | null
           reviewed_at?: string | null
-          state_region?: string | null
           status?: string
           submitted_at?: string | null
           subscription_end?: string | null
@@ -598,29 +947,22 @@ export type Database = {
           website?: string | null
         }
         Update: {
-          address?: string | null
           category?: string | null
-          city?: string | null
           commission_rate?: number | null
           contact_email?: string | null
           contact_phone?: string | null
-          country?: string | null
-          country_code?: string | null
           created_at?: string
           default_locale?: string
-          description?: string | null
           flat_fee?: number | null
           id?: string
+          is_indexable?: boolean
           latitude?: number | null
           logo_svg?: string | null
           longitude?: number | null
-          name?: string
           owner_id?: string
-          postcode?: string | null
           registration_id?: string | null
           review_note?: string | null
           reviewed_at?: string | null
-          state_region?: string | null
           status?: string
           submitted_at?: string | null
           subscription_end?: string | null
@@ -630,6 +972,13 @@ export type Database = {
           website?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "organizations_default_locale_fk"
+            columns: ["default_locale"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["code"]
+          },
           {
             foreignKeyName: "organizations_owner_id_fkey"
             columns: ["owner_id"]
@@ -689,6 +1038,7 @@ export type Database = {
           currency?: string
           error?: string | null
           id?: string
+          order_id?: number
           org_id?: string | null
           payment_id?: string | null
           plan_id?: string | null
@@ -718,10 +1068,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "payment_intents_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations_with_content"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "payment_intents_queue_id_fkey"
             columns: ["queue_id"]
             isOneToOne: false
             referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_intents_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
             referencedColumns: ["id"]
           },
           {
@@ -791,45 +1155,11 @@ export type Database = {
             referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
-        ]
-      }
-      clients: {
-        Row: {
-          created_at: string
-          email: string | null
-          id: string
-          name: string
-          note: string | null
-          owner_id: string
-          phone: string | null
-          updated_at: string
-        }
-        Insert: {
-          created_at?: string
-          email?: string | null
-          id?: string
-          name: string
-          note?: string | null
-          owner_id: string
-          phone?: string | null
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          email?: string | null
-          id?: string
-          name?: string
-          note?: string | null
-          owner_id?: string
-          phone?: string | null
-          updated_at?: string
-        }
-        Relationships: [
           {
-            foreignKeyName: "clients_owner_id_fkey"
-            columns: ["owner_id"]
+            foreignKeyName: "payouts_organization_id_fkey"
+            columns: ["organization_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "organizations_with_content"
             referencedColumns: ["id"]
           },
         ]
@@ -882,6 +1212,58 @@ export type Database = {
         }
         Relationships: []
       }
+      queue_assignment_translations: {
+        Row: {
+          assignment_id: string
+          description: string | null
+          field_hashes: Json
+          locale: string
+          name: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          assignment_id: string
+          description?: string | null
+          field_hashes?: Json
+          locale: string
+          name?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          assignment_id?: string
+          description?: string | null
+          field_hashes?: Json
+          locale?: string
+          name?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "queue_assignment_translations_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "queue_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "queue_assignment_translations_locale_fkey"
+            columns: ["locale"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "queue_assignment_translations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       queue_assignments: {
         Row: {
           created_at: string
@@ -931,6 +1313,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "queue_assignments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations_with_content"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "queue_assignments_parent_id_fkey"
             columns: ["parent_id"]
             isOneToOne: false
@@ -942,6 +1331,13 @@ export type Database = {
             columns: ["queue_id"]
             isOneToOne: false
             referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "queue_assignments_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
             referencedColumns: ["id"]
           },
         ]
@@ -974,6 +1370,13 @@ export type Database = {
             columns: ["queue_id"]
             isOneToOne: true
             referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "queue_monitors_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: true
+            referencedRelation: "queues_with_content"
             referencedColumns: ["id"]
           },
         ]
@@ -1025,36 +1428,122 @@ export type Database = {
             referencedRelation: "queues"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "queue_operators_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      queue_translations: {
+        Row: {
+          address: string | null
+          ai_content_hash: string | null
+          ai_model: string | null
+          ai_translated_at: string | null
+          city: string | null
+          country: string | null
+          country_code: string | null
+          description: string | null
+          locale: string
+          manual_edited_at: string | null
+          name: string | null
+          postcode: string | null
+          queue_id: string
+          state_region: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          address?: string | null
+          ai_content_hash?: string | null
+          ai_model?: string | null
+          ai_translated_at?: string | null
+          city?: string | null
+          country?: string | null
+          country_code?: string | null
+          description?: string | null
+          locale: string
+          manual_edited_at?: string | null
+          name?: string | null
+          postcode?: string | null
+          queue_id: string
+          state_region?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          address?: string | null
+          ai_content_hash?: string | null
+          ai_model?: string | null
+          ai_translated_at?: string | null
+          city?: string | null
+          country?: string | null
+          country_code?: string | null
+          description?: string | null
+          locale?: string
+          manual_edited_at?: string | null
+          name?: string | null
+          postcode?: string | null
+          queue_id?: string
+          state_region?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "queue_translations_locale_fkey"
+            columns: ["locale"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "queue_translations_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "queue_translations_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "queue_translations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
         ]
       }
       queues: {
         Row: {
-          address: string | null
           calendar_horizon: string
           capacity: number | null
           category: string
-          city: string | null
-          country: string | null
-          country_code: string | null
           cover_image_url: string | null
           created_at: string
           currency: string
           default_locale: string
-          description: string | null
           featured_until: string | null
           id: string
+          is_indexable: boolean
           is_paid: boolean
           latitude: number | null
           longitude: number | null
           mode: Database["public"]["Enums"]["queue_mode"]
           monitor_sound: string
           monitor_theme: string
-          name: string
           organization_id: string | null
           owner_id: string
-          postcode: string | null
           slot_duration: number | null
-          state_region: string | null
           status: Database["public"]["Enums"]["queue_status"]
           ticket_price: number | null
           timezone: string
@@ -1064,32 +1553,25 @@ export type Database = {
           working_hours: Json
         }
         Insert: {
-          address?: string | null
           calendar_horizon?: string
           capacity?: number | null
           category?: string
-          city?: string | null
-          country?: string | null
-          country_code?: string | null
           cover_image_url?: string | null
           created_at?: string
           currency?: string
           default_locale?: string
-          description?: string | null
           featured_until?: string | null
           id?: string
+          is_indexable?: boolean
           is_paid?: boolean
           latitude?: number | null
           longitude?: number | null
           mode: Database["public"]["Enums"]["queue_mode"]
           monitor_sound?: string
           monitor_theme?: string
-          name: string
           organization_id?: string | null
           owner_id: string
-          postcode?: string | null
           slot_duration?: number | null
-          state_region?: string | null
           status?: Database["public"]["Enums"]["queue_status"]
           ticket_price?: number | null
           timezone?: string
@@ -1099,32 +1581,25 @@ export type Database = {
           working_hours?: Json
         }
         Update: {
-          address?: string | null
           calendar_horizon?: string
           capacity?: number | null
           category?: string
-          city?: string | null
-          country?: string | null
-          country_code?: string | null
           cover_image_url?: string | null
           created_at?: string
           currency?: string
           default_locale?: string
-          description?: string | null
           featured_until?: string | null
           id?: string
+          is_indexable?: boolean
           is_paid?: boolean
           latitude?: number | null
           longitude?: number | null
           mode?: Database["public"]["Enums"]["queue_mode"]
           monitor_sound?: string
           monitor_theme?: string
-          name?: string
           organization_id?: string | null
           owner_id?: string
-          postcode?: string | null
           slot_duration?: number | null
-          state_region?: string | null
           status?: Database["public"]["Enums"]["queue_status"]
           ticket_price?: number | null
           timezone?: string
@@ -1135,6 +1610,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "queues_default_locale_fk"
+            columns: ["default_locale"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["code"]
+          },
+          {
             foreignKeyName: "queues_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
@@ -1142,8 +1624,260 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "queues_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations_with_content"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "queues_owner_id_fkey"
             columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      slot_offers: {
+        Row: {
+          assignment_id: string | null
+          auto: boolean
+          created_at: string
+          expires_at: string
+          id: string
+          last_notified_at: string | null
+          offered_at: string
+          queue_id: string
+          resolved_at: string | null
+          slot_end: string | null
+          slot_start: string
+          status: string
+          user_id: string
+          watch_id: string
+        }
+        Insert: {
+          assignment_id?: string | null
+          auto?: boolean
+          created_at?: string
+          expires_at: string
+          id?: string
+          last_notified_at?: string | null
+          offered_at?: string
+          queue_id: string
+          resolved_at?: string | null
+          slot_end?: string | null
+          slot_start: string
+          status?: string
+          user_id: string
+          watch_id: string
+        }
+        Update: {
+          assignment_id?: string | null
+          auto?: boolean
+          created_at?: string
+          expires_at?: string
+          id?: string
+          last_notified_at?: string | null
+          offered_at?: string
+          queue_id?: string
+          resolved_at?: string | null
+          slot_end?: string | null
+          slot_start?: string
+          status?: string
+          user_id?: string
+          watch_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "slot_offers_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "queue_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slot_offers_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slot_offers_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slot_offers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slot_offers_watch_id_fkey"
+            columns: ["watch_id"]
+            isOneToOne: false
+            referencedRelation: "slot_watches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      slot_releases: {
+        Row: {
+          assignment_id: string | null
+          created_at: string
+          id: string
+          processed_at: string | null
+          queue_id: string
+          slot_start: string
+        }
+        Insert: {
+          assignment_id?: string | null
+          created_at?: string
+          id?: string
+          processed_at?: string | null
+          queue_id: string
+          slot_start: string
+        }
+        Update: {
+          assignment_id?: string | null
+          created_at?: string
+          id?: string
+          processed_at?: string | null
+          queue_id?: string
+          slot_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "slot_releases_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "queue_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slot_releases_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slot_releases_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      slot_watches: {
+        Row: {
+          active: boolean
+          armed_at: string
+          assignment_id: string | null
+          auto_apply: boolean
+          created_at: string
+          fulfilled_at: string | null
+          id: string
+          missed_at: string | null
+          queue_id: string
+          range_end: string
+          range_start: string
+          re_alert: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          armed_at?: string
+          assignment_id?: string | null
+          auto_apply?: boolean
+          created_at?: string
+          fulfilled_at?: string | null
+          id?: string
+          missed_at?: string | null
+          queue_id: string
+          range_end: string
+          range_start: string
+          re_alert?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          armed_at?: string
+          assignment_id?: string | null
+          auto_apply?: boolean
+          created_at?: string
+          fulfilled_at?: string | null
+          id?: string
+          missed_at?: string | null
+          queue_id?: string
+          range_end?: string
+          range_start?: string
+          re_alert?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "slot_watches_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "queue_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slot_watches_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slot_watches_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slot_watches_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      static_route_indexing: {
+        Row: {
+          is_indexable: boolean
+          route_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          is_indexable?: boolean
+          route_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          is_indexable?: boolean
+          route_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "static_route_indexing_updated_by_fkey"
+            columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -1299,10 +2033,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "tickets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "tickets_queue_id_fkey"
             columns: ["queue_id"]
             isOneToOne: false
             referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tickets_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
             referencedColumns: ["id"]
           },
           {
@@ -1316,7 +2064,140 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      organizations_with_content: {
+        Row: {
+          address: string | null
+          category: string | null
+          city: string | null
+          commission_rate: number | null
+          contact_email: string | null
+          contact_phone: string | null
+          country: string | null
+          country_code: string | null
+          created_at: string | null
+          default_locale: string | null
+          description: string | null
+          flat_fee: number | null
+          id: string | null
+          is_indexable: boolean | null
+          latitude: number | null
+          logo_svg: string | null
+          longitude: number | null
+          name: string | null
+          owner_id: string | null
+          postcode: string | null
+          registration_id: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          state_region: string | null
+          status: string | null
+          submitted_at: string | null
+          subscription_end: string | null
+          subscription_start: string | null
+          subscription_tier: string | null
+          translations: Json | null
+          updated_at: string | null
+          website: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organizations_default_locale_fk"
+            columns: ["default_locale"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "organizations_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      queues_with_content: {
+        Row: {
+          address: string | null
+          calendar_horizon: string | null
+          capacity: number | null
+          category: string | null
+          city: string | null
+          country: string | null
+          country_code: string | null
+          cover_image_url: string | null
+          created_at: string | null
+          currency: string | null
+          default_locale: string | null
+          description: string | null
+          featured_until: string | null
+          id: string | null
+          is_indexable: boolean | null
+          is_paid: boolean | null
+          latitude: number | null
+          longitude: number | null
+          mode: Database["public"]["Enums"]["queue_mode"] | null
+          monitor_sound: string | null
+          monitor_theme: string | null
+          name: string | null
+          organization_default_locale: string | null
+          organization_id: string | null
+          organization_name: string | null
+          organization_status: string | null
+          organization_translations: Json | null
+          owner_id: string | null
+          postcode: string | null
+          slot_duration: number | null
+          state_region: string | null
+          status: Database["public"]["Enums"]["queue_status"] | null
+          ticket_price: number | null
+          timezone: string | null
+          translations: Json | null
+          updated_at: string | null
+          verification_method:
+            | Database["public"]["Enums"]["verification_method"]
+            | null
+          visibility: string | null
+          working_hours: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organizations_default_locale_fk"
+            columns: ["organization_default_locale"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "queues_default_locale_fk"
+            columns: ["default_locale"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "queues_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "queues_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations_with_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "queues_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       add_queue_operator: {
@@ -1334,6 +2215,10 @@ export type Database = {
         Returns: boolean
       }
       count_queue_tickets: { Args: { q_id: string }; Returns: number }
+      get_assignment_operator_count: {
+        Args: { p_assignment_id: string }
+        Returns: number
+      }
       get_invitation_by_token: {
         Args: { p_token: string }
         Returns: {
@@ -1404,12 +2289,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1433,11 +2318,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1458,11 +2343,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1483,11 +2368,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1500,11 +2385,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }

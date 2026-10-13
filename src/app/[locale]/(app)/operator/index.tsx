@@ -16,9 +16,7 @@ import { getMyPendingInvitations } from '@/lib/api/invitations';
 import { getMyOperatorAssignmentIds } from '@/lib/api/operators';
 import { dashboardForRole } from '@/lib/role-dashboards';
 import { supabase } from '@/lib/supabase';
-import type { Tables } from '@/types/database';
-
-type Queue = Tables<'queues'>;
+import type { Queue } from '@/types/entities';
 
 export default function OperatorDashboard() {
   const { t } = useTranslation();

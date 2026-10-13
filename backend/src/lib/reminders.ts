@@ -77,7 +77,7 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
           and (a.position is not null and t.position is not null and a.position < t.position)
       ) as ahead
     from tickets t
-    join queues q on q.id = t.queue_id
+    join queues_with_content q on q.id = t.queue_id
     left join clients c on c.id = t.client_id
     where t.slot_start is not null
       and t.slot_start > ${now.toISOString()}

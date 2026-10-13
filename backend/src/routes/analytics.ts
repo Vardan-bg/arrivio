@@ -95,7 +95,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
       const cutoff = PERIOD_MS[period] ? new Date(Date.now() - PERIOD_MS[period]).toISOString() : null;
 
       const queues = await sql<{ id: string; name: string; status: string; mode: string }[]>`
-        select id, name, status, mode from queues where organization_id = ${orgId}`;
+        select id, name, status, mode from queues_with_content where organization_id = ${orgId}`;
       if (queues.length === 0) {
         return {
           queues: { total: 0, active: 0, paused: 0, closed: 0, byMode: { queue: 0, booking: 0, attendance: 0 } },
@@ -145,7 +145,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
       const cutoff = PERIOD_MS[period] ? new Date(Date.now() - PERIOD_MS[period]).toISOString() : null;
 
       const queues = await sql<{ id: string; name: string }[]>`
-        select id, name from queues where organization_id = ${orgId}`;
+        select id, name from queues_with_content where organization_id = ${orgId}`;
       if (queues.length === 0) {
         return {
           period,

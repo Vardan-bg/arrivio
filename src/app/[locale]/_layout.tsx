@@ -21,7 +21,7 @@ import { primePublicDiscovery } from '@/lib/public/discovery';
  */
 export async function generateStaticParams() {
   const languages = await resolveBuildLanguages();
-  await primePublicDiscovery();
+  await primePublicDiscovery(languages);
   return languages.map((lang) => ({ locale: lang }));
 }
 

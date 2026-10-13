@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api-client';
+import { localizedEntityContent } from '@/lib/entity-content';
 import { ACTIVE_TICKET_STATUSES } from '@/lib/ticket-status';
 import type { Tables, TablesInsert } from '@/types/database';
 
@@ -16,13 +17,22 @@ export async function getQueueTickets(queueId: string): Promise<Ticket[]> {
 
 export async function getMyTickets(
   userId: string,
-): Promise<(Ticket & { queue: { name: string } })[]> {
+  locale?: string,
+): Promise<(Ticket & { queue: { name: string | null } })[]> {
   const { data } = await supabase
     .from('tickets')
-    .select('*, queue:queue_id(name)')
+    .select('*, queue:queues_with_content(default_locale, translations)')
     .eq('user_id', userId)
     .order('created_at', { ascending: false });
-  return data ?? [];
+  type Row = Ticket & {
+    queue: { default_locale: string | null; translations: unknown } | null;
+  };
+  return ((data ?? []) as unknown as Row[]).map(({ queue, ...ticket }) => ({
+    ...ticket,
+    queue: {
+      name: queue ? localizedEntityContent(queue.translations, queue.default_locale, locale).name : null,
+    },
+  }));
 }
 
 /**

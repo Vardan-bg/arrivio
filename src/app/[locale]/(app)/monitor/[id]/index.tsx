@@ -18,8 +18,8 @@ import { getQueueById } from '@/lib/api/queues';
 import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { registerWalkin, verifyTicket } from '@/lib/api/tickets';
 import type { Tables } from '@/types/database';
+import type { Queue as QueueRow } from '@/types/entities';
 
-type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
 type Assignment = Tables<'queue_assignments'>;
 
 export default function MonitorConsoleScreen() {
@@ -99,7 +99,7 @@ export default function MonitorConsoleScreen() {
   if (getQueueModeConfig(queue.mode).staffConsole === 'attendance') {
     return (
       <SafeAreaView style={styles.container}>
-        <Stack.Screen options={{ title: `${queue.name} — ${t('attendance.staffTitle')}` }} />
+        <Stack.Screen options={{ title: `${queue.name ?? ''} — ${t('attendance.staffTitle')}` }} />
         <AttendanceStaffConsole queueId={id!} />
       </SafeAreaView>
     );
@@ -109,14 +109,14 @@ export default function MonitorConsoleScreen() {
     <SafeAreaView style={styles.container}>
       <Stack.Screen
         options={{
-          title: `${queue.name} — ${t('monitor.title')}`,
+          title: `${queue.name ?? ''} — ${t('monitor.title')}`,
           headerBackTitle: t('common.back'),
         }}
       />
       <ThemedView style={styles.header}>
         <ThemedText type="title">{queue.name}</ThemedText>
-        {queue.organization?.name && (
-          <ThemedText type="small">{queue.organization.name}</ThemedText>
+        {queue.organization_name && (
+          <ThemedText type="small">{queue.organization_name}</ThemedText>
         )}
         <ThemedText type="small">{t('queue.waiting', { count: waitingCount })}</ThemedText>
       </ThemedView>

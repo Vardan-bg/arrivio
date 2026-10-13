@@ -1,7 +1,7 @@
-import type { Tables } from '@/types/database';
 import { apiFetch } from '@/lib/api-client';
+import type { Organization } from '@/types/entities';
 
-type Organization = Tables<'organizations'>;
+export type { Organization };
 
 /**
  * One account owns exactly one organization (created automatically at

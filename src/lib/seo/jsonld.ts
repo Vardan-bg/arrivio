@@ -1,5 +1,10 @@
 import type { JsonLd } from '@/lib/seo/types';
-import type { PublicEvent, PublicOrganization, PublicQueue } from '@/lib/public/entities';
+import type {
+  LocalizedText,
+  PublicEvent,
+  PublicOrganization,
+  PublicQueue,
+} from '@/lib/public/entities';
 import { SITE_URL, localizedUrl } from '@/lib/seo/site';
 
 const SITE_NAME = 'Arrivio';
@@ -114,10 +119,10 @@ export function faqJsonLd(
 /** Organization page structured data (not LocalBusiness — not every org is one). */
 export function organizationJsonLd(
   org: PublicOrganization,
-  name: string,
-  description: string | null,
+  text: LocalizedText,
   locale: string,
 ): JsonLd {
+  const { name, description } = text;
   const url = localizedUrl(locale, `/org/${org.id}`);
   const logo = org.logo_svg ? imageObject(org.logo_svg, name) : undefined;
   const contactPoint =
@@ -136,9 +141,9 @@ export function organizationJsonLd(
     ...(description ? { description } : {}),
     url,
     ...(logo ? { logo, image: org.logo_svg } : {}),
-    ...(postalAddress(org) ? { address: postalAddress(org) } : {}),
+    ...(postalAddress(text) ? { address: postalAddress(text) } : {}),
     ...(geo(org) ? { geo: geo(org) } : {}),
-    ...(areaServed(org) ? { areaServed: areaServed(org) } : {}),
+    ...(areaServed(text) ? { areaServed: areaServed(text) } : {}),
     ...(org.contact_phone ? { telephone: org.contact_phone } : {}),
     ...(org.contact_email ? { email: org.contact_email } : {}),
     ...(org.website ? { sameAs: [org.website] } : {}),
@@ -151,21 +156,23 @@ export function organizationJsonLd(
 /** Bookable/walk-in queue structured data: a Service offered by the org. */
 export function queueJsonLd(
   queue: PublicQueue,
-  name: string,
-  description: string | null,
+  text: LocalizedText,
+  orgText: LocalizedText | null,
   locale: string,
 ): JsonLd {
+  const { name, description } = text;
   const url = localizedUrl(locale, `/queues/${queue.id}`);
   const org = queue.organizations;
   const hours = openingHours(queue.working_hours);
-  const provider = org?.name
-    ? {
-        '@type': 'Organization',
-        name: org.name,
-        ...(org.id ? { url: localizedUrl(locale, `/org/${org.id}`) } : {}),
-        ...(postalAddress(org) ? { address: postalAddress(org) } : {}),
-      }
-    : undefined;
+  const provider =
+    orgText?.name && org
+      ? {
+          '@type': 'Organization',
+          name: orgText.name,
+          ...(org.id ? { url: localizedUrl(locale, `/org/${org.id}`) } : {}),
+          ...(postalAddress(orgText) ? { address: postalAddress(orgText) } : {}),
+        }
+      : undefined;
   return {
     '@context': 'https://schema.org',
     '@type': 'Service',
@@ -173,7 +180,7 @@ export function queueJsonLd(
     ...(description ? { description } : {}),
     url,
     ...(provider ? { provider } : {}),
-    ...(areaServed(queue) ? { areaServed: areaServed(queue) } : {}),
+    ...(areaServed(text) ? { areaServed: areaServed(text) } : {}),
     ...(hours ? { hoursAvailable: hours } : {}),
     ...(imageObject(queue.cover_image_url, name) ? { image: imageObject(queue.cover_image_url, name) } : {}),
     ...(offers(queue, url) ? { offers: offers(queue, url) } : {}),
@@ -186,16 +193,17 @@ export function eventJsonLd(
   event: PublicEvent,
   name: string,
   description: string | null,
+  queueText: LocalizedText | null,
+  orgText: LocalizedText | null,
   locale: string,
 ): JsonLd {
   const q = event.queues;
-  const org = q?.organizations;
   const hours = q ? openingHours(q.working_hours) : undefined;
   const place: JsonLd | undefined = q
     ? {
         '@type': 'Place',
-        ...(q.name ? { name: q.name } : {}),
-        ...(postalAddress(q) ? { address: postalAddress(q) } : {}),
+        ...(queueText?.name ? { name: queueText.name } : {}),
+        ...(queueText && postalAddress(queueText) ? { address: postalAddress(queueText) } : {}),
         ...(geo(q) ? { geo: geo(q) } : {}),
         ...(hours ? { openingHoursSpecification: hours } : {}),
       }
@@ -213,7 +221,7 @@ export function eventJsonLd(
     url: localizedUrl(locale, `/events/${event.id}`),
     ...(imageObject(q?.cover_image_url, name) ? { image: imageObject(q?.cover_image_url, name) } : {}),
     ...(place ? { location: place } : {}),
-    ...(org?.name ? { organizer: { '@type': 'Organization', name: org.name } } : {}),
+    ...(orgText?.name ? { organizer: { '@type': 'Organization', name: orgText.name } } : {}),
     ...(event.capacity != null
       ? {
           maximumAttendeeCapacity: event.capacity,

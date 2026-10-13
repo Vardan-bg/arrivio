@@ -112,36 +112,46 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
 
   switch (entity.kind) {
     case 'organization': {
-      const t = localizeByName(entity.org, entity.org.organization_translations, locale, entity.org.default_locale);
+      const t = localizeByName(
+        entity.org.organization_translations,
+        locale,
+        entity.org.default_locale,
+      );
       title = `${t.name} · ${SITE_NAME}`;
       description = clamp(
-        sanitize(t.description) ??
-          `${t.name}${entity.org.city ? ` — ${entity.org.city}` : ''} on ${SITE_NAME}`,
+        sanitize(t.description) ?? `${t.name}${t.city ? ` — ${t.city}` : ''} on ${SITE_NAME}`,
         300,
       );
       const locales = entityLocales(entity.org.default_locale, entity.org.organization_translations, siteLocales);
       canonical = localizedUrl(canonicalLocale(locales, locale, entity.org.default_locale), path);
       alternates = buildAlternates(locales, path, entity.org.default_locale);
       indexable = entity.org.is_indexable;
-      jsonLd.push(organizationJsonLd(entity.org, t.name, t.description, locale));
+      jsonLd.push(organizationJsonLd(entity.org, t, locale));
       jsonLd.push(
         breadcrumbJsonLd([{ name: SITE_NAME, path: '/' }, { name: t.name, path }], locale),
       );
       break;
     }
     case 'queue': {
-      const t = localizeByName(entity.queue, entity.queue.queue_translations, locale, entity.queue.default_locale);
+      const t = localizeByName(
+        entity.queue.queue_translations,
+        locale,
+        entity.queue.default_locale,
+      );
       title = `${t.name} · ${SITE_NAME}`;
       description = clamp(
-        sanitize(t.description) ??
-          `${t.name}${entity.queue.city ? ` — ${entity.queue.city}` : ''} on ${SITE_NAME}`,
+        sanitize(t.description) ?? `${t.name}${t.city ? ` — ${t.city}` : ''} on ${SITE_NAME}`,
         300,
       );
       const locales = entityLocales(entity.queue.default_locale, entity.queue.queue_translations, siteLocales);
       canonical = localizedUrl(canonicalLocale(locales, locale, entity.queue.default_locale), path);
       alternates = buildAlternates(locales, path, entity.queue.default_locale);
       indexable = entity.queue.is_indexable;
-      jsonLd.push(queueJsonLd(entity.queue, t.name, t.description, locale));
+      const org = entity.queue.organizations;
+      const orgText = org
+        ? localizeByName(org.organization_translations, locale, org.default_locale)
+        : null;
+      jsonLd.push(queueJsonLd(entity.queue, t, orgText, locale));
       jsonLd.push(
         breadcrumbJsonLd([{ name: SITE_NAME, path: '/' }, { name: t.name, path }], locale),
       );
@@ -149,13 +159,12 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
     }
     case 'event': {
       const q = entity.event.queues;
-      const name = q
-        ? localizeByName(q, q.queue_translations, locale, q.default_locale).name
-        : SITE_NAME;
+      const qText = q ? localizeByName(q.queue_translations, locale, q.default_locale) : null;
+      const name = qText?.name || SITE_NAME;
       const date = formatDate(entity.event.starts_at, locale, entity.event.timezone);
       title = `${name} · ${date} · ${SITE_NAME}`;
       description = clamp(
-        sanitize(q?.description) ?? `${name} — ${date} on ${SITE_NAME}`,
+        sanitize(qText?.description) ?? `${name} — ${date} on ${SITE_NAME}`,
         300,
       );
       const defaultLocale = q?.default_locale ?? DEFAULT_LOCALE;
@@ -163,7 +172,11 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
       canonical = localizedUrl(canonicalLocale(locales, locale, defaultLocale), path);
       alternates = buildAlternates(locales, path, defaultLocale);
       indexable = (q?.is_indexable ?? true) && entity.event.status === 'active';
-      jsonLd.push(eventJsonLd(entity.event, name, q?.description ?? null, locale));
+      const org = q?.organizations;
+      const orgText = org
+        ? localizeByName(org.organization_translations, locale, org.default_locale)
+        : null;
+      jsonLd.push(eventJsonLd(entity.event, name, qText?.description ?? null, qText, orgText, locale));
       jsonLd.push(
         breadcrumbJsonLd([{ name: SITE_NAME, path: '/' }, { name, path }], locale),
       );

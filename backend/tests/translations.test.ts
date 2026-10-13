@@ -75,14 +75,16 @@ describe('translations', () => {
     expect(body.translations.find((t) => t.locale === 'hy')?.name).toBe('Թարգմանված');
   });
 
-  it('editing the default locale writes the canonical columns', async () => {
+  it('editing the default locale writes its source translation row', async () => {
     await app.inject({
       method: 'PUT',
       url: `/api/orgs/${orgId}/translations/en`,
       headers: auth(ownerToken),
       payload: { name: 'Canonical Name' },
     });
-    const [org] = await sql<{ name: string }[]>`select name from organizations where id = ${orgId}`;
+    const [org] = await sql<{ name: string }[]>`
+      select name from organization_translations
+      where organization_id = ${orgId} and locale = 'en'`;
     expect(org.name).toBe('Canonical Name');
   });
 
@@ -125,7 +127,7 @@ describe('translations', () => {
     expect(hy?.postcode).toBe('0001');
   });
 
-  it('editing the default locale writes the canonical structured address (K6)', async () => {
+  it('editing the default locale writes the source structured address (K6)', async () => {
     await app.inject({
       method: 'PUT',
       url: `/api/orgs/${orgId}/translations/en`,
@@ -133,7 +135,8 @@ describe('translations', () => {
       payload: { address: '1 Main St', city: 'Springfield', country: 'USA', country_code: 'US' },
     });
     const [org] = await sql<{ address: string; city: string; country: string }[]>`
-      select address, city, country from organizations where id = ${orgId}`;
+      select address, city, country from organization_translations
+      where organization_id = ${orgId} and locale = 'en'`;
     expect(org.address).toBe('1 Main St');
     expect(org.city).toBe('Springfield');
     expect(org.country).toBe('USA');
@@ -167,7 +170,7 @@ describe('translations', () => {
     expect(row.city).toBe('Yerevan');
     expect(row.country).toBe('Armenia');
 
-    // The default locale writes the canonical columns.
+    // The default locale writes its source translation row.
     await app.inject({
       method: 'PUT',
       url: `/api/queues/${queueId}/translations/en`,
@@ -175,7 +178,8 @@ describe('translations', () => {
       payload: { address: '1 Main St', city: 'Springfield' },
     });
     const [queue] = await sql<{ address: string; city: string }[]>`
-      select address, city from queues where id = ${queueId}`;
+      select address, city from queue_translations
+      where queue_id = ${queueId} and locale = 'en'`;
     expect(queue.address).toBe('1 Main St');
     expect(queue.city).toBe('Springfield');
   });
@@ -233,11 +237,13 @@ describe('translations', () => {
     expect(after.manual_edited_at?.getTime()).toBe(before.manual_edited_at?.getTime());
   });
 
-  it('does not bump the canonical row when the default-locale save is unchanged', async () => {
+  it('does not bump the source row when the default-locale save is unchanged', async () => {
     const [org] = await sql<{ name: string; description: string | null }[]>`
-      select name, description from organizations where id = ${orgId}`;
+      select name, description from organization_translations
+      where organization_id = ${orgId} and locale = 'en'`;
     const [before] = await sql<{ updated_at: Date }[]>`
-      select updated_at from organizations where id = ${orgId}`;
+      select updated_at from organization_translations
+      where organization_id = ${orgId} and locale = 'en'`;
     const res = await app.inject({
       method: 'PUT',
       url: `/api/orgs/${orgId}/translations/en`,
@@ -247,7 +253,8 @@ describe('translations', () => {
     expect(res.statusCode).toBe(200);
     expect((res.json() as { changed: boolean }).changed).toBe(false);
     const [after] = await sql<{ updated_at: Date }[]>`
-      select updated_at from organizations where id = ${orgId}`;
+      select updated_at from organization_translations
+      where organization_id = ${orgId} and locale = 'en'`;
     expect(after.updated_at.getTime()).toBe(before.updated_at.getTime());
   });
 });

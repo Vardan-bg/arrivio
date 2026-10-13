@@ -26,8 +26,8 @@ import { getAccountSubscription } from '@/lib/api/account';
 import { listClients, type Client } from '@/lib/api/clients';
 import { horizonDays } from '@/lib/calendar-horizon';
 import type { Tables } from '@/types/database';
+import type { Queue as QueueRow } from '@/types/entities';
 
-type QueueRow = Tables<'queues'>;
 type Assignment = Tables<'queue_assignments'>;
 
 type DayHours = { enabled?: boolean; start?: string; end?: string };
@@ -62,7 +62,7 @@ function dateKey(date: Date): string {
 export default function BookQueueScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, locale } = useLocalSearchParams<{ id: string; locale?: string }>();
   const { user } = useAuth();
 
   const [queue, setQueue] = useState<QueueRow | null>(null);
@@ -112,7 +112,7 @@ export default function BookQueueScreen() {
       setLoading(true);
       (async () => {
         try {
-          const q = await getQueueById(id);
+          const q = await getQueueById(id, locale);
           setQueue(q as QueueRow | null);
           const orgId = (q as any)?.organization_id;
           const [queueAsgns, orgAsgns] = await Promise.all([
@@ -127,7 +127,7 @@ export default function BookQueueScreen() {
           setLoading(false);
         }
       })();
-    }, [id]),
+    }, [id, locale]),
   );
 
   const hours = useMemo(() => (queue?.working_hours ?? {}) as Record<string, DayHours>, [queue]);

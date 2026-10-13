@@ -1,23 +1,27 @@
 import { seoDataId } from '@/lib/seo/data-id';
 import { restGet } from '@/lib/public/rest';
 
-/** A translation row; `name`/`description` are the translated text. */
+/** A translation row; every translatable text field lives here, including the
+ *  source locale's row (`default_locale` names it). */
 export type Translation = {
   locale: string;
   name: string | null;
   description: string | null;
   address?: string | null;
+  city?: string | null;
+  state_region?: string | null;
+  postcode?: string | null;
+  country?: string | null;
+  country_code?: string | null;
 };
 
 export type PublicOrgRef = {
   id: string;
-  name: string | null;
   status: string | null;
-  city: string | null;
-  country: string | null;
-  address: string | null;
   latitude: number | null;
   longitude: number | null;
+  default_locale: string;
+  organization_translations: Translation[];
 };
 
 export type PublicService = {
@@ -32,13 +36,7 @@ export type PublicService = {
 
 export type PublicOrganization = {
   id: string;
-  name: string | null;
-  description: string | null;
-  address: string | null;
   category: string | null;
-  city: string | null;
-  country: string | null;
-  country_code: string | null;
   latitude: number | null;
   longitude: number | null;
   contact_email: string | null;
@@ -53,13 +51,8 @@ export type PublicOrganization = {
 
 export type PublicQueue = {
   id: string;
-  name: string | null;
-  description: string | null;
-  address: string | null;
   category: string | null;
   mode: 'queue' | 'booking' | 'attendance';
-  city: string | null;
-  country: string | null;
   latitude: number | null;
   longitude: number | null;
   is_paid: boolean;
@@ -93,53 +86,69 @@ export type PublicEvent = {
 export type LocalizedText = {
   name: string;
   description: string | null;
-  /** Locale the returned text actually came from (default_locale on fallback). */
+  address: string | null;
+  city: string | null;
+  state_region: string | null;
+  postcode: string | null;
+  country: string | null;
+  country_code: string | null;
+  /** Locale the returned text actually came from (source locale on fallback). */
   sourceLocale: string;
-  /** True when the requested locale had a translation. */
+  /** True when the requested locale had a translation row. */
   translated: boolean;
 };
 
 /**
- * Resolve one entity's text for a locale: prefer the translation row, fall back
- * to the canonical (default-locale) columns. Never returns empty for `name`.
+ * Resolve one entity's text for a locale. Each field prefers the requested
+ * locale's row and falls back to the source-locale row (`defaultLocale`), which
+ * always exists. Never returns empty for `name` when the source has one.
  */
 export function localizeByName(
-  canonical: { name: string | null; description: string | null },
   translations: Translation[],
   locale: string,
   defaultLocale: string,
 ): LocalizedText {
+  const source = translations.find((t) => t.locale === defaultLocale);
   const row = translations.find((t) => t.locale === locale);
-  if (row && (row.name || row.description)) {
-    return {
-      name: row.name ?? canonical.name ?? '',
-      description: row.description ?? canonical.description ?? null,
-      sourceLocale: locale,
-      translated: true,
-    };
-  }
+  const pick = (key: keyof Translation): string | null => {
+    const value = row?.[key] ?? source?.[key];
+    return typeof value === 'string' && value ? value : null;
+  };
+  const translated = !!(row && (row.name || row.description));
   return {
-    name: canonical.name ?? '',
-    description: canonical.description ?? null,
-    sourceLocale: defaultLocale,
-    translated: false,
+    name: pick('name') ?? '',
+    description: pick('description'),
+    address: pick('address'),
+    city: pick('city'),
+    state_region: pick('state_region'),
+    postcode: pick('postcode'),
+    country: pick('country'),
+    country_code: pick('country_code'),
+    sourceLocale: translated ? locale : defaultLocale,
+    translated,
   };
 }
 
+const TRANSLATION_FIELDS =
+  'locale,name,description,address,city,state_region,postcode,country,country_code';
+
+const ORG_REF_SELECT = `id,status,latitude,longitude,default_locale,organization_translations(${TRANSLATION_FIELDS})`;
+
 const ORG_SELECT =
-  'id,name,description,address,category,city,country,country_code,latitude,longitude,contact_email,contact_phone,website,logo_svg,default_locale,is_indexable,updated_at,organization_translations(locale,name,description,address)';
+  'id,category,latitude,longitude,contact_email,contact_phone,website,logo_svg,default_locale,is_indexable,updated_at,' +
+  `organization_translations(${TRANSLATION_FIELDS})`;
 
 const QUEUE_SELECT =
-  'id,name,description,address,category,mode,city,country,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,working_hours,default_locale,is_indexable,updated_at,' +
-  'organizations(id,name,status,city,country,address,latitude,longitude),' +
-  'queue_translations(locale,name,description),' +
+  'id,category,mode,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,working_hours,default_locale,is_indexable,updated_at,' +
+  `organizations(${ORG_REF_SELECT}),` +
+  `queue_translations(${TRANSLATION_FIELDS}),` +
   'queue_assignments(id,name,description,parent_id,sort_order,scope,queue_assignment_translations(locale,name,description))';
 
 const EVENT_SELECT =
   'id,queue_id,starts_at,ends_at,timezone,capacity,going_count,status,' +
-  'queues!inner(id,name,description,address,category,mode,city,country,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,working_hours,default_locale,is_indexable,updated_at,' +
-  'organizations(id,name,status,city,country,address,latitude,longitude),' +
-  'queue_translations(locale,name,description),' +
+  'queues!inner(id,category,mode,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,working_hours,default_locale,is_indexable,updated_at,' +
+  `organizations(${ORG_REF_SELECT}),` +
+  `queue_translations(${TRANSLATION_FIELDS}),` +
   'queue_assignments(id,name,description,parent_id,sort_order,scope,queue_assignment_translations(locale,name,description)))';
 
 export async function getPublicOrganization(id: string): Promise<PublicOrganization | null> {
@@ -171,42 +180,6 @@ export async function getPublicEvent(id: string): Promise<PublicEvent | null> {
     limit: '1',
   });
   return rows[0] ?? null;
-}
-
-/** Minimal rows used to enumerate public pages for the catalog and sitemap. */
-export type CatalogRow = {
-  id: string;
-  name: string | null;
-  updated_at: string;
-  is_indexable: boolean;
-};
-
-export async function listPublicOrganizations(limit = 5000): Promise<CatalogRow[]> {
-  return restGet<CatalogRow[]>('organizations', {
-    select: 'id,name,updated_at,is_indexable',
-    status: 'eq.confirmed',
-    limit: String(limit),
-  });
-}
-
-export async function listPublicQueues(limit = 5000): Promise<CatalogRow[]> {
-  return restGet<CatalogRow[]>('queues', {
-    select: 'id,name,updated_at,is_indexable',
-    status: 'eq.active',
-    visibility: 'eq.listed',
-    organization_id: 'not.is.null',
-    limit: String(limit),
-  });
-}
-
-export async function listPublicEvents(limit = 5000): Promise<CatalogRow[]> {
-  return restGet<CatalogRow[]>('attendance_occurrences', {
-    select:
-      'id,starts_at,updated_at,status,queues!inner(name,is_indexable,status,visibility,organization_id)',
-    status: 'eq.active',
-    ends_at: `gt.${new Date().toISOString()}`,
-    limit: String(limit),
-  }) as unknown as Promise<CatalogRow[]>;
 }
 
 // ---------------------------------------------------------------------------

@@ -20,14 +20,15 @@ describe('hydration payload ids', () => {
   it('home reads only its own serialized feed, never another page payload', () => {
     withDocument(
       {
-        [seoDataId('home')]: {
+        [seoDataId('home:en')]: {
           textContent: '{"events":[],"services":[],"popular":[],"range":"today"}',
         },
       },
       () => {
-        expect(readInitialDiscovery<{ range: string }>('home')?.range).toBe('today');
-        // A payload element of another page (or none) must not leak in.
-        expect(readInitialDiscovery('category:government')).toBeNull();
+        expect(readInitialDiscovery<{ range: string }>('home:en')?.range).toBe('today');
+        // A payload element of another page or locale must not leak in.
+        expect(readInitialDiscovery('home:ru')).toBeNull();
+        expect(readInitialDiscovery('category:government:en')).toBeNull();
       },
     );
   });

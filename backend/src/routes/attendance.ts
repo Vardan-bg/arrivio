@@ -40,7 +40,8 @@ type RsvpBody = {
 };
 
 type TokenBody = { manageToken?: string };
-type TokenQuery = { manageToken?: string };
+/** `locale` localizes queue/org text in the response (source fallback). */
+type TokenQuery = { manageToken?: string; locale?: string };
 type CheckInBody = {
   qrSecret?: string;
   recoveryCode?: string;
@@ -104,25 +105,39 @@ export async function attendanceRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get<{ Params: { id: string } }>('/api/attendance/occurrences/:id', async (request, reply) => {
-    const occurrence = await getPublicOccurrence(request.params.id);
-    if (!occurrence) return reply.code(404).send({ error: 'Occurrence not found' });
-    return { occurrence };
-  });
+  app.get<{ Params: { id: string }; Querystring: { locale?: string } }>(
+    '/api/attendance/occurrences/:id',
+    async (request, reply) => {
+      const occurrence = await getPublicOccurrence(request.params.id, request.query.locale);
+      if (!occurrence) return reply.code(404).send({ error: 'Occurrence not found' });
+      return { occurrence };
+    },
+  );
 
-  app.get<{ Params: { queueId: string } }>(
+  app.get<{ Params: { queueId: string }; Querystring: { locale?: string } }>(
     '/api/attendance/queues/:queueId/occurrences/next',
     async (request, reply) => {
-      const occurrence = await getNextOccurrenceForQueue(request.params.queueId);
+      const occurrence = await getNextOccurrenceForQueue(
+        request.params.queueId,
+        request.query.locale,
+      );
       if (!occurrence) return reply.code(404).send({ error: 'Occurrence not found' });
       return { occurrence };
     },
   );
 
   app.get<{
-    Querystring: { category?: string; city?: string; from?: string; to?: string; limit?: string; sort?: string };
+    Querystring: {
+      category?: string;
+      city?: string;
+      from?: string;
+      to?: string;
+      limit?: string;
+      sort?: string;
+      locale?: string;
+    };
   }>('/api/attendance/occurrences', async (request, reply) => {
-    const { category, city, from, to, limit, sort } = request.query;
+    const { category, city, from, to, limit, sort, locale } = request.query;
     if (from && !Number.isFinite(new Date(from).getTime())) {
       return reply.code(400).send({ error: 'Invalid from' });
     }
@@ -143,6 +158,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
       to,
       limit: parsedLimit,
       sort: sort === 'popular' ? 'popular' : 'soon',
+      locale,
     });
     return { occurrences };
   });
@@ -151,7 +167,12 @@ export async function attendanceRoutes(app: FastifyInstance) {
     '/api/attendance/registrations/:id',
     async (request, reply) => {
       const userId = await optionalUserId(request);
-      const result = await getRegistration(request.params.id, userId, request.query.manageToken);
+      const result = await getRegistration(
+        request.params.id,
+        userId,
+        request.query.manageToken,
+        request.query.locale,
+      );
       if (!result.ok)
         return reply
           .code(errorStatus(result.code))
@@ -160,11 +181,15 @@ export async function attendanceRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get<{ Params: { id: string } }>(
+  app.get<{ Params: { id: string }; Querystring: { locale?: string } }>(
     '/api/attendance/occurrences/:id/my-registration',
     { preHandler: app.requireAuth },
     async (request, reply) => {
-      const result = await getRegistrationForOccurrence(request.params.id, request.userId);
+      const result = await getRegistrationForOccurrence(
+        request.params.id,
+        request.userId,
+        request.query.locale,
+      );
       if (!result) return { registration: null };
       if (!result.ok) {
         return reply
@@ -175,10 +200,14 @@ export async function attendanceRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get('/api/attendance/my-registrations', { preHandler: app.requireAuth }, async (request) => {
-    const registrations = await listMyRegistrations(request.userId);
-    return { registrations };
-  });
+  app.get<{ Querystring: { locale?: string } }>(
+    '/api/attendance/my-registrations',
+    { preHandler: app.requireAuth },
+    async (request) => {
+      const registrations = await listMyRegistrations(request.userId, request.query.locale);
+      return { registrations };
+    },
+  );
 
   app.post<{ Params: { id: string }; Body: RsvpBody }>(
     '/api/attendance/occurrences/:id/rsvp',

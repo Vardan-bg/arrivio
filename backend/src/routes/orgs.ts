@@ -3,26 +3,22 @@ import { sql } from '../db';
 import { config } from '../config';
 import { initPayment } from '../lib/ameria';
 import { getOrgRole, getMyOrganization, canReview } from '../lib/orgs';
+import { loadCanonical, mergeAndSaveTranslation, TRANSLATION_FIELDS } from '../lib/translations';
 
+/** Language-independent org fields that live on the entity row. */
 const EDITABLE = [
-  'name',
-  'description',
-  'address',
   'logo_svg',
   'category',
-  'country',
-  'country_code',
-  'city',
-  'state_region',
-  'postcode',
   'latitude',
   'longitude',
   'contact_email',
   'contact_phone',
   'website',
   'registration_id',
-  'default_locale',
 ] as const;
+
+/** Translatable text fields (`TRANSLATION_FIELDS`) are written as an
+ *  `organization_translations` row for the entity's source locale. */
 
 /**
  * Auto-generated / placeholder names must not pass review. The org is created
@@ -50,7 +46,20 @@ const PROTECTED = [
   'review_note',
   'created_at',
   'updated_at',
+  // The source language is fixed at creation: changing it would orphan the
+  // source-locale translation row every read falls back to.
+  'default_locale',
 ];
+
+/** Text fields present in a request body (merged into the source row). */
+function contentFields(body: Record<string, unknown>): Record<string, string> {
+  const content: Record<string, string> = {};
+  for (const field of TRANSLATION_FIELDS) {
+    const value = body[field];
+    if (typeof value === 'string') content[field] = value;
+  }
+  return content;
+}
 
 export async function orgRoutes(app: FastifyInstance) {
   app.post<{ Body: Record<string, unknown> }>(
@@ -65,33 +74,51 @@ export async function orgRoutes(app: FastifyInstance) {
       if (await getMyOrganization(request.userId)) {
         return reply.code(409).send({ error: 'org_exists' });
       }
-      // `default_locale` is the language the canonical content is written in;
-      // the translations feature generates every other language from it.
+      // `default_locale` is the source language: the text is stored as that
+      // locale's translation row and every other language is generated from it.
+      let defaultLocale = 'en';
       if (body.default_locale !== undefined) {
         const locale = typeof body.default_locale === 'string' ? body.default_locale.trim() : '';
         const [known] = await sql<{ code: string }[]>`
           select code from languages where code = ${locale}`;
         if (!known) return reply.code(400).send({ error: 'unknown_locale' });
-        body.default_locale = locale;
+        defaultLocale = locale;
       }
-      const data: Record<string, unknown> = { owner_id: request.userId };
+      const data: Record<string, unknown> = {
+        owner_id: request.userId,
+        default_locale: defaultLocale,
+      };
       for (const k of EDITABLE) {
         if (body[k] !== undefined) data[k] = body[k];
       }
       // `logoSvg` is the client-facing alias for the `logo_svg` column.
       if (body.logoSvg !== undefined) data.logo_svg = body.logoSvg;
-      data.name = name;
-      const rows = await sql`
-        insert into organizations ${sql(data)}
-        returning *`;
+      const content = contentFields(body);
+      content.name = name;
+      const org = await sql.begin(async (tx) => {
+        const [row] = await tx<{ id: string }[]>`
+          insert into organizations ${tx(data)}
+          returning id`;
+        await tx`
+          insert into organization_translations
+            (organization_id, locale, name, description, address, city, state_region, postcode,
+             country, country_code, updated_by)
+          values (${row.id}, ${defaultLocale}, ${content.name}, ${content.description ?? null},
+                  ${content.address ?? null}, ${content.city ?? null}, ${content.state_region ?? null},
+                  ${content.postcode ?? null}, ${content.country ?? null},
+                  ${content.country_code ?? null}, ${request.userId})`;
+        const [created] = await tx`
+          select * from organizations_with_content where id = ${row.id}`;
+        return created;
+      });
       await sql`update profiles set is_queue_owner = true where id = ${request.userId}`;
-      return { org: rows[0] };
+      return { org };
     },
   );
 
   app.get('/api/orgs', { preHandler: app.requireAuth }, async (request) => {
     const rows = await sql`
-      select * from organizations
+      select * from organizations_with_content
       where owner_id = ${request.userId}
       order by created_at asc`;
     return { org: rows[0] ?? null, orgs: rows };
@@ -119,7 +146,7 @@ export async function orgRoutes(app: FastifyInstance) {
       >`
         select o.status, o.name, o.category, o.country, o.city, o.address, o.contact_email,
                p.first_name
-        from organizations o join profiles p on p.id = o.owner_id
+        from organizations_with_content o join profiles p on p.id = o.owner_id
         where o.id = ${id}`;
       const org = rows[0];
       if (!org) return reply.code(404).send({ error: 'not_found' });
@@ -174,7 +201,7 @@ export async function orgRoutes(app: FastifyInstance) {
       select o.*, u.email as owner_email,
         (select count(*)::int from queues q where q.organization_id = o.id) as queue_count,
         count(*) over()::int as total_count
-      from organizations o join auth.users u on u.id = o.owner_id
+      from organizations_with_content o join auth.users u on u.id = o.owner_id
       where (${status}::text is null or o.status = ${status})
         and (${category}::text is null or o.category = ${category})
         and (${search}::text is null or o.name ilike '%' || ${search} || '%')
@@ -194,14 +221,14 @@ export async function orgRoutes(app: FastifyInstance) {
       }
       const orgRows = await sql`
         select o.*, u.email as owner_email
-        from organizations o join auth.users u on u.id = o.owner_id
+        from organizations_with_content o join auth.users u on u.id = o.owner_id
         where o.id = ${request.params.id}`;
       if (!orgRows[0]) return reply.code(404).send({ error: 'not_found' });
       const queues = await sql`
         select id, name, description, mode, status, category, city, address,
                visibility, working_hours, cover_image_url, slot_duration, capacity,
                is_paid, ticket_price, currency
-        from queues
+        from queues_with_content
         where organization_id = ${request.params.id}
         order by created_at desc`;
       // Duplicate check: other organizations within 1 km (needs coordinates,
@@ -215,7 +242,7 @@ export async function orgRoutes(app: FastifyInstance) {
                    + cos(radians(t.latitude)) * cos(radians(o.latitude))
                      * cos(radians(o.longitude - t.longitude))
                  ))))::numeric, 2) as distance_km
-          from organizations o, (select latitude, longitude from organizations where id = ${request.params.id}) t
+          from organizations_with_content o, (select latitude, longitude from organizations where id = ${request.params.id}) t
           where o.id <> ${request.params.id}
             and t.latitude is not null and t.longitude is not null
             and o.latitude is not null and o.longitude is not null
@@ -263,7 +290,7 @@ export async function orgRoutes(app: FastifyInstance) {
       if (!role) {
         return reply.code(403).send({ error: 'forbidden' });
       }
-      const rows = await sql`select * from organizations where id = ${request.params.id}`;
+      const rows = await sql`select * from organizations_with_content where id = ${request.params.id}`;
       if (!rows[0]) {
         return reply.code(404).send({ error: 'not_found' });
       }
@@ -288,14 +315,38 @@ export async function orgRoutes(app: FastifyInstance) {
       for (const k of EDITABLE) {
         if (body[k] !== undefined) data[k] = body[k];
       }
-      if (Object.keys(data).length === 0) {
+      const content = contentFields(body);
+      if (Object.keys(data).length === 0 && Object.keys(content).length === 0) {
         return reply.code(400).send({ error: 'no_editable_fields' });
       }
-      const rows = await sql`
-        update organizations set ${sql(data)}
-        where id = ${request.params.id}
-        returning *`;
-      return { org: rows[0] };
+      const org = await sql.begin(async (tx) => {
+        if (Object.keys(data).length > 0) {
+          await tx`
+            update organizations set ${tx(data)}
+            where id = ${request.params.id}`;
+        }
+        if (Object.keys(content).length > 0) {
+          const canonical = await loadCanonical('org', request.params.id, tx);
+          if (!canonical) return null;
+          const saved = await mergeAndSaveTranslation(
+            'org',
+            request.params.id,
+            canonical.defaultLocale,
+            content,
+            request.userId,
+            { db: tx },
+          );
+          // Source-content edits bump the entity's updated_at (sitemap lastmod).
+          if (saved.changed) {
+            await tx`update organizations set updated_at = now() where id = ${request.params.id}`;
+          }
+        }
+        const [row] = await tx`
+          select * from organizations_with_content where id = ${request.params.id}`;
+        return row ?? null;
+      });
+      if (!org) return reply.code(404).send({ error: 'not_found' });
+      return { org };
     },
   );
 

@@ -50,7 +50,7 @@ export default function CategoryOrgsScreen() {
 
   // Prerendered category feed (build cache / serialized payload); the effect
   // below refines it with the user's location.
-  const initialFeed = readInitialDiscovery<CategoryFeed>(`category:${category}`);
+  const initialFeed = readInitialDiscovery<CategoryFeed>(`category:${category}:${locale}`);
   const [orgs, setOrgs] = useState<OrgWithDistance[]>(initialFeed?.orgs ?? []);
   const [events, setEvents] = useState<DiscoveryOccurrence[]>(initialFeed?.events ?? []);
   const [view, setView] = useState<CategoryView>('bookings');
@@ -62,8 +62,8 @@ export default function CategoryOrgsScreen() {
       setLoading(true);
       const window = feedRanges().upcoming;
       Promise.all([
-        getOrgsByCategory(category, location.latitude, location.longitude).catch(() => []),
-        getOccurrenceFeed({ category, from: window.from, to: window.to, limit: 30 }).catch(
+        getOrgsByCategory(category, location.latitude, location.longitude, locale).catch(() => []),
+        getOccurrenceFeed({ category, from: window.from, to: window.to, limit: 30, locale }).catch(
           () => [],
         ),
       ]).then(([orgRows, eventRows]) => {
@@ -71,7 +71,7 @@ export default function CategoryOrgsScreen() {
         setEvents(eventRows);
         setLoading(false);
       });
-    }, [category, location.latitude, location.longitude]),
+    }, [category, location.latitude, location.longitude, locale]),
   );
 
   const catMeta = category ? getCategory(category) : undefined;
@@ -87,7 +87,9 @@ export default function CategoryOrgsScreen() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title, headerBackTitle: t('common.back') }} />
       <SeoHead meta={seoMeta} />
-      {initialFeed ? <SeoData cacheKey={`category:${category}`} data={initialFeed} /> : null}
+      {initialFeed ? (
+        <SeoData cacheKey={`category:${category}:${locale}`} data={initialFeed} />
+      ) : null}
       {loading ? (
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
@@ -147,7 +149,7 @@ export default function CategoryOrgsScreen() {
           renderItem={({ item }) => (
             <PublicLink
               href={`${lhref('/browse/org/')}${item.id}?category=${category}`}
-              label={item.name}
+              label={item.name ?? ''}
             >
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <ThemedText type="subtitle">{item.name}</ThemedText>

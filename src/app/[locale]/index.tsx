@@ -55,6 +55,7 @@ const FEED_RANGES: { value: FeedRange; labelKey: string }[] = [
 export default function UserDashboard() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { locale = 'en' } = useLocalSearchParams<{ locale: string }>();
   const { user } = useAuth();
   const [myTickets, setMyTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,7 +70,7 @@ export default function UserDashboard() {
   // Prerendered discovery feed (build cache during SSG, serialized payload on
   // hydration) so the static home has real content; the client effect below
   // then refines it with the user's location.
-  const initialFeed = readInitialDiscovery<HomeFeed>('home');
+  const initialFeed = readInitialDiscovery<HomeFeed>(`home:${locale}`);
   const [events, setEvents] = useState<DiscoveryOccurrence[]>(initialFeed?.events ?? []);
   const [eventsAvailable, setEventsAvailable] = useState((initialFeed?.events.length ?? 0) > 0);
   const [popularEvents, setPopularEvents] = useState<DiscoveryOccurrence[]>(
@@ -89,7 +90,7 @@ export default function UserDashboard() {
   const loadTickets = useCallback(() => {
     if (!user) return;
     setLoading(true);
-    getMyTickets(user.id).then((tk) => {
+    getMyTickets(user.id, locale).then((tk) => {
       setMyTickets(tk);
       setLoading(false);
       // J4: label Pro bookings with the client they were made for.
@@ -104,11 +105,11 @@ export default function UserDashboard() {
           .catch(() => {});
       }
     });
-  }, [user]);
+  }, [user, locale]);
 
   const loadRegistrations = useCallback(() => {
     if (!user) return;
-    getMyAttendanceRegistrations()
+    getMyAttendanceRegistrations(locale)
       .then((rows) => {
         const now = Date.now();
         const isUpcoming = (r: MyAttendanceRegistration) =>
@@ -129,7 +130,7 @@ export default function UserDashboard() {
         setUpcomingRegistrations([]);
         setPastRegistrations([]);
       });
-  }, [user]);
+  }, [user, locale]);
 
   const loadEntitlements = useCallback(() => {
     if (!user) return;
@@ -138,18 +139,21 @@ export default function UserDashboard() {
       .catch(() => {});
   }, [user]);
 
-  const loadEvents = useCallback(async (range: FeedRange) => {
-    const window = feedRanges()[range];
-    return getOccurrenceFeed({ from: window.from, to: window.to, limit: 30 });
-  }, []);
+  const loadEvents = useCallback(
+    async (range: FeedRange) => {
+      const window = feedRanges()[range];
+      return getOccurrenceFeed({ from: window.from, to: window.to, limit: 30, locale });
+    },
+    [locale],
+  );
 
   const loadBrowse = useCallback(async () => {
     const requestId = ++eventsRequestRef.current;
     const [serviceRows, today, popular] = await Promise.all([
-      getDiscoverServices(location.latitude, location.longitude, 10).catch(() => []),
+      getDiscoverServices(location.latitude, location.longitude, 10, locale).catch(() => []),
       loadEvents('today').catch(() => []),
       // K5: worldwide most-attended events (no city filter, by registration count).
-      getOccurrenceFeed({ sort: 'popular', limit: 10 }).catch(() => []),
+      getOccurrenceFeed({ sort: 'popular', limit: 10, locale }).catch(() => []),
     ]);
     let range: FeedRange = 'today';
     let rows = today;
@@ -179,7 +183,7 @@ export default function UserDashboard() {
     setFeedRange(range);
     setEventsAvailable(any);
     setPopularEvents(popular);
-  }, [loadEvents, location.latitude, location.longitude]);
+  }, [loadEvents, location.latitude, location.longitude, locale]);
 
   useFocusEffect(
     useCallback(() => {
@@ -285,7 +289,6 @@ export default function UserDashboard() {
     </PublicLink>
   );
 
-  const { locale = 'en' } = useLocalSearchParams<{ locale: string }>();
   const homeSeo = generateSeo({
     entity: {
       kind: 'static',
@@ -303,7 +306,7 @@ export default function UserDashboard() {
     // fine there).
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <SeoHead meta={homeSeo} />
-      {initialFeed ? <SeoData cacheKey="home" data={initialFeed} /> : null}
+      {initialFeed ? <SeoData cacheKey={`home:${locale}`} data={initialFeed} /> : null}
       <ThemedView style={styles.tabRow}>
         <Pressable
           style={[styles.tab, tab === 'browse' && { backgroundColor: theme.backgroundSelected }]}

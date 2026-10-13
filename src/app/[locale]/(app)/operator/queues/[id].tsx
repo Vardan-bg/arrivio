@@ -20,8 +20,8 @@ import { getQueueModeConfig } from '@/lib/queue-modes';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
 import type { QueueOperator } from '@/lib/api/operators';
+import type { Queue as QueueRow } from '@/types/entities';
 
-type QueueRow = Tables<'queues'> & { organization: { name: string } | null };
 type Assignment = Tables<'queue_assignments'>;
 
 const HISTORY_STATUSES = ['completed', 'cancelled', 'no_show'];
@@ -228,7 +228,7 @@ export default function OperatorQueueScreen() {
   if (getQueueModeConfig(queue.mode).staffConsole === 'attendance') {
     return (
       <SafeAreaView style={styles.container}>
-        <Stack.Screen options={{ title: `${queue.name} — ${t('attendance.staffTitle')}` }} />
+        <Stack.Screen options={{ title: `${queue.name ?? ''} — ${t('attendance.staffTitle')}` }} />
         <AttendanceStaffConsole queueId={id!} />
       </SafeAreaView>
     );
@@ -237,12 +237,16 @@ export default function OperatorQueueScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen
-        options={{ title: queue.name, headerShown: true, headerBackTitle: t('common.back') }}
+        options={{
+          title: queue.name ?? '',
+          headerShown: true,
+          headerBackTitle: t('common.back'),
+        }}
       />
       <ThemedView style={[styles.infoCard, { borderBottomColor: theme.border }]}>
         <ThemedText type="title">{queue.name}</ThemedText>
-        {queue.organization?.name && (
-          <ThemedText type="small">{queue.organization.name}</ThemedText>
+        {queue.organization_name && (
+          <ThemedText type="small">{queue.organization_name}</ThemedText>
         )}
         <ThemedText type="small">
           {t(`queue.modeName.${queue.mode}`)} · {t(`queue.statusName.${queue.status}`)}

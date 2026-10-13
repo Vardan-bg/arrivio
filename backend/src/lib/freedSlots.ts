@@ -155,7 +155,7 @@ export async function listMyWatches(userId: string): Promise<MyWatch[]> {
     select w.*, q.name as queue_name, a.name as assignment_name,
       o.id as offer_id, o.expires_at as offer_expires_at
     from slot_watches w
-    join queues q on q.id = w.queue_id
+    join queues_with_content q on q.id = w.queue_id
     left join queue_assignments a on a.id = w.assignment_id
     left join slot_offers o on o.watch_id = w.id and o.status = 'pending'
     where w.user_id = ${userId}
@@ -168,7 +168,7 @@ export async function listMyOffers(userId: string): Promise<SlotOfferWithQueue[]
   return sql<SlotOfferWithQueue[]>`
     select o.*, q.name as queue_name
     from slot_offers o
-    join queues q on q.id = o.queue_id
+    join queues_with_content q on q.id = o.queue_id
     where o.user_id = ${userId} and o.status = 'pending'
     order by o.expires_at asc`;
 }
@@ -430,7 +430,7 @@ async function promoteNextLocked(
     order by w.armed_at asc, w.id asc`;
 
   const queueRows = await tx<{ name: string; slot_duration: number | null }[]>`
-    select name, slot_duration from queues where id = ${queueId}`;
+    select name, slot_duration from queues_with_content where id = ${queueId}`;
   const queueName = queueRows[0]?.name ?? 'Queue';
   const windowMin = windowMinutes(queueRows[0]?.slot_duration ?? null);
 
@@ -956,7 +956,7 @@ async function repushOffers(now: Date): Promise<number> {
   const due = await sql<(SlotOffer & { queue_name: string })[]>`
     select o.*, q.name as queue_name
     from slot_offers o
-    join queues q on q.id = o.queue_id
+    join queues_with_content q on q.id = o.queue_id
     join slot_watches w on w.id = o.watch_id
     where o.status = 'pending'
       and w.re_alert and not w.auto_apply

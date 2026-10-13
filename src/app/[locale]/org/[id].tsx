@@ -52,14 +52,14 @@ export default function PublicOrganizationPage() {
     locale,
     availableLocales: availableLocales(),
   });
-  const text = localizeByName(org, org.organization_translations, locale, org.default_locale);
+  const text = localizeByName(org.organization_translations, locale, org.default_locale);
 
   return (
     <>
       <SeoHead meta={meta} />
       <SeoData cacheKey={`organization:${id}`} data={org} />
       <PublicShell title={text.name} description={text.description}>
-        {org.city ? <ThemedText type="small">{org.city}</ThemedText> : null}
+        {text.city ? <ThemedText type="small">{text.city}</ThemedText> : null}
         <PublicLink href={`${lhref('/browse/org/')}${org.id}`} label={t('browse.queuesTitle')}>
           <ThemedText type="linkPrimary">{t('browse.queuesTitle')}</ThemedText>
         </PublicLink>

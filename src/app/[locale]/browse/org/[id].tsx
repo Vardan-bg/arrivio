@@ -39,7 +39,7 @@ export default function OrgQueuesScreen() {
 
   // Prerendered queue list (build cache / serialized payload); the effect below
   // refines it on the client.
-  const initialQueues = readInitialDiscovery<OrgQueueItem[]>(`orgqueues:${id}`);
+  const initialQueues = readInitialDiscovery<OrgQueueItem[]>(`orgqueues:${id}:${locale}`);
   const [queues, setQueues] = useState<OrgQueueItem[]>(initialQueues ?? []);
   const [loading, setLoading] = useState(initialQueues == null);
 
@@ -47,11 +47,19 @@ export default function OrgQueuesScreen() {
     useCallback(() => {
       if (!id) return;
       setLoading(true);
-      getOrgActiveQueues(id, category).then((data) => {
-        setQueues(data);
+      getOrgActiveQueues(id, category, locale).then((data) => {
+        setQueues(
+          data.map((q) => ({
+            id: q.id,
+            name: q.name ?? '',
+            description: q.description,
+            mode: q.mode,
+            waitingCount: q.waitingCount,
+          })),
+        );
         setLoading(false);
       });
-    }, [id, category]),
+    }, [id, category, locale]),
   );
 
   return (
@@ -60,7 +68,9 @@ export default function OrgQueuesScreen() {
         options={{ title: t('browse.queuesTitle'), headerBackTitle: t('common.back') }}
       />
       <EntitySeo kind="organization" id={id} locale={locale} />
-      {initialQueues ? <SeoData cacheKey={`orgqueues:${id}`} data={initialQueues} /> : null}
+      {initialQueues ? (
+        <SeoData cacheKey={`orgqueues:${id}:${locale}`} data={initialQueues} />
+      ) : null}
       {loading ? (
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>

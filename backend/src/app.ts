@@ -6,6 +6,7 @@ import { authPlugin } from './plugins/auth';
 import { paymentRoutes } from './routes/payments';
 import { ticketRoutes } from './routes/tickets';
 import { orgRoutes } from './routes/orgs';
+import { queueRoutes } from './routes/queues';
 import { accountRoutes } from './routes/account';
 import { operatorRoutes } from './routes/operators';
 import { monitorRoutes } from './routes/monitors';
@@ -39,6 +40,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(paymentRoutes);
   await app.register(ticketRoutes);
   await app.register(orgRoutes);
+  await app.register(queueRoutes);
   await app.register(accountRoutes);
   await app.register(operatorRoutes);
   await app.register(monitorRoutes);

@@ -1,4 +1,5 @@
 import { apiFetch } from '@/lib/api-client';
+import { getCurrentLocale } from '@/lib/i18n/current';
 
 export type AttendanceRsvpStatus = 'going' | 'maybe' | 'declined' | 'waitlisted' | 'cancelled';
 export type AttendanceStatus = 'not_checked_in' | 'checked_in' | 'checked_out' | 'no_show';
@@ -81,19 +82,24 @@ export type AttendanceAnalytics = {
   checkInEvents: number;
 };
 
-export async function getAttendanceOccurrence(id: string): Promise<AttendanceOccurrence> {
+/** `locale` localizes queue/org text (source fallback); defaults to the UI locale. */
+export async function getAttendanceOccurrence(
+  id: string,
+  locale: string = getCurrentLocale(),
+): Promise<AttendanceOccurrence> {
   const { occurrence } = await apiFetch<{ occurrence: AttendanceOccurrence }>(
-    `/api/attendance/occurrences/${id}`,
+    `/api/attendance/occurrences/${id}?locale=${encodeURIComponent(locale)}`,
   );
   return occurrence;
 }
 
 export async function getNextAttendanceOccurrence(
   queueId: string,
+  locale: string = getCurrentLocale(),
 ): Promise<AttendanceOccurrence | null> {
   try {
     const { occurrence } = await apiFetch<{ occurrence: AttendanceOccurrence }>(
-      `/api/attendance/queues/${queueId}/occurrences/next`,
+      `/api/attendance/queues/${queueId}/occurrences/next?locale=${encodeURIComponent(locale)}`,
     );
     return occurrence;
   } catch {
@@ -129,6 +135,8 @@ export type OccurrenceFeedParams = {
   limit?: number;
   /** 'soon' (default) by start time; 'popular' by registration count. */
   sort?: 'soon' | 'popular';
+  /** Requested content locale; defaults to the active UI locale. */
+  locale?: string;
 };
 
 export async function getOccurrenceFeed(
@@ -141,6 +149,7 @@ export async function getOccurrenceFeed(
   if (params.to) query.set('to', params.to);
   if (params.limit) query.set('limit', String(params.limit));
   if (params.sort) query.set('sort', params.sort);
+  query.set('locale', params.locale ?? getCurrentLocale());
   const suffix = query.toString() ? `?${query.toString()}` : '';
   const { occurrences } = await apiFetch<{ occurrences: DiscoveryOccurrence[] }>(
     `/api/attendance/occurrences${suffix}`,
@@ -167,9 +176,11 @@ export type MyAttendanceRegistration = {
   };
 };
 
-export async function getMyAttendanceRegistrations(): Promise<MyAttendanceRegistration[]> {
+export async function getMyAttendanceRegistrations(
+  locale: string = getCurrentLocale(),
+): Promise<MyAttendanceRegistration[]> {
   const { registrations } = await apiFetch<{ registrations: MyAttendanceRegistration[] }>(
-    '/api/attendance/my-registrations',
+    `/api/attendance/my-registrations?locale=${encodeURIComponent(locale)}`,
   );
   return registrations;
 }
@@ -209,17 +220,22 @@ export async function rsvpAttendance(
 export async function getAttendanceRegistration(
   registrationId: string,
   manageToken?: string,
+  locale: string = getCurrentLocale(),
 ): Promise<{
   occurrence: AttendanceOccurrence;
   registration: AttendanceRegistration;
   qrData?: string;
   recoveryCode?: string;
 }> {
-  const query = manageToken ? `?manageToken=${encodeURIComponent(manageToken)}` : '';
-  return apiFetch(`/api/attendance/registrations/${registrationId}${query}`);
+  const query = new URLSearchParams({ locale });
+  if (manageToken) query.set('manageToken', manageToken);
+  return apiFetch(`/api/attendance/registrations/${registrationId}?${query.toString()}`);
 }
 
-export async function getMyAttendanceRegistration(occurrenceId: string): Promise<{
+export async function getMyAttendanceRegistration(
+  occurrenceId: string,
+  locale: string = getCurrentLocale(),
+): Promise<{
   occurrence: AttendanceOccurrence;
   registration: AttendanceRegistration;
   qrData?: string;
@@ -230,7 +246,7 @@ export async function getMyAttendanceRegistration(occurrenceId: string): Promise
     registration: AttendanceRegistration | null;
     qrData?: string;
     recoveryCode?: string;
-  }>(`/api/attendance/occurrences/${occurrenceId}/my-registration`);
+  }>(`/api/attendance/occurrences/${occurrenceId}/my-registration?locale=${encodeURIComponent(locale)}`);
   if (!response.registration || !response.occurrence) return null;
   return {
     occurrence: response.occurrence,

@@ -65,10 +65,11 @@ function minutesOf(hhmm: string): number {
 export default function SlotWatchScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { id, assignment, mode } = useLocalSearchParams<{
+  const { id, assignment, mode, locale } = useLocalSearchParams<{
     id: string;
     assignment?: string;
     mode?: string;
+    locale?: string;
   }>();
   const queueId = id ?? '';
   const assignmentId = assignment ?? null;
@@ -396,7 +397,7 @@ export default function SlotWatchScreen() {
       setError(null);
       (async () => {
         try {
-          const q = await getQueueById(queueId);
+          const q = await getQueueById(queueId, locale);
           setQueue(q as QueueRow | null);
           const orgId = (q as QueueRow | null)?.organization_id ?? null;
           const [local, global] = await Promise.all([
@@ -435,7 +436,7 @@ export default function SlotWatchScreen() {
           setLoading(false);
         }
       })();
-    }, [queueId, assignmentId, assignmentValid, mode]),
+    }, [queueId, assignmentId, assignmentValid, mode, locale]),
   );
 
   // Flipping between claim and edit re-picks the selection for that view.

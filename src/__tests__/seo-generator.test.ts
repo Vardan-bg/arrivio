@@ -8,13 +8,7 @@ const AVAILABLE = ['en', 'hy', 'ru'];
 function org(overrides: Partial<PublicOrganization> = {}): PublicOrganization {
   return {
     id: 'org-1',
-    name: 'Bella Dental',
-    description: 'A friendly clinic',
-    address: '12 Mashtots Ave',
     category: 'healthcare',
-    city: 'Yerevan',
-    country: 'Armenia',
-    country_code: 'AM',
     latitude: 40.18,
     longitude: 44.51,
     contact_email: null,
@@ -24,7 +18,17 @@ function org(overrides: Partial<PublicOrganization> = {}): PublicOrganization {
     default_locale: 'en',
     is_indexable: true,
     updated_at: '2026-01-01T00:00:00Z',
-    organization_translations: [],
+    organization_translations: [
+      {
+        locale: 'en',
+        name: 'Bella Dental',
+        description: 'A friendly clinic',
+        address: '12 Mashtots Ave',
+        city: 'Yerevan',
+        country: 'Armenia',
+        country_code: 'AM',
+      },
+    ],
     ...overrides,
   };
 }
@@ -32,13 +36,8 @@ function org(overrides: Partial<PublicOrganization> = {}): PublicOrganization {
 function queue(overrides: Partial<PublicQueue> = {}): PublicQueue {
   return {
     id: 'q-1',
-    name: 'Clinic queue',
-    description: null,
-    address: null,
     category: 'healthcare',
     mode: 'booking',
-    city: 'Yerevan',
-    country: 'Armenia',
     latitude: null,
     longitude: null,
     is_paid: true,
@@ -52,15 +51,22 @@ function queue(overrides: Partial<PublicQueue> = {}): PublicQueue {
     updated_at: '2026-01-01T00:00:00Z',
     organizations: {
       id: 'org-1',
-      name: 'Bella Dental',
       status: 'confirmed',
-      city: 'Yerevan',
-      country: 'Armenia',
-      address: null,
       latitude: null,
       longitude: null,
+      default_locale: 'en',
+      organization_translations: [
+        {
+          locale: 'en',
+          name: 'Bella Dental',
+          description: null,
+          address: null,
+          city: 'Yerevan',
+          country: 'Armenia',
+        },
+      ],
     },
-    queue_translations: [],
+    queue_translations: [{ locale: 'en', name: 'Clinic queue', description: null, city: 'Yerevan' }],
     queue_assignments: [],
     ...overrides,
   };

@@ -261,7 +261,54 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
-### Entity-content AI translate + shared AI layer (current session)
+### Translations-only content model (current session)
+
+Entity text is **only** stored in `organization_translations` / `queue_translations`
+(one row per locale, the source locale included). The canonical `name`,
+`description` and structured-address columns were **dropped** from
+`organizations`/`queues` (migration `20261027000000_translations_only_content.sql`,
+applied live via MCP + local); `latitude`/`longitude` stay on the entity.
+`default_locale` on the entity is the **source-language marker**: it names the
+row AI translation reads from, the row every missing-locale read falls back to,
+and it is fixed at creation (PATCH `PROTECTED`).
+
+- **Reads** go through `organizations_with_content` / `queues_with_content`
+  (`security_invoker` views joining the source row; the queue view also exposes
+  `organization_name`/`organization_status`). Backend SQL and client PostgREST
+  read these views; app types live in `src/types/entities.ts`
+  (`Organization`/`Queue` = base row + resolved content). Do not select parent
+  text columns — they no longer exist.
+- **Writes**: `POST /api/orgs` + `PATCH /api/orgs/:id` (backend) write the
+  source row in the same transaction; queue creation moved to the backend
+  (`POST /api/queues`, `backend/src/routes/queues.ts`) so the queue and its
+  source row land atomically — authz mirrors the RLS insert policy (queue owner
+  + org owner when attached). Text edits go through the translations batch/PUT
+  endpoints; the **default locale is just another row** now (no canonical
+  branch). A source-locale save bumps the entity's `updated_at` so sitemap
+  lastmod still tracks content edits.
+- **Resolution** is per-field with source fallback, implemented once per plane
+  and kept in sync: `localizeByName(translations, locale, defaultLocale)` in
+  `src/lib/public/entities.ts`, `resolveEntityContent`/`localizedQueue`/
+  `localizedOrganization` in `src/lib/entity-content.ts` (client API layer), and
+  `resolveTranslationContent` in `backend/src/lib/translations.ts`.
+- **Feeds and lists are localized, not source-only.** The views also expose
+  every translation row as JSON (`translations`, plus `organization_translations`
+  and `organization_default_locale` on the queue view) so a reader resolves for
+  any locale from one read (migration `20261027000100_entity_translations_in_views.sql`).
+  Client API functions map view rows through `localizedQueue`/`localizedOrganization`
+  (UI locale default, public pages pass the URL locale); `GET /api/attendance/*`
+  takes a `locale` param and resolves in the backend; the SSG discovery cache is
+  keyed per locale (`home:<locale>`, `category:<cat>:<locale>`, `orgqueues:<id>:<locale>`)
+  and `primePublicDiscovery(locales)` builds one payload per build language.
+- **Invariant**: every create path writes the source-locale row (org POST,
+  queue POST, the `handle_new_queue_owner` trigger inserts org + row,
+  `backend/tests/helpers.ts`); `get_pending_invitations` reads queue/org names
+  from the source rows.
+- Regression: `backend/tests/queue-create.test.ts` (create atomicity, non-owner
+  403, foreign-org 403, unknown locale, source-row save), plus updated
+  translations/discovery/org-review/entity-ai-translate tests.
+
+### Entity-content AI translate + shared AI layer (previous session)
 
 Backend AI layer — `backend/src/lib/ai.ts` (OpenAI-compatible provider registry: env
 `AI_<PROVIDER>_API_KEY` + `AI_<PROVIDER>_MODEL`, `AI_PROVIDER_ORDER` fallback, custom endpoint

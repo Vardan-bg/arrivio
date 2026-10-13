@@ -1,73 +1,101 @@
 import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api-client';
-import type { Tables, TablesInsert } from '@/types/database';
+import { localizedQueue } from '@/lib/entity-content';
+import type { Tables, TablesInsert, TablesUpdate } from '@/types/database';
+import type { EntityContent, Queue } from '@/types/entities';
 
-type Queue = Tables<'queues'>;
+export type { Queue };
 
-export async function createQueue(queue: TablesInsert<'queues'>): Promise<Queue | null> {
-  const { data, error } = await supabase
-    .from('queues')
-    .insert(queue)
-    .select()
-    .single();
-  if (error) throw error;
-  return data;
+/** Fields the create wizard sends; text lands in the source-locale row. */
+export type CreateQueueInput = EntityContent &
+  Pick<
+    TablesInsert<'queues'>,
+    | 'organization_id'
+    | 'visibility'
+    | 'mode'
+    | 'status'
+    | 'category'
+    | 'capacity'
+    | 'is_paid'
+    | 'ticket_price'
+    | 'currency'
+    | 'slot_duration'
+    | 'calendar_horizon'
+    | 'cover_image_url'
+    | 'latitude'
+    | 'longitude'
+    | 'working_hours'
+    | 'default_locale'
+  >;
+
+/**
+ * Queue creation goes through the backend so the queue and its source-locale
+ * content row land in one transaction (a queue without content would have no
+ * name anywhere).
+ */
+export async function createQueue(queue: CreateQueueInput): Promise<Queue> {
+  const { queue: created } = await apiFetch<{ queue: Tables<'queues_with_content'> }>(
+    '/api/queues',
+    { method: 'POST', body: { ...queue } },
+  );
+  return localizedQueue(created);
 }
 
-export async function getQueueById(id: string): Promise<Queue | null> {
+export async function getQueueById(id: string, locale?: string): Promise<Queue | null> {
   const { data } = await supabase
-    .from('queues')
-    .select('*, organization:organizations(name)')
+    .from('queues_with_content')
+    .select('*')
     .eq('id', id)
     .maybeSingle();
-  return data;
+  return data ? localizedQueue(data, locale) : null;
 }
 
-export async function getMyQueues(ownerId: string): Promise<Queue[]> {
+export async function getMyQueues(ownerId: string, locale?: string): Promise<Queue[]> {
   const { data } = await supabase
-    .from('queues')
+    .from('queues_with_content')
     .select('*')
     .eq('owner_id', ownerId)
     .order('created_at', { ascending: false });
-  return data ?? [];
+  return (data ?? []).map((row) => localizedQueue(row, locale));
 }
 
-export async function getOrganizationQueues(orgId: string): Promise<Queue[]> {
+export async function getOrganizationQueues(orgId: string, locale?: string): Promise<Queue[]> {
   const { data } = await supabase
-    .from('queues')
-    .select('*, organization:organizations(name)')
+    .from('queues_with_content')
+    .select('*')
     .eq('organization_id', orgId)
     .order('created_at', { ascending: false });
-  return data ?? [];
+  return (data ?? []).map((row) => localizedQueue(row, locale));
 }
 
-export async function updateQueue(id: string, updates: Partial<TablesInsert<'queues'>>): Promise<Queue | null> {
-  const { data, error } = await supabase
-    .from('queues')
-    .update(updates)
-    .eq('id', id)
-    .select()
-    .single();
+export async function updateQueue(
+  id: string,
+  updates: Partial<TablesUpdate<'queues'>>,
+): Promise<Queue | null> {
+  const { data, error } = await supabase.from('queues').update(updates).eq('id', id).select().single();
   if (error) throw error;
-  return data;
+  // The update returns base-row columns only; re-read through the view so the
+  // caller keeps the resolved content fields.
+  if (!data) return null;
+  return getQueueById(id);
 }
 
-export async function getActiveQueues(): Promise<Queue[]> {
+export async function getActiveQueues(locale?: string): Promise<Queue[]> {
   const { data } = await supabase
-    .from('queues')
-    .select('*, organization:organizations!inner(name, status)')
+    .from('queues_with_content')
+    .select('*')
     .eq('status', 'active')
     .eq('visibility', 'listed')
-    .eq('organization.status', 'confirmed')
+    .eq('organization_status', 'confirmed')
     .order('created_at', { ascending: false });
-  return (data ?? []).map(({ organization: _organization, ...queue }) => queue as Queue);
+  return (data ?? []).map((row) => localizedQueue(row, locale));
 }
 
-export async function getMyOperatorQueues(): Promise<(Queue & { organization: { name: string } | null })[]> {
-  const { queues } = await apiFetch<{
-    queues: (Queue & { organization: { name: string } | null })[];
-  }>('/api/operators/me/queues');
-  return queues;
+export async function getMyOperatorQueues(locale?: string): Promise<Queue[]> {
+  const { queues } = await apiFetch<{ queues: Tables<'queues_with_content'>[] }>(
+    '/api/operators/me/queues',
+  );
+  return queues.map((row) => localizedQueue(row, locale));
 }
 
 export type QueueLiveCounts = {

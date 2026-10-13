@@ -1,8 +1,6 @@
 import { supabase } from '@/lib/supabase';
-import type { Tables } from '@/types/database';
-
-type Queue = Tables<'queues'>;
-type Organization = Tables<'organizations'>;
+import { localizedOrganization, localizedQueue } from '@/lib/entity-content';
+import type { Organization, Queue } from '@/types/entities';
 
 export type OrgWithDistance = Organization & {
   distanceKm: number | null;
@@ -23,9 +21,10 @@ export async function getOrgsByCategory(
   category: string,
   userLat: number | null,
   userLng: number | null,
+  locale?: string,
 ): Promise<OrgWithDistance[]> {
   const { data: queues } = await supabase
-    .from('queues')
+    .from('queues_with_content')
     .select('organization_id, latitude, longitude')
     .eq('category', category)
     .eq('status', 'active')
@@ -49,19 +48,23 @@ export async function getOrgsByCategory(
   const orgIds = [...byOrg.keys()];
   // Only confirmed organizations are discoverable in search/browse.
   const { data: orgs } = await supabase
-    .from('organizations')
+    .from('organizations_with_content')
     .select('*')
     .in('id', orgIds)
     .eq('status', 'confirmed');
   if (!orgs) return [];
 
-  const result: OrgWithDistance[] = orgs.map((o) => ({
-    ...o,
-    distanceKm: byOrg.get(o.id)?.bestKm ?? null,
-    queueCount: byOrg.get(o.id)?.count ?? 0,
-  }));
+  const result: OrgWithDistance[] = orgs.map((row) => {
+    const o = localizedOrganization(row, locale);
+    return {
+      ...o,
+      distanceKm: byOrg.get(o.id)?.bestKm ?? null,
+      queueCount: byOrg.get(o.id)?.count ?? 0,
+    };
+  });
   result.sort((a, b) => {
-    if (a.distanceKm == null && b.distanceKm == null) return a.name.localeCompare(b.name);
+    if (a.distanceKm == null && b.distanceKm == null)
+      return (a.name ?? '').localeCompare(b.name ?? '');
     if (a.distanceKm == null) return 1;
     if (b.distanceKm == null) return -1;
     return a.distanceKm - b.distanceKm;
@@ -72,17 +75,19 @@ export async function getOrgsByCategory(
 export async function getOrgActiveQueues(
   orgId: string,
   category?: string,
+  locale?: string,
 ): Promise<(Queue & { waitingCount: number })[]> {
   let query = supabase
-    .from('queues')
+    .from('queues_with_content')
     .select('*')
     .eq('organization_id', orgId)
     .eq('status', 'active');
   if (category) query = query.eq('category', category);
   const { data: queues } = await query.order('created_at', { ascending: false });
   if (!queues || queues.length === 0) return [];
+  const resolved = queues.map((row) => localizedQueue(row, locale));
 
-  const ids = queues.map((q) => q.id);
+  const ids = resolved.map((q) => q.id);
   const { data: tickets } = await supabase
     .from('tickets')
     .select('queue_id')
@@ -93,7 +98,7 @@ export async function getOrgActiveQueues(
   for (const tk of tickets ?? []) {
     counts.set(tk.queue_id, (counts.get(tk.queue_id) ?? 0) + 1);
   }
-  return queues.map((q) => ({ ...q, waitingCount: counts.get(q.id) ?? 0 }));
+  return resolved.map((q) => ({ ...q, waitingCount: counts.get(q.id) ?? 0 }));
 }
 
 export type QueueLiveStats = {
@@ -158,59 +163,49 @@ export async function getDiscoverServices(
   userLat: number | null,
   userLng: number | null,
   limit = 10,
+  locale?: string,
 ): Promise<ServiceDiscoverItem[]> {
   const { data: queues } = await supabase
-    .from('queues')
-    .select(
-      'id, name, description, category, cover_image_url, city, latitude, longitude, organization_id',
-    )
+    .from('queues_with_content')
+    .select('*')
     .eq('status', 'active')
     .eq('visibility', 'listed')
+    .eq('organization_status', 'confirmed')
     .not('organization_id', 'is', null)
     .in('mode', ['booking', 'queue'])
     .order('created_at', { ascending: false })
     .limit(50);
   if (!queues || queues.length === 0) return [];
+  const rows = queues.map((row) => localizedQueue(row, locale));
 
-  const ids = queues.map((q) => q.id);
-  const orgIds = [...new Set(queues.map((q) => q.organization_id))].filter(
-    (id): id is string => id != null,
-  );
+  const ids = rows.map((q) => q.id);
+  const { data: tickets } = await supabase
+    .from('tickets')
+    .select('queue_id')
+    .in('queue_id', ids)
+    .in('status', ['waiting', 'called', 'in_progress']);
 
-  const [{ data: orgs }, { data: tickets }] = await Promise.all([
-    supabase.from('organizations').select('id, name').in('id', orgIds).eq('status', 'confirmed'),
-    supabase
-      .from('tickets')
-      .select('queue_id')
-      .in('queue_id', ids)
-      .in('status', ['waiting', 'called', 'in_progress']),
-  ]);
-
-  const confirmed = new Set((orgs ?? []).map((o) => o.id));
-  const orgName = new Map((orgs ?? []).map((o) => [o.id, o.name]));
   const counts = new Map<string, number>();
   for (const tk of tickets ?? []) {
     counts.set(tk.queue_id, (counts.get(tk.queue_id) ?? 0) + 1);
   }
 
-  const result: ServiceDiscoverItem[] = queues
-    .filter((q) => q.organization_id && confirmed.has(q.organization_id))
-    .map((q) => ({
-      id: q.id,
-      name: q.name,
-      description: q.description,
-      category: q.category,
-      coverImageUrl: q.cover_image_url,
-      organizationName: q.organization_id ? (orgName.get(q.organization_id) ?? null) : null,
-      city: q.city,
-      latitude: q.latitude,
-      longitude: q.longitude,
-      waitingCount: counts.get(q.id) ?? 0,
-      distanceKm:
-        userLat != null && userLng != null && q.latitude != null && q.longitude != null
-          ? haversineKm(userLat, userLng, q.latitude, q.longitude)
-          : null,
-    }));
+  const result: ServiceDiscoverItem[] = rows.map((q) => ({
+    id: q.id,
+    name: q.name ?? '',
+    description: q.description,
+    category: q.category,
+    coverImageUrl: q.cover_image_url,
+    organizationName: q.organization_name,
+    city: q.city,
+    latitude: q.latitude,
+    longitude: q.longitude,
+    waitingCount: counts.get(q.id) ?? 0,
+    distanceKm:
+      userLat != null && userLng != null && q.latitude != null && q.longitude != null
+        ? haversineKm(userLat, userLng, q.latitude, q.longitude)
+        : null,
+  }));
 
   result.sort((a, b) => {
     if (a.distanceKm != null && b.distanceKm != null && a.distanceKm !== b.distanceKm) {
