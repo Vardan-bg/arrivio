@@ -25,7 +25,10 @@
     "success": "Done",
     "copy": "Copy",
     "accept": "Accept",
-    "theme": "Theme"
+    "theme": "Theme",
+    "themeSystem": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark"
   },
   "auth": {
     "signIn": "Sign in",
@@ -33,6 +36,7 @@
     "signOut": "Sign out",
     "email": "Email",
     "password": "Password",
+    "showPassword": "Show password",
     "errRequired": "Email and password are required.",
     "errInvalidCredentials": "Incorrect email or password.",
     "errEmailTaken": "That email is already registered. Try signing in instead.",

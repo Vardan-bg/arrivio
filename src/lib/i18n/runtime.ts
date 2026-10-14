@@ -1,6 +1,5 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
 import i18n, { supportedLanguages } from '@/i18n';
+import { storage } from '@/lib/storage';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const MANIFEST_KEY = 'arrivio.i18n.manifest';
@@ -21,7 +20,7 @@ async function fetchManifest(): Promise<Manifest | null> {
   const base = baseUrl();
   if (!base) return null;
   try {
-    const raw = await AsyncStorage.getItem(MANIFEST_KEY);
+    const raw = await storage.get(MANIFEST_KEY);
     if (raw) {
       const cached = JSON.parse(raw) as { at: number; manifest: Manifest };
       if (Date.now() - cached.at < MANIFEST_TTL_MS) return cached.manifest;
@@ -33,9 +32,7 @@ async function fetchManifest(): Promise<Manifest | null> {
     const res = await fetch(`${base}/manifest.json`);
     if (!res.ok) return null;
     const manifest = (await res.json()) as Manifest;
-    void AsyncStorage.setItem(MANIFEST_KEY, JSON.stringify({ at: Date.now(), manifest })).catch(
-      () => {},
-    );
+    void storage.set(MANIFEST_KEY, JSON.stringify({ at: Date.now(), manifest }));
     return manifest;
   } catch {
     return null;
@@ -63,7 +60,7 @@ export async function ensureLocaleResources(code: string): Promise<boolean> {
   const cacheKey = `${CACHE_PREFIX}${code}`;
   let resources: Record<string, unknown> | null = null;
   try {
-    const raw = await AsyncStorage.getItem(cacheKey);
+    const raw = await storage.get(cacheKey);
     if (raw) {
       const cached = JSON.parse(raw) as { version: string; data: Record<string, unknown> };
       if (cached.version === entry.version) resources = cached.data;
@@ -77,10 +74,7 @@ export async function ensureLocaleResources(code: string): Promise<boolean> {
       const res = await fetch(`${base}/${entry.file}`);
       if (!res.ok) return false;
       resources = (await res.json()) as Record<string, unknown>;
-      void AsyncStorage.setItem(
-        cacheKey,
-        JSON.stringify({ version: entry.version, data: resources }),
-      ).catch(() => {});
+      void storage.set(cacheKey, JSON.stringify({ version: entry.version, data: resources }));
     } catch {
       return false;
     }

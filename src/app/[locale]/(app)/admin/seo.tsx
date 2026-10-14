@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
 
 import { Button } from '@/components/button';
+import { RefreshableScrollView } from '@/components/refreshable';
 import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
 import { useLocale } from '@/contexts/locale';
 import { waitForAiJob } from '@/lib/api/ai';
@@ -196,8 +198,8 @@ export default function SeoAdminScreen() {
   }
 
   const load = useCallback(
-    async (nextOffset = offset) => {
-      setLoading(true);
+    async (nextOffset = offset, silent = false) => {
+      if (!silent) setLoading(true);
       try {
         const { items: rows, total: count } = await getSeoCatalog({
           q: q || undefined,
@@ -209,7 +211,7 @@ export default function SeoAdminScreen() {
         setTotal(count);
         setOffset(nextOffset);
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
     },
     [offset, q, type],
@@ -220,6 +222,10 @@ export default function SeoAdminScreen() {
     void load(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, type]);
+
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(() => load(offset, true), [load, offset]),
+  );
 
   if (isLoading) return null;
   if (!profile?.is_admin) return <Redirect href={'/' as never} />;
@@ -240,7 +246,7 @@ export default function SeoAdminScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('admin.seoTitle', 'Search indexing') }} />
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <RefreshableScrollView contentContainerStyle={styles.scroll} refreshing={refreshing} onRefresh={onRefresh}>
         <Segmented
           options={[
             { value: 'indexing', label: t('admin.tabIndexing', 'Indexing') },
@@ -511,7 +517,7 @@ export default function SeoAdminScreen() {
             </ThemedView>
           </>
         ) : null}
-      </ScrollView>
+      </RefreshableScrollView>
     </SafeAreaView>
   );
 }

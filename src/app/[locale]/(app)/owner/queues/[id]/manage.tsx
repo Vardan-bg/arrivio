@@ -3,12 +3,13 @@ import { TranslationEditor, type TranslationEditorHandle } from '@/components/tr
 import { EntityTranslationsStatus } from '@/components/entity-translations-status';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { PickerModal } from '@/components/picker-modal';
 import { QueueCoverPicker } from '@/components/queue-cover-picker';
+import { RefreshableScrollView } from '@/components/refreshable';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -16,6 +17,7 @@ import { TimeInput } from '@/components/time-input';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useLocalizedEntityName } from '@/hooks/use-localized-entity-name';
 import { Button } from '@/components/button';
 import { SOUND_NAMES, playCallSound } from '@/lib/sound';
@@ -144,11 +146,9 @@ export default function QueueManageScreen() {
     setWorkingHours((prev) => ({ ...prev, [key]: { ...prev[key], [field]: val } }));
   }
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!id || !user) return;
-      setLoading(true);
-      getMyOrganization()
+  const load = useCallback(async () => {
+    if (!id || !user) return;
+    getMyOrganization()
         .then((o) => setMyOrg(o))
         .catch(() => setMyOrg(null));
       getQueueById(id).then(async (q) => {
@@ -202,8 +202,16 @@ export default function QueueManageScreen() {
           }
         })
         .catch(() => {});
-    }, [id, user]),
+  }, [id, user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      setLoading(true);
+      void load().finally(() => setLoading(false));
+    }, [load]),
   );
+
+  const { refreshing, onRefresh } = useRefresh(load);
 
   async function handleCreateMonitor() {
     if (!id) return;
@@ -687,7 +695,11 @@ export default function QueueManageScreen() {
         <ThemedText>{t('common.back')}</ThemedText>
       </Pressable>
 
-      <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}>
+      <RefreshableScrollView
+        contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+      >
         <EntityTranslationsStatus entity="queue" id={id} />
         {error && <ThemedText style={{ color: 'red', textAlign: 'center' }}>{error}</ThemedText>}
 
@@ -698,7 +710,7 @@ export default function QueueManageScreen() {
           onPress={handleSave}
           loading={saving}
         />
-      </ScrollView>
+      </RefreshableScrollView>
     </SafeAreaView>
   );
 }

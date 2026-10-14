@@ -81,7 +81,8 @@ export const aiPurposes = {
           'description, address, city, state_region, postcode, country, country_code. Translate every ' +
           'non-empty text value into the target language, sounding like a native speaker of the ' +
           'target language would phrase it; natural and concise, suitable for a public ' +
-          'directory page. Keep proper nouns (business names, street names) recognizable. Keep ISO codes ' +
+          'directory page. Translate every value, including names: business names, street names and ' +
+          'place names are translated too, never left in the source language. Keep ISO codes ' +
           'as they are. If a value is empty, keep it empty. Return only a JSON object with exactly the ' +
           'same keys.',
       },

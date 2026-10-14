@@ -1,7 +1,7 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, Stack, useFocusEffect } from 'expo-router';
 
@@ -9,9 +9,11 @@ import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { RefreshableFlatList } from '@/components/refreshable';
 import { Segmented } from '@/components/segmented';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import {
@@ -103,6 +105,8 @@ export default function AdminOrgsScreen() {
     }, [load, profile]),
   );
 
+  const { refreshing, onRefresh } = useRefresh(load);
+
   function switchTab(next: ReviewTab) {
     setLoading(true);
     setTab(next);
@@ -157,9 +161,11 @@ export default function AdminOrgsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('admin.title'), headerBackTitle: t('common.back') }} />
-      <FlatList
+      <RefreshableFlatList
         data={orgs}
         keyExtractor={(i) => i.id}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View style={styles.filters}>

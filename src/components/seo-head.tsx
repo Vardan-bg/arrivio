@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import Head from 'expo-router/head';
 
 import { availableLocales } from '@/lib/seo/available-locales';
@@ -101,8 +102,14 @@ export function SeoHead({ meta }: { meta: SeoMeta }) {
  * Serialize page data for hydration so a prerendered list/page can be read on
  * the client's first render (`readInitial` / `readInitialDiscovery`). The id is
  * derived from the reader's cache key — pages must never share one.
+ *
+ * Web-only: a raw `<script>` host element has no native view config, so
+ * rendering it on iOS/Android throws "View config getter callback for component
+ * `script` must be a function". It only feeds the web hydration reader (which
+ * reads it via `document`), so native renders nothing.
  */
 export function SeoData({ cacheKey, data }: { cacheKey: string; data: unknown }) {
+  if (Platform.OS !== 'web') return null;
   return createElement(
     'script',
     { type: 'application/json', id: seoDataId(cacheKey) },

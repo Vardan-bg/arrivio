@@ -25,7 +25,10 @@
     "success": "Listo",
     "copy": "Copiar",
     "accept": "Aceptar",
-    "theme": "Tema"
+    "theme": "Tema",
+    "themeSystem": "Sistema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro"
   },
   "auth": {
     "signIn": "Iniciar sesión",
@@ -33,6 +36,7 @@
     "signOut": "Cerrar sesión",
     "email": "Correo electrónico",
     "password": "Contraseña",
+    "showPassword": "Mostrar contraseña",
     "errRequired": "Correo y contraseña son obligatorios.",
     "errInvalidCredentials": "Correo o contraseña incorrectos.",
     "errEmailTaken": "Ese correo ya está registrado. Inicia sesión en su lugar.",

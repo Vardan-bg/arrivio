@@ -1,7 +1,7 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { Download, Plus } from 'lucide-react-native';
@@ -11,8 +11,10 @@ import { ThemedView } from '@/components/themed-view';
 import { ThemedInput } from '@/components/themed-input';
 import { Button } from '@/components/button';
 import { PremiumButton } from '@/components/premium';
+import { RefreshableFlatList } from '@/components/refreshable';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useRefresh } from '@/hooks/use-refresh';
 import { ApiError } from '@/lib/api-client';
 import { listClients, createClient, exportClientsCsv, type Client } from '@/lib/api/clients';
 import { shareCsv } from '@/lib/export';
@@ -36,8 +38,7 @@ export default function ClientsScreen() {
   const [note, setNote] = useState('');
 
   const load = useCallback(() => {
-    setLoading(true);
-    listClients()
+    return listClients()
       .then((rows) => {
         setClients(rows);
         setUpsell(false);
@@ -51,9 +52,12 @@ export default function ClientsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      setLoading(true);
+      void load();
     }, [load]),
   );
+
+  const { refreshing, onRefresh } = useRefresh(load);
 
   async function handleAdd() {
     if (!name.trim()) return;
@@ -110,9 +114,11 @@ export default function ClientsScreen() {
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
       ) : (
-        <FlatList
+        <RefreshableFlatList
           data={clients}
           keyExtractor={(c) => c.id}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           contentContainerStyle={styles.list}
           ListHeaderComponent={
             <View style={styles.headerRow}>

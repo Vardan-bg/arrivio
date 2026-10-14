@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { SeoData, SeoHead } from '@/components/seo-head';
 import {
@@ -44,13 +45,15 @@ export function EntitySeo({
   );
 
   useEffect(() => {
+    // Nothing to emit off the web (the head is a no-op on native) — skip the fetch.
+    if (Platform.OS !== 'web') return;
     if (entity || !id) return;
     void fetchEntity(kind, id)
       .then((data) => setEntity(data))
       .catch(() => setEntity(null));
   }, [entity, id, kind]);
 
-  if (!entity) return null;
+  if (Platform.OS !== 'web' || !entity) return null;
 
   const seoEntity: SeoEntity =
     kind === 'queue'

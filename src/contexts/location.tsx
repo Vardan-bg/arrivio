@@ -6,8 +6,9 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
+
+import { storage } from '@/lib/storage';
 
 export type UserLocation = {
   country: string;
@@ -71,7 +72,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     (async () => {
       try {
-        const saved = await AsyncStorage.getItem(STORAGE_KEY);
+        const saved = await storage.get(STORAGE_KEY);
         if (saved) {
           const parsed = JSON.parse(saved);
           setLocation({
@@ -90,7 +91,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
   const setManualLocation = useCallback((country: string, city: string) => {
     const loc: UserLocation = { country, city, latitude: null, longitude: null, source: 'manual' };
     setLocation(loc);
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(loc)).catch(() => {});
+    void storage.set(STORAGE_KEY, JSON.stringify(loc));
   }, []);
 
   return (

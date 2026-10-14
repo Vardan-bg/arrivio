@@ -1,13 +1,15 @@
 import { useCallback, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet } from 'react-native';
+import { Alert, Pressable, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Stack, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { RefreshableFlatList } from '@/components/refreshable';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useRefresh } from '@/hooks/use-refresh';
 import {
   getMyPendingInvitations,
   redeemInvitation,
@@ -21,15 +23,22 @@ export default function InvitationsPage() {
   const [loading, setLoading] = useState(true);
   const [redeeming, setRedeeming] = useState<string | null>(null);
 
+  const load = useCallback(
+    () =>
+      getMyPendingInvitations()
+        .then((data) => setInvitations(data))
+        .finally(() => setLoading(false)),
+    [],
+  );
+
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
-      getMyPendingInvitations().then((data) => {
-        setInvitations(data);
-        setLoading(false);
-      });
-    }, []),
+      void load();
+    }, [load]),
   );
+
+  const { refreshing, onRefresh } = useRefresh(load);
 
   async function handleAccept(inv: PendingInvitation) {
     setRedeeming(inv.id);
@@ -46,15 +55,12 @@ export default function InvitationsPage() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('queue.manage.pendingInvites'), headerBackTitle: t('common.back') }} />
-      <FlatList
+      <RefreshableFlatList
         data={invitations}
         keyExtractor={(i) => i.id}
         contentContainerStyle={styles.list}
-        refreshing={loading}
-        onRefresh={() => {
-          setLoading(true);
-          getMyPendingInvitations().then((data) => { setInvitations(data); setLoading(false); });
-        }}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
         ListEmptyComponent={
           <ThemedView style={styles.center}>
             <ThemedText>{loading ? t('common.loading') : t('home.noQueues')}</ThemedText>

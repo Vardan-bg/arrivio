@@ -1,12 +1,13 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { RefreshableFlatList } from '@/components/refreshable';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { getOrgActiveQueues } from '@/lib/api/browse';
@@ -42,25 +43,37 @@ export default function OrgQueuesScreen() {
   const initialQueues = readInitialDiscovery<OrgQueueItem[]>(`orgqueues:${id}:${locale}`);
   const [queues, setQueues] = useState<OrgQueueItem[]>(initialQueues ?? []);
   const [loading, setLoading] = useState(initialQueues == null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    const data = await getOrgActiveQueues(id, category, locale);
+    setQueues(
+      data.map((q) => ({
+        id: q.id,
+        name: q.name ?? '',
+        description: q.description,
+        mode: q.mode,
+        waitingCount: q.waitingCount,
+      })),
+    );
+  }, [id, category, locale]);
 
   useFocusEffect(
     useCallback(() => {
-      if (!id) return;
       setLoading(true);
-      getOrgActiveQueues(id, category, locale).then((data) => {
-        setQueues(
-          data.map((q) => ({
-            id: q.id,
-            name: q.name ?? '',
-            description: q.description,
-            mode: q.mode,
-            waitingCount: q.waitingCount,
-          })),
-        );
-        setLoading(false);
-      });
-    }, [id, category, locale]),
+      void load().finally(() => setLoading(false));
+    }, [load]),
   );
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
@@ -76,9 +89,11 @@ export default function OrgQueuesScreen() {
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
       ) : (
-        <FlatList
+        <RefreshableFlatList
           data={queues}
           keyExtractor={(q) => q.id}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <ThemedView style={styles.center}>

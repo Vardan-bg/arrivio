@@ -1,7 +1,8 @@
 # Arrivio — Task Tracker
 
 > Canonical actionable backlog. Phased narrative lives in `DEVELOPMENT_PLAN.md`;
-> detailed attendance scope in `ATTENDANCE_MODE_PLAN.md`.
+> detailed attendance scope in `ATTENDANCE_MODE_PLAN.md`; calendar proposal (backlog,
+> not started) in `CALENDAR_PLAN.md` — see §M.
 > Status: open `[ ]` / done `[x]` / blocked `[!]`. `❓` = decision needed.
 > Refines/replaces the `DEVELOPMENT_PLAN.md` Phase F draft.
 
@@ -413,6 +414,9 @@ the public SEO surface is done too (see §K/§L). Remaining is product work, hos
   ever re-enable ticket payments (split at sale, org refunds itself — recommended) or keep
   the current "pay at the venue" model forever.
 - **Product (B2C monetization):** J1–J4 done → **J5 next** ("All my places" panel).
+- **Calendar (backlog, not started):** proposal in `CALENDAR_PLAN.md`, tasks in §M.
+  Order: native `/calendar` page (M1) → add-to-calendar (M2) → ICS feeds (M3) → optional
+  Google OAuth sync (M4). Arrivio stays the source of truth; external calendars are mirrors.
 - **Cheap wins / hygiene:** G6 (personal-queue analytics scope), I11 (keep financial history
   on account deletion — `SET NULL` instead of `CASCADE`), I8 (hardcoded colors), I9
   (NativeWind decision), I12 (timezone-aware analytics).
@@ -443,6 +447,14 @@ the public SEO surface is done too (see §K/§L). Remaining is product work, hos
     `account_subscriptions` PK `(owner_id, kind)`, separated by `kind` — not a second table.
 12. ~~Freed-slot fairness~~ **Decided:** FIFO by subscription time + claim window + cascade;
     "auto-apply" opt-in. (J3)
+13. Calendar read model: backend aggregation endpoint vs client fan-out — recommended
+    backend (`CALENDAR_PLAN.md` §5.1). Decide at M1.
+14. Personal ICS feed token: nullable `profiles.calendar_feed_token` vs stateless signed
+    token; rotation policy. (`CALENDAR_PLAN.md` §6.2, §10.2)
+15. Organization follow/subscribe model: build or not — new concept, needs a privacy
+    decision before it gets a table. (`CALENDAR_PLAN.md` §11)
+16. Google Calendar OAuth tier: build ever? Premium-gated or free convenience? Decides
+    whether the verification budget is on the roadmap. (`CALENDAR_PLAN.md` §6.3, §10.4)
 
 ## K — i18n & SEO follow-ups (all done)
 
@@ -566,3 +578,52 @@ fallback, runtime UI localization and social share row landed in the multilingua
   `render/image` 1200×630 crop. Intentional: social cards want the fixed crop, schema/image
   search wants the original. (If we ever add `ImageObject` width/height, switch this one to the
   render URL so the dimensions are knowable.)
+
+---
+
+## M — Arrivio Calendar (backlog — plan: `CALENDAR_PLAN.md`)
+
+Proposal doc holds the vision, architecture findings, data model, external tiers, risks and
+open decisions. **Nothing started: no code, no migrations, no dependencies.** Arrivio owns
+the calendar and stays the source of truth; external calendars are optional mirrors.
+
+- [ ] **M1 — Native calendar MVP (C1)** — plan §5, §8.
+  - Backend `GET /api/calendar/items` read model: window params + kinds filter + locale;
+    sources = `tickets` (+ queue content/tz), `attendance_registrations`×`attendance_occurrences`,
+    `slot_watches`/`slot_offers` (deadline items), pending `notifications`, public discovery feed.
+  - Client `/calendar` page: month + agenda (week view deferred), kind filters, kind-distinct
+    styling, entries deep-link into existing screens; actions call existing routes only
+    (cancel/postpone/claim/decline/manage watch/RSVP). Upcoming/Past partition at load
+    (React Compiler purity rule).
+  - Home "Upcoming" strip + header menu entry; i18n en/es.
+  - **Zero migrations expected.** Absorb timezone correctness (I12 + occurrence-tz) for
+    anything rendering across queues.
+  - Acceptance: range query returns only the caller's items + pure-public layer; item
+    timezone renders in the entity's tz; existing mutation routes are reused unchanged.
+- [ ] **M2 — Add-to-calendar (C2)** — plan §6.1.
+  - Google TEMPLATE deep link; single-item `.ics` download route; native device calendar
+    (`expo-calendar` — new dep, decide §10.10 of the plan); surfaces: booking confirmation,
+    ticket detail, event page, registration confirmation; optionally attach `.ics` to the
+    existing confirmation emails.
+  - No OAuth.
+- [ ] **M3 — ICS subscription feeds (C3)** — plan §6.2.
+  - Personal (capability token) / org / city / country feeds; `ETag` + `Cache-Control` +
+    window and size caps; stable UIDs; UTC instants; localized `X-WR-CALNAME`; token reset.
+  - Extend `listOccurrences` with a country filter (missing today); feeds reuse discovery
+    visibility rules; **no PII in public feeds**.
+  - First migration: feed token storage (see open decision 14).
+- [ ] **M4 — Google Calendar OAuth sync (optional, C4)** — plan §6.3.
+  - Dedicated secondary calendar (`calendar.app.created`-class scope), mirror create/update/
+    delete on state transitions, native reminders, watcher live-status events, optional
+    free/busy read.
+  - Requires OAuth verification (sensitive scopes; 100 test-user cap + 7-day refresh tokens
+    until verified), encrypted refresh-token storage, revoke on disconnect/account deletion,
+    reconciliation sweep, sync-failure states.
+  - **Never two-way:** external edits/deletions never cancel bookings; Arrivio wins.
+  - Gated on open decision 16.
+- [ ] **M5 — Later engagement (C5)** — plan §11: organization follow/subscribe (needs privacy
+  decision), week view, owner operational calendar, availability overlay, digest email,
+  shareable class/group calendar link.
+- [ ] **M6 — Resolve open decisions** (plan §10): read model shape · feed-token storage ·
+  org follow · Google tier · free/busy · week view · cancelled-item visibility · feed locale ·
+  expo-calendar dep. None of these block M1.

@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 
 import { Button } from '@/components/button';
 import { QRCodeDisplay } from '@/components/qr-code';
+import { RefreshableScrollView } from '@/components/refreshable';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -115,38 +116,45 @@ export default function AttendanceEventScreen() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [rsvpStatus, setRsvpStatus] = useState<'going' | 'maybe'>('going');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    try {
+      const event = await getAttendanceOccurrence(id, locale);
+      setOccurrence(event);
+      const restored = registrationId
+        ? await getAttendanceRegistration(registrationId, manageToken, locale)
+        : user
+          ? await getMyAttendanceRegistration(event.id, locale)
+          : null;
+      if (!restored) return;
+      setConfirmation({
+        registration: restored.registration,
+        qrData: restored.qrData,
+        recoveryCode: restored.recoveryCode,
+        manageToken,
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t('common.error'));
+    } finally {
+      setLoading(false);
+    }
+  }, [id, locale, registrationId, manageToken, t, user]);
 
   useEffect(() => {
-    if (!id) return;
-    let cancelled = false;
-    async function load() {
-      try {
-        const event = await getAttendanceOccurrence(id, locale);
-        if (cancelled) return;
-        setOccurrence(event);
-        const restored = registrationId
-          ? await getAttendanceRegistration(registrationId, manageToken, locale)
-          : user
-            ? await getMyAttendanceRegistration(event.id, locale)
-            : null;
-        if (cancelled || !restored) return;
-        setConfirmation({
-          registration: restored.registration,
-          qrData: restored.qrData,
-          recoveryCode: restored.recoveryCode,
-          manageToken,
-        });
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : t('common.error'));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch; refreshed later via `load`
     void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [id, manageToken, registrationId, t, user, locale]);
+  }, [load]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
 
   async function handleRsvp() {
     if (!occurrence || submitting) return;
@@ -254,7 +262,11 @@ export default function AttendanceEventScreen() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: occurrence.queueName }} />
       <EntitySeo kind="event" id={id} locale={locale} />
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <RefreshableScrollView
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        contentContainerStyle={styles.scroll}
+      >
         <View style={styles.hero}>
           {occurrence.coverImageUrl ? (
             <Image
@@ -393,7 +405,7 @@ export default function AttendanceEventScreen() {
           url={localizedUrl(locale, `/events/${occurrence.id}`)}
           title={occurrence.queueName}
         />
-      </ScrollView>
+      </RefreshableScrollView>
     </SafeAreaView>
   );
 }

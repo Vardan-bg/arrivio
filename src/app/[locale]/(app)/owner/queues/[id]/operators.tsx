@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
@@ -12,9 +12,11 @@ import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { RefreshableScrollView } from '@/components/refreshable';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
+import { useRefresh } from '@/hooks/use-refresh';
 import { supabase } from '@/lib/supabase';
 import {
   getQueueOperators,
@@ -86,28 +88,35 @@ export default function QueueOperatorsScreen() {
     ...pendingInvites.map((inv) => ({ type: 'inv' as const, data: inv })),
   ];
 
+  const load = useCallback(async () => {
+    if (!id || !user) return;
+    const { data: queue } = await supabase
+      .from('queues')
+      .select('organization_id, mode')
+      .eq('id', id)
+      .single();
+    const oid = queue?.organization_id ?? null;
+    setOrgId(oid);
+    setMode(queue?.mode ?? 'booking');
+    const [ops, allAsgns, invites] = await Promise.all([
+      getQueueOperators(id, oid ?? undefined),
+      getAllAssignments(id, oid ?? ''),
+      getPendingInvitations(id),
+    ]);
+    setOperators(ops);
+    setGlobalAssignments(allAsgns.global);
+    setQueueAssignments(allAsgns.local);
+    setPendingInvites(invites);
+  }, [id, user]);
+
   useFocusEffect(
     useCallback(() => {
-      if (!id || !user) return;
       setLoading(true);
-      (async () => {
-        const { data: queue } = await supabase.from('queues').select('organization_id, mode').eq('id', id).single();
-        const oid = queue?.organization_id ?? null;
-        setOrgId(oid);
-        setMode(queue?.mode ?? 'booking');
-        const [ops, allAsgns, invites] = await Promise.all([
-          getQueueOperators(id, oid ?? undefined),
-          getAllAssignments(id, oid ?? ''),
-          getPendingInvitations(id),
-        ]);
-        setOperators(ops);
-        setGlobalAssignments(allAsgns.global);
-        setQueueAssignments(allAsgns.local);
-        setPendingInvites(invites);
-        setLoading(false);
-      })();
-    }, [id, user]),
+      void load().finally(() => setLoading(false));
+    }, [load]),
   );
+
+  const { refreshing, onRefresh } = useRefresh(load);
 
   // --- Tree helpers ---
 
@@ -196,7 +205,11 @@ export default function QueueOperatorsScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('queue.manage.sectionOperators'), headerBackTitle: t('common.back') }} />
 
-      <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}>
+      <RefreshableScrollView
+        contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+      >
         <ThemedView style={[styles.linkSection, { backgroundColor: 'transparent' }]}>
           <ThemedText type="subtitle">{t('queue.manage.operatorSignInLink')}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
@@ -406,7 +419,7 @@ export default function QueueOperatorsScreen() {
             ),
           )}
         </ThemedView>
-      </ScrollView>
+      </RefreshableScrollView>
     </SafeAreaView>
   );
 }

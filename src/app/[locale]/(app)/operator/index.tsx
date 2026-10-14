@@ -1,15 +1,17 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { RefreshableFlatList } from '@/components/refreshable';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth, type UserRole } from '@/contexts/auth';
 import { getMyOperatorQueues } from '@/lib/api/queues';
 import { getMyPendingInvitations } from '@/lib/api/invitations';
@@ -72,16 +74,20 @@ export default function OperatorDashboard() {
     return d;
   }, [profile]);
 
+  const load = useCallback(async () => {
+    if (!user || !profile) return;
+    const [invites] = await Promise.all([getMyPendingInvitations(), refetchCounts()]);
+    setPendingCount(invites.length);
+  }, [user, profile, refetchCounts]);
+
   useFocusEffect(
     useCallback(() => {
-      if (!user || !profile) return;
       setLoading(true);
-      Promise.all([getMyPendingInvitations(), refetchCounts()]).then(([invites]) => {
-        setPendingCount(invites.length);
-        setLoading(false);
-      });
-    }, [user, profile, refetchCounts]),
+      void load().finally(() => setLoading(false));
+    }, [load]),
   );
+
+  const { refreshing, onRefresh } = useRefresh(load);
 
   useEffect(() => {
     const qIds = queues.map((q) => q.id);
@@ -186,9 +192,11 @@ export default function OperatorDashboard() {
         )}
       </ThemedView>
 
-      <FlatList
+      <RefreshableFlatList
         data={queues}
         keyExtractor={(i) => i.id}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           <ThemedView style={styles.center}>

@@ -1,13 +1,14 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { RefreshableScrollView } from '@/components/refreshable';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -100,6 +101,7 @@ export function WatchesList() {
   const [quota, setQuota] = useState<WatchQuota>({ used: 0, limit: 3 });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
 
   // Tick every second while any alert holds a live reservation, so its claim
@@ -144,6 +146,15 @@ export function WatchesList() {
     }
   }
 
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
+
   /** View opens the watch screen: claim a freed slot, or edit the range. */
   function watchPath(w: MyWatch): string {
     const params = [w.assignment_id ? `assignment=${w.assignment_id}` : '', 'mode=claim']
@@ -153,7 +164,11 @@ export function WatchesList() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll}>
+    <RefreshableScrollView
+      contentContainerStyle={styles.scroll}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+    >
       {loading ? (
         <ThemedText>{t('common.loading')}</ThemedText>
       ) : (
@@ -207,7 +222,7 @@ export function WatchesList() {
           </ThemedText>
         </>
       )}
-    </ScrollView>
+    </RefreshableScrollView>
   );
 }
 

@@ -4,10 +4,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { getLocales } from 'expo-localization';
 
 import i18n from '@/i18n';
@@ -16,6 +17,7 @@ import { DEFAULT_LOCALE, DEFAULT_LANGUAGES, type Language } from '@/lib/i18n/lan
 import { resolveLocale } from '@/lib/i18n/resolve-locale';
 import { ensureLocaleResources } from '@/lib/i18n/runtime';
 import { listLanguages } from '@/lib/public/entities';
+import { storage } from '@/lib/storage';
 
 const STORAGE_KEY = 'arrivio.uiLocale';
 
@@ -72,6 +74,11 @@ const LocaleContext = createContext<LocaleContextValue | null>(null);
 export function LocaleProvider({ children }: PropsWithChildren) {
   const [locale, setLocaleState] = useState(i18n.language || DEFAULT_LOCALE);
   const [languages, setLanguages] = useState<Language[]>(DEFAULT_LANGUAGES);
+  // Set once any locale is chosen explicitly — the URL prefix (public pages) or
+  // the user (language menu). It stops the async device/persisted resolution
+  // below from clobbering that choice: without it, a Russian phone opening
+  // `/en` would resolve its OS language and flip the page to Russian.
+  const explicitRef = useRef(false);
 
   const apply = useCallback((code: string, persist: boolean) => {
     setLocaleState(code);
@@ -79,7 +86,7 @@ export function LocaleProvider({ children }: PropsWithChildren) {
     // i18next falls back to `en` for locales we have no UI strings for; setting
     // the language anyway keeps `i18n.language`/dir correct for content pages.
     void i18n.changeLanguage(code);
-    if (persist) void AsyncStorage.setItem(STORAGE_KEY, code);
+    if (persist) void storage.set(STORAGE_KEY, code);
     // Runtime UI localization: fetch a published locale from Storage (if any)
     // and re-render once its strings are registered.
     void ensureLocaleResources(code).then((added) => {
@@ -95,7 +102,8 @@ export function LocaleProvider({ children }: PropsWithChildren) {
       const langs = await fetchLanguages();
       if (cancelled) return;
       setLanguages(langs);
-      const persisted = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
+      const persisted = await storage.get(STORAGE_KEY);
+      if (explicitRef.current) return;
       const next = resolveLocale({
         persisted,
         device: deviceLanguage(),
@@ -114,6 +122,10 @@ export function LocaleProvider({ children }: PropsWithChildren) {
 
   const setLocale = useCallback(
     (code: string, options?: { persist?: boolean }) => {
+      // On web the URL prefix is the user's explicit locale and outranks the
+      // device/persisted default; on native there is no address bar, so the
+      // provider's resolution stays authoritative.
+      if (Platform.OS === 'web') explicitRef.current = true;
       const normalized = available.includes(code) ? code : DEFAULT_LOCALE;
       apply(normalized, options?.persist ?? true);
     },

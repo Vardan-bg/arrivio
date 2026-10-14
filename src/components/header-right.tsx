@@ -3,22 +3,32 @@ import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router, usePathname } from 'expo-router';
-import { Bell, Check, LogOut, Moon, Settings, Sparkles, Sun, Users } from 'lucide-react-native';
+import { Bell, Check, LogOut, Monitor, Moon, Settings, Sparkles, Sun, Users } from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { PremiumLock } from '@/components/premium';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, type UserRole } from '@/contexts/auth';
-import { useThemeContext } from '@/contexts/theme';
+import { useThemeContext, type ThemePreference } from '@/contexts/theme';
 import { getAccountSubscription, type Entitlements } from '@/lib/api/account';
-import { dashboardForRole } from '@/lib/role-dashboards';
+import { dashboardForRole, signOutLanding } from '@/lib/role-dashboards';
+
+const THEME_OPTIONS: {
+  value: ThemePreference;
+  icon: typeof Sun;
+  labelKey: string;
+}[] = [
+  { value: 'system', icon: Monitor, labelKey: 'common.themeSystem' },
+  { value: 'light', icon: Sun, labelKey: 'common.themeLight' },
+  { value: 'dark', icon: Moon, labelKey: 'common.themeDark' },
+];
 
 export function HeaderRight() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { availableRoles, switchView, signOut, activeView, user, profile } = useAuth();
-  const { preference, toggleTheme } = useThemeContext();
+  const { preference, setPreference } = useThemeContext();
   const [showRoles, setShowRoles] = useState(false);
   const pathname = usePathname();
   const [showDropdown, setShowDropdown] = useState(false);
@@ -126,27 +136,39 @@ export function HeaderRight() {
                 <View style={[styles.divider, { backgroundColor: theme.border }]} />
               </>
             )}
-            <Pressable accessibilityRole="button" onPress={toggleTheme} style={styles.menuItem}>
+            <View style={styles.menuItem}>
               <View style={styles.menuItemLeft}>
                 {preference === 'light' ? (
                   <Sun size={14} color={theme.text} />
-                ) : (
+                ) : preference === 'dark' ? (
                   <Moon size={14} color={theme.text} />
+                ) : (
+                  <Monitor size={14} color={theme.text} />
                 )}
                 <ThemedText>{t('common.theme')}</ThemedText>
               </View>
-              <View style={[styles.switchTrack, { backgroundColor: theme.border }]}>
-                <View
-                  style={[
-                    styles.switchKnob,
-                    {
-                      backgroundColor: theme.text,
-                      alignSelf: preference === 'light' ? 'flex-start' : 'flex-end',
-                    },
-                  ]}
-                />
+              {/* System / Light / Dark — a manual choice always wins over the OS. */}
+              <View style={styles.themeOptions}>
+                {THEME_OPTIONS.map((option) => (
+                  <Pressable
+                    key={option.value}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(option.labelKey)}
+                    accessibilityState={{ selected: preference === option.value }}
+                    onPress={() => setPreference(option.value)}
+                    style={[
+                      styles.themeOption,
+                      preference === option.value && { backgroundColor: theme.backgroundSelected },
+                    ]}
+                  >
+                    <option.icon
+                      size={14}
+                      color={preference === option.value ? theme.primary : theme.textSecondary}
+                    />
+                  </Pressable>
+                ))}
               </View>
-            </Pressable>
+            </View>
             <View style={[styles.divider, { backgroundColor: theme.border }]} />
             {/* User area → Personal plans, owner area → Business plans.
                 Operators have no subscription product, so the entry is hidden. */}
@@ -237,7 +259,11 @@ export function HeaderRight() {
                 <View style={[styles.divider, { backgroundColor: theme.border }]} />
               </>
             )}
-            <Pressable accessibilityRole="button" onPress={() => signOut()} style={styles.menuItem}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => signOut(signOutLanding(pathname))}
+              style={styles.menuItem}
+            >
               <View style={styles.menuItemLeft}>
                 <LogOut size={14} color={theme.danger} />
                 <ThemedText themeColor="danger">{t('auth.signOut')}</ThemedText>
@@ -289,12 +315,12 @@ const styles = StyleSheet.create({
   },
   menuItemLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   divider: { height: 1, marginVertical: Spacing.one },
-  switchTrack: {
-    width: 28,
-    height: 16,
-    borderRadius: 8,
+  themeOptions: { flexDirection: 'row', gap: Spacing.one },
+  themeOption: {
+    padding: Spacing.one,
+    borderRadius: 6,
+    minWidth: 26,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
   },
-  switchKnob: { width: 12, height: 12, borderRadius: 6 },
 });

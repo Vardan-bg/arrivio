@@ -1,12 +1,13 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { EventCard } from '@/components/event-card';
 import { PublicLink } from '@/components/public-link';
+import { RefreshableFlatList } from '@/components/refreshable';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -55,24 +56,36 @@ export default function CategoryOrgsScreen() {
   const [events, setEvents] = useState<DiscoveryOccurrence[]>(initialFeed?.events ?? []);
   const [view, setView] = useState<CategoryView>('bookings');
   const [loading, setLoading] = useState(initialFeed == null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!category) return;
+    const window = feedRanges().upcoming;
+    const [orgRows, eventRows] = await Promise.all([
+      getOrgsByCategory(category, location.latitude, location.longitude, locale).catch(() => []),
+      getOccurrenceFeed({ category, from: window.from, to: window.to, limit: 30, locale }).catch(
+        () => [],
+      ),
+    ]);
+    setOrgs(orgRows);
+    setEvents(eventRows);
+  }, [category, location.latitude, location.longitude, locale]);
 
   useFocusEffect(
     useCallback(() => {
-      if (!category) return;
       setLoading(true);
-      const window = feedRanges().upcoming;
-      Promise.all([
-        getOrgsByCategory(category, location.latitude, location.longitude, locale).catch(() => []),
-        getOccurrenceFeed({ category, from: window.from, to: window.to, limit: 30, locale }).catch(
-          () => [],
-        ),
-      ]).then(([orgRows, eventRows]) => {
-        setOrgs(orgRows);
-        setEvents(eventRows);
-        setLoading(false);
-      });
-    }, [category, location.latitude, location.longitude, locale]),
+      void load().finally(() => setLoading(false));
+    }, [load]),
   );
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
 
   const catMeta = category ? getCategory(category) : undefined;
   const title = catMeta ? t(catMeta.labelKey) : (category ?? '');
@@ -95,9 +108,11 @@ export default function CategoryOrgsScreen() {
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
       ) : effectiveView === 'events' ? (
-        <FlatList
+        <RefreshableFlatList
           data={events}
           keyExtractor={(e) => e.id}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <ThemedView style={styles.center}>
@@ -123,9 +138,11 @@ export default function CategoryOrgsScreen() {
           )}
         />
       ) : (
-        <FlatList
+        <RefreshableFlatList
           data={orgs}
           keyExtractor={(o) => o.id}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <ThemedView style={styles.center}>

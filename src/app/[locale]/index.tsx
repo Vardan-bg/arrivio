@@ -5,10 +5,8 @@ import { availableLocales } from '@/lib/seo/available-locales';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  FlatList,
   Platform,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -21,6 +19,7 @@ import { ThemedView } from '@/components/themed-view';
 import { PremiumLock, PremiumMark } from '@/components/premium';
 import { EventCard } from '@/components/event-card';
 import { PublicLink } from '@/components/public-link';
+import { RefreshableFlatList, RefreshableScrollView } from '@/components/refreshable';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ServiceCard } from '@/components/service-card';
 import { WatchesList } from '@/components/watches-list';
@@ -88,9 +87,9 @@ export default function UserDashboard() {
   const eventsRequestRef = useRef(0);
 
   const loadTickets = useCallback(() => {
-    if (!user) return;
+    if (!user) return Promise.resolve();
     setLoading(true);
-    getMyTickets(user.id, locale).then((tk) => {
+    return getMyTickets(user.id, locale).then((tk) => {
       setMyTickets(tk);
       setLoading(false);
       // J4: label Pro bookings with the client they were made for.
@@ -108,8 +107,8 @@ export default function UserDashboard() {
   }, [user, locale]);
 
   const loadRegistrations = useCallback(() => {
-    if (!user) return;
-    getMyAttendanceRegistrations(locale)
+    if (!user) return Promise.resolve();
+    return getMyAttendanceRegistrations(locale)
       .then((rows) => {
         const now = Date.now();
         const isUpcoming = (r: MyAttendanceRegistration) =>
@@ -241,6 +240,15 @@ export default function UserDashboard() {
     setRefreshing(false);
   }
 
+  async function handleRefreshMy() {
+    setRefreshing(true);
+    try {
+      await Promise.all([loadTickets(), loadRegistrations()]);
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   const activeTickets = myTickets.filter((tk) => !isArchivedTicket(tk));
   const archivedTickets = myTickets.filter((tk) => isArchivedTicket(tk));
 
@@ -307,41 +315,47 @@ export default function UserDashboard() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <SeoHead meta={homeSeo} />
       {initialFeed ? <SeoData cacheKey={`home:${locale}`} data={initialFeed} /> : null}
-      <ThemedView style={styles.tabRow}>
-        <Pressable
-          style={[styles.tab, tab === 'browse' && { backgroundColor: theme.backgroundSelected }]}
-          onPress={() => switchTab('browse')}
-        >
-          <ThemedText>{t('home.browse')}</ThemedText>
-        </Pressable>
-        <Pressable
-          style={[styles.tab, tab === 'my' && { backgroundColor: theme.backgroundSelected }]}
-          onPress={() => switchTab('my')}
-        >
-          <ThemedText>{t('home.myTickets')}</ThemedText>
-        </Pressable>
-        {/* Subscriber feature: marked with the premium badge (not a
-            selected-style outline, which made it look like the active tab). */}
-        <PremiumLock locked={!freedUnlocked}>
+      {/* Guests have no tickets or watches: show only the browse feed, and no
+          tab row (a lone tab would be dead chrome; the header already offers
+          Sign in). */}
+      {user && (
+        <ThemedView style={styles.tabRow}>
           <Pressable
-            style={[
-              styles.tab,
-              styles.tabWithMark,
-              tab === 'watches' && { backgroundColor: theme.backgroundSelected },
-            ]}
-            onPress={() => switchTab('watches')}
+            style={[styles.tab, tab === 'browse' && { backgroundColor: theme.backgroundSelected }]}
+            onPress={() => switchTab('browse')}
           >
-            <PremiumMark locked={!freedUnlocked} size={15} />
-            <ThemedText>{t('freedSlots.myWatches')}</ThemedText>
+            <ThemedText>{t('home.browse')}</ThemedText>
           </Pressable>
-        </PremiumLock>
-      </ThemedView>
+          <Pressable
+            style={[styles.tab, tab === 'my' && { backgroundColor: theme.backgroundSelected }]}
+            onPress={() => switchTab('my')}
+          >
+            <ThemedText>{t('home.myTickets')}</ThemedText>
+          </Pressable>
+          {/* Subscriber feature: marked with the premium badge (not a
+              selected-style outline, which made it look like the active tab). */}
+          <PremiumLock locked={!freedUnlocked}>
+            <Pressable
+              style={[
+                styles.tab,
+                styles.tabWithMark,
+                tab === 'watches' && { backgroundColor: theme.backgroundSelected },
+              ]}
+              onPress={() => switchTab('watches')}
+            >
+              <PremiumMark locked={!freedUnlocked} size={15} />
+              <ThemedText>{t('freedSlots.myWatches')}</ThemedText>
+            </Pressable>
+          </PremiumLock>
+        </ThemedView>
+      )}
 
-      {tab === 'browse' ? (
-        <ScrollView
+      {!user || tab === 'browse' ? (
+        <RefreshableScrollView
           key="browse-feed"
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
         >
           <View style={styles.catBlock}>
             {/* Web has no familiar horizontal-scroll gesture, so show the
@@ -426,7 +440,7 @@ export default function UserDashboard() {
               )}
             </View>
           )}
-        </ScrollView>
+        </RefreshableScrollView>
       ) : tab === 'watches' ? (
         <WatchesList key={refreshKey} />
       ) : loading ? (
@@ -460,10 +474,12 @@ export default function UserDashboard() {
               {myError}
             </ThemedText>
           )}
-          <FlatList
+          <RefreshableFlatList
             key={`my-${myView}`}
             data={shownItems}
             keyExtractor={(i) => i.key}
+            refreshing={refreshing}
+            onRefresh={handleRefreshMy}
             contentContainerStyle={styles.list}
             ListEmptyComponent={
               <View style={styles.center}>

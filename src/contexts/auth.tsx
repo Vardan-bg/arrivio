@@ -8,10 +8,10 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 
 import { supabase } from '@/lib/supabase';
+import { storage } from '@/lib/storage';
 import { getToken, setToken } from '@/lib/token-store';
 import { registerForPush, unregisterPush } from '@/lib/push';
 import {
@@ -95,7 +95,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const pendingSavedRole = useRef<UserRole | null>(null);
 
   useEffect(() => {
-    AsyncStorage.getItem('activeView').then((saved) => {
+    storage.get('activeView').then((saved) => {
       if (saved && ['owner', 'operator', 'user', 'monitor', 'reviewer'].includes(saved)) {
         setActiveView(saved as UserRole);
         pendingSavedRole.current = saved as UserRole;
@@ -168,7 +168,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       // previous session must not leak into this one.
       if (view && availableRolesFor(res.profile).includes(view)) {
         setActiveView(view);
-        void AsyncStorage.setItem('activeView', view);
+        void storage.set('activeView', view);
       }
       await detectMonitor(res.profile.email);
       // Pass the token we just stored: AsyncStorage may not be readable yet.
@@ -208,8 +208,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }
 
   async function signOut(dest?: string) {
-    const wasOwner = activeView === 'owner';
-    const wasOperator = activeView === 'operator';
     await unregisterPush();
     await setToken(null);
     try {
@@ -222,13 +220,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setMonitorQueueId(null);
     setActiveView('user');
     pendingSavedRole.current = null;
-    void AsyncStorage.removeItem('activeView');
-    const fallback = wasOwner
-      ? lhref('/owner/sign-in')
-      : wasOperator
-        ? lhref('/operator/sign-in')
-        : `${lhref('')}`;
-    router.replace((dest ?? fallback) as any);
+    void storage.remove('activeView');
+    // Destination is area-scoped by the caller (the header knows the current
+    // route). Default to the public home — never the owner/operator entry point
+    // just because the account happens to hold that role.
+    router.replace((dest ?? lhref('/')) as any);
   }
 
   const availableRoles = useMemo<UserRole[]>(() => {
@@ -239,7 +235,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   function switchView(role: UserRole) {
     if (availableRoles.includes(role)) {
       setActiveView(role);
-      AsyncStorage.setItem('activeView', role);
+      void storage.set('activeView', role);
     }
   }
 

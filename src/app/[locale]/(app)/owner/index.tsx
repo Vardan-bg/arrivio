@@ -1,7 +1,7 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { Building2, ChevronRight, CreditCard, Link2 } from 'lucide-react-native';
@@ -9,6 +9,7 @@ import { Building2, ChevronRight, CreditCard, Link2 } from 'lucide-react-native'
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { RefreshableScrollView } from '@/components/refreshable';
 import { StatCard } from '@/components/stat-card';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -135,9 +136,10 @@ export default function OwnerDashboard() {
   return (
     <RequireRole role="owner">
       <SafeAreaView style={styles.container}>
-        <ScrollView
+        <RefreshableScrollView
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
         >
         <View style={styles.headerRow}>
           <View style={styles.greetingBlock}>
@@ -226,7 +228,7 @@ export default function OwnerDashboard() {
             </View>
           </>
         )}
-      </ScrollView>
+      </RefreshableScrollView>
       </SafeAreaView>
     </RequireRole>
   );

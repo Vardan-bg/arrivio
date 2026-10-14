@@ -12,6 +12,68 @@
   --font-serif: Georgia, 'Times New Roman', serif;
 }
 
+/*
+ * Theme palette as CSS custom properties (web only).
+ *
+ * `constants/theme.ts` (`Colors`) is the single source of truth; these values
+ * mirror it and a unit test fails if they drift. Web components read the vars
+ * through `useTheme()`, so the whole UI is themed by the `dark` class on
+ * `<html>` — applied by the pre-paint script in `+html.tsx` — with no React
+ * re-render and no flash on static-export hydration. Native keeps the literal
+ * `Colors[scheme]` object.
+ */
+:root {
+  color-scheme: light;
+  --color-text: #000000;
+  --color-textSecondary: #60646c;
+  --color-background: #ffffff;
+  --color-backgroundElement: #f0f0f3;
+  --color-backgroundSelected: #e0e1e6;
+  --color-border: #d0d0d0;
+  --color-inputBackground: #f5f5f5;
+  --color-primary: #2563eb;
+  --color-primaryPressed: #1d4ed8;
+  --color-danger: #b91c1c;
+  --color-dangerPressed: #991b1b;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-info: #3b82f6;
+  --color-premium: #d97706;
+  --color-premiumSoft: rgba(217, 119, 6, 0.12);
+  --color-brand: #2fa98c;
+  --color-textOnPrimary: #ffffff;
+  --color-textOnDanger: #ffffff;
+}
+
+html.dark {
+  color-scheme: dark;
+  --color-text: #faf9fa;
+  --color-textSecondary: #959596;
+  --color-background: #3e3d40;
+  --color-backgroundElement: #2f2e30;
+  --color-backgroundSelected: #45454a;
+  --color-border: #353437;
+  --color-inputBackground: #302f32;
+  --color-primary: #6966fa;
+  --color-primaryPressed: #5a57e8;
+  --color-danger: #ff5b73;
+  --color-dangerPressed: #e8485f;
+  --color-success: #6e56cf;
+  --color-warning: #ffe35d;
+  --color-info: #2288ff;
+  --color-premium: #fbbf24;
+  --color-premiumSoft: rgba(251, 191, 36, 0.16);
+  --color-brand: #5bd98c;
+  --color-textOnPrimary: #ffffff;
+  --color-textOnDanger: #ffffff;
+}
+
+/* Paint the browser canvas with the active theme before React hydrates. */
+html,
+body {
+  background-color: var(--color-background);
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: #c4c4c4 transparent;

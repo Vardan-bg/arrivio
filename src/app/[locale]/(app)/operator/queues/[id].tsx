@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
@@ -8,8 +8,10 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { AttendanceStaffConsole } from '@/components/attendance-staff-console';
 import { QRScanner } from '@/components/qr-scanner';
+import { RefreshableScrollView } from '@/components/refreshable';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
@@ -83,43 +85,45 @@ export default function OperatorQueueScreen() {
   );
   const nextPending = waiting[0];
 
+  const load = useCallback(async () => {
+    if (!id || !profile) return;
+    const q = await getQueueById(id);
+    setQueue(q as QueueRow | null);
+    const orgId = q?.organization_id ?? undefined;
+    const [asgns, myAsgnIds, , ops] = await Promise.all([
+      getQueueAssignments(id),
+      getMyOperatorAssignmentIds(id, profile.id, orgId),
+      refresh(),
+      getQueueOperators(id, orgId),
+    ]);
+    const asgnMap = Object.fromEntries(asgns.map((a: Assignment) => [a.id, a]));
+    setAssignmentNames(
+      Object.fromEntries(
+        asgns.map((a: Assignment) => {
+          const parts = [a.name];
+          let pid = a.parent_id;
+          while (pid) {
+            const p = asgnMap[pid];
+            if (!p) break;
+            parts.unshift(p.name);
+            pid = p.parent_id;
+          }
+          return [a.id, parts.join(' → ')];
+        }),
+      ),
+    );
+    setMyAssignmentIds(myAsgnIds);
+    setOperators(ops.filter((op) => op.operator_id !== profile.id && op.assignments.length > 0));
+  }, [id, profile, refresh]);
+
   useFocusEffect(
     useCallback(() => {
-      if (!id || !profile) return;
       setLoading(true);
-      (async () => {
-        const q = await getQueueById(id);
-        setQueue(q as QueueRow | null);
-        const orgId = q?.organization_id ?? undefined;
-        const [asgns, myAsgnIds, , ops] = await Promise.all([
-          getQueueAssignments(id),
-          getMyOperatorAssignmentIds(id, profile.id, orgId),
-          refresh(),
-          getQueueOperators(id, orgId),
-        ]);
-        const asgnMap = Object.fromEntries(asgns.map((a: Assignment) => [a.id, a]));
-        setAssignmentNames(
-          Object.fromEntries(
-            asgns.map((a: Assignment) => {
-              const parts = [a.name];
-              let pid = a.parent_id;
-              while (pid) {
-                const p = asgnMap[pid];
-                if (!p) break;
-                parts.unshift(p.name);
-                pid = p.parent_id;
-              }
-              return [a.id, parts.join(' → ')];
-            }),
-          ),
-        );
-        setMyAssignmentIds(myAsgnIds);
-        setOperators(
-          ops.filter((op) => op.operator_id !== profile.id && op.assignments.length > 0),
-        );
-      })().finally(() => setLoading(false));
-    }, [id, profile, refresh]),
+      void load().finally(() => setLoading(false));
+    }, [load]),
   );
+
+  const { refreshing, onRefresh } = useRefresh(load);
 
   useEffect(() => {
     if (!id || !profile) return;
@@ -286,7 +290,11 @@ export default function OperatorQueueScreen() {
           </ThemedText>
         </ThemedView>
       )}
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <RefreshableScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+      >
         <View style={styles.historyRow}>
           <ThemedText type="small">{t('queue.waiting', { count: waiting.length })}</ThemedText>
           <Pressable onPress={() => setShowHistory((s) => !s)}>
@@ -477,7 +485,7 @@ export default function OperatorQueueScreen() {
             )}
           </ThemedView>
         ))}
-      </ScrollView>
+      </RefreshableScrollView>
     </SafeAreaView>
   );
 }

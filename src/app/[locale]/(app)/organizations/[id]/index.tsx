@@ -1,7 +1,7 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
@@ -15,6 +15,8 @@ import { StatCard } from '@/components/stat-card';
 import { emptyOrgForm, OrgForm, type OrgFormValue } from '@/components/org-form';
 import { TranslationEditor, type TranslationEditorHandle } from '@/components/translation-editor';
 import { EntityTranslationsStatus } from '@/components/entity-translations-status';
+import { RefreshableFlatList } from '@/components/refreshable';
+import { useRefresh } from '@/hooks/use-refresh';
 import { ApiError } from '@/lib/api-client';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -109,12 +111,10 @@ export default function OrgDetailScreen() {
     [reports],
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!id) return;
-      setLoading(true);
-      Promise.all([getOrganizationById(id), getOrganizationQueues(id)])
-        .then(async ([orgData, queuesData]) => {
+  const load = useCallback(() => {
+    if (!id) return Promise.resolve();
+    return Promise.all([getOrganizationById(id), getOrganizationQueues(id)])
+      .then(async ([orgData, queuesData]) => {
           setOrg(orgData);
           setQueues(queuesData);
           if (orgData) {
@@ -139,11 +139,19 @@ export default function OrgDetailScreen() {
           if (queuesData.length > 0) {
             setCounts(await getQueuesLiveCounts(queuesData.map((q) => q.id)));
           }
-        })
-        .catch(() => {})
-        .finally(() => setLoading(false));
-    }, [id]),
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      setLoading(true);
+      void load();
+    }, [load]),
   );
+
+  const { refreshing, onRefresh } = useRefresh(load);
 
   async function handleSave() {
     if (!org || !form.name.trim()) return;
@@ -215,9 +223,11 @@ export default function OrgDetailScreen() {
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: displayName || t('org.detail') }} />
 
-        <FlatList
+        <RefreshableFlatList
           data={tab === 'open' ? openQueues : closedQueues}
           keyExtractor={(item) => item.id}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           contentContainerStyle={styles.list}
           ListHeaderComponent={
             <View style={styles.headerBlock}>

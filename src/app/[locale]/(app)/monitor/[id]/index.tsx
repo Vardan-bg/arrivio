@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
@@ -9,9 +9,11 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { QRScanner } from '@/components/qr-scanner';
 import { AttendanceStaffConsole } from '@/components/attendance-staff-console';
+import { RefreshableScrollView } from '@/components/refreshable';
 import { getQueueModeConfig } from '@/lib/queue-modes';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
@@ -58,23 +60,26 @@ export default function MonitorConsoleScreen() {
     }).length;
   }, [tickets]);
 
+  const load = useCallback(async () => {
+    if (!id) return;
+    const q = await getQueueById(id);
+    setQueue(q as QueueRow | null);
+    const orgId = (q as any)?.organization_id;
+    const [queueAsgns, orgAsgns] = await Promise.all([
+      getQueueAssignments(id),
+      orgId ? getOrgAssignments(orgId) : Promise.resolve([]),
+    ]);
+    setAssignments([...orgAsgns, ...queueAsgns]);
+  }, [id]);
+
   useFocusEffect(
     useCallback(() => {
-      if (!id) return;
       setLoading(true);
-      (async () => {
-        const q = await getQueueById(id);
-        setQueue(q as QueueRow | null);
-        const orgId = (q as any)?.organization_id;
-        const [queueAsgns, orgAsgns] = await Promise.all([
-          getQueueAssignments(id),
-          orgId ? getOrgAssignments(orgId) : Promise.resolve([]),
-        ]);
-        setAssignments([...orgAsgns, ...queueAsgns]);
-        setLoading(false);
-      })();
-    }, [id]),
+      void load().finally(() => setLoading(false));
+    }, [load]),
   );
+
+  const { refreshing, onRefresh } = useRefresh(load);
 
   if (loading) {
     return (
@@ -138,7 +143,11 @@ export default function MonitorConsoleScreen() {
         ))}
       </ThemedView>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <RefreshableScrollView
+        contentContainerStyle={styles.scroll}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+      >
         {tab === 'verify' && <VerifyTab queueId={id!} assignments={assignments} />}
         {tab === 'walkin' && (
           <WalkinTab
@@ -150,7 +159,7 @@ export default function MonitorConsoleScreen() {
             onHome={() => setTab('verify')}
           />
         )}
-      </ScrollView>
+      </RefreshableScrollView>
     </SafeAreaView>
   );
 }

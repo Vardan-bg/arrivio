@@ -58,6 +58,22 @@ export const Colors = {
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
+/** AsyncStorage/localStorage key holding the theme preference (`ThemePreference`).
+ *  Read synchronously by the pre-paint script in `+html.tsx`. */
+export const THEME_STORAGE_KEY = 'themePreference';
+
+/**
+ * Web palette: every color as a `var(--color-*)` reference instead of a literal.
+ * The variables are defined in `global.css` (`:root` / `html.dark`) and mirror
+ * `Colors` — a unit test fails if the two drift. Because the values are
+ * resolved by the browser, switching the `dark` class on `<html>` re-themes the
+ * entire UI without a React render, which is what removes the static-export
+ * theme flash. Native keeps using the literal `Colors` object.
+ */
+export const WebColors = Object.fromEntries(
+  (Object.keys(Colors.light) as ThemeColor[]).map((key) => [key, `var(--color-${key})`]),
+) as Record<ThemeColor, string>;
+
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */

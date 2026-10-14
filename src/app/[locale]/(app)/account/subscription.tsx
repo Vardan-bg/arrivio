@@ -1,7 +1,7 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Check } from 'lucide-react-native';
@@ -11,8 +11,10 @@ import { PremiumButton } from '@/components/premium';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { RefreshableScrollView } from '@/components/refreshable';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
 import {
   applyAccountSubscription,
@@ -50,18 +52,23 @@ export default function AccountSubscriptionScreen() {
   const [upgrading, setUpgrading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const load = useCallback(() => {
+    return Promise.all([getAccountSubscription(kind), getAccountPlans(kind)])
+      .then(([account, plansData]) => {
+        setSubscription(account.subscription);
+        setPlans(plansData);
+      })
+      .catch(() => {});
+  }, [kind]);
+
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
-      Promise.all([getAccountSubscription(kind), getAccountPlans(kind)])
-        .then(([account, plansData]) => {
-          setSubscription(account.subscription);
-          setPlans(plansData);
-        })
-        .catch(() => {})
-        .finally(() => setLoading(false));
-    }, [kind]),
+      void load().finally(() => setLoading(false));
+    }, [load]),
   );
+
+  const { refreshing, onRefresh } = useRefresh(load);
 
   async function handleUpgrade(planId: string) {
     setError(null);
@@ -110,7 +117,7 @@ export default function AccountSubscriptionScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('account.subscription') }} />
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <RefreshableScrollView contentContainerStyle={styles.scroll} refreshing={refreshing} onRefresh={onRefresh}>
         <ThemedText type="title">{t('account.subscription')}</ThemedText>
 
         <ThemedText type="small" themeColor="textSecondary">
@@ -232,7 +239,7 @@ export default function AccountSubscriptionScreen() {
             />
           </>
         )}
-      </ScrollView>
+      </RefreshableScrollView>
     </SafeAreaView>
   );
 }

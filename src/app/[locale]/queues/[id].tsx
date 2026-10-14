@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { QRCodeDisplay } from '@/components/qr-code';
 import { QueueForecastCard } from '@/components/queue-forecast-card';
+import { RefreshableScrollView } from '@/components/refreshable';
 import { getCategory } from '@/lib/constants/categories';
 import { getQueueModeConfig } from '@/lib/queue-modes';
 import { Spacing } from '@/constants/theme';
@@ -53,6 +54,7 @@ export default function UserQueueScreen() {
   const [cancelling, setCancelling] = useState(false);
   const [extendingLate, setExtendingLate] = useState(false);
   const [showLatePicker, setShowLatePicker] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
 
   const myTicket = useMemo(
@@ -80,6 +82,25 @@ export default function UserQueueScreen() {
     setShowLatePicker(false);
   }
 
+  const loadQueue = useCallback(async () => {
+    if (!id || !user) return;
+    const q = (await getQueueById(id, locale).catch(() => null)) as QueueRow | null;
+    setQueue(q);
+    if (q && getQueueModeConfig(q.mode).customerFlow === 'rsvp') {
+      const occurrence = await getNextAttendanceOccurrence(q.id, locale).catch(() => null);
+      if (occurrence) router.replace(`${lhref('/events/')}${occurrence.id}` as any);
+    }
+  }, [id, user, locale]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([loadQueue(), refresh()]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadQueue, refresh]);
+
   useFocusEffect(
     useCallback(() => {
       if (!id || !user) return;
@@ -88,23 +109,8 @@ export default function UserQueueScreen() {
       // reminders for this booking can be delivered.
       void registerForPush();
       setPageLoading(true);
-      getQueueById(id, locale)
-        .then(async (q) => {
-          setQueue(q as QueueRow | null);
-          if (q && getQueueModeConfig(q.mode).customerFlow === 'rsvp') {
-            const occurrence = await getNextAttendanceOccurrence(q.id, locale).catch(() => null);
-            if (occurrence) {
-              router.replace(`${lhref('/events/')}${occurrence.id}` as any);
-              return;
-            }
-          }
-          setPageLoading(false);
-        })
-        .catch(() => {
-          setQueue(null);
-          setPageLoading(false);
-        });
-    }, [id, user, locale]),
+      void loadQueue().finally(() => setPageLoading(false));
+    }, [id, user, loadQueue]),
   );
 
   // Static export / first client render: the interactive screen's data is
@@ -168,8 +174,12 @@ export default function UserQueueScreen() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: queue.name ?? '' }} />
       <EntitySeo kind="queue" id={id} locale={locale} />
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll}>
-        <ThemedView style={[styles.compactHeader, { borderColor: theme.border }]}>
+      <RefreshableScrollView
+        scrollRef={scrollRef}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        contentContainerStyle={styles.scroll}
+      >        <ThemedView style={[styles.compactHeader, { borderColor: theme.border }]}>
           <ThemedText type="title">{queue.name}</ThemedText>
           {queue.organization_name && queue.organization_id && (
             <PublicLink
@@ -301,7 +311,7 @@ export default function UserQueueScreen() {
             />
           </View>
         )}
-      </ScrollView>
+      </RefreshableScrollView>
     </SafeAreaView>
   );
 }

@@ -1,15 +1,17 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Pressable } from 'react-native';
+import { StyleSheet, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { RefreshableScrollView } from '@/components/refreshable';
 import { Segmented } from '@/components/segmented';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useRefresh } from '@/hooks/use-refresh';
 import { RequireRole } from '@/lib/guards';
 import { getFreeAnalytics, getPremiumAnalytics, periodLabel } from '@/lib/api/analytics';
 import { getOrganizationById } from '@/lib/api/organizations';
@@ -33,24 +35,24 @@ export default function AnalyticsScreen() {
   const [period, setPeriod] = useState<AnalyticsPeriod>('30d');
   const [expanded, setExpanded] = useState<SectionState>({});
 
-  const fetchData = useCallback((orgId: string, p: AnalyticsPeriod) => {
-    setLoading(true);
+  const fetchData = useCallback((orgId: string, p: AnalyticsPeriod, silent = false) => {
+    if (!silent) setLoading(true);
     // H4: premium access comes from the account subscription, not the org.
-    Promise.all([
+    return Promise.all([
       getOrganizationById(orgId),
       getAccountSubscription('owner'),
     ]).then(([orgData, account]) => {
       setOrg(orgData);
-      if (!orgData) { setLoading(false); return; }
+      if (!orgData) { if (!silent) setLoading(false); return; }
       const premiumTier = account.features.analytics_premium === true;
       setIsPremium(premiumTier);
-      Promise.all([
+      return Promise.all([
         getFreeAnalytics(orgId, p),
         premiumTier ? getPremiumAnalytics(orgId, p) : Promise.resolve(null),
       ]).then(([f, prem]) => {
         setFree(f);
         setPremium(prem);
-        setLoading(false);
+        if (!silent) setLoading(false);
       });
     });
   }, []);
@@ -58,8 +60,12 @@ export default function AnalyticsScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!id) return;
-      fetchData(id, period);
+      void fetchData(id, period);
     }, [id, period, fetchData]),
+  );
+
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(() => fetchData(id, period, true), [fetchData, id, period]),
   );
 
   function toggle(key: string) {
@@ -88,7 +94,7 @@ export default function AnalyticsScreen() {
     <RequireRole role="owner">
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: t('org.analytics') }} />
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <RefreshableScrollView contentContainerStyle={styles.scroll} refreshing={refreshing} onRefresh={onRefresh}>
           {/* Period selector */}
           <Segmented
             options={PERIODS.map((v) => ({ value: v, label: periodLabel(v) }))}
@@ -282,7 +288,7 @@ export default function AnalyticsScreen() {
               <Button title={t('org.upgrade')} onPress={() => {}} />
             </ThemedView>
           )}
-        </ScrollView>
+        </RefreshableScrollView>
       </SafeAreaView>
     </RequireRole>
   );

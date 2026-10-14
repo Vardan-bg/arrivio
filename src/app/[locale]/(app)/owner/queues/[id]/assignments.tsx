@@ -1,15 +1,17 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet } from 'react-native';
+import { Pressable, SafeAreaView, StyleSheet } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { RefreshableScrollView } from '@/components/refreshable';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
+import { useRefresh } from '@/hooks/use-refresh';
 import { getQueueAssignments, createAssignment, updateAssignment, deleteAssignment } from '@/lib/api/queue-assignments';
 
 export default function QueueAssignmentsScreen() {
@@ -26,16 +28,20 @@ export default function QueueAssignmentsScreen() {
   const [childParentId, setChildParentId] = useState<string | null>(null);
   const [childName, setChildName] = useState('');
 
+  const load = useCallback(async () => {
+    if (!id || !user) return;
+    const asgns = await getQueueAssignments(id);
+    setAssignments(asgns);
+  }, [id, user]);
+
   useFocusEffect(
     useCallback(() => {
-      if (!id || !user) return;
       setLoading(true);
-      getQueueAssignments(id).then((asgns) => {
-        setAssignments(asgns);
-        setLoading(false);
-      });
-    }, [id, user]),
+      void load().finally(() => setLoading(false));
+    }, [load]),
   );
+
+  const { refreshing, onRefresh } = useRefresh(load);
 
   async function handleAddRoot() {
     if (!id || !newRootName.trim()) return;
@@ -87,7 +93,11 @@ export default function QueueAssignmentsScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
       <Stack.Screen options={{ title: t('queue.manage.sectionAssignments'), headerBackTitle: t('common.back') }} />
 
-      <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}>
+      <RefreshableScrollView
+        contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+      >
         <ThemedView type="backgroundElement" style={styles.section}>
           <ThemedText type="subtitle">{t('queue.manage.sectionAssignments')}</ThemedText>
           {assignments.length === 0 && <ThemedText type="small">{t('queue.manage.noAssignments')}</ThemedText>}
@@ -117,7 +127,7 @@ export default function QueueAssignmentsScreen() {
             <Button title={t('common.add')} onPress={handleAddRoot} />
           </ThemedView>
         </ThemedView>
-      </ScrollView>
+      </RefreshableScrollView>
     </SafeAreaView>
   );
 }

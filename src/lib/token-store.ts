@@ -1,16 +1,16 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { storage } from '@/lib/storage';
 
 const TOKEN_KEY = 'arrivio.auth-token';
 
 export async function getToken(): Promise<string | null> {
-  return AsyncStorage.getItem(TOKEN_KEY);
+  return storage.get(TOKEN_KEY);
 }
 
 export async function setToken(token: string | null): Promise<void> {
   if (token) {
-    await AsyncStorage.setItem(TOKEN_KEY, token);
+    await storage.set(TOKEN_KEY, token);
   } else {
-    await AsyncStorage.removeItem(TOKEN_KEY);
+    await storage.remove(TOKEN_KEY);
   }
 }
 
