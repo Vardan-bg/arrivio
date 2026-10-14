@@ -882,5 +882,23 @@
   "viewMode": {
     "list": "Vista de lista",
     "grid": "Vista de cuadrícula"
+  },
+  "operations": {
+    "shift": {
+      "start": "Iniciar turno",
+      "end": "Finalizar turno",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "unknown": "Estado del turno no disponible",
+      "off": "Fuera de turno — inicia un turno para atender",
+      "available": "En turno · Disponible",
+      "busy": "En turno · Atendiendo un ticket",
+      "paused": "En turno · En pausa",
+      "required": "Inicia o reanuda tu turno antes de atender un turno de atención.",
+      "failed": "No se pudo actualizar el turno. Inténtalo de nuevo.",
+      "serving": "Finaliza la atención actual antes de pausar o finalizar tu turno.",
+      "otherScope": "Finaliza primero tu turno en la otra organización o cola independiente.",
+      "serviceFailed": "No se pudo actualizar el ticket. Actualiza e inténtalo de nuevo."
+    }
   }
 }

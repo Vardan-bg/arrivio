@@ -882,5 +882,23 @@
   "viewMode": {
     "list": "List layout",
     "grid": "Grid layout"
+  },
+  "operations": {
+    "shift": {
+      "start": "Start shift",
+      "end": "End shift",
+      "pause": "Pause",
+      "resume": "Resume",
+      "unknown": "Shift status unavailable",
+      "off": "Off shift — start a shift before serving",
+      "available": "On shift · Available",
+      "busy": "On shift · Serving a ticket",
+      "paused": "On shift · Paused",
+      "required": "Start or resume your shift before serving a ticket.",
+      "failed": "Unable to update shift. Please try again.",
+      "serving": "Finish the current service before pausing or ending your shift.",
+      "otherScope": "End your shift in the other organization or standalone queue first.",
+      "serviceFailed": "Unable to update the ticket. Refresh and try again."
+    }
   }
 }

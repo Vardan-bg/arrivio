@@ -70,34 +70,25 @@ describe('Operations Room foundation', () => {
     expect((await request('GET', `/api/orgs/${orgId}/analytics/premium`)).statusCode).toBe(402);
     await sql`update account_subscriptions set plan_id='premium' where owner_id=${ownerId} and kind='owner'`;
   });
-  it('requires a real organization clock and validates timezone/boundary', async () => {
-    expect((await request('GET', url() + '/timeline')).json().error).toBe(
-      'operations_timezone_required',
-    );
-    expect(
-      (await request('PUT', url() + '/clock', opToken, { timezone: 'Asia/Yerevan' })).statusCode,
-    ).toBe(403);
-    expect(
-      (
-        await request('PUT', url() + '/clock', ownerToken, {
-          timezone: 'wrong',
-          dayStartMinutes: 0,
-        })
-      ).statusCode,
-    ).toBe(400);
-    const set = await request('PUT', url() + '/clock', ownerToken, {
-      timezone: 'Asia/Yerevan',
-      dayStartMinutes: 240,
-    });
-    expect(set.statusCode, set.body).toBe(200);
+  it('uses the queue timezone and requires selection for a mixed-zone organization', async () => {
+    await sql`update queues set timezone='Asia/Yerevan' where id=${queueId}`;
     const res = await request('GET', url() + '/timeline');
     expect(res.statusCode, res.body).toBe(200);
     const model = res.json() as OperationsTimeline;
     expect(model.timezone).toBe('Asia/Yerevan');
-    expect(new Date(model.dayStart).getUTCHours()).toBe(0); // 04:00 in Yerevan
+    expect(new Date(model.dayStart).getUTCHours()).toBe(20);
     expect(new Date(model.dayEnd).getTime() - new Date(model.dayStart).getTime()).toBe(86400000);
     expect(snapshot(model, new Date(model.coverageStart).getTime() - 1)).toBeNull();
-    expect(res.body).not.toContain('@arrivio.test');
+    const second = await createQueue(orgId, ownerId, { name: 'Other zone' });
+    ids.queueIds.push(second.id);
+    await sql`update queues set timezone='America/New_York' where id=${second.id}`;
+    expect((await request('GET', url() + '/timeline')).json().error).toBe(
+      'queue_selection_required',
+    );
+    expect((await request('GET', url() + '/timeline?queueId=' + second.id)).json().timezone).toBe(
+      'America/New_York',
+    );
+    await sql`update queues set timezone='Asia/Yerevan' where id=${second.id}`;
   });
   it('captures rename/duration changes atomically, and ignores cosmetics', async () => {
     const before = await sql`select * from operations_config where entity_id=${queueId}`;
@@ -169,6 +160,25 @@ describe('Operations Room foundation', () => {
       await sql`insert into tickets(queue_id,user_id,assignment_id) values(${queueId},${customerId},${assignmentId}) returning id`;
     const [other] =
       await sql`insert into tickets(queue_id,user_id,assignment_id) values(${queueId},${customerId},${assignmentId}) returning id`;
+    const denied = await request('POST', `/api/tickets/${ticket.id}/status`, ownerToken, {
+      status: 'in_progress',
+    });
+    expect(denied.statusCode).toBe(409);
+    expect(denied.json().error).toBe('shift_required');
+    expect(
+      (await sql`select service_start_time from tickets where id=${ticket.id}`)[0]
+        .service_start_time,
+    ).toBeNull();
+    await request('POST', url() + '/shift', ownerToken, { action: 'start' });
+    await request('POST', url() + '/shift', ownerToken, { action: 'pause' });
+    expect(
+      (
+        await request('POST', `/api/tickets/${ticket.id}/status`, ownerToken, {
+          status: 'in_progress',
+        })
+      ).json().error,
+    ).toBe('shift_paused');
+    await request('POST', url() + '/shift', ownerToken, { action: 'resume' });
     const start = await request('POST', `/api/tickets/${ticket.id}/status`, ownerToken, {
       status: 'in_progress',
     });
@@ -187,6 +197,18 @@ describe('Operations Room foundation', () => {
     expect(
       (await request('POST', `/api/tickets/${ticket.id}/service/join`, customerToken)).statusCode,
     ).toBe(403);
+    expect(
+      (await request('POST', `/api/tickets/${ticket.id}/service/join`, opToken)).json().error,
+    ).toBe('shift_required');
+    await request('POST', url() + '/shift', opToken, { action: 'start' });
+    await request('POST', url() + '/shift', opToken, { action: 'pause' });
+    expect(
+      (await request('POST', `/api/tickets/${ticket.id}/service/join`, opToken)).json().error,
+    ).toBe('shift_paused');
+    await request('POST', url() + '/shift', opToken, { action: 'resume' });
+    expect(
+      (await request('POST', url() + '/shift', ownerToken, { action: 'end' })).json().error,
+    ).toBe('operator_serving');
     expect(
       (await request('POST', `/api/tickets/${ticket.id}/service/join`, opToken)).statusCode,
     ).toBe(200);
@@ -228,6 +250,58 @@ describe('Operations Room foundation', () => {
     ).toBe(true);
     expect(payload.body).not.toContain('user_id');
     expect(payload.body).not.toContain('confirmation_code');
+  });
+  it('serializes shift end against service start without leaving off-shift service', async () => {
+    const [ticket] = await sql`insert into tickets(queue_id,user_id,assignment_id)
+      values(${queueId},${customerId},${assignmentId}) returning id`;
+    const [start, end] = await Promise.all([
+      request('POST', `/api/tickets/${ticket.id}/status`, ownerToken, { status: 'in_progress' }),
+      request('POST', url() + '/shift', ownerToken, { action: 'end' }),
+    ]);
+    expect([start.statusCode, end.statusCode].sort()).toEqual([200, 409]);
+    const shift = (await request('GET', url() + '/shift')).json().shift;
+    if (start.statusCode === 200) {
+      expect(shift?.available).toBe(true);
+      await request('POST', `/api/tickets/${ticket.id}/status`, ownerToken, {
+        status: 'completed',
+      });
+      await request('POST', url() + '/shift', ownerToken, { action: 'end' });
+    } else expect(shift).toBeNull();
+  });
+  it('supports standalone queue shifts without borrowing another scope’s availability', async () => {
+    const q = await createQueue(orgId, ownerId, { name: 'Standalone' });
+    ids.queueIds.push(q.id);
+    await sql`update queues set organization_id=null,visibility='unlisted' where id=${q.id}`;
+    const [ticket] =
+      await sql`insert into tickets(queue_id,user_id) values(${q.id},${customerId}) returning id`;
+    const path = `/api/queues/${q.id}/operations/shift`;
+    await request('POST', url() + '/shift', ownerToken, { action: 'start' });
+    expect(
+      (
+        await request('POST', `/api/tickets/${ticket.id}/status`, ownerToken, {
+          status: 'in_progress',
+        })
+      ).json().error,
+    ).toBe('shift_required');
+    expect((await request('POST', path, ownerToken, { action: 'start' })).statusCode).toBe(409);
+    await request('POST', url() + '/shift', ownerToken, { action: 'end' });
+    expect((await request('POST', path, ownerToken, { action: 'start' })).statusCode).toBe(200);
+    expect(
+      (
+        await request('POST', `/api/tickets/${ticket.id}/status`, ownerToken, {
+          status: 'in_progress',
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect((await request('POST', path, ownerToken, { action: 'pause' })).json().error).toBe(
+      'operator_serving',
+    );
+    await request('POST', `/api/tickets/${ticket.id}/status`, ownerToken, { status: 'completed' });
+    expect((await request('POST', path, ownerToken, { action: 'end' })).statusCode).toBe(200);
+    const [session] =
+      await sql`select * from operations_service_sessions where ticket_id=${ticket.id}`;
+    expect(session.operator_id).toBe(ownerId);
+    expect(session.ended_at).not.toBeNull();
   });
   it('retains names/eligibility references after a service is deleted', async () => {
     const [a] =

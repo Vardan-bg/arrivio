@@ -24,15 +24,16 @@ are independent of queue product modes.
 - No shift lifecycle exists. Active membership is not presence. Add backend start/end
   and pause/resume availability, one open shift per person across organizations.
 - Queues have timezones/working hours; organizations lack timezone/day boundaries.
-  Working hours are not business-day boundaries. Add organization timezone and boundary
-  minutes. Backfill only an unambiguous common queue timezone; otherwise require owner
-  configuration, never guess from geography. Use PostgreSQL local-date conversion (DST).
+  Working hours are not business-day boundaries. Use the selected queue timezone and
+  local midnight, per owner decision. Organization roll-up uses that same UTC interval;
+  mixed-zone organizations require queue selection. Never guess from device/geography.
+  Use PostgreSQL local-date conversion (DST), not fixed 24-hour days.
 - No complete earlier state history exists. Baselines begin when recording starts,
   not at entity creation. Unsupported earlier instants and missing metrics stay unknown.
 
 ## Storage and write semantics
 
-Add one additive migration: organization clock, assignment archive/status, indexed
+Append migrations for queue-local day scope, assignment archive/status, indexed
 configuration versions, operator eligibility intervals, ticket transition events,
 shift/availability intervals, service sessions and owner Pro flag. All intervals are
 [start,end), with server timestamps and separate recorded_at. No retroactive edits in
@@ -51,7 +52,8 @@ measuring growth; preserve business history and future historical views.
 ## API, analytics and shared capacity
 
 GET /api/orgs/:orgId/operations/timeline: authenticated owner + server Pro gate,
-organization-current-day only, optional queue belonging to org. Repeatable-read payload
+current queue-local day only, optional queue belonging to org (required for mixed zones).
+Repeatable-read payload
 contains server time/day bounds/coverage, minimal anonymous ticket events, configuration,
 eligibility, shifts and sessions. No customer identity/contact. Staff names are permitted.
 Also enforce the existing analytics_premium gate server-side.
@@ -93,7 +95,7 @@ only. Reuse premium components, Segmented, theme, stat cards and scrubber conven
 
 ## Phases and mandatory proof
 
-1. Schema, temporal capture, archival references, organization clock, shifts, service
+1. Schema, temporal capture, archival references, queue-local clock, shifts, service
    actors and entitlements. Verify permissions, RLS, duplicate/overlapping shifts,
    concurrency and existing workflow regression.
 2. Aggregated outcomes/cancellations, clipped service minutes/median, historical
@@ -138,7 +140,7 @@ file existence alone does not establish completion of any phase.
   gate; the old employee-volume semantics and ignored efficiency argument still need
   the measured-data migration in phase 2. No ticket apportionment was added.
 - Finish phase 1 with disable/archive/delete lifecycle semantics and operator-console
-  shift controls; integrate organization clock setup with the owner UI in phase 3.
+  shift controls (delivered below); show queue-local clock basis in phase 3.
   Historical ledgers survive current-row deletion, but the existing delete APIs still
   need changes to preserve business rows and close genuinely terminated service/presence.
 - Statistics retain approved demand trends, sharing matrix and utilization presentation
@@ -157,10 +159,28 @@ file existence alone does not establish completion of any phase.
   Jest is explicitly rooted at `src` to avoid Windows worktree path regexes collecting
   backend Vitest and browser Playwright suites as client Jest tests.
 
-### Decisions for the next checkpoint
+### Second checkpoint — confirmed shift and timezone decisions
 
-- Should serving without a shift remain compatible with existing workflows (availability
-  unknown), or should shift start become mandatory? Current foundation permits serving
-  without a shift and records measured work; pausing/ending a shift while serving is blocked.
-- Which organization time zone and operational-day boundary should initial setup use?
-  Schema supports an owner-configured boundary; ambiguous zones require configuration.
+- User decisions: **require shift start before service**; **use queue time zone**.
+  No new owner clock setup. Removed the unused organization clock endpoint/settings
+  in a follow-up migration; the original checkpoint above is historical evidence.
+- Starting or explicitly joining service requires the operator's active, unpaused
+  shift in the queue's organization (or that standalone queue). One open shift per
+  person remains global. Monitors cannot start service. Completing existing service
+  remains possible even if it predates shift recording.
+- Pause/end and start/join serialize on the same operator lock. Busy operators cannot
+  pause/end; duplicate starts and cross-scope attempts are rejected without ticket writes.
+  Organization shifts cover its queues; standalone queues have their own shift scope
+  and measured service sessions. No artificial midnight ending was added.
+- Operator console exposes Start / Pause / Resume / End with translated feedback.
+  A failed shift read stays unknown, rather than showing a fabricated off-shift state.
+- Timeline uses queue-local midnight and independent DST-aware conversion of tomorrow.
+  Common-zone organizations can omit queueId; mixed zones return an explicit selection
+  requirement. A selected queue sets the day for the whole shared-resource payload.
+- Local migration only; no hosted schema changes, push or merge. Dashboard modes,
+  archival lifecycle and the remaining phase 2–5 work described above remain open.
+- Regression: client typecheck/lint and **146 client tests** passed (two pre-existing
+  lint warnings); backend typecheck and **48 affected backend tests** passed. Includes
+  no-shift/paused/wrong-scope rejection, start-versus-end race, standalone sessions,
+  mixed timezones, unknown UI state and serving-versus-available labels. Device/browser
+  visual verification and full backend-suite validation remain for later delivery gates.

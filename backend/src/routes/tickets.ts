@@ -161,7 +161,14 @@ export async function ticketRoutes(app: FastifyInstance) {
       }
       const result = await updateTicketStatus(request.params.id, status as never, request.userId);
       if (!result.ok) {
-        const code = result.code === 'forbidden' ? 403 : result.code === 'not_found' ? 404 : result.code === 'operator_busy' ? 409 : 400;
+        const code =
+          result.code === 'forbidden'
+            ? 403
+            : result.code === 'not_found'
+              ? 404
+              : ['operator_busy', 'shift_required', 'shift_paused'].includes(result.code)
+                ? 409
+                : 400;
         return reply.code(code).send({ error: result.error });
       }
       return { ticket: result.ticket };

@@ -705,3 +705,5 @@ the calendar and stays the source of truth; external calendars are optional mirr
 ## Operations Room
 
 Owner Pro, today-only Scene / Statistics / What-if with temporal staffing and measured workload. See [OPERATIONS_PLAN.md](OPERATIONS_PLAN.md) for findings, five phases and acceptance gates. History retained indefinitely; no historical-day UI in v1.
+
+Confirmed: service requires an active, unpaused shift; today follows the queue time zone. Shift controls and server guards delivered in the second checkpoint; dashboard phases remain open.

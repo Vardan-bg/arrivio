@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
+import { OperatorShiftControls } from '@/components/operator-shift-controls';
+import { ApiError } from '@/lib/api-client';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { AttendanceStaffConsole } from '@/components/attendance-staff-console';
@@ -151,9 +153,21 @@ export default function OperatorQueueScreen() {
     };
   }, [id, profile]);
 
+  function serviceError(error: unknown) {
+    return error instanceof ApiError &&
+      ['shift_required', 'shift_paused'].includes(error.code ?? '')
+      ? t('operations.shift.required')
+      : t('operations.shift.serviceFailed');
+  }
+
   async function handleTicketAction(ticketId: string, status: ActionableStatus) {
     if (!id) return;
-    await updateTicketStatus(ticketId, status);
+    setScanMsg(null);
+    try {
+      await updateTicketStatus(ticketId, status);
+    } catch (error) {
+      setScanMsg(serviceError(error));
+    }
   }
 
   async function handleRedirect(ticketId: string, targetOpId: string) {
@@ -191,8 +205,8 @@ export default function OperatorQueueScreen() {
     try {
       await updateTicketStatus(ticket.id, 'in_progress');
       setScanMsg(t('queue.verifySuccess'));
-    } catch {
-      setScanMsg(t('queue.verifyFail'));
+    } catch (error) {
+      setScanMsg(serviceError(error));
     }
   }
 
@@ -244,7 +258,7 @@ export default function OperatorQueueScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.container}>
       <Stack.Screen
         options={{
           title: queue.name ?? '',
@@ -254,13 +268,12 @@ export default function OperatorQueueScreen() {
       />
       <ThemedView style={[styles.infoCard, { borderBottomColor: theme.border }]}>
         <ThemedText type="title">{queue.name}</ThemedText>
-        {queue.organization_name && (
-          <ThemedText type="small">{queue.organization_name}</ThemedText>
-        )}
+        {queue.organization_name && <ThemedText type="small">{queue.organization_name}</ThemedText>}
         <ThemedText type="small">
           {t(`queue.modeName.${queue.mode}`)} · {t(`queue.statusName.${queue.status}`)}
         </ThemedText>
 
+        <OperatorShiftControls queueId={id!} refreshKey={tickets} />
         {queue.mode === 'queue' && (
           <View style={styles.callNextRow}>
             <ThemedText type="small">{t('queue.waiting', { count: waiting.length })}</ThemedText>

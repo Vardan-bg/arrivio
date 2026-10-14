@@ -192,6 +192,9 @@ export async function createQueue(
 
 export async function cleanupFixture(ids: TestIds): Promise<void> {
   if (ids.queueIds.length) {
+    await sql`delete from operator_availability where shift_id in (select id from operator_shifts where queue_id in ${sql(ids.queueIds)})`;
+    await sql`delete from operator_shifts where queue_id in ${sql(ids.queueIds)}`;
+    await sql`delete from operations_service_sessions where queue_id in ${sql(ids.queueIds)}`;
     await sql`delete from payment_intents where queue_id in ${sql(ids.queueIds)}`;
     await sql`delete from tickets where queue_id in ${sql(ids.queueIds)}`;
     await sql`delete from queue_assignments where queue_id in ${sql(ids.queueIds)}`;

@@ -1,6 +1,7 @@
 import type { TransactionSql } from 'postgres';
 
 import { sql } from '../db';
+import { serviceShiftError } from './shifts';
 
 import { bookTicketTx, type TicketRow } from './booking';
 import { drainReleasesTx, type Notify } from './freedSlots';
@@ -55,12 +56,13 @@ function makeConfirmationCode(): string {
 }
 
 export type CancelResult =
-  | { ok: true }
-  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid_state'; error: string };
+  { ok: true } | { ok: false; code: 'not_found' | 'forbidden' | 'invalid_state'; error: string };
 
 /** Cancel a ticket. Allowed for the ticket owner or queue staff. */
 export async function cancelTicket(ticketId: string, userId: string): Promise<CancelResult> {
-  const rows = await sql<{ id: string; queue_id: string; user_id: string | null; status: string }[]>`
+  const rows = await sql<
+    { id: string; queue_id: string; user_id: string | null; status: string }[]
+  >`
     select id, queue_id, user_id, status from tickets where id = ${ticketId}`;
   const ticket = rows[0];
   if (!ticket) {
@@ -100,7 +102,17 @@ export type ActionableStatus = (typeof ACTIONABLE_STATUSES)[number];
 
 export type StatusResult =
   | { ok: true; ticket: TicketRow }
-  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid_status' | 'operator_busy'; error: string };
+  | {
+      ok: false;
+      code:
+        | 'not_found'
+        | 'forbidden'
+        | 'invalid_status'
+        | 'operator_busy'
+        | 'shift_required'
+        | 'shift_paused';
+      error: string;
+    };
 
 /** Staff status transition (call / start / complete / cancel / no-show). */
 export async function updateTicketStatus(
@@ -118,24 +130,31 @@ export async function updateTicketStatus(
     return { ok: false, code: 'not_found', error: 'Ticket not found' };
   }
   const staffRole = await getStaffRole(ticket.queue_id, userId);
-  if (!staffRole) {
+  if (!staffRole || (staffRole === 'monitor' && status === 'in_progress')) {
     return { ok: false, code: 'forbidden', error: 'Only queue staff can update ticket status' };
   }
 
   const released = status === 'cancelled' || status === 'no_show' || status === 'completed';
-  const outcome = await sql.begin<{ result: TicketRow | null; notifies: Notify[]; busy?: boolean }>(
-    async (tx) => {
-      // Advisory lock first (bookings/claims take it first too) — consistent order.
-      await tx`select pg_advisory_xact_lock(hashtextextended(${ticket.queue_id}, 0))`;
-      await tx`select pg_advisory_xact_lock(hashtextextended(${`service:${userId}`}, 0))`;
-      await tx`select set_config('arrivio.actor_id', ${staffRole === 'monitor' ? '' : userId}, true)`;
-      const [current] = await tx<TicketRow[]>`select * from tickets where id=${ticketId} for update`;
-      if (current?.status === status) return { result: current, notifies: [] };
-      if (status === 'in_progress') {
-        const [open] = await tx`select ticket_id from operations_service_sessions where operator_id=${userId} and ended_at is null`;
-        if (open && open.ticket_id !== ticketId) return {result:null,notifies:[],busy:true};
-      }
-      const updated = await tx<TicketRow[]>`
+  const outcome = await sql.begin<{
+    result: TicketRow | null;
+    notifies: Notify[];
+    busy?: boolean;
+    shiftError?: 'shift_required' | 'shift_paused';
+  }>(async (tx) => {
+    // Advisory lock first (bookings/claims take it first too) — consistent order.
+    await tx`select pg_advisory_xact_lock(hashtextextended(${ticket.queue_id}, 0))`;
+    await tx`select pg_advisory_xact_lock(hashtextextended(${`shift:${userId}`}, 0))`;
+    await tx`select set_config('arrivio.actor_id', ${staffRole === 'monitor' ? '' : userId}, true)`;
+    const [current] = await tx<TicketRow[]>`select * from tickets where id=${ticketId} for update`;
+    if (current?.status === status) return { result: current, notifies: [] };
+    if (status === 'in_progress') {
+      const shiftError = await serviceShiftError(tx, ticket.queue_id, userId);
+      if (shiftError) return { result: null, notifies: [], shiftError };
+      const [open] =
+        await tx`select ticket_id from operations_service_sessions where operator_id=${userId} and ended_at is null`;
+      if (open && open.ticket_id !== ticketId) return { result: null, notifies: [], busy: true };
+    }
+    const updated = await tx<TicketRow[]>`
         update tickets set
           status = ${status},
           service_start_time = case when ${status} = 'in_progress' then clock_timestamp() else service_start_time end,
@@ -143,17 +162,18 @@ export async function updateTicketStatus(
           checked_in_at = case when ${status} = 'called' then clock_timestamp() else checked_in_at end
         where id = ${ticketId}
         returning *`;
-      const result = updated[0];
-      if (!result) return { result: null, notifies: [] as Notify[] };
-      if (released) {
-        // Leaving the active set frees the slot → offer it in this same commit.
-        await recomputePositions(result.queue_id, tx);
-        return { result, notifies: await drainReleasesTx(tx, result.queue_id, new Date()) };
-      }
-      return { result, notifies: [] as Notify[] };
-    },
-  );
-  if (outcome.busy) return {ok:false,code:'operator_busy',error:'Operator is already serving a ticket'};
+    const result = updated[0];
+    if (!result) return { result: null, notifies: [] as Notify[] };
+    if (released) {
+      // Leaving the active set frees the slot → offer it in this same commit.
+      await recomputePositions(result.queue_id, tx);
+      return { result, notifies: await drainReleasesTx(tx, result.queue_id, new Date()) };
+    }
+    return { result, notifies: [] as Notify[] };
+  });
+  if (outcome.shiftError) return { ok: false, code: outcome.shiftError, error: outcome.shiftError };
+  if (outcome.busy)
+    return { ok: false, code: 'operator_busy', error: 'Operator is already serving a ticket' };
   if (!outcome.result) {
     return { ok: false, code: 'not_found', error: 'Ticket not found' };
   }
@@ -215,21 +235,19 @@ export async function redirectTicket(
     return { ok: false, code: 'invalid_assignment', error: 'Unknown service for this queue' };
   }
 
-  const outcome = await sql.begin<{ result: TicketRow | null; notifies: Notify[] }>(
-    async (tx) => {
-      // Advisory lock first (bookings/claims take it first too) — consistent order.
-      await tx`select pg_advisory_xact_lock(hashtextextended(${ticket.queue_id}, 0))`;
-      // Redirect preserves the recorded participants rather than claiming the redirecting staff served it.
-      await tx`select set_config('arrivio.actor_id', '', true)`;
-      const updated = await tx<TicketRow[]>`
+  const outcome = await sql.begin<{ result: TicketRow | null; notifies: Notify[] }>(async (tx) => {
+    // Advisory lock first (bookings/claims take it first too) — consistent order.
+    await tx`select pg_advisory_xact_lock(hashtextextended(${ticket.queue_id}, 0))`;
+    // Redirect preserves the recorded participants rather than claiming the redirecting staff served it.
+    await tx`select set_config('arrivio.actor_id', '', true)`;
+    const updated = await tx<TicketRow[]>`
         update tickets set assignment_id = ${assignmentId}
         where id = ${ticketId}
         returning *`;
-      const result = updated[0];
-      if (!result) return { result: null, notifies: [] as Notify[] };
-      return { result, notifies: await drainReleasesTx(tx, ticket.queue_id, new Date()) };
-    },
-  );
+    const result = updated[0];
+    if (!result) return { result: null, notifies: [] as Notify[] };
+    return { result, notifies: await drainReleasesTx(tx, ticket.queue_id, new Date()) };
+  });
   if (!outcome.result) {
     return { ok: false, code: 'not_found', error: 'Ticket not found' };
   }
@@ -314,10 +332,12 @@ export async function registerWalkin(
       const checkedInAt = new Date();
       let slotStart: string | null = null;
 
-      const queueRows = await tx<{
-        slot_duration: number | null;
-        working_hours: Record<string, { start?: string; end?: string }> | null;
-      }[]>`
+      const queueRows = await tx<
+        {
+          slot_duration: number | null;
+          working_hours: Record<string, { start?: string; end?: string }> | null;
+        }[]
+      >`
         select slot_duration, working_hours from queues where id = ${queueId}`;
       const queue = queueRows[0];
       if (!queue) {
@@ -331,9 +351,17 @@ export async function registerWalkin(
         if (hours?.start && hours?.end) {
           const [sh, sm] = hours.start.split(':').map(Number);
           const [eh, em] = hours.end.split(':').map(Number);
-          const dayStart = new Date(checkedInAt.getFullYear(), checkedInAt.getMonth(), checkedInAt.getDate());
+          const dayStart = new Date(
+            checkedInAt.getFullYear(),
+            checkedInAt.getMonth(),
+            checkedInAt.getDate(),
+          );
           dayStart.setHours(sh, sm, 0, 0);
-          const dayEnd = new Date(checkedInAt.getFullYear(), checkedInAt.getMonth(), checkedInAt.getDate());
+          const dayEnd = new Date(
+            checkedInAt.getFullYear(),
+            checkedInAt.getMonth(),
+            checkedInAt.getDate(),
+          );
           dayEnd.setHours(eh, em, 0, 0);
 
           const slots: Date[] = [];
@@ -393,8 +421,7 @@ export async function registerWalkin(
 }
 
 export type ExtendResult =
-  | { ok: true; ticket: TicketRow }
-  | { ok: false; code: 'not_found' | 'forbidden'; error: string };
+  { ok: true; ticket: TicketRow } | { ok: false; code: 'not_found' | 'forbidden'; error: string };
 
 /**
  * Extend a ticket's check-in deadline. Allowed for the ticket owner or queue
@@ -406,12 +433,14 @@ export async function extendCheckInDeadline(
   minutes: number,
   userId: string,
 ): Promise<ExtendResult> {
-  const rows = await sql<{
-    id: string;
-    queue_id: string;
-    user_id: string | null;
-    check_in_deadline: string | null;
-  }[]>`
+  const rows = await sql<
+    {
+      id: string;
+      queue_id: string;
+      user_id: string | null;
+      check_in_deadline: string | null;
+    }[]
+  >`
     select id, queue_id, user_id, check_in_deadline from tickets where id = ${ticketId}`;
   const ticket = rows[0];
   if (!ticket) {
