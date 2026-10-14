@@ -179,7 +179,8 @@ export default function UserQueueScreen() {
         refreshing={refreshing}
         onRefresh={onRefresh}
         contentContainerStyle={styles.scroll}
-      >        <ThemedView style={[styles.compactHeader, { borderColor: theme.border }]}>
+      >
+        <ThemedView style={[styles.compactHeader, { borderColor: theme.border }]}>
           <ThemedText type="title">{queue.name}</ThemedText>
           {queue.organization_name && queue.organization_id && (
             <PublicLink
