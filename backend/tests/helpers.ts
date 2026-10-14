@@ -206,6 +206,16 @@ export async function cleanupFixture(ids: TestIds): Promise<void> {
     await sql`delete from payment_intents where user_id in ${sql(ids.userIds)}`;
     await sql`delete from auth.users where id in ${sql(ids.userIds)}`;
   }
+  // Production history deliberately survives deletion. Remove only this test's
+  // org-scoped ledgers after current-row cleanup has fired its history triggers.
+  if (ids.orgIds.length) {
+    await sql`delete from operator_availability where shift_id in (select id from operator_shifts where org_id in ${sql(ids.orgIds)})`;
+    await sql`delete from operator_shifts where org_id in ${sql(ids.orgIds)}`;
+    await sql`delete from operations_service_sessions where org_id in ${sql(ids.orgIds)}`;
+    await sql`delete from operations_ticket_events where org_id in ${sql(ids.orgIds)}`;
+    await sql`delete from operations_eligibility where org_id in ${sql(ids.orgIds)}`;
+    await sql`delete from operations_config where org_id in ${sql(ids.orgIds)}`;
+  }
 }
 
 export type LanguageResourceSnapshot = {

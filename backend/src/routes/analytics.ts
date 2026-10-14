@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { sql } from '../db';
 import { getOrgRole } from '../lib/orgs';
+import { hasFeature } from '../lib/entitlements';
 
 export type AnalyticsPeriod = '24h' | '7d' | '30d' | '90d' | '1y' | 'all';
 
@@ -139,6 +140,9 @@ export async function analyticsRoutes(app: FastifyInstance) {
       const { orgId } = request.params;
       if ((await getOrgRole(orgId, request.userId)) !== 'owner') {
         return reply.code(403).send({ error: 'forbidden' });
+      }
+      if (!(await hasFeature(request.userId, 'owner', 'analytics_premium'))) {
+        return reply.code(402).send({ error: 'premium_required' });
       }
       const period: AnalyticsPeriod = request.query.period ?? '30d';
       const cutoff = PERIOD_MS[period] ? new Date(Date.now() - PERIOD_MS[period]).toISOString() : null;

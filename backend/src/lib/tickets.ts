@@ -80,6 +80,8 @@ export async function cancelTicket(ticketId: string, userId: string): Promise<Ca
   const notifies = await sql.begin(async (tx) => {
     // Advisory lock first (bookings/claims take it first too) — consistent order.
     await tx`select pg_advisory_xact_lock(hashtextextended(${ticket.queue_id}, 0))`;
+    await tx`select set_config('arrivio.actor_id', ${userId}, true)`;
+    await tx`select set_config('arrivio.reason', 'cancelled_by_user', true)`;
     await tx`update tickets set status = 'cancelled' where id = ${ticketId}`;
     await recomputePositions(ticket.queue_id, tx);
     return drainReleasesTx(tx, ticket.queue_id, new Date());
@@ -98,7 +100,7 @@ export type ActionableStatus = (typeof ACTIONABLE_STATUSES)[number];
 
 export type StatusResult =
   | { ok: true; ticket: TicketRow }
-  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid_status'; error: string };
+  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid_status' | 'operator_busy'; error: string };
 
 /** Staff status transition (call / start / complete / cancel / no-show). */
 export async function updateTicketStatus(
@@ -115,22 +117,30 @@ export async function updateTicketStatus(
   if (!ticket) {
     return { ok: false, code: 'not_found', error: 'Ticket not found' };
   }
-  if (!(await getStaffRole(ticket.queue_id, userId))) {
+  const staffRole = await getStaffRole(ticket.queue_id, userId);
+  if (!staffRole) {
     return { ok: false, code: 'forbidden', error: 'Only queue staff can update ticket status' };
   }
 
-  const now = new Date().toISOString();
   const released = status === 'cancelled' || status === 'no_show' || status === 'completed';
-  const outcome = await sql.begin<{ result: TicketRow | null; notifies: Notify[] }>(
+  const outcome = await sql.begin<{ result: TicketRow | null; notifies: Notify[]; busy?: boolean }>(
     async (tx) => {
       // Advisory lock first (bookings/claims take it first too) — consistent order.
       await tx`select pg_advisory_xact_lock(hashtextextended(${ticket.queue_id}, 0))`;
+      await tx`select pg_advisory_xact_lock(hashtextextended(${`service:${userId}`}, 0))`;
+      await tx`select set_config('arrivio.actor_id', ${staffRole === 'monitor' ? '' : userId}, true)`;
+      const [current] = await tx<TicketRow[]>`select * from tickets where id=${ticketId} for update`;
+      if (current?.status === status) return { result: current, notifies: [] };
+      if (status === 'in_progress') {
+        const [open] = await tx`select ticket_id from operations_service_sessions where operator_id=${userId} and ended_at is null`;
+        if (open && open.ticket_id !== ticketId) return {result:null,notifies:[],busy:true};
+      }
       const updated = await tx<TicketRow[]>`
         update tickets set
           status = ${status},
-          service_start_time = case when ${status} = 'in_progress' then ${now}::timestamptz else service_start_time end,
-          completion_time = case when ${status} = 'completed' then ${now}::timestamptz else completion_time end,
-          checked_in_at = case when ${status} = 'called' then ${now}::timestamptz else checked_in_at end
+          service_start_time = case when ${status} = 'in_progress' then clock_timestamp() else service_start_time end,
+          completion_time = case when ${status} = 'completed' then clock_timestamp() else completion_time end,
+          checked_in_at = case when ${status} = 'called' then clock_timestamp() else checked_in_at end
         where id = ${ticketId}
         returning *`;
       const result = updated[0];
@@ -143,6 +153,7 @@ export async function updateTicketStatus(
       return { result, notifies: [] as Notify[] };
     },
   );
+  if (outcome.busy) return {ok:false,code:'operator_busy',error:'Operator is already serving a ticket'};
   if (!outcome.result) {
     return { ok: false, code: 'not_found', error: 'Ticket not found' };
   }
@@ -208,6 +219,8 @@ export async function redirectTicket(
     async (tx) => {
       // Advisory lock first (bookings/claims take it first too) — consistent order.
       await tx`select pg_advisory_xact_lock(hashtextextended(${ticket.queue_id}, 0))`;
+      // Redirect preserves the recorded participants rather than claiming the redirecting staff served it.
+      await tx`select set_config('arrivio.actor_id', '', true)`;
       const updated = await tx<TicketRow[]>`
         update tickets set assignment_id = ${assignmentId}
         where id = ${ticketId}
@@ -253,6 +266,8 @@ export async function verifyTicket(
   if (ticket.check_in_deadline && new Date(ticket.check_in_deadline) < new Date()) {
     const notifies = await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtextextended(${queueId}, 0))`;
+      await tx`select set_config('arrivio.actor_id', ${userId}, true)`;
+      await tx`select set_config('arrivio.reason', 'expired', true)`;
       await tx`update tickets set status = 'cancelled' where id = ${ticket.id}`;
       await recomputePositions(queueId, tx);
       return drainReleasesTx(tx, queueId, new Date());

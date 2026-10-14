@@ -1,0 +1,255 @@
+import { describe, expect, it } from 'vitest';
+import {
+  assignmentColor,
+  ms,
+  snapshot,
+  summarize,
+  simulate,
+  unionMinutes,
+  type OperationsTimeline,
+  type TicketEvent,
+  type Session,
+} from '../src/lib/operations';
+const t = (clock: string) => `2026-10-14T${clock}:00.000Z`;
+const event = (
+  id: number,
+  ticket_id: string,
+  at: string,
+  status: string,
+  assignment_id = 'a',
+): TicketEvent => ({
+  id,
+  ticket_id,
+  queue_id: 'q',
+  at: t(at),
+  status,
+  assignment_id,
+  ticket_number: null,
+  slot_start: null,
+  service_start: status === 'waiting' ? null : t('09:00'),
+  completion_time: status === 'completed' ? t(at) : null,
+  actor_id: null,
+  reason: null,
+  baseline: false,
+});
+const session = (
+  id: string,
+  ticket_id: string,
+  operator_id: string | null,
+  start: string,
+  end: string,
+  assignment_id = 'a',
+  outcome = 'completed',
+): Session => ({
+  id,
+  ticket_id,
+  queue_id: 'q',
+  operator_id,
+  assignment_id,
+  started_at: t(start),
+  ended_at: t(end),
+  outcome,
+});
+function model(): OperationsTimeline {
+  return {
+    orgId: 'org',
+    timezone: 'UTC',
+    dayStart: t('00:00'),
+    dayEnd: '2026-10-15T00:00:00Z',
+    now: t('17:00'),
+    coverageStart: t('08:00'),
+    config: [
+      {
+        entity_id: 'q',
+        kind: 'queue',
+        effective_from: t('08:00'),
+        effective_to: null,
+        data: { status: 'active', slot_duration: 10 },
+      },
+      {
+        entity_id: 'a',
+        kind: 'assignment',
+        effective_from: t('08:00'),
+        effective_to: t('13:00'),
+        data: { name: 'Banking', queueId: 'q' },
+      },
+      {
+        entity_id: 'a',
+        kind: 'assignment',
+        effective_from: t('13:00'),
+        effective_to: null,
+        data: { name: 'New name', queueId: 'q' },
+      },
+      {
+        entity_id: 'b',
+        kind: 'assignment',
+        effective_from: t('09:30'),
+        effective_to: t('15:00'),
+        data: { name: 'Insurance', queueId: 'q' },
+      },
+    ],
+    eligibility: [
+      {
+        operator_id: 'op',
+        assignment_id: 'a',
+        effective_from: t('08:00'),
+        effective_to: t('11:00'),
+      },
+      { operator_id: 'op', assignment_id: 'b', effective_from: t('09:30'), effective_to: null },
+    ],
+    shifts: [
+      { id: 'shift', operator_id: 'op', started_at: '2026-10-13T23:00:00Z', ended_at: t('16:00') },
+    ],
+    availability: [
+      { shift_id: 'shift', started_at: '2026-10-13T23:00:00Z', ended_at: t('12:00') },
+      { shift_id: 'shift', started_at: t('12:30'), ended_at: t('16:00') },
+    ],
+    operators: [{ id: 'op', name: 'Operator' }],
+    events: [
+      event(1, 'one', '08:30', 'waiting'),
+      event(2, 'one', '09:50', 'in_progress'),
+      event(3, 'one', '10:20', 'completed'),
+      event(4, 'two', '09:45', 'waiting'),
+      event(5, 'two', '09:55', 'in_progress'),
+      event(6, 'two', '10:05', 'cancelled'),
+    ],
+    sessions: [
+      session('s1', 'one', 'op', '09:50', '10:20'),
+      session('s2', 'one', 'other', '09:50', '10:20'),
+      session('s3', 'two', null, '09:55', '10:05', 'a', 'cancelled'),
+    ],
+  };
+}
+describe('shared Operations Room model', () => {
+  it('never projects modern configuration before coverage', () => {
+    expect(snapshot(model(), ms(t('07:59')))).toBeNull();
+    expect(summarize(model(), ms(t('07:59')), ms(t('09:00')))).toBeNull();
+  });
+  it('reconstructs added/removed/renamed assignments and staff moves at exact boundaries', () => {
+    const m = model();
+    expect(snapshot(m, ms(t('09:00')))!.assignments.map((a) => a.entity_id)).toEqual(['a']);
+    expect(snapshot(m, ms(t('10:00')))!.operators[0].assignments).toEqual(['a', 'b']);
+    expect(snapshot(m, ms(t('11:00')))!.operators[0].assignments).toEqual(['b']);
+    expect(snapshot(m, ms(t('12:59')))!.assignments[0].data.name).toBe('Banking');
+    expect(snapshot(m, ms(t('13:00')))!.assignments[0].data.name).toBe('New name');
+    expect(snapshot(m, ms(t('15:00')))!.assignments.map((a) => a.entity_id)).toEqual(['a']);
+  });
+  it('separates eligibility, on-shift, availability and service including carried shifts', () => {
+    const m = model();
+    expect(snapshot(m, ms(t('10:00')))!.operators[0]).toMatchObject({
+      onShift: true,
+      available: true,
+    });
+    expect(snapshot(m, ms(t('10:00')))!.operators[0].serving).toHaveLength(1);
+    expect(snapshot(m, ms(t('12:00')))!.operators[0]).toMatchObject({
+      onShift: true,
+      available: false,
+    });
+    expect(snapshot(m, ms(t('16:00')))!.operators[0]).toMatchObject({
+      onShift: false,
+      available: false,
+      assignments: ['b'],
+    });
+  });
+  it('conserves elapsed service across buckets, including cancellation and multiple participants', () => {
+    const m = model();
+    const a = summarize(m, ms(t('09:00')), ms(t('10:00')))!;
+    const b = summarize(m, ms(t('10:00')), ms(t('11:00')))!;
+    const whole = summarize(m, ms(t('09:00')), ms(t('11:00')))!;
+    expect(a.serviceMinutes).toBe(15);
+    expect(b.serviceMinutes).toBe(25);
+    expect(whole.serviceMinutes).toBe(40);
+    expect(a.serviceMinutes! + b.serviceMinutes!).toBe(whole.serviceMinutes);
+    expect(whole.completed).toBe(1);
+    expect(whole.cancelled).toBe(1);
+    expect(whole.duringService).toBe(1);
+    expect(whole.cancellationRate).toBe(0.5);
+    expect(whole.operators[0].busyMinutes).toBe(30);
+    expect(whole.unAttributedMinutes).toBe(10);
+    expect(whole.averageMinutes).toBe(20);
+    expect(whole.medianMinutes).toBe(20);
+  });
+  it('unions overlapping employee intervals rather than duplicating minutes', () => {
+    expect(
+      unionMinutes(
+        [session('a', 'x', 'op', '09:00', '09:30'), session('b', 'y', 'op', '09:15', '09:45')],
+        ms(t('09:00')),
+        ms(t('10:00')),
+      ),
+    ).toBe(45);
+  });
+  it('excludes migration-time partial sessions from full duration averages', () => {
+    const m = model();
+    m.sessions.forEach((s) => {
+      s.start_known = false;
+    });
+    const stats = summarize(m, ms(t('09:00')), ms(t('11:00')))!;
+    expect(stats.serviceMinutes).toBe(40);
+    expect(stats.averageMinutes).toBeNull();
+    expect(stats.medianMinutes).toBeNull();
+  });
+  it('distinguishes cancellation, expiration and no-show; missing duration stays unknown', () => {
+    const m = model();
+    m.sessions = [];
+    m.events.push(
+      { ...event(7, 'three', '10:30', 'cancelled'), reason: 'expired' },
+      event(8, 'four', '10:40', 'no_show'),
+    );
+    const result = summarize(m, ms(t('09:00')), ms(t('11:00')))!;
+    expect(result).toMatchObject({
+      completed: 1,
+      cancelled: 1,
+      expired: 1,
+      noShow: 1,
+      serviceMinutes: null,
+      averageMinutes: null,
+    });
+    expect(result.operators[0].busyMinutes).toBeNull();
+  });
+  it('uses one resource for shared assignments and never mutates the model', () => {
+    const m = model();
+    m.events = [event(1, 'x', '09:30', 'waiting'), event(2, 'y', '09:30', 'waiting', 'b')];
+    m.sessions = [];
+    const before = JSON.stringify(m);
+    const actual = simulate(m, ms(t('10:00')), ms(t('11:00')))!;
+    expect(actual.capacityMinutes).toBe(60);
+    expect(actual.backlogMinutes).toBe(0);
+    expect(actual.assignments.reduce((n, a) => n + a.serviceMinutes, 0)).toBe(20);
+    const paused = simulate(m, ms(t('10:00')), ms(t('11:00')), [
+      { operatorId: 'op', assignmentIds: ['a', 'b'], available: false },
+    ])!;
+    expect(paused.capacityMinutes).toBe(0);
+    expect(paused.backlogMinutes).toBe(20);
+    expect(JSON.stringify(m)).toBe(before);
+    expect(() =>
+      simulate(m, ms(t('10:00')), ms(t('11:00')), [
+        { operatorId: 'op', assignmentIds: ['foreign'], available: true },
+      ]),
+    ).toThrow('ineligible_operator');
+  });
+  it('does not fabricate duration assumptions and uses stable assignment colours', () => {
+    const m = model();
+    m.config[0].data.slot_duration = null;
+    expect(simulate(m, ms(t('10:00')), ms(t('11:00')))!.backlogMinutes).toBeNull();
+    expect(assignmentColor('a')).toBe(assignmentColor('a'));
+  });
+  it('carries open tickets, shifts and service across midnight without artificial endings', () => {
+    const m = model();
+    m.coverageStart = '2026-10-13T22:00:00Z';
+    m.config.forEach((c) => (c.effective_from = m.coverageStart));
+    m.events = [{ ...event(1, 'carry', '08:30', 'in_progress'), at: '2026-10-13T23:50:00Z' }];
+    m.sessions = [
+      {
+        ...session('carry', 'carry', 'op', '09:00', '09:30'),
+        started_at: '2026-10-13T23:50:00Z',
+        ended_at: null,
+        outcome: null,
+      },
+    ];
+    const state = snapshot(m, ms(t('00:10')))!;
+    expect(state.tickets[0].status).toBe('in_progress');
+    expect(state.operators[0].onShift).toBe(true);
+    expect(summarize(m, ms(t('00:00')), ms(t('00:10')))!.serviceMinutes).toBe(10);
+    expect(m.sessions[0].ended_at).toBeNull();
+  });
+});

@@ -701,3 +701,7 @@ the calendar and stays the source of truth; external calendars are optional mirr
 - [ ] **M6 — Resolve open decisions** (plan §10): read model shape · feed-token storage ·
   org follow · Google tier · free/busy · week view · cancelled-item visibility · feed locale ·
   expo-calendar dep. None of these block M1.
+
+## Operations Room
+
+Owner Pro, today-only Scene / Statistics / What-if with temporal staffing and measured workload. See [OPERATIONS_PLAN.md](OPERATIONS_PLAN.md) for findings, five phases and acceptance gates. History retained indefinitely; no historical-day UI in v1.

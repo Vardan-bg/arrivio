@@ -26,6 +26,7 @@ import { aiJobRoutes } from './routes/ai-jobs';
 import { realtime } from './plugins/realtime';
 import { attendanceRoutes } from './routes/attendance';
 import { placeRoutes } from './routes/places';
+import { operationsRoutes } from './routes/operations';
 
 export async function buildApp(options: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: options.logger ?? true });
@@ -60,6 +61,7 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
   await app.register(aiJobRoutes);
   await app.register(attendanceRoutes);
   await app.register(placeRoutes);
+  await app.register(operationsRoutes);
   await app.register(realtime);
 
   return app;

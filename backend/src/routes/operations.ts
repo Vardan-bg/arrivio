@@ -1,0 +1,224 @@
+import type { FastifyInstance } from 'fastify';
+import { sql } from '../db';
+import { getOrgRole } from '../lib/orgs';
+import { hasFeature } from '../lib/entitlements';
+import { getStaffRole } from '../lib/tickets';
+import type { OperationsTimeline } from '../lib/operations';
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_ROWS = 20000;
+
+export async function operationsRoutes(app: FastifyInstance) {
+  app.put<{ Params: { orgId: string }; Body: { timezone?: string; dayStartMinutes?: number } }>(
+    '/api/orgs/:orgId/operations/clock',
+    { preHandler: app.requireAuth },
+    async (req, reply) => {
+      if (!uuid.test(req.params.orgId)) return reply.code(400).send({ error: 'invalid_org' });
+      if ((await getOrgRole(req.params.orgId, req.userId)) !== 'owner')
+        return reply.code(403).send({ error: 'forbidden' });
+      const { timezone, dayStartMinutes = 0 } = req.body ?? {};
+      const zone =
+        timezone && (await sql`select 1 from pg_timezone_names where name=${timezone}`)[0];
+      if (
+        !zone ||
+        !Number.isInteger(dayStartMinutes) ||
+        dayStartMinutes < 0 ||
+        dayStartMinutes > 1439
+      ) {
+        return reply.code(400).send({ error: 'invalid_clock' });
+      }
+      await sql`update organizations set operations_timezone=${timezone!},operations_day_start=${dayStartMinutes} where id=${req.params.orgId}`;
+      return { ok: true };
+    },
+  );
+
+  // Presence is not an entitlement: all legitimate operators can record their work.
+  app.get<{ Params: { orgId: string } }>(
+    '/api/orgs/:orgId/operations/shift',
+    { preHandler: app.requireAuth },
+    async (req, reply) => {
+      if (!uuid.test(req.params.orgId)) return reply.code(400).send({ error: 'invalid_org' });
+      if (!(await getOrgRole(req.params.orgId, req.userId)))
+        return reply.code(403).send({ error: 'forbidden' });
+      const [shift] =
+        await sql`select s.*, exists(select 1 from operator_availability a where a.shift_id=s.id and a.ended_at is null) available
+        from operator_shifts s where org_id=${req.params.orgId} and operator_id=${req.userId} and ended_at is null`;
+      return { shift: shift ?? null };
+    },
+  );
+  app.post<{ Params: { orgId: string }; Body: { action?: 'start' | 'end' | 'pause' | 'resume' } }>(
+    '/api/orgs/:orgId/operations/shift',
+    { preHandler: app.requireAuth },
+    async (req, reply) => {
+      const orgId = req.params.orgId,
+        action = req.body?.action;
+      if (!uuid.test(orgId) || !action || !['start', 'end', 'pause', 'resume'].includes(action))
+        return reply.code(400).send({ error: 'invalid_action' });
+      // End/pause remain possible after membership removal; never strand an open shift.
+      const role = await getOrgRole(orgId, req.userId);
+      const result = await sql.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(hashtextextended(${`shift:${req.userId}`},0))`;
+        const [shift] =
+          await tx`select * from operator_shifts where operator_id=${req.userId} and ended_at is null for update`;
+        if (shift && shift.org_id !== orgId) return { error: 'shift_other_organization' };
+        if ((action === 'start' || action === 'resume') && !role) return { error: 'forbidden' };
+        if (!shift && action !== 'start') return { error: 'shift_not_started' };
+        if (action === 'start') {
+          if (shift) return { error: 'shift_already_started' };
+          const [created] =
+            await tx`insert into operator_shifts(org_id,operator_id) values(${orgId},${req.userId}) returning *`;
+          await tx`insert into operator_availability(shift_id,started_at) values(${created.id},${created.started_at})`;
+          return { shift: created };
+        }
+        const [busy] =
+          await tx`select 1 from operations_service_sessions where operator_id=${req.userId} and ended_at is null`;
+        if (busy && action !== 'resume') return { error: 'operator_serving' };
+        if (action === 'end' || action === 'pause') {
+          await tx`update operator_availability set ended_at=clock_timestamp() where shift_id=${shift!.id} and ended_at is null`;
+          if (action === 'end')
+            await tx`update operator_shifts set ended_at=clock_timestamp() where id=${shift!.id}`;
+        } else {
+          await tx`insert into operator_availability(shift_id) values(${shift!.id}) on conflict do nothing`;
+        }
+        return { ok: true };
+      });
+      if ('error' in result)
+        return reply.code(result.error === 'forbidden' ? 403 : 409).send(result);
+      return result;
+    },
+  );
+
+  // An additional participant must explicitly join. Eligibility never implies service.
+  app.post<{ Params: { id: string } }>(
+    '/api/tickets/:id/service/join',
+    { preHandler: app.requireAuth },
+    async (req, reply) => {
+      if (!uuid.test(req.params.id)) return reply.code(400).send({ error: 'invalid_ticket' });
+      const [ticket] =
+        await sql`select t.queue_id,t.assignment_id,q.organization_id from tickets t join queues q on q.id=t.queue_id where t.id=${req.params.id}`;
+      if (!ticket) return reply.code(404).send({ error: 'not_found' });
+      const role = await getStaffRole(ticket.queue_id, req.userId);
+      if (!role || role === 'monitor') return reply.code(403).send({ error: 'forbidden' });
+      const result = await sql.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(hashtextextended(${ticket.queue_id},0))`;
+        await tx`select pg_advisory_xact_lock(hashtextextended(${`service:${req.userId}`},0))`;
+        const [current] =
+          await tx`select status,assignment_id from tickets where id=${req.params.id} for update`;
+        if (current?.status !== 'in_progress' || !ticket.organization_id)
+          return { error: 'not_serving' };
+        if (
+          role !== 'owner' &&
+          !(
+            await tx`select 1 from operator_assignments where operator_id=${req.userId} and assignment_id=${current.assignment_id}`
+          )[0]
+        )
+          return { error: 'ineligible_operator' };
+        const [open] =
+          await tx`select ticket_id from operations_service_sessions where operator_id=${req.userId} and ended_at is null`;
+        if (open)
+          return open.ticket_id === req.params.id ? { ok: true } : { error: 'operator_busy' };
+        await tx`insert into operations_service_sessions(org_id,queue_id,ticket_id,assignment_id,operator_id)
+        values(${ticket.organization_id},${ticket.queue_id},${req.params.id},${current.assignment_id},${req.userId})`;
+        return { ok: true };
+      });
+      if ('error' in result) return reply.code(409).send(result);
+      return result;
+    },
+  );
+
+  app.get<{ Params: { orgId: string }; Querystring: { queueId?: string } }>(
+    '/api/orgs/:orgId/operations/timeline',
+    { preHandler: app.requireAuth },
+    async (req, reply) => {
+      const orgId = req.params.orgId;
+      if (!uuid.test(orgId) || (req.query.queueId && !uuid.test(req.query.queueId)))
+        return reply.code(400).send({ error: 'invalid_scope' });
+      if ((await getOrgRole(orgId, req.userId)) !== 'owner')
+        return reply.code(403).send({ error: 'forbidden' });
+      if (!(await hasFeature(req.userId, 'owner', 'operations_overview')))
+        return reply.code(402).send({ error: 'premium_required' });
+      if (
+        req.query.queueId &&
+        !(
+          await sql`select 1 from queues where id=${req.query.queueId} and organization_id=${orgId}`
+        )[0]
+      )
+        return reply.code(404).send({ error: 'not_found' });
+      const result = await sql.begin('isolation level repeatable read read only', async (tx) => {
+        const [org] =
+          await tx`select operations_timezone timezone,operations_day_start boundary from organizations where id=${orgId}`;
+        if (!org?.timezone) return { error: 'operations_timezone_required' };
+        // Convert both local dates separately: DST days are not always 24 hours.
+        const [day] = await tx`with local as (
+          select (current_timestamp at time zone ${org.timezone})-make_interval(mins=>${org.boundary}) t
+        ) select ((t::date+make_interval(mins=>${org.boundary})) at time zone ${org.timezone}) "dayStart",
+          (((t::date+1)+make_interval(mins=>${org.boundary})) at time zone ${org.timezone}) "dayEnd",current_timestamp "now" from local`;
+        const config =
+          await tx`select entity_id,kind,effective_from,effective_to,data from operations_config
+          where org_id=${orgId} and effective_from<${day.dayEnd} and (effective_to is null or effective_to>=${day.dayStart})
+          order by effective_from,id limit ${MAX_ROWS + 1}`;
+        const eligibility =
+          await tx`select operator_id,assignment_id,effective_from,effective_to from operations_eligibility
+          where org_id=${orgId} and effective_from<${day.dayEnd} and (effective_to is null or effective_to>=${day.dayStart}) limit ${MAX_ROWS + 1}`;
+        const shifts = await tx`select id,operator_id,started_at,ended_at from operator_shifts
+          where org_id=${orgId} and started_at<${day.dayEnd} and (ended_at is null or ended_at>=${day.dayStart}) limit ${MAX_ROWS + 1}`;
+        const availability =
+          await tx`select a.shift_id,a.started_at,a.ended_at from operator_availability a join operator_shifts s on s.id=a.shift_id
+          where s.org_id=${orgId} and a.started_at<${day.dayEnd} and (a.ended_at is null or a.ended_at>=${day.dayStart}) limit ${MAX_ROWS + 1}`;
+        const events =
+          await tx`select id::float8 id,ticket_id,queue_id,at,status,assignment_id,ticket_number,slot_start,
+          service_start,completion_time,
+          case when actor_id in (select operator_id from operator_shifts where org_id=${orgId}
+            union select operator_id from operations_eligibility where org_id=${orgId}
+            union select owner_id from organizations where id=${orgId}) then actor_id else null end actor_id,
+          case when actor_id is null then 'unknown' when actor_id in (select operator_id from operations_eligibility where org_id=${orgId}
+            union select owner_id from organizations where id=${orgId}) then 'staff' else 'customer' end actor_kind,
+          reason,baseline from (
+            select * from operations_ticket_events where org_id=${orgId} and at>=${day.dayStart} and at<${day.dayEnd}
+            union all
+            select * from operations_ticket_events where org_id=${orgId} and at<${day.dayStart}
+            and (effective_to is null or effective_to>=${day.dayStart}) and status in ('waiting','called','in_progress')
+          ) e order by at,id limit ${MAX_ROWS + 1}`;
+        const sessions =
+          await tx`select id,ticket_id,queue_id,assignment_id,operator_id,started_at,ended_at,outcome,start_known
+          from operations_service_sessions where org_id=${orgId} and started_at<${day.dayEnd}
+          and (ended_at is null or ended_at>=${day.dayStart}) limit ${MAX_ROWS + 1}`;
+        const operators =
+          await tx`select staff.operator_id id,coalesce(nullif(concat_ws(' ',p.first_name,p.last_name),''),'Former operator') name
+          from (select operator_id from operations_eligibility where org_id=${orgId}
+          and effective_from<${day.dayEnd} and (effective_to is null or effective_to>=${day.dayStart})
+          union select operator_id from operator_shifts where org_id=${orgId} and started_at<${day.dayEnd}
+          and (ended_at is null or ended_at>=${day.dayStart})
+          union select operator_id from operations_service_sessions where org_id=${orgId} and started_at<${day.dayEnd}
+          and (ended_at is null or ended_at>=${day.dayStart})) staff
+          left join profiles p on p.id=staff.operator_id where staff.operator_id is not null limit ${MAX_ROWS + 1}`;
+        const [coverage] =
+          await tx`select greatest(min(effective_from),(select started_at from operations_history_epoch)) start from operations_config where org_id=${orgId}`;
+        if (
+          [config, eligibility, shifts, availability, events, sessions, operators].some(
+            (rows) => rows.length > MAX_ROWS,
+          )
+        )
+          return { error: 'operations_payload_limit' };
+        const payload = {
+          orgId,
+          timezone: org.timezone,
+          ...day,
+          coverageStart: coverage?.start ?? day.now,
+          config,
+          eligibility,
+          shifts,
+          availability,
+          events,
+          sessions,
+          operators,
+        };
+        if (JSON.stringify(payload).length > 4000000) return { error: 'operations_payload_limit' };
+        // Normalize Postgres Date values into the same ISO contract used on the client.
+        return JSON.parse(JSON.stringify(payload)) as OperationsTimeline;
+      });
+      if ('error' in result) return reply.code(409).send(result);
+      return result;
+    },
+  );
+}
