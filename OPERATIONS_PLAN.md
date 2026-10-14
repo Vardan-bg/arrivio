@@ -184,3 +184,44 @@ file existence alone does not establish completion of any phase.
   no-shift/paused/wrong-scope rejection, start-versus-end race, standalone sessions,
   mixed timezones, unknown UI state and serving-versus-available labels. Device/browser
   visual verification and full backend-suite validation remain for later delivery gates.
+
+### Third checkpoint — owner queue page and development preview
+
+- Owner queue management now links to `/[locale]/owner/queues/:id/operations`.
+  The real page reads the owner/Pro-gated timeline for its queue and handles permission,
+  missing organization and load failures explicitly. Sample data is never substituted
+  into a failed production read. Stale responses after queue navigation are ignored.
+- `/[locale]/operations-preview` is a development-only sample view of the same component;
+  production renders a home redirect. Local preview: `http://localhost:8082/en/operations-preview`.
+  Metro runs in the topic checkout on 8082, with its local backend on 3001 so the existing
+  server on 3000 is not interrupted. No deployment or main-worktree edits.
+- All three tabs are interactive: assignment-level cat clusters with exact counts and
+  shared puppy eligibility highlights; range statistics, cancellation timeline/denominator,
+  mean/median known request durations and measured staff workload; read-only availability
+  and assignment-subset scenarios with baseline/backlog comparisons. Professional display,
+  local replay, earlier-today selection and precise elapsed-minute entry are connected.
+- Ticket signals, focus, manual refresh and a day-boundary timer reload the real payload.
+  Configuration/shift signals across other queues and advancing live elapsed time still
+  need the shared organization refresh integration. The page labels its current read
+  “Latest snapshot”; this checkpoint is not a claim that all live monitoring is finished.
+- Duration means now require the actual service start and terminal session, including
+  every available redirect segment. Missing earlier segments remain unknown. Terminal
+  transitions at range starts count once under half-open bucket boundaries. Removed
+  assignment references with waiting customers still render an unknown-history group.
+- The scenario engine remains the phase-2 preview described above. It now uses leaf
+  assignments correctly, rejects unknown ongoing remaining durations and exposes an
+  explicit calculation limit rather than hanging or silently inventing results. Its
+  minute-step worst-case scan budget is 2 million; replace this with an event-driven
+  shared resource engine for full temporal/capacity behavior. This is pending work,
+  not a scope reduction. The assumptions and unknown reasons are visible in the UI.
+- Measured pure-engine preview: 1,000 open tickets / 3 shared operators / 60 minutes,
+  20 runs: median **3.97 ms**, maximum **31.19 ms** on this dev machine. A 20,000-ticket
+  long scenario returned the explicit limit in **77.00 ms**. Artifact: `.tmp/room-benchmark.json`.
+  No per-frame or scenario-slider database queries. SVG paths keep each pet compact.
+- Regression: **153 client tests**, client typecheck/lint (two existing warnings),
+  backend typecheck and **26 Operations integration/model tests** passed. Local web
+  export compiled successfully into `.tmp/operations-export`; it was not published.
+  Browser visual inspection was blocked by automatic approval review's usage-limit
+  failure; it remains unverified. Desktop interior, responsive visual QA, employee-report
+  semantics, archival lifecycle, detailed capacity, charts and remaining phase-5 proof
+  remain open. No approved feature is removed or marked complete prematurely.

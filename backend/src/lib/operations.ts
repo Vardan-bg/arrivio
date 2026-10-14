@@ -99,7 +99,7 @@ export function unionMinutes(
   return total / 60000;
 }
 export function snapshot(model: OperationsTimeline, at: number, queueId?: string) {
-  if (at < ms(model.coverageStart) || at > ms(model.now)) return null;
+  if (!Number.isFinite(at) || at < ms(model.coverageStart) || at > ms(model.now)) return null;
   const config = model.config.filter((c) => effective(c.effective_from, c.effective_to, at));
   const queues = config.filter((c) => c.kind === 'queue' && (!queueId || c.entity_id === queueId));
   const assignments = config.filter(
@@ -132,13 +132,24 @@ export function snapshot(model: OperationsTimeline, at: number, queueId?: string
   return { queues, assignments, tickets, operators, eligibility };
 }
 export function summarize(model: OperationsTimeline, from: number, to: number, queueId?: string) {
-  if (from < ms(model.coverageStart) || to > ms(model.now) || to <= from) return null;
+  if (
+    !Number.isFinite(from) ||
+    !Number.isFinite(to) ||
+    from < ms(model.coverageStart) ||
+    to > ms(model.now) ||
+    to <= from
+  )
+    return null;
   const initial = snapshot(model, from, queueId)!;
   const exposed = new Set(
     initial.tickets.filter((t) => activeStatuses.has(t.status)).map((t) => t.ticket_id),
   );
   const outcomes = new Map<string, TicketEvent>();
-  const last = new Map(initial.tickets.map((t) => [t.ticket_id, t.status]));
+  // The bucket includes its left boundary: previous state must be strictly earlier.
+  const last = new Map<string, string>();
+  for (const e of [...model.events].sort((a, b) => ms(a.at) - ms(b.at) || a.id - b.id)) {
+    if (ms(e.at) < from && (!queueId || e.queue_id === queueId)) last.set(e.ticket_id, e.status);
+  }
   for (const e of [...model.events].sort((a, b) => ms(a.at) - ms(b.at) || a.id - b.id)) {
     if (ms(e.at) < from || ms(e.at) >= to || (queueId && e.queue_id !== queueId)) continue;
     exposed.add(e.ticket_id);
@@ -156,11 +167,30 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
   for (const s of sessions) byTicket.set(s.ticket_id, [...(byTicket.get(s.ticket_id) ?? []), s]);
   // Elapsed request minutes are unioned across participants. Staff minutes remain separate.
   const serviceMinutes = [...byTicket.values()].reduce((n, s) => n + unionMinutes(s, from, to), 0);
-  const finished = [...byTicket.values()].filter(
-    (ss) =>
-      ss.every((s) => s.ended_at !== null && s.start_known !== false) &&
-      ss.some((s) => s.ended_at && ms(s.ended_at) >= from && ms(s.ended_at) < to),
-  );
+  // Full request duration is not the last redirect segment or a bucket's clipped time.
+  // The day payload may lack earlier segments; require evidence of the actual start.
+  const finished = terminal
+    .filter((e) => e.status === 'completed' || e.status === 'cancelled')
+    .map((e) => ({
+      event: e,
+      sessions: model.sessions.filter(
+        (s) => s.ticket_id === e.ticket_id && (!queueId || s.queue_id === queueId),
+      ),
+    }))
+    .filter(
+      ({ event, sessions: ss }) =>
+        event.service_start &&
+        ss.length > 0 &&
+        ss.every((s) => s.ended_at !== null && s.start_known !== false) &&
+        Math.abs(Math.min(...ss.map((s) => ms(s.started_at))) - ms(event.service_start!)) < 1000 &&
+        ss.some(
+          (s) =>
+            s.outcome === event.status &&
+            s.ended_at &&
+            Math.abs(ms(s.ended_at) - ms(event.at)) < 1000,
+        ),
+    )
+    .map(({ sessions: ss }) => ss);
   const durations = finished
     .map((ss) => unionMinutes(ss, -Infinity, Infinity))
     .filter(Number.isFinite)
@@ -172,7 +202,15 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
       2
     : null;
   const assignmentIds = new Set([
-    ...initial.assignments.map((a) => a.entity_id),
+    ...model.config
+      .filter(
+        (c) =>
+          c.kind === 'assignment' &&
+          (!queueId || !c.data.queueId || c.data.queueId === queueId) &&
+          ms(c.effective_from) < to &&
+          (!c.effective_to || ms(c.effective_to) > from),
+      )
+      .map((c) => c.entity_id),
     ...terminal.map((t) => t.assignment_id),
     ...sessions.map((s) => s.assignment_id),
   ]);
@@ -244,6 +282,13 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
   };
 }
 export type StaffOverride = { operatorId: string; assignmentIds: string[]; available: boolean };
+export type SimulationResult = {
+  unknown: boolean;
+  backlogMinutes: number | null;
+  capacityMinutes: number | null;
+  assignments: { id: string; serviceMinutes: number; backlogMinutes: number }[];
+  reason?: 'duration_unknown' | 'ongoing_unknown' | 'scenario_limit';
+};
 /** Forecast assumptions: no invented arrivals; one-minute deterministic service quantum. */
 export function simulate(
   model: OperationsTimeline,
@@ -251,15 +296,17 @@ export function simulate(
   end: number,
   overrides: StaffOverride[] = [],
   queueId?: string,
-) {
+): SimulationResult | null {
   const base = snapshot(model, at); // Always org-wide: shared employees cannot be duplicated by queue selection.
-  if (!base || end <= at || end > ms(model.dayEnd)) return null;
+  if (!base || !Number.isFinite(end) || end <= at || end > ms(model.dayEnd)) return null;
   for (const o of overrides) {
     const op = base.operators.find((p) => p.id === o.operatorId);
     if (!op || o.assignmentIds.some((id) => !op.assignments.includes(id)))
       throw new Error('ineligible_operator');
   }
-  const assignments = base.assignments.filter((a) => !a.data.archived_at && !a.data.parent_id);
+  const assignments = base.assignments.filter(
+    (a) => !a.data.archived_at && !base.assignments.some((c) => c.data.parent_id === a.entity_id),
+  );
   const queueById = new Map(base.queues.map((q) => [q.entity_id, q]));
   const jobs = base.tickets
     .filter((t) => activeStatuses.has(t.status))
@@ -277,8 +324,36 @@ export function simulate(
       };
     })
     .sort((a, b) => a.arrival - b.arrival || a.id.localeCompare(b.id));
+  // The preview must not restart or assume completion of an ongoing request.
+  // Remaining-duration modeling is implemented in the next capacity-engine slice.
+  if (base.tickets.some((t) => t.status === 'in_progress'))
+    return {
+      unknown: true,
+      backlogMinutes: null,
+      capacityMinutes: null,
+      assignments: [],
+      reason: 'ongoing_unknown',
+    };
   if (jobs.some((j) => j.remaining === null))
-    return { unknown: true as const, backlogMinutes: null, capacityMinutes: null, assignments: [] };
+    return {
+      unknown: true,
+      backlogMinutes: null,
+      capacityMinutes: null,
+      assignments: [],
+      reason: 'duration_unknown',
+    };
+  // Bound the current minute-step preview's worst-case scans instead of freezing the UI.
+  if (
+    (jobs.length + assignments.length) * base.operators.length * Math.ceil((end - at) / 60000) >
+    2000000
+  )
+    return {
+      unknown: true,
+      backlogMinutes: null,
+      capacityMinutes: null,
+      assignments: [],
+      reason: 'scenario_limit',
+    };
   const workers = base.operators.map((op) => {
     const override = overrides.find((o) => o.operatorId === op.id);
     return {

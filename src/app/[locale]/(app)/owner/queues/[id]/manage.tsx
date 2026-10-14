@@ -23,6 +23,7 @@ import { useLocalizedEntityName } from '@/hooks/use-localized-entity-name';
 import { Button } from '@/components/button';
 import { SOUND_NAMES, playCallSound } from '@/lib/sound';
 
+import { PremiumButton } from '@/components/premium';
 import { getQueueById, updateQueue, duplicateQueue } from '@/lib/api/queues';
 import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { getMyOrganization } from '@/lib/api/organizations';
@@ -356,6 +357,7 @@ export default function QueueManageScreen() {
             title={t('queue.manage.sectionOperators')}
             onPress={() => router.push(`${lhref('')}/owner/queues/${id}/operators` as any)}
           />
+          <PremiumButton title={t('operations.room.title')} onPress={() => router.push(lhref(`/owner/queues/${id}/operations`) as any)} />
           {modeCfg.assignments && (
             <Button
               title={t('queue.manage.sectionAssignments')}

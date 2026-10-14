@@ -107,11 +107,11 @@ function model(): OperationsTimeline {
     operators: [{ id: 'op', name: 'Operator' }],
     events: [
       event(1, 'one', '08:30', 'waiting'),
-      event(2, 'one', '09:50', 'in_progress'),
-      event(3, 'one', '10:20', 'completed'),
+      { ...event(2, 'one', '09:50', 'in_progress'), service_start: t('09:50') },
+      { ...event(3, 'one', '10:20', 'completed'), service_start: t('09:50') },
       event(4, 'two', '09:45', 'waiting'),
-      event(5, 'two', '09:55', 'in_progress'),
-      event(6, 'two', '10:05', 'cancelled'),
+      { ...event(5, 'two', '09:55', 'in_progress'), service_start: t('09:55') },
+      { ...event(6, 'two', '10:05', 'cancelled'), service_start: t('09:55') },
     ],
     sessions: [
       session('s1', 'one', 'op', '09:50', '10:20'),
@@ -178,6 +178,25 @@ describe('shared Operations Room model', () => {
       ),
     ).toBe(45);
   });
+  it('counts transitions at a bucket start once and preserves complete durations across buckets', () => {
+    const m = model();
+    const before = summarize(m, ms(t('09:00')), ms(t('10:20')))!;
+    const after = summarize(m, ms(t('10:20')), ms(t('11:00')))!;
+    expect(before.completed).toBe(0);
+    expect(after.completed).toBe(1);
+    expect(after.averageMinutes).toBe(30);
+    expect(summarize(m, ms(t('09:00')), ms(t('11:00')))!.completed).toBe(
+      before.completed + after.completed,
+    );
+  });
+  it('keeps a duration unknown when earlier redirect segments are missing from the day payload', () => {
+    const m = model();
+    m.sessions = m.sessions
+      .filter((s) => s.ticket_id === 'one')
+      .map((s) => ({ ...s, started_at: t('10:10') }));
+    expect(summarize(m, ms(t('10:00')), ms(t('11:00')))!.averageMinutes).toBeNull();
+    expect(summarize(m, NaN, ms(t('11:00')))).toBeNull();
+  });
   it('excludes migration-time partial sessions from full duration averages', () => {
     const m = model();
     m.sessions.forEach((s) => {
@@ -232,6 +251,27 @@ describe('shared Operations Room model', () => {
     m.config[0].data.slot_duration = null;
     expect(simulate(m, ms(t('10:00')), ms(t('11:00')))!.backlogMinutes).toBeNull();
     expect(assignmentColor('a')).toBe(assignmentColor('a'));
+  });
+  it('uses actual leaf assignments, not their grouping parents', () => {
+    const m = model();
+    m.config.push({
+      entity_id: 'group',
+      kind: 'assignment',
+      effective_from: t('08:00'),
+      effective_to: null,
+      data: { name: 'Group', queueId: 'q' },
+    });
+    m.config.find((c) => c.entity_id === 'a')!.data.parent_id = 'group';
+    m.events = [event(1, 'leaf', '09:30', 'waiting')];
+    m.sessions = [];
+    expect(simulate(m, ms(t('10:00')), ms(t('10:15')))!.backlogMinutes).toBe(0);
+  });
+  it('keeps unknown ongoing duration and oversized preview scenarios explicit', () => {
+    const m = model();
+    expect(simulate(m, ms(t('10:00')), ms(t('11:00')))!.reason).toBe('ongoing_unknown');
+    m.events = Array.from({ length: 20000 }, (_, i) => event(i, 'ticket-' + i, '09:30', 'waiting'));
+    m.sessions = [];
+    expect(simulate(m, ms(t('10:00')), ms(t('17:00')))!.reason).toBe('scenario_limit');
   });
   it('carries open tickets, shifts and service across midnight without artificial endings', () => {
     const m = model();
