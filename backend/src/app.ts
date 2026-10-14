@@ -25,6 +25,7 @@ import { localeRoutes } from './routes/locales';
 import { aiJobRoutes } from './routes/ai-jobs';
 import { realtime } from './plugins/realtime';
 import { attendanceRoutes } from './routes/attendance';
+import { placeRoutes } from './routes/places';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: true });
@@ -58,6 +59,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(localeRoutes);
   await app.register(aiJobRoutes);
   await app.register(attendanceRoutes);
+  await app.register(placeRoutes);
   await app.register(realtime);
 
   return app;

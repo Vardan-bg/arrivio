@@ -43,7 +43,7 @@ export function ServiceCard({ service, href }: ServiceCardProps) {
           </View>
         )}
         <View style={styles.body}>
-          <ThemedText type="smallBold" numberOfLines={1}>
+          <ThemedText type="smallBold" numberOfLines={2}>
             {service.name}
           </ThemedText>
           {service.organizationName ? (

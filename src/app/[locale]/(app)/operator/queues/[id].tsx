@@ -9,11 +9,14 @@ import { ThemedView } from '@/components/themed-view';
 import { AttendanceStaffConsole } from '@/components/attendance-staff-console';
 import { QRScanner } from '@/components/qr-scanner';
 import { RefreshableScrollView } from '@/components/refreshable';
+import { RecordGrid } from '@/components/record-grid';
+import { ViewModeToggle } from '@/components/view-mode-toggle';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
+import { useRecordsView } from '@/hooks/use-records-view';
 import { getQueueById } from '@/lib/api/queues';
 import { redirectTicket, updateTicketStatus } from '@/lib/api/tickets';
 import { getMyOperatorAssignmentIds, getQueueOperators } from '@/lib/api/operators';
@@ -42,6 +45,7 @@ export default function OperatorQueueScreen() {
   const [assignmentNames, setAssignmentNames] = useState<Record<string, string>>({});
   const [myAssignmentIds, setMyAssignmentIds] = useState<string[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [ticketView, setTicketView] = useRecordsView('recordsView.operatorTickets');
   const [operators, setOperators] = useState<QueueOperator[]>([]);
   const [redirectTarget, setRedirectTarget] = useState<string | null>(null);
   const [showScanner, setShowScanner] = useState(false);
@@ -298,11 +302,14 @@ export default function OperatorQueueScreen() {
       >
         <View style={styles.historyRow}>
           <ThemedText type="small">{t('queue.waiting', { count: waiting.length })}</ThemedText>
-          <Pressable onPress={() => setShowHistory((s) => !s)}>
-            <ThemedText type="link">
-              {showHistory ? t('queue.showQueue') : t('queue.showHistory')}
-            </ThemedText>
-          </Pressable>
+          <View style={styles.historyActions}>
+            <ViewModeToggle value={ticketView} onChange={setTicketView} />
+            <Pressable onPress={() => setShowHistory((s) => !s)}>
+              <ThemedText type="link">
+                {showHistory ? t('queue.showQueue') : t('queue.showHistory')}
+              </ThemedText>
+            </Pressable>
+          </View>
         </View>
         {myAssignmentIds.length > 0 && (
           <ThemedText type="small" style={styles.filterHint}>
@@ -322,174 +329,184 @@ export default function OperatorQueueScreen() {
             )}
           </ThemedView>
         )}
-        {visibleTickets.map((item) => (
-          <ThemedView key={item.id} style={[styles.ticketCard, { borderColor: theme.border }]}>
-            <ThemedView style={styles.ticketRow}>
-              <ThemedView>
-                <ThemedText type="subtitle">
-                  {item.ticket_number ??
-                    (item.checked_in_at && !item.profile?.first_name && !item.profile?.last_name
-                      ? t('queue.walkIn')
-                      : t('queue.yourTicket'))}
-                </ThemedText>
-                {item.position != null && (
-                  <ThemedText type="small">
-                    {t('queue.positionLabel', { position: item.position })}
+        <View style={styles.gridWrap}>
+          <RecordGrid view={ticketView} minItemWidth={280} gap={Spacing.two}>
+            {visibleTickets.map((item) => (
+              <ThemedView key={item.id} style={[styles.ticketCard, { borderColor: theme.border }]}>
+                <ThemedView style={styles.ticketRow}>
+                  <ThemedView>
+                    <ThemedText type="subtitle">
+                      {item.ticket_number ??
+                        (item.checked_in_at && !item.profile?.first_name && !item.profile?.last_name
+                          ? t('queue.walkIn')
+                          : t('queue.yourTicket'))}
+                    </ThemedText>
+                    {item.position != null && (
+                      <ThemedText type="small">
+                        {t('queue.positionLabel', { position: item.position })}
+                      </ThemedText>
+                    )}
+                  </ThemedView>
+                  <ThemedView
+                    style={[
+                      styles.statusBadge,
+                      item.status === 'waiting' && styles.badgePending,
+                      item.status === 'called' && styles.badgeCalled,
+                      item.status === 'in_progress' && styles.badgeProgress,
+                      item.status === 'completed' && styles.badgeDone,
+                      item.status === 'cancelled' && styles.badgeCancelled,
+                      item.status === 'no_show' && styles.badgeNoShow,
+                    ]}
+                  >
+                    <ThemedText style={styles.statusText}>
+                      {t(`queue.ticketStatus.${item.status}`)}
+                    </ThemedText>
+                  </ThemedView>
+                </ThemedView>
+                {item.status === 'waiting' && !item.checked_in_at && (
+                  <ThemedText type="small" style={{ color: '#dc2626' }}>
+                    {t('queue.notCheckedIn')}
                   </ThemedText>
                 )}
-              </ThemedView>
-              <ThemedView
-                style={[
-                  styles.statusBadge,
-                  item.status === 'waiting' && styles.badgePending,
-                  item.status === 'called' && styles.badgeCalled,
-                  item.status === 'in_progress' && styles.badgeProgress,
-                  item.status === 'completed' && styles.badgeDone,
-                  item.status === 'cancelled' && styles.badgeCancelled,
-                  item.status === 'no_show' && styles.badgeNoShow,
-                ]}
-              >
-                <ThemedText style={styles.statusText}>
-                  {t(`queue.ticketStatus.${item.status}`)}
-                </ThemedText>
-              </ThemedView>
-            </ThemedView>
-            {item.status === 'waiting' && !item.checked_in_at && (
-              <ThemedText type="small" style={{ color: '#dc2626' }}>
-                {t('queue.notCheckedIn')}
-              </ThemedText>
-            )}
-            {item.checked_in_at && (
-              <ThemedText type="small" style={{ color: '#16a34a' }}>
-                {t('queue.checkedIn')}{' '}
-                {new Date(item.checked_in_at).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </ThemedText>
-            )}
-            {item.assignment_id && assignmentNames[item.assignment_id] && (
-              <ThemedText type="smallBold">{assignmentNames[item.assignment_id]}</ThemedText>
-            )}
-            {item.user_id === null ? (
-              <ThemedText type="small">{t('queue.deletedUser')}</ThemedText>
-            ) : (
-              item.profile && (
-                <ThemedText type="small">
-                  {item.profile.first_name ?? ''} {item.profile.last_name ?? ''}
-                </ThemedText>
-              )
-            )}
-            {item.slot_start && (
-              <ThemedText type="small">
-                {new Date(item.slot_start).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-                {item.slot_end
-                  ? ` - ${new Date(item.slot_end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                  : ''}
-              </ThemedText>
-            )}
-
-            {item.status === 'waiting' && (
-              <ThemedView style={styles.ticketActions}>
-                <Pressable
-                  style={styles.smallBtn}
-                  onPress={() => handleTicketAction(item.id, 'called')}
-                >
-                  <ThemedText style={styles.btnText}>{t('queue.call')}</ThemedText>
-                </Pressable>
-                {operators.length > 0 && (
-                  <Pressable
-                    style={styles.smallBtnNeutral}
-                    onPress={() => setRedirectTarget(redirectTarget === item.id ? null : item.id)}
-                  >
-                    <ThemedText style={styles.btnText}>{t('queue.redirect')}</ThemedText>
-                  </Pressable>
+                {item.checked_in_at && (
+                  <ThemedText type="small" style={{ color: '#16a34a' }}>
+                    {t('queue.checkedIn')}{' '}
+                    {new Date(item.checked_in_at).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </ThemedText>
                 )}
-                <Pressable
-                  style={styles.smallBtnDanger}
-                  onPress={() => handleTicketAction(item.id, 'cancelled')}
-                >
-                  <ThemedText style={styles.btnText}>{t('common.cancel')}</ThemedText>
-                </Pressable>
-              </ThemedView>
-            )}
-            {item.status === 'called' && (
-              <ThemedView style={styles.ticketActions}>
-                <Pressable
-                  style={styles.smallBtn}
-                  onPress={() => handleTicketAction(item.id, 'called')}
-                >
-                  <ThemedText style={styles.btnText}>{t('queue.call')}</ThemedText>
-                </Pressable>
-                <Pressable
-                  style={styles.smallBtn}
-                  onPress={() => handleTicketAction(item.id, 'in_progress')}
-                >
-                  <ThemedText style={styles.btnText}>{t('queue.start')}</ThemedText>
-                </Pressable>
-                {operators.length > 0 && (
-                  <Pressable
-                    style={styles.smallBtnNeutral}
-                    onPress={() => setRedirectTarget(redirectTarget === item.id ? null : item.id)}
-                  >
-                    <ThemedText style={styles.btnText}>{t('queue.redirect')}</ThemedText>
-                  </Pressable>
+                {item.assignment_id && assignmentNames[item.assignment_id] && (
+                  <ThemedText type="smallBold">{assignmentNames[item.assignment_id]}</ThemedText>
                 )}
-                <Pressable
-                  style={styles.smallBtnNeutral}
-                  onPress={() => handleTicketAction(item.id, 'no_show')}
-                >
-                  <ThemedText style={styles.btnText}>{t('queue.noShow')}</ThemedText>
-                </Pressable>
-                <Pressable
-                  style={styles.smallBtnDanger}
-                  onPress={() => handleTicketAction(item.id, 'cancelled')}
-                >
-                  <ThemedText style={styles.btnText}>{t('common.cancel')}</ThemedText>
-                </Pressable>
-              </ThemedView>
-            )}
-            {redirectTarget === item.id && operators.length > 0 && (
-              <ThemedView style={styles.redirectPicker}>
-                <ThemedText type="small" style={styles.redirectLabel}>
-                  {t('queue.redirectTo')}
-                </ThemedText>
-                {operators.map((op) => (
-                  <Pressable
-                    key={op.operator_id}
-                    style={styles.redirectOpBtn}
-                    onPress={() => handleRedirect(item.id, op.operator_id)}
-                  >
-                    <ThemedText style={styles.btnText}>
-                      {op.profile?.first_name ?? ''} {op.profile?.last_name ?? ''}
+                {item.user_id === null ? (
+                  <ThemedText type="small">{t('queue.deletedUser')}</ThemedText>
+                ) : (
+                  item.profile && (
+                    <ThemedText type="small">
+                      {item.profile.first_name ?? ''} {item.profile.last_name ?? ''}
                     </ThemedText>
-                  </Pressable>
-                ))}
-              </ThemedView>
-            )}
-            {item.status === 'in_progress' && (
-              <ThemedView style={styles.ticketActions}>
-                <Pressable
-                  style={styles.smallBtn}
-                  onPress={() => handleTicketAction(item.id, 'completed')}
-                >
-                  <ThemedText style={styles.btnText}>{t('queue.complete')}</ThemedText>
-                </Pressable>
-                {operators.length > 0 && (
-                  <Pressable
-                    style={styles.smallBtnNeutral}
-                    onPress={() => setRedirectTarget(redirectTarget === item.id ? null : item.id)}
-                  >
-                    <ThemedText style={styles.btnText}>{t('queue.redirect')}</ThemedText>
-                  </Pressable>
+                  )
+                )}
+                {item.slot_start && (
+                  <ThemedText type="small">
+                    {new Date(item.slot_start).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                    {item.slot_end
+                      ? ` - ${new Date(item.slot_end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                      : ''}
+                  </ThemedText>
+                )}
+
+                {item.status === 'waiting' && (
+                  <ThemedView style={styles.ticketActions}>
+                    <Pressable
+                      style={styles.smallBtn}
+                      onPress={() => handleTicketAction(item.id, 'called')}
+                    >
+                      <ThemedText style={styles.btnText}>{t('queue.call')}</ThemedText>
+                    </Pressable>
+                    {operators.length > 0 && (
+                      <Pressable
+                        style={styles.smallBtnNeutral}
+                        onPress={() =>
+                          setRedirectTarget(redirectTarget === item.id ? null : item.id)
+                        }
+                      >
+                        <ThemedText style={styles.btnText}>{t('queue.redirect')}</ThemedText>
+                      </Pressable>
+                    )}
+                    <Pressable
+                      style={styles.smallBtnDanger}
+                      onPress={() => handleTicketAction(item.id, 'cancelled')}
+                    >
+                      <ThemedText style={styles.btnText}>{t('common.cancel')}</ThemedText>
+                    </Pressable>
+                  </ThemedView>
+                )}
+                {item.status === 'called' && (
+                  <ThemedView style={styles.ticketActions}>
+                    <Pressable
+                      style={styles.smallBtn}
+                      onPress={() => handleTicketAction(item.id, 'called')}
+                    >
+                      <ThemedText style={styles.btnText}>{t('queue.call')}</ThemedText>
+                    </Pressable>
+                    <Pressable
+                      style={styles.smallBtn}
+                      onPress={() => handleTicketAction(item.id, 'in_progress')}
+                    >
+                      <ThemedText style={styles.btnText}>{t('queue.start')}</ThemedText>
+                    </Pressable>
+                    {operators.length > 0 && (
+                      <Pressable
+                        style={styles.smallBtnNeutral}
+                        onPress={() =>
+                          setRedirectTarget(redirectTarget === item.id ? null : item.id)
+                        }
+                      >
+                        <ThemedText style={styles.btnText}>{t('queue.redirect')}</ThemedText>
+                      </Pressable>
+                    )}
+                    <Pressable
+                      style={styles.smallBtnNeutral}
+                      onPress={() => handleTicketAction(item.id, 'no_show')}
+                    >
+                      <ThemedText style={styles.btnText}>{t('queue.noShow')}</ThemedText>
+                    </Pressable>
+                    <Pressable
+                      style={styles.smallBtnDanger}
+                      onPress={() => handleTicketAction(item.id, 'cancelled')}
+                    >
+                      <ThemedText style={styles.btnText}>{t('common.cancel')}</ThemedText>
+                    </Pressable>
+                  </ThemedView>
+                )}
+                {redirectTarget === item.id && operators.length > 0 && (
+                  <ThemedView style={styles.redirectPicker}>
+                    <ThemedText type="small" style={styles.redirectLabel}>
+                      {t('queue.redirectTo')}
+                    </ThemedText>
+                    {operators.map((op) => (
+                      <Pressable
+                        key={op.operator_id}
+                        style={styles.redirectOpBtn}
+                        onPress={() => handleRedirect(item.id, op.operator_id)}
+                      >
+                        <ThemedText style={styles.btnText}>
+                          {op.profile?.first_name ?? ''} {op.profile?.last_name ?? ''}
+                        </ThemedText>
+                      </Pressable>
+                    ))}
+                  </ThemedView>
+                )}
+                {item.status === 'in_progress' && (
+                  <ThemedView style={styles.ticketActions}>
+                    <Pressable
+                      style={styles.smallBtn}
+                      onPress={() => handleTicketAction(item.id, 'completed')}
+                    >
+                      <ThemedText style={styles.btnText}>{t('queue.complete')}</ThemedText>
+                    </Pressable>
+                    {operators.length > 0 && (
+                      <Pressable
+                        style={styles.smallBtnNeutral}
+                        onPress={() =>
+                          setRedirectTarget(redirectTarget === item.id ? null : item.id)
+                        }
+                      >
+                        <ThemedText style={styles.btnText}>{t('queue.redirect')}</ThemedText>
+                      </Pressable>
+                    )}
+                  </ThemedView>
                 )}
               </ThemedView>
-            )}
-          </ThemedView>
-        ))}
+            ))}
+          </RecordGrid>
+        </View>
       </RefreshableScrollView>
     </SafeAreaView>
   );
@@ -505,6 +522,7 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
   },
   scrollContent: { paddingBottom: Spacing.four },
+  gridWrap: { paddingHorizontal: Spacing.four, marginTop: Spacing.two },
   infoCard: { padding: Spacing.four, gap: Spacing.one, borderBottomWidth: 1 },
   callNextRow: {
     flexDirection: 'row',
@@ -523,8 +541,6 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     borderRadius: Spacing.two,
     gap: Spacing.one,
-    marginHorizontal: Spacing.four,
-    marginTop: Spacing.two,
     borderWidth: 1,
   },
   ticketRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -583,6 +599,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     marginTop: Spacing.two,
   },
+  historyActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   filterHint: { paddingHorizontal: Spacing.four, opacity: 0.7 },
   statusBadge: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, borderRadius: 12 },
   statusText: { color: '#fff', fontSize: 12, fontWeight: '600' },

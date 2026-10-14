@@ -795,9 +795,24 @@
     "bookAt": "Reservar {{time}}",
     "book": "Reservar",
     "errSlotTaken": "Ese hueco se acaba de ocupar.",
-    "errExpired": "La reserva expiró. Elige un hueco libre para reservar."
-  },
-  "payment": {
+      "errExpired": "La reserva expiró. Elige un hueco libre para reservar."
+    },
+    "places": {
+      "title": "Mis lugares",
+      "all": "Todo",
+      "bookings": "Reservas",
+      "events": "Eventos",
+      "alerts": "Alertas",
+      "claim": "Reclamar",
+      "manage": "Gestionar",
+      "remove": "Eliminar",
+      "showPast": "Ver anteriores",
+      "showActive": "Ver activos",
+      "emptyActive": "No tienes nada activo. Reserva un servicio o confirma tu asistencia para verlo aquí.",
+      "emptyPast": "Aún no tienes reservas ni eventos pasados.",
+      "emptyFilter": "Aún no hay nada aquí."
+    },
+    "payment": {
     "title": "Pago",
     "processing": "Confirmando tu pago…",
     "success": "Pago exitoso",
@@ -828,5 +843,9 @@
     "aiSkipped": "Omitido.",
     "markerAi": "IA",
     "markerManual": "✎"
+  },
+  "viewMode": {
+    "list": "Vista de lista",
+    "grid": "Vista de cuadrícula"
   }
 }

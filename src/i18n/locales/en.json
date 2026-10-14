@@ -795,9 +795,24 @@
     "bookAt": "Book {{time}}",
     "book": "Book",
     "errSlotTaken": "That slot just filled up.",
-    "errExpired": "This reservation expired. Pick an open slot to book."
-  },
-  "payment": {
+      "errExpired": "This reservation expired. Pick an open slot to book."
+    },
+    "places": {
+      "title": "My places",
+      "all": "All",
+      "bookings": "Bookings",
+      "events": "Events",
+      "alerts": "Alerts",
+      "claim": "Claim",
+      "manage": "Manage",
+      "remove": "Remove",
+      "showPast": "Show past",
+      "showActive": "Show active",
+      "emptyActive": "Nothing active right now. Book a service or RSVP to see it here.",
+      "emptyPast": "No past bookings or events yet.",
+      "emptyFilter": "Nothing here yet."
+    },
+    "payment": {
     "title": "Payment",
     "processing": "Confirming your payment…",
     "success": "Payment successful",
@@ -828,5 +843,9 @@
     "aiSkipped": "Skipped.",
     "markerAi": "AI",
     "markerManual": "✎"
+  },
+  "viewMode": {
+    "list": "List layout",
+    "grid": "Grid layout"
   }
 }

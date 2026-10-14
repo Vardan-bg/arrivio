@@ -329,14 +329,33 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
   - **Not done:** client-facing reminders (the pro, not the client, is notified); export is
     bookings-only; no client-side aggregation/dashboard. `clients` reads go through the
     backend (not PostgREST), so the My-tab names are fetched separately.
-- [ ] **J5 — "All my places" panel** ★★★☆☆ / cheap — one list of active queues/bookings;
+- [x] **J5 — "All my places" panel** ★★★☆☆ / cheap — one list of active queues/bookings;
   strengthens J1/J3, not a product on its own.
+  - **Implemented.** Merged the "My" and "Alerts" home tabs into one **My Places** tab. New
+    aggregate `GET /api/me/places` (`backend/src/lib/places.ts`) unifies the account's booking
+    tickets, upcoming attendance registrations and freed-slot watches into one ordered,
+    typed list; identity is never merged (a booking and a watch at the same queue are two
+    entries). Entries carry `kind`, raw `status`, `archived`, `reminder`, any live `offer`
+    and up to two contextually chosen `actions`.
+  - **Ordering:** live offers first (soonest deadline), then upcoming bookings/events by time,
+    then watches without a fixed slot; archived bookings/registrations are flagged and pushed
+    to the tail (shown behind a "Show past" toggle).
+  - **Client:** `src/components/my-places.tsx` (filters All/Bookings/Events/Alerts, inline
+    claim / cancel / manage / remove, offer countdown, loading/empty/error/refresh, 10s poll
+    while focused); renders inside the existing home route (no new navigation layer). Reuses
+    the existing action APIs (`cancelTicket`, `cancelAttendanceRegistration`, `claimFreedSlot`,
+    `removeSlotWatch`). Past bookings/registrations stay reachable; the standalone Alerts
+    screen + header entry remain.
+  - **Tests:** `backend/tests/places.test.ts` (3) + `src/__tests__/my-places.test.tsx` (4).
+    Client 123 / backend 219 green; tsc + eslint clean.
+  - **Not done:** watch queue names use the source locale (unchanged from the Alerts screen) —
+    a localized watch read was left out of scope.
 - **J6 — Account-wide entitlement** (not a feature to sell): premium applies to the *person*
   everywhere, which is exactly why the subscription is account-scoped, not per queue.
 - Free (do not sell): personal archive/receipts (J7), family profiles (J8) — they improve
   retention, but charging for them is not worth the friction.
 
-_Order: J2 done → J1 done → J3 done → J4 done → J5 next._
+_Order: J2 done → J1 done → J3 done → J4 done → J5 done._
 
 ---
 
@@ -403,6 +422,13 @@ now injects `arrivio.auth-token` via a `global.fetch` wrapper; `seedSupabaseSess
 **Live demo seed (dev DB):** owner `discovery-live-*@arrivio.test` (testpass123) with queue
 "Live Jazz Night" (+ occurrence + uploaded cover) and "Fresh Cuts Barbershop".
 
+### Home discovery — backlog
+
+- [ ] **Reconsider "Book nearby"** — the service-tiles section may be removed and replaced
+  with something more engaging (plausibly another **events-led** block rather than service
+  tiles). Undecided; keep as-is until a replacement is designed. Service tiles were widened
+  meanwhile so their text fits.
+
 ---
 
 ## Next up
@@ -419,7 +445,7 @@ the public SEO surface is done too (see §K/§L). Remaining is product work, hos
   split payments** and **mass payouts / Visa Direct**. That single answer decides whether we
   ever re-enable ticket payments (split at sale, org refunds itself — recommended) or keep
   the current "pay at the venue" model forever.
-- **Product (B2C monetization):** J1–J4 done → **J5 next** ("All my places" panel).
+- **Product (B2C monetization):** J1–J5 done ("My places" panel shipped).
 - **Calendar (backlog, not started):** proposal in `CALENDAR_PLAN.md`, tasks in §M.
   Order: native `/calendar` page (M1) → add-to-calendar (M2) → ICS feeds (M3) → optional
   Google OAuth sync (M4). Arrivio stays the source of truth; external calendars are mirrors.

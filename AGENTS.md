@@ -261,6 +261,33 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
+### List/grid record layout toggle (current session)
+
+Added a user-facing **list ⇄ grid** switch for record collections. It never
+existed before (the earlier search for one came up empty).
+
+- `src/components/record-grid.tsx` — `RecordGrid` (`view: 'list' | 'grid'`)
+  measures its own width via `onLayout` and lays children in a single column
+  (list) or a wrapping grid whose column count is the pure, exported
+  `fitColumns(width, minItemWidth, gap, maxColumns)` (at least 1, capped;
+  unmeasured width = 1, so SSG prerender and first render are list-shaped and
+  hydration-safe). Each child is wrapped in a fixed-width `View`.
+- `src/components/view-mode-toggle.tsx` — icon switch (`List` / `LayoutGrid`)
+  over `RecordsView`; i18n `viewMode.list` / `viewMode.grid` (en/es).
+- `src/hooks/use-records-view.ts` — `useRecordsView(pageKey)` remembers the
+  choice per page in device storage (`@/lib/storage` → browser localStorage on
+  web); defaults to `list` so the first paint matches the SSG prerender, then
+  applies the stored value after mount. Keys: `recordsView.home` /
+  `recordsView.myPlaces` / `recordsView.operatorTickets`.
+- Applied to: the operator queue ticket cards (`operator/queues/[id].tsx`, in
+  the history row; card margins moved to a padded `gridWrap`), the public home
+  feed (`[locale]/index.tsx` — events, most-attended, services) and the My
+  Places tab (`my-places.tsx`). Book-nearby service tiles use a wider
+  `minItemWidth` (320) and a 2-line title so text fits.
+- Regression: `src/__tests__/record-grid.test.tsx` (`fitColumns` caps + toggle
+  callback) and `src/__tests__/use-records-view.test.tsx` (default, stored
+  value, persist). Client suite 141 green, tsc/eslint clean.
+
 ### Live slot-delay forecast (current session)
 
 Replaced the retired historical drift line (`~83 min due to load`) with a prediction of how far

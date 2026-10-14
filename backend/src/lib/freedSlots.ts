@@ -142,6 +142,7 @@ export type SlotOfferWithQueue = SlotOffer & { queue_name: string };
 
 export type MyWatch = SlotWatch & {
   queue_name: string;
+  organization_name: string | null;
   assignment_name: string | null;
   /** Set while a freed slot is reserved for this watch (a pending offer). */
   offer_id: string | null;
@@ -152,7 +153,7 @@ export type MyWatch = SlotWatch & {
 /** All active watches of a user (one per service), for the manage screen. */
 export async function listMyWatches(userId: string): Promise<MyWatch[]> {
   return sql<MyWatch[]>`
-    select w.*, q.name as queue_name, a.name as assignment_name,
+    select w.*, q.name as queue_name, q.organization_name, a.name as assignment_name,
       o.id as offer_id, o.expires_at as offer_expires_at
     from slot_watches w
     join queues_with_content q on q.id = w.queue_id
