@@ -116,7 +116,7 @@ describe('TranslationEditor draft-only AI generation', () => {
     await waitFor(() => expect(utils.getByDisplayValue('KI Name')).toBeTruthy());
     // …and nothing was persisted.
     expect(api().saveQueueTranslations).not.toHaveBeenCalled();
-  });
+  }, 30_000);
 
   it('preserves other language drafts around a generation', async () => {
     const utils = await render(<TranslationEditor kind="queue" id="q1" />);

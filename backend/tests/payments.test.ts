@@ -9,10 +9,11 @@ vi.mock('../src/lib/ameria', () => ({
   refundPayment: vi.fn(),
 }));
 
-import { initPayment, getPaymentDetails } from '../src/lib/ameria';
+import { initPayment, getPaymentDetails, refundPayment } from '../src/lib/ameria';
 
 const mockedInit = vi.mocked(initPayment);
 const mockedDetails = vi.mocked(getPaymentDetails);
+const mockedRefund = vi.mocked(refundPayment);
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
@@ -67,6 +68,7 @@ describe('payments', () => {
   beforeEach(() => {
     mockedInit.mockReset();
     mockedDetails.mockReset();
+    mockedRefund.mockReset();
     mockedInit.mockResolvedValue({ ok: true, paymentId: 'MOCK-PAY-1', redirectUrl: 'https://mock-pay.example/1' });
     mockedDetails.mockResolvedValue({ paid: true, amount: 25, state: 'paid' });
   });
@@ -266,6 +268,49 @@ describe('payments', () => {
 
     const tickets = await sql`select id from tickets where queue_id = ${paidQueueId} and user_id = ${user.id}`;
     expect(tickets).toHaveLength(0);
+  });
+
+  it('callback refunds instead of finalizing when the account was deleted mid-checkout', async () => {
+    const app = await getApp();
+    const user = await freshUser('payer');
+    mockedRefund.mockResolvedValue({ ok: true });
+
+    const started = await app.inject({
+      method: 'POST',
+      url: '/api/payments/initiate',
+      payload: { queueId: paidQueueId, platform: 'web' },
+      headers: auth(user.token),
+    });
+    const { orderId } = started.json() as { orderId: number };
+    const intentId = await freshIntentId(orderId);
+
+    // I11: account deletion keeps the intent, blanking its user.
+    await sql`delete from auth.users where id = ${user.id}`;
+    const afterDelete = (await sql<{ user_id: string | null }[]>`
+      select user_id from payment_intents where id = ${intentId}`)[0];
+    expect(afterDelete.user_id).toBeNull();
+
+    const before = await sql<{ c: number }[]>`
+      select count(*)::int as c from tickets where queue_id = ${paidQueueId}`;
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/payments/ameria/callback?paymentID=MOCK-PAY-1&orderID=${orderId}&resposneCode=00&opaque=${intentId}`,
+    });
+    expect(res.statusCode).toBe(302);
+    const location = new URL(res.headers.location ?? 'http://localhost/');
+    expect(location.searchParams.get('status')).toBe('failed');
+    expect(location.searchParams.get('error')).toContain('Account deleted');
+
+    const intent2 = (await sql<{ status: string; error: string }[]>`
+      select status, error from payment_intents where order_id = ${orderId}`)[0];
+    expect(intent2.status).toBe('failed');
+    expect(intent2.error).toBe('Account deleted');
+    expect(mockedRefund).toHaveBeenCalledWith('MOCK-PAY-1', 25);
+
+    // Nothing was delivered, so no ticket may have been created.
+    const after = await sql<{ c: number }[]>`
+      select count(*)::int as c from tickets where queue_id = ${paidQueueId}`;
+    expect(after[0].c).toBe(before[0].c);
   });
 
   it('callback 404s on unknown order', async () => {
