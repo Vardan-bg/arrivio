@@ -10,7 +10,7 @@ type IntentStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
 type PaymentIntentRow = {
   id: string;
-  user_id: string;
+  user_id: string | null;
   queue_id: string | null;
   org_id: string | null;
   plan_id: string | null;
@@ -234,6 +234,19 @@ export async function paymentRoutes(app: FastifyInstance) {
       }
     }
 
+    // The account was deleted between checkout start and the callback (I11
+    // keeps the intent with a null user). Nothing can be delivered, so refund
+    // and fail the intent instead of finalizing against a dead account.
+    if (!current.user_id) {
+      const refund = await refundPayment(paymentId, Number(current.amount)).catch(() => null);
+      const note = refund && refund.ok ? 'Payment was refunded.' : 'Contact support for a refund.';
+      await sql`update payment_intents set status = 'failed', error = 'Account deleted' where id = ${current.id}`;
+      return reply.redirect(appRedirect(current, 'failed', `Account deleted. ${note}`));
+    }
+    // Captured for the finalize closure below (TS resets property narrowing
+    // inside a closure, so the string branch must be pinned to a const).
+    const payerUserId = current.user_id;
+
     // Finalize: fees + ticket (or subscription) + payment columns + intent, one transaction.
     if (current.plan_id && !current.queue_id) {
       // Account subscription finalize: apply the plan to the account atomically.
@@ -291,7 +304,7 @@ export async function paymentRoutes(app: FastifyInstance) {
       finalized = await sql.begin(async (tx) => {
         const booked = await bookTicketTx(tx, {
           queueId: current.queue_id!,
-          userId: current.user_id,
+          userId: payerUserId,
           assignmentId: current.assignment_id,
           slotStart: current.slot_start ? new Date(current.slot_start) : null,
           slotEnd: current.slot_end ? new Date(current.slot_end) : null,

@@ -313,6 +313,7 @@
     "notCheckedIn": "Not checked in yet",
     "checkedIn": "Checked in",
     "walkIn": "Walk-in",
+    "deletedUser": "Deleted user",
     "errNoOrg": "Please select an organization.",
     "errNoMode": "Please select a mode.",
     "errNoName": "Queue name is required.",

@@ -59,7 +59,7 @@ export type CancelResult =
 
 /** Cancel a ticket. Allowed for the ticket owner or queue staff. */
 export async function cancelTicket(ticketId: string, userId: string): Promise<CancelResult> {
-  const rows = await sql<{ id: string; queue_id: string; user_id: string; status: string }[]>`
+  const rows = await sql<{ id: string; queue_id: string; user_id: string | null; status: string }[]>`
     select id, queue_id, user_id, status from tickets where id = ${ticketId}`;
   const ticket = rows[0];
   if (!ticket) {
@@ -314,7 +314,7 @@ export async function extendCheckInDeadline(
   const rows = await sql<{
     id: string;
     queue_id: string;
-    user_id: string;
+    user_id: string | null;
     check_in_deadline: string | null;
   }[]>`
     select id, queue_id, user_id, check_in_deadline from tickets where id = ${ticketId}`;
