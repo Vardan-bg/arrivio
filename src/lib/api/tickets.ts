@@ -56,6 +56,21 @@ export async function cancelTicket(ticketId: string): Promise<void> {
 }
 
 /**
+ * Staff: move an active ticket to another service of the queue (operator
+ * redirect). Backend enforces the staff check and the service scope.
+ */
+export async function redirectTicket(
+  ticketId: string,
+  assignmentId: string,
+): Promise<Ticket | null> {
+  const res = await apiFetch<{ ticket: Ticket }>(`/api/tickets/${ticketId}/redirect`, {
+    method: 'POST',
+    body: { assignmentId },
+  });
+  return res.ticket;
+}
+
+/**
  * Verify a confirmation code for a queue (staff-only). Lookup happens
  * server-side; returns validity plus the checked-in ticket when valid.
  */

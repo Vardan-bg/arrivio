@@ -261,7 +261,49 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
-### I11 — financial history on account deletion (current session)
+### Live slot-delay forecast (current session)
+
+Replaced the retired historical drift line (`~83 min due to load`) with a prediction of how far
+each **future slot of the selected day** may slip, computed on the client and shown as per-slot
+dots plus a colored label under the booking time grid (`book.tsx` step 3; labels
+`delay.onSchedule` / `delay.expected`; bands 5/20 min → success/warning/danger). Deleted:
+`backend/src/lib/forecast.ts`, `backend/src/routes/forecast.ts`, `src/lib/api/forecast.ts`,
+`src/components/queue-forecast-card.tsx`, the `forecast` queue-mode flag, and the old
+`forecast.*` locale keys. Do not resurrect the historical version — J3 density uses live
+watchers, not the old buckets.
+
+- Data: `GET /api/queues/:queueId/day-schedule?assignmentId&before` (`requireAuth`, like the
+  occupancy routes) returns **anonymized** open bookings (slotStart, status, position,
+  serviceStartTime) of one service up to the day's end — never a user reference/name/contact
+  (`backend/src/lib/schedule.ts` + `routes/schedule.ts`, payload cap 500).
+- Math: pure `forecastSlotDelays` (`src/lib/schedule-delay.ts`) simulates C fungible operators
+  (leaf `operator_count`, queue-wide RPC fallback) FIFO by (slot, position). `in_progress`
+  occupies until `max(now, serviceStart + slotDuration)` (an overrun never adds duration and is
+  never assumed finished); waiting/called take the earliest operator but never before their
+  slot; completed/cancelled are absent (capacity freed); `delay(S) = max(0, earliestFree(S) − S)`
+  over bookings **before** S only. Booking creation time is never used. No capacity/duration →
+  `[]` and the UI shows nothing (neutral), never a fabricated number.
+- Refresh: selection change, the shared WS ticket signal, and a 60 s tick while on step 3 (anchor
+  re-read on entry). No polling, no jobs, no migrations.
+- Regression: `backend/tests/day-schedule.test.ts` (privacy key-set, filters, auth),
+  `src/__tests__/schedule-delay.test.ts` (12 scenarios), picker `cellDot` test. Leftover: plan
+  copy (`feature_list` "Personal forecast windows", `forecast_basic`/`forecast_personal` flags)
+  still names the retired feature; no code enforces those flags now.
+
+### PostgREST ticket writes closed (same session)
+
+Dropped `tickets_insert` / `tickets_update` / `tickets_delete` (migration
+`20261029000000_tickets_backend_only_writes.sql`, applied local + live). RLS carried no
+capacity or state guard, so any signed-in user could POST a ticket straight to PostgREST —
+proved live: a customer inserted an over-capacity ticket into a full slot (HTTP 201) while
+`POST /api/tickets/book` correctly returned `slot_full`. The policies only existed for the
+pre-Fastify client; the last consumer was the operator console's "redirect to another
+operator" (`assignment_id` update), now `POST /api/tickets/:id/redirect` (staff-gated,
+per-queue advisory lock, drains the freed slot's release in the same commit). `tickets_select`
+stays policy-scoped. Regression: `backend/tests/rls.test.ts` (no write policies + authenticated
+role insert/update attempts) and the redirect cases in `tickets.test.ts`.
+
+### I11 — financial history on account deletion (previous session)
 
 `tickets.user_id` / `payment_intents.user_id` are now `ON DELETE SET NULL`
 (migration `20261028000000_financial_history_set_null.sql`, applied local + live):

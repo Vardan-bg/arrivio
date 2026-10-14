@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, login } from './helpers';
 import { sql } from '../src/db';
+
+const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
 /**
  * Guards for RLS narrowing and policy shape:
@@ -8,9 +11,31 @@ import { sql } from '../src/db';
  *  - 20260903000000_queue_insert_owner_role.sql (owner-role insert)
  *  - 20261012000000_rls_initplan_auth_calls.sql ((select auth.uid()) hoisting)
  *  - 20261013000000_merge_permissive_policies.sql (one policy per role+action)
+ *  - 20261029000000_tickets_backend_only_writes.sql (no ticket write policies)
  * These check policy/function shape directly so a re-broadening gets caught.
  */
 describe('rls narrowing', () => {
+  let queueId = '';
+  let userId = '';
+
+  beforeAll(async () => {
+    await getApp();
+    const owner = await createUser(`owner-rls-${Date.now()}@arrivio.test`, { isOwner: true });
+    userId = owner.id;
+    ids.userIds.push(owner.id);
+    const token = await login(owner.email);
+    const orgId = await createOrg(token, `org-rls-${Date.now()}`);
+    ids.orgIds.push(orgId);
+    const queue = await createQueue(orgId, owner.id, { mode: 'queue', name: 'rls-writes' });
+    queueId = queue.id;
+    ids.queueIds.push(queueId);
+  });
+
+  afterAll(async () => {
+    await cleanupFixture(ids);
+    await closeApp();
+  });
+
   it('profiles select policy is scoped to the own row (or admin)', async () => {
     const rows = await sql`select qual from pg_policies
       where schemaname = 'public' and tablename = 'profiles' and cmd = 'SELECT'`;
@@ -75,5 +100,41 @@ describe('rls narrowing', () => {
     const qual = String(rows[0]?.qual ?? '');
     expect(qual).toContain('queue_operators');
     expect(qual).toContain('profiles.email');
+  });
+
+  it('tickets has no write policies (every ticket write goes through the backend)', async () => {
+    const rows = await sql`select policyname, cmd from pg_policies
+      where schemaname = 'public' and tablename = 'tickets'
+        and cmd in ('INSERT', 'UPDATE', 'DELETE')`;
+    // The PostgREST write policies had no capacity/state guard, so a signed-in
+    // user could overbook or flip their own ticket's status directly. Booking,
+    // cancel, status, walk-in, verify and redirect all run in the backend.
+    expect(rows).toEqual([]);
+  });
+
+  it('an authenticated PostgREST role cannot insert or update tickets', async () => {
+    // Insert: no permissive INSERT policy → RLS violation.
+    await expect(
+      sql.begin(async (tx) => {
+        await tx`set local role authenticated`;
+        await tx`insert into tickets (queue_id, user_id, status, position)
+                 values (${queueId}, ${userId}, 'waiting', 1)`;
+      }),
+    ).rejects.toThrow(/row-level security/i);
+
+    // Update: no permissive UPDATE policy → the row is invisible, nothing changes.
+    const [ticket] = await sql<{ id: string }[]>`
+      insert into tickets (queue_id, user_id, status, position)
+      values (${queueId}, ${userId}, 'waiting', 1)
+      returning id`;
+    const updated = await sql.begin(async (tx) => {
+      await tx`set local role authenticated`;
+      return tx`update tickets set status = 'in_progress' where id = ${ticket.id} returning id`;
+    });
+    expect(updated).toEqual([]);
+    const [after] = await sql<{ status: string }[]>`
+      select status from tickets where id = ${ticket.id}`;
+    expect(after.status).toBe('waiting');
+    await sql`delete from tickets where id = ${ticket.id}`;
   });
 });

@@ -489,9 +489,9 @@
       }
     }
   },
-  "forecast": {
-    "drift": "Queue may shift by ~{{minutes}} min due to load.",
-    "lockedLabel": "Personal forecast"
+  "delay": {
+    "onSchedule": "On schedule",
+    "expected": "Expected delay ~{{minutes}} min"
   },
   "premium": {
     "tooltip": "Premium — see what's included"

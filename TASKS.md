@@ -229,26 +229,27 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
   - **Not done:** SMS/WhatsApp fallback (no-op until a paid provider is chosen);
     walk-in "you are #3, leave now" alerts (J3); the scheduler is in-process (a single
     backend instance) — revisit if the backend is ever scaled horizontally.
-- [x] **J2 — Wait-time history → drift estimate** ★★★★★ / cheap *(scope corrected this session)*
+- [x] **J2 — Wait-time history → drift estimate** ★★★★★ / cheap *(retired; replaced by the live day-schedule forecast)*
   - **Scope correction:** the original "best time to come" idea assumed **walk-in** queues. The
     product has no walk-in mode (only scheduled booking + attendance), so a customer holds a
-    fixed slot and a "come later" suggestion is wrong. The feature was retired.
-  - **What shipped instead:** a subscriber-only **drift line** — "Queue may shift by ~N min due
-    to load" — where N is `avgServiceSeconds` (typical visit duration = the size of a slot slip).
-    Free users see nothing. `src/components/queue-forecast-card.tsx`.
-  - Data layer kept and documented for J3: `backend/src/lib/forecast.ts` buckets historical
-    tickets by (weekday, hour) **in the queue's own zone** (`MIN_SAMPLES = 3`, 90-day window).
-    `buckets` (hourly density) is the dataset the J3 range picker needs; `bestWindows` is
-    currently unused and reserved for J3. Both are marked in the module comment — do not delete
-    `buckets`.
-  - `queues.timezone` (IANA, migration `20260901000000`); `GET /api/queues/:id/forecast`
-    (`optionalAuth`) returns `driftSeconds` + `unlocked`.
+    fixed slot and a "come later" suggestion is wrong. It became a subscriber **drift line**
+    (`avgServiceSeconds` from a 90-day history), which showed misleading numbers on thin data —
+    **the historical lib (`backend/src/lib/forecast.ts`), the `GET /api/queues/:id/forecast`
+    route, the card and the `forecast` mode flag were deleted.** Do not resurrect them.
+  - **What replaced it:** a **live slot-delay forecast for the selected day**, computed on the
+    client (`src/lib/schedule-delay.ts`) from an anonymized snapshot of the service's open
+    bookings (`GET /api/queues/:id/day-schedule`, `backend/src/lib/schedule.ts`), rendered as
+    per-slot dots + a colored label in the booking time step. No history, no statistics, no
+    subscription gate, no migrations.
+  - `queues.timezone` (IANA, migration `20260901000000`) stays.
   - Product split landed here: `subscription_plans.kind ('owner'|'consumer')`,
     `account_subscriptions` PK `(owner_id, kind)`, boolean `features` gates
     (`forecast_basic`, `forecast_personal`, …) with display strings in `feature_list`
-    (migration `20260901000100`). Entitlements: `backend/src/lib/entitlements.ts`.
-  - **Still open:** the estimate is a prediction, not a reservation; per-operator service times
-    and drift re-estimation remain unimplemented.
+    (migration `20260901000100`). Entitlements: `backend/src/lib/entitlements.ts`. The forecast
+    flags are now unused (the delay indicator is free); the plan display strings still mention
+    the retired feature.
+  - **Still open:** the estimate is a model over expected durations, not a reservation; per-operator
+    service times and operator↔booking assignment remain unimplemented.
 - [x] **J3 — "Slot freed" alerts + subscriber range picker** ★★★★☆ / medium
   - **Implemented.** Consumer subscribers (`freed_slots`, `freed_slots_auto`) set a watch: a
     contiguous range of slot instants they would accept. When a booked slot is given up the

@@ -35,8 +35,6 @@ export interface QueueModeConfig {
   occurrences: boolean;
   /** Subscriber freed-slot alerts (watch / offers / density). */
   freedSlots: boolean;
-  /** Subscriber queue-drift forecast. */
-  forecast: boolean;
 
   /** Status a freshly created queue starts in. */
   initialStatus: 'active' | 'paused';
@@ -60,7 +58,6 @@ export const QUEUE_MODES: Record<QueueMode, QueueModeConfig> = {
     paidTickets: true,
     occurrences: false,
     freedSlots: true,
-    forecast: true,
     initialStatus: 'paused',
     requiresStaffedServiceToActivate: true,
     staffConsole: 'tickets',
@@ -71,16 +68,15 @@ export const QUEUE_MODES: Record<QueueMode, QueueModeConfig> = {
     labelKey: 'queue.modeAttendance',
     descKey: 'queue.modeAttendanceDesc',
     // Attendance is roster/RSVP + QR check-in: no services, no slots, no
-    // ticket price, no freed-slot alerts or drift forecast. Capacity lives on
-    // each occurrence, and the only staffing it needs is operators at the
-    // entrance (queue_operators) — assignments are irrelevant.
+    // ticket price, no freed-slot alerts. Capacity lives on each occurrence,
+    // and the only staffing it needs is operators at the entrance
+    // (queue_operators) — assignments are irrelevant.
     assignments: false,
     slots: false,
     workingHours: false,
     paidTickets: false,
     occurrences: true,
     freedSlots: false,
-    forecast: false,
     initialStatus: 'active',
     requiresStaffedServiceToActivate: false,
     staffConsole: 'attendance',
@@ -98,7 +94,6 @@ export const QUEUE_MODES: Record<QueueMode, QueueModeConfig> = {
     paidTickets: true,
     occurrences: false,
     freedSlots: false,
-    forecast: true,
     initialStatus: 'active',
     requiresStaffedServiceToActivate: false,
     staffConsole: 'tickets',

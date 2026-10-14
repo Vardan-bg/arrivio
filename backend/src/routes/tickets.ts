@@ -6,6 +6,7 @@ import { hasFeature } from '../lib/entitlements';
 import {
   cancelTicket,
   extendCheckInDeadline,
+  redirectTicket,
   registerWalkin,
   updateTicketStatus,
   verifyTicket,
@@ -137,6 +138,31 @@ export async function ticketRoutes(app: FastifyInstance) {
       if (!result.ok) {
         const code = result.code === 'forbidden' ? 403 : result.code === 'not_found' ? 404 : 400;
         return reply.code(code).send({ error: result.error });
+      }
+      return { ticket: result.ticket };
+    },
+  );
+
+  /** Staff moves an active ticket to another service of the queue. */
+  app.post<{ Params: { id: string }; Body: { assignmentId?: string } }>(
+    '/api/tickets/:id/redirect',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const assignmentId = request.body?.assignmentId;
+      if (!assignmentId) {
+        return reply.code(400).send({ error: 'assignmentId is required' });
+      }
+      const result = await redirectTicket(request.params.id, assignmentId, request.userId);
+      if (!result.ok) {
+        const code =
+          result.code === 'forbidden'
+            ? 403
+            : result.code === 'not_found'
+              ? 404
+              : result.code === 'invalid_state'
+                ? 409
+                : 400;
+        return reply.code(code).send({ error: result.error, code: result.code });
       }
       return { ticket: result.ticket };
     },

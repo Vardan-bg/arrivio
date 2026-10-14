@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, login, auth } from './helpers';
+import { sql } from '../src/db';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
@@ -254,5 +255,81 @@ describe('tickets', () => {
       headers: auth(ownerToken),
     });
     expect(ok.statusCode).toBe(200);
+  });
+
+  it('redirect requires staff, validates the service, and moves the ticket', async () => {
+    const app = await getApp();
+    const [service] = await sql<{ id: string }[]>`
+      select id from queue_assignments where queue_id = ${paidQueueId} order by sort_order limit 1`;
+    const booker = await freshUser('redirect');
+    const booked = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: { queueId: paidQueueId },
+      headers: auth(booker.token),
+    });
+    const ticketId = (booked.json() as { ticket: { id: string } }).ticket.id;
+
+    const anon = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/redirect`,
+      payload: { assignmentId: service.id },
+    });
+    expect(anon.statusCode).toBe(401);
+
+    const nonStaff = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/redirect`,
+      payload: { assignmentId: service.id },
+      headers: auth(booker.token),
+    });
+    expect(nonStaff.statusCode).toBe(403);
+
+    const unknown = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/redirect`,
+      payload: { assignmentId: '00000000-0000-0000-0000-000000000001' },
+      headers: auth(ownerToken),
+    });
+    expect(unknown.statusCode).toBe(400);
+
+    const ok = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/redirect`,
+      payload: { assignmentId: service.id },
+      headers: auth(ownerToken),
+    });
+    expect(ok.statusCode, ok.body).toBe(200);
+    const body = ok.json() as { ticket: { assignment_id: string } };
+    expect(body.ticket.assignment_id).toBe(service.id);
+  });
+
+  it('redirect refuses a terminal ticket', async () => {
+    const app = await getApp();
+    const [service] = await sql<{ id: string }[]>`
+      select id from queue_assignments where queue_id = ${paidQueueId} order by sort_order limit 1`;
+    const booker = await freshUser('redirect-done');
+    const booked = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: { queueId: paidQueueId },
+      headers: auth(booker.token),
+    });
+    const ticketId = (booked.json() as { ticket: { id: string } }).ticket.id;
+    const done = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/status`,
+      payload: { status: 'completed' },
+      headers: auth(ownerToken),
+    });
+    expect(done.statusCode).toBe(200);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/redirect`,
+      payload: { assignmentId: service.id },
+      headers: auth(ownerToken),
+    });
+    expect(res.statusCode).toBe(409);
   });
 });

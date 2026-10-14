@@ -144,6 +144,75 @@ export async function updateTicketStatus(
   return { ok: true, ticket: outcome.result };
 }
 
+export type RedirectResult =
+  | { ok: true; ticket: TicketRow }
+  | {
+      ok: false;
+      code: 'not_found' | 'forbidden' | 'invalid_state' | 'invalid_assignment';
+      error: string;
+    };
+
+/**
+ * Move an active ticket to another service of the same queue (or to one of
+ * the queue's organization-wide services). Staff-only.
+ *
+ * This is the operator console's "redirect to another operator" action, moved
+ * off the client's direct PostgREST update when ticket writes became
+ * backend-only. Mirrors cancelTicket's shape: the per-queue advisory lock
+ * keeps it consistent with bookings/claims, and the change frees the old
+ * service's slot through the release outbox in the same commit (the
+ * `tickets_release_slot` trigger enqueues it; drainReleasesTx hands it to the
+ * next watcher before it can be observed open).
+ */
+export async function redirectTicket(
+  ticketId: string,
+  assignmentId: string,
+  userId: string,
+): Promise<RedirectResult> {
+  const rows = await sql<{ id: string; queue_id: string; status: string }[]>`
+    select id, queue_id, status from tickets where id = ${ticketId}`;
+  const ticket = rows[0];
+  if (!ticket) return { ok: false, code: 'not_found', error: 'Ticket not found' };
+  if (!(await getStaffRole(ticket.queue_id, userId))) {
+    return { ok: false, code: 'forbidden', error: 'Only queue staff can redirect a ticket' };
+  }
+  // A terminal ticket has no schedule or capacity to move.
+  if (!['waiting', 'called', 'in_progress'].includes(ticket.status)) {
+    return { ok: false, code: 'invalid_state', error: `Ticket is ${ticket.status}` };
+  }
+  const target = await sql<{ id: string }[]>`
+    select a.id
+    from queue_assignments a
+    join queues q on q.id = ${ticket.queue_id}
+    where a.id = ${assignmentId}
+      and (
+        a.queue_id = ${ticket.queue_id}
+        or (a.scope = 'org' and a.organization_id = q.organization_id)
+      )`;
+  if (!target[0]) {
+    return { ok: false, code: 'invalid_assignment', error: 'Unknown service for this queue' };
+  }
+
+  const outcome = await sql.begin<{ result: TicketRow | null; notifies: Notify[] }>(
+    async (tx) => {
+      // Advisory lock first (bookings/claims take it first too) — consistent order.
+      await tx`select pg_advisory_xact_lock(hashtextextended(${ticket.queue_id}, 0))`;
+      const updated = await tx<TicketRow[]>`
+        update tickets set assignment_id = ${assignmentId}
+        where id = ${ticketId}
+        returning *`;
+      const result = updated[0];
+      if (!result) return { result: null, notifies: [] as Notify[] };
+      return { result, notifies: await drainReleasesTx(tx, ticket.queue_id, new Date()) };
+    },
+  );
+  if (!outcome.result) {
+    return { ok: false, code: 'not_found', error: 'Ticket not found' };
+  }
+  for (const n of outcome.notifies) await dispatchNotification(n);
+  return { ok: true, ticket: outcome.result };
+}
+
 export type VerifyResult =
   | { ok: true; ticket: TicketRow }
   | { ok: false; code: 'forbidden' | 'invalid' | 'expired'; error: string };

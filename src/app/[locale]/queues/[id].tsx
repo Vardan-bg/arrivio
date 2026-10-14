@@ -9,7 +9,6 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { QRCodeDisplay } from '@/components/qr-code';
-import { QueueForecastCard } from '@/components/queue-forecast-card';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { getCategory } from '@/lib/constants/categories';
 import { getQueueModeConfig } from '@/lib/queue-modes';
@@ -200,8 +199,6 @@ export default function UserQueueScreen() {
             </ThemedText>
           ) : null}
         </ThemedView>
-
-        {getQueueModeConfig(queue.mode).forecast && <QueueForecastCard queueId={queue.id} />}
 
         {myTicket ? (
           <ThemedView style={[styles.ticketCard, { borderColor: theme.border }]}>

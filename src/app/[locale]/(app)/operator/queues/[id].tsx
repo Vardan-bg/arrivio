@@ -15,7 +15,7 @@ import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
-import { updateTicketStatus } from '@/lib/api/tickets';
+import { redirectTicket, updateTicketStatus } from '@/lib/api/tickets';
 import { getMyOperatorAssignmentIds, getQueueOperators } from '@/lib/api/operators';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
 import { getQueueModeConfig } from '@/lib/queue-modes';
@@ -157,10 +157,11 @@ export default function OperatorQueueScreen() {
     if (!id) return;
     const target = operators.find((o) => o.operator_id === targetOpId);
     if (!target || target.assignments.length === 0) return;
-    await supabase
-      .from('tickets')
-      .update({ assignment_id: target.assignments[0].id })
-      .eq('id', ticketId);
+    try {
+      await redirectTicket(ticketId, target.assignments[0].id);
+    } catch {
+      // The realtime ticket signal refetches the list either way.
+    }
   }
 
   async function handleScan(data: string) {

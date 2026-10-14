@@ -489,9 +489,9 @@
       }
     }
   },
-  "forecast": {
-    "drift": "La cola puede desviarse ~{{minutes}} min por carga.",
-    "lockedLabel": "Pronóstico personal"
+  "delay": {
+    "onSchedule": "Sin retrasos",
+    "expected": "Retraso previsto ~{{minutes}} min"
   },
   "premium": {
     "tooltip": "Premium — ver qué incluye"

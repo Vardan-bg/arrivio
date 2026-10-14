@@ -12,7 +12,7 @@ import { operatorRoutes } from './routes/operators';
 import { monitorRoutes } from './routes/monitors';
 import { analyticsRoutes } from './routes/analytics';
 import { authRoutes } from './routes/auth';
-import { forecastRoutes } from './routes/forecast';
+import { scheduleRoutes } from './routes/schedule';
 import { freedSlotRoutes } from './routes/freed-slots';
 import { deviceRoutes } from './routes/devices';
 import { clientRoutes } from './routes/clients';
@@ -46,7 +46,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(monitorRoutes);
   await app.register(analyticsRoutes);
   await app.register(authRoutes);
-  await app.register(forecastRoutes);
+  await app.register(scheduleRoutes);
   await app.register(freedSlotRoutes);
   await app.register(deviceRoutes);
   await app.register(clientRoutes);

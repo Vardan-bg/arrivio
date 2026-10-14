@@ -85,6 +85,7 @@ type CellProps = {
   full: boolean;
   active: boolean;
   label: string | null;
+  dot: string | null;
   border: string;
   baseBg: string;
   fullBg: string;
@@ -111,6 +112,7 @@ const Cell = memo(function Cell({
   full,
   active,
   label,
+  dot,
   border,
   baseBg,
   fullBg,
@@ -146,6 +148,9 @@ const Cell = memo(function Cell({
       ]}
     >
       {label ? <ThemedText style={styles.cellLabel}>{label}</ThemedText> : null}
+      {dot ? (
+        <View testID={`cell-dot-${col}-${row}`} style={[styles.cellDot, { backgroundColor: dot }]} />
+      ) : null}
     </Pressable>
   );
 });
@@ -162,6 +167,9 @@ type Props = {
   order?: 'row' | 'col';
   /** Small label drawn inside a cell (e.g. the day of the month). */
   cellLabel?: (col: number, row: number) => string | null;
+  /** Tiny coloured dot in a cell's corner (e.g. the slot's delay colour);
+   *  null draws none. */
+  cellDot?: (col: number, row: number) => string | null;
   /** Faint labels painted across their block of cells (month watermarks). */
   watermarks?: SlotWatermark[];
   /** Render positions with no slot (closed / past) as non-selectable cells so
@@ -194,6 +202,7 @@ export function SlotRangePicker({
   onChange,
   order = 'col',
   cellLabel,
+  cellDot,
   watermarks,
   showClosed = false,
   singleCell = false,
@@ -554,6 +563,7 @@ export function SlotRangePicker({
                   full={loading || (taken?.has(slot.start.toISOString()) ?? false)}
                   active={activeCells?.has(slot.start.toISOString()) ?? false}
                   label={cellLabel?.(col, row) ?? null}
+                  dot={cellDot?.(col, row) ?? null}
                   border={theme.border}
                   baseBg={theme.backgroundElement}
                   fullBg={theme.backgroundSelected}
@@ -697,6 +707,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cellLabel: { fontSize: 11, opacity: 0.7 },
+  cellDot: { position: 'absolute', top: 3, right: 3, width: 6, height: 6, borderRadius: 3 },
   closed: { opacity: 0.3, borderStyle: 'dashed' },
   watermark: {
     position: 'absolute',

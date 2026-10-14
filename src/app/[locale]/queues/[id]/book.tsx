@@ -9,7 +9,6 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { PremiumButton } from '@/components/premium';
-import { QueueForecastCard } from '@/components/queue-forecast-card';
 import { SlotRangePicker, type SlotRange } from '@/components/slot-range-picker';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -22,6 +21,8 @@ import { supabase } from '@/lib/supabase';
 import { bookTicket, checkActiveTicket } from '@/lib/api/tickets';
 import { ApiError } from '@/lib/api-client';
 import { getDayOccupancy, getSlotOccupancy, saveSlotWatch } from '@/lib/api/freed-slots';
+import { getDaySchedule, type DayScheduleBooking } from '@/lib/api/schedule';
+import { delayLevel, forecastSlotDelays } from '@/lib/schedule-delay';
 import { getAccountSubscription } from '@/lib/api/account';
 import { listClients, type Client } from '@/lib/api/clients';
 import { horizonDays } from '@/lib/calendar-horizon';
@@ -90,6 +91,14 @@ export default function BookQueueScreen() {
   const [proUnlocked, setProUnlocked] = useState(false);
   /** Consumer entitlement for freed-slot alerts (the premium booking actions). */
   const [freedUnlocked, setFreedUnlocked] = useState(false);
+  /** Anonymized schedule snapshot behind the delay forecast; `bookings: null`
+   *  means it could not be loaded, so no prediction is shown. */
+  const [schedule, setSchedule] = useState<{
+    key: string;
+    bookings: DayScheduleBooking[] | null;
+  } | null>(null);
+  /** Re-anchors the simulation as time passes (active services shrink). */
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   useFocusEffect(
     useCallback(() => {
@@ -414,13 +423,79 @@ export default function BookQueueScreen() {
     setAvailabilityLoaded(availabilityKey);
   }, [queue, dayStarts, selectedDate, slotsForDay, selectedLeaf, availabilityKey]);
 
-  useQueueRealtimeSignal(queue?.id ?? '', () => void refreshAvailability());
+  const refreshSchedule = useCallback(async () => {
+    // The snapshot only feeds the time step; don't fetch it while browsing
+    // services/dates (a WS signal fires for the queue regardless of step).
+    if (step !== 3 || !queue || !selectedDate) return;
+    const key = `${selectedLeaf?.id ?? ''}|${selectedDate.toISOString()}`;
+    const dayEnd = new Date(startOfDay(selectedDate).getTime() + 86400000);
+    try {
+      const bookings = await getDaySchedule(queue.id, selectedLeaf?.id ?? null, dayEnd);
+      setSchedule({ key, bookings });
+    } catch {
+      // No snapshot means no prediction; never show a made-up one.
+      setSchedule({ key, bookings: null });
+    }
+  }, [step, queue, selectedDate, selectedLeaf]);
+
+  useQueueRealtimeSignal(queue?.id ?? '', () => {
+    void refreshAvailability();
+    void refreshSchedule();
+  });
 
   useEffect(() => {
     // Async external sync (occupancy); setState happens after the awaits.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refreshAvailability();
   }, [refreshAvailability]);
+
+  useEffect(() => {
+    if (step !== 3) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void refreshSchedule();
+  }, [step, refreshSchedule]);
+
+  useEffect(() => {
+    if (step !== 3) return;
+    // Re-anchor on entry (the mount-time value can be minutes old by now).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setNowTick(Date.now());
+    const timer = setInterval(() => setNowTick(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, [step]);
+
+  // The day's schedule is only meaningful for the selection it was fetched for.
+  const scheduleKey = `${selectedLeaf?.id ?? ''}|${selectedDate?.toISOString() ?? ''}`;
+  const scheduleBookings = schedule?.key === scheduleKey ? schedule.bookings : null;
+
+  // Predicted slip per slot of the selected day (null = no data to predict).
+  const delayBySlot = useMemo(() => {
+    if (!scheduleBookings || timeSlots.length === 0) return null;
+    const delays = forecastSlotDelays({
+      nowMs: nowTick,
+      slotDurationMs: slotDuration * 60000,
+      capacity,
+      slotsMs: timeSlots.map((s) => s.getTime()),
+      bookings: scheduleBookings.map((b) => ({
+        slotStartMs: new Date(b.slotStart).getTime(),
+        status: b.status,
+        position: b.position,
+        serviceStartMs: b.serviceStartTime ? new Date(b.serviceStartTime).getTime() : null,
+      })),
+    });
+    return delays.length > 0 ? new Map(delays.map((d) => [d.slotStartMs, d.delayMs])) : null;
+  }, [scheduleBookings, timeSlots, nowTick, slotDuration, capacity]);
+
+  const selectedDelayMs = useMemo(() => {
+    const first = selectedSlots[0];
+    if (!first || !delayBySlot) return null;
+    return delayBySlot.get(first.getTime()) ?? null;
+  }, [selectedSlots, delayBySlot]);
+
+  function delayColor(ms: number): string {
+    const level = delayLevel(ms);
+    return level === 'major' ? theme.danger : level === 'minor' ? theme.warning : theme.success;
+  }
 
   function handleSelectNode(a: Assignment) {
     if (hasChildren(a)) {
@@ -668,7 +743,6 @@ export default function BookQueueScreen() {
         {step === 2 && (
           <ThemedView style={[styles.stepBody, { borderColor: theme.border }]}>
             <ThemedText type="subtitle">{t('book.selectDate')}</ThemedText>
-            <QueueForecastCard queueId={queue.id} />
             {dayStarts.length === 0 ? (
               <ThemedText type="small">{t('book.noDates')}</ThemedText>
             ) : (
@@ -791,7 +865,25 @@ export default function BookQueueScreen() {
                 loading={availabilityLoading}
                 value={timeValue}
                 onChange={setTimeSelection}
+                cellDot={
+                  delayBySlot
+                    ? (_col, row) => {
+                        const slot = timeSlots[row];
+                        const delay = slot ? delayBySlot.get(slot.getTime()) : undefined;
+                        return delay == null ? null : delayColor(delay);
+                      }
+                    : undefined
+                }
               />
+            )}
+            {selectedDelayMs != null && (
+              <ThemedText type="small" style={{ color: delayColor(selectedDelayMs) }}>
+                {delayLevel(selectedDelayMs) === 'on_time'
+                  ? t('delay.onSchedule')
+                  : t('delay.expected', {
+                      minutes: Math.max(Math.round(selectedDelayMs / 60000), 1),
+                    })}
+              </ThemedText>
             )}
             {selectedSlots.length > 0 && (
               <ThemedText type="small" themeColor="textSecondary">

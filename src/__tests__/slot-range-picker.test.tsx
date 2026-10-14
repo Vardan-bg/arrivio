@@ -1,4 +1,5 @@
 import { fireEvent, render } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { SlotRangePicker } from '@/components/slot-range-picker';
 
@@ -43,16 +44,25 @@ async function renderPicker(props: Record<string, unknown> = {}) {
 describe('SlotRangePicker', () => {
   it('single-cell mode selects exactly one cell, never a range', async () => {
     const { onChange, getByTestId } = await renderPicker({ singleCell: true });
-    fireEvent.press(getByTestId('cell-0-0'));
+    await fireEvent.press(getByTestId('cell-0-0'));
     expect(onChange).toHaveBeenCalledWith({ start: { col: 0, row: 0 }, end: { col: 0, row: 0 } });
   });
 
   it('range mode still builds a range from two presses', async () => {
     const { onChange, getByTestId } = await renderPicker();
-    fireEvent.press(getByTestId('cell-0-0'));
-    fireEvent.press(getByTestId('cell-0-1'));
+    await fireEvent.press(getByTestId('cell-0-0'));
+    await fireEvent.press(getByTestId('cell-0-1'));
     const last = onChange.mock.calls.at(-1)?.[0];
     expect(last.start).toEqual({ col: 0, row: 0 });
     expect(last.end).toEqual({ col: 0, row: 1 });
+  });
+
+  it('renders a per-cell dot only where the indicator provides one', async () => {
+    const { getByTestId, queryByTestId } = await renderPicker({
+      cellDot: (_col: number, row: number) => (row === 0 ? '#22c55e' : null),
+    });
+    const dot = getByTestId('cell-dot-0-0');
+    expect(StyleSheet.flatten(dot.props.style)).toMatchObject({ backgroundColor: '#22c55e' });
+    expect(queryByTestId('cell-dot-0-1')).toBeNull();
   });
 });
