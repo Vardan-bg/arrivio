@@ -261,7 +261,22 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
-### Translations-only content model (current session)
+### I11 — financial history on account deletion (current session)
+
+`tickets.user_id` / `payment_intents.user_id` are now `ON DELETE SET NULL`
+(migration `20261028000000_financial_history_set_null.sql`, applied local + live):
+deleting an account no longer erases paid tickets bought in other orgs' queues or payment
+audit rows. Amounts/dates and the queue/org link survive; the user reference is blanked
+(`attendance_registrations.user_id` pattern).
+
+- Backend guards: the reminder scheduler skips null-user tickets (`notifications.user_id`
+  stays NOT NULL); the Ameria callback refunds and fails the intent when the account was
+  deleted between initiate and callback, instead of finalizing against a dead account.
+- Client: db types updated; the operator ticket card renders `queue.deletedUser`.
+- Regression: `backend/tests/account-deletion.test.ts` (schema + reminder skip) and the
+  deleted-mid-checkout callback case in `payments.test.ts`.
+
+### Translations-only content model (previous session)
 
 Entity text is **only** stored in `organization_translations` / `queue_translations`
 (one row per locale, the source locale included). The canonical `name`,
