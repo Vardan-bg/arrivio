@@ -307,6 +307,14 @@ and it is fixed at creation (PATCH `PROTECTED`).
 - Regression: `backend/tests/queue-create.test.ts` (create atomicity, non-owner
   403, foreign-org 403, unknown locale, source-row save), plus updated
   translations/discovery/org-review/entity-ai-translate tests.
+- **SSG link/date locale invariant.** `lhref(path, locale?)` takes an explicit
+  locale; pages whose hrefs are *rendered* into prerendered HTML pass the URL
+  locale (home, browse, category, browse-org, org, queue, event, features) —
+  the module mirror only tracks the client, so before this every non-en export
+  baked `/en/...` links (ru home was 39/39 `/en`). `EventCard` takes `locale`
+  and dates format with it (event page too), replacing `toLocaleString([])`
+  (Node's default locale at export). Regressions: `href.test.ts` (explicit
+  locale) and `public-routes.test.ts` (rendered public links must bind `locale`).
 
 ### Entity-content AI translate + shared AI layer (previous session)
 

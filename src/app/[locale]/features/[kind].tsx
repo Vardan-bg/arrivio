@@ -82,10 +82,13 @@ export default function FeaturesKindScreen() {
         />
 
         <View style={styles.related}>
-          <PublicLink href={lhref('/features')} label={t('features.title')}>
+          <PublicLink href={lhref('/features', locale)} label={t('features.title')}>
             <ThemedText type="linkPrimary">{t('features.title')}</ThemedText>
           </PublicLink>
-          <PublicLink href={`${lhref('/features/')}${other}`} label={t(`features.${other}.title`)}>
+          <PublicLink
+            href={`${lhref('/features/', locale)}${other}`}
+            label={t(`features.${other}.title`)}
+          >
             <ThemedText type="linkPrimary">{t(`features.${other}.title`)}</ThemedText>
           </PublicLink>
         </View>

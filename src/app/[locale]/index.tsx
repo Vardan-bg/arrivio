@@ -284,7 +284,7 @@ export default function UserDashboard() {
         ];
 
   const renderCategoryChip = (cat: (typeof QUEUE_CATEGORIES)[number]) => (
-    <PublicLink key={cat.value} href={`${lhref('/browse/')}${cat.value}`} label={t(cat.labelKey)}>
+    <PublicLink key={cat.value} href={`${lhref('/browse/', locale)}${cat.value}`} label={t(cat.labelKey)}>
       <ThemedView
         style={[
           styles.catChip,
@@ -398,7 +398,8 @@ export default function UserDashboard() {
                   <EventCard
                     key={event.id}
                     occurrence={event}
-                    href={`${lhref('/events/')}${event.id}`}
+                    href={`${lhref('/events/', locale)}${event.id}`}
+                    locale={locale}
                   />
                 ))
               ) : (
@@ -416,7 +417,8 @@ export default function UserDashboard() {
                 <EventCard
                   key={event.id}
                   occurrence={event}
-                  href={`${lhref('/events/')}${event.id}`}
+                  href={`${lhref('/events/', locale)}${event.id}`}
+                  locale={locale}
                 />
               ))}
             </View>
@@ -430,7 +432,7 @@ export default function UserDashboard() {
                   <ServiceCard
                     key={service.id}
                     service={service}
-                    href={`${lhref('/queues/')}${service.id}`}
+                    href={`${lhref('/queues/', locale)}${service.id}`}
                   />
                 ))
               ) : (

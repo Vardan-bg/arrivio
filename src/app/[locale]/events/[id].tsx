@@ -52,11 +52,11 @@ export async function generateStaticParams({ params }: { params: { locale: strin
     .map((page) => ({ locale: params.locale, id: page.id }));
 }
 
-function formatEventDate(occurrence: AttendanceOccurrence): string {
-  return `${new Date(occurrence.startsAt).toLocaleString([], {
+function formatEventDate(occurrence: AttendanceOccurrence, locale: string): string {
+  return `${new Date(occurrence.startsAt).toLocaleString(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
-  })} - ${new Date(occurrence.endsAt).toLocaleTimeString([], {
+  })} - ${new Date(occurrence.endsAt).toLocaleTimeString(locale, {
     hour: '2-digit',
     minute: '2-digit',
   })}`;
@@ -210,7 +210,7 @@ export default function AttendanceEventScreen() {
     const q = publicEvent.queues;
     const qText = q ? localizeByName(q.queue_translations, locale, q.default_locale) : null;
     const name = qText?.name || t('common.appName');
-    const date = new Date(publicEvent.starts_at).toLocaleString([], {
+    const date = new Date(publicEvent.starts_at).toLocaleString(locale, {
       dateStyle: 'medium',
       timeStyle: 'short',
     });
@@ -218,7 +218,7 @@ export default function AttendanceEventScreen() {
       <PublicShell
         title={name}
         description={date}
-        titleHref={`${lhref('/queues/')}${publicEvent.queue_id}`}
+        titleHref={`${lhref('/queues/', locale)}${publicEvent.queue_id}`}
       >
         <EntitySeo kind="event" id={id} locale={locale} />
         {qText?.address ? <ThemedText type="small">{qText.address}</ThemedText> : null}
@@ -289,7 +289,7 @@ export default function AttendanceEventScreen() {
 
         <View style={styles.titleBlock}>
           <PublicLink
-            href={`${lhref('/queues/')}${occurrence.queueId}`}
+            href={`${lhref('/queues/', locale)}${occurrence.queueId}`}
             label={occurrence.queueName}
           >
             <ThemedText type="subtitle">{occurrence.queueName}</ThemedText>
@@ -300,7 +300,7 @@ export default function AttendanceEventScreen() {
         </View>
 
         <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-          <ThemedText type="smallBold">{formatEventDate(occurrence)}</ThemedText>
+          <ThemedText type="smallBold">{formatEventDate(occurrence, locale)}</ThemedText>
           {location ? (
             <ThemedText type="small" themeColor="textSecondary">
               {location}

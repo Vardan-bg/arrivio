@@ -63,4 +63,25 @@ describe('public route SEO coverage', () => {
       .sort();
     expect(dirs).toEqual(['[locale]', 'attendance']);
   });
+
+  // `lhref` reads the active locale from a mirror that only tracks the client,
+  // so at export time every locale would bake `/en/...` links into its
+  // prerendered HTML. Pages whose links land in that HTML must pass the URL
+  // locale explicitly.
+  it('every rendered public link binds the URL locale', () => {
+    const pages = [...SEO_PAGES, 'index.tsx', 'browse.tsx', 'features.tsx', 'features/[kind].tsx'];
+    for (const rel of pages) {
+      const src = readFileSync(join(LOCALE_DIR, ...rel.split('/')), 'utf8');
+      const rendered = src
+        .split('\n')
+        .map((line) => /(?:href|titleHref)=\{[^}]*lhref\(([^)]*)\)/.exec(line))
+        .filter((m): m is RegExpExecArray => m !== null);
+      expect(rendered.length).toBeGreaterThan(0);
+      for (const m of rendered) {
+        if (!m[1].includes('locale')) {
+          throw new Error(`${rel}: rendered href without the URL locale → ${m[0].trim()}`);
+        }
+      }
+    }
+  });
 });

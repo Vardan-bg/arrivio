@@ -134,12 +134,12 @@ export default function UserQueueScreen() {
         <EntitySeo kind="queue" id={id} locale={locale} />
         {text.address ? <ThemedText type="small">{text.address}</ThemedText> : null}
         {orgText?.name && org ? (
-          <PublicLink href={`${lhref('/org/')}${org.id}`} label={orgText.name}>
+          <PublicLink href={`${lhref('/org/', locale)}${org.id}`} label={orgText.name}>
             <ThemedText type="linkPrimary">{orgText.name}</ThemedText>
           </PublicLink>
         ) : null}
         {category ? (
-          <PublicLink href={`${lhref('/browse/')}${category.value}`} label={t(category.labelKey)}>
+          <PublicLink href={`${lhref('/browse/', locale)}${category.value}`} label={t(category.labelKey)}>
             <ThemedText type="linkPrimary">{t(category.labelKey)}</ThemedText>
           </PublicLink>
         ) : null}
@@ -183,7 +183,7 @@ export default function UserQueueScreen() {
           <ThemedText type="title">{queue.name}</ThemedText>
           {queue.organization_name && queue.organization_id && (
             <PublicLink
-              href={`${lhref('/org/')}${queue.organization_id}`}
+              href={`${lhref('/org/', locale)}${queue.organization_id}`}
               label={queue.organization_name}
             >
               <ThemedText type="smallBold">{queue.organization_name}</ThemedText>

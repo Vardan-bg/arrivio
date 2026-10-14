@@ -101,7 +101,7 @@ export default function OrgQueuesScreen() {
             </ThemedView>
           }
           renderItem={({ item }) => (
-            <PublicLink href={`${lhref('/queues/')}${item.id}`} label={item.name}>
+            <PublicLink href={`${lhref('/queues/', locale)}${item.id}`} label={item.name}>
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <ThemedText type="subtitle">{item.name}</ThemedText>
                 {item.description && <ThemedText type="small">{item.description}</ThemedText>}

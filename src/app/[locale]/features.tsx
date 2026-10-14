@@ -57,7 +57,7 @@ export default function FeaturesHubScreen() {
         {(['consumer', 'owner'] as const).map((kind) => (
           <PublicLink
             key={kind}
-            href={`${lhref('/features/')}${kind}`}
+            href={`${lhref('/features/', locale)}${kind}`}
             label={t(`features.${kind}.title`)}
           >
             <ThemedView style={[styles.card, { borderColor: theme.premium }]}>

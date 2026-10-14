@@ -10,8 +10,8 @@ import { useTheme } from '@/hooks/use-theme';
 import type { DiscoveryOccurrence } from '@/lib/api/attendance';
 import { getCategory } from '@/lib/constants/categories';
 
-function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString([], {
+function formatWhen(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -24,9 +24,11 @@ type EventCardProps = {
   occurrence: DiscoveryOccurrence;
   /** Public page URL; rendered as a real <a href> on web. */
   href: string;
+  /** URL locale for date formatting; explicit so prerendered HTML localizes. */
+  locale: string;
 };
 
-export function EventCard({ occurrence, href }: EventCardProps) {
+export function EventCard({ occurrence, href, locale }: EventCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const category = getCategory(occurrence.category);
@@ -36,7 +38,7 @@ export function EventCard({ occurrence, href }: EventCardProps) {
   return (
     <PublicLink
       href={href}
-      label={`${occurrence.queueName}, ${formatWhen(occurrence.startsAt)}`}
+      label={`${occurrence.queueName}, ${formatWhen(occurrence.startsAt, locale)}`}
     >
       <ThemedView style={[styles.card, { borderColor: theme.border }]}>
         {occurrence.coverImageUrl ? (
@@ -61,7 +63,7 @@ export function EventCard({ occurrence, href }: EventCardProps) {
             {occurrence.queueName}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {formatWhen(occurrence.startsAt)}
+            {formatWhen(occurrence.startsAt, locale)}
           </ThemedText>
           {venue ? (
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>

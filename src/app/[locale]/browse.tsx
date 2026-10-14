@@ -32,7 +32,7 @@ export default function PublicBrowse() {
         {QUEUE_CATEGORIES.map((category) => (
           <PublicLink
             key={category.value}
-            href={`${lhref('/browse/')}${category.value}`}
+            href={`${lhref('/browse/', locale)}${category.value}`}
             label={t(category.labelKey)}
           >
             <ThemedText>{t(category.labelKey)}</ThemedText>

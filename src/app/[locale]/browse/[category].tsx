@@ -134,7 +134,11 @@ export default function CategoryOrgsScreen() {
             ) : null
           }
           renderItem={({ item }) => (
-            <EventCard occurrence={item} href={`${lhref('/events/')}${item.id}`} />
+            <EventCard
+              occurrence={item}
+              href={`${lhref('/events/', locale)}${item.id}`}
+              locale={locale}
+            />
           )}
         />
       ) : (
@@ -165,7 +169,7 @@ export default function CategoryOrgsScreen() {
           }
           renderItem={({ item }) => (
             <PublicLink
-              href={`${lhref('/browse/org/')}${item.id}?category=${category}`}
+              href={`${lhref('/browse/org/', locale)}${item.id}?category=${category}`}
               label={item.name ?? ''}
             >
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>

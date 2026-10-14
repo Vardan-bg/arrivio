@@ -60,10 +60,10 @@ export default function PublicOrganizationPage() {
       <SeoData cacheKey={`organization:${id}`} data={org} />
       <PublicShell title={text.name} description={text.description}>
         {text.city ? <ThemedText type="small">{text.city}</ThemedText> : null}
-        <PublicLink href={`${lhref('/browse/org/')}${org.id}`} label={t('browse.queuesTitle')}>
+        <PublicLink href={`${lhref('/browse/org/', locale)}${org.id}`} label={t('browse.queuesTitle')}>
           <ThemedText type="linkPrimary">{t('browse.queuesTitle')}</ThemedText>
         </PublicLink>
-        <PublicLink href={lhref('/browse')} label={t('browse.title')}>
+        <PublicLink href={lhref('/browse', locale)} label={t('browse.title')}>
           <ThemedText type="linkPrimary">{t('browse.title')}</ThemedText>
         </PublicLink>
       </PublicShell>

@@ -23,6 +23,16 @@ describe('lhref', () => {
     expect(lhref('/attendance/evt-1')).toBe('/ru/events/evt-1');
   });
 
+  it('honours an explicit locale (prerendered pages pass the URL locale)', () => {
+    setCurrentLocale('en');
+    expect(lhref('/events/e1', 'ru')).toBe('/ru/events/e1');
+    expect(lhref('/queues/q1', 'hy')).toBe('/hy/queues/q1');
+    expect(lhref('/(app)/user/queues/x', 'de')).toBe('/de/queues/x');
+    // An explicit locale wins over the client-only mirror.
+    setCurrentLocale('hy');
+    expect(lhref('/browse/food', 'ru')).toBe('/ru/browse/food');
+  });
+
   it('falls back to the default locale when unset', () => {
     setCurrentLocale('');
     expect(lhref('/queues/x')).toBe('/en/queues/x');
