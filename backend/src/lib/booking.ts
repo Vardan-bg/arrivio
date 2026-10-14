@@ -5,7 +5,7 @@ import { sql } from '../db';
 export type TicketRow = {
   id: string;
   queue_id: string;
-  user_id: string;
+  user_id: string | null;
   position: number | null;
   status: string;
   ticket_number: string | null;

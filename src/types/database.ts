@@ -1008,7 +1008,7 @@ export type Database = {
           subscription_kind: string | null
           ticket_id: string | null
           updated_at: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           amount: number
@@ -1029,7 +1029,7 @@ export type Database = {
           subscription_kind?: string | null
           ticket_id?: string | null
           updated_at?: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           amount?: number
@@ -1050,7 +1050,7 @@ export type Database = {
           subscription_kind?: string | null
           ticket_id?: string | null
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -1956,7 +1956,7 @@ export type Database = {
           status: Database["public"]["Enums"]["ticket_status"]
           ticket_number: string | null
           updated_at: string
-          user_id: string
+          user_id: string | null
           verification_method: Database["public"]["Enums"]["verification_method"]
         }
         Insert: {
@@ -1985,7 +1985,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["ticket_status"]
           ticket_number?: string | null
           updated_at?: string
-          user_id: string
+          user_id?: string | null
           verification_method?: Database["public"]["Enums"]["verification_method"]
         }
         Update: {
@@ -2014,7 +2014,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["ticket_status"]
           ticket_number?: string | null
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
           verification_method?: Database["public"]["Enums"]["verification_method"]
         }
         Relationships: [

@@ -52,9 +52,8 @@ appear in global search.
     profile, org, queues, subscription all removed).
   - Subscription policy on account deletion: cancel, **no refund** (the decision not to use
     the remaining period is the customer's).
-  - ⚠️ Still open in spirit: `tickets.user_id` / `payment_intents.user_id` are
-    `ON DELETE CASCADE`, so account deletion erases financial rows (including paid tickets
-    bought in *other* orgs' queues). Change to `SET NULL` before launch — see I11.
+  - ✅ I11 done: `tickets.user_id` / `payment_intents.user_id` are now `ON DELETE SET NULL`,
+    so account deletion keeps financial rows (amounts/dates) with a null user.
 
 ---
 
@@ -172,12 +171,18 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
   - `payments.test.ts` cleans its intents in `afterEach` (leaked pending intents could
     finalize against the wrong queue).
 - [ ] **I7 — vPOS/Ameria sandbox (blocked)** — awaiting merchant activation from the bank; then 1–2 sandbox calls. Only the **subscription** checkout uses it now.
-- [ ] **I11 — Keep financial history on account deletion**
-  - `tickets.user_id` and `payment_intents.user_id` are `ON DELETE CASCADE` → deleting an
-    account removes paid tickets (even in other orgs' queues) and payment audit rows.
-  - Change to `ON DELETE SET NULL` (columns become nullable; render "deleted user"),
-    keep amounts/dates, blank personal fields. `attendance_registrations.user_id` already
-    uses this pattern.
+- [x] **I11 — Keep financial history on account deletion**
+  - `tickets.user_id` and `payment_intents.user_id` were `ON DELETE CASCADE` → deleting an
+    account removed paid tickets (even in other orgs' queues) and payment audit rows.
+  - Now `ON DELETE SET NULL` (columns nullable, migration
+    `20261028000000_financial_history_set_null.sql`, applied live + local); amounts/dates and
+    the queue/org link stay, the operator ticket card renders `queue.deletedUser` when the
+    user is gone. `attendance_registrations.user_id` already used this pattern.
+  - Follow-ups handled: the reminder scheduler skips null-user tickets
+    (`notifications.user_id` stays NOT NULL) and the payment callback refunds instead of
+    finalizing when the account was deleted mid-checkout.
+  - Regression: `backend/tests/account-deletion.test.ts` (paid ticket + intent survive with
+    `user_id = null`; no reminder enqueued for a deleted account).
 - [ ] **I8 — Token cleanup** — ~47 hardcoded colors remain (`'red'` errors, `#333` buttons/`#fff` labels in auth/operator screens, monitor console theme by design).
 - [ ] **I9 — Styling system decision** — NativeWind installed but used in 2 files; either adopt (tailwind tokens mirroring `Colors`) or remove the dependency.
 - [ ] **I12 — Timezone-aware aggregation (`queues.timezone`)**
@@ -417,9 +422,8 @@ the public SEO surface is done too (see §K/§L). Remaining is product work, hos
 - **Calendar (backlog, not started):** proposal in `CALENDAR_PLAN.md`, tasks in §M.
   Order: native `/calendar` page (M1) → add-to-calendar (M2) → ICS feeds (M3) → optional
   Google OAuth sync (M4). Arrivio stays the source of truth; external calendars are mirrors.
-- **Cheap wins / hygiene:** G6 (personal-queue analytics scope), I11 (keep financial history
-  on account deletion — `SET NULL` instead of `CASCADE`), I8 (hardcoded colors), I9
-  (NativeWind decision), I12 (timezone-aware analytics).
+- **Cheap wins / hygiene:** G6 (personal-queue analytics scope), I8 (hardcoded colors), I9
+  (NativeWind decision), I12 (timezone-aware analytics). I11 done.
 - **J1 activation:** `PUSH_PROVIDER` defaults to `noop`; set it to `expo` in `backend/.env`
   to deliver real reminders (done locally). SMS/WhatsApp remain no-op until a provider is
   chosen. Android push needs `google-services.json` (gitignored; supplied via the

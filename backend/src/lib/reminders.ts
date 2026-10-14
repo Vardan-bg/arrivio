@@ -83,7 +83,8 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
       and t.slot_start > ${now.toISOString()}
       and t.slot_start <= ${horizon}
       and t.status::text in ${sql(ACTIVE_STATUSES)}
-      and t.payment_status <> 'refunded'`;
+      and t.payment_status <> 'refunded'
+      and t.user_id is not null`;
 
   let inserted = 0;
   for (const c of candidates) {

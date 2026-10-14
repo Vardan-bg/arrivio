@@ -370,10 +370,14 @@ export default function OperatorQueueScreen() {
             {item.assignment_id && assignmentNames[item.assignment_id] && (
               <ThemedText type="smallBold">{assignmentNames[item.assignment_id]}</ThemedText>
             )}
-            {item.profile && (
-              <ThemedText type="small">
-                {item.profile.first_name ?? ''} {item.profile.last_name ?? ''}
-              </ThemedText>
+            {item.user_id === null ? (
+              <ThemedText type="small">{t('queue.deletedUser')}</ThemedText>
+            ) : (
+              item.profile && (
+                <ThemedText type="small">
+                  {item.profile.first_name ?? ''} {item.profile.last_name ?? ''}
+                </ThemedText>
+              )
             )}
             {item.slot_start && (
               <ThemedText type="small">
