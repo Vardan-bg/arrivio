@@ -957,7 +957,17 @@
       "premiumRequired": "La sala de operaciones requiere un plan Pro de propietario.",
       "forbidden": "Solo el propietario de esta organización puede abrir la sala de operaciones.",
       "standalone": "Esta vista previa requiere una cola vinculada a una organización.",
-      "loadFailed": "No se pudo cargar la sala de operaciones. Inténtalo de nuevo."
+      "loadFailed": "No se pudo cargar la sala de operaciones. Inténtalo de nuevo.",
+      "participations": "Tickets completados con participación",
+      "workloadHelp": "Los recuentos usan la participación registrada, incluida la atención compartida; no suman tickets únicos completados. Las barras comparan el tiempo ocupado medido en toda esta organización con el tiempo de turno registrado sin pausas. Los minutos de esta cola y el desglose por asignación se muestran aparte. Las solicitudes largas cuentan como trabajo, sin penalizar el rendimiento. Sin datos suficientes, el valor es desconocido.",
+      "busyShare": "{{name}} · proporción ocupada registrada",
+      "queueBusy": "Tiempo de atención en esta cola",
+      "availableTime": "Tiempo de turno disponible registrado",
+      "otherQueues": "Tiempo de atención en otras colas",
+      "hypotheticalAddition": "Nueva en la simulación",
+      "allocationHelp": "Las asignaciones marcadas reciben personal hipotético durante el intervalo elegido; las desmarcadas lo pierden. Los nuevos vínculos suponen que el operador puede atender esa dirección y se limitan a su pertenencia registrada a la cola. La gestión real permite añadir asignaciones, pero bloquea su retirada mientras haya tickets activos. Retirar a un participante de una atención en curso deja esa estimación desconocida; no se inventa un traspaso.",
+      "backlogByAssignment": "Trabajo pendiente estimado por asignación",
+      "backlogComparisonHelp": "Base → simulación, en minutos de atención al final del intervalo. El personal compartido sigue la demanda FIFO; añadir direcciones redistribuye el trabajo y no garantiza menos trabajo pendiente en cada dirección."
     },
     "shift": {
       "start": "Iniciar turno",

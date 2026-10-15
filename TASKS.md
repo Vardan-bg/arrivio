@@ -711,3 +711,5 @@ Confirmed: service requires an active, unpaused shift; today follows the queue t
 Progress page: queue Manage → Operations Room. Development sample: `/en/operations-preview`. Scene, Statistics and experimental read-only What-if are connected; see the third checkpoint in OPERATIONS_PLAN.md for tested behavior and remaining work.
 
 Populated owner/queue and local ports: [OPERATIONS_DEMO.md](OPERATIONS_DEMO.md). Fourth checkpoint adds event-driven temporal scenarios, deferred staffing intervals, org-wide live refresh and measured availability indexing; full regression gate green.
+
+Fifth checkpoint: completed-ticket participation per operator, measured busy-share bars excluding pauses, per-assignment service minutes, and membership-scoped hypothetical assignment additions with backlog comparison. See OPERATIONS_PLAN.md for semantics, management restrictions, regression proof and remaining phases.

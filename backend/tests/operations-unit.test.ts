@@ -121,6 +121,103 @@ function model(): OperationsTimeline {
   };
 }
 describe('shared Operations Room model', () => {
+  it('counts actual completed participation, including earlier handovers, without duplicating tickets', () => {
+    const m = model();
+    m.operators.push({ id: 'other', name: 'Other' });
+    // A participant can leave before completion; duplicate segments still count once.
+    m.sessions[0].ended_at = t('10:00');
+    m.sessions[0].outcome = 'redirected';
+    m.sessions.push(session('repeat', 'one', 'op', '09:50', '09:55', 'a', 'redirected'));
+    // Session labels alone must not invent a completed ticket absent from the ledger.
+    m.sessions.push(session('ghost', 'ghost', 'op', '10:01', '10:02'));
+    const result = summarize(m, ms(t('10:10')), ms(t('10:30')))!;
+    expect(result.completed).toBe(1);
+    expect(result.operators.map((o) => o.completedParticipations)).toEqual([1, 1]);
+    expect(result.operators[0].busyMinutes).toBe(0); // work occurred before the selected bucket
+    expect(result.operators[1].busyMinutes).toBe(10);
+  });
+  it('compares unioned organization work with shift availability, excluding pauses and showing queue share', () => {
+    const m = model();
+    m.sessions = [
+      session('a', 'x', 'op', '11:30', '12:00'),
+      { ...session('b', 'y', 'op', '12:30', '13:00'), queue_id: 'other' },
+    ];
+    const op = summarize(m, ms(t('11:00')), ms(t('13:00')), 'q')!.operators[0];
+    expect(op).toMatchObject({
+      busyMinutes: 30,
+      availableMinutes: 90,
+      totalBusyMinutes: 60,
+      otherQueueMinutes: 30,
+      busyShare: 2 / 3,
+    });
+    m.availability = [];
+    expect(summarize(m, ms(t('11:00')), ms(t('13:00')))!.operators[0].busyShare).toBeNull();
+    m.availability = [{ shift_id: 'shift', started_at: t('11:00'), ended_at: t('11:45') }];
+    // Work outside reliable available time is not capped into a misleading 100% bar.
+    expect(summarize(m, ms(t('11:00')), ms(t('13:00')))!.operators[0].busyShare).toBeNull();
+    m.sessions = [];
+    expect(summarize(m, ms(t('11:00')), ms(t('13:00')))!.operators[0]).toMatchObject({
+      busyMinutes: null,
+      completedParticipations: null,
+      busyShare: null,
+    });
+  });
+  it('adds hypothetical assignments only within historical queue membership, then restores actual allocation', () => {
+    const m = model();
+    m.events = [event(1, 'x', '10:00', 'waiting', 'b')];
+    m.sessions = [];
+    m.eligibility = [m.eligibility[0]]; // actual allocation is only a
+    m.config.push({
+      entity_id: 'member',
+      kind: 'membership',
+      effective_from: t('09:00'),
+      effective_to: t('11:00'),
+      data: { operator_id: 'op', queueId: 'q', status: 'active' },
+    });
+    const before = JSON.stringify(m);
+    expect(snapshot(m, ms(t('10:00')))!.operators[0].assignableAssignments).toEqual(['a', 'b']);
+    expect(simulate(m, ms(t('10:00')), ms(t('10:30')))!.backlogMinutes).toBe(10);
+    const result = simulate(m, ms(t('10:00')), ms(t('10:30')), [
+      {
+        operatorId: 'op',
+        assignmentIds: ['a', 'b'],
+        available: true,
+        from: ms(t('10:15')),
+        to: ms(t('10:30')),
+      },
+    ])!;
+    expect(result.backlogMinutes).toBe(0);
+    expect(result.capacityMinutes).toBe(30); // adding a direction never creates a second worker
+    expect(
+      simulate(m, ms(t('10:00')), ms(t('10:30')), [
+        {
+          operatorId: 'op',
+          assignmentIds: ['a', 'b'],
+          available: true,
+          from: ms(t('10:15')),
+          to: ms(t('10:20')),
+        },
+      ])!.backlogMinutes,
+    ).toBe(5); // actual allocation resumes when the override ends
+    expect(JSON.stringify(m)).toBe(before);
+    expect(snapshot(m, ms(t('11:00')))!.operators[0].assignableAssignments).toEqual([]);
+    m.config.push({
+      entity_id: 'foreign',
+      kind: 'assignment',
+      effective_from: t('08:00'),
+      effective_to: null,
+      data: { queueId: 'other' },
+    });
+    expect(() =>
+      simulate(m, ms(t('10:00')), ms(t('10:30')), [
+        {
+          operatorId: 'op',
+          assignmentIds: ['foreign'],
+          available: true,
+        },
+      ]),
+    ).toThrow('ineligible_operator');
+  });
   it('never projects modern configuration before coverage', () => {
     expect(snapshot(model(), ms(t('07:59')))).toBeNull();
     expect(summarize(model(), ms(t('07:59')), ms(t('09:00')))).toBeNull();

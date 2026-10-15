@@ -279,3 +279,53 @@ file existence alone does not establish completion of any phase.
   transport-specific affected set passed 39 tests. Local migrations only; no hosted
   migration, merge or push. Employee-report attribution, archival lifecycle, additional
   charts/capacity rules, broader native-device QA and remaining polish are still open.
+
+### Fifth checkpoint — operator participation, measured load and assignment additions
+
+- Statistics now shows distinct completed-ticket participation per operator, measured
+  service minutes in the selected queue, and a per-assignment service-time breakdown.
+  Participation is joined to authoritative completion events, including operators who
+  helped before a handover. Repeated session segments count once per operator/ticket.
+  Shared participants can each count a ticket; queue completions remain unique, so
+  employee participation must never be summed as unique queue throughput.
+- Load bars show unioned measured organization service time / unioned recorded
+  on-shift availability in the selected range. Availability excludes pauses and is
+  intersected with its shift. Service in other queues is shown separately; shared
+  assignment links never multiply the denominator. Missing work observations,
+  unknown session starts or work outside recorded availability leave the ratio
+  unknown. No idle zero, performance ranking or penalty for long requests is invented.
+- Repository investigation confirmed there is no independent qualification matrix:
+  `operator_assignments` describes current allocation. Actual management permits
+  additions but rejects assignment removal while the relevant queue/org has active
+  tickets (`queue_has_active_tickets`). Preserve that workflow restriction for now;
+  What-if explores hypothetical removal without claiming management will accept it.
+- What-if now offers new assignment links for an operator with active recorded queue
+  membership at the selected historical instant (organization directions require an
+  active membership in that organization). Only existing, unarchived leaf directions
+  are offered. New links are labeled assumptions, never recorded eligibility facts.
+  The model also loads membership-only operators with no current assignment, so they
+  can be included with explicit hypothetical availability. No new schema is needed.
+- Overrides remain interval-scoped, recheck recorded membership/configuration changes,
+  and restore actual allocation at interval end. A shared operator remains one resource.
+  Unsupported removal of a participant from actual ongoing work remains unknown;
+  no fictitious handover occurs. No production mutation endpoint is called.
+- Added baseline → scenario backlog minutes by assignment. FIFO with constrained staff
+  allocated first is deterministic, not a staffing optimizer; additional directions
+  can redistribute work rather than improve every direction. Actuals and estimates
+  remain labeled separately. Historical configuration is the scenario baseline.
+- Grouped service records by ticket/operator and availability by shift, avoiding
+  per-completion full session scans and interval cross-products. In-memory benchmark:
+  **10,000 completed services / 100 operators / 10 runs**, median **128.9 ms**,
+  maximum **177.6 ms**, with 10,000 authoritative completions and participations.
+  Local demo payload remains **30,930 bytes**; read measured **144 ms** while the full
+  backend suite was running. No slider queries, cache layer or infrastructure added.
+- Regression coverage adds handover participation, shared completions, ghost session
+  outcomes, pauses, cross-queue load, missing availability, inconsistent coverage,
+  membership-only candidates, historical/foreign membership boundaries, hypothetical
+  additions, interval restoration, UI controls and read-only model immutability.
+  Full gate passed **159 client / 260 backend tests**, with 3 existing backend skips.
+  Phone browser check at **390 CSS px**: no overflow, no browser errors. Populated
+  demo shows Alex 4 / Maria 3 participations against 6 unique completed tickets.
+- This checkpoint advances phases 2, 3 and 5. The remaining employee-report correction,
+  archive lifecycle, additional analytics charts/capacity rules and visual/native
+  polish remain required; the overall approved implementation is not yet complete.

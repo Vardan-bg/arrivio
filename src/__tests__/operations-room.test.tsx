@@ -43,6 +43,31 @@ it('changes simulated availability without mutating the actual timeline', async 
   expect(ui.getAllByText('90')).toHaveLength(2);
 });
 
+it('shows measured completed participation and offers membership-scoped hypothetical additions', async () => {
+  const model = operationsPreview('2026-10-15');
+  model.config.push({
+    entity_id: 'membership-alex',
+    kind: 'membership',
+    effective_from: model.coverageStart,
+    effective_to: null,
+    data: { queueId: 'sample', operator_id: 'alex', status: 'active' },
+  });
+  const original = JSON.stringify(model);
+  const ui = await render(<OperationsRoom model={model} queueId="sample" />);
+  expect(ui.getAllByText(/operations.room.participations/)).toHaveLength(3);
+  const bars = ui.getAllByRole('progressbar');
+  expect(bars[0].props.accessibilityValue.now).toBeGreaterThan(0);
+  expect(bars[2].props.accessibilityValue.text).toBe('operations.room.unknown');
+  await fireEvent.press(ui.getByText('operations.room.whatIf'));
+  const added = ui.getByLabelText('Alex · Insurance');
+  expect(added.props.accessibilityState.checked).toBe(false);
+  await fireEvent.press(added);
+  expect(ui.getByLabelText('Alex · Insurance').props.accessibilityState.checked).toBe(true);
+  expect(ui.getByText('operations.room.allocationHelp')).toBeTruthy();
+  expect(ui.getByText('operations.room.backlogByAssignment')).toBeTruthy();
+  expect(JSON.stringify(model)).toBe(original);
+});
+
 it('uses the same historical instant for scene and statistics without API frame requests', async () => {
   const model = operationsPreview('2026-10-15');
   const refresh = jest.fn();

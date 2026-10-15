@@ -98,6 +98,16 @@ export function unionMinutes(
   }
   return total / 60000;
 }
+function groupBy<T, K>(rows: T[], key: (row: T) => K) {
+  const groups = new Map<K, T[]>();
+  for (const row of rows) {
+    const k = key(row);
+    const group = groups.get(k);
+    if (group) group.push(row);
+    else groups.set(k, [row]);
+  }
+  return groups;
+}
 function staffingAt(model: OperationsTimeline, at: number) {
   const config = model.config.filter((c) => effective(c.effective_from, c.effective_to, at));
   const queues = config.filter((c) => c.kind === 'queue');
@@ -109,6 +119,24 @@ function staffingAt(model: OperationsTimeline, at: number) {
   const operators = model.operators.map((o) => ({
     ...o,
     assignments: eligibility.filter((e) => e.operator_id === o.id).map((e) => e.assignment_id),
+    // Allocation is the existing qualification primitive. A new scenario link is
+    // an explicit assumption, limited to the operator's recorded queue membership.
+    assignableAssignments: assignments
+      .filter(
+        (a) => !a.data.archived_at && !assignments.some((c) => c.data.parent_id === a.entity_id),
+      )
+      .filter(
+        (a) =>
+          eligibility.some((e) => e.operator_id === o.id && e.assignment_id === a.entity_id) ||
+          config.some(
+            (m) =>
+              m.kind === 'membership' &&
+              m.data.operator_id === o.id &&
+              m.data.status === 'active' &&
+              (!a.data.queueId || m.data.queueId === a.data.queueId),
+          ),
+      )
+      .map((a) => a.entity_id),
     onShift: shifts.some((s) => s.operator_id === o.id),
     available: shifts.some(
       (s) =>
@@ -171,8 +199,11 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
   const sessions = model.sessions.filter(
     (s) => (!queueId || s.queue_id === queueId) && overlap(s.started_at, s.ended_at, from, to) > 0,
   );
-  const byTicket = new Map<string, Session[]>();
-  for (const s of sessions) byTicket.set(s.ticket_id, [...(byTicket.get(s.ticket_id) ?? []), s]);
+  const byTicket = groupBy(sessions, (s) => s.ticket_id);
+  const allByTicket = groupBy(
+    model.sessions.filter((s) => !queueId || s.queue_id === queueId),
+    (s) => s.ticket_id,
+  );
   // Elapsed request minutes are unioned across participants. Staff minutes remain separate.
   const serviceMinutes = [...byTicket.values()].reduce((n, s) => n + unionMinutes(s, from, to), 0);
   // Full request duration is not the last redirect segment or a bucket's clipped time.
@@ -181,9 +212,7 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
     .filter((e) => e.status === 'completed' || e.status === 'cancelled')
     .map((e) => ({
       event: e,
-      sessions: model.sessions.filter(
-        (s) => s.ticket_id === e.ticket_id && (!queueId || s.queue_id === queueId),
-      ),
+      sessions: allByTicket.get(e.ticket_id) ?? [],
     }))
     .filter(
       ({ event, sessions: ss }) =>
@@ -233,25 +262,62 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
       serviceMinutes: [...tickets.values()].reduce((n, ss) => n + unionMinutes(ss, from, to), 0),
     };
   });
+  const participants = new Map<string, Set<string>>();
+  for (const e of completed)
+    for (const s of allByTicket.get(e.ticket_id) ?? []) {
+      if (!s.operator_id || overlap(s.started_at, s.ended_at, -Infinity, ms(e.at)) <= 0) continue;
+      if (!participants.has(s.operator_id)) participants.set(s.operator_id, new Set());
+      participants.get(s.operator_id)!.add(e.ticket_id);
+    }
+  const workByOperator = groupBy(
+    model.sessions.filter((s) => overlap(s.started_at, s.ended_at, from, to) > 0),
+    (s) => s.operator_id,
+  );
+  const selectedByOperator = groupBy(sessions, (s) => s.operator_id);
+  const shiftsByOperator = groupBy(model.shifts, (s) => s.operator_id);
+  const availabilityByShift = groupBy(model.availability, (a) => a.shift_id);
   const operators = model.operators.map((o) => {
-    const ss = sessions.filter((s) => s.operator_id === o.id);
-    const observed = ss.length > 0;
+    const ss = selectedByOperator.get(o.id) ?? [];
+    const participationCount = participants.get(o.id)?.size ?? 0;
+    const observed = ss.length > 0 || participationCount > 0;
+    const allWork = workByOperator.get(o.id) ?? [];
+    // Availability includes serving time and excludes pauses. Clip to the parent
+    // shift as well, so malformed or missing history never invents capacity.
+    const available = (shiftsByOperator.get(o.id) ?? []).flatMap((s) =>
+      (availabilityByShift.get(s.id) ?? []).map((a) => ({
+        started_at: new Date(Math.max(ms(s.started_at), ms(a.started_at))).toISOString(),
+        ended_at: new Date(
+          Math.min(s.ended_at ? ms(s.ended_at) : to, a.ended_at ? ms(a.ended_at) : to, to),
+        ).toISOString(),
+      })),
+    );
+    const availableMinutes = unionMinutes(available, from, to);
+    const totalBusyMinutes = unionMinutes(allWork, from, to);
+    const coveredBusyMinutes =
+      totalBusyMinutes + availableMinutes - unionMinutes([...allWork, ...available], from, to);
+    const busyMinutes = observed ? unionMinutes(ss, from, to) : null;
     return {
       ...o,
-      busyMinutes: observed ? unionMinutes(ss, from, to) : null,
-      completedParticipations: observed
-        ? new Set(
-            ss
-              .filter(
-                (s) =>
-                  s.outcome === 'completed' &&
-                  s.ended_at &&
-                  ms(s.ended_at) >= from &&
-                  ms(s.ended_at) < to,
-              )
-              .map((s) => s.ticket_id),
-          ).size
-        : null,
+      busyMinutes,
+      completedParticipations: observed ? participationCount : null,
+      availableMinutes: availableMinutes > 0 ? availableMinutes : null,
+      totalBusyMinutes: allWork.length ? totalBusyMinutes : null,
+      otherQueueMinutes:
+        queueId && allWork.length
+          ? unionMinutes(
+              allWork.filter((s) => s.queue_id !== queueId),
+              from,
+              to,
+            )
+          : null,
+      // Do not silently cap inconsistent data at 100%, or treat no observations as idle.
+      busyShare:
+        allWork.length &&
+        allWork.every((s) => s.start_known !== false) &&
+        availableMinutes > 0 &&
+        Math.abs(totalBusyMinutes - coveredBusyMinutes) < 1e-6
+          ? totalBusyMinutes / availableMinutes
+          : null,
       assignments: assignments.map((a) => ({
         id: a.id,
         minutes: unionMinutes(
@@ -325,7 +391,9 @@ export function simulate(
     const op = base.operators.find((p) => p.id === o.operatorId);
     if (
       !op ||
-      o.assignmentIds.some((id) => !op.assignments.includes(id)) ||
+      o.assignmentIds.some(
+        (id) => !op.assignableAssignments.includes(id) && !op.assignments.includes(id),
+      ) ||
       (o.from !== undefined && !Number.isFinite(o.from)) ||
       (o.to !== undefined && !Number.isFinite(o.to))
     )
@@ -455,7 +523,9 @@ export function simulate(
           (o) => o.operatorId === op.id && time >= (o.from ?? at) && time < (o.to ?? end),
         );
         const allowed = (o?.assignmentIds ?? op.assignments).filter(
-          (id) => op.assignments.includes(id) && assignments.some((a) => a.entity_id === id),
+          (id) =>
+            (o ? op.assignableAssignments : op.assignments).includes(id) &&
+            assignments.some((a) => a.entity_id === id),
         );
         return { id: op.id, available: o?.available ?? op.available, allowed };
       })

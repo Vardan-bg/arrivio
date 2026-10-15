@@ -200,7 +200,9 @@ export async function operationsRoutes(app: FastifyInstance) {
           union select operator_id from operator_shifts where org_id=${orgId} and started_at<${day.dayEnd}
           and (ended_at is null or ended_at>=${day.dayStart})
           union select operator_id from operations_service_sessions where org_id=${orgId} and started_at<${day.dayEnd}
-          and (ended_at is null or ended_at>=${day.dayStart})) staff
+          and (ended_at is null or ended_at>=${day.dayStart})
+          union select (data->>'operator_id')::uuid from operations_config where org_id=${orgId} and kind='membership'
+          and effective_from<${day.dayEnd} and (effective_to is null or effective_to>=${day.dayStart})) staff
           left join profiles p on p.id=staff.operator_id where staff.operator_id is not null limit ${MAX_ROWS + 1}`;
         const [coverage] =
           await tx`select greatest(min(effective_from),(select started_at from operations_history_epoch)) start from operations_config where org_id=${orgId}`;

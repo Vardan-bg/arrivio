@@ -545,28 +545,74 @@ export function OperationsRoom({
               </ThemedText>
               <View style={[styles.panel, border]}>
                 <ThemedText type="subtitle">{t('operations.room.workload')}</ThemedText>
+                <ThemedText type="small">{t('operations.room.workloadHelp')}</ThemedText>
                 {stats.operators.map((op) => (
-                  <View key={op.id} style={styles.row}>
-                    <ThemedText style={{ minWidth: 110 }}>{op.name}</ThemedText>
-                    <View
-                      style={{
-                        flex: 1,
-                        minWidth: 60,
-                        height: 10,
-                        backgroundColor: theme.backgroundElement,
-                        borderRadius: 5,
-                      }}
-                    >
+                  <View key={op.id} style={[styles.panel, border]}>
+                    <View style={styles.row}>
+                      <ThemedText type="smallBold" style={{ minWidth: 110 }}>
+                        {op.name}
+                      </ThemedText>
+                      <ThemedText>
+                        {t('operations.room.participations')}: {value(op.completedParticipations)}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.row}>
                       <View
+                        accessible
+                        accessibilityRole="progressbar"
+                        accessibilityLabel={t('operations.room.busyShare', { name: op.name })}
+                        accessibilityValue={
+                          op.busyShare == null
+                            ? { text: t('operations.room.unknown') }
+                            : { min: 0, max: 100, now: Math.round(op.busyShare * 100) }
+                        }
                         style={{
-                          width: `${Math.min(100, ((op.busyMinutes ?? 0) / Math.max(1, (at - from) / 60000)) * 100)}%`,
+                          flex: 1,
+                          minWidth: 60,
                           height: 10,
-                          backgroundColor: theme.brand,
+                          backgroundColor: theme.backgroundElement,
                           borderRadius: 5,
                         }}
-                      />
+                      >
+                        <View
+                          style={{
+                            width: `${(op.busyShare ?? 0) * 100}%`,
+                            height: 10,
+                            backgroundColor: theme.brand,
+                            borderRadius: 5,
+                          }}
+                        />
+                      </View>
+                      <ThemedText>
+                        {op.busyShare == null ? value(null) : `${Math.round(op.busyShare * 100)}%`}
+                      </ThemedText>
                     </View>
-                    <ThemedText>{value(op.busyMinutes)} min</ThemedText>
+                    <ThemedText type="small">
+                      {t('operations.room.queueBusy')}: {value(op.busyMinutes)} min ·{' '}
+                      {t('operations.room.availableTime')}: {value(op.availableMinutes)} min
+                    </ThemedText>
+                    {op.otherQueueMinutes != null && op.otherQueueMinutes > 0 && (
+                      <ThemedText type="small">
+                        {t('operations.room.otherQueues')}: {value(op.otherQueueMinutes)} min
+                      </ThemedText>
+                    )}
+                    <View style={styles.row}>
+                      {op.assignments
+                        .filter((a) => a.minutes > 0)
+                        .map((a) => (
+                          <View
+                            key={a.id ?? 'unknown'}
+                            style={[
+                              styles.chip,
+                              { borderColor: assignmentColor(a.id ?? 'unknown') },
+                            ]}
+                          >
+                            <ThemedText type="small">
+                              {name(a.id)}: {value(a.minutes)} min
+                            </ThemedText>
+                          </View>
+                        ))}
+                    </View>
                   </View>
                 ))}
                 <ThemedText type="small">{t('operations.room.unknown')}</ThemedText>
@@ -677,43 +723,68 @@ export function OperationsRoom({
                     onPress={() => changeOperator(op.id, current.assignmentIds, !current.available)}
                   />
                   <View style={styles.row}>
-                    {op.assignments.map((id) => (
-                      <Pressable
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: current.assignmentIds.includes(id) }}
-                        key={id}
-                        onPress={() =>
-                          changeOperator(
-                            op.id,
-                            current.assignmentIds.includes(id)
-                              ? current.assignmentIds.filter((a) => a !== id)
-                              : [...current.assignmentIds, id],
-                            current.available,
-                          )
-                        }
-                        style={[
-                          styles.chip,
-                          {
-                            borderColor: assignmentColor(id),
-                            backgroundColor: current.assignmentIds.includes(id)
-                              ? theme.backgroundSelected
-                              : theme.background,
-                          },
-                        ]}
-                      >
-                        <ThemedText>{name(id)}</ThemedText>
-                      </Pressable>
-                    ))}
+                    {op.assignableAssignments
+                      .filter((id) => state.assignments.some((a) => a.entity_id === id))
+                      .map((id) => (
+                        <Pressable
+                          accessibilityRole="checkbox"
+                          accessibilityLabel={`${op.name} · ${name(id)}`}
+                          accessibilityState={{ checked: current.assignmentIds.includes(id) }}
+                          key={id}
+                          onPress={() =>
+                            changeOperator(
+                              op.id,
+                              current.assignmentIds.includes(id)
+                                ? current.assignmentIds.filter((a) => a !== id)
+                                : [...current.assignmentIds, id],
+                              current.available,
+                            )
+                          }
+                          style={[
+                            styles.chip,
+                            {
+                              borderColor: assignmentColor(id),
+                              backgroundColor: current.assignmentIds.includes(id)
+                                ? theme.backgroundSelected
+                                : theme.background,
+                            },
+                          ]}
+                        >
+                          <ThemedText>
+                            {name(id)}
+                            {!op.assignments.includes(id)
+                              ? ` · ${t('operations.room.hypotheticalAddition')}`
+                              : ''}
+                          </ThemedText>
+                        </Pressable>
+                      ))}
                   </View>
                 </View>
               );
             })}
           </View>
+          <ThemedText type="small">{t('operations.room.allocationHelp')}</ThemedText>
           <View style={styles.grid}>
             {metric(t('operations.room.baselineBacklog'), baseline?.backlogMinutes)}
             {metric(t('operations.room.scenarioBacklog'), scenario?.backlogMinutes)}
             {metric(t('operations.room.sharedCapacity'), scenario?.capacityMinutes)}
           </View>
+          {baseline && scenario && !baseline.unknown && !scenario.unknown && (
+            <View style={[styles.panel, border]}>
+              <ThemedText type="subtitle">{t('operations.room.backlogByAssignment')}</ThemedText>
+              {scenario.assignments.map((a) => (
+                <View key={a.id} style={styles.row}>
+                  <View style={[styles.dot, { backgroundColor: assignmentColor(a.id) }]} />
+                  <ThemedText style={{ flex: 1 }}>{name(a.id)}</ThemedText>
+                  <ThemedText>
+                    {value(baseline.assignments.find((b) => b.id === a.id)?.backlogMinutes ?? null)}{' '}
+                    → {value(a.backlogMinutes)} min
+                  </ThemedText>
+                </View>
+              ))}
+              <ThemedText type="small">{t('operations.room.backlogComparisonHelp')}</ThemedText>
+            </View>
+          )}
           {scenario?.unknown && (
             <ThemedText>{t(`operations.room.${scenario.reason ?? 'noCoverage'}`)}</ThemedText>
           )}

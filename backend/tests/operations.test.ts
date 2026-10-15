@@ -134,6 +134,24 @@ describe('Operations Room foundation', () => {
     expect(current.map((r) => r.assignment_id)).toEqual([secondAssignment]);
     await sql`insert into operator_assignments(queue_id,operator_id,assignment_id) values(${queueId},${opId},${assignmentId})`;
   });
+  it('loads membership-only operators as scenario candidates without inventing actual assignment links', async () => {
+    const candidate = await createUser(`operations-unallocated-${Date.now()}@arrivio.test`, {
+      isOperator: true,
+    });
+    ids.userIds.push(candidate.id);
+    await sql`insert into queue_operators(queue_id,operator_id,status) values(${queueId},${candidate.id},'active')`;
+    const res = await request('GET', url() + '/timeline?queueId=' + queueId);
+    expect(res.statusCode, res.body).toBe(200);
+    const timeline = res.json() as OperationsTimeline;
+    const operator = snapshot(timeline, new Date(timeline.now).getTime(), queueId)!.operators.find(
+      (o) => o.id === candidate.id,
+    )!;
+    expect(operator.assignments).toEqual([]);
+    expect(operator.assignableAssignments).toEqual(
+      expect.arrayContaining([assignmentId, secondAssignment]),
+    );
+    expect(operator.onShift).toBe(false);
+  });
   it('serializes duplicate shift starts; stores pause/resume/end on the backend', async () => {
     expect(
       (await request('POST', url() + '/shift', customerToken, { action: 'start' })).statusCode,

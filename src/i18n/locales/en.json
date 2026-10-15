@@ -957,7 +957,17 @@
       "premiumRequired": "Operations Room requires an owner Pro plan.",
       "forbidden": "Only this organization’s owner can open Operations Room.",
       "standalone": "This preview currently requires a queue attached to an organization.",
-      "loadFailed": "Could not load Operations Room. Please retry."
+      "loadFailed": "Could not load Operations Room. Please retry.",
+      "participations": "Completed tickets participated in",
+      "workloadHelp": "Counts use recorded participation, including shared service; they do not add up to unique completed tickets. Bars compare total measured busy time across this organization with recorded on-shift, unpaused time. This queue’s minutes and assignment breakdown are shown separately. Longer requests are work, not a performance penalty. Missing coverage stays unknown.",
+      "busyShare": "{{name}} · recorded busy share",
+      "queueBusy": "Service time in this queue",
+      "availableTime": "Recorded available shift time",
+      "otherQueues": "Service time in other queues",
+      "hypotheticalAddition": "New in scenario",
+      "allocationHelp": "Checked assignments receive hypothetical staffing during the chosen interval; unchecked assignments lose it. New links assume the operator can serve that direction and are limited to recorded queue membership. Real management permits additions but blocks removals while active tickets exist. Removing a recorded participant from ongoing service leaves that estimate unknown; no handover is invented.",
+      "backlogByAssignment": "Estimated backlog by assignment",
+      "backlogComparisonHelp": "Baseline → scenario, in service minutes at the interval’s end. Shared staff follow FIFO demand; adding directions redistributes work and does not guarantee a smaller backlog in every direction."
     },
     "shift": {
       "start": "Start shift",
