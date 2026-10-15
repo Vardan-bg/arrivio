@@ -15,6 +15,8 @@ import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TimeInput } from '@/components/time-input';
+import { SlotDurationInput } from '@/components/slot-duration-input';
+import { DEFAULT_SLOT_DURATION, validSlotDuration } from '@/lib/slot-duration';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
@@ -112,7 +114,7 @@ export default function QueueManageScreen() {
   const [capacity, setCapacity] = useState('');
   const [status, setStatus] = useState<'active' | 'paused' | 'closed'>('active');
   const [category, setCategory] = useState('other');
-  const [slotDuration, setSlotDuration] = useState('30');
+  const [slotDuration, setSlotDuration] = useState(String(DEFAULT_SLOT_DURATION));
   const [calendarHorizon, setCalendarHorizon] = useState<CalendarHorizon>('month');
   const [mode, setMode] = useState<string>('queue');
   const modeCfg = useMemo(() => getQueueModeConfig(mode), [mode]);
@@ -163,7 +165,7 @@ export default function QueueManageScreen() {
           setCapacity(q.capacity ? String(q.capacity) : '');
           setStatus(q.status as 'active' | 'paused' | 'closed');
           setCategory(q.category ?? 'other');
-          setSlotDuration(q.slot_duration ? String(q.slot_duration) : '');
+          setSlotDuration(String(q.slot_duration ?? DEFAULT_SLOT_DURATION));
           setCalendarHorizon((q.calendar_horizon as CalendarHorizon) ?? 'month');
           setMode(q.mode);
           setMonitorTheme((q as any).monitor_theme ?? 'auto');
@@ -306,6 +308,10 @@ export default function QueueManageScreen() {
       setError(t('queue.errNoName'));
       return;
     }
+    if (modeCfg.serviceDuration && !validSlotDuration(slotDuration)) {
+      setError(t('queue.errSlotDuration'));
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -316,7 +322,7 @@ export default function QueueManageScreen() {
         capacity: capacity ? parseInt(capacity, 10) : null,
         status,
         category: category || 'other',
-        slot_duration: modeCfg.slots && slotDuration ? parseInt(slotDuration, 10) : null,
+        slot_duration: modeCfg.serviceDuration && slotDuration ? parseInt(slotDuration, 10) : null,
         calendar_horizon: modeCfg.slots ? calendarHorizon : 'month',
         monitor_theme: monitorTheme,
         monitor_sound: monitorSound,
@@ -474,7 +480,10 @@ export default function QueueManageScreen() {
       )}
 
       {modeCfg.workingHours && (
-        <CollapsibleSection title={t('queue.workingHours')}>
+        <CollapsibleSection title={t('queue.workingHours')} defaultOpen>
+          {modeCfg.serviceDuration && (
+            <SlotDurationInput value={slotDuration} onChange={setSlotDuration} />
+          )}
           {DAYS.map((d) => (
             <ThemedView key={d.key} style={styles.dayRow}>
               <Pressable
@@ -511,46 +520,29 @@ export default function QueueManageScreen() {
 
       {modeCfg.slots && (
         <CollapsibleSection title={t('queue.slotConfig')}>
-          <ThemedText type="small">{t('queue.slotDuration')}</ThemedText>
-          <ThemedView
-            style={[styles.slotDurationGroup, { backgroundColor: theme.backgroundSelected }]}
-          >
-            <Pressable
-              style={[styles.stepBtn, { backgroundColor: theme.backgroundSelected }]}
-              onPress={() =>
-                setSlotDuration(String(Math.max(5, parseInt(slotDuration || '30', 10) - 5)))
-              }
-            >
-              <ThemedText style={styles.stepBtnText}>−</ThemedText>
-            </Pressable>
-            <ThemedText style={{ minWidth: 40, textAlign: 'center', fontSize: 16 }}>
-              {slotDuration || '30'}
-            </ThemedText>
-            <Pressable
-              style={[styles.stepBtn, { backgroundColor: theme.backgroundSelected }]}
-              onPress={() => setSlotDuration(String(parseInt(slotDuration || '30', 10) + 5))}
-            >
-              <ThemedText style={styles.stepBtnText}>+</ThemedText>
-            </Pressable>
-          </ThemedView>
-          <ThemedText type="small">{t('queue.horizon.label')}</ThemedText>
-          <ThemedView style={[styles.controlGroup, { backgroundColor: theme.backgroundSelected }]}>
-            {CALENDAR_HORIZONS.map((h) => (
-              <Pressable
-                key={h.value}
-                style={[
-                  styles.chip,
-                  calendarHorizon === h.value && { backgroundColor: theme.backgroundElement },
-                ]}
-                onPress={() => setCalendarHorizon(h.value)}
-              >
-                <ThemedText>{t(h.labelKey)}</ThemedText>
-              </Pressable>
-            ))}
-          </ThemedView>
-          <ThemedText type="small" themeColor="textSecondary">
-            {t('queue.horizon.hint')}
-          </ThemedText>
+
+          {modeCfg.slots && (
+            <>
+              <ThemedText type="small">{t('queue.horizon.label')}</ThemedText>
+              <ThemedView style={[styles.controlGroup, { backgroundColor: theme.backgroundSelected }]}>
+                {CALENDAR_HORIZONS.map((h) => (
+                  <Pressable
+                    key={h.value}
+                    style={[
+                      styles.chip,
+                      calendarHorizon === h.value && { backgroundColor: theme.backgroundElement },
+                    ]}
+                    onPress={() => setCalendarHorizon(h.value)}
+                  >
+                    <ThemedText>{t(h.labelKey)}</ThemedText>
+                  </Pressable>
+                ))}
+              </ThemedView>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('queue.horizon.hint')}
+              </ThemedText>
+            </>
+          )}
         </CollapsibleSection>
       )}
 

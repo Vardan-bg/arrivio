@@ -7,6 +7,7 @@ import {
   summarize,
   simulate,
   unionMinutes,
+  waitingDemand,
   type OperationsTimeline,
   type TicketEvent,
   type Session,
@@ -211,18 +212,43 @@ describe('shared Operations Room model', () => {
     const m = model();
     m.sessions = [];
     m.events = [
-      { ...event(1, 'due', '09:00', 'waiting'), slot_start: t('09:30') },
+      { ...event(1, 'due', '09:00', 'waiting'), slot_start: t('09:30'), slot_end: t('09:45') },
       { ...event(2, 'later', '09:00', 'waiting'), slot_start: t('10:30') },
       { ...event(3, 'tomorrow', '09:00', 'waiting'), slot_start: '2026-10-15T09:00:00Z' },
       { ...event(4, 'unscheduled', '09:00', 'waiting'), slot_start: null },
     ];
     const current = snapshot(m, ms(t('10:00')))!;
     expect(current.demand.due.map((e) => e.ticket_id)).toEqual(['due', 'unscheduled']);
+    expect(current.demand.pastScheduled.map((e) => e.ticket_id)).toEqual(['due']);
     expect(current.demand.laterToday.map((e) => e.ticket_id)).toEqual(['later']);
     expect(current.demand.otherDay.map((e) => e.ticket_id)).toEqual(['tomorrow']);
     expect(snapshot(m, ms(t('10:30')))!.demand.due).toHaveLength(3);
     expect(snapshot(m, ms(t('09:00')))!.demand.laterToday).toHaveLength(2);
     expect(simulate(m, ms(t('10:00')), ms(t('11:00')))!.backlogMinutes).toBe(0); // tomorrow is not simulated today
+  });
+  it('marks passed booked intervals without inventing attendance or terminal outcomes', () => {
+    const rows = [
+      { ...event(1, 'waiting', '09:00', 'waiting'), slot_start: t('09:30'), slot_end: t('09:45') },
+      { ...event(2, 'called', '09:00', 'called'), slot_start: t('09:30'), slot_end: t('10:00') },
+      { ...event(3, 'early-call', '09:00', 'called'), slot_start: t('10:30') },
+      { ...event(4, 'at-start', '09:00', 'waiting'), slot_start: t('10:00') },
+      { ...event(5, 'serving', '09:00', 'in_progress'), slot_start: t('09:30') },
+      { ...event(6, 'closed', '09:00', 'closed'), slot_start: t('09:30') },
+      { ...event(7, 'unscheduled', '09:00', 'waiting'), slot_start: null },
+      {
+        ...event(8, 'within-slot', '09:00', 'waiting'),
+        slot_start: t('09:55'),
+        slot_end: t('10:10'),
+      },
+      { ...event(9, 'missing-end', '09:00', 'waiting'), slot_start: t('09:00') },
+    ];
+    const original = JSON.stringify(rows);
+    expect(
+      waitingDemand(rows, ms(t('10:00')), ms(t('23:59'))).pastScheduled.map(
+        (ticket) => ticket.ticket_id,
+      ),
+    ).toEqual(['waiting', 'called']);
+    expect(JSON.stringify(rows)).toBe(original);
   });
   it('reports completed processing averages per assignment, operator and operator-assignment with sample coverage', () => {
     const m = model();

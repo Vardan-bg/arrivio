@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Svg, { Path } from 'react-native-svg';
+import { Clock3 } from 'lucide-react-native';
 import { Button } from './button';
 import { Segmented } from './segmented';
 import { OperationsTimelineControls } from './operations-timeline';
@@ -120,6 +121,7 @@ export function OperationsRoom({
   const [live, setLive] = useState(true);
   const [cursor, setCursor] = useState(ms(model.now));
   const [playing, setPlaying] = useState(false);
+  const [replayStepEntry, setReplayStepEntry] = useState<string | null>(null);
   const [professional, setProfessional] = useState(false);
   const [selection, setSelection] = useState<string | null>(null);
   const [addingFor, setAddingFor] = useState<string | null>(null);
@@ -134,6 +136,15 @@ export function OperationsRoom({
   const start = Math.max(ms(model.dayStart), ms(model.coverageStart));
   const end = ms(model.now);
   const at = live ? end : Math.max(start, Math.min(end, cursor));
+  const replayQueue = model.config.find(
+    (config) =>
+      config.kind === 'queue' &&
+      (!queueId || config.entity_id === queueId) &&
+      effective(config.effective_from, config.effective_to, at),
+  );
+  // This fallback is a UI playback step, never an assumed analytical service duration.
+  const replayStep = replayStepEntry ?? String(replayQueue?.data.slot_duration || 30);
+  const replayMinutes = Number(replayStep);
   const overrides = scenarioState?.at === at ? scenarioState.rows : NO_OVERRIDES;
   const preciseTime =
     preciseEntry?.day === model.dayStart
@@ -151,20 +162,21 @@ export function OperationsRoom({
     setScenarioState({ at, rows: typeof rows === 'function' ? rows(overrides) : rows });
   }
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || !Number.isFinite(replayMinutes) || replayMinutes <= 0 || replayMinutes > 1440)
+      return;
     const timer = setInterval(
       () =>
         setCursor((old) => {
-          if (old + 60000 >= end) {
+          if (old + replayMinutes * 60000 >= end) {
             setPlaying(false);
             return end;
           }
-          return old + 60000;
+          return old + replayMinutes * 60000;
         }),
-      400,
+      500,
     );
     return () => clearInterval(timer);
-  }, [playing, end]);
+  }, [playing, end, replayMinutes]);
   const range = Number(rangeMinutes);
   const from = Number.isFinite(range) && range > 0 ? Math.max(start, at - range * 60000) : NaN;
   const duration = Number(horizon);
@@ -203,6 +215,7 @@ export function OperationsRoom({
     )?.data.name ?? t('operations.room.unassigned');
   const border = { borderColor: theme.border, backgroundColor: theme.background };
   const selectedQueue = state?.queues.find((q) => q.entity_id === queueId);
+  const overdueIds = new Set(state?.demand.pastScheduled.map((ticket) => ticket.ticket_id));
   const closingTime =
     selectedQueue?.data.working_hours && Object.keys(selectedQueue.data.working_hours).length
       ? (queueClosingTime(
@@ -289,9 +302,11 @@ export function OperationsRoom({
           }))}
         />
         <View style={styles.row}>
-          <ThemedText type="smallBold">
-            {t('operations.room.dueTickets')}: {state.demand.due.length}
-          </ThemedText>
+          {state.demand.pastScheduled.length > 0 && (
+            <ThemedText type="small" style={{ color: theme.warning }}>
+              {t('operations.room.pastScheduled')}: {state.demand.pastScheduled.length}
+            </ThemedText>
+          )}
           <ThemedText type="small">
             {t('operations.room.laterToday')}: {state.demand.laterToday.length}
           </ThemedText>
@@ -363,6 +378,9 @@ export function OperationsRoom({
               />
             </View>
             <ThemedText type="small">{t('operations.room.sceneGuide')}</ThemedText>
+            {state.demand.pastScheduled.length > 0 && (
+              <ThemedText type="small">{t('operations.room.pastScheduledHelp')}</ThemedText>
+            )}
             <ThemedText type="small">
               {t('operations.room.workRange', {
                 from: Number.isFinite(from) ? clock(from) : '—',
@@ -376,9 +394,12 @@ export function OperationsRoom({
                   ...state.demand.due.map((t) => t.assignment_id ?? 'unassigned'),
                 ]),
               ].map((id) => {
-                const waiting = state.demand.due.filter(
-                  (t) => (t.assignment_id ?? 'unassigned') === id,
-                );
+                const waiting = state.demand.due
+                  .filter((t) => (t.assignment_id ?? 'unassigned') === id)
+                  .sort(
+                    (a, b) =>
+                      Number(overdueIds.has(a.ticket_id)) - Number(overdueIds.has(b.ticket_id)),
+                  );
                 const later = state.demand.laterToday.filter(
                   (t) => (t.assignment_id ?? 'unassigned') === id,
                 ).length;
@@ -401,7 +422,15 @@ export function OperationsRoom({
                       <ThemedText type="smallBold">{name(id)}</ThemedText>
                       <ThemedText style={styles.number}>{waiting.length}</ThemedText>
                     </View>
-                    <ThemedText type="small">{t('operations.room.dueTickets')}</ThemedText>
+                    {state.demand.pastScheduled.some((ticket) => ticket.assignment_id === id) && (
+                      <ThemedText type="small" style={{ color: theme.warning }}>
+                        {t('operations.room.pastScheduled')}:{' '}
+                        {
+                          state.demand.pastScheduled.filter((ticket) => ticket.assignment_id === id)
+                            .length
+                        }
+                      </ThemedText>
+                    )}
                     {later > 0 && (
                       <ThemedText type="small">
                         {t('operations.room.laterToday')}: {later}
@@ -411,8 +440,23 @@ export function OperationsRoom({
                       <View style={styles.cats}>
                         {waiting.slice(0, 12).map((ticket) => (
                           <View key={ticket.ticket_id} style={{ alignItems: 'center', gap: 3 }}>
-                            <PixelPet color={color} />
+                            <View
+                              style={{ opacity: overdueIds.has(ticket.ticket_id) ? 0.5 : 1 }}
+                              testID={`operations-cat-${ticket.ticket_number}`}
+                            >
+                              <PixelPet color={color} />
+                            </View>
                             <OperationsTicketSign number={ticket.ticket_number} color={color} />
+                            {overdueIds.has(ticket.ticket_id) && ticket.slot_end && (
+                              <View
+                                accessible
+                                accessibilityLabel={t('operations.room.pastScheduledTicket', {
+                                  time: clock(ms(ticket.slot_end)),
+                                })}
+                              >
+                                <Clock3 size={12} color={theme.warning} />
+                              </View>
+                            )}
                           </View>
                         ))}
                         {waiting.length > 12 && (
@@ -950,6 +994,11 @@ export function OperationsRoom({
         live={live}
         monitoring={liveNow !== undefined}
         playing={playing}
+        replayStep={replayStep}
+        onReplayStep={(text) => {
+          setPlaying(false);
+          setReplayStepEntry(text);
+        }}
         precise={preciseTime}
         dayStart={ms(model.dayStart)}
         dayEnd={ms(model.dayEnd)}

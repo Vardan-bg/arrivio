@@ -152,6 +152,20 @@ describe('Operations Room foundation', () => {
     );
     expect(operator.onShift).toBe(false);
   });
+  it('retains booked slot ends and records end-only changes without changing outcomes', async () => {
+    const [ticket] = await sql`insert into tickets(queue_id,user_id,slot_start,slot_end)
+      values(${queueId},null,current_timestamp,current_timestamp+interval '15 minutes') returning id,slot_end`;
+    await sql`update tickets set slot_end=slot_end+interval '15 minutes' where id=${ticket.id}`;
+    const response = await request('GET', url() + '/timeline?queueId=' + queueId);
+    expect(response.statusCode, response.body).toBe(200);
+    const events = (response.json() as OperationsTimeline).events.filter(
+      (event) => event.ticket_id === ticket.id,
+    );
+    expect(events).toHaveLength(2);
+    expect(events.every((event) => event.status === 'waiting')).toBe(true);
+    expect(Date.parse(events[0].slot_end!)).toBe(new Date(ticket.slot_end).getTime());
+    expect(Date.parse(events[1].slot_end!) - Date.parse(events[0].slot_end!)).toBe(15 * 60000);
+  });
   it('retains the immutable ticket day anchor and derives closure without writing a status transition', async () => {
     const [ticket] =
       await sql`insert into tickets(queue_id,user_id,created_at) values(${queueId},null,current_timestamp-interval '3 days') returning id,created_at`;

@@ -1,18 +1,65 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { OperationsRoom } from '@/components/operations-room';
 import { operationsPreview } from '@/lib/operations-preview';
-import { ms, summarize } from '@/lib/operations';
+import { assignmentColor, ms, summarize } from '@/lib/operations';
 import { StyleSheet } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
 import { Colors } from '@/constants/theme';
 import { operationTimelineTicks } from '@/components/operations-timeline';
-import { assignmentColor } from '@/lib/operations';
 import { ticketSignInk } from '@/components/operations-ticket-sign';
 
 jest.mock('@/hooks/use-theme', () => ({
   useTheme: jest.fn(() => jest.requireActual('@/constants/theme').Colors.light),
 }));
 beforeEach(() => jest.mocked(useTheme).mockReturnValue(Colors.light));
+
+it('replays one configured slot every half second and supports changing and pausing the step', async () => {
+  const model = operationsPreview('2026-10-15');
+  const original = JSON.stringify(model);
+  const refresh = jest.fn();
+  const ui = await render(<OperationsRoom model={model} queueId="sample" onRefresh={refresh} />);
+  expect(ui.getByLabelText('operations.room.replayStep').props.value).toBe('15');
+  expect(ui.queryByText('operations.room.replay')).toBeNull(); // accessible icon, no visible label
+  expect(ui.queryByText('operations.room.futureLegend')).toBeNull();
+  expect(ui.queryByText('operations.room.dueTickets')).toBeNull();
+  await fireEvent.press(ui.getByLabelText('operations.room.timelineControls'));
+  await fireEvent.changeText(ui.getByLabelText('operations.room.precise'), '10:00');
+  await fireEvent.press(ui.getByText('operations.room.go'));
+  jest.useFakeTimers();
+  try {
+    await fireEvent.press(ui.getByRole('button', { name: 'operations.room.replay' }));
+    await act(async () => {
+      jest.advanceTimersByTime(499);
+    });
+    expect(ui.getByLabelText('operations.room.precise').props.value).toBe('10:00');
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(ui.getByLabelText('operations.room.precise').props.value).toBe('10:15');
+    await fireEvent.press(ui.getByRole('button', { name: 'operations.room.pause' }));
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(ui.getByLabelText('operations.room.precise').props.value).toBe('10:15');
+    await fireEvent.changeText(ui.getByLabelText('operations.room.replayStep'), '7');
+    await fireEvent.press(ui.getByRole('button', { name: 'operations.room.replay' }));
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(ui.getByLabelText('operations.room.precise').props.value).toBe('10:22');
+    await fireEvent.changeText(ui.getByLabelText('operations.room.replayStep'), '0');
+    expect(ui.getByRole('button', { name: 'operations.room.replay' })).toBeDisabled();
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(ui.getByLabelText('operations.room.precise').props.value).toBe('10:22');
+    expect(refresh).not.toHaveBeenCalled();
+    expect(JSON.stringify(model)).toBe(original);
+  } finally {
+    await ui.unmount();
+    jest.useRealTimers();
+  }
+});
 
 it('aligns scrubber ticks to clean quarter hours without rounding real recording coverage', () => {
   const day = ms('2026-10-15T00:00:00+04:00');
@@ -41,6 +88,23 @@ it('uses at least 4.5:1 text contrast for assignment-colored ticket signs', () =
       b = luminance(ticketSignInk(color));
     expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5);
   }
+});
+
+it('shows clock marks for unresolved past appointments without assigning them to an operator', async () => {
+  const model = operationsPreview('2026-10-15');
+  const ticket = model.events.find((event) => event.ticket_id === 'sample-6')!;
+  ticket.slot_start = '2026-10-15T10:00:00+04:00';
+  ticket.slot_end = '2026-10-15T10:15:00+04:00';
+  const ui = await render(<OperationsRoom model={model} queueId="sample" />);
+  await fireEvent.press(ui.getByText('operations.room.scene'));
+  expect(ui.getByLabelText('operations.room.pastScheduledTicket')).toBeTruthy();
+  expect(ui.getByText('operations.room.pastScheduledHelp')).toBeTruthy();
+  expect(ui.queryByText('operations.room.dueTickets')).toBeNull();
+  const cats = within(ui.getByLabelText('Banking · 10')).getAllByTestId(/^operations-cat-/);
+  expect(cats[0].props.testID).toBe('operations-cat-A07');
+  expect(cats[cats.length - 1].props.testID).toBe('operations-cat-A06');
+  expect(StyleSheet.flatten(cats[0].props.style).opacity).toBe(1);
+  expect(StyleSheet.flatten(cats[cats.length - 1].props.style).opacity).toBe(0.5);
 });
 
 it('uses measured statistics and an explicit sample label across the three modes', async () => {

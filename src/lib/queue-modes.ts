@@ -27,6 +27,8 @@ export interface QueueModeConfig {
   assignments: boolean;
   /** Fixed-length bookable slots: `slot_duration`, `calendar_horizon`. */
   slots: boolean;
+  /** Planned service duration for booking and retained walk-in queues. */
+  serviceDuration: boolean;
   /** Weekly working-hours schedule; booking derives its slots from it. */
   workingHours: boolean;
   /** Ticket price fields: `is_paid`, `ticket_price`, `currency`. */
@@ -54,6 +56,7 @@ export const QUEUE_MODES: Record<QueueMode, QueueModeConfig> = {
     descKey: 'queue.modeBookingDesc',
     assignments: true,
     slots: true,
+    serviceDuration: true,
     workingHours: true,
     paidTickets: true,
     occurrences: false,
@@ -73,6 +76,7 @@ export const QUEUE_MODES: Record<QueueMode, QueueModeConfig> = {
     // (queue_operators) — assignments are irrelevant.
     assignments: false,
     slots: false,
+    serviceDuration: false,
     workingHours: false,
     paidTickets: false,
     occurrences: true,
@@ -90,6 +94,7 @@ export const QUEUE_MODES: Record<QueueMode, QueueModeConfig> = {
     descKey: 'queue.modeQueueDesc',
     assignments: true,
     slots: false,
+    serviceDuration: true,
     workingHours: true,
     paidTickets: true,
     occurrences: false,

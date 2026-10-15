@@ -43,6 +43,7 @@ export type TicketEvent = {
   assignment_id: string | null;
   ticket_number: string | null;
   slot_start: string | null;
+  slot_end?: string | null;
   ticket_created_at?: string | null;
   service_start: string | null;
   completion_time: string | null;
@@ -133,6 +134,7 @@ export function waitingDemand(tickets: TicketEvent[], at: number, dayEnd: number
     laterToday: [] as TicketEvent[],
     otherDay: [] as TicketEvent[],
     unknown: [] as TicketEvent[],
+    pastScheduled: [] as TicketEvent[],
   };
   for (const ticket of tickets) {
     if (!['waiting', 'called'].includes(ticket.status)) continue;
@@ -146,6 +148,17 @@ export function waitingDemand(tickets: TicketEvent[], at: number, dayEnd: number
       else demand.otherDay.push(ticket);
     }
   }
+  // Only a recorded booked interval can establish overdue timing. Waiting within
+  // that interval is normal; missing ends remain unknown, never assumed late.
+  demand.pastScheduled = demand.due.filter(
+    (ticket) =>
+      ticket.slot_start !== null &&
+      Number.isFinite(ms(ticket.slot_start)) &&
+      ticket.slot_end != null &&
+      Number.isFinite(ms(ticket.slot_end)) &&
+      ms(ticket.slot_end) > ms(ticket.slot_start) &&
+      ms(ticket.slot_end) <= at,
+  );
   return demand;
 }
 export const ms = (t: string) => new Date(t).getTime();

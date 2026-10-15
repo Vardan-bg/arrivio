@@ -16,6 +16,8 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { TimeInput } from '@/components/time-input';
+import { SlotDurationInput } from '@/components/slot-duration-input';
+import { DEFAULT_SLOT_DURATION, validSlotDuration } from '@/lib/slot-duration';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
@@ -185,7 +187,7 @@ export default function CreateQueueScreen() {
   const [workingHours, setWorkingHours] = useState<Record<DayKey, DayHours>>(DEFAULT_WH);
 
   // Step 3b: booking slots (only for booking mode)
-  const [slotDuration, setSlotDuration] = useState('30');
+  const [slotDuration, setSlotDuration] = useState(String(DEFAULT_SLOT_DURATION));
   const [calendarHorizon, setCalendarHorizon] = useState<CalendarHorizon>('month');
 
   // Attendance: the queue is one event; the dates are its occurrences.
@@ -321,7 +323,7 @@ export default function CreateQueueScreen() {
         ticket_price:
           modeCfg.paidTickets && isPaid && parsedPrice && parsedPrice > 0 ? parsedPrice : null,
         currency: modeCfg.paidTickets && isPaid ? currency : 'USD',
-        slot_duration: modeCfg.slots ? parseInt(slotDuration, 10) : null,
+        slot_duration: modeCfg.serviceDuration ? parseInt(slotDuration, 10) : null,
         calendar_horizon: modeCfg.slots ? calendarHorizon : 'month',
         address: address.trim(),
         city: city.trim(),
@@ -384,8 +386,7 @@ export default function CreateQueueScreen() {
           }
         }
         if (modeCfg.slots) {
-          const dur = parseInt(slotDuration, 10);
-          if (isNaN(dur) || dur < 5 || dur % 5 !== 0) return t('queue.errSlotDuration');
+          if (!validSlotDuration(slotDuration)) return t('queue.errSlotDuration');
         }
         if (capacity) {
           const cap = parseInt(capacity, 10);
@@ -697,6 +698,9 @@ export default function CreateQueueScreen() {
             {modeCfg.workingHours && (
               <>
                 <SectionCard title={t('queue.workingHours')}>
+                  {modeCfg.serviceDuration && (
+                    <SlotDurationInput value={slotDuration} onChange={setSlotDuration} />
+                  )}
                   {DAYS.map((d) => (
                     <View key={d.key} style={styles.dayRow}>
                       <Pressable
@@ -780,49 +784,34 @@ export default function CreateQueueScreen() {
 
             {modeCfg.slots && (
               <SectionCard title={t('queue.slotConfig')}>
-                <ThemedText type="small">{t('queue.slotDuration')}</ThemedText>
-                <View style={styles.slotDurationGroup}>
-                  <Pressable
-                    style={styles.stepBtn}
-                    onPress={() =>
-                      setSlotDuration(String(Math.max(5, parseInt(slotDuration, 10) - 5)))
-                    }
-                  >
-                    <ThemedText style={[styles.stepBtnText, { color: theme.text }]}>−</ThemedText>
-                  </Pressable>
-                  <ThemedText style={{ minWidth: 40, textAlign: 'center', fontSize: 16 }}>
-                    {slotDuration}
-                  </ThemedText>
-                  <Pressable
-                    style={styles.stepBtn}
-                    onPress={() => setSlotDuration(String(parseInt(slotDuration, 10) + 5))}
-                  >
-                    <ThemedText style={[styles.stepBtnText, { color: theme.text }]}>+</ThemedText>
-                  </Pressable>
-                </View>
-                <ThemedText type="small">{t('queue.horizon.label')}</ThemedText>
-                <View style={styles.chipWrap}>
-                  {CALENDAR_HORIZONS.map((h) => (
-                    <Pressable
-                      key={h.value}
-                      style={[
-                        styles.categoryChip,
-                        calendarHorizon === h.value && {
-                          backgroundColor: theme.primary,
-                          borderColor: theme.primary,
-                        },
-                      ]}
-                      onPress={() => setCalendarHorizon(h.value)}
-                    >
-                      <ThemedText style={calendarHorizon === h.value ? { color: '#fff' } : {}}>
-                        {t(h.labelKey)}
-                      </ThemedText>
-                    </Pressable>
-                  ))}
-                </View>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {t('queue.horizon.hint')}
-                </ThemedText>
+
+                {modeCfg.slots && (
+                  <>
+                    <ThemedText type="small">{t('queue.horizon.label')}</ThemedText>
+                    <View style={styles.chipWrap}>
+                      {CALENDAR_HORIZONS.map((h) => (
+                        <Pressable
+                          key={h.value}
+                          style={[
+                            styles.categoryChip,
+                            calendarHorizon === h.value && {
+                              backgroundColor: theme.primary,
+                              borderColor: theme.primary,
+                            },
+                          ]}
+                          onPress={() => setCalendarHorizon(h.value)}
+                        >
+                          <ThemedText style={calendarHorizon === h.value ? { color: '#fff' } : {}}>
+                            {t(h.labelKey)}
+                          </ThemedText>
+                        </Pressable>
+                      ))}
+                    </View>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {t('queue.horizon.hint')}
+                    </ThemedText>
+                  </>
+                )}
               </SectionCard>
             )}
 

@@ -5,6 +5,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { Button } from './button';
 import { ThemedText } from './themed-text';
 import { operationsTimeCandidates } from '@/lib/operations';
+import { Pause, Play } from 'lucide-react-native';
 export { operationsTimeCandidates } from '@/lib/operations';
 
 export function operationTimelineTicks(
@@ -35,6 +36,8 @@ export function OperationsTimelineControls({
   live,
   monitoring,
   playing,
+  replayStep,
+  onReplayStep,
   precise,
   dayStart,
   dayEnd,
@@ -52,6 +55,8 @@ export function OperationsTimelineControls({
   live: boolean;
   monitoring: boolean;
   playing: boolean;
+  replayStep: string;
+  onReplayStep: (text: string) => void;
   precise: string;
   dayStart: number;
   dayEnd: number;
@@ -75,6 +80,8 @@ export function OperationsTimelineControls({
     [precise, dayStart, dayEnd, timezone, start, end],
   );
   const axisEnd = Math.max(end, closingTime ?? dayEnd);
+  const step = Number(replayStep);
+  const validStep = replayStep.trim() !== '' && Number.isFinite(step) && step > 0 && step <= 1440;
   const label = (time: number) => (time === dayEnd ? '24:00' : clock(time));
   return (
     <View
@@ -93,11 +100,36 @@ export function OperationsTimelineControls({
             )}{' '}
             · {clock(at)}
           </ThemedText>
-          <Button
-            title={t(playing ? 'operations.room.pause' : 'operations.room.replay')}
-            variant="secondary"
-            textStyle={{ color: theme.text }}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(playing ? 'operations.room.pause' : 'operations.room.replay')}
+            disabled={!playing && !validStep}
             onPress={onReplay}
+            style={[
+              styles.icon,
+              { borderColor: theme.border, opacity: playing || validStep ? 1 : 0.4 },
+            ]}
+          >
+            {playing ? (
+              <Pause size={20} color={theme.text} />
+            ) : (
+              <Play size={20} color={theme.text} />
+            )}
+          </Pressable>
+          <ThemedText type="small">{t('operations.room.replayStep')}</ThemedText>
+          <TextInput
+            accessibilityLabel={t('operations.room.replayStep')}
+            value={replayStep}
+            onChangeText={onReplayStep}
+            keyboardType="decimal-pad"
+            style={{
+              width: 60,
+              padding: 8,
+              color: theme.text,
+              borderWidth: 1,
+              borderColor: theme.border,
+              borderRadius: 8,
+            }}
           />
           <Button
             title={t('operations.room.live')}
@@ -115,6 +147,9 @@ export function OperationsTimelineControls({
             <ThemedText>{expanded ? '⌄' : '⌃'}</ThemedText>
           </Pressable>
         </View>
+        {!validStep && (
+          <ThemedText type="small">{t('operations.room.invalidReplayStep')}</ThemedText>
+        )}
         {expanded && (
           <>
             <ThemedText type="small">
@@ -122,18 +157,18 @@ export function OperationsTimelineControls({
             </ThemedText>
             <View style={styles.row}>
               <Button
-                title="−15 min"
+                title={`−${validStep ? replayStep : '…'} min`}
                 variant="secondary"
                 textStyle={{ color: theme.text }}
-                onPress={() => onMove(at - 900000)}
-                disabled={at <= start}
+                onPress={() => onMove(at - step * 60000)}
+                disabled={at <= start || !validStep}
               />
               <Button
-                title="+15 min"
+                title={`+${validStep ? replayStep : '…'} min`}
                 variant="secondary"
                 textStyle={{ color: theme.text }}
-                onPress={() => onMove(at + 900000)}
-                disabled={at >= end}
+                onPress={() => onMove(at + step * 60000)}
+                disabled={at >= end || !validStep}
               />
               <TextInput
                 accessibilityLabel={t('operations.room.precise')}
@@ -220,7 +255,6 @@ export function OperationsTimelineControls({
             ? t('operations.room.closingAt', { time: label(closingTime) })
             : t('operations.room.dayBoundary')}
         </ThemedText>
-        <ThemedText type="small">{t('operations.room.futureLegend')}</ThemedText>
       </View>
     </View>
   );
@@ -229,4 +263,12 @@ const styles = StyleSheet.create({
   dock: { padding: 12, gap: 8, width: '100%', maxWidth: 1250, alignSelf: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   more: { padding: 8, minWidth: 32, alignItems: 'center' },
+  icon: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+  },
 });

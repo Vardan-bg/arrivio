@@ -19,25 +19,42 @@ The demo owner has a local Pro entitlement. This is a real organization-scoped A
 view over **synthetic database rows**, rather than the separate no-sign-in static
 sample at `/en/operations-preview`. Other existing owners' data is left intact.
 
-The seeded queue has 36 tickets: six completed, two cancelled (before and during
-service), one no-show, one ongoing service and 26 waiting. Three operators cover
+The regenerated queue has 36 tickets: **27 completed, three cancelled** (before and
+during service), two recorded no-shows, one ongoing service, two waiting and one
+called. Three operators cover
 Banking, Insurance and Advice with shared eligibility, shifts, a pause, a staffing
 move and historical name/duration changes. One completed service has two measured
 participants. Their workload is retained separately from the ticket completion count.
 Tickets use separate synthetic customers, respecting the single-active-ticket rule.
 
 The configured daily time span is **09:00–17:00**, in the queue's Asia/Yerevan time
-zone. At 17:00 the view derives closure for the 27 unfinished tickets: the stored
-26 waiting / one ongoing statuses remain unchanged. Actual completions stay six,
-and cancellations stay two. This is a presentation rule, with no scheduled action.
-Future reseeding creates this schedule; the current fixture's hours were aligned
-without replacing its tickets or their timestamps.
+zone. At 17:00 the view derives closure for the four unfinished tickets. Their
+stored statuses remain unchanged; completions stay 27 and cancellations stay three.
+This is a presentation rule, with no scheduled action. The owner requested this
+fixture regeneration, so the former ticket timings/counts have been replaced.
 
-To track **D010**, enter `13:32` in the bottom timeline: it is in Banking's blue
-queue. At `13:49`, it appears as a blue ticket sign in Alex's “Now serving” row
-(actual service start **13:47:33**). At `17:00`, it remains traceable as “Closed ·
+For mixed on-time/late demand, enter **11:15**: D011 appears first at full brightness;
+D009 follows with a dimmed cat and clock mark. D009 becomes a recorded no-show only
+at 11:20. D012/D022 are serving with recorded operators at 11:15.
+To track **D010**, enter **16:45** in the bottom timeline: it enters Banking's queue.
+At **16:52**, it moves to Alex's blue “Now serving” badge. At **17:00**, it remains traceable as “Closed ·
 finish unrecorded”. The closed-count control opens the derived-closure explanation
 and ticket list. Recorded service/shift rows are never automatically finished.
+
+The demo is a retained legacy **Walk-in** queue. Both booking and legacy walk-in
+create/edit screens expose the duration field inside **Working hours**.
+The field preserves the configured value, is required, and defaults to 30 minutes
+when unset. Replay's **Step (min)** starts from the duration effective at the selected
+historical moment, so it can differ from the queue's current setting. The play/pause
+icon advances by that number of minutes every half second; changing it pauses replay.
+
+Clock marks identify waiting/called tickets whose **recorded booked slot has ended**.
+Waiting within a booked slot is normal. Late sprites are dimmed and shown last;
+ticket signs remain readable. This changes display order only, not real dispatch.
+Missing slot ends stay unknown. Bookings are created 30–45 minutes before their
+slots; most pass through calls, recorded staff service and completion. A few include
+delays, cancellations, a recorded no-show or an unfinished outcome. Called means
+the operator called the ticket, rather than proof of attendance or completion.
 
 ## Run and refresh
 

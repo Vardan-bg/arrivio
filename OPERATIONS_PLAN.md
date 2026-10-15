@@ -412,3 +412,79 @@ file existence alone does not establish completion of any phase.
 - Phases 2–5 advance; archive lifecycle, remaining capacity rules/charts and broader
   native-device verification remain open. The original interior requirement is
   superseded by the owner's schematic-scene decision, not deferred for convenience.
+
+### Seventh checkpoint — replay controls, duration editing and overdue demand
+
+- Replay/pause now uses accessible icons. A visible minute-step input defaults to
+  the selected historical queue's slot/service duration (30 minutes only as a UI
+  fallback when absent). Playback advances one step every 500 ms. Editing the step
+  pauses playback; invalid/zero steps cannot start it. Manual backward/forward controls
+  use the same step. Playback stops at the latest actual observation and makes no
+  API requests. Removed the “Faded time” explanation and duplicate due/called labels.
+- Waiting/called tickets with a known scheduled start strictly before the selected
+  time receive a clock mark and “Past scheduled start” counts. Unscheduled tickets,
+  early calls for future slots, tickets exactly at their scheduled start, serving
+  tickets and derived/recorded closed tickets are excluded. This timing observation
+  does not infer attendance, no-show, completion, service duration or operator fault.
+  The shared snapshot supplies counts across all modes; What-if already includes
+  this unresolved demand in its existing backlog inputs.
+- Repository/browser inspection found two reasons for the missing duration field:
+  booking settings were collapsed, and the populated fixture uses the retained
+  legacy walk-in mode, which hid the entire slot section. A mode-descriptor flag now
+  exposes planned service duration for booking and legacy walk-in queues while
+  keeping booking calendars exclusive to booking. Editing a walk-in queue no longer
+  silently overwrites its measured/planned service-duration setting with null.
+- Queue creation/editing share a directly editable required duration input, default
+  30 minutes, with five-minute increment buttons and validation before proceeding or
+  saving. Existing whole-minute schedules such as 12 minutes remain valid; the older
+  create-only multiple-of-five restriction conflicted with supported stored values.
+  Attendance still has no slot-duration field. Edit settings open this section by
+  default, retain the stored value and do not write anything until Save.
+- Full gate passed **172 client / 274 backend tests**, with 3 existing backend skips.
+  Coverage includes half-second timing, pause/custom/invalid step, no frame requests
+  or model mutations, required/default duration controls, legacy-mode visibility,
+  and passed-slot classification. Browser checks verified the actual demo edit
+  field, historical duration as replay default, clock-mark counts, removed labels,
+  and no horizontal overflow at desktop/390 CSS px. No migration, fixture reset,
+  automatic ticket completion, merge or push was introduced.
+
+### Eighth checkpoint — realistic demo and on-time/late visual grouping
+
+- Moved the shared required duration input into **Working hours** on both create and
+  edit screens, including retained walk-in queues. Edit opens Working hours by default.
+  Booking horizon controls remain in their own booking-only section. Stored durations
+  are preserved until the owner saves an explicit change.
+- The owner's newer decision refines the seventh checkpoint's passed-start marker:
+  a waiting/called ticket is overdue only at or after its **recorded booked-slot end**.
+  Waiting within the slot is normal. Missing/invalid slot ends stay unknown; no grace
+  period or lateness is invented from the queue's current duration. Cancellation,
+  no-show and service outcomes remain authoritative and separate.
+- Local migration `20261030000600_operations_ticket_slot_end.sql` retains slot ends in
+  operational events and captures end-only changes atomically with the current ticket.
+  Older unrecorded ends remain null instead of being backfilled from today's values.
+  The organization/day-bounded payload adds this scalar field, with no extra join,
+  query loop, job, index or service. It is applied locally only.
+- Scene displays within-slot/unknown-timing customers first and overdue customers last,
+  preserving each group's existing order and exact counts. Only overdue pet sprites
+  are dimmed to 50%; ticket signs retain their contrast and assignment colour, with a
+  clock marker/explanation. This is visual grouping, never a change to ticket priority,
+  operator assignment or the simulation's actual FIFO/resource semantics.
+- The owner explicitly requested replacing the unrealistic synthetic fixture. The
+  local-only guarded seed now generates a deterministic 09:00–17:00 day: bookings
+  precede their slots, calls precede service, operators serve eligible assignments
+  without overlapping their own work, and durations vary. It includes shared service,
+  a pause, staff moves, an added direction, cancellations before/during service, two
+  explicitly recorded no-shows, some delays and only four unresolved tickets at close.
+  No future service events or finishes are written when seeding an earlier moment.
+  Other owners' data is untouched; production has no reset or day-close automation.
+- After-hours demo totals are now **27 completed / 3 cancelled / 2 no-show / 4 derived
+  closed**. At **11:15**, D011 is normal/first and D009 is dimmed/last; D009 only becomes
+  a recorded no-show at 11:20. D010 now starts with Alex at **16:52** and has an
+  unrecorded finish at 17:00. The previous D010 timings were replaced by this requested
+  fixture regeneration, not changed by the real queue lifecycle.
+- Full gate passed **172 client / 275 backend tests**, with 3 existing backend skips;
+  two deterministic demo tests also pass and are now part of the backend test command.
+  Added slot-end-only history regression, within-slot/missing-end boundaries and visual
+  sorting/dimming proof. Browser checks verified Working hours contains the field,
+  mixed normal/late cats at 11:15 and no phone-width horizontal overflow. Remaining
+  archive lifecycle, capacity-rule/chart work and broader native QA remain open.

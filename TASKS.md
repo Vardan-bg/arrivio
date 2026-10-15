@@ -715,3 +715,7 @@ Populated owner/queue and local ports: [OPERATIONS_DEMO.md](OPERATIONS_DEMO.md).
 Fifth checkpoint: completed-ticket participation per operator, measured busy-share bars excluding pauses, per-assignment service minutes, and membership-scoped hypothetical assignment additions with backlog comparison. See OPERATIONS_PLAN.md for semantics, management restrictions, regression proof and remaining phases.
 
 Sixth checkpoint: read-time closure at the configured daily closing span (no automation or stored-status rewrite), due/future demand separation, operator/category averages, corrected general-report employee attribution, coloured serving tickets, schematic scene and bottom HH:mm timeline. Full gate: 167 client / 273 backend tests; measured queries and remaining scope in OPERATIONS_PLAN.md.
+
+Seventh checkpoint: replay/pause icons, slot-duration-based editable replay step every 500 ms, passed-scheduled-start clock marks, and visible required service-duration editing for booking/legacy walk-in queues. Removed duplicate due/called labels and “Faded time” copy. Full gate: 172 client / 274 backend tests; remaining scope unchanged.
+
+Eighth checkpoint: duration moved into Working hours; late means the recorded booked slot has ended, with unknown ends left unknown. Scene puts normal cats first and dimmed late cats last. Requested local demo regeneration now shows realistic operator flow: 27 completions, 3 cancellations, 2 no-shows and 4 unresolved closures. Full gate: 172 client / 275 backend tests plus 2 demo tests; local slot-end migration only.

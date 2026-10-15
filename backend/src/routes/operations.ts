@@ -176,7 +176,7 @@ export async function operationsRoutes(app: FastifyInstance) {
           await tx`select a.shift_id,a.started_at,a.ended_at from operator_availability a join operator_shifts s on s.id=a.shift_id
           where s.org_id=${orgId} and a.started_at<${day.dayEnd} and (a.ended_at is null or a.ended_at>=${day.dayStart}) limit ${MAX_ROWS + 1}`;
         const events =
-          await tx`select id::float8 id,ticket_id,queue_id,at,status,assignment_id,ticket_number,slot_start,ticket_created_at,
+          await tx`select id::float8 id,ticket_id,queue_id,at,status,assignment_id,ticket_number,slot_start,slot_end,ticket_created_at,
           service_start,completion_time,
           case when actor_id in (select operator_id from operator_shifts where org_id=${orgId}
             union select operator_id from operations_eligibility where org_id=${orgId}
