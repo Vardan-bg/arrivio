@@ -1,3 +1,5 @@
+import { queueClosingTime, queueIsWorking, type WorkingHours } from './operations-time';
+export { queueClosingTime, operationsTimeCandidates } from './operations-time';
 /** Pure, shared Operations Room model. UTC half-open intervals throughout. */
 export type Config = {
   entity_id: string;
@@ -16,7 +18,7 @@ export type Config = {
     capacity?: number | null;
     operator_count?: number;
     timezone?: string;
-    working_hours?: Record<string, { start?: string; end?: string; enabled?: boolean }>;
+    working_hours?: WorkingHours;
   };
 };
 export type Eligibility = {
@@ -41,6 +43,7 @@ export type TicketEvent = {
   assignment_id: string | null;
   ticket_number: string | null;
   slot_start: string | null;
+  ticket_created_at?: string | null;
   service_start: string | null;
   completion_time: string | null;
   actor_id: string | null;
@@ -75,6 +78,76 @@ export type OperationsTimeline = {
   operators: { id: string; name: string }[];
 };
 export const activeStatuses = new Set(['waiting', 'called', 'in_progress']);
+export type SnapshotTicket = TicketEvent & {
+  recorded_status: string;
+  derived_closed: boolean;
+  day_unknown: boolean;
+  service_end_unknown: boolean;
+  derived_close_at: string | null;
+};
+/** Read-time presentation only. No outcome, service completion or shift end is written. */
+export function effectiveTicketState(
+  ticket: TicketEvent,
+  at: number,
+  timezone?: string,
+  workingHours?: WorkingHours,
+): SnapshotTicket {
+  const result = {
+    ...ticket,
+    recorded_status: ticket.status,
+    derived_closed: false,
+    day_unknown: false,
+    service_end_unknown: false,
+    derived_close_at: null as string | null,
+  };
+  if (!activeStatuses.has(ticket.status)) return result;
+  const anchor =
+    ticket.status === 'in_progress'
+      ? (ticket.service_start ?? ticket.slot_start ?? ticket.ticket_created_at)
+      : (ticket.slot_start ?? ticket.ticket_created_at);
+  if (!timezone || !anchor || !Number.isFinite(ms(anchor))) return { ...result, day_unknown: true };
+  try {
+    let close = queueClosingTime({ timezone, working_hours: workingHours }, ms(anchor));
+    // A real service started after closing is explicit evidence of overtime.
+    if (ticket.status === 'in_progress' && close !== null && close <= ms(anchor))
+      close = queueClosingTime({ timezone }, ms(anchor));
+    if (close === null) return { ...result, day_unknown: true };
+    if (at >= close)
+      return {
+        ...result,
+        status: 'closed',
+        derived_closed: true,
+        service_end_unknown: ticket.status === 'in_progress',
+        derived_close_at: new Date(close).toISOString(),
+      };
+  } catch {
+    return { ...result, day_unknown: true };
+  }
+  return result;
+}
+/** Ticket demand is not a physical-presence count. Staff calls are actionable
+ * immediately; uncalled appointments enter due demand at their recorded slot. */
+export function waitingDemand(tickets: TicketEvent[], at: number, dayEnd: number) {
+  const demand = {
+    due: [] as TicketEvent[],
+    laterToday: [] as TicketEvent[],
+    otherDay: [] as TicketEvent[],
+    unknown: [] as TicketEvent[],
+  };
+  for (const ticket of tickets) {
+    if (!['waiting', 'called'].includes(ticket.status)) continue;
+    if ('day_unknown' in ticket && ticket.day_unknown) demand.unknown.push(ticket);
+    else if (ticket.status === 'called' || ticket.slot_start === null) demand.due.push(ticket);
+    else {
+      const slot = ms(ticket.slot_start);
+      if (!Number.isFinite(slot)) demand.unknown.push(ticket);
+      else if (slot <= at) demand.due.push(ticket);
+      else if (slot < dayEnd) demand.laterToday.push(ticket);
+      else demand.otherDay.push(ticket);
+    }
+  }
+  return demand;
+}
 export const ms = (t: string) => new Date(t).getTime();
 export const effective = (start: string, end: string | null, at: number) =>
   ms(start) <= at && (end === null || at < ms(end));
@@ -107,6 +180,23 @@ function groupBy<T, K>(rows: T[], key: (row: T) => K) {
     else groups.set(k, [row]);
   }
   return groups;
+}
+function durationStats(samples: Session[][]) {
+  const durations = samples
+    .map((ss) => unionMinutes(ss, -Infinity, Infinity))
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .sort((a, b) => a - b);
+  return {
+    durationSamples: durations.length,
+    averageMinutes: durations.length
+      ? durations.reduce((a, b) => a + b, 0) / durations.length
+      : null,
+    medianMinutes: durations.length
+      ? (durations[Math.floor((durations.length - 1) / 2)] +
+          durations[Math.floor(durations.length / 2)]) /
+        2
+      : null,
+  };
 }
 function staffingAt(model: OperationsTimeline, at: number) {
   const config = model.config.filter((c) => effective(c.effective_from, c.effective_to, at));
@@ -157,14 +247,35 @@ export function snapshot(model: OperationsTimeline, at: number, queueId?: string
   const staffing = staffingAt(model, at);
   const latest = new Map<string, TicketEvent>();
   for (const e of [...model.events].sort((a, b) => ms(a.at) - ms(b.at) || a.id - b.id))
-    if (ms(e.at) <= at && (!queueId || e.queue_id === queueId)) latest.set(e.ticket_id, e);
+    if (ms(e.at) <= at) latest.set(e.ticket_id, e);
+  const queueZones = new Map(
+    staffing.queues.map((q) => [q.entity_id, q.data.timezone ?? model.timezone]),
+  );
+  const allTickets = [...latest.values()].map((ticket) =>
+    effectiveTicketState(
+      ticket,
+      at,
+      queueZones.get(ticket.queue_id),
+      staffing.queues.find((q) => q.entity_id === ticket.queue_id)?.data.working_hours,
+    ),
+  );
+  const tickets = allTickets.filter((ticket) => !queueId || ticket.queue_id === queueId);
+  const closed = new Set(
+    allTickets.filter((ticket) => ticket.derived_closed).map((ticket) => ticket.ticket_id),
+  );
   return {
     ...staffing,
+    operators: staffing.operators.map((op) => ({
+      ...op,
+      unresolvedServices: op.serving.filter((s) => closed.has(s.ticket_id)),
+      serving: op.serving.filter((s) => !closed.has(s.ticket_id)),
+    })),
     queues: staffing.queues.filter((c) => !queueId || c.entity_id === queueId),
     assignments: staffing.assignments.filter(
       (c) => !queueId || !c.data.queueId || c.data.queueId === queueId,
     ),
-    tickets: [...latest.values()],
+    tickets,
+    demand: waitingDemand(tickets, at, ms(model.dayEnd)),
   };
 }
 export function summarize(model: OperationsTimeline, from: number, to: number, queueId?: string) {
@@ -188,7 +299,21 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
   }
   for (const e of [...model.events].sort((a, b) => ms(a.at) - ms(b.at) || a.id - b.id)) {
     if (ms(e.at) < from || ms(e.at) >= to || (queueId && e.queue_id !== queueId)) continue;
-    exposed.add(e.ticket_id);
+    const queue = model.config.find(
+      (c) =>
+        c.kind === 'queue' &&
+        c.entity_id === e.queue_id &&
+        effective(c.effective_from, c.effective_to, ms(e.at)),
+    );
+    if (
+      effectiveTicketState(
+        e,
+        ms(e.at),
+        queue ? (queue.data.timezone ?? model.timezone) : undefined,
+        queue?.data.working_hours,
+      ).status !== 'closed'
+    )
+      exposed.add(e.ticket_id);
     if (!e.baseline && e.status !== last.get(e.ticket_id) && !activeStatuses.has(e.status))
       outcomes.set(e.ticket_id, e);
     last.set(e.ticket_id, e.status);
@@ -196,7 +321,22 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
   const terminal = [...outcomes.values()];
   const cancelled = terminal.filter((t) => t.status === 'cancelled' && t.reason !== 'expired');
   const completed = terminal.filter((t) => t.status === 'completed');
-  const sessions = model.sessions.filter(
+  const ending = snapshot(model, to)!;
+  const closedAtEnd = new Set(
+    ending.tickets.filter((t) => t.derived_closed).map((t) => t.ticket_id),
+  );
+  const unresolved = model.sessions.filter(
+    (s) => closedAtEnd.has(s.ticket_id) && effective(s.started_at, s.ended_at, to - 1),
+  );
+  const unresolvedIds = new Set(unresolved.map((s) => s.id));
+  const cutoffs = new Map(
+    ending.tickets.filter((t) => t.derived_close_at).map((t) => [t.ticket_id, t.derived_close_at!]),
+  );
+  const measuredSessions = model.sessions.map((s) =>
+    unresolvedIds.has(s.id) ? { ...s, ended_at: cutoffs.get(s.ticket_id)! } : s,
+  );
+  const unknownTime = unresolved.filter((s) => to > Math.max(from, ms(cutoffs.get(s.ticket_id)!)));
+  const sessions = measuredSessions.filter(
     (s) => (!queueId || s.queue_id === queueId) && overlap(s.started_at, s.ended_at, from, to) > 0,
   );
   const byTicket = groupBy(sessions, (s) => s.ticket_id);
@@ -208,7 +348,7 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
   const serviceMinutes = [...byTicket.values()].reduce((n, s) => n + unionMinutes(s, from, to), 0);
   // Full request duration is not the last redirect segment or a bucket's clipped time.
   // The day payload may lack earlier segments; require evidence of the actual start.
-  const finished = terminal
+  const finishedRecords = terminal
     .filter((e) => e.status === 'completed' || e.status === 'cancelled')
     .map((e) => ({
       event: e,
@@ -226,8 +366,30 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
             s.ended_at &&
             Math.abs(ms(s.ended_at) - ms(event.at)) < 1000,
         ),
-    )
-    .map(({ sessions: ss }) => ss);
+    );
+  const finished = finishedRecords.map(({ sessions: ss }) => ss);
+  // Averages describe known, completed work only. Operator durations measure the
+  // operator's own participation; assignment durations union shared participants.
+  const assignmentSamples = new Map<string | null, Session[][]>();
+  const operatorSamples = new Map<string, Session[][]>();
+  const operatorAssignmentSamples = new Map<string, Map<string | null, Session[][]>>();
+  for (const record of finishedRecords.filter((r) => r.event.status === 'completed')) {
+    for (const [id, ss] of groupBy(record.sessions, (s) => s.assignment_id)) {
+      if (!assignmentSamples.has(id)) assignmentSamples.set(id, []);
+      assignmentSamples.get(id)!.push(ss);
+    }
+    for (const [id, ss] of groupBy(record.sessions, (s) => s.operator_id)) {
+      if (!id) continue;
+      if (!operatorSamples.has(id)) operatorSamples.set(id, []);
+      operatorSamples.get(id)!.push(ss);
+      if (!operatorAssignmentSamples.has(id)) operatorAssignmentSamples.set(id, new Map());
+      const byAssignment = operatorAssignmentSamples.get(id)!;
+      for (const [assignment, rows] of groupBy(ss, (s) => s.assignment_id)) {
+        if (!byAssignment.has(assignment)) byAssignment.set(assignment, []);
+        byAssignment.get(assignment)!.push(rows);
+      }
+    }
+  }
   const durations = finished
     .map((ss) => unionMinutes(ss, -Infinity, Infinity))
     .filter(Number.isFinite)
@@ -259,7 +421,13 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
       id,
       completed: completed.filter((t) => t.assignment_id === id).length,
       cancelled: cancelled.filter((t) => t.assignment_id === id).length,
-      serviceMinutes: [...tickets.values()].reduce((n, ss) => n + unionMinutes(ss, from, to), 0),
+      ...durationStats(assignmentSamples.get(id) ?? []),
+      serviceMinutesIncomplete: unknownTime.some(
+        (s) => s.assignment_id === id && (!queueId || s.queue_id === queueId),
+      ),
+      serviceMinutes: rows.length
+        ? [...tickets.values()].reduce((n, ss) => n + unionMinutes(ss, from, to), 0)
+        : null,
     };
   });
   const participants = new Map<string, Set<string>>();
@@ -270,7 +438,7 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
       participants.get(s.operator_id)!.add(e.ticket_id);
     }
   const workByOperator = groupBy(
-    model.sessions.filter((s) => overlap(s.started_at, s.ended_at, from, to) > 0),
+    measuredSessions.filter((s) => overlap(s.started_at, s.ended_at, from, to) > 0),
     (s) => s.operator_id,
   );
   const selectedByOperator = groupBy(sessions, (s) => s.operator_id);
@@ -281,6 +449,7 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
     const participationCount = participants.get(o.id)?.size ?? 0;
     const observed = ss.length > 0 || participationCount > 0;
     const allWork = workByOperator.get(o.id) ?? [];
+    const unknownWork = unknownTime.some((s) => s.operator_id === o.id);
     // Availability includes serving time and excludes pauses. Clip to the parent
     // shift as well, so malformed or missing history never invents capacity.
     const available = (shiftsByOperator.get(o.id) ?? []).flatMap((s) =>
@@ -299,7 +468,9 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
     return {
       ...o,
       busyMinutes,
+      busyMinutesIncomplete: unknownWork,
       completedParticipations: observed ? participationCount : null,
+      ...durationStats(operatorSamples.get(o.id) ?? []),
       availableMinutes: availableMinutes > 0 ? availableMinutes : null,
       totalBusyMinutes: allWork.length ? totalBusyMinutes : null,
       otherQueueMinutes:
@@ -313,6 +484,7 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
       // Do not silently cap inconsistent data at 100%, or treat no observations as idle.
       busyShare:
         allWork.length &&
+        !unknownWork &&
         allWork.every((s) => s.start_known !== false) &&
         availableMinutes > 0 &&
         Math.abs(totalBusyMinutes - coveredBusyMinutes) < 1e-6
@@ -320,6 +492,10 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
           : null,
       assignments: assignments.map((a) => ({
         id: a.id,
+        ...durationStats(operatorAssignmentSamples.get(o.id)?.get(a.id) ?? []),
+        minutesIncomplete: unknownTime.some(
+          (s) => s.operator_id === o.id && s.assignment_id === a.id,
+        ),
         minutes: unionMinutes(
           ss.filter((s) => s.assignment_id === a.id),
           from,
@@ -338,6 +514,7 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
     beforeService: cancelled.filter((t) => !t.service_start).length,
     duringService: cancelled.filter((t) => t.service_start).length,
     cancellations: cancelled,
+    serviceMinutesIncomplete: unknownTime.some((s) => !queueId || s.queue_id === queueId),
     serviceMinutes: sessions.length ? serviceMinutes : null,
     unAttributedMinutes: [...byTicket.values()].reduce(
       (n, ss) =>
@@ -367,7 +544,7 @@ export type SimulationResult = {
   backlogMinutes: number | null;
   capacityMinutes: number | null;
   assignments: { id: string; serviceMinutes: number; backlogMinutes: number }[];
-  reason?: 'duration_unknown' | 'ongoing_unknown' | 'scenario_limit';
+  reason?: 'duration_unknown' | 'ongoing_unknown' | 'scenario_limit' | 'demand_unknown';
 };
 /** Deterministic event-driven estimate. Recorded staffing changes are used through
  * model.now; beyond it the last observed staffing continues. No invented arrivals. */
@@ -387,6 +564,12 @@ export function simulate(
     capacityMinutes: null,
     assignments: [],
   });
+  if (
+    base.tickets.some((ticket) => ticket.service_end_unknown) ||
+    base.operators.some((op) => op.unresolvedServices.length)
+  )
+    return unknown('ongoing_unknown');
+  if (base.demand.unknown.length) return unknown('demand_unknown');
   for (const o of overrides) {
     const op = base.operators.find((p) => p.id === o.operatorId);
     if (
@@ -629,21 +812,7 @@ export function simulate(
   };
 }
 function isWorking(data: Config['data'], at: number) {
-  if (!data.working_hours || !Object.keys(data.working_hours).length) return true;
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: data.timezone ?? 'UTC',
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(at));
-  const get = (name: string) => parts.find((p) => p.type === name)?.value ?? '';
-  const hours = data.working_hours[get('weekday').toLowerCase()];
-  if (hours?.enabled === false || !hours?.start || !hours.end) return false;
-  const clock = get('hour') + ':' + get('minute');
-  return hours.end >= hours.start
-    ? clock >= hours.start && clock < hours.end
-    : clock >= hours.start || clock < hours.end;
+  return queueIsWorking({ ...data, timezone: data.timezone ?? 'UTC' }, at) ?? true;
 }
 export function assignmentColor(id: string) {
   const palette = [

@@ -27,6 +27,12 @@ const banking = '4cdaedc0-40a9-4edb-a9cb-d0e0c1000010';
 const insurance = '4cdaedc0-40a9-4edb-a9cb-d0e0c1000011';
 const advice = '4cdaedc0-40a9-4edb-a9cb-d0e0c1000012';
 const password = 'testpass123';
+const workingHours = Object.fromEntries(
+  ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => [
+    day,
+    { enabled: true, start: '09:00', end: '17:00' },
+  ]),
+);
 const passwordHash = bcrypt.hashSync(password, 10);
 
 try {
@@ -71,8 +77,8 @@ try {
     if (existing && existing.owner_id !== people.owner)
       throw new Error('Demo queue ID is occupied by another owner');
     await tx`insert into queues(id,organization_id,owner_id,status,mode,visibility,timezone,slot_duration,working_hours)
-      values(${queueId},${org.id},${people.owner},'active','queue','unlisted','Asia/Yerevan',12,'{}')
-      on conflict(id) do update set slot_duration=12,status='active',timezone='Asia/Yerevan'`;
+      values(${queueId},${org.id},${people.owner},'active','queue','unlisted','Asia/Yerevan',12,${tx.json(workingHours)})
+      on conflict(id) do update set slot_duration=12,status='active',timezone='Asia/Yerevan',working_hours=excluded.working_hours`;
     await tx`insert into queue_translations(queue_id,locale,name,description,updated_by)
       values(${queueId},'en','Operations Demo — populated today','Synthetic local data: queues, shifts, cancellations and service history.',${people.owner})
       on conflict(queue_id,locale) do update set name=excluded.name,description=excluded.description`;

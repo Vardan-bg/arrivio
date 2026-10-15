@@ -4,10 +4,13 @@ import { useTranslation } from 'react-i18next';
 import Svg, { Path } from 'react-native-svg';
 import { Button } from './button';
 import { Segmented } from './segmented';
+import { OperationsTimelineControls } from './operations-timeline';
+import { OperationsTicketSign } from './operations-ticket-sign';
 import { ThemedText } from './themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import {
   assignmentColor,
+  queueClosingTime,
   effective,
   ms,
   simulate,
@@ -119,10 +122,12 @@ export function OperationsRoom({
   const [playing, setPlaying] = useState(false);
   const [professional, setProfessional] = useState(false);
   const [selection, setSelection] = useState<string | null>(null);
+  const [addingFor, setAddingFor] = useState<string | null>(null);
+  const [showClosed, setShowClosed] = useState(false);
   const [rangeMinutes, setRangeMinutes] = useState('1440');
   const [horizon, setHorizon] = useState('60');
   const [adjustmentDelay, setAdjustmentDelay] = useState('0');
-  const [preciseEntry, setPreciseEntry] = useState<{ at: number; text: string } | null>(null);
+  const [preciseEntry, setPreciseEntry] = useState<{ day: string; text: string } | null>(null);
   const [scenarioState, setScenarioState] = useState<{ at: number; rows: StaffOverride[] } | null>(
     null,
   );
@@ -130,12 +135,17 @@ export function OperationsRoom({
   const end = ms(model.now);
   const at = live ? end : Math.max(start, Math.min(end, cursor));
   const overrides = scenarioState?.at === at ? scenarioState.rows : NO_OVERRIDES;
-  const preciseMinutes =
-    preciseEntry?.at === at
+  const preciseTime =
+    preciseEntry?.day === model.dayStart
       ? preciseEntry.text
-      : String(Math.round((at - ms(model.dayStart)) / 60000));
-  function setPreciseMinutes(text: string) {
-    setPreciseEntry({ at, text });
+      : new Intl.DateTimeFormat('en-GB', {
+          timeZone: model.timezone,
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).format(at);
+  function setPreciseTime(text: string) {
+    setPreciseEntry({ day: model.dayStart, text });
   }
   function setOverrides(rows: StaffOverride[] | ((old: StaffOverride[]) => StaffOverride[])) {
     setScenarioState({ at, rows: typeof rows === 'function' ? rows(overrides) : rows });
@@ -180,9 +190,10 @@ export function OperationsRoom({
       timeZone: model.timezone,
       hour: '2-digit',
       minute: '2-digit',
+      hourCycle: 'h23',
     }).format(value);
-  const value = (n: number | null | undefined) =>
-    n == null ? '—' : Number.isInteger(n) ? String(n) : n.toFixed(1);
+  const value = (n: number | null | undefined, incomplete = false) =>
+    n == null ? '—' : (incomplete ? '≥' : '') + (Number.isInteger(n) ? String(n) : n.toFixed(1));
   const name = (id: string | null, time = at) =>
     model.config.find(
       (a) =>
@@ -191,7 +202,22 @@ export function OperationsRoom({
         effective(a.effective_from, a.effective_to, time),
     )?.data.name ?? t('operations.room.unassigned');
   const border = { borderColor: theme.border, backgroundColor: theme.background };
+  const selectedQueue = state?.queues.find((q) => q.entity_id === queueId);
+  const closingTime =
+    selectedQueue?.data.working_hours && Object.keys(selectedQueue.data.working_hours).length
+      ? (queueClosingTime(
+          { ...selectedQueue.data, timezone: selectedQueue.data.timezone ?? model.timezone },
+          ms(model.now),
+        ) ?? undefined)
+      : undefined;
+  const selectionOutline = {
+    outlineStyle: 'solid' as const,
+    outlineColor: theme.text,
+    outlineWidth: 2,
+    outlineOffset: 3,
+  };
   function move(time: number) {
+    setPreciseEntry(null);
     setLive(false);
     setPlaying(false);
     setCursor(Math.max(start, Math.min(end, time)));
@@ -202,596 +228,750 @@ export function OperationsRoom({
       { operatorId: id, assignmentIds, available },
     ]);
   }
-  function metric(label: string, n: number | null | undefined) {
+  function metric(label: string, n: number | null | undefined, incomplete = false) {
     return (
       <View key={label} style={[styles.metric, border]}>
         <ThemedText type="small">{label}</ThemedText>
-        <ThemedText style={styles.number}>{value(n)}</ThemedText>
+        <ThemedText style={styles.number}>{value(n, incomplete)}</ThemedText>
       </View>
     );
   }
   if (!state) return <ThemedText>{t('operations.room.noCoverage')}</ThemedText>;
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.backgroundElement }}
-      contentContainerStyle={styles.page}
-    >
-      <View style={styles.heading}>
-        <View style={{ gap: 6, flex: 1 }}>
-          <ThemedText type="small" style={{ color: theme.brand }}>
-            ARRIVIO / PRO
-          </ThemedText>
-          <ThemedText type="title" style={{ fontSize: 32, lineHeight: 40 }}>
-            {t('operations.room.title')}
-          </ThemedText>
-          <ThemedText>
-            {state.queues[0]?.data.name ?? t('operations.room.organization')} · {model.timezone}
-          </ThemedText>
+    <View style={{ flex: 1, backgroundColor: theme.backgroundElement }}>
+      <ScrollView
+        testID="operations-content"
+        style={{ backgroundColor: theme.backgroundElement }}
+        contentContainerStyle={styles.page}
+      >
+        <View style={styles.heading}>
+          <View style={{ gap: 6, flex: 1 }}>
+            <ThemedText type="small" style={{ color: theme.brand }}>
+              ARRIVIO / PRO
+            </ThemedText>
+            <ThemedText type="title" style={{ fontSize: 32, lineHeight: 40 }}>
+              {t('operations.room.title')}
+            </ThemedText>
+            <ThemedText>
+              {state.queues[0]?.data.name ?? t('operations.room.organization')} · {model.timezone}
+            </ThemedText>
+          </View>
+          {onRefresh && (
+            <Button
+              title={t('operations.room.refresh')}
+              variant="secondary"
+              textStyle={{ color: theme.text }}
+              loading={refreshing}
+              onPress={onRefresh}
+            />
+          )}
         </View>
-        {onRefresh && (
-          <Button
-            title={t('operations.room.refresh')}
-            variant="secondary"
-            loading={refreshing}
-            onPress={onRefresh}
-          />
-        )}
-      </View>
-      <View style={[styles.notice, { backgroundColor: theme.premiumSoft }]}>
-        <ThemedText type="smallBold">
-          {t(sample ? 'operations.room.sample' : 'operations.room.preview')}
-        </ThemedText>
-        <ThemedText type="small">{t('operations.room.progress')}</ThemedText>
-      </View>
-      <View style={[styles.panel, border]}>
+        <View style={[styles.notice, { backgroundColor: theme.premiumSoft }]}>
+          <ThemedText type="smallBold">
+            {t(sample ? 'operations.room.sample' : 'operations.room.preview')}
+          </ThemedText>
+          <ThemedText type="small">{t('operations.room.progress')}</ThemedText>
+        </View>
+        <Segmented<Mode>
+          contrast
+          value={mode}
+          onChange={(next) => {
+            setMode(next);
+            if (next === 'whatIf') {
+              setLive(false);
+              setCursor(at);
+              setPlaying(false);
+            }
+          }}
+          options={(['scene', 'statistics', 'whatIf'] as const).map((value) => ({
+            value,
+            label: t(`operations.room.${value}`),
+          }))}
+        />
         <View style={styles.row}>
           <ThemedText type="smallBold">
-            {t(
-              live
-                ? liveNow === undefined
-                  ? 'operations.room.latest'
-                  : 'operations.room.liveMonitoring'
-                : 'operations.room.recorded',
-            )}{' '}
-            · {clock(at)}
+            {t('operations.room.dueTickets')}: {state.demand.due.length}
           </ThemedText>
           <ThemedText type="small">
-            {t('operations.room.coverage', { time: clock(start) })}
+            {t('operations.room.laterToday')}: {state.demand.laterToday.length}
           </ThemedText>
-        </View>
-        <View style={styles.row}>
-          <Button
-            title="−15 min"
-            variant="secondary"
-            onPress={() => move(at - 900000)}
-            disabled={at <= start}
-          />
-          <Button
-            title="+15 min"
-            variant="secondary"
-            onPress={() => move(at + 900000)}
-            disabled={at >= end}
-          />
-          <Button
-            title={t(playing ? 'operations.room.pause' : 'operations.room.replay')}
-            variant="secondary"
-            onPress={() => {
-              setLive(false);
-              setCursor(at >= end ? start : at);
-              setPlaying((p) => !p);
-            }}
-          />
-          <Button
-            title={t('operations.room.live')}
-            onPress={() => {
-              setPlaying(false);
-              setLive(true);
-              onRefresh?.();
-            }}
-          />
-        </View>
-        <View style={styles.row}>
-          <ThemedText type="small">{t('operations.room.precise')}</ThemedText>
-          <TextInput
-            accessibilityLabel={t('operations.room.precise')}
-            keyboardType="numeric"
-            value={preciseMinutes}
-            onChangeText={setPreciseMinutes}
-            style={[styles.input, { color: theme.text, borderColor: theme.border }]}
-          />
-          <Button
-            title={t('operations.room.go')}
-            variant="secondary"
-            disabled={!preciseMinutes.trim() || !Number.isFinite(Number(preciseMinutes))}
-            onPress={() => move(ms(model.dayStart) + Number(preciseMinutes) * 60000)}
-          />
-        </View>
-        <View accessibilityLabel={t('operations.room.timeline')} style={styles.timeline}>
-          {Array.from({ length: 25 }, (_, i) => {
-            const time = start + ((end - start) * i) / 24;
-            return (
-              <Pressable
-                key={i}
-                accessibilityRole="button"
-                accessibilityLabel={clock(time)}
-                onPress={() => move(time)}
-                style={{
-                  flex: 1,
-                  minHeight: 34,
-                  backgroundColor: time <= at ? theme.brand : theme.backgroundSelected,
-                  borderRadius: 3,
-                }}
-              />
-            );
-          })}
-        </View>
-        <ThemedText type="small">
-          {clock(start)} — {clock(end)} · {t('operations.room.todayOnly')}
-        </ThemedText>
-      </View>
-      <Segmented<Mode>
-        value={mode}
-        onChange={(next) => {
-          setMode(next);
-          if (next === 'whatIf') {
-            setLive(false);
-            setCursor(at);
-            setPlaying(false);
-          }
-        }}
-        options={(['scene', 'statistics', 'whatIf'] as const).map((value) => ({
-          value,
-          label: t(`operations.room.${value}`),
-        }))}
-      />
-      {mode === 'scene' && (
-        <>
-          <View style={styles.row}>
-            <ThemedText type="subtitle">{t('operations.room.sharedQueues')}</ThemedText>
-            <Button
-              variant="secondary"
-              title={t(
-                professional ? 'operations.room.decorative' : 'operations.room.professional',
-              )}
-              onPress={() => setProfessional((p) => !p)}
-            />
-          </View>
-          <View style={styles.grid}>
-            {[
-              ...new Set([
-                ...state.assignments.map((a) => a.entity_id),
-                ...state.tickets
-                  .filter((t) => ['waiting', 'called'].includes(t.status))
-                  .map((t) => t.assignment_id ?? 'unassigned'),
-              ]),
-            ].map((id) => {
-              const waiting = state.tickets.filter(
-                (t) =>
-                  (t.assignment_id ?? 'unassigned') === id &&
-                  ['waiting', 'called'].includes(t.status),
-              );
-              const color = assignmentColor(id);
-              const selected =
-                selection === id ||
-                state.operators.some((o) => o.id === selection && o.assignments.includes(id));
-              return (
-                <Pressable
-                  key={id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${name(id)} · ${waiting.length}`}
-                  accessibilityState={{ selected }}
-                  onPress={() => setSelection(selection === id ? null : id)}
-                  style={[
-                    styles.queue,
-                    border,
-                    { borderColor: selected ? color : theme.border, borderWidth: selected ? 3 : 1 },
-                  ]}
-                >
-                  <View style={styles.row}>
-                    <View style={[styles.dot, { backgroundColor: color }]} />
-                    <ThemedText type="smallBold">{name(id)}</ThemedText>
-                    <ThemedText style={styles.number}>{waiting.length}</ThemedText>
-                  </View>
-                  <ThemedText type="small">{t('operations.room.waiting')}</ThemedText>
-                  {!professional && (
-                    <View style={styles.cats}>
-                      {waiting.slice(0, 12).map((ticket) => (
-                        <View key={ticket.ticket_id} style={{ alignItems: 'center', gap: 3 }}>
-                          <PixelPet color={color} />
-                          <View
-                            style={{
-                              borderColor: color,
-                              borderWidth: 1,
-                              borderLeftWidth: 4,
-                              borderRadius: 3,
-                              paddingHorizontal: 4,
-                              backgroundColor: theme.backgroundElement,
-                            }}
-                          >
-                            <ThemedText style={{ fontSize: 10 }}>
-                              {ticket.ticket_number ?? '·'}
-                            </ThemedText>
-                          </View>
-                        </View>
-                      ))}
-                      {waiting.length > 12 && <ThemedText>+{waiting.length - 12}</ThemedText>}
-                    </View>
-                  )}
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
-                    <View style={{ height: 18, width: 4, backgroundColor: theme.textSecondary }} />
-                    <View style={{ height: 4, flex: 1, backgroundColor: color }} />
-                    <View style={{ height: 18, width: 4, backgroundColor: theme.textSecondary }} />
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-          <ThemedText type="subtitle">{t('operations.room.operators')}</ThemedText>
-          <View style={styles.grid}>
-            {state.operators
-              .filter(
-                (o) =>
-                  o.assignments.some((id) => state.assignments.some((a) => a.entity_id === id)) ||
-                  o.serving.some((s) => !queueId || s.queue_id === queueId),
-              )
-              .map((op) => {
-                const selected = selection === op.id || op.assignments.includes(selection ?? '');
-                return (
-                  <Pressable
-                    key={op.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={op.name}
-                    accessibilityState={{ selected }}
-                    onPress={() => setSelection(selection === op.id ? null : op.id)}
-                    style={[
-                      styles.operator,
-                      border,
-                      { borderColor: selected ? theme.brand : theme.border },
-                    ]}
-                  >
-                    {!professional && <PixelPet dog color={theme.brand} />}
-                    <ThemedText type="smallBold">{op.name}</ThemedText>
-                    <ThemedText type="small">
-                      {t(
-                        `operations.room.${op.serving.length ? 'serving' : !op.onShift ? 'offShift' : op.available ? 'available' : 'paused'}`,
-                      )}
-                    </ThemedText>
-                    <View style={styles.row}>
-                      {op.assignments.map((id) => (
-                        <View
-                          key={id}
-                          style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
-                        >
-                          <View
-                            style={{ width: 7, height: 7, backgroundColor: assignmentColor(id) }}
-                          />
-                          <ThemedText style={{ fontSize: 12 }}>{name(id)}</ThemedText>
-                        </View>
-                      ))}
-                    </View>
-                    {!professional && (
-                      <View
-                        style={{
-                          padding: 8,
-                          borderTopWidth: 5,
-                          borderColor: theme.brand,
-                          backgroundColor: theme.backgroundElement,
-                          borderRadius: 3,
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 8,
-                        }}
-                      >
-                        <View
-                          style={{
-                            width: 24,
-                            height: 18,
-                            borderWidth: 3,
-                            borderColor: theme.textSecondary,
-                            backgroundColor: theme.background,
-                          }}
-                        />
-                        <ThemedText type="small">
-                          {op.serving
-                            .map(
-                              (s) =>
-                                state.tickets.find((ticket) => ticket.ticket_id === s.ticket_id)
-                                  ?.ticket_number,
-                            )
-                            .filter(Boolean)
-                            .join(' · ') || '—'}
-                        </ThemedText>
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })}
-          </View>
-          <ThemedText type="small">{t('operations.room.topology')}</ThemedText>
-        </>
-      )}
-      {mode === 'statistics' && (
-        <>
-          <View style={styles.row}>
-            <ThemedText>{t('operations.room.lastMinutes')}</ThemedText>
-            <TextInput
-              accessibilityLabel={t('operations.room.lastMinutes')}
-              keyboardType="numeric"
-              value={rangeMinutes}
-              onChangeText={setRangeMinutes}
-              style={[styles.input, { color: theme.text, borderColor: theme.border }]}
-            />
-            <ThemedText>{Number.isFinite(from) ? `${clock(from)} – ${clock(at)}` : '—'}</ThemedText>
-          </View>
-          {!stats ? (
-            <ThemedText>{t('operations.room.noCoverage')}</ThemedText>
-          ) : (
-            <>
-              <View style={styles.grid}>
-                {metric(t('operations.room.completed'), stats.completed)}
-                {metric(t('operations.room.cancelled'), stats.cancelled)}
-                {metric(t('operations.room.serviceMinutes'), stats.serviceMinutes)}
-                {metric(t('operations.room.average'), stats.averageMinutes)}
-                {metric(t('operations.room.median'), stats.medianMinutes)}
-                {metric(
-                  t('operations.room.rate'),
-                  stats.cancellationRate == null ? null : 100 * stats.cancellationRate,
-                )}
-              </View>
-              <ThemedText type="small">
-                {t('operations.room.denominator', { count: stats.exposed })} ·{' '}
-                {t('operations.room.expired')}: {stats.expired} · {t('operations.room.noShow')}:{' '}
-                {stats.noShow}
-              </ThemedText>
-              <View style={[styles.panel, border]}>
-                <ThemedText type="subtitle">{t('operations.room.workload')}</ThemedText>
-                <ThemedText type="small">{t('operations.room.workloadHelp')}</ThemedText>
-                {stats.operators.map((op) => (
-                  <View key={op.id} style={[styles.panel, border]}>
-                    <View style={styles.row}>
-                      <ThemedText type="smallBold" style={{ minWidth: 110 }}>
-                        {op.name}
-                      </ThemedText>
-                      <ThemedText>
-                        {t('operations.room.participations')}: {value(op.completedParticipations)}
-                      </ThemedText>
-                    </View>
-                    <View style={styles.row}>
-                      <View
-                        accessible
-                        accessibilityRole="progressbar"
-                        accessibilityLabel={t('operations.room.busyShare', { name: op.name })}
-                        accessibilityValue={
-                          op.busyShare == null
-                            ? { text: t('operations.room.unknown') }
-                            : { min: 0, max: 100, now: Math.round(op.busyShare * 100) }
-                        }
-                        style={{
-                          flex: 1,
-                          minWidth: 60,
-                          height: 10,
-                          backgroundColor: theme.backgroundElement,
-                          borderRadius: 5,
-                        }}
-                      >
-                        <View
-                          style={{
-                            width: `${(op.busyShare ?? 0) * 100}%`,
-                            height: 10,
-                            backgroundColor: theme.brand,
-                            borderRadius: 5,
-                          }}
-                        />
-                      </View>
-                      <ThemedText>
-                        {op.busyShare == null ? value(null) : `${Math.round(op.busyShare * 100)}%`}
-                      </ThemedText>
-                    </View>
-                    <ThemedText type="small">
-                      {t('operations.room.queueBusy')}: {value(op.busyMinutes)} min ·{' '}
-                      {t('operations.room.availableTime')}: {value(op.availableMinutes)} min
-                    </ThemedText>
-                    {op.otherQueueMinutes != null && op.otherQueueMinutes > 0 && (
-                      <ThemedText type="small">
-                        {t('operations.room.otherQueues')}: {value(op.otherQueueMinutes)} min
-                      </ThemedText>
-                    )}
-                    <View style={styles.row}>
-                      {op.assignments
-                        .filter((a) => a.minutes > 0)
-                        .map((a) => (
-                          <View
-                            key={a.id ?? 'unknown'}
-                            style={[
-                              styles.chip,
-                              { borderColor: assignmentColor(a.id ?? 'unknown') },
-                            ]}
-                          >
-                            <ThemedText type="small">
-                              {name(a.id)}: {value(a.minutes)} min
-                            </ThemedText>
-                          </View>
-                        ))}
-                    </View>
-                  </View>
-                ))}
-                <ThemedText type="small">{t('operations.room.unknown')}</ThemedText>
-              </View>
-              <View style={[styles.panel, border]}>
-                <ThemedText type="subtitle">{t('operations.room.byAssignment')}</ThemedText>
-                {stats.assignments.map((a) => (
-                  <View key={a.id ?? 'unknown'} style={styles.row}>
-                    <View
-                      style={[styles.dot, { backgroundColor: assignmentColor(a.id ?? 'unknown') }]}
-                    />
-                    <ThemedText style={{ flex: 1 }}>{name(a.id)}</ThemedText>
-                    <ThemedText>
-                      {t('operations.room.assignmentSummary', {
-                        completed: a.completed,
-                        cancelled: a.cancelled,
-                        minutes: value(a.serviceMinutes),
-                      })}
-                    </ThemedText>
-                  </View>
-                ))}
-              </View>
-              <View style={[styles.panel, border]}>
-                <ThemedText type="subtitle">{t('operations.room.cancellations')}</ThemedText>
-                {stats.cancellations.length === 0 ? (
-                  <ThemedText>{t('operations.room.none')}</ThemedText>
-                ) : (
-                  stats.cancellations.map((e) => (
-                    <ThemedText key={e.id}>
-                      {clock(ms(e.at))} · {name(e.assignment_id, ms(e.at))} ·{' '}
-                      {t(e.service_start ? 'operations.room.during' : 'operations.room.before')}
-                      {' · '}
-                      {e.actor_id
-                        ? (model.operators.find((o) => o.id === e.actor_id)?.name ??
-                          t('operations.room.staff'))
-                        : t(
-                            e.actor_kind === 'customer'
-                              ? 'operations.room.customer'
-                              : 'operations.room.unknownActor',
-                          )}
-                      {e.reason === 'cancelled_by_user'
-                        ? ` · ${t('operations.room.voluntary')}`
-                        : ''}
-                    </ThemedText>
-                  ))
-                )}
-              </View>
-            </>
+          <ThemedText type="small">
+            {t('operations.room.otherDayBookings')}: {state.demand.otherDay.length}
+          </ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('operations.room.showClosed')}
+            accessibilityState={{ expanded: showClosed }}
+            onPress={() => setShowClosed(!showClosed)}
+          >
+            <ThemedText type="small" style={{ textDecorationLine: 'underline' }}>
+              {t('operations.room.derivedClosed')}:{' '}
+              {state.tickets.filter((ticket) => ticket.derived_closed).length}
+            </ThemedText>
+          </Pressable>
+          {state.demand.unknown.length > 0 && (
+            <ThemedText type="small">
+              {t('operations.room.unknownTiming')}: {state.demand.unknown.length}
+            </ThemedText>
           )}
-        </>
-      )}
-      {mode === 'whatIf' && (
-        <>
-          <View style={[styles.notice, { backgroundColor: theme.premiumSoft }]}>
-            <ThemedText type="smallBold">{t('operations.room.estimates')}</ThemedText>
-            <ThemedText type="small">{t('operations.room.assumptions')}</ThemedText>
-          </View>
-          <View style={styles.row}>
-            <ThemedText>{t('operations.room.horizon')}</ThemedText>
-            <TextInput
-              accessibilityLabel={t('operations.room.horizon')}
-              keyboardType="numeric"
-              value={horizon}
-              onChangeText={setHorizon}
-              style={[styles.input, { color: theme.text, borderColor: theme.border }]}
-            />
-            <ThemedText>
-              {clock(at)} — {clock(until)}
-            </ThemedText>
-            <Button
-              title={t('operations.room.reset')}
-              variant="secondary"
-              onPress={() => setOverrides([])}
-            />
-          </View>
-          <View style={styles.row}>
-            <ThemedText>{t('operations.room.delayChanges')}</ThemedText>
-            <TextInput
-              accessibilityLabel={t('operations.room.delayChanges')}
-              keyboardType="numeric"
-              value={adjustmentDelay}
-              onChangeText={setAdjustmentDelay}
-              style={[styles.input, { color: theme.text, borderColor: theme.border }]}
-            />
-            <ThemedText>
-              {Number.isFinite(adjustmentFrom) && adjustmentFrom < until
-                ? `${clock(adjustmentFrom)} — ${clock(until)}`
-                : t('operations.room.invalidWindow')}
-            </ThemedText>
-          </View>
-          <View style={styles.grid}>
-            {state.operators.map((op) => {
-              const current = overrides.find((o) => o.operatorId === op.id) ?? {
-                operatorId: op.id,
-                assignmentIds: op.assignments,
-                available: op.available,
-              };
-              return (
-                <View key={op.id} style={[styles.operator, border]}>
-                  <ThemedText type="smallBold">{op.name}</ThemedText>
-                  <Button
-                    variant="secondary"
-                    title={t(
-                      current.available
-                        ? 'operations.room.makeUnavailable'
-                        : 'operations.room.makeAvailable',
-                    )}
-                    onPress={() => changeOperator(op.id, current.assignmentIds, !current.available)}
+        </View>
+        {showClosed && (
+          <View style={[styles.panel, border]}>
+            <ThemedText type="subtitle">{t('operations.room.derivedClosed')}</ThemedText>
+            <ThemedText type="small">{t('operations.room.derivedClosureHelp')}</ThemedText>
+            {state.operators.some((op) => op.unresolvedServices.length) && (
+              <ThemedText type="small">{t('operations.room.unresolvedServiceHelp')}</ThemedText>
+            )}
+            {state.tickets
+              .filter((ticket) => ticket.derived_closed)
+              .slice(0, 50)
+              .map((ticket) => (
+                <View key={ticket.ticket_id} style={styles.row}>
+                  <OperationsTicketSign
+                    number={ticket.ticket_number}
+                    color={assignmentColor(ticket.assignment_id ?? 'unknown')}
                   />
-                  <View style={styles.row}>
-                    {op.assignableAssignments
-                      .filter((id) => state.assignments.some((a) => a.entity_id === id))
-                      .map((id) => (
-                        <Pressable
-                          accessibilityRole="checkbox"
-                          accessibilityLabel={`${op.name} · ${name(id)}`}
-                          accessibilityState={{ checked: current.assignmentIds.includes(id) }}
-                          key={id}
-                          onPress={() =>
-                            changeOperator(
-                              op.id,
-                              current.assignmentIds.includes(id)
-                                ? current.assignmentIds.filter((a) => a !== id)
-                                : [...current.assignmentIds, id],
-                              current.available,
-                            )
-                          }
-                          style={[
-                            styles.chip,
-                            {
-                              borderColor: assignmentColor(id),
-                              backgroundColor: current.assignmentIds.includes(id)
-                                ? theme.backgroundSelected
-                                : theme.background,
-                            },
-                          ]}
-                        >
-                          <ThemedText>
-                            {name(id)}
-                            {!op.assignments.includes(id)
-                              ? ` · ${t('operations.room.hypotheticalAddition')}`
-                              : ''}
-                          </ThemedText>
-                        </Pressable>
-                      ))}
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-          <ThemedText type="small">{t('operations.room.allocationHelp')}</ThemedText>
-          <View style={styles.grid}>
-            {metric(t('operations.room.baselineBacklog'), baseline?.backlogMinutes)}
-            {metric(t('operations.room.scenarioBacklog'), scenario?.backlogMinutes)}
-            {metric(t('operations.room.sharedCapacity'), scenario?.capacityMinutes)}
-          </View>
-          {baseline && scenario && !baseline.unknown && !scenario.unknown && (
-            <View style={[styles.panel, border]}>
-              <ThemedText type="subtitle">{t('operations.room.backlogByAssignment')}</ThemedText>
-              {scenario.assignments.map((a) => (
-                <View key={a.id} style={styles.row}>
-                  <View style={[styles.dot, { backgroundColor: assignmentColor(a.id) }]} />
-                  <ThemedText style={{ flex: 1 }}>{name(a.id)}</ThemedText>
-                  <ThemedText>
-                    {value(baseline.assignments.find((b) => b.id === a.id)?.backlogMinutes ?? null)}{' '}
-                    → {value(a.backlogMinutes)} min
+                  <ThemedText type="small">
+                    {name(ticket.assignment_id)} ·{' '}
+                    {t(
+                      ticket.service_end_unknown
+                        ? 'operations.room.serviceEndUnknown'
+                        : ticket.recorded_status === 'called'
+                          ? 'org.statusCalled'
+                          : 'org.statusWaiting',
+                    )}{' '}
+                    · {ticket.derived_close_at ? clock(ms(ticket.derived_close_at)) : '—'}
                   </ThemedText>
                 </View>
               ))}
-              <ThemedText type="small">{t('operations.room.backlogComparisonHelp')}</ThemedText>
+            {state.tickets.filter((ticket) => ticket.derived_closed).length > 50 && (
+              <ThemedText type="small">{t('operations.room.closedLimit')}</ThemedText>
+            )}
+          </View>
+        )}
+        {mode === 'scene' && (
+          <>
+            <View style={styles.row}>
+              <ThemedText type="subtitle">{t('operations.room.sharedQueues')}</ThemedText>
+              <Button
+                variant="secondary"
+                textStyle={{ color: theme.text }}
+                title={t(
+                  professional ? 'operations.room.decorative' : 'operations.room.professional',
+                )}
+                onPress={() => setProfessional((p) => !p)}
+              />
             </View>
-          )}
-          {scenario?.unknown && (
-            <ThemedText>{t(`operations.room.${scenario.reason ?? 'noCoverage'}`)}</ThemedText>
-          )}
-          <ThemedText type="small">{t('operations.room.readOnly')}</ThemedText>
-        </>
-      )}
-    </ScrollView>
+            <ThemedText type="small">{t('operations.room.sceneGuide')}</ThemedText>
+            <ThemedText type="small">
+              {t('operations.room.workRange', {
+                from: Number.isFinite(from) ? clock(from) : '—',
+                to: clock(at),
+              })}
+            </ThemedText>
+            <View style={styles.grid}>
+              {[
+                ...new Set([
+                  ...state.assignments.map((a) => a.entity_id),
+                  ...state.demand.due.map((t) => t.assignment_id ?? 'unassigned'),
+                ]),
+              ].map((id) => {
+                const waiting = state.demand.due.filter(
+                  (t) => (t.assignment_id ?? 'unassigned') === id,
+                );
+                const later = state.demand.laterToday.filter(
+                  (t) => (t.assignment_id ?? 'unassigned') === id,
+                ).length;
+                const color = assignmentColor(id);
+                const measured = stats?.assignments.find((a) => (a.id ?? 'unassigned') === id);
+                const selected =
+                  selection === id ||
+                  state.operators.some((o) => o.id === selection && o.assignments.includes(id));
+                return (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${name(id)} · ${waiting.length}`}
+                    accessibilityState={{ selected }}
+                    onPress={() => setSelection(selection === id ? null : id)}
+                    style={[styles.queue, border, { borderWidth: 1 }, selected && selectionOutline]}
+                  >
+                    <View style={styles.row}>
+                      <View style={[styles.dot, { backgroundColor: color }]} />
+                      <ThemedText type="smallBold">{name(id)}</ThemedText>
+                      <ThemedText style={styles.number}>{waiting.length}</ThemedText>
+                    </View>
+                    <ThemedText type="small">{t('operations.room.dueTickets')}</ThemedText>
+                    {later > 0 && (
+                      <ThemedText type="small">
+                        {t('operations.room.laterToday')}: {later}
+                      </ThemedText>
+                    )}
+                    {!professional && (
+                      <View style={styles.cats}>
+                        {waiting.slice(0, 12).map((ticket) => (
+                          <View key={ticket.ticket_id} style={{ alignItems: 'center', gap: 3 }}>
+                            <PixelPet color={color} />
+                            <OperationsTicketSign number={ticket.ticket_number} color={color} />
+                          </View>
+                        ))}
+                        {waiting.length > 12 && (
+                          <ThemedText>
+                            {t('operations.room.moreWaiting', { count: waiting.length - 12 })}
+                          </ThemedText>
+                        )}
+                      </View>
+                    )}
+                    <ThemedText type="small">
+                      {t('operations.room.cardAssignmentWork', {
+                        count: value(measured?.completed),
+                        minutes: value(
+                          measured?.serviceMinutes,
+                          measured?.serviceMinutesIncomplete,
+                        ),
+                      })}
+                    </ThemedText>
+                    <ThemedText type="small">
+                      {t('operations.room.averageShort')}: {value(measured?.averageMinutes)} min
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <ThemedText type="subtitle">{t('operations.room.operators')}</ThemedText>
+            <View style={styles.grid}>
+              {state.operators
+                .filter(
+                  (o) =>
+                    o.assignments.some((id) => state.assignments.some((a) => a.entity_id === id)) ||
+                    o.serving.some((s) => !queueId || s.queue_id === queueId) ||
+                    o.unresolvedServices.some((s) => !queueId || s.queue_id === queueId),
+                )
+                .map((op) => {
+                  const selected = selection === op.id || op.assignments.includes(selection ?? '');
+                  const measured = stats?.operators.find((o) => o.id === op.id);
+                  return (
+                    <Pressable
+                      key={op.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={op.name}
+                      accessibilityState={{ selected }}
+                      onPress={() => setSelection(selection === op.id ? null : op.id)}
+                      style={[styles.operator, border, selected && selectionOutline]}
+                    >
+                      {!professional && <PixelPet dog color={theme.brand} />}
+                      <ThemedText type="smallBold">{op.name}</ThemedText>
+                      <ThemedText type="small">
+                        {t(
+                          `operations.room.${op.unresolvedServices.length ? 'serviceEndUnknown' : op.serving.length ? 'serving' : !op.onShift ? 'offShift' : op.available ? 'available' : 'paused'}`,
+                        )}
+                      </ThemedText>
+                      <ThemedText type="small">
+                        {t('operations.room.cardOperatorWork', {
+                          count: value(measured?.completedParticipations),
+                          minutes: value(measured?.busyMinutes, measured?.busyMinutesIncomplete),
+                        })}
+                      </ThemedText>
+                      <ThemedText type="small">
+                        {t('operations.room.averageShort')}: {value(measured?.averageMinutes)} min
+                      </ThemedText>
+                      <View style={styles.row}>
+                        {op.assignments.map((id) => (
+                          <View
+                            key={id}
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                          >
+                            <View
+                              style={{ width: 7, height: 7, backgroundColor: assignmentColor(id) }}
+                            />
+                            <ThemedText style={{ fontSize: 12 }}>{name(id)}</ThemedText>
+                          </View>
+                        ))}
+                      </View>
+                      {op.serving
+                        .filter((session) => !queueId || session.queue_id === queueId)
+                        .map((session) => {
+                          const number =
+                            state.tickets.find((ticket) => ticket.ticket_id === session.ticket_id)
+                              ?.ticket_number ?? '—';
+                          return (
+                            <View
+                              key={session.id}
+                              accessible
+                              accessibilityLabel={`${t('operations.room.nowServing')} · ${number}`}
+                              style={[
+                                styles.row,
+                                {
+                                  padding: 8,
+                                  borderRadius: 8,
+                                  backgroundColor: theme.backgroundElement,
+                                },
+                              ]}
+                            >
+                              {!professional && (
+                                <PixelPet
+                                  color={assignmentColor(session.assignment_id ?? 'unknown')}
+                                />
+                              )}
+                              <ThemedText type="smallBold">
+                                {t('operations.room.nowServing')}:
+                              </ThemedText>
+                              <OperationsTicketSign
+                                number={number}
+                                color={assignmentColor(session.assignment_id ?? 'unknown')}
+                              />
+                            </View>
+                          );
+                        })}
+                      {op.serving.length > 0 &&
+                        !op.serving.some((session) => !queueId || session.queue_id === queueId) && (
+                          <ThemedText type="small">
+                            {t('operations.room.servingElsewhere')}
+                          </ThemedText>
+                        )}
+                      {op.unresolvedServices
+                        .filter((session) => !queueId || session.queue_id === queueId)
+                        .map((session) => (
+                          <View key={session.id} style={styles.row}>
+                            <ThemedText type="small">
+                              {t('operations.room.closedRecord')}:
+                            </ThemedText>
+                            <OperationsTicketSign
+                              number={
+                                state.tickets.find(
+                                  (ticket) => ticket.ticket_id === session.ticket_id,
+                                )?.ticket_number ?? null
+                              }
+                              color={assignmentColor(session.assignment_id ?? 'unknown')}
+                            />
+                          </View>
+                        ))}
+                    </Pressable>
+                  );
+                })}
+            </View>
+            <ThemedText type="small">{t('operations.room.topology')}</ThemedText>
+          </>
+        )}
+        {mode === 'statistics' && (
+          <>
+            <View style={styles.row}>
+              <ThemedText>{t('operations.room.lastMinutes')}</ThemedText>
+              <TextInput
+                accessibilityLabel={t('operations.room.lastMinutes')}
+                keyboardType="numeric"
+                value={rangeMinutes}
+                onChangeText={setRangeMinutes}
+                style={[styles.input, { color: theme.text, borderColor: theme.border }]}
+              />
+              <ThemedText>
+                {Number.isFinite(from) ? `${clock(from)} – ${clock(at)}` : '—'}
+              </ThemedText>
+            </View>
+            {!stats ? (
+              <ThemedText>{t('operations.room.noCoverage')}</ThemedText>
+            ) : (
+              <>
+                <View style={styles.grid}>
+                  {metric(t('operations.room.completed'), stats.completed)}
+                  {metric(t('operations.room.cancelled'), stats.cancelled)}
+                  {metric(
+                    t('operations.room.serviceMinutes'),
+                    stats.serviceMinutes,
+                    stats.serviceMinutesIncomplete,
+                  )}
+                  {metric(t('operations.room.average'), stats.averageMinutes)}
+                  {metric(t('operations.room.median'), stats.medianMinutes)}
+                  {metric(
+                    t('operations.room.rate'),
+                    stats.cancellationRate == null ? null : 100 * stats.cancellationRate,
+                  )}
+                </View>
+                <ThemedText type="small">
+                  {t('operations.room.denominator', { count: stats.exposed })} ·{' '}
+                  {t('operations.room.expired')}: {stats.expired} · {t('operations.room.noShow')}:{' '}
+                  {stats.noShow}
+                </ThemedText>
+                <ThemedText type="small">{t('operations.room.statsActivityHelp')}</ThemedText>
+                {stats.serviceMinutesIncomplete && (
+                  <ThemedText type="small">{t('operations.room.lowerBoundHelp')}</ThemedText>
+                )}
+                <View style={[styles.panel, border]}>
+                  <ThemedText type="subtitle">{t('operations.room.workload')}</ThemedText>
+                  <ThemedText type="small">{t('operations.room.workloadHelp')}</ThemedText>
+                  {stats.operators.map((op) => (
+                    <View key={op.id} style={[styles.panel, border]}>
+                      <View style={styles.row}>
+                        <ThemedText type="smallBold" style={{ minWidth: 110 }}>
+                          {op.name}
+                        </ThemedText>
+                        <ThemedText>
+                          {t('operations.room.participations')}: {value(op.completedParticipations)}
+                        </ThemedText>
+                      </View>
+                      <View style={styles.row}>
+                        <View
+                          accessible
+                          accessibilityRole="progressbar"
+                          accessibilityLabel={t('operations.room.busyShare', { name: op.name })}
+                          accessibilityValue={
+                            op.busyShare == null
+                              ? { text: t('operations.room.unknown') }
+                              : { min: 0, max: 100, now: Math.round(op.busyShare * 100) }
+                          }
+                          style={{
+                            flex: 1,
+                            minWidth: 60,
+                            height: 10,
+                            backgroundColor: theme.backgroundElement,
+                            borderRadius: 5,
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: `${(op.busyShare ?? 0) * 100}%`,
+                              height: 10,
+                              backgroundColor: theme.brand,
+                              borderRadius: 5,
+                            }}
+                          />
+                        </View>
+                        <ThemedText>
+                          {op.busyShare == null
+                            ? value(null)
+                            : `${Math.round(op.busyShare * 100)}%`}
+                        </ThemedText>
+                      </View>
+                      <ThemedText type="small">
+                        {t('operations.room.queueBusy')}:{' '}
+                        {value(op.busyMinutes, op.busyMinutesIncomplete)} min ·{' '}
+                        {t('operations.room.availableTime')}: {value(op.availableMinutes)} min
+                      </ThemedText>
+                      {op.otherQueueMinutes != null && op.otherQueueMinutes > 0 && (
+                        <ThemedText type="small">
+                          {t('operations.room.otherQueues')}: {value(op.otherQueueMinutes)} min
+                        </ThemedText>
+                      )}
+                      <ThemedText type="small">
+                        {t('operations.room.durationSummary', {
+                          average: value(op.averageMinutes),
+                          median: value(op.medianMinutes),
+                          count: op.durationSamples,
+                        })}
+                      </ThemedText>
+                      <View style={styles.row}>
+                        {op.assignments
+                          .filter((a) => (a.minutes ?? 0) > 0 || a.durationSamples > 0)
+                          .map((a) => (
+                            <View
+                              key={a.id ?? 'unknown'}
+                              style={[
+                                styles.chip,
+                                { borderColor: assignmentColor(a.id ?? 'unknown') },
+                              ]}
+                            >
+                              <ThemedText type="small">
+                                {name(a.id)}: {value(a.minutes, a.minutesIncomplete)} min
+                              </ThemedText>
+                              <ThemedText type="small">
+                                {t('operations.room.durationSummary', {
+                                  average: value(a.averageMinutes),
+                                  median: value(a.medianMinutes),
+                                  count: a.durationSamples,
+                                })}
+                              </ThemedText>
+                            </View>
+                          ))}
+                      </View>
+                    </View>
+                  ))}
+                  <ThemedText type="small">{t('operations.room.unknown')}</ThemedText>
+                </View>
+                <View style={[styles.panel, border]}>
+                  <ThemedText type="subtitle">{t('operations.room.byAssignment')}</ThemedText>
+                  <ThemedText type="small">{t('operations.room.durationHelp')}</ThemedText>
+                  {stats.assignments.map((a) => (
+                    <View key={a.id ?? 'unknown'} style={{ gap: 6 }}>
+                      <View style={styles.row}>
+                        <View
+                          style={[
+                            styles.dot,
+                            { backgroundColor: assignmentColor(a.id ?? 'unknown') },
+                          ]}
+                        />
+                        <ThemedText style={{ flex: 1 }}>{name(a.id)}</ThemedText>
+                        <ThemedText>
+                          {t('operations.room.assignmentSummary', {
+                            completed: a.completed,
+                            cancelled: a.cancelled,
+                            minutes: value(a.serviceMinutes, a.serviceMinutesIncomplete),
+                          })}
+                        </ThemedText>
+                      </View>
+                      <ThemedText type="small">
+                        {t('operations.room.durationSummary', {
+                          average: value(a.averageMinutes),
+                          median: value(a.medianMinutes),
+                          count: a.durationSamples,
+                        })}
+                      </ThemedText>
+                    </View>
+                  ))}
+                </View>
+                <View style={[styles.panel, border]}>
+                  <ThemedText type="subtitle">{t('operations.room.cancellations')}</ThemedText>
+                  {stats.cancellations.length === 0 ? (
+                    <ThemedText>{t('operations.room.none')}</ThemedText>
+                  ) : (
+                    stats.cancellations.map((e) => (
+                      <ThemedText key={e.id}>
+                        {clock(ms(e.at))} · {name(e.assignment_id, ms(e.at))} ·{' '}
+                        {t(e.service_start ? 'operations.room.during' : 'operations.room.before')}
+                        {' · '}
+                        {e.actor_id
+                          ? (model.operators.find((o) => o.id === e.actor_id)?.name ??
+                            t('operations.room.staff'))
+                          : t(
+                              e.actor_kind === 'customer'
+                                ? 'operations.room.customer'
+                                : 'operations.room.unknownActor',
+                            )}
+                        {e.reason === 'cancelled_by_user'
+                          ? ` · ${t('operations.room.voluntary')}`
+                          : ''}
+                      </ThemedText>
+                    ))
+                  )}
+                </View>
+              </>
+            )}
+          </>
+        )}
+        {mode === 'whatIf' && (
+          <>
+            <View style={[styles.notice, { backgroundColor: theme.premiumSoft }]}>
+              <ThemedText type="smallBold">{t('operations.room.estimates')}</ThemedText>
+              <ThemedText type="small">{t('operations.room.assumptions')}</ThemedText>
+            </View>
+            <View style={styles.row}>
+              <ThemedText>{t('operations.room.horizon')}</ThemedText>
+              <TextInput
+                accessibilityLabel={t('operations.room.horizon')}
+                keyboardType="numeric"
+                value={horizon}
+                onChangeText={setHorizon}
+                style={[styles.input, { color: theme.text, borderColor: theme.border }]}
+              />
+              <ThemedText>
+                {clock(at)} — {clock(until)}
+              </ThemedText>
+              <Button
+                title={t('operations.room.reset')}
+                variant="secondary"
+                textStyle={{ color: theme.text }}
+                onPress={() => setOverrides([])}
+              />
+            </View>
+            <View style={styles.row}>
+              <ThemedText>{t('operations.room.delayChanges')}</ThemedText>
+              <TextInput
+                accessibilityLabel={t('operations.room.delayChanges')}
+                keyboardType="numeric"
+                value={adjustmentDelay}
+                onChangeText={setAdjustmentDelay}
+                style={[styles.input, { color: theme.text, borderColor: theme.border }]}
+              />
+              <ThemedText>
+                {Number.isFinite(adjustmentFrom) && adjustmentFrom < until
+                  ? `${clock(adjustmentFrom)} — ${clock(until)}`
+                  : t('operations.room.invalidWindow')}
+              </ThemedText>
+            </View>
+            <View style={styles.grid}>
+              {state.operators.map((op) => {
+                const current = overrides.find((o) => o.operatorId === op.id) ?? {
+                  operatorId: op.id,
+                  assignmentIds: op.assignments,
+                  available: op.available,
+                };
+                return (
+                  <View key={op.id} style={[styles.operator, border]}>
+                    <ThemedText type="smallBold">{op.name}</ThemedText>
+                    <Button
+                      variant="secondary"
+                      textStyle={{ color: theme.text }}
+                      title={t(
+                        current.available
+                          ? 'operations.room.makeUnavailable'
+                          : 'operations.room.makeAvailable',
+                      )}
+                      onPress={() =>
+                        changeOperator(op.id, current.assignmentIds, !current.available)
+                      }
+                    />
+                    <View style={styles.row}>
+                      {current.assignmentIds
+                        .filter((id) => state.assignments.some((a) => a.entity_id === id))
+                        .map((id) => (
+                          <Pressable
+                            key={id}
+                            accessibilityRole="checkbox"
+                            accessibilityLabel={`${op.name} · ${name(id)}`}
+                            accessibilityState={{ checked: true }}
+                            accessibilityHint={t('operations.room.removeAssignment')}
+                            onPress={() =>
+                              changeOperator(
+                                op.id,
+                                current.assignmentIds.filter((a) => a !== id),
+                                current.available,
+                              )
+                            }
+                            style={[
+                              styles.chip,
+                              {
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                                borderColor: theme.text,
+                                backgroundColor: theme.text,
+                              },
+                            ]}
+                          >
+                            <View style={[styles.dot, { backgroundColor: assignmentColor(id) }]} />
+                            <ThemedText style={{ color: theme.background }}>
+                              {!op.assignments.includes(id) ? '+ ' : ''}
+                              {name(id)} ×
+                            </ThemedText>
+                          </Pressable>
+                        ))}
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t('operations.room.addAssignmentFor', {
+                          name: op.name,
+                        })}
+                        accessibilityState={{ expanded: addingFor === op.id }}
+                        onPress={() => setAddingFor(addingFor === op.id ? null : op.id)}
+                        style={[styles.chip, { borderColor: theme.textSecondary }]}
+                      >
+                        <ThemedText>+ {t('operations.room.addAssignment')}</ThemedText>
+                      </Pressable>
+                    </View>
+                    {addingFor === op.id && (
+                      <View
+                        style={[
+                          styles.row,
+                          { padding: 8, backgroundColor: theme.backgroundElement, borderRadius: 8 },
+                        ]}
+                      >
+                        {op.assignableAssignments
+                          .filter(
+                            (id) =>
+                              !current.assignmentIds.includes(id) &&
+                              state.assignments.some((a) => a.entity_id === id),
+                          )
+                          .map((id) => (
+                            <Pressable
+                              key={id}
+                              accessibilityRole="button"
+                              accessibilityLabel={t('operations.room.addAssignmentTo', {
+                                assignment: name(id),
+                                name: op.name,
+                              })}
+                              onPress={() => {
+                                changeOperator(
+                                  op.id,
+                                  [...current.assignmentIds, id],
+                                  current.available,
+                                );
+                                setAddingFor(null);
+                              }}
+                              style={[
+                                styles.chip,
+                                {
+                                  borderColor: theme.textSecondary,
+                                  backgroundColor: theme.background,
+                                },
+                              ]}
+                            >
+                              <ThemedText>+ {name(id)}</ThemedText>
+                            </Pressable>
+                          ))}
+                        {!op.assignableAssignments.some(
+                          (id) =>
+                            !current.assignmentIds.includes(id) &&
+                            state.assignments.some((a) => a.entity_id === id),
+                        ) && (
+                          <ThemedText type="small">
+                            {t('operations.room.noMoreAssignments')}
+                          </ThemedText>
+                        )}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+            <ThemedText type="small">{t('operations.room.scenarioChipGuide')}</ThemedText>
+            <ThemedText type="small">{t('operations.room.allocationHelp')}</ThemedText>
+            <View style={styles.grid}>
+              {metric(t('operations.room.baselineBacklog'), baseline?.backlogMinutes)}
+              {metric(t('operations.room.scenarioBacklog'), scenario?.backlogMinutes)}
+              {metric(t('operations.room.sharedCapacity'), scenario?.capacityMinutes)}
+            </View>
+            {baseline && scenario && !baseline.unknown && !scenario.unknown && (
+              <View style={[styles.panel, border]}>
+                <ThemedText type="subtitle">{t('operations.room.backlogByAssignment')}</ThemedText>
+                {scenario.assignments.map((a) => (
+                  <View key={a.id} style={styles.row}>
+                    <View style={[styles.dot, { backgroundColor: assignmentColor(a.id) }]} />
+                    <ThemedText style={{ flex: 1 }}>{name(a.id)}</ThemedText>
+                    <ThemedText>
+                      {value(
+                        baseline.assignments.find((b) => b.id === a.id)?.backlogMinutes ?? null,
+                      )}{' '}
+                      → {value(a.backlogMinutes)} min
+                    </ThemedText>
+                  </View>
+                ))}
+                <ThemedText type="small">{t('operations.room.backlogComparisonHelp')}</ThemedText>
+              </View>
+            )}
+            {scenario?.unknown && (
+              <ThemedText>{t(`operations.room.${scenario.reason ?? 'noCoverage'}`)}</ThemedText>
+            )}
+            <ThemedText type="small">{t('operations.room.readOnly')}</ThemedText>
+          </>
+        )}
+      </ScrollView>
+      <OperationsTimelineControls
+        start={start}
+        end={end}
+        at={at}
+        live={live}
+        monitoring={liveNow !== undefined}
+        playing={playing}
+        precise={preciseTime}
+        dayStart={ms(model.dayStart)}
+        dayEnd={ms(model.dayEnd)}
+        timezone={model.timezone}
+        closingTime={closingTime}
+        clock={clock}
+        onPrecise={setPreciseTime}
+        onMove={move}
+        onReplay={() => {
+          setPreciseEntry(null);
+          setLive(false);
+          setCursor(at >= end ? start : at);
+          setPlaying((p) => !p);
+        }}
+        onLive={() => {
+          setPreciseEntry(null);
+          setPlaying(false);
+          setLive(true);
+          onRefresh?.();
+        }}
+      />
+    </View>
   );
 }
 const styles = StyleSheet.create({

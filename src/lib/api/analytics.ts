@@ -64,7 +64,7 @@ export type PremiumAnalytics = {
     operators: {
       operatorId: string;
       name: string;
-      ticketsHandled: number;
+      ticketsHandled: number | null;
     }[];
   }[];
 };

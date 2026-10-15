@@ -8,24 +8,43 @@ type SegmentedProps<T extends string> = {
   options: SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  contrast?: boolean;
 };
 
-export function Segmented<T extends string>({ options, value, onChange }: SegmentedProps<T>) {
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  contrast = false,
+}: SegmentedProps<T>) {
   const theme = useTheme();
   return (
-    <View style={[styles.container, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+      ]}
+    >
       {options.map((opt) => {
         const active = opt.value === value;
         return (
           <Pressable
             key={opt.value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
             style={[
               styles.segment,
-              active && { backgroundColor: theme.background },
+              active && { backgroundColor: contrast ? theme.text : theme.background },
             ]}
             onPress={() => onChange(opt.value)}
           >
-            <Text style={[styles.label, { color: theme.textSecondary }, active && { color: theme.primary, fontWeight: '700' }]}>
+            <Text
+              style={[
+                styles.label,
+                { color: theme.textSecondary },
+                active && { color: contrast ? theme.background : theme.primary, fontWeight: '700' },
+              ]}
+            >
               {opt.label}
             </Text>
           </Pressable>

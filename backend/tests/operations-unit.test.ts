@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assignmentColor,
+  effectiveTicketState,
   ms,
   snapshot,
   summarize,
@@ -26,6 +27,7 @@ const event = (
   assignment_id,
   ticket_number: null,
   slot_start: null,
+  ticket_created_at: t('08:00'),
   service_start: status === 'waiting' ? null : t('09:00'),
   completion_time: status === 'completed' ? t(at) : null,
   actor_id: null,
@@ -121,6 +123,162 @@ function model(): OperationsTimeline {
   };
 }
 describe('shared Operations Room model', () => {
+  it('keeps pre-closing busy minutes while marking missing post-closing work unknown', () => {
+    const m = model();
+    m.now = t('17:10');
+    m.config[0].data.working_hours = { wed: { start: '09:00', end: '17:00' } };
+    m.shifts[0].ended_at = null;
+    m.availability = [{ shift_id: 'shift', started_at: t('08:00'), ended_at: null }];
+    m.events = [
+      event(1, 'late', '16:00', 'waiting'),
+      { ...event(2, 'late', '16:50', 'in_progress'), service_start: t('16:50') },
+    ];
+    m.sessions = [
+      { ...session('late', 'late', 'op', '16:50', '17:00'), ended_at: null, outcome: null },
+    ];
+    const before = JSON.stringify(m);
+    expect(snapshot(m, ms(t('17:00')))!.tickets[0]).toMatchObject({
+      status: 'closed',
+      recorded_status: 'in_progress',
+      service_end_unknown: true,
+    });
+    expect(summarize(m, ms(t('16:45')), ms(t('17:00')))!).toMatchObject({
+      serviceMinutes: 10,
+      serviceMinutesIncomplete: false,
+    });
+    const stats = summarize(m, ms(t('16:45')), ms(t('17:10')))!;
+    expect(stats).toMatchObject({
+      completed: 0,
+      cancelled: 0,
+      serviceMinutes: 10,
+      serviceMinutesIncomplete: true,
+    });
+    expect(stats.operators[0]).toMatchObject({
+      busyMinutes: 10,
+      busyMinutesIncomplete: true,
+      busyShare: null,
+    });
+    expect(summarize(m, ms(t('17:01')), ms(t('17:10')))!).toMatchObject({
+      serviceMinutes: null,
+      serviceMinutesIncomplete: true,
+    });
+    expect(JSON.stringify(m)).toBe(before);
+  });
+  it('derives unserved day closure at queue-local midnight while preserving recorded outcomes and ongoing work', () => {
+    const stale = {
+      ...event(1, 'old', '00:00', 'waiting'),
+      ticket_created_at: '2026-10-13T23:50:00Z',
+    };
+    const before = JSON.stringify(stale);
+    expect(effectiveTicketState(stale, ms('2026-10-13T23:59:59Z'), 'UTC').status).toBe('waiting');
+    expect(effectiveTicketState(stale, ms(t('00:00')), 'UTC')).toMatchObject({
+      status: 'closed',
+      recorded_status: 'waiting',
+      derived_closed: true,
+    });
+    for (const status of ['completed', 'cancelled', 'no_show']) {
+      expect(effectiveTicketState({ ...stale, status }, ms(t('10:00')), 'UTC')).toMatchObject({
+        status,
+        derived_closed: false,
+      });
+    }
+    expect(
+      effectiveTicketState(
+        { ...stale, status: 'in_progress', service_start: stale.ticket_created_at },
+        ms(t('10:00')),
+        'UTC',
+      ),
+    ).toMatchObject({ status: 'closed', derived_closed: true, service_end_unknown: true });
+    expect(
+      effectiveTicketState({ ...stale, slot_start: t('11:00') }, ms(t('10:00')), 'UTC').status,
+    ).toBe('waiting');
+    expect(
+      effectiveTicketState({ ...stale, ticket_created_at: undefined }, ms(t('10:00')), 'UTC')
+        .day_unknown,
+    ).toBe(true);
+    expect(JSON.stringify(stale)).toBe(before);
+    // Spring and autumn days are 23 and 25 hours; do not add a fixed 24 hours.
+    for (const [start, end] of [
+      ['2026-03-08T05:00:00Z', '2026-03-09T04:00:00Z'],
+      ['2026-11-01T04:00:00Z', '2026-11-02T05:00:00Z'],
+    ]) {
+      const ticket = { ...stale, ticket_created_at: start };
+      expect(effectiveTicketState(ticket, ms(end) - 1, 'America/New_York').status).toBe('waiting');
+      expect(effectiveTicketState(ticket, ms(end), 'America/New_York').status).toBe('closed');
+    }
+  });
+  it('separates due tickets, later-today bookings and future-day bookings without inventing physical attendance', () => {
+    const m = model();
+    m.sessions = [];
+    m.events = [
+      { ...event(1, 'due', '09:00', 'waiting'), slot_start: t('09:30') },
+      { ...event(2, 'later', '09:00', 'waiting'), slot_start: t('10:30') },
+      { ...event(3, 'tomorrow', '09:00', 'waiting'), slot_start: '2026-10-15T09:00:00Z' },
+      { ...event(4, 'unscheduled', '09:00', 'waiting'), slot_start: null },
+    ];
+    const current = snapshot(m, ms(t('10:00')))!;
+    expect(current.demand.due.map((e) => e.ticket_id)).toEqual(['due', 'unscheduled']);
+    expect(current.demand.laterToday.map((e) => e.ticket_id)).toEqual(['later']);
+    expect(current.demand.otherDay.map((e) => e.ticket_id)).toEqual(['tomorrow']);
+    expect(snapshot(m, ms(t('10:30')))!.demand.due).toHaveLength(3);
+    expect(snapshot(m, ms(t('09:00')))!.demand.laterToday).toHaveLength(2);
+    expect(simulate(m, ms(t('10:00')), ms(t('11:00')))!.backlogMinutes).toBe(0); // tomorrow is not simulated today
+  });
+  it('reports completed processing averages per assignment, operator and operator-assignment with sample coverage', () => {
+    const m = model();
+    m.operators.push({ id: 'other', name: 'Other' });
+    m.events.push(
+      event(7, 'next', '11:00', 'waiting', 'b'),
+      { ...event(8, 'next', '11:00', 'in_progress', 'b'), service_start: t('11:00') },
+      { ...event(9, 'next', '11:20', 'completed', 'b'), service_start: t('11:00') },
+    );
+    m.sessions.push(
+      session('s4', 'next', 'op', '11:00', '11:10', 'b', 'redirected'),
+      session('s5', 'next', 'other', '11:00', '11:20', 'b'),
+      session('duplicate', 'one', 'op', '09:55', '10:00', 'a', 'redirected'),
+    );
+    const result = summarize(m, ms(t('10:00')), ms(t('12:00')))!;
+    expect(result.assignments.find((a) => a.id === 'a')).toMatchObject({
+      averageMinutes: 30,
+      medianMinutes: 30,
+      durationSamples: 1,
+    });
+    expect(result.assignments.find((a) => a.id === 'b')).toMatchObject({
+      averageMinutes: 20,
+      medianMinutes: 20,
+      durationSamples: 1,
+    });
+    expect(result.operators[0]).toMatchObject({
+      averageMinutes: 20,
+      medianMinutes: 20,
+      durationSamples: 2,
+      completedParticipations: 2,
+    });
+    expect(result.operators[1]).toMatchObject({
+      averageMinutes: 25,
+      medianMinutes: 25,
+      durationSamples: 2,
+    });
+    expect(result.operators[0].assignments.find((a) => a.id === 'b')).toMatchObject({
+      averageMinutes: 10,
+      medianMinutes: 10,
+      durationSamples: 1,
+    });
+    // Unknown full-request coverage excludes its duration, not its authoritative completion.
+    m.sessions.find((s) => s.id === 's4')!.start_known = false;
+    const partial = summarize(m, ms(t('10:00')), ms(t('12:00')))!;
+    expect(partial.completed).toBe(2);
+    expect(partial.operators[0]).toMatchObject({
+      averageMinutes: 30,
+      durationSamples: 1,
+      completedParticipations: 2,
+    });
+    expect(partial.assignments.find((a) => a.id === 'b')).toMatchObject({
+      averageMinutes: null,
+      medianMinutes: null,
+      durationSamples: 0,
+    });
+  });
   it('counts actual completed participation, including earlier handovers, without duplicating tickets', () => {
     const m = model();
     m.operators.push({ id: 'other', name: 'Other' });
@@ -468,14 +626,24 @@ describe('shared Operations Room model', () => {
     expect(simulate(m, ms(t('10:00')), ms(t('11:00')))!).toMatchObject({
       unknown: false,
       capacityMinutes: 0,
-      backlogMinutes: 100,
+      backlogMinutes: 0,
     });
+    expect(snapshot(m, ms(t('10:00')))!.tickets.every((ticket) => ticket.derived_closed)).toBe(
+      true,
+    ); // a disabled day has no open span
+    expect(m.events.every((event) => event.status === 'waiting')).toBe(true);
   });
-  it('carries open tickets, shifts and service across midnight without artificial endings', () => {
+  it('derives closure for unfinished service after midnight while preserving real records and later explicit outcomes', () => {
     const m = model();
     m.coverageStart = '2026-10-13T22:00:00Z';
     m.config.forEach((c) => (c.effective_from = m.coverageStart));
-    m.events = [{ ...event(1, 'carry', '08:30', 'in_progress'), at: '2026-10-13T23:50:00Z' }];
+    m.events = [
+      {
+        ...event(1, 'carry', '08:30', 'in_progress'),
+        at: '2026-10-13T23:50:00Z',
+        service_start: '2026-10-13T23:50:00Z',
+      },
+    ];
     m.sessions = [
       {
         ...session('carry', 'carry', 'op', '09:00', '09:30'),
@@ -485,9 +653,33 @@ describe('shared Operations Room model', () => {
       },
     ];
     const state = snapshot(m, ms(t('00:10')))!;
-    expect(state.tickets[0].status).toBe('in_progress');
+    expect(state.tickets[0]).toMatchObject({
+      status: 'closed',
+      recorded_status: 'in_progress',
+      derived_closed: true,
+    });
     expect(state.operators[0].onShift).toBe(true);
-    expect(summarize(m, ms(t('00:00')), ms(t('00:10')))!.serviceMinutes).toBe(10);
+    expect(state.operators[0].serving).toHaveLength(0);
+    expect(state.operators[0].unresolvedServices).toHaveLength(1);
+    expect(summarize(m, ms(t('00:00')), ms(t('00:10')))!.serviceMinutes).toBeNull();
+    expect(summarize(m, ms(t('00:00')), ms(t('00:10')))!.operators[0].busyMinutes).toBeNull();
+    expect(simulate(m, ms(t('00:10')), ms(t('01:00')))!.reason).toBe('ongoing_unknown');
     expect(m.sessions[0].ended_at).toBeNull();
+    m.events.push({
+      ...event(2, 'carry', '00:20', 'completed'),
+      service_start: '2026-10-13T23:50:00Z',
+    });
+    m.sessions[0].ended_at = t('00:20');
+    m.sessions[0].outcome = 'completed';
+    expect(snapshot(m, ms(t('00:30')))!.tickets[0]).toMatchObject({
+      status: 'completed',
+      derived_closed: false,
+    });
+    expect(summarize(m, ms(t('00:00')), ms(t('00:30')))!).toMatchObject({
+      completed: 1,
+      serviceMinutes: 20,
+      averageMinutes: 30,
+    });
+    expect(m.shifts[0].ended_at).toBe(t('16:00')); // no invented shift boundary
   });
 });

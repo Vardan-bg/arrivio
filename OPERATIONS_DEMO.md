@@ -26,6 +26,19 @@ move and historical name/duration changes. One completed service has two measure
 participants. Their workload is retained separately from the ticket completion count.
 Tickets use separate synthetic customers, respecting the single-active-ticket rule.
 
+The configured daily time span is **09:00–17:00**, in the queue's Asia/Yerevan time
+zone. At 17:00 the view derives closure for the 27 unfinished tickets: the stored
+26 waiting / one ongoing statuses remain unchanged. Actual completions stay six,
+and cancellations stay two. This is a presentation rule, with no scheduled action.
+Future reseeding creates this schedule; the current fixture's hours were aligned
+without replacing its tickets or their timestamps.
+
+To track **D010**, enter `13:32` in the bottom timeline: it is in Banking's blue
+queue. At `13:49`, it appears as a blue ticket sign in Alex's “Now serving” row
+(actual service start **13:47:33**). At `17:00`, it remains traceable as “Closed ·
+finish unrecorded”. The closed-count control opens the derived-closure explanation
+and ticket list. Recorded service/shift rows are never automatically finished.
+
 ## Run and refresh
 
 In the feature checkout, run `npm run web -- --port 8082`. In a second terminal

@@ -4,7 +4,10 @@ Owner Pro (`operations_overview`), per-queue view plus organization roll-up. Pre
 approved analytics, sharing matrix, privacy, assignment colours, accessible controls
 and mobile support. Scene, Statistics and What-if ship together over one model.
 This revision supersedes long-range/day navigation, equal ticket apportionment,
-roster-as-availability, the Scene bucket limit and deferred What-if/web interior.
+roster-as-availability, the Scene bucket limit and deferred What-if. Subsequent owner
+decisions approve a schematic scene without belt barriers and read-time closure at
+the configured daily closing time; these supersede the original room-interior and
+unfinished-ticket display requirements.
 Attendance remains the previously approved v1.5 extension; the three initial views
 are independent of queue product modes.
 
@@ -45,8 +48,14 @@ History retains stable IDs after entity deletion; archive/deactivate where pract
 Keep all records indefinitely in existing PostgreSQL. Never delete business tickets,
 service timestamps or cancellations. No daily deletion, nightly exports, archive DB,
 Redis, materialized views, snapshots, partitioning or aggregation jobs. Day rollover
-reloads the logical day while carrying open tickets/shifts/service across the boundary;
-never invent shift endings/completions. Consider old interval summarization only after
+reloads the logical day while retaining open tickets/shifts/service across the boundary.
+For presentation, nonterminal tickets become “Closed · outcome unrecorded” at the end
+of their applicable daily time span, using historical queue settings and its timezone.
+Explicit completed/cancelled/no-show outcomes always take precedence. This is a derived
+read state, not a stored ticket status; there is no closing job or day-close action.
+Unfinished services retain measured minutes up to closing as a lower bound; further
+time and capacity remain unknown until an actual finish is recorded. Raw sessions
+and shifts continue without artificial endings. Consider old interval summarization only after
 measuring growth; preserve business history and future historical views.
 
 ## API, analytics and shared capacity
@@ -89,7 +98,15 @@ No historical calendar. One shared assignment-level cat queue/cluster with exact
 clamped sprites + overflow, assignment colour and real display number where appropriate.
 Puppies/dogs show every eligible assignment sign; selecting either side highlights all
 relationships. Never create separate operator queues or invented serving relationships.
-Desktop interior includes counters, terminal/display, belt barriers. Mobile retains all
+The owner approved schematic assignment/operator cards instead of a room interior;
+belt barriers are removed. Ticket signs retain assignment colour wherever displayed,
+including “Now serving”. Selection uses an outline and contrasting dark-theme controls.
+The timeline is docked at the bottom, with HH:mm entry, regular clock ticks and the
+exact configured closing instant even when it falls between regular ticks. Future
+ticks are visibly unavailable for actual replay. Calendar/query day boundaries remain
+queue-local midnight; daily closing comes from working-hour spans/date overrides,
+including overnight schedules. Due/called demand, later bookings and outcome counts
+are separate; none is claimed as physical attendance. Mobile retains all
 views using compact puppy portraits, chips and counts. Professional view changes visuals
 only. Reuse premium components, Segmented, theme, stat cards and scrubber conventions.
 
@@ -101,7 +118,7 @@ only. Reuse premium components, Segmented, theme, stat cards and scrubber conven
 2. Aggregated outcomes/cancellations, clipped service minutes/median, historical
    reconstruction, shared capacity/scenario engine; fix employee attribution semantics.
 3. Functional Scene, Statistics, What-if, owner entry and responsive mobile interfaces.
-4. Pixel-art interior, cats/dogs/signs/highlights, aggregate populations, professional
+4. Pixel-art schematic scene, cats/dogs/signs/highlights, aggregate populations, professional
    display, replay and accessible interaction refinement.
 5. Integration/client tests and measured local EXPLAIN (ANALYZE, BUFFERS), representative
    data, query loops/scans/latency/payload. Simplify expensive queries first; defer only
@@ -329,3 +346,69 @@ file existence alone does not establish completion of any phase.
 - This checkpoint advances phases 2, 3 and 5. The remaining employee-report correction,
   archive lifecycle, additional analytics charts/capacity rules and visual/native
   polish remain required; the overall approved implementation is not yet complete.
+
+### Sixth checkpoint — daily closing, clearer demand and traceable tickets
+
+- Owner decisions now use the day's configured queue time span for closing, including
+  date overrides and overnight spans. Queue-local midnight still bounds the API day.
+  Waiting/called/in-progress tickets without a terminal outcome become a derived
+  “Closed · outcome unrecorded” at closing. No job, day-close action, enum change or
+  ticket/session/shift write is introduced. An explicit later recorded outcome wins.
+  Unfinished service contributes known minutes up to closing, marked `≥`; later
+  service time and scenario capacity remain unknown. Resolving a real open service
+  remains necessary in the operator workflow before starting another service.
+- Scene now separates due/called tickets, future bookings today and other-day booking
+  activity. Cat numbers are waiting ticket identifiers; `+N more waiting` is overflow,
+  not processed throughput. Physical presence cannot be inferred: existing
+  `checked_in_at` also represents early verification deadlines/call transitions and
+  has incomplete historical coverage. No fabricated attendance metric was added.
+- Schematic cards replace the originally requested interior, as explicitly approved
+  by the owner; barriers are removed. Selection uses outlines, dark selected controls
+  contrast with the background, and assignment-coloured signs identify every ticket
+  in “Now serving” and closed-service labels. Assignment/operator cards show measured
+  work and completed participation. What-if additions/removals use compact chips.
+- Statistics adds completed-service average/median/sample counts per assignment,
+  operator and operator × assignment. Complete request records are required; shared
+  assignment time is unioned and employee time reflects individual participation.
+  Cancelled work remains in busy minutes; the existing overall finished-service
+  averages explicitly include cancellations. Unknown stays unknown.
+- Corrected the existing general analytics employee report: grouped measured sessions
+  attribute completed-ticket participation instead of multiplying assignment counts
+  by eligible operators. Its original ticket-creation reporting cohorts, totals and
+  payments remain intact. Earlier handover/former staff participation is retained;
+  unmeasured attribution is null, and shared counts must not be summed as throughput.
+  Removed the unused helper that ignored its operator argument.
+- Timeline is docked outside scrolling content. HH:mm entry uses queue-local time,
+  validates recorded coverage, supports repeated DST times and survives live clock
+  ticks. Regular 15/30/60-minute marks no longer inherit arbitrary recording seconds.
+  The exact configured closing instant is included even off-grid; future marks are
+  disabled for actual replay. Live observation can continue after closing.
+- Local-only migration `20261030000500_operations_ticket_day_anchor.sql` retains
+  immutable ticket creation time in operational events so deleted/unscheduled tickets
+  keep their day anchor. No business history is removed. Carried-state reads exclude
+  known stale waiting tickets while retaining unresolved services, unknown anchors,
+  recent carryover and today's bookings created earlier; this prevents retained stale
+  rows from exhausting today's payload cap.
+- Measured local `EXPLAIN (ANALYZE, BUFFERS)` with 25,000 old open events and 25,000
+  old sessions in a rollback-only fixture: old carry query **9.303 ms / 20,001 rows**;
+  bounded carry **4.272 ms / 435 shared hits / no stale rows**; employee aggregation
+  **3.464 ms / 461 shared hits**. No extra index or infrastructure was justified.
+  Evidence: `.tmp/checkpoint-six-query-plans.json`.
+- Correct timezone/date closing initially cost **52.39 ms** median for 1,000-ticket
+  scenarios and **963.51 ms** at 20,000. Reusing derived daily closing instants per
+  loaded schedule reduced these to **18.69 ms** and **395.94 ms**. Full 10,000-service /
+  100-operator analytics including the new averages measured **334.5 ms** median,
+  **406.4 ms** maximum over ten runs; demo API **34,926 bytes / 66.2 ms**. These are
+  bounded local calculations, with no per-frame SQL or slider reads. Large-population
+  replay can still exceed a smooth frame budget; profile incremental/local computation
+  before expanding payload limits. No cache service or aggregation job is introduced.
+- Full gate passed **167 client / 273 backend tests**, with 3 existing backend skips,
+  typecheck and lint (two pre-existing warnings); the final off-grid closing marker
+  regression also passed. Tests cover overrides, overnight/DST closing, no-write
+  closure, retained lower-bound workload, historical carry bounds, average definitions
+  and general-report participation. Browser verification at 390 CSS px shows no
+  overflow/errors: D010 is in Banking at 13:32, with Alex at 13:49, and closed with an
+  unrecorded finish at 17:00. Its actual start remains 13:47:33; no ticket was reseeded.
+- Phases 2–5 advance; archive lifecycle, remaining capacity rules/charts and broader
+  native-device verification remain open. The original interior requirement is
+  superseded by the owner's schematic-scene decision, not deferred for convenience.

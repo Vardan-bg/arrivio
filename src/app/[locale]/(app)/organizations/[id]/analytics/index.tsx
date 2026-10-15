@@ -239,10 +239,11 @@ export default function AnalyticsScreen() {
                         {qd.operators.length > 0 && (
                           <>
                             <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>{t('org.operatorWorkload')}</ThemedText>
+                            <ThemedText type="small">{t('operations.room.legacyParticipationHelp')}</ThemedText>
                             {qd.operators.map((op) => (
                               <ThemedView key={op.operatorId} style={styles.detailRow}>
                                 <ThemedText type="small" style={{ flex: 1 }}>{op.name}</ThemedText>
-                                <ThemedText type="smallBold">{op.ticketsHandled} tickets</ThemedText>
+                                <ThemedText type="smallBold">{op.ticketsHandled ?? '—'}</ThemedText>
                               </ThemedView>
                             ))}
                           </>

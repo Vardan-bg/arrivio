@@ -24,6 +24,7 @@ export function operationsPreview(
       assignment_id: assignment,
       ticket_number: `A${n.toString().padStart(2, '0')}`,
       slot_start: null,
+      ticket_created_at: at('09:00'),
       service_start: null,
       completion_time: null,
       actor_id: null,

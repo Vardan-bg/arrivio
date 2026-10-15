@@ -176,7 +176,7 @@ export async function operationsRoutes(app: FastifyInstance) {
           await tx`select a.shift_id,a.started_at,a.ended_at from operator_availability a join operator_shifts s on s.id=a.shift_id
           where s.org_id=${orgId} and a.started_at<${day.dayEnd} and (a.ended_at is null or a.ended_at>=${day.dayStart}) limit ${MAX_ROWS + 1}`;
         const events =
-          await tx`select id::float8 id,ticket_id,queue_id,at,status,assignment_id,ticket_number,slot_start,
+          await tx`select id::float8 id,ticket_id,queue_id,at,status,assignment_id,ticket_number,slot_start,ticket_created_at,
           service_start,completion_time,
           case when actor_id in (select operator_id from operator_shifts where org_id=${orgId}
             union select operator_id from operations_eligibility where org_id=${orgId}
@@ -188,6 +188,12 @@ export async function operationsRoutes(app: FastifyInstance) {
             union all
             select * from operations_ticket_events where org_id=${orgId} and at<${day.dayStart}
             and (effective_to is null or effective_to>=${day.dayStart}) and status in ('waiting','called','in_progress')
+            -- Read-time closure leaves real rows intact. Do not reload years of
+            -- stale unserved tickets: include recent prior-day evidence, today's
+            -- appointments booked earlier, unknown anchors, and unresolved service.
+            and (status='in_progress' or coalesce(slot_start,ticket_created_at) is null
+              or (coalesce(slot_start,ticket_created_at)>=${day.dayStart}::timestamptz-interval '1 day'
+                and coalesce(slot_start,ticket_created_at)<${day.dayEnd}))
           ) e order by at,id limit ${MAX_ROWS + 1}`;
         const sessions =
           await tx`select id,ticket_id,queue_id,assignment_id,operator_id,started_at,ended_at,outcome,start_known

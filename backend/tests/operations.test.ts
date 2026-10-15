@@ -152,6 +152,55 @@ describe('Operations Room foundation', () => {
     );
     expect(operator.onShift).toBe(false);
   });
+  it('retains the immutable ticket day anchor and derives closure without writing a status transition', async () => {
+    const [ticket] =
+      await sql`insert into tickets(queue_id,user_id,created_at) values(${queueId},null,current_timestamp-interval '3 days') returning id,created_at`;
+    const response = await request('GET', url() + '/timeline?queueId=' + queueId);
+    expect(response.statusCode, response.body).toBe(200);
+    const timeline = response.json() as OperationsTimeline;
+    const event = timeline.events.find((e) => e.ticket_id === ticket.id)!;
+    expect(new Date(event.ticket_created_at!).getTime()).toBe(
+      new Date(ticket.created_at).getTime(),
+    );
+    const derived = snapshot(timeline, new Date(timeline.now).getTime(), queueId)!.tickets.find(
+      (e) => e.ticket_id === ticket.id,
+    )!;
+    expect(derived).toMatchObject({
+      status: 'closed',
+      recorded_status: 'waiting',
+      derived_closed: true,
+    });
+    expect((await sql`select status from tickets where id=${ticket.id}`)[0].status).toBe('waiting');
+    expect(
+      (
+        await sql`select count(*)::int count from operations_ticket_events where ticket_id=${ticket.id}`
+      )[0].count,
+    ).toBe(1);
+  });
+  it('bounds retained open history while carrying earlier-booked demand for today', async () => {
+    const initial = await request('GET', url() + '/timeline?queueId=' + queueId);
+    const day = initial.json() as OperationsTimeline;
+    const old = new Date(new Date(day.dayStart).getTime() - 30 * 86400000);
+    const today = new Date(new Date(day.dayStart).getTime() + 3600000);
+    const tomorrow = new Date(new Date(day.dayEnd).getTime() + 3600000);
+    const tickets = [];
+    for (const slot of [old, today, tomorrow]) {
+      const [ticket] =
+        await sql`insert into tickets(queue_id,user_id,created_at,slot_start) values(${queueId},null,${old},${slot}) returning id`;
+      tickets.push(ticket.id as string);
+      await sql`update operations_ticket_events set at=${old} where ticket_id=${ticket.id}`;
+    }
+    const result = (
+      await request('GET', url() + '/timeline?queueId=' + queueId)
+    ).json() as OperationsTimeline;
+    const loaded = new Set(result.events.map((e) => e.ticket_id));
+    expect(loaded.has(tickets[0])).toBe(false);
+    expect(loaded.has(tickets[1])).toBe(true);
+    expect(loaded.has(tickets[2])).toBe(false);
+    expect(
+      (await sql`select count(*)::int count from tickets where id=any(${tickets})`)[0].count,
+    ).toBe(3);
+  });
   it('serializes duplicate shift starts; stores pause/resume/end on the backend', async () => {
     expect(
       (await request('POST', url() + '/shift', customerToken, { action: 'start' })).statusCode,

@@ -38,30 +38,3 @@ export async function getQueueAnalytics(queueId: string): Promise<QueueAnalytics
     lastSnapshot: latest,
   };
 }
-
-export async function getOperatorEfficiency(
-  queueId: string,
-  operatorId: string,
-): Promise<{ ticketsServed: number; avgServiceMinutes: number | null }> {
-  const { data: tickets } = await supabase
-    .from('tickets')
-    .select('service_start_time, completion_time')
-    .eq('queue_id', queueId)
-    .eq('status', 'completed')
-    .not('service_start_time', 'is', null)
-    .not('completion_time', 'is', null)
-    .limit(100);
-
-  if (!tickets || tickets.length === 0) {
-    return { ticketsServed: 0, avgServiceMinutes: null };
-  }
-
-  const durations = tickets
-    .map((t) => (new Date(t.completion_time!).getTime() - new Date(t.service_start_time!).getTime()) / 60000)
-    .filter((d) => d > 0 && d < 240);
-
-  return {
-    ticketsServed: tickets.length,
-    avgServiceMinutes: durations.length > 0 ? durations.reduce((a, b) => a + b, 0) / durations.length : null,
-  };
-}
