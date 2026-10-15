@@ -1,7 +1,7 @@
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { OperationsRoom } from '@/components/operations-room';
 import { operationsPreview } from '@/lib/operations-preview';
-import { assignmentColor, ms, summarize } from '@/lib/operations';
+import { assignmentColor, ms, summarize, operatorLoadColor } from '@/lib/operations';
 import { StyleSheet } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
 import { Colors } from '@/constants/theme';
@@ -12,6 +12,27 @@ jest.mock('@/hooks/use-theme', () => ({
   useTheme: jest.fn(() => jest.requireActual('@/constants/theme').Colors.light),
 }));
 beforeEach(() => jest.mocked(useTheme).mockReturnValue(Colors.light));
+
+it('puts recorded completed counts before puppies and shows relative shared demand separately', async () => {
+  const model = operationsPreview('2026-10-15');
+  const stats = summarize(model, ms(model.coverageStart), ms(model.now), 'sample')!;
+  const ui = await render(<OperationsRoom model={model} queueId="sample" />);
+  await fireEvent.press(ui.getByText('operations.room.scene'));
+  expect(ui.getByTestId('operations-processed-alex').props.children).toBe(
+    String(stats.operators.find((operator) => operator.id === 'alex')!.completedParticipations),
+  );
+  expect(StyleSheet.flatten(ui.getByTestId('operations-load-maria').props.style).width).toBe(
+    '100%',
+  );
+  expect(
+    StyleSheet.flatten(ui.getByTestId('operations-load-alex').props.style).backgroundColor,
+  ).toBe(operatorLoadColor(0));
+  expect(ui.getByText('operations.room.currentLoadHelp')).toBeTruthy();
+  expect(ui.getAllByText('operations.room.waitingLoad')).toHaveLength(3);
+  await fireEvent.press(ui.getByText('operations.room.professional'));
+  expect(ui.getByTestId('operations-processed-alex')).toBeTruthy();
+  expect(ui.getByTestId('operations-load-alex')).toBeTruthy();
+});
 
 it('replays one configured slot every half second and supports changing and pausing the step', async () => {
   const model = operationsPreview('2026-10-15');

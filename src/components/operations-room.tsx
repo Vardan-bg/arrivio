@@ -11,11 +11,14 @@ import { ThemedText } from './themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import {
   assignmentColor,
+  operatorDemand,
+  operatorLoadColor,
   queueClosingTime,
   effective,
   ms,
   simulate,
   snapshot,
+  scopeOperationsSnapshot,
   summarize,
   type OperationsTimeline,
   type StaffOverride,
@@ -68,7 +71,11 @@ function useOperationsData(
   mode: Mode,
   adjustmentFrom: number,
 ) {
-  const state = useMemo(() => snapshot(model, at, queueId), [model, at, queueId]);
+  const organizationState = useMemo(() => snapshot(model, at), [model, at]);
+  const state = useMemo(
+    () => scopeOperationsSnapshot(organizationState, queueId, at, ms(model.dayEnd)),
+    [organizationState, queueId, at, model.dayEnd],
+  );
   const stats = useMemo(
     () => (Number.isFinite(from) ? summarize(model, from, at, queueId) : null),
     [model, from, at, queueId],
@@ -90,7 +97,11 @@ function useOperationsData(
         : null,
     [model, at, until, overrides, queueId, mode, adjustmentFrom],
   );
-  return { state, stats, baseline, scenario };
+  const staffLoad = useMemo(
+    () => (mode === 'scene' ? operatorDemand(model, at, queueId, organizationState) : null),
+    [model, at, queueId, mode, organizationState],
+  );
+  return { state, stats, baseline, scenario, staffLoad };
 }
 
 export function OperationsRoom({
@@ -187,7 +198,7 @@ export function OperationsRoom({
   const delay = Number(adjustmentDelay);
   const adjustmentFrom =
     adjustmentDelay.trim() && Number.isFinite(delay) && delay >= 0 ? at + delay * 60000 : NaN;
-  const { state, stats, baseline, scenario } = useOperationsData(
+  const { state, stats, baseline, scenario, staffLoad } = useOperationsData(
     model,
     at,
     queueId,
@@ -215,6 +226,22 @@ export function OperationsRoom({
     )?.data.name ?? t('operations.room.unassigned');
   const border = { borderColor: theme.border, backgroundColor: theme.background };
   const selectedQueue = state?.queues.find((q) => q.entity_id === queueId);
+  const sceneOperators =
+    state?.operators.filter(
+      (operator) =>
+        operator.assignments.some((id) =>
+          state.assignments.some((assignment) => assignment.entity_id === id),
+        ) ||
+        operator.serving.some((session) => !queueId || session.queue_id === queueId) ||
+        operator.unresolvedServices.some((session) => !queueId || session.queue_id === queueId),
+    ) ?? [];
+  const sceneOperatorIds = new Set(sceneOperators.map((operator) => operator.id));
+  const maxLoad = Math.max(
+    0,
+    ...(staffLoad?.operators
+      .filter((operator) => sceneOperatorIds.has(operator.id))
+      .map((operator) => operator.plannedMinutes ?? 0) ?? []),
+  );
   const overdueIds = new Set(state?.demand.pastScheduled.map((ticket) => ticket.ticket_id));
   const closingTime =
     selectedQueue?.data.working_hours && Object.keys(selectedQueue.data.working_hours).length
@@ -483,116 +510,187 @@ export function OperationsRoom({
               })}
             </View>
             <ThemedText type="subtitle">{t('operations.room.operators')}</ThemedText>
+            <ThemedText type="small">{t('operations.room.currentLoadHelp')}</ThemedText>
+            <View style={styles.row}>
+              {[0, 1, 3].map((slots) => (
+                <View key={slots} style={styles.row}>
+                  <View
+                    style={{
+                      width: 18,
+                      height: 10,
+                      borderRadius: 3,
+                      backgroundColor: operatorLoadColor(slots),
+                      borderWidth: 1,
+                      borderColor: theme.textSecondary,
+                    }}
+                  />
+                  <ThemedText type="small">
+                    {t('operations.room.delayBand', { slots: slots === 3 ? '3+' : slots })}
+                  </ThemedText>
+                </View>
+              ))}
+            </View>
+            {!!staffLoad?.unstaffedTickets && (
+              <ThemedText type="small">
+                {t('operations.room.unstaffedLoad', { count: staffLoad.unstaffedTickets })}
+              </ThemedText>
+            )}
             <View style={styles.grid}>
-              {state.operators
-                .filter(
-                  (o) =>
-                    o.assignments.some((id) => state.assignments.some((a) => a.entity_id === id)) ||
-                    o.serving.some((s) => !queueId || s.queue_id === queueId) ||
-                    o.unresolvedServices.some((s) => !queueId || s.queue_id === queueId),
-                )
-                .map((op) => {
-                  const selected = selection === op.id || op.assignments.includes(selection ?? '');
-                  const measured = stats?.operators.find((o) => o.id === op.id);
-                  return (
-                    <Pressable
-                      key={op.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={op.name}
-                      accessibilityState={{ selected }}
-                      onPress={() => setSelection(selection === op.id ? null : op.id)}
-                      style={[styles.operator, border, selected && selectionOutline]}
-                    >
+              {sceneOperators.map((op) => {
+                const selected = selection === op.id || op.assignments.includes(selection ?? '');
+                const measured = stats?.operators.find((o) => o.id === op.id);
+                const load = staffLoad?.operators.find((operator) => operator.id === op.id);
+                return (
+                  <Pressable
+                    key={op.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={op.name}
+                    accessibilityState={{ selected }}
+                    onPress={() => setSelection(selection === op.id ? null : op.id)}
+                    style={[styles.operator, border, selected && selectionOutline]}
+                  >
+                    <View style={styles.row}>
+                      <ThemedText
+                        style={styles.number}
+                        testID={`operations-processed-${op.id}`}
+                        accessibilityLabel={t('operations.room.processedTitle', {
+                          count: value(measured?.completedParticipations),
+                        })}
+                      >
+                        {value(measured?.completedParticipations)}
+                      </ThemedText>
                       {!professional && <PixelPet dog color={theme.brand} />}
                       <ThemedText type="smallBold">{op.name}</ThemedText>
-                      <ThemedText type="small">
-                        {t(
-                          `operations.room.${op.unresolvedServices.length ? 'serviceEndUnknown' : op.serving.length ? 'serving' : !op.onShift ? 'offShift' : op.available ? 'available' : 'paused'}`,
-                        )}
-                      </ThemedText>
-                      <ThemedText type="small">
-                        {t('operations.room.cardOperatorWork', {
-                          count: value(measured?.completedParticipations),
-                          minutes: value(measured?.busyMinutes, measured?.busyMinutesIncomplete),
-                        })}
-                      </ThemedText>
-                      <ThemedText type="small">
-                        {t('operations.room.averageShort')}: {value(measured?.averageMinutes)} min
-                      </ThemedText>
-                      <View style={styles.row}>
-                        {op.assignments.map((id) => (
+                    </View>
+                    <ThemedText type="small">
+                      {t(
+                        `operations.room.${op.unresolvedServices.length ? 'serviceEndUnknown' : op.serving.length ? 'serving' : !op.onShift ? 'offShift' : op.available ? 'available' : 'paused'}`,
+                      )}
+                    </ThemedText>
+                    <View
+                      accessible
+                      accessibilityRole="progressbar"
+                      accessibilityLabel={t('operations.room.currentLoadFor', { name: op.name })}
+                      accessibilityValue={
+                        load?.plannedMinutes == null
+                          ? { text: t('operations.room.unknown') }
+                          : {
+                              min: 0,
+                              max: maxLoad || 1,
+                              now: load.plannedMinutes,
+                              text: t('operations.room.loadMinutes', {
+                                minutes: value(load.plannedMinutes),
+                              }),
+                            }
+                      }
+                      style={{
+                        height: 12,
+                        borderRadius: 6,
+                        overflow: 'hidden',
+                        backgroundColor: theme.backgroundElement,
+                        borderWidth: 1,
+                        borderColor: theme.textSecondary,
+                      }}
+                    >
+                      <View
+                        testID={`operations-load-${op.id}`}
+                        style={{
+                          height: '100%',
+                          width: `${load?.plannedMinutes == null || !maxLoad ? 0 : Math.min(100, (load.plannedMinutes / maxLoad) * 100)}%`,
+                          backgroundColor: operatorLoadColor(load?.lateSlots ?? null),
+                        }}
+                      />
+                    </View>
+                    <ThemedText type="small">
+                      {t('operations.room.waitingLoad', {
+                        count: load?.waitingShare == null ? '—' : '~' + value(load.waitingShare),
+                        minutes:
+                          load?.plannedMinutes == null ? '—' : '~' + value(load.plannedMinutes),
+                      })}
+                    </ThemedText>
+                    <ThemedText type="small">
+                      {t('operations.room.currentDelay', { minutes: value(load?.lateMinutes) })}
+                    </ThemedText>
+                    <ThemedText type="small">
+                      {t('operations.room.cardOperatorWork', {
+                        count: value(measured?.completedParticipations),
+                        minutes: value(measured?.busyMinutes, measured?.busyMinutesIncomplete),
+                      })}
+                    </ThemedText>
+                    <ThemedText type="small">
+                      {t('operations.room.averageShort')}: {value(measured?.averageMinutes)} min
+                    </ThemedText>
+                    <View style={styles.row}>
+                      {op.assignments.map((id) => (
+                        <View
+                          key={id}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                        >
                           <View
-                            key={id}
-                            style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                            style={{ width: 7, height: 7, backgroundColor: assignmentColor(id) }}
+                          />
+                          <ThemedText style={{ fontSize: 12 }}>{name(id)}</ThemedText>
+                        </View>
+                      ))}
+                    </View>
+                    {op.serving
+                      .filter((session) => !queueId || session.queue_id === queueId)
+                      .map((session) => {
+                        const number =
+                          state.tickets.find((ticket) => ticket.ticket_id === session.ticket_id)
+                            ?.ticket_number ?? '—';
+                        return (
+                          <View
+                            key={session.id}
+                            accessible
+                            accessibilityLabel={`${t('operations.room.nowServing')} · ${number}`}
+                            style={[
+                              styles.row,
+                              {
+                                padding: 8,
+                                borderRadius: 8,
+                                backgroundColor: theme.backgroundElement,
+                              },
+                            ]}
                           >
-                            <View
-                              style={{ width: 7, height: 7, backgroundColor: assignmentColor(id) }}
-                            />
-                            <ThemedText style={{ fontSize: 12 }}>{name(id)}</ThemedText>
-                          </View>
-                        ))}
-                      </View>
-                      {op.serving
-                        .filter((session) => !queueId || session.queue_id === queueId)
-                        .map((session) => {
-                          const number =
-                            state.tickets.find((ticket) => ticket.ticket_id === session.ticket_id)
-                              ?.ticket_number ?? '—';
-                          return (
-                            <View
-                              key={session.id}
-                              accessible
-                              accessibilityLabel={`${t('operations.room.nowServing')} · ${number}`}
-                              style={[
-                                styles.row,
-                                {
-                                  padding: 8,
-                                  borderRadius: 8,
-                                  backgroundColor: theme.backgroundElement,
-                                },
-                              ]}
-                            >
-                              {!professional && (
-                                <PixelPet
-                                  color={assignmentColor(session.assignment_id ?? 'unknown')}
-                                />
-                              )}
-                              <ThemedText type="smallBold">
-                                {t('operations.room.nowServing')}:
-                              </ThemedText>
-                              <OperationsTicketSign
-                                number={number}
+                            {!professional && (
+                              <PixelPet
                                 color={assignmentColor(session.assignment_id ?? 'unknown')}
                               />
-                            </View>
-                          );
-                        })}
-                      {op.serving.length > 0 &&
-                        !op.serving.some((session) => !queueId || session.queue_id === queueId) && (
-                          <ThemedText type="small">
-                            {t('operations.room.servingElsewhere')}
-                          </ThemedText>
-                        )}
-                      {op.unresolvedServices
-                        .filter((session) => !queueId || session.queue_id === queueId)
-                        .map((session) => (
-                          <View key={session.id} style={styles.row}>
-                            <ThemedText type="small">
-                              {t('operations.room.closedRecord')}:
+                            )}
+                            <ThemedText type="smallBold">
+                              {t('operations.room.nowServing')}:
                             </ThemedText>
                             <OperationsTicketSign
-                              number={
-                                state.tickets.find(
-                                  (ticket) => ticket.ticket_id === session.ticket_id,
-                                )?.ticket_number ?? null
-                              }
+                              number={number}
                               color={assignmentColor(session.assignment_id ?? 'unknown')}
                             />
                           </View>
-                        ))}
-                    </Pressable>
-                  );
-                })}
+                        );
+                      })}
+                    {op.serving.length > 0 &&
+                      !op.serving.some((session) => !queueId || session.queue_id === queueId) && (
+                        <ThemedText type="small">
+                          {t('operations.room.servingElsewhere')}
+                        </ThemedText>
+                      )}
+                    {op.unresolvedServices
+                      .filter((session) => !queueId || session.queue_id === queueId)
+                      .map((session) => (
+                        <View key={session.id} style={styles.row}>
+                          <ThemedText type="small">{t('operations.room.closedRecord')}:</ThemedText>
+                          <OperationsTicketSign
+                            number={
+                              state.tickets.find((ticket) => ticket.ticket_id === session.ticket_id)
+                                ?.ticket_number ?? null
+                            }
+                            color={assignmentColor(session.assignment_id ?? 'unknown')}
+                          />
+                        </View>
+                      ))}
+                  </Pressable>
+                );
+              })}
             </View>
             <ThemedText type="small">{t('operations.room.topology')}</ThemedText>
           </>

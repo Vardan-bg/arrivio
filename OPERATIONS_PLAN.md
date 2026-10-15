@@ -488,3 +488,46 @@ file existence alone does not establish completion of any phase.
   sorting/dimming proof. Browser checks verified Working hours contains the field,
   mixed normal/late cats at 11:15 and no phone-width horizontal overflow. Remaining
   archive lifecycle, capacity-rule/chart work and broader native QA remain open.
+
+### Ninth checkpoint — operator title counts and current shared-demand bars
+
+- Operator titles now show recorded completed-ticket participation before the puppy
+  and name, using the selected-range Statistics measure. Shared completions may count
+  once for each participant; queue throughput stays unique and unmeasured counts stay
+  unknown. Professional display retains the title count and bar.
+- Estimated waiting shares split each due/called request equally among its currently
+  on-shift, unpaused eligible staff. Multiple directions accumulate into one operator
+  workload, without independent full capacity for each direction. Future bookings are
+  excluded; unstaffed requests remain an explicit separate count. These are estimates,
+  never actual ticket associations or changes to dispatch/What-if FIFO semantics.
+- Width compares planned service minutes across all queues: shared waiting demand at
+  the selected configuration plus the full nominal plan for requests being served.
+  The current queue's approximate waiting share appears below. This is neither remaining
+  time nor an ETA or employee score. Running work uses its historical service-start plan;
+  duplicate session segments do not multiply a participant's work.
+- Colour measures only unfinished work, continuously green → yellow/orange/red → dark
+  red at three booked-slot lengths overdue. It uses recorded booked ends, or actual
+  service start + historical duration for unscheduled service. The minutes label gives
+  the longest current delay; colour gives the largest slot-relative delay. Cleared
+  requests drop out. Remaining delayed requests retain their own deadlines; after
+  clearance a later anomaly starts afresh. No lifetime penalty or attendance/staff-fault
+  inference is introduced. Missing duration, actor/start/end or real finish stays unknown,
+  including open raw service after read-time closing. Unknown demand timing also leaves
+  the waiting estimate unknown.
+- Reused one reconstructed organization snapshot for Scene scope and demand. Initially,
+  duplicate reconstruction cost median **14.89 / 306.92 ms** at 1,000 / 20,000 waiting
+  requests. Reuse reduced the added calculation to **1.30 / 24.23 ms**, maximum
+  **1.95 / 26.66 ms**, ten runs/three staff, with every request share conserved.
+  Evidence: `.tmp/operator-load-benchmark*.json`. No query, migration, payload expansion,
+  service cache or per-frame request was added; earlier large-payload costs still apply.
+- Full gate passed **173 client / 284 backend tests** plus 2 demo tests, with 3 existing
+  backend skips and the two existing lint warnings. Backend types and nine affected
+  demand tests passed again after tightening unknown counts. Tests cover shared
+  directions/queues, pauses, future/unstaffed demand, historical plans, duplicate/shared
+  service, missing actors/times, read-time closure, reset/new anomaly and UI semantics.
+- Browser verified on the Tailscale preview: 11:15 title counts are 4/4/1, Alex's planned
+  load is ~6.7 minutes (40% bar) versus ~16.7 each for Maria/Sam (100%). At 12:00 load
+  and delay clear to zero/green. Width is relative to the busiest visible operator,
+  not a utilization percentage. Phone-width layout has no horizontal overflow.
+  No fixture reset or production write; remaining lifecycle/capacity/chart/native QA
+  scope remains open.

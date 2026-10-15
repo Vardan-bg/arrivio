@@ -56,11 +56,23 @@ slots; most pass through calls, recorded staff service and completion. A few inc
 delays, cancellations, a recorded no-show or an unfinished outcome. Called means
 the operator called the ticket, rather than proof of attendance or completion.
 
+Operator titles show measured completed participations before the puppy. The load bar
+compares shared waiting work plus nominal plans for current services across all queues;
+the approximate waiting count below refers to this queue. Colour represents current
+unresolved delay, green through dark red at three booked-slot lengths overdue. It resets
+after delayed work clears, rather than retaining historical overruns. Unknown timing
+stays unknown. This is an estimate, not actual ticket assignment or remaining-time ETA.
+At **11:15**, Alex's bar is 40% versus Maria/Sam 100%; at **12:00** delay has cleared.
+
+Phone preview: <http://pc.tail45dfdb.ts.net:8082/en/sign-in>. The feature's ignored local
+environment points API **3001** and Supabase **54321** at this same Tailscale host, so
+the phone contacts the PC. Loopback service URLs work only when browsing on the PC.
+
 ## Run and refresh
 
 In the feature checkout, run `npm run web -- --port 8082`. In a second terminal
 in that checkout, run `npm run backend:dev`. Its ignored local configuration sets
-`EXPO_PUBLIC_API_URL=http://127.0.0.1:3001` and backend `PORT=3001`, with both
+`EXPO_PUBLIC_API_URL=http://pc.tail45dfdb.ts.net:3001` and backend `PORT=3001`, with both
 Supabase/PostgreSQL settings pointing at the local Docker stack.
 
 The current preview processes run hidden in the background so they persist between

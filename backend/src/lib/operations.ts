@@ -255,7 +255,39 @@ function staffingAt(model: OperationsTimeline, at: number) {
 
   return { queues, assignments, operators, eligibility };
 }
-export function snapshot(model: OperationsTimeline, at: number, queueId?: string) {
+export type OperationsSnapshot = Omit<ReturnType<typeof staffingAt>, 'operators'> & {
+  operators: (ReturnType<typeof staffingAt>['operators'][number] & {
+    unresolvedServices: Session[];
+  })[];
+  tickets: SnapshotTicket[];
+  demand: ReturnType<typeof waitingDemand>;
+};
+
+/** Scope one already reconstructed organization snapshot without replaying its history. */
+export function scopeOperationsSnapshot(
+  state: OperationsSnapshot | null,
+  queueId: string | undefined,
+  at: number,
+  dayEnd: number,
+): OperationsSnapshot | null {
+  if (!state || !queueId) return state;
+  const tickets = state.tickets.filter((ticket) => ticket.queue_id === queueId);
+  return {
+    ...state,
+    queues: state.queues.filter((queue) => queue.entity_id === queueId),
+    assignments: state.assignments.filter(
+      (assignment) => !assignment.data.queueId || assignment.data.queueId === queueId,
+    ),
+    tickets,
+    demand: waitingDemand(tickets, at, dayEnd),
+  };
+}
+
+export function snapshot(
+  model: OperationsTimeline,
+  at: number,
+  queueId?: string,
+): OperationsSnapshot | null {
   if (!Number.isFinite(at) || at < ms(model.coverageStart) || at > ms(model.now)) return null;
   const staffing = staffingAt(model, at);
   const latest = new Map<string, TicketEvent>();
@@ -272,24 +304,24 @@ export function snapshot(model: OperationsTimeline, at: number, queueId?: string
       staffing.queues.find((q) => q.entity_id === ticket.queue_id)?.data.working_hours,
     ),
   );
-  const tickets = allTickets.filter((ticket) => !queueId || ticket.queue_id === queueId);
   const closed = new Set(
     allTickets.filter((ticket) => ticket.derived_closed).map((ticket) => ticket.ticket_id),
   );
-  return {
-    ...staffing,
-    operators: staffing.operators.map((op) => ({
-      ...op,
-      unresolvedServices: op.serving.filter((s) => closed.has(s.ticket_id)),
-      serving: op.serving.filter((s) => !closed.has(s.ticket_id)),
-    })),
-    queues: staffing.queues.filter((c) => !queueId || c.entity_id === queueId),
-    assignments: staffing.assignments.filter(
-      (c) => !queueId || !c.data.queueId || c.data.queueId === queueId,
-    ),
-    tickets,
-    demand: waitingDemand(tickets, at, ms(model.dayEnd)),
-  };
+  return scopeOperationsSnapshot(
+    {
+      ...staffing,
+      operators: staffing.operators.map((op) => ({
+        ...op,
+        unresolvedServices: op.serving.filter((s) => closed.has(s.ticket_id)),
+        serving: op.serving.filter((s) => !closed.has(s.ticket_id)),
+      })),
+      tickets: allTickets,
+      demand: waitingDemand(allTickets, at, ms(model.dayEnd)),
+    },
+    queueId,
+    at,
+    ms(model.dayEnd),
+  );
 }
 export function summarize(model: OperationsTimeline, from: number, to: number, queueId?: string) {
   if (
