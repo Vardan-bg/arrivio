@@ -225,3 +225,57 @@ file existence alone does not establish completion of any phase.
   failure; it remains unverified. Desktop interior, responsive visual QA, employee-report
   semantics, archival lifecycle, detailed capacity, charts and remaining phase-5 proof
   remain open. No approved feature is removed or marked complete prematurely.
+
+### Fourth checkpoint — populated queue, temporal scenarios and live updates
+
+- Corrected the preview setup: the user's main checkout on 8081 has older code;
+  the topic checkout runs on 8082 with backend 3001. Both use the same local
+  PostgreSQL on 54322. The static sample never represented a populated owner account.
+  Background preview processes now persist between turns; main remains unchanged.
+- Added a repeatable, strictly local-only populated demo, documented in
+  [OPERATIONS_DEMO.md](OPERATIONS_DEMO.md). Stable queue ID and owner login; 36 tickets,
+  3 operators, 3 directions, 4 shift intervals, cancellations before/during service,
+  shared eligibility, operator moves and multiple participants. Synthetic history is
+  explicitly labeled, bounded by the recording epoch and never inserted into hosted
+  data. This development fixture replacement is not a production retention mechanism.
+- Browser-verified the actual queue Manage → Operations Room flow as its demo owner.
+  Statistics returned 6 completed, 2 cancelled, 1 no-show and 26 waiting, alongside
+  the open service. Desktop and phone-width (390 CSS px) checks passed with no horizontal
+  overflow or browser errors. Corrected the missing Refresh label and SVG accessibility
+  warning; improved dark-mode ticket signs and assignment labels. Counter displays use
+  only recorded ticket/operator relationships. Full illustrated interior remains open.
+- Replaced minute-by-ticket scans with an event-driven scenario engine. It splits at
+  observed configuration/eligibility/shift/availability changes, booking arrivals,
+  schedule minute boundaries and estimated service completions. Queued work takes
+  its service-start planned duration; already-started work retains its earlier plan.
+  Shared operators are one resource, constrained staff are allocated first and
+  multi-participant requests consume elapsed request time once. Hypothetical change
+  intervals can begin later today, with no mutations to real shifts or tickets.
+- Remaining planned service time is estimated only with known actual starts and
+  participants. Overruns, incomplete starts and unsupported transfers stay unknown.
+  Recorded staffing applies through the latest observation; future capacity carries
+  the last known staffing state, subject to queue working hours. Physical counter
+  limits and additional queue-rule integration still need domain-specific verification;
+  no admission-capacity field is silently treated as a service-counter count.
+- Added commit-delivered PostgreSQL organization invalidation over the existing WS
+  transport. Owner + Pro checks guard subscription; messages contain only org ID and
+  a change signal. Shift, availability, service, ticket and shared assignment changes
+  in other queues refresh the selected queue. Bursts coalesce on the client. Tests
+  confirm rejected staff/free subscriptions and no notification after rollback.
+- Open-interval time advances locally every 15 seconds from server time plus monotonic
+  elapsed time, independent of device wall-clock changes and capped at day end.
+  What-if freezes its historical baseline. No database polling or per-frame reads.
+- Measured availability join with 25,000 old intervals: sequential scan / 212 shared
+  hits / **1.407 ms**, then indexed lookup / 11 hits / **0.045 ms**. Added only the
+  supporting `(shift_id,started_at,ended_at)` index. Synthetic benchmark rolled back;
+  `.tmp/availability-query-plan.json` stores EXPLAIN (ANALYZE, BUFFERS) evidence.
+- New engine benchmark: 1,000 tickets, 3 operators, 60 minutes, 20 runs: median
+  **2.14 ms**, maximum **13.14 ms**. A 20,000-ticket case now produces an estimate
+  in **51.75 ms** instead of the former blanket preview limit. A defensive actual-work
+  budget remains. Real demo endpoint: **30,930 bytes / 42–57 ms** locally, with
+  authenticated reconstruction and read-only baseline/scenario comparison verified.
+- Full `npm run test:all` passed: **158 client tests**, **256 backend tests**, 3 backend
+  skips, typecheck and lint (two existing warnings). The
+  transport-specific affected set passed 39 tests. Local migrations only; no hosted
+  migration, merge or push. Employee-report attribution, archival lifecycle, additional
+  charts/capacity rules, broader native-device QA and remaining polish are still open.

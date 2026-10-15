@@ -266,12 +266,113 @@ describe('shared Operations Room model', () => {
     m.sessions = [];
     expect(simulate(m, ms(t('10:00')), ms(t('10:15')))!.backlogMinutes).toBe(0);
   });
-  it('keeps unknown ongoing duration and oversized preview scenarios explicit', () => {
+  it('keeps missing ongoing duration explicit and handles large demand without minute-by-ticket scans', () => {
     const m = model();
     expect(simulate(m, ms(t('10:00')), ms(t('11:00')))!.reason).toBe('ongoing_unknown');
     m.events = Array.from({ length: 20000 }, (_, i) => event(i, 'ticket-' + i, '09:30', 'waiting'));
     m.sessions = [];
-    expect(simulate(m, ms(t('10:00')), ms(t('17:00')))!.reason).toBe('scenario_limit');
+    expect(simulate(m, ms(t('10:00')), ms(t('17:00')))!).toMatchObject({
+      unknown: false,
+      backlogMinutes: 199940,
+      capacityMinutes: 270,
+    });
+  });
+  it('applies recorded operator moves at exact interval boundaries', () => {
+    const m = model();
+    m.sessions = [];
+    m.events = ['a1', 'a2', 'a3', 'a4'].map((id, i) => event(i, id, '09:30', 'waiting'));
+    m.events.push(event(10, 'b1', '09:30', 'waiting', 'b'));
+    const result = simulate(m, ms(t('10:30')), ms(t('11:30')))!;
+    expect(result).toMatchObject({ unknown: false, capacityMinutes: 60, backlogMinutes: 10 });
+    expect(result.assignments.find((a) => a.id === 'a')!.serviceMinutes).toBe(30);
+    expect(result.assignments.find((a) => a.id === 'b')!.serviceMinutes).toBe(10);
+  });
+  it('uses service-start configuration when planned duration changes mid-interval', () => {
+    const m = model();
+    m.sessions = [];
+    m.eligibility = [
+      { operator_id: 'op', assignment_id: 'a', effective_from: t('08:00'), effective_to: null },
+    ];
+    m.config[0].effective_to = t('10:30');
+    m.config.push({
+      ...m.config[0],
+      effective_from: t('10:30'),
+      effective_to: null,
+      data: { ...m.config[0].data, slot_duration: 20 },
+    });
+    m.events = ['a1', 'a2', 'a3'].map((id, i) => event(i, id, '09:30', 'waiting'));
+    expect(simulate(m, ms(t('10:20')), ms(t('11:00')))!).toMatchObject({
+      unknown: false,
+      backlogMinutes: 10,
+      capacityMinutes: 40,
+    });
+  });
+  it('reuses fractional remaining service time and counts multi-participant elapsed work once', () => {
+    const m = model();
+    m.config[0].data.slot_duration = 1;
+    const start = '2026-10-14T09:59:30Z';
+    m.events = [
+      { ...event(1, 'ongoing', '09:59', 'in_progress'), at: start, service_start: start },
+      event(2, 'waiting', '09:59', 'waiting'),
+    ];
+    m.sessions = [
+      {
+        ...session('s', 'ongoing', 'op', '09:59', '10:01'),
+        started_at: start,
+        ended_at: null,
+        outcome: null,
+      },
+      {
+        ...session('s2', 'ongoing', 'other', '09:59', '10:01'),
+        started_at: start,
+        ended_at: null,
+        outcome: null,
+      },
+    ];
+    m.operators.push({ id: 'other', name: 'Other' });
+    m.shifts.push({
+      id: 'other-shift',
+      operator_id: 'other',
+      started_at: t('08:00'),
+      ended_at: null,
+    });
+    m.availability.push({ shift_id: 'other-shift', started_at: t('08:00'), ended_at: null });
+    m.eligibility.push({
+      operator_id: 'other',
+      assignment_id: 'a',
+      effective_from: t('08:00'),
+      effective_to: null,
+    });
+    const result = simulate(m, ms(t('10:00')), ms(t('10:01')) + 30000)!;
+    expect(result).toMatchObject({ unknown: false, backlogMinutes: 0, capacityMinutes: 3 });
+    expect(result.assignments.find((a) => a.id === 'a')!.serviceMinutes).toBe(1.5);
+    // A still-open overrun is not silently considered completed.
+    m.config[0].data.slot_duration = 0.5;
+    expect(simulate(m, ms(t('10:00')), ms(t('10:01')))!.reason).toBe('ongoing_unknown');
+  });
+  it('honors a hypothetical availability interval and disabled working days', () => {
+    const m = model();
+    m.sessions = [];
+    m.events = Array.from({ length: 10 }, (_, i) => event(i, 'a' + i, '09:30', 'waiting'));
+    m.eligibility = [
+      { operator_id: 'op', assignment_id: 'a', effective_from: t('08:00'), effective_to: null },
+    ];
+    const scenario = simulate(m, ms(t('10:00')), ms(t('11:00')), [
+      {
+        operatorId: 'op',
+        assignmentIds: ['a'],
+        available: false,
+        from: ms(t('10:30')),
+        to: ms(t('10:45')),
+      },
+    ])!;
+    expect(scenario).toMatchObject({ unknown: false, capacityMinutes: 45, backlogMinutes: 55 });
+    m.config[0].data.working_hours = { wed: { enabled: false, start: '00:00', end: '23:59' } };
+    expect(simulate(m, ms(t('10:00')), ms(t('11:00')))!).toMatchObject({
+      unknown: false,
+      capacityMinutes: 0,
+      backlogMinutes: 100,
+    });
   });
   it('carries open tickets, shifts and service across midnight without artificial endings', () => {
     const m = model();

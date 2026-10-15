@@ -11,7 +11,7 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (callback: () => void) =>
     jest.requireActual('react').useEffect(callback, [callback]),
 }));
-jest.mock('@/hooks/use-queue-realtime', () => ({ useQueueRealtimeSignal: jest.fn() }));
+jest.mock('@/hooks/use-operations-realtime', () => ({ useOperationsRealtimeSignal: jest.fn() }));
 jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
 }));

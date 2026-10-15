@@ -64,3 +64,16 @@ it('keeps an unsupported interval unknown', async () => {
   expect(ui.getByText('operations.room.noCoverage')).toBeTruthy();
   expect(ui.queryByText('operations.room.completed')).toBeNull();
 });
+it('applies availability changes to a future interval without changing baseline demand', async () => {
+  const model = operationsPreview('2026-10-15');
+  const original = JSON.stringify(model);
+  const ui = await render(<OperationsRoom model={model} queueId="sample" />);
+  await fireEvent.press(ui.getByText('operations.room.whatIf'));
+  await fireEvent.changeText(ui.getByLabelText('operations.room.delayChanges'), '30');
+  await fireEvent.press(ui.getAllByText('operations.room.makeUnavailable')[1]);
+  expect(ui.getByText('120')).toBeTruthy();
+  expect(ui.getByText('90')).toBeTruthy();
+  expect(JSON.stringify(model)).toBe(original);
+  await fireEvent.changeText(ui.getByLabelText('operations.room.delayChanges'), 'bad');
+  expect(ui.getByText('operations.room.invalidWindow')).toBeTruthy();
+});

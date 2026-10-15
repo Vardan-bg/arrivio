@@ -885,6 +885,10 @@
   },
   "operations": {
     "room": {
+      "liveMonitoring": "Live",
+      "invalidWindow": "Choose a change time before the scenario ends.",
+      "delayChanges": "Apply staffing changes after (minutes)",
+      "refresh": "Refresh",
       "duration_unknown": "No reliable planned service duration is available for this demand.",
       "ongoing_unknown": "Remaining service time is unknown for an in-progress request. This preview cannot estimate its completion yet.",
       "scenario_limit": "This scenario exceeds the preview’s calculation limit. Try a shorter interval; the next engine update will support larger scenarios.",
@@ -940,7 +944,7 @@
       "during": "During service",
       "before": "Before service",
       "estimates": "Experimental estimates · Read only",
-      "assumptions": "Uses the selected staffing snapshot, planned service duration and known demand. Staffing stays fixed for this scenario; future changes, remaining in-progress service and detailed capacity constraints are not yet modeled. These estimates are not actual performance.",
+      "assumptions": "Uses known demand and planned service minutes. Recorded staffing changes apply through the latest observation; afterward the last staffing state continues. Ongoing work uses its recorded participants and remaining planned duration. Missing starts, overruns or unsupported handovers stay unknown. These are estimates, not actual performance.",
       "horizon": "Scenario interval (minutes)",
       "reset": "Reset scenario",
       "makeUnavailable": "Make unavailable",

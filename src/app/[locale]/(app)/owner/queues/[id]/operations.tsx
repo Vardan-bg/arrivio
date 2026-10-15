@@ -7,7 +7,8 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/button';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { getQueueById } from '@/lib/api/queues';
-import { useQueueRealtimeSignal } from '@/hooks/use-queue-realtime';
+import { useOperationsRealtimeSignal } from '@/hooks/use-operations-realtime';
+import { useOperationsClock } from '@/hooks/use-operations-clock';
 import type { OperationsTimeline } from '@/lib/operations';
 
 export default function QueueOperationsScreen() {
@@ -16,6 +17,7 @@ export default function QueueOperationsScreen() {
   const [model, setModel] = useState<OperationsTimeline | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [receivedAt, setReceivedAt] = useState(0);
   const request = useRef(0);
   const refresh = useCallback(async () => {
     const revision = ++request.current;
@@ -27,6 +29,7 @@ export default function QueueOperationsScreen() {
         `/api/orgs/${queue.organization_id}/operations/timeline?queueId=${id}`,
       );
       if (revision === request.current) {
+        setReceivedAt(performance.now());
         setModel(result);
         setError(null);
       }
@@ -55,7 +58,8 @@ export default function QueueOperationsScreen() {
       };
     }, [refresh]),
   );
-  useQueueRealtimeSignal(id, () => void refresh());
+  useOperationsRealtimeSignal(model?.orgId, () => void refresh());
+  const liveNow = useOperationsClock(model?.now, model?.dayEnd, receivedAt);
   useEffect(() => {
     if (!model) return;
     const timer = setTimeout(
@@ -73,6 +77,7 @@ export default function QueueOperationsScreen() {
           queueId={id}
           onRefresh={() => void refresh()}
           refreshing={loading}
+          liveNow={liveNow}
         />
       ) : (
         <>

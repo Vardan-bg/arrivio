@@ -885,6 +885,10 @@
   },
   "operations": {
     "room": {
+      "liveMonitoring": "En vivo",
+      "invalidWindow": "Elige un momento anterior al final de la simulación.",
+      "delayChanges": "Aplicar cambios de personal después de (minutos)",
+      "refresh": "Actualizar",
       "duration_unknown": "No hay una duración prevista fiable para esta demanda.",
       "ongoing_unknown": "Se desconoce el tiempo restante de una atención en curso. Esta vista previa aún no puede estimar su finalización.",
       "scenario_limit": "La simulación supera el límite de cálculo de esta vista previa. Prueba un intervalo más corto; la próxima versión permitirá simulaciones mayores.",
@@ -940,7 +944,7 @@
       "during": "Durante la atención",
       "before": "Antes de la atención",
       "estimates": "Estimaciones experimentales · Solo lectura",
-      "assumptions": "Usa el personal del momento elegido, la duración prevista y la demanda conocida. El personal permanece fijo en esta simulación; los cambios futuros, el tiempo restante de la atención en curso y los límites detallados de capacidad aún no se modelan. No representa el rendimiento real.",
+      "assumptions": "Usa la demanda conocida y los minutos previstos de atención. Los cambios de personal registrados se aplican hasta la última observación; después se mantiene ese estado. La atención en curso usa los participantes registrados y la duración prevista restante. Los inicios ausentes, las demoras y los relevos no compatibles siguen siendo desconocidos. Son estimaciones, no rendimiento real.",
       "horizon": "Intervalo de simulación (minutos)",
       "reset": "Restablecer simulación",
       "makeUnavailable": "Marcar no disponible",

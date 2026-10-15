@@ -2,24 +2,27 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import fastifyPlugin from 'fastify-plugin';
 import type { FastifyInstance } from 'fastify';
 import { sql } from '../db';
+import { getOrgRole } from '../lib/orgs';
+import { hasFeature } from '../lib/entitlements';
 
 const queueSockets = new Map<string, Set<WebSocket>>();
+const operationsSockets = new Map<string, Set<WebSocket>>();
 
-function addSocket(queueId: string, ws: WebSocket) {
-  let set = queueSockets.get(queueId);
+function addSocket(queueId: string, ws: WebSocket, sockets = queueSockets) {
+  let set = sockets.get(queueId);
   if (!set) {
     set = new Set();
-    queueSockets.set(queueId, set);
+    sockets.set(queueId, set);
   }
   set.add(ws);
   ws.once('close', () => {
     set!.delete(ws);
-    if (set!.size === 0) queueSockets.delete(queueId);
+    if (set!.size === 0) sockets.delete(queueId);
   });
 }
 
-function broadcast(queueId: string, message: unknown) {
-  const set = queueSockets.get(queueId);
+function broadcast(queueId: string, message: unknown, sockets = queueSockets) {
+  const set = sockets.get(queueId);
   if (!set) return;
   const data = JSON.stringify(message);
   for (const ws of set) {
@@ -65,7 +68,16 @@ async function startDbListener(app: FastifyInstance) {
       app.log.warn({ err }, 'bad attendance notify payload');
     }
   });
-  app.log.info('listening for ticket and attendance changes (pg_notify)');
+  await sql.listen('arrivio_operations_change', (payload) => {
+    try {
+      const ev = JSON.parse(payload) as { org_id?: string };
+      if (ev.org_id)
+        broadcast(ev.org_id, { type: 'operations', orgId: ev.org_id }, operationsSockets);
+    } catch (err) {
+      app.log.warn({ err }, 'bad operations notify payload');
+    }
+  });
+  app.log.info('listening for ticket, attendance and operations changes (pg_notify)');
 }
 
 let listenerStarted = false;
@@ -85,14 +97,16 @@ async function realtimePlugin(app: FastifyInstance) {
       }, 5000);
 
       ws.on('message', async (raw) => {
-        let msg: { type?: string; queueId?: string; token?: string };
+        let msg: { type?: string; queueId?: string; orgId?: string; token?: string };
         try {
           msg = JSON.parse(String(raw));
         } catch {
           return;
         }
-        if (msg.type !== 'subscribe' || !msg.queueId || !msg.token) return;
-        if (!/^[0-9a-f-]{36}$/.test(msg.queueId)) {
+        const operations = msg.type === 'subscribe_operations';
+        const scopeId = operations ? msg.orgId : msg.queueId;
+        if ((!operations && msg.type !== 'subscribe') || !scopeId || !msg.token) return;
+        if (!/^[0-9a-f-]{36}$/.test(scopeId)) {
           ws.send(JSON.stringify({ type: 'error', message: 'invalid queue id' }));
           ws.close();
           return;
@@ -111,12 +125,32 @@ async function realtimePlugin(app: FastifyInstance) {
           ws.close();
           return;
         }
+        if (operations) {
+          try {
+            if (
+              (await getOrgRole(scopeId, userId)) !== 'owner' ||
+              !(await hasFeature(userId, 'owner', 'operations_overview'))
+            ) {
+              ws.send(JSON.stringify({ type: 'error', message: 'operations access denied' }));
+              ws.close();
+              return;
+            }
+            clearTimeout(timeout);
+            subscribed = true;
+            addSocket(scopeId, ws, operationsSockets);
+            ws.send(JSON.stringify({ type: 'subscribed_operations', orgId: scopeId }));
+          } catch {
+            ws.send(JSON.stringify({ type: 'error', message: 'subscription failed' }));
+            ws.close();
+          }
+          return;
+        }
         try {
           const access = await sql<{ allowed: boolean }[]>`
             select exists (
               select 1
               from queues q
-              where q.id = ${msg.queueId}
+              where q.id = ${scopeId}
                 and (
                   q.owner_id = ${userId}
                   or exists (
@@ -164,7 +198,7 @@ async function realtimePlugin(app: FastifyInstance) {
         }
         clearTimeout(timeout);
         subscribed = true;
-        addSocket(msg.queueId, ws);
+        addSocket(scopeId, ws);
         ws.send(JSON.stringify({ type: 'subscribed', queueId: msg.queueId }));
       });
     });

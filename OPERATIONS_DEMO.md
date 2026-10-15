@@ -1,0 +1,70 @@
+# Operations Room local demo
+
+The feature currently lives on `codex/operations-room` in `.tmp/operations-worktree`.
+The main checkout's server on port **8081** has the earlier code and therefore does
+not show its Operations Room button. The feature server uses **8082**, backend
+**3001**. Both are configured for the same local Docker database on **54322**.
+
+## Open the populated queue
+
+- Sign in at <http://localhost:8082/en/owner/sign-in>.
+- Email: `operations-owner@seed.arrivio.test`
+- Password: `testpass123`
+- Organization: **Operations Demo Organization**
+- Queue: **Operations Demo — populated today**
+- Manage: <http://localhost:8082/en/owner/queues/4cdaedc0-40a9-4edb-a9cb-d0e0c1000001/manage>
+- Operations Room: <http://localhost:8082/en/owner/queues/4cdaedc0-40a9-4edb-a9cb-d0e0c1000001/operations>
+
+The demo owner has a local Pro entitlement. This is a real organization-scoped API
+view over **synthetic database rows**, rather than the separate no-sign-in static
+sample at `/en/operations-preview`. Other existing owners' data is left intact.
+
+The seeded queue has 36 tickets: six completed, two cancelled (before and during
+service), one no-show, one ongoing service and 26 waiting. Three operators cover
+Banking, Insurance and Advice with shared eligibility, shifts, a pause, a staffing
+move and historical name/duration changes. One completed service has two measured
+participants. Their workload is retained separately from the ticket completion count.
+Tickets use separate synthetic customers, respecting the single-active-ticket rule.
+
+## Run and refresh
+
+In the feature checkout, run `npm run web -- --port 8082`. In a second terminal
+in that checkout, run `npm run backend:dev`. Its ignored local configuration sets
+`EXPO_PUBLIC_API_URL=http://127.0.0.1:3001` and backend `PORT=3001`, with both
+Supabase/PostgreSQL settings pointing at the local Docker stack.
+
+The current preview processes run hidden in the background so they persist between
+chat turns; their process IDs and logs are in the feature checkout's `.tmp/`.
+They do not replace the user's server on 8081.
+The main backend on 3000 was also started when it was absent. Both running APIs
+were verified to authenticate the same locally seeded owner ID; their code differs.
+
+To regenerate today's synthetic data, run from the feature checkout:
+
+```sh
+node backend/scripts/seed-operations-demo.mjs
+```
+
+The script requires `backend/.env.local` on local port 54322 and has no remote
+override. It resets only the dedicated demo organization, keeps the queue ID/link
+stable and refuses to reset it if someone has added another queue there. It never
+changes the project's other demo or real accounts. Historical times are explicitly
+synthetic, bounded within today and the history-recording epoch.
+
+Open service continues as time passes. If it exceeds its planned duration, What-if
+correctly reports an unknown remaining time. Regenerating this fixture resets the
+example; production has no such history replacement or scheduled reset.
+
+## Review the behavior
+
+Use Scene to select an assignment or operator and inspect shared eligibility.
+Statistics uses a range ending at the selected moment, including cancellation
+denominators and measured busy minutes. Scrubbing/replay stays local.
+
+What-if freezes the selected baseline. Change operator availability or its eligible
+assignment subset, choose a horizon and optionally delay the staffing change to a
+future interval today. Scenario changes have no write endpoint. Ongoing service
+stays associated with recorded participants; unknown handovers and overruns do not
+turn into invented completion estimates.
+
+See [OPERATIONS_PLAN.md](OPERATIONS_PLAN.md) for remaining scope and validation.

@@ -709,3 +709,5 @@ Owner Pro, today-only Scene / Statistics / What-if with temporal staffing and me
 Confirmed: service requires an active, unpaused shift; today follows the queue time zone. Shift controls and server guards delivered in the second checkpoint; dashboard phases remain open.
 
 Progress page: queue Manage → Operations Room. Development sample: `/en/operations-preview`. Scene, Statistics and experimental read-only What-if are connected; see the third checkpoint in OPERATIONS_PLAN.md for tested behavior and remaining work.
+
+Populated owner/queue and local ports: [OPERATIONS_DEMO.md](OPERATIONS_DEMO.md). Fourth checkpoint adds event-driven temporal scenarios, deferred staffing intervals, org-wide live refresh and measured availability indexing; full regression gate green.

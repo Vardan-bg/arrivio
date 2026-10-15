@@ -16,7 +16,7 @@ export type Config = {
     capacity?: number | null;
     operator_count?: number;
     timezone?: string;
-    working_hours?: Record<string, { start?: string; end?: string }>;
+    working_hours?: Record<string, { start?: string; end?: string; enabled?: boolean }>;
   };
 };
 export type Eligibility = {
@@ -98,18 +98,10 @@ export function unionMinutes(
   }
   return total / 60000;
 }
-export function snapshot(model: OperationsTimeline, at: number, queueId?: string) {
-  if (!Number.isFinite(at) || at < ms(model.coverageStart) || at > ms(model.now)) return null;
+function staffingAt(model: OperationsTimeline, at: number) {
   const config = model.config.filter((c) => effective(c.effective_from, c.effective_to, at));
-  const queues = config.filter((c) => c.kind === 'queue' && (!queueId || c.entity_id === queueId));
-  const assignments = config.filter(
-    (c) => c.kind === 'assignment' && (!queueId || !c.data.queueId || c.data.queueId === queueId),
-  );
-  const latest = new Map<string, TicketEvent>();
-  for (const e of [...model.events].sort((a, b) => ms(a.at) - ms(b.at) || a.id - b.id)) {
-    if (ms(e.at) <= at && (!queueId || e.queue_id === queueId)) latest.set(e.ticket_id, e);
-  }
-  const tickets = [...latest.values()];
+  const queues = config.filter((c) => c.kind === 'queue');
+  const assignments = config.filter((c) => c.kind === 'assignment');
   const eligibility = model.eligibility.filter((e) =>
     effective(e.effective_from, e.effective_to, at),
   );
@@ -129,7 +121,23 @@ export function snapshot(model: OperationsTimeline, at: number, queueId?: string
       (s) => s.operator_id === o.id && effective(s.started_at, s.ended_at, at),
     ),
   }));
-  return { queues, assignments, tickets, operators, eligibility };
+
+  return { queues, assignments, operators, eligibility };
+}
+export function snapshot(model: OperationsTimeline, at: number, queueId?: string) {
+  if (!Number.isFinite(at) || at < ms(model.coverageStart) || at > ms(model.now)) return null;
+  const staffing = staffingAt(model, at);
+  const latest = new Map<string, TicketEvent>();
+  for (const e of [...model.events].sort((a, b) => ms(a.at) - ms(b.at) || a.id - b.id))
+    if (ms(e.at) <= at && (!queueId || e.queue_id === queueId)) latest.set(e.ticket_id, e);
+  return {
+    ...staffing,
+    queues: staffing.queues.filter((c) => !queueId || c.entity_id === queueId),
+    assignments: staffing.assignments.filter(
+      (c) => !queueId || !c.data.queueId || c.data.queueId === queueId,
+    ),
+    tickets: [...latest.values()],
+  };
 }
 export function summarize(model: OperationsTimeline, from: number, to: number, queueId?: string) {
   if (
@@ -281,7 +289,13 @@ export function summarize(model: OperationsTimeline, from: number, to: number, q
     operators,
   };
 }
-export type StaffOverride = { operatorId: string; assignmentIds: string[]; available: boolean };
+export type StaffOverride = {
+  operatorId: string;
+  assignmentIds: string[];
+  available: boolean;
+  from?: number;
+  to?: number;
+};
 export type SimulationResult = {
   unknown: boolean;
   backlogMinutes: number | null;
@@ -289,7 +303,8 @@ export type SimulationResult = {
   assignments: { id: string; serviceMinutes: number; backlogMinutes: number }[];
   reason?: 'duration_unknown' | 'ongoing_unknown' | 'scenario_limit';
 };
-/** Forecast assumptions: no invented arrivals; one-minute deterministic service quantum. */
+/** Deterministic event-driven estimate. Recorded staffing changes are used through
+ * model.now; beyond it the last observed staffing continues. No invented arrivals. */
 export function simulate(
   model: OperationsTimeline,
   at: number,
@@ -297,119 +312,248 @@ export function simulate(
   overrides: StaffOverride[] = [],
   queueId?: string,
 ): SimulationResult | null {
-  const base = snapshot(model, at); // Always org-wide: shared employees cannot be duplicated by queue selection.
+  const base = snapshot(model, at);
   if (!base || !Number.isFinite(end) || end <= at || end > ms(model.dayEnd)) return null;
+  const unknown = (reason: SimulationResult['reason']): SimulationResult => ({
+    unknown: true,
+    reason,
+    backlogMinutes: null,
+    capacityMinutes: null,
+    assignments: [],
+  });
   for (const o of overrides) {
     const op = base.operators.find((p) => p.id === o.operatorId);
-    if (!op || o.assignmentIds.some((id) => !op.assignments.includes(id)))
+    if (
+      !op ||
+      o.assignmentIds.some((id) => !op.assignments.includes(id)) ||
+      (o.from !== undefined && !Number.isFinite(o.from)) ||
+      (o.to !== undefined && !Number.isFinite(o.to))
+    )
       throw new Error('ineligible_operator');
   }
-  const assignments = base.assignments.filter(
-    (a) => !a.data.archived_at && !base.assignments.some((c) => c.data.parent_id === a.entity_id),
-  );
-  const queueById = new Map(base.queues.map((q) => [q.entity_id, q]));
-  const jobs = base.tickets
+  type Job = {
+    id: string;
+    queueId: string;
+    assignmentId: string | null;
+    arrival: number;
+    order: number;
+    remaining: number | null;
+    participants: string[];
+    actual: boolean;
+  };
+  const firstObserved = new Map<string, number>();
+  for (const e of model.events)
+    if (ms(e.at) <= at)
+      firstObserved.set(
+        e.ticket_id,
+        Math.min(firstObserved.get(e.ticket_id) ?? Infinity, ms(e.at)),
+      );
+  const jobs: Job[] = base.tickets
     .filter((t) => activeStatuses.has(t.status))
     .map((t) => {
-      const q = queueById.get(t.queue_id),
-        assignment = assignments.find((a) => a.entity_id === t.assignment_id);
-      const duration = q?.data.slot_duration;
+      const arrival =
+        t.status === 'in_progress' ? at : Math.max(at, t.slot_start ? ms(t.slot_start) : at);
       return {
         id: t.ticket_id,
         queueId: t.queue_id,
         assignmentId: t.assignment_id,
-        arrival: Math.max(at, t.slot_start ? ms(t.slot_start) : at),
-        remaining: duration && duration > 0 ? duration : null,
-        enabled: q?.data.status === 'active' && !!assignment,
+        arrival,
+        order: t.slot_start ? ms(t.slot_start) : (firstObserved.get(t.ticket_id) ?? at),
+        remaining: null,
+        participants: [],
+        actual: t.status === 'in_progress',
       };
     })
-    .sort((a, b) => a.arrival - b.arrival || a.id.localeCompare(b.id));
-  // The preview must not restart or assume completion of an ongoing request.
-  // Remaining-duration modeling is implemented in the next capacity-engine slice.
-  if (base.tickets.some((t) => t.status === 'in_progress'))
-    return {
-      unknown: true,
-      backlogMinutes: null,
-      capacityMinutes: null,
-      assignments: [],
-      reason: 'ongoing_unknown',
+    .filter((j) => j.arrival < end)
+    .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+  for (const job of jobs.filter((j) => j.actual)) {
+    const ticket = base.tickets.find((t) => t.ticket_id === job.id)!;
+    const sessions = model.sessions.filter((s) => s.ticket_id === job.id && ms(s.started_at) <= at);
+    const active = sessions.filter((s) => effective(s.started_at, s.ended_at, at));
+    const config = ticket.service_start
+      ? model.config.find(
+          (c) =>
+            c.kind === 'queue' &&
+            c.entity_id === job.queueId &&
+            effective(c.effective_from, c.effective_to, ms(ticket.service_start!)),
+        )
+      : undefined;
+    const planned = config?.data.slot_duration;
+    if (
+      !ticket.service_start ||
+      !planned ||
+      planned <= 0 ||
+      !sessions.length ||
+      sessions.some((s) => s.start_known === false) ||
+      Math.abs(Math.min(...sessions.map((s) => ms(s.started_at))) - ms(ticket.service_start)) >=
+        1000 ||
+      !active.length ||
+      active.some((s) => !s.operator_id)
+    )
+      return unknown('ongoing_unknown');
+    job.remaining = planned - unionMinutes(sessions, -Infinity, at);
+    if (job.remaining <= 0) return unknown('ongoing_unknown'); // An overrun is never assumed complete.
+    job.participants = [...new Set(active.map((s) => s.operator_id!))];
+  }
+  const byAssignment = new Map<string | null, Job[]>();
+  for (const job of jobs) {
+    const rows = byAssignment.get(job.assignmentId) ?? [];
+    rows.push(job);
+    byAssignment.set(job.assignmentId, rows);
+  }
+  // An event may affect configuration/capacity at an exact fractional minute.
+  const changes = new Set<number>([at, end]);
+  const actualChanges = new Set<number>();
+  const add = (time: number, actual = false) => {
+    if (time > at && time < end) {
+      changes.add(time);
+      if (actual && time <= ms(model.now)) actualChanges.add(time);
+    }
+  };
+  for (const row of [...model.config, ...model.eligibility]) {
+    add(ms(row.effective_from), true);
+    if (row.effective_to) add(ms(row.effective_to), true);
+  }
+  for (const row of [...model.shifts, ...model.availability]) {
+    add(ms(row.started_at), true);
+    if (row.ended_at) add(ms(row.ended_at), true);
+  }
+  for (const o of overrides) {
+    if (o.from !== undefined) add(o.from);
+    if (o.to !== undefined) add(o.to);
+  }
+  for (const job of jobs) add(job.arrival);
+  const hasSchedule = model.config.some(
+    (c) => c.kind === 'queue' && c.data.working_hours && Object.keys(c.data.working_hours).length,
+  );
+  if (hasSchedule) for (let t = Math.floor(at / 60000) * 60000 + 60000; t < end; t += 60000) add(t);
+  const boundaries = [...changes].sort((a, b) => a - b);
+  let nextBoundary = 1,
+    time = at,
+    capacityMinutes = 0,
+    work = 0;
+  let staffing = staffingAt(model, at);
+  const knownAssignments = new Map(base.assignments.map((a) => [a.entity_id, a]));
+  const used = new Map<string, number>();
+  const running = new Map<string, Job>(jobs.filter((j) => j.actual).map((j) => [j.id, j]));
+  const heads = new Map<string | null, number>();
+  while (time < end) {
+    if (actualChanges.has(time)) staffing = staffingAt(model, Math.min(time, ms(model.now)));
+    const queues = new Map(staffing.queues.map((q) => [q.entity_id, q]));
+    const assignments = staffing.assignments.filter(
+      (a) =>
+        !a.data.archived_at && !staffing.assignments.some((c) => c.data.parent_id === a.entity_id),
+    );
+    for (const a of assignments) knownAssignments.set(a.entity_id, a);
+    const open = (queueId: string) => {
+      const q = queues.get(queueId);
+      return q?.data.status === 'active' && isWorking(q.data, time);
     };
-  if (jobs.some((j) => j.remaining === null))
-    return {
-      unknown: true,
-      backlogMinutes: null,
-      capacityMinutes: null,
-      assignments: [],
-      reason: 'duration_unknown',
-    };
-  // Bound the current minute-step preview's worst-case scans instead of freezing the UI.
-  if (
-    (jobs.length + assignments.length) * base.operators.length * Math.ceil((end - at) / 60000) >
-    2000000
-  )
-    return {
-      unknown: true,
-      backlogMinutes: null,
-      capacityMinutes: null,
-      assignments: [],
-      reason: 'scenario_limit',
-    };
-  const workers = base.operators.map((op) => {
-    const override = overrides.find((o) => o.operatorId === op.id);
-    return {
-      id: op.id,
-      assignments: override?.assignmentIds ?? op.assignments,
-      available: override?.available ?? op.available,
-      ticket: null as string | null,
-    };
-  });
-  const capacityByAssignment = new Map<string, number>();
-  let capacityMinutes = 0;
-  for (let t = at; t < end; t += 60000) {
-    const quantum = Math.min(60000, end - t) / 60000;
-    for (const worker of workers) {
-      if (!worker.available) continue;
-      const eligible = assignments
-        .filter((a) => worker.assignments.includes(a.entity_id))
-        .filter((a) => {
-          const q = a.data.queueId ? queueById.get(a.data.queueId) : undefined;
-          return !q || (q.data.status === 'active' && isWorking(q.data, t));
-        });
-      if (!eligible.length) continue;
-      capacityMinutes += quantum;
-      const job =
-        jobs.find((j) => j.id === worker.ticket && (j.remaining ?? 0) > 0) ??
-        jobs.find(
-          (j) =>
-            j.enabled &&
-            j.arrival <= t &&
-            (j.remaining ?? 0) > 0 &&
-            eligible.some((a) => a.entity_id === j.assignmentId) &&
-            !workers.some((w) => w.id !== worker.id && w.ticket === j.id),
+    const workers = staffing.operators
+      .map((op) => {
+        const o = overrides.find(
+          (o) => o.operatorId === op.id && time >= (o.from ?? at) && time < (o.to ?? end),
         );
-      worker.ticket = job?.id ?? null;
-      if (job && job.assignmentId) {
-        const consumed = Math.min(job.remaining!, quantum);
-        job.remaining! -= consumed;
-        capacityByAssignment.set(
-          job.assignmentId,
-          (capacityByAssignment.get(job.assignmentId) ?? 0) + consumed,
+        const allowed = (o?.assignmentIds ?? op.assignments).filter(
+          (id) => op.assignments.includes(id) && assignments.some((a) => a.entity_id === id),
         );
+        return { id: op.id, available: o?.available ?? op.available, allowed };
+      })
+      .sort((a, b) => a.allowed.length - b.allowed.length || a.id.localeCompare(b.id));
+    const workerById = new Map(workers.map((w) => [w.id, w]));
+    for (const [id, job] of running) {
+      const ready = job.participants.every((id) => {
+        const w = workerById.get(id);
+        return w?.available && w.allowed.includes(job.assignmentId ?? '');
+      });
+      if (!ready) {
+        if (job.actual) return unknown('ongoing_unknown'); // No invented transfer of real work.
+        job.participants = [];
+        running.delete(id);
       }
     }
+    const busy = new Set([...running.values()].flatMap((j) => j.participants));
+    for (const worker of workers) {
+      if (++work > 2000000) return unknown('scenario_limit');
+      if (!worker.available || busy.has(worker.id)) continue;
+      let chosen: Job | undefined;
+      for (const assignment of worker.allowed) {
+        const rows = byAssignment.get(assignment) ?? [];
+        let head = heads.get(assignment) ?? 0;
+        while (head < rows.length && rows[head].remaining === 0) head++;
+        heads.set(assignment, head);
+        for (let i = head; i < rows.length; i++) {
+          if (++work > 2000000) return unknown('scenario_limit');
+          const j = rows[i];
+          if (j.arrival > time) break;
+          if (j.remaining === 0 || running.has(j.id) || !open(j.queueId)) continue;
+          if (!chosen || j.order < chosen.order || (j.order === chosen.order && j.id < chosen.id))
+            chosen = j;
+          break;
+        }
+      }
+      if (chosen) {
+        if (chosen.remaining === null) {
+          const duration = queues.get(chosen.queueId)?.data.slot_duration;
+          if (!duration || duration <= 0) return unknown('duration_unknown');
+          chosen.remaining = duration;
+        }
+        chosen.participants = [worker.id];
+        running.set(chosen.id, chosen);
+        busy.add(worker.id);
+      }
+    }
+    while (nextBoundary < boundaries.length && boundaries[nextBoundary] <= time) nextBoundary++;
+    let next = boundaries[nextBoundary] ?? end;
+    for (const job of running.values()) next = Math.min(next, time + job.remaining! * 60000);
+    if (next <= time) return unknown('scenario_limit');
+    const minutes = (next - time) / 60000;
+    for (const worker of workers) {
+      if (
+        worker.available &&
+        (busy.has(worker.id) ||
+          worker.allowed.some((id) => {
+            const a = assignments.find((a) => a.entity_id === id);
+            return a?.data.queueId
+              ? open(a.data.queueId)
+              : staffing.queues.some((q) => open(q.entity_id));
+          }))
+      )
+        capacityMinutes += minutes;
+    }
+    for (const [id, job] of running) {
+      const consumed = Math.min(job.remaining!, minutes);
+      job.remaining = Math.max(0, job.remaining! - consumed);
+      if (job.assignmentId)
+        used.set(job.assignmentId, (used.get(job.assignmentId) ?? 0) + consumed);
+      if (job.remaining < 1e-8) {
+        job.remaining = 0;
+        job.participants = [];
+        running.delete(id);
+      }
+    }
+    time = next;
   }
+  // Waiting demand uses the final effective duration; started jobs retain their start-time plan.
+  const finalQueues = new Map(staffing.queues.map((q) => [q.entity_id, q]));
+  for (const job of jobs)
+    if (job.remaining === null) {
+      const duration = finalQueues.get(job.queueId)?.data.slot_duration;
+      if (!duration || duration <= 0) return unknown('duration_unknown');
+      job.remaining = duration;
+    }
   const scoped = jobs.filter((j) => !queueId || j.queueId === queueId);
   return {
-    unknown: false as const,
+    unknown: false,
     capacityMinutes,
-    backlogMinutes: scoped.filter((j) => j.arrival < end).reduce((n, j) => n + j.remaining!, 0),
-    assignments: assignments
+    backlogMinutes: scoped.reduce((n, j) => n + j.remaining!, 0),
+    assignments: [...knownAssignments.values()]
       .filter((a) => !queueId || !a.data.queueId || a.data.queueId === queueId)
       .map((a) => ({
         id: a.entity_id,
-        serviceMinutes: capacityByAssignment.get(a.entity_id) ?? 0,
+        serviceMinutes: used.get(a.entity_id) ?? 0,
         backlogMinutes: scoped
-          .filter((j) => j.assignmentId === a.entity_id && j.arrival < end)
+          .filter((j) => j.assignmentId === a.entity_id)
           .reduce((n, j) => n + j.remaining!, 0),
       })),
   };
@@ -425,7 +569,7 @@ function isWorking(data: Config['data'], at: number) {
   }).formatToParts(new Date(at));
   const get = (name: string) => parts.find((p) => p.type === name)?.value ?? '';
   const hours = data.working_hours[get('weekday').toLowerCase()];
-  if (!hours?.start || !hours.end) return false;
+  if (hours?.enabled === false || !hours?.start || !hours.end) return false;
   const clock = get('hour') + ':' + get('minute');
   return hours.end >= hours.start
     ? clock >= hours.start && clock < hours.end

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from '../src/db';
+import { WebSocket } from 'ws';
 import {
   auth,
   cleanupFixture,
@@ -360,5 +361,68 @@ describe('Operations Room foundation', () => {
       extract(epoch from (('2026-11-02'::timestamp at time zone 'America/New_York')-('2026-11-01'::timestamp at time zone 'America/New_York')))/3600 autumn`;
     expect(Number(days.spring)).toBe(23);
     expect(Number(days.autumn)).toBe(25);
+  });
+  it('authorizes organization-wide live signals and only publishes committed changes', async () => {
+    const app = await getApp();
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const port = (app.server.address() as { port: number }).port;
+    const sockets: WebSocket[] = [];
+    const next = (ws: WebSocket) =>
+      new Promise<Record<string, unknown>>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('operations signal timeout')), 4000);
+        ws.once('message', (data) => {
+          clearTimeout(timer);
+          resolve(JSON.parse(String(data)));
+        });
+      });
+    const subscribe = async (token: string) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+      sockets.push(ws);
+      await new Promise<void>((resolve) => ws.once('open', () => resolve()));
+      const message = next(ws);
+      ws.send(JSON.stringify({ type: 'subscribe_operations', orgId, token }));
+      return { ws, message: await message };
+    };
+    try {
+      expect((await subscribe(opToken)).message).toMatchObject({
+        type: 'error',
+        message: 'operations access denied',
+      });
+      expect((await subscribe('bad-token')).message).toMatchObject({
+        type: 'error',
+        message: 'invalid token',
+      });
+      await sql`update account_subscriptions set plan_id='free' where owner_id=${ownerId} and kind='owner'`;
+      expect((await subscribe(ownerToken)).message).toMatchObject({
+        type: 'error',
+        message: 'operations access denied',
+      });
+      await sql`update account_subscriptions set plan_id='premium' where owner_id=${ownerId} and kind='owner'`;
+      const { ws, message } = await subscribe(ownerToken);
+      expect(message).toMatchObject({ type: 'subscribed_operations', orgId });
+      const messages: Record<string, unknown>[] = [];
+      ws.on('message', (data) => messages.push(JSON.parse(String(data))));
+      await expect(
+        sql.begin(async (tx) => {
+          await tx`update queues set slot_duration=21 where id=${queueId}`;
+          throw new Error('rollback');
+        }),
+      ).rejects.toThrow('rollback');
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      expect(messages).toHaveLength(0);
+      // A change to another queue invalidates this organization's shared staffing view.
+      const signal = next(ws);
+      const other = await createQueue(orgId, ownerId, { name: 'Shared org live change' });
+      ids.queueIds.push(other.id);
+      expect(await signal).toEqual({ type: 'operations', orgId });
+      const presenceSignal = next(ws);
+      expect(
+        (await request('POST', url() + '/shift', opToken, { action: 'pause' })).statusCode,
+      ).toBe(200);
+      expect(await presenceSignal).toEqual({ type: 'operations', orgId });
+    } finally {
+      for (const ws of sockets) ws.terminate();
+      await sql`update account_subscriptions set plan_id='premium' where owner_id=${ownerId} and kind='owner'`;
+    }
   });
 });

@@ -47,7 +47,7 @@ function PixelPet({ dog = false, color }: { dog?: boolean; color: string }) {
     }),
   );
   return (
-    <Svg accessible={false} width={32} height={32} viewBox="0 0 8 8">
+    <Svg aria-hidden={true} width={32} height={32} viewBox="0 0 8 8">
       {paths.map((d, i) => (d ? <Path key={i} fill={palette[i]} d={d} /> : null))}
     </Svg>
   );
@@ -62,6 +62,7 @@ function useOperationsData(
   until: number,
   overrides: StaffOverride[],
   mode: Mode,
+  adjustmentFrom: number,
 ) {
   const state = useMemo(() => snapshot(model, at, queueId), [model, at, queueId]);
   const stats = useMemo(
@@ -73,25 +74,43 @@ function useOperationsData(
     [model, at, until, queueId, mode],
   );
   const scenario = useMemo(
-    () => (mode === 'whatIf' ? simulate(model, at, until, overrides, queueId) : null),
-    [model, at, until, overrides, queueId, mode],
+    () =>
+      mode === 'whatIf' && Number.isFinite(adjustmentFrom) && adjustmentFrom < until
+        ? simulate(
+            model,
+            at,
+            until,
+            overrides.map((o) => ({ ...o, from: adjustmentFrom, to: until })),
+            queueId,
+          )
+        : null,
+    [model, at, until, overrides, queueId, mode, adjustmentFrom],
   );
   return { state, stats, baseline, scenario };
 }
 
 export function OperationsRoom({
-  model,
+  model: recordedModel,
   queueId,
   sample = false,
   onRefresh,
   refreshing = false,
+  liveNow,
 }: {
   model: OperationsTimeline;
   queueId?: string;
   sample?: boolean;
   onRefresh?: () => void;
   refreshing?: boolean;
+  liveNow?: number;
 }) {
+  const model = useMemo(
+    () =>
+      liveNow === undefined
+        ? recordedModel
+        : { ...recordedModel, now: new Date(liveNow).toISOString() },
+    [recordedModel, liveNow],
+  );
   const { t } = useTranslation();
   const theme = useTheme();
   const [mode, setMode] = useState<Mode>('statistics');
@@ -102,6 +121,7 @@ export function OperationsRoom({
   const [selection, setSelection] = useState<string | null>(null);
   const [rangeMinutes, setRangeMinutes] = useState('1440');
   const [horizon, setHorizon] = useState('60');
+  const [adjustmentDelay, setAdjustmentDelay] = useState('0');
   const [preciseEntry, setPreciseEntry] = useState<{ at: number; text: string } | null>(null);
   const [scenarioState, setScenarioState] = useState<{ at: number; rows: StaffOverride[] } | null>(
     null,
@@ -142,6 +162,9 @@ export function OperationsRoom({
     Number.isFinite(duration) && duration > 0
       ? Math.min(ms(model.dayEnd), at + Math.min(duration, 1440) * 60000)
       : at;
+  const delay = Number(adjustmentDelay);
+  const adjustmentFrom =
+    adjustmentDelay.trim() && Number.isFinite(delay) && delay >= 0 ? at + delay * 60000 : NaN;
   const { state, stats, baseline, scenario } = useOperationsData(
     model,
     at,
@@ -150,6 +173,7 @@ export function OperationsRoom({
     until,
     overrides,
     mode,
+    adjustmentFrom,
   );
   const clock = (value: number) =>
     new Intl.DateTimeFormat(undefined, {
@@ -206,7 +230,7 @@ export function OperationsRoom({
         </View>
         {onRefresh && (
           <Button
-            title={t('common.refresh')}
+            title={t('operations.room.refresh')}
             variant="secondary"
             loading={refreshing}
             onPress={onRefresh}
@@ -222,7 +246,14 @@ export function OperationsRoom({
       <View style={[styles.panel, border]}>
         <View style={styles.row}>
           <ThemedText type="smallBold">
-            {t(live ? 'operations.room.latest' : 'operations.room.recorded')} · {clock(at)}
+            {t(
+              live
+                ? liveNow === undefined
+                  ? 'operations.room.latest'
+                  : 'operations.room.liveMonitoring'
+                : 'operations.room.recorded',
+            )}{' '}
+            · {clock(at)}
           </ThemedText>
           <ThemedText type="small">
             {t('operations.room.coverage', { time: clock(start) })}
@@ -300,7 +331,14 @@ export function OperationsRoom({
       </View>
       <Segmented<Mode>
         value={mode}
-        onChange={setMode}
+        onChange={(next) => {
+          setMode(next);
+          if (next === 'whatIf') {
+            setLive(false);
+            setCursor(at);
+            setPlaying(false);
+          }
+        }}
         options={(['scene', 'statistics', 'whatIf'] as const).map((value) => ({
           value,
           label: t(`operations.room.${value}`),
@@ -360,17 +398,30 @@ export function OperationsRoom({
                       {waiting.slice(0, 12).map((ticket) => (
                         <View key={ticket.ticket_id} style={{ alignItems: 'center', gap: 3 }}>
                           <PixelPet color={color} />
-                          <ThemedText style={{ fontSize: 10, color }}>
-                            {ticket.ticket_number ?? '·'}
-                          </ThemedText>
+                          <View
+                            style={{
+                              borderColor: color,
+                              borderWidth: 1,
+                              borderLeftWidth: 4,
+                              borderRadius: 3,
+                              paddingHorizontal: 4,
+                              backgroundColor: theme.backgroundElement,
+                            }}
+                          >
+                            <ThemedText style={{ fontSize: 10 }}>
+                              {ticket.ticket_number ?? '·'}
+                            </ThemedText>
+                          </View>
                         </View>
                       ))}
                       {waiting.length > 12 && <ThemedText>+{waiting.length - 12}</ThemedText>}
                     </View>
                   )}
-                  <View
-                    style={{ height: 4, backgroundColor: color, borderRadius: 2, marginTop: 12 }}
-                  />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
+                    <View style={{ height: 18, width: 4, backgroundColor: theme.textSecondary }} />
+                    <View style={{ height: 4, flex: 1, backgroundColor: color }} />
+                    <View style={{ height: 18, width: 4, backgroundColor: theme.textSecondary }} />
+                  </View>
                 </Pressable>
               );
             })}
@@ -407,11 +458,51 @@ export function OperationsRoom({
                     </ThemedText>
                     <View style={styles.row}>
                       {op.assignments.map((id) => (
-                        <ThemedText key={id} style={{ color: assignmentColor(id), fontSize: 12 }}>
-                          {name(id)}
-                        </ThemedText>
+                        <View
+                          key={id}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                        >
+                          <View
+                            style={{ width: 7, height: 7, backgroundColor: assignmentColor(id) }}
+                          />
+                          <ThemedText style={{ fontSize: 12 }}>{name(id)}</ThemedText>
+                        </View>
                       ))}
                     </View>
+                    {!professional && (
+                      <View
+                        style={{
+                          padding: 8,
+                          borderTopWidth: 5,
+                          borderColor: theme.brand,
+                          backgroundColor: theme.backgroundElement,
+                          borderRadius: 3,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 24,
+                            height: 18,
+                            borderWidth: 3,
+                            borderColor: theme.textSecondary,
+                            backgroundColor: theme.background,
+                          }}
+                        />
+                        <ThemedText type="small">
+                          {op.serving
+                            .map(
+                              (s) =>
+                                state.tickets.find((ticket) => ticket.ticket_id === s.ticket_id)
+                                  ?.ticket_number,
+                            )
+                            .filter(Boolean)
+                            .join(' · ') || '—'}
+                        </ThemedText>
+                      </View>
+                    )}
                   </Pressable>
                 );
               })}
@@ -484,9 +575,10 @@ export function OperationsRoom({
                 <ThemedText type="subtitle">{t('operations.room.byAssignment')}</ThemedText>
                 {stats.assignments.map((a) => (
                   <View key={a.id ?? 'unknown'} style={styles.row}>
-                    <ThemedText style={{ flex: 1, color: assignmentColor(a.id ?? 'unknown') }}>
-                      {name(a.id)}
-                    </ThemedText>
+                    <View
+                      style={[styles.dot, { backgroundColor: assignmentColor(a.id ?? 'unknown') }]}
+                    />
+                    <ThemedText style={{ flex: 1 }}>{name(a.id)}</ThemedText>
                     <ThemedText>
                       {t('operations.room.assignmentSummary', {
                         completed: a.completed,
@@ -549,6 +641,21 @@ export function OperationsRoom({
               variant="secondary"
               onPress={() => setOverrides([])}
             />
+          </View>
+          <View style={styles.row}>
+            <ThemedText>{t('operations.room.delayChanges')}</ThemedText>
+            <TextInput
+              accessibilityLabel={t('operations.room.delayChanges')}
+              keyboardType="numeric"
+              value={adjustmentDelay}
+              onChangeText={setAdjustmentDelay}
+              style={[styles.input, { color: theme.text, borderColor: theme.border }]}
+            />
+            <ThemedText>
+              {Number.isFinite(adjustmentFrom) && adjustmentFrom < until
+                ? `${clock(adjustmentFrom)} — ${clock(until)}`
+                : t('operations.room.invalidWindow')}
+            </ThemedText>
           </View>
           <View style={styles.grid}>
             {state.operators.map((op) => {
