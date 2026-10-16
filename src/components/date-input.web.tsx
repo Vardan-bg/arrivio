@@ -3,10 +3,13 @@ import { StyleSheet } from 'react-native';
 
 type Props = {
   value: string;
+  maximumDate?: string;
+  accessibilityLabel?: string;
+  compact?: boolean;
   onChange: (dateString: string) => void;
 };
 
-export function DateInput({ value, onChange }: Props) {
+export function DateInput({ value, onChange, maximumDate, accessibilityLabel, compact }: Props) {
   function handleChange(e: ChangeEvent<HTMLInputElement>) {
     onChange(e.target.value);
   }
@@ -14,9 +17,11 @@ export function DateInput({ value, onChange }: Props) {
   return (
     <input
       type="date"
+      max={maximumDate}
+      aria-label={accessibilityLabel}
       value={value}
       onChange={handleChange}
-      style={styles.input}
+      style={{ ...styles.input, ...(compact ? { fontSize: 12, padding: 6, minWidth: 0 } : {}) }}
     />
   );
 }

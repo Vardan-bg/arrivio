@@ -1,5 +1,11 @@
 import { queueClosingTime, queueIsWorking, type WorkingHours } from './operations-time';
-export { queueClosingTime, operationsTimeCandidates } from './operations-time';
+export {
+  queueClosingTime,
+  operationsTimeCandidates,
+  localDateKey,
+  nextDate,
+  validOperationsDate,
+} from './operations-time';
 /** Pure, shared Operations Room model. UTC half-open intervals throughout. */
 export type Config = {
   entity_id: string;
@@ -70,6 +76,12 @@ export type OperationsTimeline = {
   dayEnd: string;
   now: string;
   coverageStart: string;
+  date?: string;
+  today?: string;
+  historyStatus?: 'complete' | 'partial' | 'missing';
+  latestDate?: string;
+  serverNow?: string;
+  nextDayAvailableAt?: string;
   config: Config[];
   eligibility: Eligibility[];
   shifts: Shift[];
@@ -164,6 +176,37 @@ export function waitingDemand(tickets: TicketEvent[], at: number, dayEnd: number
 export const ms = (t: string) => new Date(t).getTime();
 export const effective = (start: string, end: string | null, at: number) =>
   ms(start) <= at && (end === null || at < ms(end));
+
+/** Coverage is evidence, never a request to backfill with present configuration. */
+export function queueHistoryCoverage(
+  model: OperationsTimeline,
+  from: number,
+  to: number,
+  queueId?: string,
+) {
+  const rows = model.config.filter(
+    (c) => c.kind === 'queue' && (!queueId || c.entity_id === queueId),
+  );
+  const ids = queueId ? [queueId] : [...new Set(rows.map((c) => c.entity_id))];
+  if (!ids.length || to < ms(model.coverageStart)) return 'missing' as const;
+  let partial = from < ms(model.coverageStart),
+    any = false;
+  for (const id of ids) {
+    let cursor = from;
+    for (const row of rows
+      .filter((c) => c.entity_id === id)
+      .sort((a, b) => ms(a.effective_from) - ms(b.effective_from))) {
+      const left = Math.max(from, ms(row.effective_from), ms(model.coverageStart));
+      const right = Math.min(to, row.effective_to ? ms(row.effective_to) : to);
+      if (right < left) continue;
+      any = true;
+      if (left > cursor) partial = true;
+      cursor = Math.max(cursor, right);
+    }
+    if (cursor < to) partial = true;
+  }
+  return !any ? ('missing' as const) : partial ? ('partial' as const) : ('complete' as const);
+}
 export function overlap(start: string, end: string | null, from: number, to: number) {
   return Math.max(0, Math.min(end ? ms(end) : to, to) - Math.max(ms(start), from)) / 60000;
 }

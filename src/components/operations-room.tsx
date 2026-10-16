@@ -1,19 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Platform,
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
-import Svg, { Path } from 'react-native-svg';
-import { Clock3 } from 'lucide-react-native';
+import { Check, Clock3, Info, RefreshCw } from 'lucide-react-native';
 import { Button } from './button';
 import { Segmented } from './segmented';
 import { OperationsTimelineControls } from './operations-timeline';
 import { OperationsTicketSign } from './operations-ticket-sign';
+import { OperatorPressureChart } from './operator-pressure-chart';
+import { OperationsPet } from './operations-pet';
 import { ThemedText } from './themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import {
   assignmentColor,
-  operatorDemand,
-  operatorLoadColor,
+  operatorPressure,
   queueClosingTime,
+  queueHistoryCoverage,
   effective,
   ms,
   simulate,
@@ -24,42 +34,8 @@ import {
   type StaffOverride,
 } from '@/lib/operations';
 
-type Mode = 'scene' | 'statistics' | 'whatIf';
-const CAT = [
-  '10000001',
-  '11000011',
-  '11111111',
-  '11211211',
-  '11133111',
-  '01111110',
-  '00111100',
-  '01100110',
-];
-const DOG = [
-  '11000011',
-  '11111111',
-  '41111114',
-  '41211214',
-  '41133114',
-  '01111110',
-  '00144100',
-  '01100110',
-];
-function PixelPet({ dog = false, color }: { dog?: boolean; color: string }) {
-  const palette = ['transparent', dog ? '#d5ab79' : '#e6caa5', '#25334a', '#a85f50', color];
-  const paths = ['', '', '', '', ''];
-  (dog ? DOG : CAT).forEach((row, y) =>
-    [...row].forEach((c, x) => {
-      if (c !== '0') paths[Number(c)] += `M${x} ${y}h1v1h-1z`;
-    }),
-  );
-  return (
-    <Svg aria-hidden={true} width={32} height={32} viewBox="0 0 8 8">
-      {paths.map((d, i) => (d ? <Path key={i} fill={palette[i]} d={d} /> : null))}
-    </Svg>
-  );
-}
-
+export type OperationsMode = 'scene' | 'statistics' | 'whatIf';
+type Mode = OperationsMode;
 const NO_OVERRIDES: StaffOverride[] = [];
 function useOperationsData(
   model: OperationsTimeline,
@@ -77,7 +53,10 @@ function useOperationsData(
     [organizationState, queueId, at, model.dayEnd],
   );
   const stats = useMemo(
-    () => (Number.isFinite(from) ? summarize(model, from, at, queueId) : null),
+    () =>
+      Number.isFinite(from) && queueHistoryCoverage(model, from, at, queueId) === 'complete'
+        ? summarize(model, from, at, queueId)
+        : null,
     [model, from, at, queueId],
   );
   const baseline = useMemo(
@@ -97,11 +76,7 @@ function useOperationsData(
         : null,
     [model, at, until, overrides, queueId, mode, adjustmentFrom],
   );
-  const staffLoad = useMemo(
-    () => (mode === 'scene' ? operatorDemand(model, at, queueId, organizationState) : null),
-    [model, at, queueId, mode, organizationState],
-  );
-  return { state, stats, baseline, scenario, staffLoad };
+  return { state, stats, baseline, scenario };
 }
 
 export function OperationsRoom({
@@ -111,6 +86,8 @@ export function OperationsRoom({
   onRefresh,
   refreshing = false,
   liveNow,
+  initialMode = 'scene',
+  onModeChange,
 }: {
   model: OperationsTimeline;
   queueId?: string;
@@ -118,6 +95,8 @@ export function OperationsRoom({
   onRefresh?: () => void;
   refreshing?: boolean;
   liveNow?: number;
+  initialMode?: OperationsMode;
+  onModeChange?: (mode: OperationsMode) => void;
 }) {
   const model = useMemo(
     () =>
@@ -128,23 +107,47 @@ export function OperationsRoom({
   );
   const { t } = useTranslation();
   const theme = useTheme();
-  const [mode, setMode] = useState<Mode>('statistics');
-  const [live, setLive] = useState(true);
-  const [cursor, setCursor] = useState(ms(model.now));
+  const { width, height } = useWindowDimensions();
+  const [touchLayout, setTouchLayout] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.matchMedia) return;
+    const pointer = window.matchMedia('(pointer: coarse)');
+    const update = () => setTouchLayout(pointer.matches);
+    update();
+    pointer.addEventListener('change', update);
+    return () => pointer.removeEventListener('change', update);
+  }, []);
+  const compact =
+    width < 1100 || ((Platform.OS !== 'web' || touchLayout) && Math.min(width, height) < 1100);
+  const narrow = width < 500;
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const historical = !!(model.date && model.today && model.date < model.today);
+  const [live, setLive] = useState(!historical);
+  const [cursor, setCursor] = useState(
+    historical
+      ? Math.max(ms(model.dayStart), Math.min(ms(model.now), ms(model.coverageStart)))
+      : ms(model.now),
+  );
   const [playing, setPlaying] = useState(false);
   const [replayStepEntry, setReplayStepEntry] = useState<string | null>(null);
   const [professional, setProfessional] = useState(false);
   const [selection, setSelection] = useState<string | null>(null);
   const [addingFor, setAddingFor] = useState<string | null>(null);
   const [showClosed, setShowClosed] = useState(false);
-  const [rangeMinutes, setRangeMinutes] = useState('1440');
+  const [showInfo, setShowInfo] = useState(false);
+  const dayMinutes = Math.round((ms(model.dayEnd) - ms(model.dayStart)) / 60000);
+  const [rangeDuration, setRangeDuration] = useState(
+    `${Math.floor(dayMinutes / 60)
+      .toString()
+      .padStart(2, '0')}:${(dayMinutes % 60).toString().padStart(2, '0')}`,
+  );
   const [horizon, setHorizon] = useState('60');
   const [adjustmentDelay, setAdjustmentDelay] = useState('0');
   const [preciseEntry, setPreciseEntry] = useState<{ day: string; text: string } | null>(null);
   const [scenarioState, setScenarioState] = useState<{ at: number; rows: StaffOverride[] } | null>(
     null,
   );
-  const start = Math.max(ms(model.dayStart), ms(model.coverageStart));
+  const start = Math.max(ms(model.dayStart), Math.min(ms(model.now), ms(model.coverageStart)));
   const end = ms(model.now);
   const at = live ? end : Math.max(start, Math.min(end, cursor));
   const replayQueue = model.config.find(
@@ -154,8 +157,6 @@ export function OperationsRoom({
       effective(config.effective_from, config.effective_to, at),
   );
   // This fallback is a UI playback step, never an assumed analytical service duration.
-  const replayStep = replayStepEntry ?? String(replayQueue?.data.slot_duration || 30);
-  const replayMinutes = Number(replayStep);
   const overrides = scenarioState?.at === at ? scenarioState.rows : NO_OVERRIDES;
   const preciseTime =
     preciseEntry?.day === model.dayStart
@@ -172,33 +173,21 @@ export function OperationsRoom({
   function setOverrides(rows: StaffOverride[] | ((old: StaffOverride[]) => StaffOverride[])) {
     setScenarioState({ at, rows: typeof rows === 'function' ? rows(overrides) : rows });
   }
-  useEffect(() => {
-    if (!playing || !Number.isFinite(replayMinutes) || replayMinutes <= 0 || replayMinutes > 1440)
-      return;
-    const timer = setInterval(
-      () =>
-        setCursor((old) => {
-          if (old + replayMinutes * 60000 >= end) {
-            setPlaying(false);
-            return end;
-          }
-          return old + replayMinutes * 60000;
-        }),
-      500,
-    );
-    return () => clearInterval(timer);
-  }, [playing, end, replayMinutes]);
-  const range = Number(rangeMinutes);
-  const from = Number.isFinite(range) && range > 0 ? Math.max(start, at - range * 60000) : NaN;
+  const rangeParts = /^(\d{1,2}):([0-5]\d)$/.exec(rangeDuration.trim());
+  const range = rangeParts ? Number(rangeParts[1]) * 60 + Number(rangeParts[2]) : NaN;
+  const from =
+    Number.isFinite(range) && range > 0 && range <= Math.max(1440, dayMinutes)
+      ? Math.max(start, at - range * 60000)
+      : NaN;
   const duration = Number(horizon);
   const until =
     Number.isFinite(duration) && duration > 0
-      ? Math.min(ms(model.dayEnd), at + Math.min(duration, 1440) * 60000)
+      ? Math.min(ms(model.dayEnd), at + Math.min(duration, Math.max(1440, dayMinutes)) * 60000)
       : at;
   const delay = Number(adjustmentDelay);
   const adjustmentFrom =
     adjustmentDelay.trim() && Number.isFinite(delay) && delay >= 0 ? at + delay * 60000 : NaN;
-  const { state, stats, baseline, scenario, staffLoad } = useOperationsData(
+  const { state, stats, baseline, scenario } = useOperationsData(
     model,
     at,
     queueId,
@@ -235,13 +224,6 @@ export function OperationsRoom({
         operator.serving.some((session) => !queueId || session.queue_id === queueId) ||
         operator.unresolvedServices.some((session) => !queueId || session.queue_id === queueId),
     ) ?? [];
-  const sceneOperatorIds = new Set(sceneOperators.map((operator) => operator.id));
-  const maxLoad = Math.max(
-    0,
-    ...(staffLoad?.operators
-      .filter((operator) => sceneOperatorIds.has(operator.id))
-      .map((operator) => operator.plannedMinutes ?? 0) ?? []),
-  );
   const overdueIds = new Set(state?.demand.pastScheduled.map((ticket) => ticket.ticket_id));
   const closingTime =
     selectedQueue?.data.working_hours && Object.keys(selectedQueue.data.working_hours).length
@@ -250,6 +232,53 @@ export function OperationsRoom({
           ms(model.now),
         ) ?? undefined)
       : undefined;
+  const lastChange = useMemo(() => {
+    const values = [
+      ...model.events.map((row) => row.at),
+      ...model.config.flatMap((row) => [row.effective_from, row.effective_to]),
+      ...model.eligibility.flatMap((row) => [row.effective_from, row.effective_to]),
+      ...model.shifts.flatMap((row) => [row.started_at, row.ended_at]),
+      ...model.availability.flatMap((row) => [row.started_at, row.ended_at]),
+      ...model.sessions.flatMap((row) => [row.started_at, row.ended_at]),
+    ];
+    return values.reduce((latest, value) => {
+      const time = value ? ms(value) : NaN;
+      return time >= ms(model.dayStart) && time < ms(model.dayEnd) && time <= ms(model.now)
+        ? Math.max(latest, time)
+        : latest;
+    }, ms(model.dayStart));
+  }, [model]);
+  const timelineEnd = Math.max(closingTime ?? ms(model.dayEnd), lastChange);
+  const replayEnd = Math.max(start, Math.min(end, timelineEnd));
+  const nominalStep = replayQueue?.data.slot_duration || 30;
+  const automaticStep =
+    historical && replayEnd - start < nominalStep * 60000
+      ? Math.min(nominalStep, Math.max(1, Math.floor((replayEnd - start) / 60000 / 5)))
+      : nominalStep;
+  const replayStep = replayStepEntry ?? String(automaticStep);
+  const replayMinutes = Number(replayStep);
+  useEffect(() => {
+    if (!playing || !Number.isFinite(replayMinutes) || replayMinutes <= 0 || replayMinutes > 1440)
+      return;
+    const timer = setInterval(
+      () =>
+        setCursor((old) => {
+          if (old + replayMinutes * 60000 >= replayEnd) {
+            setPlaying(false);
+            return replayEnd;
+          }
+          return old + replayMinutes * 60000;
+        }),
+      500,
+    );
+    return () => clearInterval(timer);
+  }, [playing, replayEnd, replayMinutes]);
+  const pressureTo = Math.min(at, closingTime ?? at);
+  const pressure = useMemo(
+    () =>
+      mode === 'scene' && start < pressureTo ? operatorPressure(model, start, pressureTo) : null,
+    [model, start, pressureTo, mode],
+  );
   const selectionOutline = {
     outlineStyle: 'solid' as const,
     outlineColor: theme.text,
@@ -276,47 +305,155 @@ export function OperationsRoom({
       </View>
     );
   }
-  if (!state) return <ThemedText>{t('operations.room.noCoverage')}</ThemedText>;
+  const timeline = (
+    <OperationsTimelineControls
+      start={start}
+      end={end}
+      at={at}
+      timelineEnd={timelineEnd}
+      availableIntervals={model.config
+        .filter((row) => row.kind === 'queue' && (!queueId || row.entity_id === queueId))
+        .map((row) => ({
+          from: Math.max(ms(row.effective_from), ms(model.coverageStart)),
+          to: row.effective_to ? ms(row.effective_to) : ms(model.dayEnd),
+        }))}
+      playing={playing}
+      replayStep={replayStep}
+      onReplayStep={(text) => {
+        setPlaying(false);
+        setReplayStepEntry(text);
+      }}
+      precise={preciseTime}
+      dayStart={ms(model.dayStart)}
+      dayEnd={ms(model.dayEnd)}
+      timezone={model.timezone}
+      closingTime={closingTime}
+      slotHistory={model.config
+        .filter(
+          (row) => row.kind === 'queue' && row.entity_id === (queueId ?? replayQueue?.entity_id),
+        )
+        .map((row) => ({
+          from: ms(row.effective_from),
+          to: row.effective_to ? ms(row.effective_to) : ms(model.dayEnd),
+          minutes: row.data.slot_duration ?? 0,
+        }))}
+      clock={clock}
+      onPrecise={setPreciseTime}
+      onMove={move}
+      onReplay={() => {
+        setPreciseEntry(null);
+        setLive(false);
+        setCursor(playing ? at : at >= replayEnd ? start : at);
+        setPlaying((p) => !p);
+      }}
+    />
+  );
+  if (
+    !state ||
+    !state.queues.some((row) => !queueId || row.entity_id === queueId) ||
+    model.historyStatus === 'missing'
+  )
+    return (
+      <View style={{ flex: 1 }}>
+        <ThemedText style={{ flex: 1, padding: 24 }}>
+          {t('operations.room.missingHistory')}
+        </ThemedText>
+        {timeline}
+      </View>
+    );
   return (
     <View style={{ flex: 1, backgroundColor: theme.backgroundElement }}>
       <ScrollView
         testID="operations-content"
         style={{ backgroundColor: theme.backgroundElement }}
-        contentContainerStyle={styles.page}
+        contentContainerStyle={[styles.page, compact && styles.compactPage]}
       >
+        {model.historyStatus === 'partial' && (
+          <ThemedText type="smallBold" style={{ color: theme.warning }}>
+            {ms(model.coverageStart) > ms(model.dayStart) &&
+            queueHistoryCoverage(model, ms(model.coverageStart), end, queueId) === 'complete'
+              ? t('operations.room.historyBegins', { time: clock(ms(model.coverageStart)) })
+              : t('operations.room.partialHistory')}
+          </ThemedText>
+        )}
         <View style={styles.heading}>
-          <View style={{ gap: 6, flex: 1 }}>
-            <ThemedText type="small" style={{ color: theme.brand }}>
-              ARRIVIO / PRO
-            </ThemedText>
-            <ThemedText type="title" style={{ fontSize: 32, lineHeight: 40 }}>
+          <View
+            style={
+              compact ? { gap: 2, flex: 1, minWidth: 0 } : { gap: 6, flexGrow: 1, flexBasis: 260 }
+            }
+          >
+            {!compact && (
+              <ThemedText type="small" style={{ color: theme.brand }}>
+                ARRIVIO / PRO
+              </ThemedText>
+            )}
+            <ThemedText
+              type={compact ? 'smallBold' : 'title'}
+              style={{ fontSize: compact ? 14 : 32, lineHeight: compact ? 20 : 40 }}
+            >
               {t('operations.room.title')}
             </ThemedText>
-            <ThemedText>
+            <ThemedText
+              type={compact ? 'small' : 'default'}
+              numberOfLines={compact ? 1 : undefined}
+            >
               {state.queues[0]?.data.name ?? t('operations.room.organization')} · {model.timezone}
             </ThemedText>
           </View>
-          {onRefresh && (
-            <Button
-              title={t('operations.room.refresh')}
-              variant="secondary"
-              textStyle={{ color: theme.text }}
-              loading={refreshing}
-              onPress={onRefresh}
-            />
-          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('operations.room.info')}
+            accessibilityState={{ expanded: showInfo }}
+            onPress={() => setShowInfo((visible) => !visible)}
+            style={{ padding: compact ? 6 : 10 }}
+          >
+            <Info size={compact ? 20 : 24} color={theme.text} />
+          </Pressable>
+          {onRefresh &&
+            (compact ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('operations.room.refresh')}
+                disabled={refreshing}
+                onPress={onRefresh}
+                style={{ padding: 6 }}
+              >
+                {refreshing ? (
+                  <ActivityIndicator size="small" color={theme.text} />
+                ) : (
+                  <RefreshCw size={20} color={theme.text} />
+                )}
+              </Pressable>
+            ) : (
+              <Button
+                title={t('operations.room.refresh')}
+                variant="secondary"
+                textStyle={{ color: theme.text }}
+                loading={refreshing}
+                onPress={onRefresh}
+              />
+            ))}
         </View>
-        <View style={[styles.notice, { backgroundColor: theme.premiumSoft }]}>
-          <ThemedText type="smallBold">
-            {t(sample ? 'operations.room.sample' : 'operations.room.preview')}
-          </ThemedText>
-          <ThemedText type="small">{t('operations.room.progress')}</ThemedText>
-        </View>
+        {(!compact || showInfo) && (
+          <View
+            style={[
+              styles.notice,
+              compact && { padding: 10 },
+              { backgroundColor: theme.premiumSoft },
+            ]}
+          >
+            <ThemedText type="smallBold">
+              {t(sample ? 'operations.room.sample' : 'operations.room.preview')}
+            </ThemedText>
+            {showInfo && <ThemedText type="small">{t('operations.room.progress')}</ThemedText>}
+          </View>
+        )}
         <Segmented<Mode>
           contrast
           value={mode}
           onChange={(next) => {
             setMode(next);
+            onModeChange?.(next);
             if (next === 'whatIf') {
               setLive(false);
               setCursor(at);
@@ -328,36 +465,54 @@ export function OperationsRoom({
             label: t(`operations.room.${value}`),
           }))}
         />
-        <View style={styles.row}>
-          {state.demand.pastScheduled.length > 0 && (
-            <ThemedText type="small" style={{ color: theme.warning }}>
-              {t('operations.room.pastScheduled')}: {state.demand.pastScheduled.length}
-            </ThemedText>
-          )}
-          <ThemedText type="small">
-            {t('operations.room.laterToday')}: {state.demand.laterToday.length}
-          </ThemedText>
-          <ThemedText type="small">
-            {t('operations.room.otherDayBookings')}: {state.demand.otherDay.length}
-          </ThemedText>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('operations.room.showClosed')}
-            accessibilityState={{ expanded: showClosed }}
-            onPress={() => setShowClosed(!showClosed)}
-          >
-            <ThemedText type="small" style={{ textDecorationLine: 'underline' }}>
-              {t('operations.room.derivedClosed')}:{' '}
-              {state.tickets.filter((ticket) => ticket.derived_closed).length}
-            </ThemedText>
-          </Pressable>
-          {state.demand.unknown.length > 0 && (
-            <ThemedText type="small">
-              {t('operations.room.unknownTiming')}: {state.demand.unknown.length}
-            </ThemedText>
-          )}
-        </View>
-        {showClosed && (
+        {showInfo && (
+          <View style={[styles.panel, border]}>
+            <View style={styles.row}>
+              {state.demand.pastScheduled.length > 0 && (
+                <ThemedText type="small" style={{ color: theme.warning }}>
+                  {t('operations.room.pastScheduled')}: {state.demand.pastScheduled.length}
+                </ThemedText>
+              )}
+              <ThemedText type="small">
+                {t('operations.room.laterToday')}: {state.demand.laterToday.length}
+              </ThemedText>
+              <ThemedText type="small">
+                {t('operations.room.otherDayBookings')}: {state.demand.otherDay.length}
+              </ThemedText>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('operations.room.showClosed')}
+                accessibilityState={{ expanded: showClosed }}
+                onPress={() => setShowClosed(!showClosed)}
+              >
+                <ThemedText type="small" style={{ textDecorationLine: 'underline' }}>
+                  {t('operations.room.derivedClosed')}:{' '}
+                  {state.tickets.filter((ticket) => ticket.derived_closed).length}
+                </ThemedText>
+              </Pressable>
+              {state.demand.unknown.length > 0 && (
+                <ThemedText type="small">
+                  {t('operations.room.unknownTiming')}: {state.demand.unknown.length}
+                </ThemedText>
+              )}
+            </View>
+            {mode === 'scene' && (
+              <>
+                <ThemedText type="small">{t('operations.room.sceneGuide')}</ThemedText>
+                <ThemedText type="small">{t('operations.room.pastScheduledHelp')}</ThemedText>
+                <ThemedText type="small">
+                  {t('operations.room.workRange', {
+                    from: Number.isFinite(from) ? clock(from) : '—',
+                    to: clock(at),
+                  })}
+                </ThemedText>
+                <ThemedText type="small">{t('operations.room.pressureHelp')}</ThemedText>
+                <ThemedText type="small">{t('operations.room.topology')}</ThemedText>
+              </>
+            )}
+          </View>
+        )}
+        {showInfo && showClosed && (
           <View style={[styles.panel, border]}>
             <ThemedText type="subtitle">{t('operations.room.derivedClosed')}</ThemedText>
             <ThemedText type="small">{t('operations.room.derivedClosureHelp')}</ThemedText>
@@ -393,28 +548,22 @@ export function OperationsRoom({
         )}
         {mode === 'scene' && (
           <>
-            <View style={styles.row}>
-              <ThemedText type="subtitle">{t('operations.room.sharedQueues')}</ThemedText>
-              <Button
-                variant="secondary"
-                textStyle={{ color: theme.text }}
-                title={t(
-                  professional ? 'operations.room.decorative' : 'operations.room.professional',
-                )}
-                onPress={() => setProfessional((p) => !p)}
-              />
-            </View>
-            <ThemedText type="small">{t('operations.room.sceneGuide')}</ThemedText>
-            {state.demand.pastScheduled.length > 0 && (
-              <ThemedText type="small">{t('operations.room.pastScheduledHelp')}</ThemedText>
+            {compact ? (
+              <ThemedText type="smallBold">{t('operations.room.compactCategories')}</ThemedText>
+            ) : (
+              <View style={styles.row}>
+                <ThemedText type="subtitle">{t('operations.room.sharedQueues')}</ThemedText>
+                <Button
+                  variant="secondary"
+                  textStyle={{ color: theme.text }}
+                  title={t(
+                    professional ? 'operations.room.decorative' : 'operations.room.professional',
+                  )}
+                  onPress={() => setProfessional((p) => !p)}
+                />
+              </View>
             )}
-            <ThemedText type="small">
-              {t('operations.room.workRange', {
-                from: Number.isFinite(from) ? clock(from) : '—',
-                to: clock(at),
-              })}
-            </ThemedText>
-            <View style={styles.grid}>
+            <View style={compact ? styles.operatorList : styles.grid}>
               {[
                 ...new Set([
                   ...state.assignments.map((a) => a.entity_id),
@@ -435,6 +584,61 @@ export function OperationsRoom({
                 const selected =
                   selection === id ||
                   state.operators.some((o) => o.id === selection && o.assignments.includes(id));
+                if (compact)
+                  return (
+                    <Pressable
+                      key={id}
+                      testID={`operations-compact-category-${id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${name(id)} · ${waiting.length}`}
+                      accessibilityState={{ selected }}
+                      onPress={() => setSelection(selection === id ? null : id)}
+                      style={[
+                        styles.compactOperator,
+                        { minHeight: 40 },
+                        border,
+                        selected && selectionOutline,
+                      ]}
+                    >
+                      <View
+                        style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }}
+                      />
+                      <ThemedText
+                        type="smallBold"
+                        numberOfLines={1}
+                        style={{ flex: 1, fontSize: 12 }}
+                      >
+                        {name(id)}
+                      </ThemedText>
+                      <ThemedText type="small" style={{ fontSize: 12 }}>
+                        {t('operations.room.compactWaiting', { count: waiting.length })}
+                      </ThemedText>
+                      <View
+                        style={styles.compactFigure}
+                        accessible
+                        accessibilityLabel={`${t('operations.room.completed')}: ${value(measured?.completed)}`}
+                      >
+                        <Check size={12} color={theme.textSecondary} />
+                        <ThemedText type="small" style={{ fontSize: 12 }}>
+                          {value(measured?.completed)}
+                        </ThemedText>
+                      </View>
+                      <View
+                        style={styles.compactFigure}
+                        accessible
+                        accessibilityLabel={`${t('operations.room.averageShort')}: ${value(measured?.averageMinutes)} min`}
+                      >
+                        <Clock3 size={12} color={theme.textSecondary} />
+                        <ThemedText type="small" style={{ fontSize: 12 }}>
+                          {measured?.averageMinutes == null
+                            ? '—'
+                            : t('operations.room.compactMinutes', {
+                                minutes: value(measured.averageMinutes),
+                              })}
+                        </ThemedText>
+                      </View>
+                    </Pressable>
+                  );
                 return (
                   <Pressable
                     key={id}
@@ -449,34 +653,48 @@ export function OperationsRoom({
                       <ThemedText type="smallBold">{name(id)}</ThemedText>
                       <ThemedText style={styles.number}>{waiting.length}</ThemedText>
                     </View>
-                    {state.demand.pastScheduled.some((ticket) => ticket.assignment_id === id) && (
-                      <ThemedText type="small" style={{ color: theme.warning }}>
-                        {t('operations.room.pastScheduled')}:{' '}
-                        {
-                          state.demand.pastScheduled.filter((ticket) => ticket.assignment_id === id)
-                            .length
-                        }
-                      </ThemedText>
-                    )}
-                    {later > 0 && (
+                    {showInfo &&
+                      state.demand.pastScheduled.some((ticket) => ticket.assignment_id === id) && (
+                        <ThemedText type="small" style={{ color: theme.warning }}>
+                          {t('operations.room.pastScheduled')}:{' '}
+                          {
+                            state.demand.pastScheduled.filter(
+                              (ticket) => ticket.assignment_id === id,
+                            ).length
+                          }
+                        </ThemedText>
+                      )}
+                    {showInfo && later > 0 && (
                       <ThemedText type="small">
                         {t('operations.room.laterToday')}: {later}
                       </ThemedText>
                     )}
                     {!professional && (
-                      <View style={styles.cats}>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        testID={`operations-queue-cats-${id}`}
+                        style={{ height: 76, flexGrow: 0 }}
+                        contentContainerStyle={styles.cats}
+                      >
                         {waiting.slice(0, 12).map((ticket) => (
-                          <View key={ticket.ticket_id} style={{ alignItems: 'center', gap: 3 }}>
-                            <View
-                              style={{ opacity: overdueIds.has(ticket.ticket_id) ? 0.5 : 1 }}
-                              testID={`operations-cat-${ticket.ticket_number}`}
-                            >
-                              <PixelPet color={color} />
+                          <View
+                            key={ticket.ticket_id}
+                            style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 2 }}
+                          >
+                            <View style={{ alignItems: 'center', gap: 2 }}>
+                              <View
+                                style={{ opacity: overdueIds.has(ticket.ticket_id) ? 0.5 : 1 }}
+                                testID={`operations-cat-${ticket.ticket_number}`}
+                              >
+                                <OperationsPet color={color} />
+                              </View>
+                              <OperationsTicketSign number={ticket.ticket_number} color={color} />
                             </View>
-                            <OperationsTicketSign number={ticket.ticket_number} color={color} />
                             {overdueIds.has(ticket.ticket_id) && ticket.slot_end && (
                               <View
                                 accessible
+                                style={{ paddingTop: 18 }}
                                 accessibilityLabel={t('operations.room.pastScheduledTicket', {
                                   time: clock(ms(ticket.slot_end)),
                                 })}
@@ -491,7 +709,7 @@ export function OperationsRoom({
                             {t('operations.room.moreWaiting', { count: waiting.length - 12 })}
                           </ThemedText>
                         )}
-                      </View>
+                      </ScrollView>
                     )}
                     <ThemedText type="small">
                       {t('operations.room.cardAssignmentWork', {
@@ -509,37 +727,120 @@ export function OperationsRoom({
                 );
               })}
             </View>
-            <ThemedText type="subtitle">{t('operations.room.operators')}</ThemedText>
-            <ThemedText type="small">{t('operations.room.currentLoadHelp')}</ThemedText>
-            <View style={styles.row}>
-              {[0, 1, 3].map((slots) => (
-                <View key={slots} style={styles.row}>
-                  <View
-                    style={{
-                      width: 18,
-                      height: 10,
-                      borderRadius: 3,
-                      backgroundColor: operatorLoadColor(slots),
-                      borderWidth: 1,
-                      borderColor: theme.textSecondary,
-                    }}
-                  />
-                  <ThemedText type="small">
-                    {t('operations.room.delayBand', { slots: slots === 3 ? '3+' : slots })}
-                  </ThemedText>
-                </View>
-              ))}
-            </View>
-            {!!staffLoad?.unstaffedTickets && (
-              <ThemedText type="small">
-                {t('operations.room.unstaffedLoad', { count: staffLoad.unstaffedTickets })}
-              </ThemedText>
-            )}
-            <View style={styles.grid}>
+            <ThemedText type={compact ? 'smallBold' : 'subtitle'}>
+              {t(compact ? 'operations.room.compactOperators' : 'operations.room.operators')}
+            </ThemedText>
+
+            <View style={compact ? styles.operatorList : styles.grid}>
               {sceneOperators.map((op) => {
                 const selected = selection === op.id || op.assignments.includes(selection ?? '');
                 const measured = stats?.operators.find((o) => o.id === op.id);
-                const load = staffLoad?.operators.find((operator) => operator.id === op.id);
+                if (compact) {
+                  const serving = op.serving.filter(
+                    (session) => !queueId || session.queue_id === queueId,
+                  );
+                  const tickets = serving.map(
+                    (session) =>
+                      state.tickets.find((ticket) => ticket.ticket_id === session.ticket_id)
+                        ?.ticket_number ?? '—',
+                  );
+                  const status = op.unresolvedServices.length
+                    ? 'serviceEndUnknown'
+                    : op.serving.length
+                      ? serving.length
+                        ? 'serving'
+                        : 'servingElsewhere'
+                      : !op.onShift
+                        ? 'offShift'
+                        : op.available
+                          ? 'available'
+                          : 'paused';
+                  const statusText = t(`operations.room.${status}`);
+                  const shortStatus =
+                    tickets.length && !op.unresolvedServices.length
+                      ? tickets.join(', ')
+                      : t(
+                          `operations.room.${status === 'available' ? 'compactReady' : status === 'paused' ? 'compactPaused' : status}`,
+                        );
+                  return (
+                    <Pressable
+                      key={op.id}
+                      testID={`operations-compact-operator-${op.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={op.name}
+                      accessibilityHint={`${statusText}${tickets.length ? ` · ${tickets.join(', ')}` : ''}`}
+                      accessibilityState={{ selected }}
+                      onPress={() => setSelection(selection === op.id ? null : op.id)}
+                      style={[styles.compactOperator, border, selected && selectionOutline]}
+                    >
+                      <ThemedText
+                        type="smallBold"
+                        numberOfLines={1}
+                        style={{ width: narrow ? 70 : 120, fontSize: 12, flexShrink: 1 }}
+                      >
+                        {op.name}
+                      </ThemedText>
+                      <ThemedText
+                        type="small"
+                        numberOfLines={1}
+                        accessibilityLabel={`${statusText}${tickets.length ? ` · ${tickets.join(', ')}` : ''}`}
+                        style={{
+                          width: narrow ? 54 : 150,
+                          fontSize: 11,
+                          flexShrink: 1,
+                          color: op.unresolvedServices.length ? theme.warning : theme.textSecondary,
+                        }}
+                      >
+                        {shortStatus}
+                      </ThemedText>
+                      <View
+                        style={styles.compactFigure}
+                        accessible
+                        accessibilityLabel={t('operations.room.processedTitle', {
+                          count: value(measured?.completedParticipations),
+                        })}
+                      >
+                        <Check size={12} color={theme.textSecondary} />
+                        <ThemedText type="small" style={{ fontSize: 12 }}>
+                          {value(measured?.completedParticipations)}
+                        </ThemedText>
+                      </View>
+                      <View
+                        style={styles.compactFigure}
+                        accessible
+                        accessibilityLabel={`${t('operations.room.averageShort')}: ${value(measured?.averageMinutes)} min`}
+                      >
+                        <Clock3 size={12} color={theme.textSecondary} />
+                        <ThemedText type="small" style={{ fontSize: 12 }}>
+                          {measured?.averageMinutes == null
+                            ? '—'
+                            : t('operations.room.compactMinutes', {
+                                minutes: value(measured.averageMinutes),
+                              })}
+                        </ThemedText>
+                      </View>
+                      <View style={{ flex: 1, minWidth: 56 }}>
+                        {start < pressureTo ? (
+                          <OperatorPressureChart
+                            compact
+                            name={op.name}
+                            points={pressure?.find((row) => row.id === op.id)?.points ?? []}
+                            from={start}
+                            to={pressureTo}
+                            clock={clock}
+                          />
+                        ) : (
+                          <ThemedText
+                            type="small"
+                            accessibilityLabel={t('operations.room.pressureUnknown')}
+                          >
+                            —
+                          </ThemedText>
+                        )}
+                      </View>
+                    </Pressable>
+                  );
+                }
                 return (
                   <Pressable
                     key={op.id}
@@ -549,9 +850,43 @@ export function OperationsRoom({
                     onPress={() => setSelection(selection === op.id ? null : op.id)}
                     style={[styles.operator, border, selected && selectionOutline]}
                   >
-                    <View style={styles.row}>
+                    <ThemedText type="smallBold" testID={`operations-operator-name-${op.id}`}>
+                      {op.name}
+                    </ThemedText>
+                    <View
+                      testID={`operations-operator-activity-${op.id}`}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
+                    >
+                      {!professional && <OperationsPet dog color={theme.brand} />}
+                      <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                        {op.serving
+                          .filter((session) => !queueId || session.queue_id === queueId)
+                          .map((session) => {
+                            const number =
+                              state.tickets.find((ticket) => ticket.ticket_id === session.ticket_id)
+                                ?.ticket_number ?? '—';
+                            return (
+                              <View
+                                key={session.id}
+                                accessible
+                                accessibilityLabel={`${t('operations.room.nowServing')} · ${number}`}
+                                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                              >
+                                <OperationsTicketSign
+                                  number={number}
+                                  color={assignmentColor(session.assignment_id ?? 'unknown')}
+                                />
+                                {!professional && (
+                                  <OperationsPet
+                                    color={assignmentColor(session.assignment_id ?? 'unknown')}
+                                  />
+                                )}
+                              </View>
+                            );
+                          })}
+                      </View>
                       <ThemedText
-                        style={styles.number}
+                        style={[styles.number, { alignSelf: 'flex-start' }]}
                         testID={`operations-processed-${op.id}`}
                         accessibilityLabel={t('operations.room.processedTitle', {
                           count: value(measured?.completedParticipations),
@@ -559,64 +894,23 @@ export function OperationsRoom({
                       >
                         {value(measured?.completedParticipations)}
                       </ThemedText>
-                      {!professional && <PixelPet dog color={theme.brand} />}
-                      <ThemedText type="smallBold">{op.name}</ThemedText>
                     </View>
                     <ThemedText type="small">
                       {t(
                         `operations.room.${op.unresolvedServices.length ? 'serviceEndUnknown' : op.serving.length ? 'serving' : !op.onShift ? 'offShift' : op.available ? 'available' : 'paused'}`,
                       )}
                     </ThemedText>
-                    <View
-                      accessible
-                      accessibilityRole="progressbar"
-                      accessibilityLabel={t('operations.room.currentLoadFor', { name: op.name })}
-                      accessibilityValue={
-                        load?.plannedMinutes == null
-                          ? { text: t('operations.room.unknown') }
-                          : {
-                              min: 0,
-                              max: maxLoad || 1,
-                              now: load.plannedMinutes,
-                              text: t('operations.room.loadMinutes', {
-                                minutes: value(load.plannedMinutes),
-                              }),
-                            }
-                      }
-                      style={{
-                        height: 12,
-                        borderRadius: 6,
-                        overflow: 'hidden',
-                        backgroundColor: theme.backgroundElement,
-                        borderWidth: 1,
-                        borderColor: theme.textSecondary,
-                      }}
-                    >
-                      <View
-                        testID={`operations-load-${op.id}`}
-                        style={{
-                          height: '100%',
-                          width: `${load?.plannedMinutes == null || !maxLoad ? 0 : Math.min(100, (load.plannedMinutes / maxLoad) * 100)}%`,
-                          backgroundColor: operatorLoadColor(load?.lateSlots ?? null),
-                        }}
+                    {start < pressureTo ? (
+                      <OperatorPressureChart
+                        name={op.name}
+                        points={pressure?.find((row) => row.id === op.id)?.points ?? []}
+                        from={start}
+                        to={pressureTo}
+                        clock={clock}
                       />
-                    </View>
-                    <ThemedText type="small">
-                      {t('operations.room.waitingLoad', {
-                        count: load?.waitingShare == null ? '—' : '~' + value(load.waitingShare),
-                        minutes:
-                          load?.plannedMinutes == null ? '—' : '~' + value(load.plannedMinutes),
-                      })}
-                    </ThemedText>
-                    <ThemedText type="small">
-                      {t('operations.room.currentDelay', { minutes: value(load?.lateMinutes) })}
-                    </ThemedText>
-                    <ThemedText type="small">
-                      {t('operations.room.cardOperatorWork', {
-                        count: value(measured?.completedParticipations),
-                        minutes: value(measured?.busyMinutes, measured?.busyMinutesIncomplete),
-                      })}
-                    </ThemedText>
+                    ) : (
+                      <ThemedText type="small">{t('operations.room.unknown')}</ThemedText>
+                    )}
                     <ThemedText type="small">
                       {t('operations.room.averageShort')}: {value(measured?.averageMinutes)} min
                     </ThemedText>
@@ -633,41 +927,6 @@ export function OperationsRoom({
                         </View>
                       ))}
                     </View>
-                    {op.serving
-                      .filter((session) => !queueId || session.queue_id === queueId)
-                      .map((session) => {
-                        const number =
-                          state.tickets.find((ticket) => ticket.ticket_id === session.ticket_id)
-                            ?.ticket_number ?? '—';
-                        return (
-                          <View
-                            key={session.id}
-                            accessible
-                            accessibilityLabel={`${t('operations.room.nowServing')} · ${number}`}
-                            style={[
-                              styles.row,
-                              {
-                                padding: 8,
-                                borderRadius: 8,
-                                backgroundColor: theme.backgroundElement,
-                              },
-                            ]}
-                          >
-                            {!professional && (
-                              <PixelPet
-                                color={assignmentColor(session.assignment_id ?? 'unknown')}
-                              />
-                            )}
-                            <ThemedText type="smallBold">
-                              {t('operations.room.nowServing')}:
-                            </ThemedText>
-                            <OperationsTicketSign
-                              number={number}
-                              color={assignmentColor(session.assignment_id ?? 'unknown')}
-                            />
-                          </View>
-                        );
-                      })}
                     {op.serving.length > 0 &&
                       !op.serving.some((session) => !queueId || session.queue_id === queueId) && (
                         <ThemedText type="small">
@@ -692,18 +951,18 @@ export function OperationsRoom({
                 );
               })}
             </View>
-            <ThemedText type="small">{t('operations.room.topology')}</ThemedText>
           </>
         )}
         {mode === 'statistics' && (
           <>
             <View style={styles.row}>
-              <ThemedText>{t('operations.room.lastMinutes')}</ThemedText>
+              <ThemedText>{t('operations.room.rangeDuration')}</ThemedText>
               <TextInput
-                accessibilityLabel={t('operations.room.lastMinutes')}
-                keyboardType="numeric"
-                value={rangeMinutes}
-                onChangeText={setRangeMinutes}
+                accessibilityLabel={t('operations.room.rangeDuration')}
+                placeholder="HH:mm"
+                maxLength={5}
+                value={rangeDuration}
+                onChangeText={setRangeDuration}
                 style={[styles.input, { color: theme.text, borderColor: theme.border }]}
               />
               <ThemedText>
@@ -734,13 +993,17 @@ export function OperationsRoom({
                   {t('operations.room.expired')}: {stats.expired} · {t('operations.room.noShow')}:{' '}
                   {stats.noShow}
                 </ThemedText>
-                <ThemedText type="small">{t('operations.room.statsActivityHelp')}</ThemedText>
-                {stats.serviceMinutesIncomplete && (
+                {showInfo && (
+                  <ThemedText type="small">{t('operations.room.statsActivityHelp')}</ThemedText>
+                )}
+                {showInfo && stats.serviceMinutesIncomplete && (
                   <ThemedText type="small">{t('operations.room.lowerBoundHelp')}</ThemedText>
                 )}
                 <View style={[styles.panel, border]}>
                   <ThemedText type="subtitle">{t('operations.room.workload')}</ThemedText>
-                  <ThemedText type="small">{t('operations.room.workloadHelp')}</ThemedText>
+                  {showInfo && (
+                    <ThemedText type="small">{t('operations.room.workloadHelp')}</ThemedText>
+                  )}
                   {stats.operators.map((op) => (
                     <View key={op.id} style={[styles.panel, border]}>
                       <View style={styles.row}>
@@ -831,7 +1094,9 @@ export function OperationsRoom({
                 </View>
                 <View style={[styles.panel, border]}>
                   <ThemedText type="subtitle">{t('operations.room.byAssignment')}</ThemedText>
-                  <ThemedText type="small">{t('operations.room.durationHelp')}</ThemedText>
+                  {showInfo && (
+                    <ThemedText type="small">{t('operations.room.durationHelp')}</ThemedText>
+                  )}
                   {stats.assignments.map((a) => (
                     <View key={a.id ?? 'unknown'} style={{ gap: 6 }}>
                       <View style={styles.row}>
@@ -1053,8 +1318,12 @@ export function OperationsRoom({
                 );
               })}
             </View>
-            <ThemedText type="small">{t('operations.room.scenarioChipGuide')}</ThemedText>
-            <ThemedText type="small">{t('operations.room.allocationHelp')}</ThemedText>
+            {showInfo && (
+              <ThemedText type="small">{t('operations.room.scenarioChipGuide')}</ThemedText>
+            )}
+            {showInfo && (
+              <ThemedText type="small">{t('operations.room.allocationHelp')}</ThemedText>
+            )}
             <View style={styles.grid}>
               {metric(t('operations.room.baselineBacklog'), baseline?.backlogMinutes)}
               {metric(t('operations.room.scenarioBacklog'), scenario?.backlogMinutes)}
@@ -1075,7 +1344,9 @@ export function OperationsRoom({
                     </ThemedText>
                   </View>
                 ))}
-                <ThemedText type="small">{t('operations.room.backlogComparisonHelp')}</ThemedText>
+                {showInfo && (
+                  <ThemedText type="small">{t('operations.room.backlogComparisonHelp')}</ThemedText>
+                )}
               </View>
             )}
             {scenario?.unknown && (
@@ -1085,39 +1356,7 @@ export function OperationsRoom({
           </>
         )}
       </ScrollView>
-      <OperationsTimelineControls
-        start={start}
-        end={end}
-        at={at}
-        live={live}
-        monitoring={liveNow !== undefined}
-        playing={playing}
-        replayStep={replayStep}
-        onReplayStep={(text) => {
-          setPlaying(false);
-          setReplayStepEntry(text);
-        }}
-        precise={preciseTime}
-        dayStart={ms(model.dayStart)}
-        dayEnd={ms(model.dayEnd)}
-        timezone={model.timezone}
-        closingTime={closingTime}
-        clock={clock}
-        onPrecise={setPreciseTime}
-        onMove={move}
-        onReplay={() => {
-          setPreciseEntry(null);
-          setLive(false);
-          setCursor(at >= end ? start : at);
-          setPlaying((p) => !p);
-        }}
-        onLive={() => {
-          setPreciseEntry(null);
-          setPlaying(false);
-          setLive(true);
-          onRefresh?.();
-        }}
-      />
+      {timeline}
     </View>
   );
 }
@@ -1130,7 +1369,19 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingBottom: 60,
   },
-  heading: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  heading: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' },
+  compactPage: { padding: 12, gap: 8, paddingBottom: 12 },
+  operatorList: { gap: 6 },
+  compactOperator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    minHeight: 52,
+  },
+  compactFigure: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   notice: { padding: 16, borderRadius: 12, gap: 6 },
   panel: { padding: 16, borderWidth: 1, borderRadius: 14, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
@@ -1139,7 +1390,15 @@ const styles = StyleSheet.create({
   number: { fontSize: 30, fontWeight: '700', lineHeight: 38 },
   queue: { flexGrow: 1, flexBasis: 290, padding: 18, borderRadius: 14, gap: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  cats: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, paddingVertical: 14, minHeight: 80 },
+  // A fixed one-row viewport preserves empty/populated card height. Long queues
+  // scroll horizontally; the header count and existing aggregate remain exact.
+  cats: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingVertical: 2,
+    minHeight: 76,
+  },
   operator: { flexGrow: 1, flexBasis: 220, borderWidth: 2, borderRadius: 12, padding: 16, gap: 10 },
   timeline: { flexDirection: 'row', gap: 3 },
   input: { borderWidth: 1, borderRadius: 8, padding: 10, width: 80, fontSize: 16 },

@@ -15,6 +15,13 @@ export const Colors = {
     backgroundElement: '#F0F0F3',
     backgroundSelected: '#E0E1E6',
     border: '#D0D0D0',
+    /** Interactive outlines/text only: keep generic border and surface tokens unchanged.
+     * Secondary/ghost buttons rest transparent; buttonPressedBackground is transient
+     * press feedback, not a selected-page/card background. Filled actions use the
+     * primary/primaryPressed + textOnPrimary (or danger equivalents) pairs. */
+    buttonBorder: '#737780',
+    buttonText: '#1d4ed8',
+    buttonPressedBackground: '#E0E1E6',
     inputBackground: '#F5F5F5',
     primary: '#2563eb',
     primaryPressed: '#1d4ed8',
@@ -38,6 +45,10 @@ export const Colors = {
     backgroundElement: '#2f2e30',
     backgroundSelected: '#45454A',
     border: '#353437',
+    /** Same button-only contract as light; mirror every token in global.css. */
+    buttonBorder: '#92929C',
+    buttonText: '#C2C1FF',
+    buttonPressedBackground: '#45454A',
     inputBackground: '#302F32',
     primary: '#6966FA',
     primaryPressed: '#5A57E8',

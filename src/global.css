@@ -30,6 +30,10 @@
   --color-backgroundElement: #f0f0f3;
   --color-backgroundSelected: #e0e1e6;
   --color-border: #d0d0d0;
+  /* Button-only chrome; never tune shared surfaces to fix action contrast. */
+  --color-buttonBorder: #737780;
+  --color-buttonText: #1d4ed8;
+  --color-buttonPressedBackground: #e0e1e6;
   --color-inputBackground: #f5f5f5;
   --color-primary: #2563eb;
   --color-primaryPressed: #1d4ed8;
@@ -53,6 +57,9 @@ html.dark {
   --color-backgroundElement: #2f2e30;
   --color-backgroundSelected: #45454a;
   --color-border: #353437;
+  --color-buttonBorder: #92929c;
+  --color-buttonText: #c2c1ff;
+  --color-buttonPressedBackground: #45454a;
   --color-inputBackground: #302f32;
   --color-primary: #6966fa;
   --color-primaryPressed: #5a57e8;

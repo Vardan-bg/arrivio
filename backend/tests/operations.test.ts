@@ -121,6 +121,97 @@ describe('Operations Room foundation', () => {
       )[0].data.slot_duration,
     ).toBe(15);
   });
+  it('validates historical dates and rejects future navigation', async () => {
+    for (const date of ['2025-02-30', 'not-a-date', '2025-2-01', '0000-01-01']) {
+      const response = await request(
+        'GET',
+        url() + '/timeline?queueId=' + queueId + '&date=' + date,
+      );
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error).toBe('invalid_date');
+    }
+    const future = await request(
+      'GET',
+      url() + '/timeline?queueId=' + queueId + '&date=9999-12-31',
+    );
+    expect(future.statusCode).toBe(400);
+    expect(future.json().error).toBe('future_date');
+  });
+  it('defaults to the previous day until the current working span opens and blocks that date', async () => {
+    const queue = await createQueue(orgId, ownerId, { name: 'Before opening' });
+    ids.queueIds.push(queue.id);
+    const hours = Object.fromEntries(
+      ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => [
+        day,
+        { start: '23:59', end: '24:00' },
+      ]),
+    );
+    await sql`update queues set timezone='UTC',working_hours=${sql.json(hours)} where id=${queue.id}`;
+    const [clock] =
+      await sql`select to_char(current_timestamp at time zone 'UTC','YYYY-MM-DD') today, to_char((current_timestamp at time zone 'UTC')::date-1,'YYYY-MM-DD') previous`;
+    const response = await request('GET', url() + `/timeline?queueId=${queue.id}`);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toMatchObject({
+      date: clock.previous,
+      today: clock.today,
+      latestDate: clock.previous,
+    });
+    expect(new Date(response.json().nextDayAvailableAt).getTime()).toBeGreaterThan(
+      new Date(response.json().serverNow).getTime(),
+    );
+    const unavailable = await request(
+      'GET',
+      url() + `/timeline?queueId=${queue.id}&date=${clock.today}`,
+    );
+    expect(unavailable.statusCode).toBe(400);
+    expect(unavailable.json().error).toBe('day_not_started');
+    await sql`update queues set timezone='Asia/Yerevan',working_hours='{}' where id=${queue.id}`;
+  });
+  it('converts selected dates independently across both DST transitions and reports missing old history', async () => {
+    const queue = await createQueue(orgId, ownerId, { name: 'Historical clock' });
+    ids.queueIds.push(queue.id);
+    await sql`update queues set timezone='America/New_York' where id=${queue.id}`;
+    for (const [date, hours, firstHour, lastHour] of [
+      ['2025-03-09', 23, 5, 4],
+      ['2025-11-02', 25, 4, 5],
+    ] as const) {
+      const response = await request('GET', url() + `/timeline?queueId=${queue.id}&date=${date}`);
+      expect(response.statusCode, response.body).toBe(200);
+      const model = response.json() as OperationsTimeline;
+      expect(model.date).toBe(date);
+      expect(new Date(model.dayStart).getUTCHours()).toBe(firstHour);
+      expect(new Date(model.dayEnd).getUTCHours()).toBe(lastHour);
+      expect(new Date(model.dayEnd).getTime() - new Date(model.dayStart).getTime()).toBe(
+        hours * 3600000,
+      );
+      expect(new Date(model.now).getTime()).toBe(new Date(model.dayEnd).getTime() - 1);
+      expect(model.historyStatus).toBe('missing');
+      expect(model.config).toEqual([]);
+      expect(model.events).toEqual([]);
+    }
+    await sql`update queues set timezone='Asia/Yerevan' where id=${queue.id}`;
+  });
+  it('loads old configuration versions rather than present settings and bounds transitions to the selected day', async () => {
+    const queue = await createQueue(orgId, ownerId, { name: 'Versioned history' });
+    ids.queueIds.push(queue.id);
+    await sql`insert into operations_config(org_id,entity_id,kind,effective_from,effective_to,data)
+      values(${orgId},${queue.id},'queue','2025-02-01T00:00:00Z','2025-02-01T12:00:00Z',${sql.json({ name: 'Old name', timezone: 'UTC', slot_duration: 10 })}),
+      (${orgId},${queue.id},'queue','2025-02-01T12:00:00Z','2025-02-02T00:00:00Z',${sql.json({ name: 'Renamed then', timezone: 'UTC', slot_duration: 20 })})`;
+    await sql`update queues set timezone='UTC',slot_duration=30 where id=${queue.id}`;
+    const response = await request('GET', url() + `/timeline?queueId=${queue.id}&date=2025-02-01`);
+    expect(response.statusCode, response.body).toBe(200);
+    const model = response.json() as OperationsTimeline;
+    expect(
+      model.config.filter((row) => row.entity_id === queue.id).map((row) => row.data.slot_duration),
+    ).toEqual([10, 20]);
+    expect(
+      model.events.every(
+        (event) => new Date(event.at).getTime() < new Date(model.dayEnd).getTime(),
+      ),
+    ).toBe(true);
+    expect(model.historyStatus).toBe('missing'); // Before the authoritative history epoch.
+    await sql`update queues set timezone='Asia/Yerevan' where id=${queue.id}`;
+  });
   it('records removed/readded eligibility without changing active membership readers', async () => {
     await sql`delete from operator_assignments where operator_id=${opId} and assignment_id=${assignmentId}`;
     expect(

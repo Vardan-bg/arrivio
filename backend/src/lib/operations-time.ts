@@ -33,9 +33,15 @@ export function localDateKey(time: number, timezone: string) {
   const p = parts(time, timezone);
   return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
 }
-function nextDate(day: string, offset: number) {
-  const [year, month, date] = day.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, date + offset)).toISOString().slice(0, 10);
+export function nextDate(day: string, offset: number) {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+export function validOperationsDate(day: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < '0001-01-01') return false;
+  const value = new Date(`${day}T12:00:00Z`);
+  return Number.isFinite(value.getTime()) && value.toISOString().slice(0, 10) === day;
 }
 export function zonedTimeInstants(day: string, time: string, timezone: string) {
   const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(time);
@@ -109,6 +115,19 @@ function closingInstant(day: string, time: string, timezone: string): number | n
     if (candidates.length) return candidates.at(-1)!;
   }
   return null;
+}
+/** Undefined schedule is unknown; null means explicitly closed. Opening uses the
+ * first occurrence on a repeated wall hour, and the next valid minute in a DST gap. */
+export function queueOpeningTime(data: Clock, anchor: number): number | null | undefined {
+  if (!data.timezone) return undefined;
+  const day = localDateKey(anchor, data.timezone);
+  const span = spanForDate(data.working_hours, day);
+  if (span === undefined) return undefined;
+  if (span === null) return null;
+  return (
+    zonedTimeInstants(day, span.start!, data.timezone)[0] ??
+    closingInstant(day, span.start!, data.timezone)
+  );
 }
 export function queueClosingTime(data: Clock, anchor: number): number | null {
   if (!data.timezone || !Number.isFinite(anchor)) return null;

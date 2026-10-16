@@ -4,7 +4,13 @@ import { getOrgRole } from '../lib/orgs';
 import { hasFeature } from '../lib/entitlements';
 import { serviceShiftError } from '../lib/shifts';
 import { getStaffRole } from '../lib/tickets';
-import type { OperationsTimeline } from '../lib/operations';
+import { queueHistoryCoverage, type OperationsTimeline } from '../lib/operations';
+import {
+  nextDate,
+  queueOpeningTime,
+  validOperationsDate,
+  type WorkingHours,
+} from '../lib/operations-time';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ROWS = 20000;
@@ -131,11 +137,13 @@ export async function operationsRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get<{ Params: { orgId: string }; Querystring: { queueId?: string } }>(
+  app.get<{ Params: { orgId: string }; Querystring: { queueId?: string; date?: string } }>(
     '/api/orgs/:orgId/operations/timeline',
     { preHandler: app.requireAuth },
     async (req, reply) => {
       const orgId = req.params.orgId;
+      if (req.query.date !== undefined && !validOperationsDate(req.query.date))
+        return reply.code(400).send({ error: 'invalid_date' });
       if (!uuid.test(orgId) || (req.query.queueId && !uuid.test(req.query.queueId)))
         return reply.code(400).send({ error: 'invalid_scope' });
       if ((await getOrgRole(orgId, req.userId)) !== 'owner')
@@ -150,7 +158,8 @@ export async function operationsRoutes(app: FastifyInstance) {
       )
         return reply.code(404).send({ error: 'not_found' });
       const result = await sql.begin('isolation level repeatable read read only', async (tx) => {
-        const zones = await tx`select id,timezone from queues where organization_id=${orgId}`;
+        const zones =
+          await tx`select id,timezone,working_hours from queues where organization_id=${orgId}`;
         const selected = req.query.queueId ? zones.find((q) => q.id === req.query.queueId) : null;
         if (req.query.queueId && !selected) return { error: 'not_found' };
         if (!selected && new Set(zones.map((q) => q.timezone)).size > 1)
@@ -158,11 +167,25 @@ export async function operationsRoutes(app: FastifyInstance) {
         const timezone = selected?.timezone ?? zones[0]?.timezone;
         if (!timezone || !(await tx`select 1 from pg_timezone_names where name=${timezone}`)[0])
           return { error: 'queue_timezone_required' };
-        // Queue-local calendar dates, converted separately for 23/25-hour DST days.
-        const [day] = await tx`with local as (
-          select (current_timestamp at time zone ${timezone})::date d
-        ) select (d::timestamp at time zone ${timezone}) "dayStart",
-          ((d+1)::timestamp at time zone ${timezone}) "dayEnd",current_timestamp "now" from local`;
+        // Local-midnight convention: each bound is converted independently for DST.
+        const [clock] =
+          await tx`select to_char(current_timestamp at time zone ${timezone},'YYYY-MM-DD') today, current_timestamp server_now, ((current_timestamp at time zone ${timezone})::date+1)::timestamp at time zone ${timezone} tomorrow`;
+        const schedule = selected ?? zones[0];
+        const opening = queueOpeningTime(
+          { timezone, working_hours: schedule?.working_hours as WorkingHours },
+          new Date(clock.server_now).getTime(),
+        );
+        const notStarted =
+          opening === null ||
+          (opening !== undefined && opening > new Date(clock.server_now).getTime());
+        const latestDate = notStarted ? nextDate(clock.today, -1) : clock.today;
+        const date = req.query.date ?? latestDate;
+        if (date > clock.today) return { error: 'future_date' };
+        if (date > latestDate) return { error: 'day_not_started' };
+        const [day] =
+          await tx`select (${date}::date::timestamp at time zone ${timezone}) "dayStart",
+          ((${date}::date+1)::timestamp at time zone ${timezone}) "dayEnd",
+          least(current_timestamp,((${date}::date+1)::timestamp at time zone ${timezone})-interval '1 millisecond') "now"`;
         const config =
           await tx`select entity_id,kind,effective_from,effective_to,data from operations_config
           where org_id=${orgId} and effective_from<${day.dayEnd} and (effective_to is null or effective_to>=${day.dayStart})
@@ -221,6 +244,13 @@ export async function operationsRoutes(app: FastifyInstance) {
         const payload = {
           orgId,
           timezone,
+          date,
+          today: clock.today,
+          latestDate,
+          serverNow: clock.server_now,
+          nextDayAvailableAt: notStarted
+            ? new Date(opening ?? clock.tomorrow).toISOString()
+            : undefined,
           ...day,
           coverageStart: coverage?.start ?? day.now,
           config,
@@ -231,11 +261,22 @@ export async function operationsRoutes(app: FastifyInstance) {
           sessions,
           operators,
         };
-        if (JSON.stringify(payload).length > 4000000) return { error: 'operations_payload_limit' };
+        const normalized = JSON.parse(JSON.stringify(payload)) as OperationsTimeline;
+        normalized.historyStatus = queueHistoryCoverage(
+          normalized,
+          new Date(normalized.dayStart).getTime(),
+          new Date(normalized.now).getTime(),
+          req.query.queueId,
+        );
+        if (JSON.stringify(normalized).length > 4000000)
+          return { error: 'operations_payload_limit' };
         // Normalize Postgres Date values into the same ISO contract used on the client.
-        return JSON.parse(JSON.stringify(payload)) as OperationsTimeline;
+        return normalized;
       });
-      if ('error' in result) return reply.code(409).send(result);
+      if ('error' in result)
+        return reply
+          .code(['future_date', 'day_not_started'].includes(result.error) ? 400 : 409)
+          .send(result);
       return result;
     },
   );

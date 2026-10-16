@@ -112,6 +112,7 @@ export function PremiumButton({
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
 } & LockedProps) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   const dim = disabled || loading;
@@ -126,10 +127,18 @@ export function PremiumButton({
         style,
       ]}
     >
-      <Pressable hitSlop={8} onPress={openFeatures} style={styles.mark} {...hoverProps}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('premium.tooltip')}
+        onPress={openFeatures}
+        style={styles.mark}
+        {...hoverProps}
+      >
         <PremiumMark locked={locked} />
       </Pressable>
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
         onPress={locked ? openFeatures : onPress}
         disabled={dim && !locked}
         style={styles.body}
@@ -210,17 +219,30 @@ export function PremiumLock({
 const styles = StyleSheet.create({
   button: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'stretch',
+    maxWidth: '100%',
     borderWidth: 1,
     borderRadius: 8,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    gap: Spacing.two,
   },
   full: { alignSelf: 'stretch' },
-  mark: { paddingVertical: Spacing.half },
-  body: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  label: { fontWeight: '600', fontSize: 15 },
+  mark: {
+    justifyContent: 'center',
+    paddingVertical: Spacing.two,
+    paddingLeft: Spacing.three,
+    paddingRight: Spacing.one,
+  },
+  body: {
+    // Keep the label's intrinsic width in wrapping action rows. `flex: 1`
+    // gives it a zero basis on native, collapsing the action to just the mark.
+    flexGrow: 1,
+    flexShrink: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.two,
+    paddingLeft: Spacing.one,
+    paddingRight: Spacing.three,
+  },
+  label: { fontWeight: '600', fontSize: 15, flexShrink: 1 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

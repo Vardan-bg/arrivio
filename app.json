@@ -3,7 +3,7 @@
     "name": "arrivio",
     "slug": "arrivio",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/arrivio-icon.png",
     "scheme": "arrivio",
     "userInterfaceStyle": "automatic",

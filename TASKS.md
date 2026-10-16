@@ -721,3 +721,23 @@ Seventh checkpoint: replay/pause icons, slot-duration-based editable replay step
 Eighth checkpoint: duration moved into Working hours; late means the recorded booked slot has ended, with unknown ends left unknown. Scene puts normal cats first and dimmed late cats last. Requested local demo regeneration now shows realistic operator flow: 27 completions, 3 cancellations, 2 no-shows and 4 unresolved closures. Full gate: 172 client / 275 backend tests plus 2 demo tests; local slot-end migration only.
 
 Ninth checkpoint: recorded completed counts in puppy titles; relative planned-work bars and estimated shared waiting counts. Green-to-dark-red delay uses unfinished work only and resets after clearance. Reuses the existing snapshot; no query/schema changes. Full gate: 173 client / 284 backend tests plus 2 demo tests. Semantics, performance and remaining scope: OPERATIONS_PLAN.md.
+
+Tenth checkpoint supersedes Scene load bars with per-operator service-pressure curves. Scene opens by default; charts stop at configured closing, with times directly below and green-to-red peaks. Completed counts and completed-service averages remain; estimated waiting/planned-load and combined busy-minute copy removed. Historical replay duration retained. Semantics, regression coverage and measured calculation cost: OPERATIONS_PLAN.md.
+
+Scene explanations and extra counts now expand under the circled information icon. Timeline steps follow recorded slot-duration changes, with proportional widths and an exact closing endpoint; no historical records are changed.
+
+Historical-date navigation approved: compact previous/date/next, today-only Live, one-day API queries, synchronized Scene/Statistics/What-if and explicit coverage gaps. Supersedes today-only scope; implementation and validation in OPERATIONS_PLAN.md.
+
+Historical date navigation implemented and verified on the retained 15 October demo. Full gate: 201 client / 290 backend tests plus 2 demo checks. DST ranges, short partial replay, missing history and one-day query measurements are documented in OPERATIONS_PLAN.md.
+
+Before opening, default to the latest started day and disable the unopened date; advance the default view at queue-local opening. Partial-history text now distinguishes the initial recording start from configuration gaps.
+
+Compact timeline footer: edge time labels and persistent Go to moment input; expansion, ±minute buttons and duplicate captions removed.
+
+Button contrast uses isolated theme tokens with code/AGENTS guidance; shared backgrounds stay unchanged. Pressure gradient retained, softer dark outline, and split-shift idle/gap semantics verified.
+
+Operator cards: name first, then puppy → active ticket → kitten, processed count at right; visible Now serving label removed.
+
+Queue kitten rows use tighter spacing, clocks beside portraits and fixed height for populated/empty cards; larger groups scroll horizontally.
+
+What-if redesign proposal: explicit HH:mm start/end, outlined interval independent of the inspection cursor, compact timed staffing changes, waiting/delay comparison curves and assignment trade-offs. Current endpoint-only results and historical-arrival limitations documented in OPERATIONS_WHAT_IF_REDESIGN.md; UI replacement not yet implemented.

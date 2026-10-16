@@ -1,9 +1,14 @@
 # Operations Room — updated implementation plan
 
+What-if usability review: [OPERATIONS_WHAT_IF_REDESIGN.md](OPERATIONS_WHAT_IF_REDESIGN.md)
+records the proposed decision-focused interval/staffing/comparison design and current
+engine limitations. It is a design proposal; the replacement UI is not yet implemented.
+
 Owner Pro (`operations_overview`), per-queue view plus organization roll-up. Preserve
 approved analytics, sharing matrix, privacy, assignment colours, accessible controls
 and mobile support. Scene, Statistics and What-if ship together over one model.
-This revision supersedes long-range/day navigation, equal ticket apportionment,
+The historical-date revision now enables day navigation while preserving equal-capacity
+semantics. Earlier decisions superseded equal ticket apportionment,
 roster-as-availability, the Scene bucket limit and deferred What-if. Subsequent owner
 decisions approve a schematic scene without belt barriers and read-time closure at
 the configured daily closing time; these supersede the original room-interior and
@@ -61,7 +66,8 @@ measuring growth; preserve business history and future historical views.
 ## API, analytics and shared capacity
 
 GET /api/orgs/:orgId/operations/timeline: authenticated owner + server Pro gate,
-current queue-local day only, optional queue belonging to org (required for mixed zones).
+one queue-local operational day, optional YYYY-MM-DD date (defaults to today) and queue
+belonging to org (required for mixed zones). Future dates are rejected.
 Repeatable-read payload
 contains server time/day bounds/coverage, minimal anonymous ticket events, configuration,
 eligibility, shifts and sessions. No customer identity/contact. Staff names are permitted.
@@ -92,9 +98,9 @@ No simulation mutation endpoints or writes.
 ## UI and visual topology
 
 Owner route organizations/[id]/operations, native-header-safe insets, localized org and
-analytics entry links, default Statistics. Queue/org scope; Scene/Statistics/What-if;
-Live, accessible today point/range, replay/pause/speed and professional/decorative display.
-No historical calendar. One shared assignment-level cat queue/cluster with exact count,
+analytics entry links, default Scene. Queue/org scope; Scene/Statistics/What-if;
+Live today, accessible selected-day point/range, replay/pause/speed and professional/decorative display.
+Compact previous-day/date-picker/next-day navigation; future dates disabled. One shared assignment-level cat queue/cluster with exact count,
 clamped sprites + overflow, assignment colour and real display number where appropriate.
 Puppies/dogs show every eligible assignment sign; selecting either side highlights all
 relationships. Never create separate operator queues or invented serving relationships.
@@ -531,3 +537,244 @@ file existence alone does not establish completion of any phase.
   not a utilization percentage. Phone-width layout has no horizontal overflow.
   No fixture reset or production write; remaining lifecycle/capacity/chart/native QA
   scope remains open.
+
+
+### Tenth checkpoint — service-pressure curves and clearer Scene
+
+- Supersedes the ninth checkpoint's Scene waiting-share/planned-load bars and their
+  estimates. Scene opens by default. Completed participation remains before the puppy;
+  average completed-service duration remains below the chart. Removed the combined
+  participation/busy-minute line from Scene: busy time includes all measured service,
+  whereas the completed-service average uses completed work, so dividing those values
+  was misleading. Detailed measured workload remains in Statistics.
+- Each operator gets a local, read-only service-pressure curve. Debt is measured in
+  historical planned-service-slot equivalents, with one common display scale capped
+  at three slots. Service raises debt only after its own historical planned duration;
+  faster completed work and reliably recorded idle time reduce it. An on-time catch-up
+  clears it, allowing a later anomaly to start afresh. Cancelled work keeps measured
+  overrun without successful-completion credit. This is accumulated service overrun,
+  not a waiting count, predicted ETA, utilization percentage or employee score.
+- Merge duplicate participant intervals; each participant has their own actual service
+  record. Missing start/duration/participant evidence and overlapping ambiguous work
+  break the curve rather than inventing idle time. Off-shift periods are unobserved.
+  Derived closing never creates a stored session ending. Future completion events do
+  not leak into earlier selected moments. Actual ticket and service history is retained.
+- Charts cover recorded today through the selected moment, capped at the selected
+  historical queue configuration's daily closing span. They are independent of the
+  Statistics aggregation range. The demo therefore ends at 17:00 even when live time
+  is 22:00; 08:00 is recording coverage, not an assumed opening time. Axis times sit
+  directly below the graph. Green baseline means on time; greater overrun turns peaks
+  orange/red, using the same gradient for every operator. Removed numeric ceiling and
+  “Normal” labels and requested gaps copy; missing evidence still remains unknown.
+- Replay retains historical planned duration (demo 10 → 12 minutes at 13:00), unless
+  the owner types a manual step. No API request on chart or replay frames, no migration,
+  database write, cache layer or background job. Pressure runs only in Scene.
+- Five-run synthetic in-memory measurement: 1,000 sessions/3 operators median 16.11 ms,
+  maximum 16.39 ms; 10,000/100 median 140.78 ms, maximum 244.58 ms. These are desktop
+  algorithm measurements, not mobile rendering or SQL timings. Existing bounded payload
+  limits still apply; profile large real mobile organizations before adding indexing or
+  reducing displayed points. Evidence: .tmp/pressure-benchmark.json.
+- Regression coverage includes normal/slow/fast/idle recovery, cancellation, historical
+  duration changes, future-event isolation, range carryover, shared/duplicate sessions,
+  missing participants/plans, overlap, off-shift gaps, unfinished service after closing,
+  model immutability, Scene default, closing-time axis, common cap and gradient rendering.
+  Browser verified on the populated Tailscale preview at phone width: 08:00–17:00 axis
+  directly below SVG, no removed copy or horizontal overflow. Existing phase work remains
+  open as documented above; this checkpoint does not claim all original phases complete.
+- Validation: full gate passed 177 client / 287 backend tests plus 2 demo tests before
+  the final chart presentation changes. The updated client gate then passed 178 tests,
+  TypeScript and lint (two existing warnings); backend calculation code was unchanged.
+- Follow-up: removed the fixed “More delay” scale caption. The chart now labels its
+  endpoint as On time, Delay accumulating, Catching up, Delay remains or Delay unknown.
+  Direction compares adjacent recorded points, never across an unknown interval;
+  absent/unknown endpoint data cannot claim on-time service. This describes the plotted
+  endpoint (closing when capped), not an operator's attendance or dispatch availability.
+- The bottom timeline's regular steps and range caption also stop at configured closing,
+  even when the current clock is later. Live time and explicit time entry still permit
+  inspecting genuine after-hours records without implying additional arrivals or
+  creating shift/service endings. Regression checks cover a 22:00 live clock with
+  a 17:00 final timeline step.
+- Follow-up: a circled information button hides Scene explanations, auxiliary demand
+  counts, work-range context and mode-specific help by default. Opening it restores
+  the details and closed-ticket drill-down; the underlying counts and outcomes are
+  unchanged. The dimmed-cat rule only tests waiting/called status and recorded slot
+  end, not terminal arrival or an explicit no-show outcome.
+- Timeline segments now follow effective queue slot-duration versions, rather than
+  the previous 15/30/60-minute display shortcut. Configuration changes split a segment;
+  partial final intervals end exactly at closing. Segment widths reflect actual elapsed
+  milliseconds, including 10-to-12-minute changes, without database frame requests.
+  If no usable duration history exists, the former coarse time scale remains a display
+  fallback only. Tests cover the information toggle, hidden counts, mid-slot configuration
+  changes, proportional widths and exact closing. No schema or stored-history changes.
+- Replay uses the earlier of recorded-through time and configured closing, and restarts
+  at recording coverage when pressed at/after that limit. Latest and explicit time entry
+  still expose genuine after-hours records. Future steps remain disabled: the new queue
+  day after midnight contains only its recorded first minutes, not yesterday's fixture.
+  A recorded-through caption explains the unavailable part of the axis. Browser verified
+  real clicks and playback across the populated sample; tests cover early-day limits and
+  after-hours replay reaching closing, stopping and restarting.
+- Statistics range now uses HH:mm duration input (01:30 = 90 minutes before selection),
+  default 24:00, preserving the bounded current-day aggregation. Invalid minute fields,
+  zero and durations beyond 24:00 stay invalid. Browser verified 01:30 produces
+  15:00–16:30 for a 16:30 selection, with no phone-width horizontal overflow.
+- Verification: TypeScript/lint passed with the existing two warnings; the full client
+  run exposed two stale range accessibility labels, corrected together. All 33 affected
+  Operations Room tests then passed; the other 39 suites had already passed. Browser
+  clicks selected 10:00 and replay advanced through 14:00 in the populated sample.
+
+
+### Historical-date navigation — approved revision and implementation findings
+
+This supersedes the initial today-only restriction. Add previous/date-picker/next controls;
+default today, never navigate into the future. All three modes share one selected-day
+payload and reset their replay/scenario state when the date changes. Current retained
+configuration intervals, eligibility, shifts, sessions, ticket transitions and existing
+organization/time indexes support this without a migration or archive infrastructure.
+
+The queue schema has an IANA timezone but no separate business-day boundary: the earlier
+organization boundary field was intentionally removed. Reuse local midnight as the actual
+configured convention, with separate PostgreSQL conversions for each DST boundary.
+Do not infer a business-day boundary from working hours. Daily closing controls the
+normal visible replay horizon; genuine later operational changes remain inspectable.
+
+Phase A: date-scoped API and explicit missing/partial coverage. Phase B: compact existing
+date picker, synchronized selected-day route, today-only Live clock, historical replay
+and missing-history interaction. Phase C: date/race/replay/DST/configuration tests,
+browser verification on the populated retained demo day and measured SQL plans.
+
+Reuse the bounded payload contract; no load of all prior days, no per-frame database
+requests, no current-config backfill. History before recording began remains unavailable.
+An empty reliably recorded day is distinct from missing history. Measurements and final
+regression results will be appended after implementation.
+
+
+#### Historical-date implementation and measured verification
+
+- Optional API date is validated YYYY-MM-DD in the queue clock; default and future guard
+  use server-local queue date. Past payload now is capped at the last millisecond of
+  that day, so recorded service/shift intervals and existing pure calculations retain
+  their original meanings. All retained source tables and indexes are reused.
+- Return date/today plus complete/partial/missing configuration coverage. The recording
+  epoch and effective queue intervals bound reliability. No current-row configuration
+  backfill. Missing instants retain timeline navigation; aggregates crossing a known
+  configuration gap remain unknown rather than claiming zero. An empty reliably
+  recorded day can show zero outcomes, unlike an unsupported date.
+- Existing native/web date picker extended with a maximum civil date; no new package.
+  Previous/next and picker load one date only. In-flight response guards discard stale
+  day/queue responses. Date change remounts replay/scenario state and keeps the selected
+  mode. Historical views have no live clock or realtime subscription; Day end replaces
+  Latest. Returning to today restores live monitoring and midnight rollover.
+- Recorded muted segments remain selectable; only missing/future instants are disabled.
+  Daily closing bounds normal replay, extended for genuine after-hours records. Automatic
+  replay reduces the step for a short partial historical recording; a manual step remains
+  explicit. The current-day fixed-step behavior is unchanged. No frame-level database call.
+- DST test coverage includes server 23/25-hour day bounds, repeated/missing wall-clock
+  handling from existing time tests, civil previous/next, and full-day HH:mm ranges of
+  23:00 or 25:00. Empty days, missing epochs, configuration gaps, old duration versions,
+  muted clicks, historical playback, stale responses and immutable What-if are tested.
+- Browser verification on the retained demo: 15 October opens at 08:00 with Partial
+  History (earlier hours were not recorded); clicking 11:00 and replaying reaches 17:00.
+  Scene counts 10/9/9 participations retain 27 unique completions in Statistics. Historical
+  Statistics and What-if remain functional. 14 October shows Missing Data without fake
+  completion totals; returning to 15 October resets scenario/replay while keeping mode.
+  Phone width has no horizontal overflow. No fixture regeneration was performed.
+- Read-only EXPLAIN (ANALYZE, BUFFERS), with a 5-second statement limit, measured the
+  actual config/eligibility/shift/availability/event/session/operator query templates on
+  the populated 15 October demo (129 event rows, 30 sessions) and missing 14 October.
+  Execution per query: 0.018–0.431 ms; populated event query 0.350 ms and config 0.089 ms.
+  Existing organization/time indexes serve the main interval reads; small reference
+  scans are expected. These are warm local realistic-demo measurements, not a production
+  scale claim. Earlier large-payload measurements remain relevant. No new indexes,
+  aggregation jobs, archive infrastructure or cache layers are justified by this change.
+  Evidence: .tmp/historical-query-plans.json and .tmp/history-query-plans.mjs.
+
+- Final full regression gate: 201 client tests, 290 backend tests and 2 demo checks
+  passed, with 3 existing backend skips and the 2 existing lint warnings. Backend
+  TypeScript also passed. The final 25-hour What-if horizon refinement was verified
+  again in the affected Operations Room suite; it reuses the actual day-length bound.
+  No push, migration, production write or fixture reset was needed.
+
+
+#### Before-opening navigation and explicit partial-history reason
+
+Owner refinement supersedes the calendar-today default before opening: the default
+is the latest started calendar operational day. Before the current date's configured
+opening (or on a configured closed date), the API selects yesterday and returns a
+latest selectable date. Both picker and Next enforce it; requesting the unopened
+current date directly returns day_not_started. Unknown schedules remain explicitly
+unknown rather than inventing an opening cutoff. Previous historical dates remain
+inspectable, including reliable empty days. Daily date boundaries remain local
+midnight; opening controls navigation availability, not history storage or closure.
+
+The queue's date override/weekday span supplies opening, with IANA DST conversion.
+Repeated opening wall times use their first occurrence; missing spring times use the
+next valid minute. The response includes server time and the next date-availability
+instant, allowing a default view to refresh at opening without jobs or writes.
+Explicitly selected past dates remain selected. Browser confirmed the populated
+queue defaults to 15 October with maximum selectable date 15 October before the
+16 October 09:00 opening.
+
+Partial history due only to the initial recording epoch now says when recording began
+(e.g. 08:00); internal configuration gaps retain the general Partial History warning.
+No retained record was deleted. Changes before history capture began cannot be
+reconstructed; all subsequent history continues to be retained. Tests cover before-
+opening API/navigation, opening-time default refresh and DST/override opening rules.
+
+
+#### Compact timeline footer refinement
+
+Removed the expansion control, ±step buttons and duplicate recording-range/queue-time/
+closing captions. The start time sits below the left edge, followed by the always-visible
+Go to moment action and HH:mm field; closing/end time is aligned to the right edge.
+Keyboard submission also seeks. Invalid-time feedback and repeated-DST-time occurrence
+choices remain conditional. Playback, date scope and historical availability rules are
+unchanged. Updated all existing timeline tests for persistent input: 39 Operations Room
+tests pass; phone-width browser verification shows no horizontal overflow.
+
+
+#### Button contrast and chart presentation
+
+The pressure line retains its green-to-dark-red gradient and existing shared scale.
+Known available idle time plots at zero even without a ticket; off-shift, paused or
+unsupported intervals break the line. The demo Sam pattern (09:00–12:00 and
+13:00–17:00) is covered by a split-shift test with no service tickets, distinguishing
+09:10 green idle time from the 12:10 off-shift gap.
+
+Shared Button now uses dedicated buttonBorder/buttonText/buttonPressedBackground
+tokens for transparent secondary/ghost actions. Generic surface, selected-background
+and border tokens are unchanged. Existing primary/danger fill/text pairings and
+semantic overrides remain intact. Dark outlined borders use softer grey #92929C;
+normal/pressed surface contrast tests require at least 3:1 borders and 4.5:1 text.
+Native palette and CSS variables remain mirrored; usage guidance lives in theme.ts,
+button.tsx, global.css and AGENTS.md. Custom playback outline uses buttonBorder.
+
+Full client check passed 208 tests, TypeScript and lint (existing two warnings).
+After the gradient restoration and dark-border refinement, 53 affected client tests
+passed again; 13 pressure-engine tests passed including the new idle/split-shift case.
+Browser verified gradient stroke references, both theme token sets, unchanged shared
+surface colours and no phone-width horizontal overflow. Preview style cache was
+refreshed on port 8082 to expose new CSS variables.
+
+
+#### Operator card header layout
+
+Scene operator cards place the operator name on its own first line. The following
+row is puppy, actual service ticket sign, kitten, with recorded completed-participation
+count at the right edge. The visible Now serving label is removed; accessibility still
+identifies the active service. Only real active sessions produce a service kitten/sign.
+Professional display keeps name, ticket and count while hiding pet artwork. Existing
+status, averages, pressure curve, assignment selection and unresolved-service records
+remain. Updated card tests pass; browser verified D010 between puppy and kitten with
+no phone-width overflow. No calculation or history changes.
+
+
+#### Compact queue kitten row
+
+Queue cards now reserve a 76px kitten viewport whether populated or empty, with
+2px vertical padding, 8px spacing between customers and 2px kitten/sign spacing.
+Booked-slot clock marks sit immediately beside the kitten, centred on its portrait,
+rather than beneath its ticket. The one-row viewport scrolls horizontally when needed;
+existing exact header counts and the 12-cat aggregation limit are preserved.
+Browser verified a populated and empty assignment card both measure 216px high at
+phone width, with 76px kitten space and no page overflow. All 40 Operations Room
+tests pass, including the new empty/populated row-height regression.

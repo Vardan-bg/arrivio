@@ -15,6 +15,10 @@ not show its Operations Room button. The feature server uses **8082**, backend
 - Manage: <http://localhost:8082/en/owner/queues/4cdaedc0-40a9-4edb-a9cb-d0e0c1000001/manage>
 - Operations Room: <http://localhost:8082/en/owner/queues/4cdaedc0-40a9-4edb-a9cb-d0e0c1000001/operations>
 
+Use the date arrows or calendar to select **2026-10-15** for the retained populated
+fixture after midnight. Today remains the default; earlier unsupported dates show
+Missing Data. Date changes reset the replay position and scenario.
+
 The demo owner has a local Pro entitlement. This is a real organization-scoped API
 view over **synthetic database rows**, rather than the separate no-sign-in static
 sample at `/en/operations-preview`. Other existing owners' data is left intact.
@@ -56,13 +60,15 @@ slots; most pass through calls, recorded staff service and completion. A few inc
 delays, cancellations, a recorded no-show or an unfinished outcome. Called means
 the operator called the ticket, rather than proof of attendance or completion.
 
-Operator titles show measured completed participations before the puppy. The load bar
-compares shared waiting work plus nominal plans for current services across all queues;
-the approximate waiting count below refers to this queue. Colour represents current
-unresolved delay, green through dark red at three booked-slot lengths overdue. It resets
-after delayed work clears, rather than retaining historical overruns. Unknown timing
-stays unknown. This is an estimate, not actual ticket assignment or remaining-time ETA.
-At **11:15**, Alex's bar is 40% versus Maria/Sam 100%; at **12:00** delay has cleared.
+Scene opens by default. Operator titles show measured completed participations before
+the puppy. Service-pressure curves rise when recorded service exceeds its historical
+planned duration and fall with faster completed work or recorded idle time. Catching
+up clears the delay. Green means on time; higher peaks turn red on a common scale.
+Missing evidence stays unknown. These are not waiting counts or performance scores.
+Charts start at recording coverage (08:00 in this fixture) and end at the selected
+moment or configured closing (17:00), whichever is earlier. Times sit below the line.
+Average completed-service duration remains visible. Replay follows the historical
+10-minute duration before 13:00 and 12 minutes afterwards, unless manually overridden.
 
 Phone preview: <http://pc.tail45dfdb.ts.net:8082/en/sign-in>. The feature's ignored local
 environment points API **3001** and Supabase **54321** at this same Tailscale host, so

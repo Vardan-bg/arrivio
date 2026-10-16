@@ -111,6 +111,16 @@ full shared schema to the user directly.
 
 ## Conventions
 
+- **Button theme contract**: use the shared Button variants. Secondary/ghost actions
+  rest transparent; use theme.buttonBorder / theme.buttonText and
+  theme.buttonPressedBackground for temporary press feedback. Filled primary/danger
+  actions pair their fill/pressed-fill tokens with textOnPrimary/textOnDanger.
+  Custom outlined icon actions use buttonBorder too. Never change border, background,
+  backgroundElement or backgroundSelected to fix button contrast: they also style
+  unrelated surfaces/selections. Keep Colors and global.css variables in sync, and
+  document any intentional semantic override near the component.
+
+
 - Path aliases: `@/*` -> `src/*`, `@/assets/*` -> `assets/*` (see
   `tsconfig.json`).
 - Component file names: kebab-case (`themed-text.tsx`, not `ThemedText.tsx`).

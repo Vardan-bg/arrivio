@@ -37,14 +37,38 @@ export function Button({
   const [pressed, setPressed] = useState(false);
   const theme = useTheme();
 
+  // Use button-specific tokens for transparent actions. Shared border/backgroundSelected
+  // also style cards, menus and selections: changing them to fix buttons affects other UI.
+  // Keep filled variants paired with their on-fill text tokens; caller overrides are
+  // reserved for explicit semantic variants (e.g. premium), not contrast workarounds.
   const palette =
     variant === 'primary'
-      ? { bg: theme.primary, bgPressed: theme.primaryPressed, color: theme.textOnPrimary, border: 'transparent' }
+      ? {
+          bg: theme.primary,
+          bgPressed: theme.primaryPressed,
+          color: theme.textOnPrimary,
+          border: 'transparent',
+        }
       : variant === 'danger'
-        ? { bg: theme.danger, bgPressed: theme.dangerPressed, color: theme.textOnDanger, border: 'transparent' }
+        ? {
+            bg: theme.danger,
+            bgPressed: theme.dangerPressed,
+            color: theme.textOnDanger,
+            border: 'transparent',
+          }
         : variant === 'secondary'
-          ? { bg: 'transparent', bgPressed: theme.backgroundSelected, color: theme.primary, border: theme.border }
-          : { bg: 'transparent', bgPressed: theme.backgroundSelected, color: theme.primary, border: 'transparent' };
+          ? {
+              bg: 'transparent',
+              bgPressed: theme.buttonPressedBackground,
+              color: theme.buttonText,
+              border: theme.buttonBorder,
+            }
+          : {
+              bg: 'transparent',
+              bgPressed: theme.buttonPressedBackground,
+              color: theme.buttonText,
+              border: 'transparent',
+            };
 
   const bg = pressed ? palette.bgPressed : palette.bg;
 
