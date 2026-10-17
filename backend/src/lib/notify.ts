@@ -1,6 +1,7 @@
 import { config } from '../config';
 import { sql } from '../db';
 import { emailConfigured, notificationEmail, sendMail } from './email';
+import { webUrl } from './urls';
 
 /**
  * Notification delivery (J1). One seam for every channel:
@@ -155,12 +156,18 @@ export async function dispatchNotification(row: {
       return 'skipped';
     }
     const queueId = typeof row.data?.queueId === 'string' ? row.data.queueId : null;
+    let url = config.appWebUrl;
+    if (queueId) {
+      const [queue] = await sql<{ default_locale: string | null }[]>`
+        select default_locale from queues where id = ${queueId}`;
+      url = webUrl(queue?.default_locale, `/queues/${queueId}`);
+    }
     const sent = await sendMail(
       notificationEmail({
         to,
         title: row.title,
         content: row.content ?? '',
-        url: queueId ? `${config.appWebUrl}/queues/${queueId}` : config.appWebUrl,
+        url,
       }),
     );
     error = sent ? null : 'email send failed';

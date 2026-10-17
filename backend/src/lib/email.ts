@@ -68,10 +68,12 @@ function link(url: string, label: string): string {
 
 /** Format an instant in the queue's timezone (falls back to UTC). */
 function formatInZone(iso: string, timeZone: string, options: Intl.DateTimeFormatOptions): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
   try {
-    return new Intl.DateTimeFormat('en-US', { ...options, timeZone }).format(new Date(iso));
+    return new Intl.DateTimeFormat('en-US', { ...options, timeZone }).format(date);
   } catch {
-    return new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(iso));
+    return new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(date);
   }
 }
 

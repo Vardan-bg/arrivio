@@ -121,12 +121,12 @@
     "transform": {
       "\\.[mc]js$": "babel-jest"
     },
-      "testPathIgnorePatterns": [
-        "/node_modules/",
-        "<rootDir>/e2e/",
-        "<rootDir>/backend/",
-        "<rootDir>/.tmp/"
-      ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/e2e/",
+      "<rootDir>/backend/",
+      "<rootDir>/.tmp/"
+    ],
     "transformIgnorePatterns": [
       "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|lucide-react-native)"
     ]

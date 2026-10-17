@@ -316,12 +316,11 @@ const QUEUES = [
     city: 'Yerevan', cc: 'AM', lat: 40.1420, lng: 44.3960, desc: 'Schedule an airport pickup.',
     services: { leaves: [['Airport Pickup', ['op-south']]] },
   },
-  // --- customer service (closed + categories) ---
+  // --- customer service (closed) ---
   {
     key: 'support-walkin', owner: 'owner-support', org: 'support', name: 'Support Window',
     mode: 'queue', status: 'closed', category: 'customer_service', visibility: 'listed', vm: 'qr', capacity: 20,
     city: 'Yerevan', cc: 'AM', lat: 40.1700, lng: 44.5300, desc: 'Temporarily closed support counter.',
-    categories: { parent: 'Support Categories', children: ['Billing', 'Technical'] },
   },
   // --- other (org-backed but unlisted) ---
   {
@@ -529,30 +528,17 @@ async function insertServices(q) {
   }
 }
 
-async function insertCategories(q) {
-  if (!q.categories) return;
-  const queueId = queues[q.key];
-  const parent = await sql`
-    insert into categories (queue_id, name) values (${queueId}, ${q.categories.parent}) returning id`;
-  q._categoryIds = { parent: parent[0].id, children: [] };
-  for (const name of q.categories.children) {
-    const c = await sql`
-      insert into categories (queue_id, parent_id, name) values (${queueId}, ${parent[0].id}, ${name}) returning id`;
-    q._categoryIds.children.push({ name, id: c[0].id });
-  }
-}
-
 let ticketSeq = 0;
 async function insertTicket(t, opts = {}) {
   const queueId = queues[t.queue];
   const rows = await sql`
     insert into tickets (
-      queue_id, user_id, category_id, assignment_id, status, position, slot_start, slot_end,
+      queue_id, user_id, assignment_id, status, position, slot_start, slot_end,
       verification_method, confirmation_code, booking_time, service_start_time, completion_time,
       ticket_number, check_in_deadline, payment_status, payment_id, amount_paid, platform_fee,
       org_payout, currency, client_id, client_paid
     ) values (
-      ${queueId}, ${users[t.user]}, ${t.categoryId ?? null}, ${t.assignment ?? null},
+      ${queueId}, ${users[t.user]}, ${t.assignment ?? null},
       ${t.status}::ticket_status, ${t.position ?? null},
       ${t.slotStart ? iso(t.slotStart) : null}::timestamptz, ${t.slotEnd ? iso(t.slotEnd) : null}::timestamptz,
       ${t.vm ?? 'none'}::verification_method, ${t.code ?? String(1000 + ++ticketSeq)},
@@ -630,7 +616,6 @@ async function seed() {
   console.log('Creating queues...');
   for (const q of QUEUES) await insertQueue(q);
   for (const q of QUEUES) await insertServices(q);
-  for (const q of QUEUES) await insertCategories(q);
   // Activate staffed booking queues (trigger-guarded).
   for (const q of QUEUES) {
     if (q.mode === 'booking' && q.status === 'active') {

@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { config } from '../config';
 import { sql } from '../db';
-import { monitorCredentialsEmail, sendMail } from '../lib/email';
+import { emailConfigured, monitorCredentialsEmail, sendMail } from '../lib/email';
+import { webUrl } from '../lib/urls';
 import { getStaffRole } from '../lib/tickets';
 import { gotrueCreateUser, gotrueDeleteUser, gotrueUpdateUserPassword } from '../lib/gotrue';
 
@@ -17,8 +17,11 @@ function monitorEmail(queueId: string): string {
  * hands them to the door staff. The password is never stored anywhere.
  */
 async function emailCredentials(queueId: string, email: string, password: string): Promise<void> {
-  const [row] = await sql<{ queue_name: string; owner_email: string | null }[]>`
-    select qw.name as queue_name, p.email as owner_email
+  if (!emailConfigured()) return;
+  const [row] = await sql<
+    { queue_name: string; owner_email: string | null; default_locale: string | null }[]
+  >`
+    select qw.name as queue_name, p.email as owner_email, qw.default_locale
     from queues_with_content qw
     join profiles p on p.id = qw.owner_id
     where qw.id = ${queueId}`;
@@ -29,7 +32,7 @@ async function emailCredentials(queueId: string, email: string, password: string
       queueName: row.queue_name,
       monitorEmail: email,
       password,
-      signInUrl: `${config.appWebUrl}/monitor/${queueId}/sign-in`,
+      signInUrl: webUrl(row.default_locale, `/monitor/${queueId}/sign-in`),
     }),
   );
 }

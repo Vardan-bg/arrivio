@@ -76,7 +76,7 @@ function QueueChip({
 }
 
 /** Collapsible key for the chip indicators (status, link, paid, live counts). */
-function ChipLegend() {
+function ChipLegend({ serving, waiting }: { serving: number; waiting: number }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [open, setOpen] = useState(false);
@@ -131,11 +131,11 @@ function ChipLegend() {
             <ThemedText type="small" themeColor="textSecondary">{t('home.legendPaid')}</ThemedText>
           </View>
           <View style={styles.legendItem}>
-            {legendBadge(theme.info, '2')}
+            {legendBadge(theme.info, String(serving))}
             <ThemedText type="small" themeColor="textSecondary">{t('home.legendServing')}</ThemedText>
           </View>
           <View style={styles.legendItem}>
-            {legendBadge(theme.warning, '5')}
+            {legendBadge(theme.warning, String(waiting))}
             <ThemedText type="small" themeColor="textSecondary">{t('home.legendWaiting')}</ThemedText>
           </View>
         </View>
@@ -310,7 +310,7 @@ export default function OwnerDashboard() {
           </ThemedView>
         ) : (
           <>
-            <ChipLegend />
+            <ChipLegend serving={totals.serving} waiting={totals.waiting} />
 
             {org && (
               <View style={styles.section}>

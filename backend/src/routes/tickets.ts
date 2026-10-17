@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 
-import { config } from '../config';
 import { sql } from '../db';
 import { bookTicket } from '../lib/booking';
-import { bookingConfirmationEmail, sendMail } from '../lib/email';
+import { bookingConfirmationEmail, emailConfigured, sendMail } from '../lib/email';
+import { webUrl } from '../lib/urls';
 import { hasFeature } from '../lib/entitlements';
 import {
   cancelTicket,
@@ -77,22 +77,27 @@ export async function ticketRoutes(app: FastifyInstance) {
       return reply.code(code).send({ error: result.error, code: result.code });
     }
     // Best-effort confirmation email; the booking itself never fails on mail.
-    const [queueInfo] = await sql<{ name: string; organization_name: string | null; timezone: string }[]>`
-      select name, organization_name, timezone from queues_with_content where id = ${queueId}`;
-    const [profile] = await sql<{ email: string | null }[]>`
-      select email from profiles where id = ${request.userId}`;
-    void sendMail(
-      bookingConfirmationEmail({
-        to: profile?.email ?? null,
-        queueName: queueInfo?.name ?? '',
-        organizationName: queueInfo?.organization_name ?? null,
-        slotStart: result.ticket.slot_start,
-        ticketNumber: result.ticket.ticket_number,
-        confirmationCode: result.ticket.confirmation_code,
-        timezone: queueInfo?.timezone ?? 'UTC',
-        queueUrl: `${config.appWebUrl}/queues/${queueId}`,
-      }),
-    );
+    if (emailConfigured()) {
+      const [queueInfo] = await sql<
+        { name: string; organization_name: string | null; timezone: string; default_locale: string | null }[]
+      >`
+        select name, organization_name, timezone, default_locale
+        from queues_with_content where id = ${queueId}`;
+      const [profile] = await sql<{ email: string | null }[]>`
+        select email from profiles where id = ${request.userId}`;
+      void sendMail(
+        bookingConfirmationEmail({
+          to: profile?.email ?? null,
+          queueName: queueInfo?.name ?? '',
+          organizationName: queueInfo?.organization_name ?? null,
+          slotStart: result.ticket.slot_start,
+          ticketNumber: result.ticket.ticket_number,
+          confirmationCode: result.ticket.confirmation_code,
+          timezone: queueInfo?.timezone ?? 'UTC',
+          queueUrl: webUrl(queueInfo?.default_locale, `/queues/${queueId}`),
+        }),
+      );
+    }
     return { ticket: result.ticket };
   });
 
