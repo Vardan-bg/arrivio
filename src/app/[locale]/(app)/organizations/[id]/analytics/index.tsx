@@ -265,19 +265,6 @@ export default function AnalyticsScreen() {
                   ))}
                 </ThemedView>
               )}
-
-              {/* Categories */}
-              {p.categories.filter((c) => c.tickets > 0).length > 0 && (
-                <ThemedView style={[styles.section, { borderColor: theme.border }]}>
-                  <ThemedText type="subtitle">{t('org.categoryUsage')}</ThemedText>
-                  {p.categories.filter((c) => c.tickets > 0).map((c) => (
-                    <ThemedView key={c.name} style={styles.detailRow}>
-                      <ThemedText type="small">{c.name}</ThemedText>
-                      <ThemedText type="smallBold">{c.tickets}</ThemedText>
-                    </ThemedView>
-                  ))}
-                </ThemedView>
-              )}
             </>
           ) : null}
 

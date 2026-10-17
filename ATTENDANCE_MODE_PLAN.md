@@ -1,7 +1,20 @@
 # Arrivio Attendance Mode Plan
 
 Status: MVP implemented; release hardening remains
-Last updated: 2026-10-08
+Last updated: 2026-10-17
+
+## Product decisions (2026-10-17)
+
+- **Email delivery is wired** (Resend via `backend/src/lib/email.ts`; `EMAIL_PROVIDER=resend`).
+  Deploy step left: verify a domain in Resend (DNS) — until then the sandbox sender only
+  reaches the account owner. The confirmation email carries the check-in code, so a guest can
+  be checked in by staff manual lookup without the app (the "OTP fallback" in effect).
+- **Geolocation check-in is cancelled.** Not implemented and will not be; the
+  `verification_method` enum keeps the value for compatibility.
+- **Event visibility is inherited from the queue** (`queues.visibility = listed|unlisted`),
+  not stored per occurrence. The MVP list below still says "private, unlisted, and public" —
+  treat that as the desired end state if per-event visibility is ever needed; today a third
+  level does not exist.
 
 ## Product decision
 
@@ -190,7 +203,8 @@ All attendance writes go through Fastify. Client-side direct updates to tickets 
 - [x] Add guest registration token flow
 - [x] Add calendar sharing
 - [x] Add optional Resend confirmation email adapter
-- [ ] Configure email provider in deployment
+- [x] Configure email provider (Resend key + `EMAIL_PROVIDER=resend` in `backend/.env`) —
+      production step left: verify the sending domain in Resend
 - [x] Restore encrypted QR and recovery credentials after page reload
 - [x] Add organizer roster and manual registration
 - [x] Add QR/manual online check-in

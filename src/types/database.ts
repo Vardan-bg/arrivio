@@ -361,110 +361,6 @@ export type Database = {
           },
         ]
       }
-      categories: {
-        Row: {
-          created_at: string
-          description: string | null
-          id: string
-          name: string
-          parent_id: string | null
-          queue_id: string
-          updated_at: string
-        }
-        Insert: {
-          created_at?: string
-          description?: string | null
-          id?: string
-          name: string
-          parent_id?: string | null
-          queue_id: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          description?: string | null
-          id?: string
-          name?: string
-          parent_id?: string | null
-          queue_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "categories_parent_id_fkey"
-            columns: ["parent_id"]
-            isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "categories_queue_id_fkey"
-            columns: ["queue_id"]
-            isOneToOne: false
-            referencedRelation: "queues"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "categories_queue_id_fkey"
-            columns: ["queue_id"]
-            isOneToOne: false
-            referencedRelation: "queues_with_content"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      category_translations: {
-        Row: {
-          category_id: string
-          description: string | null
-          field_hashes: Json
-          locale: string
-          name: string | null
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          category_id: string
-          description?: string | null
-          field_hashes?: Json
-          locale: string
-          name?: string | null
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          category_id?: string
-          description?: string | null
-          field_hashes?: Json
-          locale?: string
-          name?: string | null
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "category_translations_category_id_fkey"
-            columns: ["category_id"]
-            isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "category_translations_locale_fkey"
-            columns: ["locale"]
-            isOneToOne: false
-            referencedRelation: "languages"
-            referencedColumns: ["code"]
-          },
-          {
-            foreignKeyName: "category_translations_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       clients: {
         Row: {
           created_at: string
@@ -1934,7 +1830,6 @@ export type Database = {
           amount_paid: number | null
           assignment_id: string | null
           booking_time: string
-          category_id: string | null
           check_in_deadline: string | null
           checked_in_at: string | null
           client_id: string | null
@@ -1963,7 +1858,6 @@ export type Database = {
           amount_paid?: number | null
           assignment_id?: string | null
           booking_time?: string
-          category_id?: string | null
           check_in_deadline?: string | null
           checked_in_at?: string | null
           client_id?: string | null
@@ -1992,7 +1886,6 @@ export type Database = {
           amount_paid?: number | null
           assignment_id?: string | null
           booking_time?: string
-          category_id?: string | null
           check_in_deadline?: string | null
           checked_in_at?: string | null
           client_id?: string | null
@@ -2023,13 +1916,6 @@ export type Database = {
             columns: ["assignment_id"]
             isOneToOne: false
             referencedRelation: "queue_assignments"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "tickets_category_id_fkey"
-            columns: ["category_id"]
-            isOneToOne: false
-            referencedRelation: "categories"
             referencedColumns: ["id"]
           },
           {

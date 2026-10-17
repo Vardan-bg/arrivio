@@ -1,5 +1,10 @@
 import { setCurrentLocale } from '@/lib/i18n/current';
-import { dashboardForRole, signOutLanding } from '@/lib/role-dashboards';
+import {
+  availableRolesFor,
+  dashboardForRole,
+  roleForPath,
+  signOutLanding,
+} from '@/lib/role-dashboards';
 
 /**
  * Regression: the role→dashboard map used to be a module-level constant, so
@@ -54,5 +59,63 @@ describe('sign-out landing', () => {
     setCurrentLocale('hy');
     expect(signOutLanding('/hy/owner')).toBe('/hy/owner/sign-in');
     expect(signOutLanding('/hy')).toBe('/hy');
+  });
+});
+
+/**
+ * The view follows the area the visitor opened: an owner landing on the user
+ * home (`/en`) is in the user view, not the persisted owner view.
+ */
+describe('role for path', () => {
+  afterEach(() => setCurrentLocale('en'));
+
+  it('treats the home and public pages as the user view', () => {
+    setCurrentLocale('en');
+    expect(roleForPath('/en')).toBe('user');
+    expect(roleForPath('/en/browse')).toBe('user');
+    expect(roleForPath('/en/queues/1')).toBe('user');
+    expect(roleForPath('/en/events/abc')).toBe('user');
+    expect(roleForPath('/en/user/watches')).toBe('user');
+  });
+
+  it('maps each area route to its role', () => {
+    setCurrentLocale('en');
+    expect(roleForPath('/en/owner')).toBe('owner');
+    expect(roleForPath('/en/owner/queues/1')).toBe('owner');
+    expect(roleForPath('/en/organizations/1')).toBe('owner');
+    expect(roleForPath('/en/create-org')).toBe('owner');
+    expect(roleForPath('/en/invitations')).toBe('owner');
+    expect(roleForPath('/en/queues/create')).toBe('owner');
+    expect(roleForPath('/en/operator')).toBe('operator');
+    expect(roleForPath('/en/admin/orgs')).toBe('reviewer');
+    expect(roleForPath('/en/admin/seo')).toBe('reviewer');
+    expect(roleForPath('/en/monitor/abc')).toBe('monitor');
+  });
+
+  it('is locale-aware', () => {
+    setCurrentLocale('hy');
+    expect(roleForPath('/hy/owner')).toBe('owner');
+    expect(roleForPath('/hy')).toBe('user');
+  });
+});
+
+/**
+ * Every account, whatever its role flags, is a user: `user` is always available
+ * (also the prerequisite for switching back to the user view from any area).
+ */
+describe('available roles', () => {
+  it('always includes the user view', () => {
+    expect(availableRolesFor({ is_queue_owner: false, is_operator: false })).toEqual(['user']);
+    expect(availableRolesFor({ is_queue_owner: true, is_operator: false })[0]).toBe('user');
+    expect(availableRolesFor({ is_queue_owner: false, is_operator: true })[0]).toBe('user');
+    expect(availableRolesFor({ is_queue_owner: false, is_operator: false, is_admin: true })[0]).toBe(
+      'user',
+    );
+  });
+
+  it('adds the role flags it holds, after user', () => {
+    expect(
+      availableRolesFor({ is_queue_owner: true, is_operator: true, is_reviewer: true }),
+    ).toEqual(['user', 'owner', 'operator', 'reviewer']);
   });
 });

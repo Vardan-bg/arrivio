@@ -23,6 +23,11 @@
 
 ## Phase B — Operator tools + booking correctness (next)
 
+> Status 2026-10: closed/obsolete — see `TASKS.md` §I2. Duty actions, WS realtime,
+> double-book/per-service capacity and position recompute shipped; the category-filtered
+> view and customer one-tap walk-in belonged to the retired legacy `categories`/walk-in
+> FIFO (operator filtering is by assignment/service now).
+
 1. Operator duty: call next / start serve / complete / no-show per ticket; filtered view by
    operator's assigned categories (ticket routing) — q-master Phase 2 parity.
 2. Realtime: Supabase Realtime subscriptions on tickets for position/wait updates on user ticket
@@ -34,8 +39,14 @@
 
 ## Phase C — Verification + notifications
 
+> Status 2026-10: QR shipped (attendance + queue tickets); notifications infra (J1) plus an
+> email channel are live (reminders fall back to email when the user has no device token).
+> **Geolocation check-in is cancelled by product.** OTP fallback is covered by the check-in
+> code in the attendance confirmation email plus manual staff lookup.
+
 1. QR: ticket QR generation (confirmation payload), operator scan-to-check-in (set checked_in_at).
-2. Geolocation check-in: verify user within queue radius (expo-location already present).
+2. ~~Geolocation check-in: verify user within queue radius~~ — **cancelled (product decision,
+   2026-10-17)**.
 3. OTP fallback: 6-digit code via email (Supabase Edge Function + email provider).
 4. Notifications: ticket_called / position<5 / completed via Expo push tokens + notifications
    table rows; Edge Function trigger on ticket status change.
@@ -106,10 +117,11 @@ org presence.
 
 ## Known technical debt
 
-- Legacy `categories` TABLE (per-queue tree) is superseded by `queue_assignments`; 0 tickets use
-  `tickets.category_id`. Deprecate table + FK. NOTE: top-level `QUEUE_CATEGORIES` constant
-  (healthcare/finance/...) on `queues.category` is INTENTIONAL (org/queue classification) — keep.
-- ticket_status uses 'pending' where product language is "Waiting" — consider enum rename
-  (pending → waiting) with migration; touches operator filters.
+- ~~Legacy `categories` TABLE~~ — **dropped** (migration `20261030000000_drop_legacy_categories.sql`,
+  live + local). NOTE: top-level `QUEUE_CATEGORIES` constant (healthcare/finance/...) on
+  `queues.category` is INTENTIONAL (org/queue classification) — keep.
+- ~~ticket_status uses 'pending'~~ — **already `waiting`** in the baseline enum; i18n matches.
 - Dashboards use hidden headers + inline header dupes — unify with visible headers everywhere.
-- No automated tests — add Playwright e2e for: browse→book→cancel, operator call-next, guards.
+  Open (`TASKS.md` §I5).
+- E2E: `home.spec.ts` + `attendance.spec.ts` exist; browse→book→cancel, operator call-next,
+  scan/manual check-in/undo/no-show and guard cover still missing.

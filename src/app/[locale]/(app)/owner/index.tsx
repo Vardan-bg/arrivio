@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
-import { Building2, ChevronRight, CreditCard, Link2 } from 'lucide-react-native';
+import { Building2, ChevronDown, ChevronRight, CreditCard, Info, Link2 } from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -25,6 +25,137 @@ function statusColor(status: string, theme: ReturnType<typeof useTheme>) {
   if (status === 'active') return theme.success;
   if (status === 'paused') return theme.warning;
   return theme.textSecondary;
+}
+
+/**
+ * One queue tile. Grows to fill the row (up to `maxWidth`) so long names show
+ * without the old fixed 150px cap, with the live indicators pinned right.
+ */
+function QueueChip({
+  queue,
+  live,
+  onPress,
+}: {
+  queue: Queue;
+  live?: QueueLiveCounts;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const waiting = live?.waiting ?? 0;
+  const serving = (live?.called ?? 0) + (live?.inProgress ?? 0);
+  const statusLabel = t(`queue.statusName.${queue.status}`);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[queue.name, statusLabel].filter(Boolean).join(', ')}
+      style={[styles.chip, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
+    >
+      <View style={[styles.dot, { backgroundColor: statusColor(queue.status, theme) }]} />
+      <ThemedText type="small" numberOfLines={1} style={styles.chipName}>
+        {queue.name}
+      </ThemedText>
+      <View style={styles.chipMeta}>
+        {!queue.organization_id && <Link2 size={13} color={theme.textSecondary} />}
+        {queue.is_paid && <CreditCard size={13} color={theme.textSecondary} />}
+        {serving > 0 && (
+          <View style={[styles.chipBadge, { backgroundColor: theme.info }]}>
+            <ThemedText style={styles.chipBadgeText}>{serving}</ThemedText>
+          </View>
+        )}
+        {waiting > 0 && (
+          <View style={[styles.chipBadge, { backgroundColor: theme.warning }]}>
+            <ThemedText style={styles.chipBadgeText}>{waiting}</ThemedText>
+          </View>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Collapsible key for the chip indicators (status, link, paid, live counts). */
+function ChipLegend() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+
+  const legendDot = (color: string) => (
+    <View style={[styles.dot, { backgroundColor: color }]} />
+  );
+  const legendBadge = (color: string, sample: string) => (
+    <View style={[styles.chipBadge, { backgroundColor: color }]}>
+      <ThemedText style={styles.chipBadgeText}>{sample}</ThemedText>
+    </View>
+  );
+
+  return (
+    <View style={[styles.legend, { borderColor: theme.border }]}>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={styles.legendHead}
+      >
+        <Info size={15} color={theme.textSecondary} />
+        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.legendHeadText}>
+          {t('home.legendHint')}
+        </ThemedText>
+        <ChevronDown
+          size={16}
+          color={theme.textSecondary}
+          style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
+        />
+      </Pressable>
+      {open && (
+        <View style={styles.legendItems}>
+          <View style={styles.legendItem}>
+            {legendDot(theme.success)}
+            <ThemedText type="small" themeColor="textSecondary">{t('queue.statusName.active')}</ThemedText>
+          </View>
+          <View style={styles.legendItem}>
+            {legendDot(theme.warning)}
+            <ThemedText type="small" themeColor="textSecondary">{t('queue.statusName.paused')}</ThemedText>
+          </View>
+          <View style={styles.legendItem}>
+            {legendDot(theme.textSecondary)}
+            <ThemedText type="small" themeColor="textSecondary">{t('queue.statusName.closed')}</ThemedText>
+          </View>
+          <View style={styles.legendItem}>
+            <Link2 size={13} color={theme.textSecondary} />
+            <ThemedText type="small" themeColor="textSecondary">{t('home.legendDirect')}</ThemedText>
+          </View>
+          <View style={styles.legendItem}>
+            <CreditCard size={13} color={theme.textSecondary} />
+            <ThemedText type="small" themeColor="textSecondary">{t('home.legendPaid')}</ThemedText>
+          </View>
+          <View style={styles.legendItem}>
+            {legendBadge(theme.info, '2')}
+            <ThemedText type="small" themeColor="textSecondary">{t('home.legendServing')}</ThemedText>
+          </View>
+          <View style={styles.legendItem}>
+            {legendBadge(theme.warning, '5')}
+            <ThemedText type="small" themeColor="textSecondary">{t('home.legendWaiting')}</ThemedText>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function SectionHead({ label, count }: { label: string; count: number }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.sectionHead}>
+      <ThemedText type="smallBold" themeColor="textSecondary">{label}</ThemedText>
+      <View style={[styles.sectionCount, { backgroundColor: theme.backgroundElement }]}>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.sectionCountText}>
+          {count}
+        </ThemedText>
+      </View>
+    </View>
+  );
 }
 
 export default function OwnerDashboard() {
@@ -89,41 +220,16 @@ export default function OwnerDashboard() {
     [queues]
   );
 
+  const openQueue = useCallback((id: string) => {
+    router.push(`${lhref('')}/owner/queues/${id}` as any);
+  }, []);
+
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     load()
       .catch(() => {})
       .finally(() => setRefreshing(false));
   }, [load]);
-
-  function renderQueueChip(queue: Queue) {
-    const live = counts[queue.id];
-    const waitingNow = live?.waiting ?? 0;
-    const servingNow = (live?.called ?? 0) + (live?.inProgress ?? 0);
-    return (
-      <Pressable
-        key={queue.id}
-        onPress={() => router.push(`${lhref('')}/owner/queues/${queue.id}` as any)}
-        accessibilityRole="button"
-        style={[styles.chip, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
-      >
-        <View style={[styles.dot, { backgroundColor: statusColor(queue.status, theme) }]} />
-        <ThemedText type="small" numberOfLines={1} style={styles.chipName}>{queue.name}</ThemedText>
-        {!queue.organization_id && <Link2 size={13} color={theme.textSecondary} />}
-        {queue.is_paid && <CreditCard size={13} color={theme.textSecondary} />}
-        {servingNow > 0 && (
-          <View style={[styles.chipBadge, { backgroundColor: theme.info }]}>
-            <ThemedText style={styles.chipBadgeText}>{servingNow}</ThemedText>
-          </View>
-        )}
-        {waitingNow > 0 && (
-          <View style={[styles.chipBadge, { backgroundColor: theme.warning }]}>
-            <ThemedText style={styles.chipBadgeText}>{waitingNow}</ThemedText>
-          </View>
-        )}
-      </Pressable>
-    );
-  }
 
   if (loading) {
     return (
@@ -163,12 +269,12 @@ export default function OwnerDashboard() {
           <Pressable
             onPress={() => router.push(`${lhref('')}/organizations/${org.id}` as any)}
             accessibilityRole="button"
-            style={[styles.orgStrip, { borderColor: theme.border }]}
+            style={[styles.orgStrip, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
           >
             <Building2 size={18} color={theme.text} />
             <View style={styles.orgStripBody}>
               <ThemedText style={styles.orgName} numberOfLines={1}>{org.name}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
                 {org.status === 'confirmed'
                   ? [org.address, t('browse.queueCount', { count: orgQueues.length })].filter(Boolean).join(' · ')
                   : t(`org.status.${org.status}`)}
@@ -204,11 +310,15 @@ export default function OwnerDashboard() {
           </ThemedView>
         ) : (
           <>
+            <ChipLegend />
+
             {org && (
               <View style={styles.section}>
-                <ThemedText type="smallBold" themeColor="textSecondary">{t('home.sectionOrgQueues')}</ThemedText>
+                <SectionHead label={t('home.sectionOrgQueues')} count={orgQueues.length} />
                 <View style={styles.chipsRow}>
-                  {orgQueues.map(renderQueueChip)}
+                  {orgQueues.map((q) => (
+                    <QueueChip key={q.id} queue={q} live={counts[q.id]} onPress={() => openQueue(q.id)} />
+                  ))}
                 </View>
                 {orgQueues.length === 0 && (
                   <ThemedText type="small" themeColor="textSecondary">{t('home.noOrgQueues')}</ThemedText>
@@ -217,10 +327,12 @@ export default function OwnerDashboard() {
             )}
 
             <View style={styles.section}>
-              <ThemedText type="smallBold" themeColor="textSecondary">{t('home.sectionDirectQueues')}</ThemedText>
+              <SectionHead label={t('home.sectionDirectQueues')} count={directQueues.length} />
               <ThemedText type="small" themeColor="textSecondary">{t('home.directHint')}</ThemedText>
               <View style={styles.chipsRow}>
-                {directQueues.map(renderQueueChip)}
+                {directQueues.map((q) => (
+                  <QueueChip key={q.id} queue={q} live={counts[q.id]} onPress={() => openQueue(q.id)} />
+                ))}
               </View>
               {directQueues.length === 0 && (
                 <ThemedText type="small" themeColor="textSecondary">{t('home.noDirectQueues')}</ThemedText>
@@ -239,7 +351,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.two, padding: Spacing.four },
   list: { padding: Spacing.four, gap: Spacing.three, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
-  greetingBlock: { flexShrink: 1 },
+  greetingBlock: { flexShrink: 1, gap: Spacing.half },
   greeting: { fontSize: 22, fontWeight: '700', lineHeight: 28 },
   statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   orgStrip: {
@@ -249,16 +361,24 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     borderRadius: Spacing.three,
     borderWidth: 1,
-    backgroundColor: 'transparent',
   },
   orgStripBody: { flex: 1, gap: Spacing.half },
   orgName: { fontSize: 17, fontWeight: '700', lineHeight: 22 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, borderRadius: 999, borderWidth: 1 },
+  legend: { borderRadius: Spacing.three, borderWidth: 1, overflow: 'hidden' },
+  legendHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  legendHeadText: { flex: 1 },
+  legendItems: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   section: { gap: Spacing.two },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  sectionCount: { minWidth: 22, paddingHorizontal: Spacing.one, paddingVertical: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  sectionCountText: { fontSize: 12, lineHeight: 16 },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one, borderRadius: 999, borderWidth: 1, maxWidth: '100%' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 999, borderWidth: 1, flexGrow: 1, flexBasis: 190, maxWidth: 400 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  chipName: { maxWidth: 150 },
+  chipName: { flexShrink: 1 },
+  chipMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, marginLeft: 'auto' },
   chipBadge: { minWidth: 18, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 999, alignItems: 'center' },
   chipBadgeText: { color: '#ffffff', fontSize: 12, lineHeight: 16, fontWeight: '700' },
   emptyCard: { padding: Spacing.three, borderRadius: Spacing.three, borderWidth: 1, gap: Spacing.two, alignItems: 'flex-start' },

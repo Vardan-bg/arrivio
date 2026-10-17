@@ -261,7 +261,42 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
-### List/grid record layout toggle (current session)
+### Transactional email everywhere + legacy categories dropped (current session)
+
+**Email (Resend) is now the single transactional layer.** `backend/src/lib/email.ts` owns
+`emailConfigured()`/`sendMail()` plus pure template builders (`attendanceConfirmationEmail`,
+`bookingConfirmationEmail`, `operatorInvitationEmail`, `monitorCredentialsEmail`,
+`notificationEmail`) — sending is best-effort, never throws, silent no-op when
+`EMAIL_PROVIDER != resend` or the key is absent. Wired flows: attendance confirmation
+(existing; times now formatted in the occurrence timezone, not server-local),
+**booking confirmation** (`POST /api/tickets/book`), **operator invitation**
+(`/api/operators/invite` → link to `/invitations`), **turnstile-console credentials**
+(monitor create + password change, emailed to the queue owner — the password is still never
+stored), and the **notification outbox `email` channel**: `dispatchNotification` looks up
+`profiles.email`; `enqueueDueReminders` picks `email` when the user has no device token
+(candidates query gains `has_push`), push stays primary. `backend/.env` has
+`EMAIL_PROVIDER=resend` + the key; `.env.example` documents it.
+**Deploy caveat:** no domain is verified in the Resend account, so `EMAIL_FROM` currently
+uses the sandbox `onboarding@resend.dev`, which only reaches the account owner — verify a
+domain (DNS) and switch to `noreply@arrivio.app` for real recipients. Tests pin
+`EMAIL_PROVIDER=none`/`RESEND_API_KEY=''` in `tests/vitest.config.ts` (a live key in
+`backend/.env` would otherwise make the reminder test attempt a real send); template tests in
+`backend/tests/email.test.ts`.
+
+**Legacy `categories` removed** (migration `20261030000000_drop_legacy_categories.sql`,
+applied live via MCP + local; version recorded in the local history table). Dropped
+`categories`, `category_translations` and `tickets.category_id` (never written by booking —
+`assignment_id` replaced it; 0 rows). Premium analytics lost its category block
+(`backend/src/routes/analytics.ts`, `src/lib/api/analytics.ts`, analytics screen); the dead
+client `src/lib/api/categories.ts` is gone. The `QUEUE_CATEGORIES` constant on
+`queues.category` is intentional and stays.
+
+**Product decisions recorded:** geolocation check-in is cancelled (docs updated in
+`DEVELOPMENT_PLAN.md`, `TASKS.md` §I, `ATTENDANCE_MODE_PLAN.md`); event visibility stays
+inherited from `queues.visibility` (no per-occurrence column); `pending → waiting` was
+already done (baseline enum has no `pending`).
+
+### List/grid record layout toggle (previous session)
 
 Added a user-facing **list ⇄ grid** switch for record collections. It never
 existed before (the earlier search for one came up empty).

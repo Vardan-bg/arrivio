@@ -1,10 +1,13 @@
 import { config } from '../config';
 import { sql } from '../db';
+import { emailConfigured, notificationEmail, sendMail } from './email';
 
 /**
  * Notification delivery (J1). One seam for every channel:
  *
  *   push      → Expo Push API (works from Expo Go on a physical device)
+ *   email     → Resend (used when the user has no device token, or when a row
+ *               is explicitly enqueued with channel 'email')
  *   sms/whatsapp → no-op stub until a paid provider is chosen
  *
  * Reminders are written to the `notifications` outbox by the scheduler and
@@ -139,6 +142,29 @@ export async function dispatchNotification(row: {
         delivered = true;
       }
     }
+  } else if (row.channel === 'email') {
+    if (!emailConfigured()) {
+      await mark(row.id, 'skipped', 'email provider not configured');
+      return 'skipped';
+    }
+    const owner = await sql<{ email: string | null }[]>`
+      select email from profiles where id = ${row.user_id}`;
+    const to = owner[0]?.email ?? null;
+    if (!to) {
+      await mark(row.id, 'skipped', 'no email address');
+      return 'skipped';
+    }
+    const queueId = typeof row.data?.queueId === 'string' ? row.data.queueId : null;
+    const sent = await sendMail(
+      notificationEmail({
+        to,
+        title: row.title,
+        content: row.content ?? '',
+        url: queueId ? `${config.appWebUrl}/queues/${queueId}` : config.appWebUrl,
+      }),
+    );
+    error = sent ? null : 'email send failed';
+    delivered = sent;
   } else if (row.channel === 'sms' || row.channel === 'whatsapp') {
     const owner = await sql<{ phone: string | null }[]>`
       select phone from profiles where id = ${row.user_id}`;

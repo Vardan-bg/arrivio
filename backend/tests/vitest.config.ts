@@ -21,6 +21,11 @@ export default defineConfig({
       // values already present in process.env.
       GOOGLE_TRANSLATE_API_KEY: '',
       AZURE_TRANSLATOR_KEY: '',
+      // backend/.env sets EMAIL_PROVIDER=resend for local dev; tests must never
+      // call Resend (the email channel would fall back for token-less users and
+      // turn the reminder test's `skipped` into a network attempt).
+      EMAIL_PROVIDER: 'none',
+      RESEND_API_KEY: '',
     },
   },
 });

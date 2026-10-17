@@ -42,7 +42,6 @@ type PremiumAnalytics = {
   revenue: { total: number; fees: number; netPayout: number; paidTickets: number };
   ticketVolume: number;
   trends: { daily: { date: string; tickets: number; revenue: number }[] };
-  categories: { name: string; tickets: number }[];
   globalAssignments: AssignmentStat[];
   queueDetails: {
     id: string;
@@ -152,7 +151,6 @@ export async function analyticsRoutes(app: FastifyInstance) {
           revenue: { total: 0, fees: 0, netPayout: 0, paidTickets: 0 },
           ticketVolume: 0,
           trends: { daily: [] },
-          categories: [],
           globalAssignments: [],
           queueDetails: [],
         };
@@ -161,10 +159,10 @@ export async function analyticsRoutes(app: FastifyInstance) {
 
       const ticketRows = cutoff
         ? await sql`
-            select status, payment_status, amount_paid, platform_fee, org_payout, created_at, category_id, assignment_id, queue_id
+            select status, payment_status, amount_paid, platform_fee, org_payout, created_at, assignment_id, queue_id
             from tickets where queue_id = any(${queueIds}) and created_at >= ${cutoff}`
         : await sql`
-            select status, payment_status, amount_paid, platform_fee, org_payout, created_at, category_id, assignment_id, queue_id
+            select status, payment_status, amount_paid, platform_fee, org_payout, created_at, assignment_id, queue_id
             from tickets where queue_id = any(${queueIds})`;
 
       const tickets = (ticketRows as Array<Record<string, unknown>>).map((r) => ({
@@ -174,13 +172,9 @@ export async function analyticsRoutes(app: FastifyInstance) {
         platform_fee: Number(r.platform_fee ?? 0),
         org_payout: Number(r.org_payout ?? 0),
         created_at: new Date(r.created_at as string),
-        category_id: (r.category_id as string) ?? null,
         assignment_id: (r.assignment_id as string) ?? null,
         queue_id: r.queue_id as string,
       }));
-
-      const categories = await sql<{ id: string; name: string }[]>`
-        select id, name from categories where queue_id = any(${queueIds})`;
 
       const assignments = await sql<{ id: string; name: string; scope: string; queue_id: string | null }[]>`
         select id, name, scope, queue_id from queue_assignments
@@ -251,16 +245,6 @@ export async function analyticsRoutes(app: FastifyInstance) {
       }
       daily.sort((a, b) => a.date.localeCompare(b.date));
 
-      const catMap = new Map<string, { name: string; tickets: number }>();
-      for (const c of categories) catMap.set(c.id, { name: c.name, tickets: 0 });
-      for (const r of tickets) {
-        if (r.category_id) {
-          const e = catMap.get(r.category_id);
-          if (e) e.tickets += 1;
-        }
-      }
-      const categoryStats = [...catMap.values()].sort((a, b) => b.tickets - a.tickets);
-
       const globalAsgns = assignments.filter((a) => a.scope === 'org');
       const localAsgns = assignments.filter((a) => a.scope === 'queue');
       const opAssignmentMap = new Map<string, Set<string>>();
@@ -326,7 +310,6 @@ const queueOpIds = new Set(queueOps.filter((qo) => qo.queue_id === queue.id).map
         revenue,
         ticketVolume: tickets.length,
         trends: { daily },
-        categories: categoryStats,
         globalAssignments: globalAssignmentStats,
         queueDetails,
       };

@@ -10,6 +10,8 @@ import { NoIndexHead } from '@/components/no-index-head';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useLocale } from '@/contexts/locale';
+import { useAuth } from '@/contexts/auth';
+import { roleForPath } from '@/lib/role-dashboards';
 import { getBuildInstance, resolveBuildLanguages } from '@/lib/i18n/build';
 import { primePublicDiscovery } from '@/lib/public/discovery';
 
@@ -34,6 +36,7 @@ export default function LocaleLayout() {
   const { locale } = useLocalSearchParams<{ locale: string }>();
   const { setLocale } = useLocale();
   const pathname = usePathname();
+  const { user, activeView, availableRoles, switchView } = useAuth();
   // Location control belongs to the main home only (it decides the feed).
   const isHome = /^\/[^/]+\/?$/.test(pathname);
   // Booking/watch are user actions — keep them out of search results.
@@ -43,6 +46,15 @@ export default function LocaleLayout() {
   useEffect(() => {
     if (locale) setLocale(locale, { persist: false });
   }, [locale, setLocale]);
+
+  // Keep the active view in step with the area the visitor actually opened: a
+  // non-user role landing on the user home (`/en`) must show the user view, and
+  // a persisted value from a previous area must not leak across areas.
+  useEffect(() => {
+    if (!user) return;
+    const role = roleForPath(pathname);
+    if (role !== activeView && availableRoles.includes(role)) switchView(role);
+  }, [user, pathname, activeView, availableRoles, switchView]);
 
   const tree = (
     <Fragment>

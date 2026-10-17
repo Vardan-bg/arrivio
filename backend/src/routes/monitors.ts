@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { config } from '../config';
 import { sql } from '../db';
+import { monitorCredentialsEmail, sendMail } from '../lib/email';
 import { getStaffRole } from '../lib/tickets';
 import { gotrueCreateUser, gotrueDeleteUser, gotrueUpdateUserPassword } from '../lib/gotrue';
 
@@ -8,6 +10,28 @@ const MONITOR_DOMAIN = '@arrivio.app';
 
 function monitorEmail(queueId: string): string {
   return `qm-${queueId.slice(0, 8)}${MONITOR_DOMAIN}`;
+}
+
+/**
+ * Send the (one-time visible) console credentials to the queue owner, who
+ * hands them to the door staff. The password is never stored anywhere.
+ */
+async function emailCredentials(queueId: string, email: string, password: string): Promise<void> {
+  const [row] = await sql<{ queue_name: string; owner_email: string | null }[]>`
+    select qw.name as queue_name, p.email as owner_email
+    from queues_with_content qw
+    join profiles p on p.id = qw.owner_id
+    where qw.id = ${queueId}`;
+  if (!row?.owner_email) return;
+  await sendMail(
+    monitorCredentialsEmail({
+      to: row.owner_email,
+      queueName: row.queue_name,
+      monitorEmail: email,
+      password,
+      signInUrl: `${config.appWebUrl}/monitor/${queueId}/sign-in`,
+    }),
+  );
 }
 
 async function ownerOnQueue(queueId: string, userId: string): Promise<boolean> {
@@ -54,6 +78,7 @@ export async function monitorRoutes(app: FastifyInstance) {
         await gotrueDeleteUser(created.id);
         throw err;
       }
+      void emailCredentials(queueId, email, password).catch(() => {});
       return { email, password };
     },
   );
@@ -82,6 +107,7 @@ export async function monitorRoutes(app: FastifyInstance) {
         request.log.error({ err: error, queueId }, 'monitor password update failed');
         return reply.code(502).send({ error: 'monitor_password_update_failed' });
       }
+      void emailCredentials(queueId, row[0].email, password).catch(() => {});
       return { email: row[0].email, password };
     },
   );

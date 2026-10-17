@@ -157,12 +157,53 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
 ## I — Carry-over / existing open work
 
 - [ ] **I1 — Attendance pending items** (`ATTENDANCE_MODE_PLAN.md`)
-  - Configure email provider in deployment (`:192`), mobile E2E (`:202`), remove legacy direct client writes (`:182`).
-  - Event visibility private/unlisted/public (`:40`) — align vocabulary with queue `visibility` (G3).
-- [ ] **I2 — Phase B leftovers** (`DEVELOPMENT_PLAN.md:19-28`): operator duty actions + category-filtered view; realtime replaces polling; walk-in one-tap; booking policies (double-book + per-slot capacity); position recompute on cancel.
-- [ ] **I3 — Phase C** (`DEVELOPMENT_PLAN.md:30-36`): QR check-in, geolocation, OTP fallback, notifications.
-- [ ] **I4 — Phase E** (`DEVELOPMENT_PLAN.md:48-54`): payments hardening, multi-tenant RLS audit, offline/PWA + kiosk, print (low prio), admin dashboard (overlaps F4).
-- [ ] **I5 — Tech debt** (`DEVELOPMENT_PLAN.md:56-64`): deprecate legacy `categories` table; `pending` → `waiting` status rename; unify dashboard headers; e2e coverage gaps.
+  - ✅ Email wired: `EMAIL_PROVIDER=resend` + key in `backend/.env`; attendance confirmations,
+    booking confirmations, operator invitations, monitor credentials and the notification
+    outbox all send through `backend/src/lib/email.ts`. **Deploy step left: verify a domain in
+    Resend (DNS)** — until then the sandbox sender `onboarding@resend.dev` only reaches the
+    account owner; then switch `EMAIL_FROM` to `noreply@arrivio.app`.
+  - ✅ Legacy direct client writes already removed (`:182`).
+  - ⬜ Mobile E2E (`:204`) — still open.
+  - ❓ Event visibility private/unlisted/public (`:40`): `attendance_occurrences` has no
+    visibility column — an event is visible exactly when its queue's `visibility`
+    (`listed|unlisted`, G3) makes the queue reachable. Decide: keep the 2-state inheritance
+    or add a 3-state to the occurrence.
+  - ⚰️ Geolocation check-in — **cancelled by product** (see `ATTENDANCE_MODE_PLAN.md`).
+- [~] **I2 — Phase B leftovers** (`DEVELOPMENT_PLAN.md:19-28`) — **closed/obsolete**:
+  - ✅ Operator duty actions (`operator/queues/[id].tsx`), WS realtime (phase 7), staff
+    walk-in registration (`monitor` console), double-book guard (`active_ticket`),
+    per-service capacity, position recompute (`backend/src/lib/tickets.ts` `row_number()`).
+  - ⚰️ Category-filtered duty view and customer one-tap walk-in: both belonged to the retired
+    legacy `categories`/walk-in FIFO — operator filtering is by assignment (service).
+- [~] **I3 — Phase C** (`DEVELOPMENT_PLAN.md:30-36`) — **mostly closed**:
+  - ✅ QR check-in on both planes (attendance console + queue ticket QR / monitor verify).
+  - ✅ Notifications infra (J1) and now an email channel: reminders fall back to email when
+    the user has no device token; `dispatchNotification` supports `channel='email'`.
+  - ⚰️ Geolocation check-in — cancelled by product.
+  - OTP fallback: the attendance check-in code is delivered in the confirmation email
+    (manual staff lookup by code/name/email already exists).
+- [ ] **I4 — Phase E** (`DEVELOPMENT_PLAN.md:48-54`):
+  - ⛔ Payments hardening — frozen with the no-ticket-money decision (§J); only subscription
+    checkout uses Ameria. Blocked on the bank answer (I7).
+  - 🔶 Multi-tenant RLS audit — `backend/tests/rls.test.ts` guards the known narrowings;
+    a full org-level audit is not done.
+  - ❌ Offline/PWA + kiosk/tablet — not started.
+  - ❌ Print service — not started (owner-side concern; see the decision note in §J/§L).
+  - 🔶 Platform admin dashboard — org review (F4) + SEO/languages (§K) exist; platform-wide
+    (users/queues/revenue) is not built.
+- [ ] **I5 — Tech debt** (`DEVELOPMENT_PLAN.md:56-64`):
+  - ✅ Legacy `categories` dropped: migration `20261030000000_drop_legacy_categories.sql`
+    (applied live + local) removed `categories`, `category_translations` and
+    `tickets.category_id` (never written, 0 rows); premium analytics category block and the
+    dead client `src/lib/api/categories.ts` removed. **Keep** the `QUEUE_CATEGORIES`
+    constant on `queues.category` (org/queue classification).
+  - ✅ `pending` → `waiting` — already done: the baseline `ticket_status` enum has no
+    `pending`, i18n `queue.ticketStatus` matches.
+  - ⬜ Unify dashboard headers (owner/operator/monitor use `headerShown:false` + inline
+    headers) — open, needs the agreed direction.
+  - ⬜ E2E coverage gaps: `e2e/` has `home.spec.ts` (sign-in) + `attendance.spec.ts`
+    (RSVP/recovery/owner console) only — no browse→book→cancel, operator call-next, scan/
+    manual check-in/undo/no-show, guards.
 - [x] **I6 — Root Jest picks up backend vitest specs (fixed this month)**
   - `/backend/` added to root jest `testPathIgnorePatterns`, so `npm test` runs only client specs.
 - [x] **I10 — Backend payments test env dependency (fixed)**
@@ -450,7 +491,9 @@ the public SEO surface is done too (see §K/§L). Remaining is product work, hos
   Order: native `/calendar` page (M1) → add-to-calendar (M2) → ICS feeds (M3) → optional
   Google OAuth sync (M4). Arrivio stays the source of truth; external calendars are mirrors.
 - **Cheap wins / hygiene:** G6 (personal-queue analytics scope), I8 (hardcoded colors), I9
-  (NativeWind decision), I12 (timezone-aware analytics). I11 done.
+  (NativeWind decision), I12 (timezone-aware analytics). I11 done; I5: legacy `categories`
+  dropped and `pending`→`waiting` confirmed done — header unification + e2e gaps remain.
+  Email is wired end-to-end (Resend); verify the sending domain before production.
 - **J1 activation:** `PUSH_PROVIDER` defaults to `noop`; set it to `expo` in `backend/.env`
   to deliver real reminders (done locally). SMS/WhatsApp remain no-op until a provider is
   chosen. Android push needs `google-services.json` (gitignored; supplied via the

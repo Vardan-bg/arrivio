@@ -232,6 +232,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
         organizationName: result.occurrence.organizationName,
         startsAt: result.occurrence.startsAt,
         endsAt: result.occurrence.endsAt,
+        timezone: result.occurrence.timezone,
         location: [result.occurrence.address, result.occurrence.city, result.occurrence.country]
           .filter(Boolean)
           .join(', '),
@@ -302,6 +303,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
         organizationName: result.occurrence.organizationName,
         startsAt: result.occurrence.startsAt,
         endsAt: result.occurrence.endsAt,
+        timezone: result.occurrence.timezone,
         location: [result.occurrence.address, result.occurrence.city, result.occurrence.country]
           .filter(Boolean)
           .join(', '),

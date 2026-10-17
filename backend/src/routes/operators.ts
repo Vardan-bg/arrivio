@@ -1,5 +1,7 @@
 import { FastifyInstance } from 'fastify';
+import { config } from '../config';
 import { sql } from '../db';
+import { operatorInvitationEmail, sendMail } from '../lib/email';
 import { getStaffRole } from '../lib/tickets';
 import { getOrgRole } from '../lib/orgs';
 
@@ -131,6 +133,27 @@ export async function operatorRoutes(app: FastifyInstance) {
         insert into operator_invitations (queue_id, email, invited_by, metadata)
         values (${queueId}, ${email}, ${request.userId}, ${JSON.stringify(metadata)}::jsonb)
         returning *`;
+      // Best-effort invite email; the invitation row is the source of truth.
+      const [queueInfo] = await sql<
+        { name: string; organization_name: string | null; first_name: string | null; last_name: string | null }[]
+      >`
+        select qw.name, qw.organization_name, p.first_name, p.last_name
+        from queues_with_content qw
+        left join profiles p on p.id = ${request.userId}
+        where qw.id = ${queueId}`;
+      const invitedByName =
+        queueInfo?.first_name && queueInfo?.last_name
+          ? `${queueInfo.first_name} ${queueInfo.last_name}`
+          : null;
+      void sendMail(
+        operatorInvitationEmail({
+          to: email,
+          queueName: queueInfo?.name ?? '',
+          organizationName: queueInfo?.organization_name ?? null,
+          invitedByName,
+          inviteUrl: `${config.appWebUrl}/invitations`,
+        }),
+      );
       return { invitation: rows[0] };
     },
   );

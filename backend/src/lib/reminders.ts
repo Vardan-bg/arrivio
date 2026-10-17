@@ -1,5 +1,6 @@
 import { config } from '../config';
 import { sql } from '../db';
+import { emailConfigured } from './email';
 import { dispatchNotification } from './notify';
 
 /**
@@ -62,13 +63,16 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
       id: string;
       user_id: string;
       slot_start: string;
+      queue_id: string;
       queue_name: string;
       client_name: string | null;
       ahead: number;
+      has_push: boolean;
     }[]
   >`
     select
-      t.id, t.user_id, t.slot_start, q.name as queue_name, c.name as client_name,
+      t.id, t.user_id, t.slot_start, q.id as queue_id, q.name as queue_name, c.name as client_name,
+      exists(select 1 from device_tokens d where d.user_id = t.user_id) as has_push,
       (
         select count(*)::int from tickets a
         where a.queue_id = t.queue_id
@@ -101,13 +105,16 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
       // suggestion to come at another time.
       const aheadText = c.ahead > 0 ? `${c.ahead} ahead of you` : 'nobody ahead of you';
       const subject = c.client_name ? `booking for ${c.client_name}` : 'your booking';
+      // No device token (or no push at all) → deliver by email instead of
+      // dropping the reminder; push stays primary when a device is registered.
+      const channel = !c.has_push && emailConfigured() ? 'email' : 'push';
       const result = await sql`
-        insert into notifications (user_id, ticket_id, type, title, content, channel, dedupe_key)
+        insert into notifications (user_id, ticket_id, type, title, content, channel, dedupe_key, data)
         values (
           ${c.user_id}, ${c.id}, 'booking_reminder',
           ${`${c.queue_name} — in ${offset} min`},
           ${`Time to attend: ${subject} is at ${time}. ${aheadText} in the queue.`},
-          'push', ${dedupeKey}
+          ${channel}, ${dedupeKey}, ${JSON.stringify({ queueId: c.queue_id })}::jsonb
         )
         on conflict (dedupe_key) do nothing
         returning id`;

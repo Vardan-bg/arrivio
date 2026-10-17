@@ -29,7 +29,6 @@ export type PremiumAnalytics = {
   trends: {
     daily: { date: string; tickets: number; revenue: number }[];
   };
-  categories: { name: string; tickets: number }[];
   globalAssignments: {
     id: string;
     name: string;

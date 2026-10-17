@@ -1,6 +1,7 @@
 import { lhref } from '@/lib/i18n/href';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -22,6 +23,7 @@ import {
   type AuthUser,
 } from '@/lib/api/auth';
 import type { Tables } from '@/types/database';
+import { availableRolesFor } from '@/lib/role-dashboards';
 
 type Profile = Tables<'profiles'>;
 
@@ -70,20 +72,6 @@ function toProfile(p: { id: string; email: string | null; first_name: string | n
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   } as Profile;
-}
-
-/** Views a profile can open. `user` is always available. */
-function availableRolesFor(p: {
-  is_queue_owner: boolean;
-  is_operator: boolean;
-  is_admin?: boolean;
-  is_reviewer?: boolean;
-}): UserRole[] {
-  const roles: UserRole[] = ['user'];
-  if (p.is_queue_owner) roles.push('owner');
-  if (p.is_operator) roles.push('operator');
-  if (p.is_admin || p.is_reviewer) roles.push('reviewer');
-  return roles;
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -232,12 +220,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return availableRolesFor(profile);
   }, [profile]);
 
-  function switchView(role: UserRole) {
-    if (availableRoles.includes(role)) {
-      setActiveView(role);
-      void storage.set('activeView', role);
-    }
-  }
+  const switchView = useCallback(
+    (role: UserRole) => {
+      if (availableRoles.includes(role)) {
+        setActiveView(role);
+        void storage.set('activeView', role);
+      }
+    },
+    [availableRoles],
+  );
 
   return (
     <AuthContext.Provider
