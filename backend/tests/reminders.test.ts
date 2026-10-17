@@ -7,7 +7,7 @@ import {
   createQueue,
   createUser,
   getApp,
-  login,
+  fixtureToken,
   auth,
 } from './helpers';
 import { sql } from '../src/db';
@@ -25,7 +25,7 @@ describe('booking reminders (J1)', () => {
     const user = await createUser(`user-reminder-${Date.now()}@arrivio.test`, { isOwner: true });
     userId = user.id;
     ids.userIds.push(user.id);
-    userToken = await login(user.email);
+    userToken = fixtureToken(user.email);
     const orgId = await createOrg(userToken, `org-reminder-${Date.now()}`);
     ids.orgIds.push(orgId);
     const queue = await createQueue(orgId, user.id, { mode: 'booking', name: 'reminder' });
@@ -105,5 +105,28 @@ describe('booking reminders (J1)', () => {
     const after = await sql<{ status: string }[]>`
       select status from notifications where ticket_id = ${ticketId}`;
     expect(after[0].status).toBe('skipped');
+  });
+
+  it('builds reminder content in the recipient profile locale', async () => {
+    await sql`update profiles set locale = 'ru' where id = ${userId}`;
+    await sql`update queues set timezone = 'Pacific/Honolulu' where id = ${queueId}`;
+    const slot = new Date(Date.now() + 30 * 60_000);
+    const inserted = await sql<{ id: string }[]>`
+      insert into tickets (queue_id, user_id, status, booking_time, slot_start, slot_end)
+      values (${queueId}, ${userId}, 'waiting', now(), ${slot.toISOString()}, ${new Date(
+        slot.getTime() + 30 * 60_000,
+      ).toISOString()})
+      returning id`;
+    const ticketId = inserted[0].id;
+
+    const enqueued = await enqueueDueReminders(new Date());
+    expect(enqueued).toBeGreaterThanOrEqual(1);
+
+    const rows = await sql<{ title: string; content: string }[]>`
+      select title, content from notifications where ticket_id = ${ticketId}`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].title).toContain('через 30 мин');
+    expect(rows[0].content).toContain('Пора идти');
+    expect(rows[0].content).toContain(new Intl.DateTimeFormat('ru', { timeZone: 'Pacific/Honolulu', hour: '2-digit', minute: '2-digit' }).format(slot));
   });
 });

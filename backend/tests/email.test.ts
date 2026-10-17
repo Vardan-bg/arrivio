@@ -7,8 +7,10 @@ import {
   monitorCredentialsEmail,
   notificationEmail,
   operatorInvitationEmail,
+  quietHoursActive,
   sendMail,
 } from '../src/lib/email';
+import { emailCopy, normalizeEmailLocale } from '../src/lib/email-copy';
 
 /**
  * Template builders are pure — no network, no config — so they are tested
@@ -110,5 +112,98 @@ describe('email templates', () => {
     await expect(
       sendMail({ to: 'user@example.com', subject: 'x', html: '<p>x</p>' }),
     ).resolves.toBe(false);
+  });
+});
+
+describe('email copy', () => {
+  it('falls back to English for unknown or missing locales', () => {
+    expect(normalizeEmailLocale('EN-us')).toBe('en');
+    expect(normalizeEmailLocale(null)).toBe('en');
+    expect(normalizeEmailLocale('xx')).toBe('en');
+    expect(emailCopy('de').attendanceHeading).toBe('Registration confirmed');
+  });
+
+  it('localizes templates by the recipient locale', () => {
+    const ru = attendanceConfirmationEmail({
+      to: 'guest@example.com',
+      locale: 'ru',
+      eventName: 'Yoga',
+      organizationName: 'Studio',
+      startsAt: '2026-10-17T18:00:00.000Z',
+      endsAt: '2026-10-17T19:00:00.000Z',
+      timezone: 'Asia/Yerevan',
+      location: '',
+      eventUrl: 'https://arrivio.app/attendance/abc',
+    });
+    expect(ru.subject).toContain('Регистрация подтверждена');
+    // Untranslated location falls back to the localized label.
+    expect(ru.html).toContain('Место сообщит организатор');
+
+    const es = bookingConfirmationEmail({
+      to: 'user@example.com',
+      locale: 'es',
+      queueName: 'Clinic',
+      organizationName: null,
+      slotStart: null,
+      ticketNumber: null,
+      confirmationCode: null,
+      timezone: 'UTC',
+      queueUrl: 'https://arrivio.app/queues/q1',
+    });
+    expect(es.subject).toContain('Reserva confirmada');
+
+    const en = bookingConfirmationEmail({
+      to: 'user@example.com',
+      queueName: 'Clinic',
+      organizationName: null,
+      slotStart: null,
+      ticketNumber: null,
+      confirmationCode: null,
+      timezone: 'UTC',
+      queueUrl: 'https://arrivio.app/queues/q1',
+    });
+    expect(en.subject).toContain('Booking confirmed');
+    expect(en.html).toContain('no fixed time');
+  });
+
+  it('localizes the notification email link label', () => {
+    const mail = notificationEmail({
+      to: 'user@example.com',
+      locale: 'hy',
+      title: 'Տոմս',
+      content: 'Պարունակություն',
+      url: 'https://arrivio.app',
+    });
+    expect(mail.html).toContain('Բացել Arrivio-ը');
+  });
+});
+
+describe('quiet hours gate', () => {
+  const at = (utcHour: number) => new Date(Date.UTC(2026, 9, 17, utcHour, 30));
+
+  it('is off for empty or invalid specs', () => {
+    expect(quietHoursActive(at(23), '')).toBe(false);
+    expect(quietHoursActive(at(23), '99')).toBe(false);
+    expect(quietHoursActive(at(23), '22-22')).toBe(false);
+  });
+
+  it('wraps midnight for "22-8" (UTC)', () => {
+    expect(quietHoursActive(at(23), '22-8')).toBe(true);
+    expect(quietHoursActive(at(3), '22-8')).toBe(true);
+    expect(quietHoursActive(at(8), '22-8')).toBe(false);
+    expect(quietHoursActive(at(21), '22-8')).toBe(false);
+  });
+
+  it('handles a same-day window', () => {
+    expect(quietHoursActive(at(12), '9-17')).toBe(true);
+    expect(quietHoursActive(at(18), '9-17')).toBe(false);
+    expect(quietHoursActive(at(9), '9-17')).toBe(true);
+  });
+});
+
+describe('untrusted email locales', () => {
+  it.each(['constructor', '__proto__', 'toString', 'unknown'])('falls back safely for %s', (locale) => {
+    expect(normalizeEmailLocale(locale)).toBe('en');
+    expect(emailCopy(locale).bookingHeading).toBe('Booking confirmed');
   });
 });

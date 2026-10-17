@@ -48,6 +48,14 @@ export const config = {
     provider: optional('EMAIL_PROVIDER', 'none'),
     resendApiKey: optional('RESEND_API_KEY', ''),
     from: optional('EMAIL_FROM', 'Arrivio <noreply@arrivio.app>'),
+    /** Max transactional emails per recipient per rolling 24h (0 = off).
+     *  Every attempt (success or provider failure) is recorded in `email_log`
+     *  and counts — a guard against erroneous loops and bulk fan-out, not a
+     *  business limit. */
+    dailyLimit: Number(optional('EMAIL_DAILY_LIMIT', '20')),
+    /** Quiet hours in UTC — no mail is sent inside the window; "22-8" wraps
+     *  midnight. Empty = off. */
+    quietHours: optional('EMAIL_QUIET_HOURS', ''),
   },
   /** Push reminders (J1). 'expo' sends via the Expo Push API (works in Expo Go);
    *  'noop' logs and marks sent (dev without a device). */

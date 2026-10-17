@@ -19,9 +19,9 @@ function monitorEmail(queueId: string): string {
 async function emailCredentials(queueId: string, email: string, password: string): Promise<void> {
   if (!emailConfigured()) return;
   const [row] = await sql<
-    { queue_name: string; owner_email: string | null; default_locale: string | null }[]
+    { queue_name: string; owner_email: string | null; owner_locale: string | null; default_locale: string | null }[]
   >`
-    select qw.name as queue_name, p.email as owner_email, qw.default_locale
+    select qw.name as queue_name, p.email as owner_email, p.locale as owner_locale, qw.default_locale
     from queues_with_content qw
     join profiles p on p.id = qw.owner_id
     where qw.id = ${queueId}`;
@@ -29,6 +29,7 @@ async function emailCredentials(queueId: string, email: string, password: string
   await sendMail(
     monitorCredentialsEmail({
       to: row.owner_email,
+      locale: row.owner_locale,
       queueName: row.queue_name,
       monitorEmail: email,
       password,

@@ -83,11 +83,12 @@ export async function ticketRoutes(app: FastifyInstance) {
       >`
         select name, organization_name, timezone, default_locale
         from queues_with_content where id = ${queueId}`;
-      const [profile] = await sql<{ email: string | null }[]>`
-        select email from profiles where id = ${request.userId}`;
+      const [profile] = await sql<{ email: string | null; locale: string | null }[]>`
+        select email, locale from profiles where id = ${request.userId}`;
       void sendMail(
         bookingConfirmationEmail({
           to: profile?.email ?? null,
+          locale: profile?.locale,
           queueName: queueInfo?.name ?? '',
           organizationName: queueInfo?.organization_name ?? null,
           slotStart: result.ticket.slot_start,

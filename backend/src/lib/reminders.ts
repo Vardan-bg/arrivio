@@ -1,6 +1,7 @@
 import { config } from '../config';
 import { sql } from '../db';
-import { emailConfigured } from './email';
+import { emailConfigured, formatInZone } from './email';
+import { emailCopy, normalizeEmailLocale } from './email-copy';
 import { dispatchNotification } from './notify';
 
 /**
@@ -68,10 +69,13 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
       client_name: string | null;
       ahead: number;
       has_push: boolean;
+      locale: string | null;
+      timezone: string | null;
     }[]
   >`
     select
       t.id, t.user_id, t.slot_start, q.id as queue_id, q.name as queue_name, c.name as client_name,
+      p.locale, q.timezone,
       exists(select 1 from device_tokens d where d.user_id = t.user_id) as has_push,
       (
         select count(*)::int from tickets a
@@ -83,6 +87,7 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
     from tickets t
     join queues_with_content q on q.id = t.queue_id
     left join clients c on c.id = t.client_id
+    join profiles p on p.id = t.user_id
     where t.slot_start is not null
       and t.slot_start > ${now.toISOString()}
       and t.slot_start <= ${horizon}
@@ -94,17 +99,26 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
   for (const c of candidates) {
     const slotStart = new Date(c.slot_start);
     const due = dueOffsets(slotStart, now, offsets, 2);
+    if (due.length === 0) continue;
+    // Content is built once in the recipient's language and shared by push and
+    // the email fallback channel.
+    const locale = normalizeEmailLocale(c.locale);
+    const copy = emailCopy(locale);
+    const time = formatInZone(slotStart.toISOString(), c.timezone ?? 'UTC', locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
     for (const offset of due) {
       const dedupeKey = `booking:${c.id}:${offset}`;
-      const time = slotStart.toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
       // Scheduled booking: the customer has a fixed slot, so the useful signal
       // is when to attend and how many people are still ahead — never a
       // suggestion to come at another time.
-      const aheadText = c.ahead > 0 ? `${c.ahead} ahead of you` : 'nobody ahead of you';
-      const subject = c.client_name ? `booking for ${c.client_name}` : 'your booking';
+      const title = copy.reminderTitle({ queue: c.queue_name, offset });
+      const content = copy.reminderContent({
+        subject: copy.reminderSubjectBooking({ client: c.client_name }),
+        time,
+        ahead: copy.reminderAhead({ count: c.ahead }),
+      });
       // No device token (or no push at all) → deliver by email instead of
       // dropping the reminder; push stays primary when a device is registered.
       const channel = !c.has_push && emailConfigured() ? 'email' : 'push';
@@ -112,8 +126,8 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
         insert into notifications (user_id, ticket_id, type, title, content, channel, dedupe_key, data)
         values (
           ${c.user_id}, ${c.id}, 'booking_reminder',
-          ${`${c.queue_name} — in ${offset} min`},
-          ${`Time to attend: ${subject} is at ${time}. ${aheadText} in the queue.`},
+          ${title},
+          ${content},
           ${channel}, ${dedupeKey}, ${JSON.stringify({ queueId: c.queue_id })}::jsonb
         )
         on conflict (dedupe_key) do nothing

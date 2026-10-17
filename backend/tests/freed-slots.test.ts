@@ -172,6 +172,7 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('reports occupancy and cascades offers FIFO, then unlocks', async () => {
     const queueId = await newQueue('freed-fifo');
+    await sql`update queues set timezone = 'Pacific/Honolulu' where id = ${queueId}`;
     const first = await premium(`fifo-first-${Date.now()}@arrivio.test`);
     const second = await premium(`fifo-second-${Date.now()}@arrivio.test`);
     const filler = await newCustomer(`fifo-filler-${Date.now()}@arrivio.test`);
@@ -200,6 +201,8 @@ describe('freed-slot alerts + range picker (J3)', () => {
     await runFreedSlotPass();
 
     // FIFO: only the older watcher is offered the slot.
+    const notices = await sql<{ content: string }[]>`select content from notifications where user_id = ${first.id} and type = 'freed_slot'`;
+    expect(notices[0].content).toContain(new Intl.DateTimeFormat('en', { timeZone: 'Pacific/Honolulu', hour: '2-digit', minute: '2-digit' }).format(at(2)));
     const firstOffers = await myOffers(first.token);
     const secondOffers = await myOffers(second.token);
     expect(firstOffers.filter((o) => o.queue_id === queueId)).toHaveLength(1);

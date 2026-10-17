@@ -2,6 +2,8 @@ import type { TransactionSql } from 'postgres';
 
 import { config } from '../config';
 import { sql } from '../db';
+import { emailCopy, normalizeEmailLocale } from './email-copy';
+import { formatInZone } from './email';
 import { bookTicketTx } from './booking';
 import { getEntitlements } from './entitlements';
 import { dispatchNotification } from './notify';
@@ -430,20 +432,26 @@ async function promoteNextLocked(
       )
     order by w.armed_at asc, w.id asc`;
 
-  const queueRows = await tx<{ name: string; slot_duration: number | null }[]>`
-    select name, slot_duration from queues_with_content where id = ${queueId}`;
+  const queueRows = await tx<{ name: string; slot_duration: number | null; timezone: string | null }[]>`
+    select name, slot_duration, timezone from queues_with_content where id = ${queueId}`;
   const queueName = queueRows[0]?.name ?? 'Queue';
   const windowMin = windowMinutes(queueRows[0]?.slot_duration ?? null);
 
   const expiresAt = new Date(now.getTime() + windowMin * 60_000);
-  const time = new Date(slotIso).toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 
   for (const watch of candidates) {
     const ent = await getEntitlements(watch.user_id, 'consumer');
     if (ent.features.freed_slots !== true) continue;
+
+    // Content is built once in the watcher's language and shared by push and
+    // the email fallback (reminders use the same rule).
+    const localeRows = await tx<{ locale: string | null }[]>`
+      select locale from profiles where id = ${watch.user_id}`;
+    const copy = emailCopy(localeRows[0]?.locale);
+    const time = formatInZone(slotIso, queueRows[0]?.timezone ?? 'UTC', normalizeEmailLocale(localeRows[0]?.locale), {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
 
     const auto = watch.auto_apply && ent.features.freed_slots_auto === true;
     const inserted = await tx<SlotOffer[]>`
@@ -456,10 +464,10 @@ async function promoteNextLocked(
     const offer = inserted[0];
     if (!offer) continue;
 
-    const title = `${queueName} — slot freed`;
+    const title = copy.freedSlotTitle({ queue: queueName });
     const content = auto
-      ? `A slot at ${time} opened and was claimed for you.`
-      : `A slot at ${time} opened. Claim it before ${windowMin} minutes pass.`;
+      ? copy.freedSlotAuto({ time })
+      : copy.freedSlotManual({ time, windowMinutes: windowMin });
     // Routing data so tapping the push opens the watch screen (with the offer).
     const routeData = {
       type: 'freed_slot',

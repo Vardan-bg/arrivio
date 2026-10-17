@@ -152,9 +152,14 @@ export async function operatorRoutes(app: FastifyInstance) {
           queueInfo?.first_name && queueInfo?.last_name
             ? `${queueInfo.first_name} ${queueInfo.last_name}`
             : null;
+        // The invitee may already have an account (with a stored locale);
+        // otherwise the invite goes out in English.
+        const [invitee] = await sql<{ locale: string | null }[]>`
+          select locale from profiles where lower(email) = ${email}`;
         void sendMail(
           operatorInvitationEmail({
             to: email,
+            locale: invitee?.locale,
             queueName: queueInfo?.name ?? '',
             organizationName: queueInfo?.organization_name ?? null,
             invitedByName,
