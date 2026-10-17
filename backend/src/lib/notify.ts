@@ -148,8 +148,8 @@ export async function dispatchNotification(row: {
       await mark(row.id, 'skipped', 'email provider not configured');
       return 'skipped';
     }
-    const owner = await sql<{ email: string | null }[]>`
-      select email from profiles where id = ${row.user_id}`;
+    const owner = await sql<{ email: string | null; locale: string | null }[]>`
+      select email, locale from profiles where id = ${row.user_id}`;
     const to = owner[0]?.email ?? null;
     if (!to) {
       await mark(row.id, 'skipped', 'no email address');
@@ -157,14 +157,16 @@ export async function dispatchNotification(row: {
     }
     const queueId = typeof row.data?.queueId === 'string' ? row.data.queueId : null;
     let url = config.appWebUrl;
+    const occurrenceId = typeof row.data?.occurrenceId === 'string' ? row.data.occurrenceId : null;
     if (queueId) {
       const [queue] = await sql<{ default_locale: string | null }[]>`
         select default_locale from queues where id = ${queueId}`;
-      url = webUrl(queue?.default_locale, `/queues/${queueId}`);
+      url = webUrl(queue?.default_locale, occurrenceId ? `/events/${occurrenceId}` : `/queues/${queueId}`);
     }
     const sent = await sendMail(
       notificationEmail({
         to,
+        locale: owner[0]?.locale,
         title: row.title,
         content: row.content ?? '',
         url,

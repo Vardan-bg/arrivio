@@ -4,6 +4,7 @@ import { sql } from '../db';
 
 import { bookTicketTx, type TicketRow } from './booking';
 import { drainReleasesTx, type Notify } from './freedSlots';
+import { notifyTicketCancelled } from './event-notify';
 import { dispatchNotification } from './notify';
 
 export type StaffRole = 'owner' | 'operator' | 'monitor' | null;
@@ -84,6 +85,11 @@ export async function cancelTicket(ticketId: string, userId: string): Promise<Ca
     return drainReleasesTx(tx, ticket.queue_id, new Date());
   });
   for (const n of notifies) await dispatchNotification(n);
+  // A staff cancel of someone else's booking is invisible to the customer
+  // until they open the app — tell them (push or email) right away.
+  if (ticket.user_id && ticket.user_id !== userId) {
+    await notifyTicketCancelled(ticketId);
+  }
   return { ok: true };
 }
 
@@ -141,6 +147,11 @@ export async function updateTicketStatus(
     return { ok: false, code: 'not_found', error: 'Ticket not found' };
   }
   for (const n of outcome.notifies) await dispatchNotification(n);
+  // Status route is staff-only, so a 'cancelled' here is the organizer acting
+  // on the customer's booking — unless staff cancelled their own ticket.
+  if (status === 'cancelled' && outcome.result.user_id && outcome.result.user_id !== userId) {
+    await notifyTicketCancelled(ticketId);
+  }
   return { ok: true, ticket: outcome.result };
 }
 

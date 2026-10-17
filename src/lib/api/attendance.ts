@@ -256,6 +256,9 @@ export async function rsvpAttendance(
     lastName?: string;
     email?: string;
     phone?: string;
+    /** Public page locale: localizes the confirmation email for guests
+     *  (accounts use their stored profiles.locale instead). */
+    locale?: string;
   } = {},
 ): Promise<{ occurrence: AttendanceOccurrence } & AttendanceRegistrationPayload> {
   return apiFetch(`/api/attendance/occurrences/${occurrenceId}/rsvp`, {

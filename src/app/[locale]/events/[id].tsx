@@ -171,6 +171,7 @@ export default function AttendanceEventScreen() {
         lastName: lastName.trim() || undefined,
         email: email.trim() || undefined,
         phone: phone.trim() || undefined,
+        locale,
       });
       setConfirmation(result);
     } catch (e) {

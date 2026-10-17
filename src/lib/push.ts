@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 
 import { apiFetch } from '@/lib/api-client';
-import { lhref } from '@/lib/i18n/href';
+import { routeFromNotification } from '@/lib/notification-route';
 import { getToken } from '@/lib/token-store';
 
 /**
@@ -120,14 +120,6 @@ export function configureForegroundNotifications(): void {
       shouldSetBadge: false,
     }),
   });
-}
-
-/** Open the screen a notification points at (currently freed-slot offers). */
-function routeFromNotification(data: Record<string, unknown> | undefined | null): string | null {
-  if (!data || data.type !== 'freed_slot' || typeof data.queueId !== 'string') return null;
-  const assignment =
-    typeof data.assignmentId === 'string' ? `?assignment=${data.assignmentId}` : '';
-  return `${lhref('/queues/')}${data.queueId}/watch${assignment}`;
 }
 
 /** Route notification taps: while the app is running and on cold start. */

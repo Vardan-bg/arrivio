@@ -13,6 +13,7 @@ import { sql } from '../db';
 import { config } from '../config';
 
 import { getStaffRole } from './tickets';
+import { notifyOccurrenceCancelled } from './event-notify';
 import { resolveTranslationContent } from './translations';
 
 /** View JSON columns that let a reader resolve an occurrence's text. */
@@ -615,10 +616,26 @@ export async function cancelOccurrence(
     return { ok: false, code: 'invalid_state', error: 'Past occurrences cannot be cancelled' };
   }
 
-  await sql`update attendance_occurrences set status = 'cancelled' where id = ${id}`;
+  const cancelled = await sql`update attendance_occurrences set status = 'cancelled'
+    where id = ${id} and status <> 'cancelled' returning id`;
+  if (!cancelled[0]) {
+    return { ok: false, code: 'invalid_state', error: 'Occurrence is already cancelled' };
+  }
   const full = (await occurrenceRows([id]))[0];
   if (!full) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
-  return { ok: true, occurrence: mapOccurrence(full) };
+  const occurrence = mapOccurrence(full);
+  // Nobody is watching the app when a date is called off: push (accounts with
+  // a device) or email for every active registrant before returning.
+  const registrantRows = await sql<{ user_id: string | null; guest_email: string | null }[]>`
+    select user_id, guest_email from attendance_registrations
+    where occurrence_id = ${id}
+      and rsvp_status in ('going', 'maybe', 'waitlisted')
+      and (user_id is not null or guest_email is not null)`;
+  await notifyOccurrenceCancelled(
+    occurrence,
+    registrantRows.map((row) => ({ userId: row.user_id, guestEmail: row.guest_email })),
+  );
+  return { ok: true, occurrence };
 }
 
 export type UpdateOccurrenceResult =

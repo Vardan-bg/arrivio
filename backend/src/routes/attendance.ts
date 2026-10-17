@@ -26,6 +26,8 @@ import {
 } from '../lib/attendance';
 import { getStaffRole } from '../lib/tickets';
 import { sendAttendanceConfirmation } from '../lib/email';
+import { normalizeEmailLocale } from '../lib/email-copy';
+import { notifyWaitlistPromoted, profileLocale } from '../lib/event-notify';
 
 type OccurrenceBody = {
   startsAt?: string;
@@ -44,6 +46,8 @@ type RsvpBody = {
   lastName?: string;
   email?: string;
   phone?: string;
+  /** Public page locale for guests (no account → no stored locale). */
+  locale?: string;
 };
 
 type TokenBody = { manageToken?: string };
@@ -86,6 +90,13 @@ async function profileEmail(userId: string | null): Promise<string | null> {
     { email: string | null }[]
   >`select email from profiles where id = ${userId}`;
   return rows[0]?.email ?? null;
+}
+
+/** Email locale: the account's stored preference, or the page locale a guest
+ *  RSVP'd from (English when neither is known). */
+async function confirmLocale(userId: string | null, requested?: string): Promise<string> {
+  if (userId) return profileLocale(userId);
+  return normalizeEmailLocale(requested);
 }
 
 export async function attendanceRoutes(app: FastifyInstance) {
@@ -304,6 +315,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
           .send({ error: result.error, code: result.code });
       void sendAttendanceConfirmation({
         to: result.payload.registration.guestEmail ?? (await profileEmail(userId)),
+        locale: await confirmLocale(userId, body.locale),
         eventName: result.occurrence.queueName,
         organizationName: result.occurrence.organizationName,
         startsAt: result.occurrence.startsAt,
@@ -329,6 +341,16 @@ export async function attendanceRoutes(app: FastifyInstance) {
         return reply
           .code(errorStatus(result.code))
           .send({ error: result.error, code: result.code });
+      // A cancellation frees the slot: the FIFO waitlist head just became
+      // 'going' and is not watching the app — tell them (push or email).
+      // Awaited (best-effort inside): the organizer's cancel response must
+      // only return once the promotion notice is durable.
+      if (result.promoted) {
+        const occurrence = await getPublicOccurrence(result.registration.occurrenceId);
+        if (occurrence) {
+          await notifyWaitlistPromoted(occurrence, result.promoted);
+        }
+      }
       return result;
     },
   );
@@ -375,6 +397,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
       }
       void sendAttendanceConfirmation({
         to: result.payload.registration.guestEmail,
+        locale: body.locale,
         eventName: result.occurrence.queueName,
         organizationName: result.occurrence.organizationName,
         startsAt: result.occurrence.startsAt,
