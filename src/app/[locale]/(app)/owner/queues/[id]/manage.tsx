@@ -9,6 +9,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 
 import { PickerModal } from '@/components/picker-modal';
 import { QueueCoverPicker } from '@/components/queue-cover-picker';
+import { QueueOccurrencesSection } from '@/components/queue-occurrences';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
@@ -22,7 +23,7 @@ import { useLocalizedEntityName } from '@/hooks/use-localized-entity-name';
 import { Button } from '@/components/button';
 import { SOUND_NAMES, playCallSound } from '@/lib/sound';
 
-import { getQueueById, updateQueue } from '@/lib/api/queues';
+import { getQueueById, updateQueue, duplicateQueue } from '@/lib/api/queues';
 import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { getMyOrganization } from '@/lib/api/organizations';
 import { queueMutationError } from '@/lib/queue-errors';
@@ -99,6 +100,7 @@ export default function QueueManageScreen() {
   const [visibility, setVisibility] = useState<string>('listed');
   const [myOrg, setMyOrg] = useState<Organization | null>(null);
   const [scopeBusy, setScopeBusy] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
 
   // Queue fields
   const [name, setName] = useState('');
@@ -283,6 +285,21 @@ export default function QueueManageScreen() {
     }
   }
 
+  async function handleDuplicate() {
+    if (!id) return;
+    setDuplicating(true);
+    setError(null);
+    try {
+      const clone = await duplicateQueue(id);
+      // The clone is a new event: its dates are the thing to set next.
+      router.push(`${lhref('')}/owner/queues/${clone.id}/manage` as any);
+    } catch {
+      setError(t('queue.duplicateError'));
+    } finally {
+      setDuplicating(false);
+    }
+  }
+
   async function handleSave() {
     if (!id || !name.trim()) {
       setError(t('queue.errNoName'));
@@ -352,7 +369,20 @@ export default function QueueManageScreen() {
               onPress={() => router.push(`${lhref('')}/owner/queues/${id}/attendance` as any)}
             />
           )}
+          {modeCfg.occurrences && id && (
+            <Button
+              title={duplicating ? t('common.loading') : t('queue.duplicate')}
+              variant="secondary"
+              disabled={duplicating}
+              onPress={handleDuplicate}
+            />
+          )}
         </ThemedView>
+        {modeCfg.occurrences && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('queue.duplicateHint')}
+          </ThemedText>
+        )}
       </ThemedView>
 
       <CollapsibleSection title={t('queue.scopeSection')} defaultOpen={!organizationId}>
@@ -431,6 +461,15 @@ export default function QueueManageScreen() {
           </ThemedText>
         )}
       </CollapsibleSection>
+
+      {modeCfg.occurrences && id && (
+        <CollapsibleSection title={t('attendance.dates.title')} defaultOpen>
+          <QueueOccurrencesSection
+            queueId={id}
+            capacity={capacity ? parseInt(capacity, 10) : null}
+          />
+        </CollapsibleSection>
+      )}
 
       {modeCfg.workingHours && (
         <CollapsibleSection title={t('queue.workingHours')}>

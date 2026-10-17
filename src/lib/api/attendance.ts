@@ -185,18 +185,65 @@ export async function getMyAttendanceRegistrations(
   return registrations;
 }
 
-export async function createAttendanceOccurrence(
+/** One date submitted by the owner's schedule editor. */
+export type OccurrenceScheduleInput = {
+  startsAt: string;
+  endsAt: string;
+  timezone?: string;
+  capacity?: number | null;
+};
+
+/**
+ * The owner's full schedule (upcoming and past dates, cancelled included).
+ * The public discovery feed only shows live listed events; history lives here.
+ */
+export async function getQueueOccurrences(
   queueId: string,
-  input: {
-    startsAt: string;
-    endsAt: string;
-    timezone?: string;
-    capacity?: number | null;
-  },
+  locale: string = getCurrentLocale(),
+): Promise<AttendanceOccurrence[]> {
+  const { occurrences } = await apiFetch<{ occurrences: AttendanceOccurrence[] }>(
+    `/api/attendance/queues/${queueId}/occurrences?locale=${encodeURIComponent(locale)}`,
+  );
+  return occurrences;
+}
+
+/**
+ * Add one or many dates atomically. A date whose start instant already exists
+ * is skipped (`skipped`), so a repeated submission never duplicates a date.
+ */
+export async function createAttendanceOccurrences(
+  queueId: string,
+  occurrences: OccurrenceScheduleInput[],
+  locale: string = getCurrentLocale(),
+): Promise<{ occurrences: AttendanceOccurrence[]; skipped: number }> {
+  return apiFetch(
+    `/api/attendance/queues/${queueId}/occurrences/bulk?locale=${encodeURIComponent(locale)}`,
+    { method: 'POST', body: { occurrences } },
+  );
+}
+
+/** Call off one date; registrations stay as history. */
+export async function cancelAttendanceOccurrence(
+  occurrenceId: string,
 ): Promise<AttendanceOccurrence> {
   const { occurrence } = await apiFetch<{ occurrence: AttendanceOccurrence }>(
-    `/api/attendance/queues/${queueId}/occurrences`,
-    { method: 'POST', body: input },
+    `/api/attendance/occurrences/${occurrenceId}/cancel`,
+    { method: 'POST' },
+  );
+  return occurrence;
+}
+
+/**
+ * Edit one date. A partial patch is merged with the stored schedule backend-
+ * side; past and cancelled dates are refused there too.
+ */
+export async function updateAttendanceOccurrence(
+  occurrenceId: string,
+  input: OccurrenceScheduleInput,
+): Promise<AttendanceOccurrence> {
+  const { occurrence } = await apiFetch<{ occurrence: AttendanceOccurrence }>(
+    `/api/attendance/occurrences/${occurrenceId}`,
+    { method: 'PATCH', body: input },
   );
   return occurrence;
 }

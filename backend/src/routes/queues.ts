@@ -1,6 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 
 import { sql } from '../db';
+import {
+  insertOccurrences,
+  prepareOccurrences,
+  type OccurrenceScheduleInput,
+} from '../lib/attendance';
 import { getOrgRole, isAdmin } from '../lib/orgs';
 import { TRANSLATION_FIELDS } from '../lib/translations';
 
@@ -80,6 +85,21 @@ export async function queueRoutes(app: FastifyInstance) {
         if (typeof value === 'string') content[field] = value;
       }
       content.name = name;
+      // Attendance queues can be created with their whole date schedule in the
+      // same transaction, so a failed date never leaves a queue behind and the
+      // wizard does not need a second call.
+      let schedule: OccurrenceScheduleInput[] = [];
+      if (body.occurrences !== undefined) {
+        if (!Array.isArray(body.occurrences)) {
+          return reply.code(400).send({ error: 'invalid_occurrences' });
+        }
+        if (body.mode !== 'attendance') {
+          return reply.code(400).send({ error: 'occurrences_require_attendance' });
+        }
+        schedule = body.occurrences as OccurrenceScheduleInput[];
+      }
+      const prepared = prepareOccurrences(schedule);
+      if (!prepared.ok) return reply.code(400).send({ error: prepared.error });
       const queue = await sql.begin(async (tx) => {
         const [row] = await tx<{ id: string }[]>`
           insert into queues ${tx(data)}
@@ -92,6 +112,78 @@ export async function queueRoutes(app: FastifyInstance) {
                   ${content.address ?? null}, ${content.city ?? null}, ${content.state_region ?? null},
                   ${content.postcode ?? null}, ${content.country ?? null},
                   ${content.country_code ?? null}, ${request.userId})`;
+        await insertOccurrences(tx, row.id, prepared.items);
+        const [created] = await tx`
+          select * from queues_with_content where id = ${row.id}`;
+        return created;
+      });
+      return { queue };
+    },
+  );
+
+  /**
+   * Clone a queue as a new event: same text, cover, category, location and
+   * every translation row. The dates are deliberately not copied — a new event
+   * gets its own schedule, which is the one thing the owner sets next.
+   * Occurrences and staff (operators, monitor) are not copied either.
+   * The cover URL is shared (same Storage object) until the owner replaces it.
+   */
+  app.post<{ Params: { id: string } }>(
+    '/api/queues/:id/duplicate',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const sourceRows = await sql<Record<string, unknown>[]>`
+        select * from queues where id = ${request.params.id}`;
+      const source = sourceRows[0] as
+        | (Record<string, unknown> & { owner_id: string; mode: string; status: string })
+        | undefined;
+      if (!source) return reply.code(404).send({ error: 'not_found' });
+      if (source.owner_id !== request.userId && !(await isAdmin(request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      // Never attach the clone to an organization the caller does not own
+      // (mirrors the create rule); unlisted is the only valid org-less state.
+      const organizationId =
+        typeof source.organization_id === 'string' &&
+        (await getOrgRole(source.organization_id, request.userId)) === 'owner'
+          ? source.organization_id
+          : null;
+      const copy: Record<string, unknown> = {
+        owner_id: request.userId,
+        organization_id: organizationId,
+        visibility: organizationId ? source.visibility : 'unlisted',
+        mode: source.mode,
+        status: source.mode === 'booking' ? 'paused' : source.status,
+        category: source.category,
+        capacity: source.capacity,
+        verification_method: source.verification_method,
+        working_hours: source.working_hours,
+        monitor_theme: source.monitor_theme,
+        monitor_sound: source.monitor_sound,
+        slot_duration: source.slot_duration,
+        is_paid: source.is_paid,
+        ticket_price: source.ticket_price,
+        currency: source.currency,
+        timezone: source.timezone,
+        calendar_horizon: source.calendar_horizon,
+        cover_image_url: source.cover_image_url,
+        latitude: source.latitude,
+        longitude: source.longitude,
+        default_locale: source.default_locale,
+      };
+      const queue = await sql.begin(async (tx) => {
+        const [row] = await tx<{ id: string }[]>`
+          insert into queues ${tx(copy)}
+          returning id`;
+        await tx`
+          insert into queue_translations
+            (queue_id, locale, name, description, address, city, state_region, postcode,
+             country, country_code, updated_by, ai_translated_at, ai_model, ai_content_hash,
+             manual_edited_at)
+          select ${row.id}, locale, name, description, address, city, state_region, postcode,
+                 country, country_code, ${request.userId}, ai_translated_at, ai_model,
+                 ai_content_hash, manual_edited_at
+          from queue_translations where queue_id = ${request.params.id}`;
         const [created] = await tx`
           select * from queues_with_content where id = ${row.id}`;
         return created;

@@ -6,6 +6,14 @@ import type { EntityContent, Queue } from '@/types/entities';
 
 export type { Queue };
 
+/** One dated instance submitted with an attendance queue at creation. */
+export type CreateQueueOccurrenceInput = {
+  startsAt: string;
+  endsAt: string;
+  timezone?: string;
+  capacity?: number | null;
+};
+
 /** Fields the create wizard sends; text lands in the source-locale row. */
 export type CreateQueueInput = EntityContent &
   Pick<
@@ -26,12 +34,15 @@ export type CreateQueueInput = EntityContent &
     | 'longitude'
     | 'working_hours'
     | 'default_locale'
-  >;
+  > & {
+    /** Attendance mode only: the whole date schedule lands with the queue. */
+    occurrences?: CreateQueueOccurrenceInput[];
+  };
 
 /**
- * Queue creation goes through the backend so the queue and its source-locale
- * content row land in one transaction (a queue without content would have no
- * name anywhere).
+ * Queue creation goes through the backend so the queue, its source-locale
+ * content row and its attendance dates land in one transaction (a queue
+ * without content would have no name anywhere).
  */
 export async function createQueue(queue: CreateQueueInput): Promise<Queue> {
   const { queue: created } = await apiFetch<{ queue: Tables<'queues_with_content'> }>(
@@ -39,6 +50,19 @@ export async function createQueue(queue: CreateQueueInput): Promise<Queue> {
     { method: 'POST', body: { ...queue } },
   );
   return localizedQueue(created);
+}
+
+/**
+ * Clone a queue as a new event: same text, cover, category, location and
+ * translations, no dates and no staff. The owner then only edits what differs
+ * (poster, dates) instead of re-entering everything.
+ */
+export async function duplicateQueue(id: string): Promise<Queue> {
+  const { queue } = await apiFetch<{ queue: Tables<'queues_with_content'> }>(
+    `/api/queues/${id}/duplicate`,
+    { method: 'POST' },
+  );
+  return localizedQueue(queue);
 }
 
 export async function getQueueById(id: string, locale?: string): Promise<Queue | null> {

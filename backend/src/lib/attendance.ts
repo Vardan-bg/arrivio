@@ -6,6 +6,7 @@ import {
   randomInt,
   timingSafeEqual,
 } from 'node:crypto';
+import type postgres from 'postgres';
 import type { TransactionSql } from 'postgres';
 
 import { sql } from '../db';
@@ -101,14 +102,17 @@ export type AttendanceRegistrationPayload = {
   manageToken?: string;
 };
 
-export type CreateOccurrenceInput = {
-  startsAt: string;
-  endsAt: string;
+/** One date of a schedule submission (single create or a batch). */
+export type OccurrenceScheduleInput = {
+  startsAt?: string;
+  endsAt?: string;
   timezone?: string;
   capacity?: number | null;
   registrationOpenAt?: string | null;
   registrationCloseAt?: string | null;
 };
+
+export type CreateOccurrenceInput = OccurrenceScheduleInput;
 
 export type RsvpInput = {
   userId: string | null;
@@ -320,23 +324,162 @@ function invalidDate(value: string | null | undefined): Date | null {
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
-async function occurrenceRows(id: string): Promise<OccurrenceDbRow[]> {
+async function occurrenceRows(ids: string[]): Promise<OccurrenceDbRow[]> {
+  if (ids.length === 0) return [];
   return sql<OccurrenceDbRow[]>`
     select ao.id, ao.queue_id, q.organization_id, q.category, q.cover_image_url,
            q.translations, q.default_locale,
            q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,
-           ao.capacity, ao.registration_open_at, ao.registration_close_at,
+           ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
            ao.status, ao.created_at, ao.updated_at
     from attendance_occurrences ao
     join queues_with_content q on q.id = ao.queue_id
-    where ao.id = ${id} and q.mode = 'attendance'`;
+    where ao.id in ${sql(ids)} and q.mode = 'attendance'`;
 }
 
 export type CreateOccurrenceResult =
   | { ok: true; occurrence: AttendanceOccurrence }
+  | {
+      ok: false;
+      code: 'not_found' | 'forbidden' | 'invalid' | 'duplicate';
+      error: string;
+    };
+
+/** A validated schedule item, ready to insert. */
+export type PreparedOccurrence = {
+  startsAt: Date;
+  endsAt: Date;
+  timezone: string;
+  capacity: number | null;
+  openAt: Date | null;
+  closeAt: Date | null;
+};
+
+/** A year of weekly dates; a single submission beyond this is a client bug. */
+const MAX_OCCURRENCES_PER_BATCH = 200;
+
+/** Validate a schedule submission; all-or-none, first error wins. */
+export function prepareOccurrences(
+  items: OccurrenceScheduleInput[],
+): { ok: true; items: PreparedOccurrence[] } | { ok: false; error: string } {
+  if (items.length > MAX_OCCURRENCES_PER_BATCH) {
+    return {
+      ok: false,
+      error: `At most ${MAX_OCCURRENCES_PER_BATCH} occurrences can be scheduled at once`,
+    };
+  }
+  const prepared: PreparedOccurrence[] = [];
+  for (const item of items) {
+    // A JSON body can smuggle non-object entries; refuse them like bad dates.
+    if (!item || typeof item !== 'object') {
+      return { ok: false, error: 'Invalid occurrence dates' };
+    }
+    const startsAt = invalidDate(item.startsAt);
+    const endsAt = invalidDate(item.endsAt);
+    // `null` (and absence) both mean "no registration window": the column is
+    // nullable, so an explicit null must clear it, not fail validation.
+    const openAt = item.registrationOpenAt == null ? null : invalidDate(item.registrationOpenAt);
+    const closeAt =
+      item.registrationCloseAt == null ? null : invalidDate(item.registrationCloseAt);
+    if (
+      !startsAt ||
+      !endsAt ||
+      endsAt <= startsAt ||
+      (item.registrationOpenAt != null && !openAt) ||
+      (item.registrationCloseAt != null && !closeAt)
+    ) {
+      return { ok: false, error: 'Invalid occurrence dates' };
+    }
+    if (openAt && closeAt && closeAt <= openAt) {
+      return { ok: false, error: 'Registration close must be after registration open' };
+    }
+    if (openAt && openAt > startsAt) {
+      return { ok: false, error: 'Registration open must not be after the occurrence starts' };
+    }
+    if (closeAt && closeAt > startsAt) {
+      return { ok: false, error: 'Registration close must not be after the occurrence starts' };
+    }
+    // Scheduling is forward-only: a date already in the past cannot be
+    // registered for, so the API refuses it (the UI validates the same rule).
+    if (startsAt.getTime() <= Date.now()) {
+      return { ok: false, error: 'Occurrence must start in the future' };
+    }
+    if (
+      item.capacity !== undefined &&
+      item.capacity !== null &&
+      (!Number.isInteger(item.capacity) || item.capacity <= 0)
+    ) {
+      return { ok: false, error: 'Capacity must be a positive integer' };
+    }
+    const timezone = item.timezone?.trim() || 'UTC';
+    if (timezone.length > 100) return { ok: false, error: 'Timezone is too long' };
+    prepared.push({
+      startsAt,
+      endsAt,
+      timezone,
+      capacity: item.capacity ?? null,
+      openAt,
+      closeAt,
+    });
+  }
+  return { ok: true, items: prepared };
+}
+
+type OccurrenceQueueGuard =
+  | { ok: true }
   | { ok: false; code: 'not_found' | 'forbidden' | 'invalid'; error: string };
 
+async function requireAttendanceQueueOwner(
+  queueId: string,
+  userId: string,
+): Promise<OccurrenceQueueGuard> {
+  const queues = await sql<{ owner_id: string; mode: string; is_paid: boolean }[]>`
+    select owner_id, mode, is_paid from queues where id = ${queueId}`;
+  const queue = queues[0];
+  if (!queue) return { ok: false, code: 'not_found', error: 'Queue not found' };
+  if (queue.owner_id !== userId) {
+    return { ok: false, code: 'forbidden', error: 'Only the queue owner can create occurrences' };
+  }
+  if (queue.mode !== 'attendance') {
+    return { ok: false, code: 'invalid', error: 'Queue is not an attendance queue' };
+  }
+  if (queue.is_paid) {
+    return { ok: false, code: 'invalid', error: 'Paid attendance is not supported yet' };
+  }
+  return { ok: true };
+}
+
+/**
+ * Insert schedule rows. A live occurrence already starting at the same instant
+ * (unique index `attendance_occurrences_queue_start_active_uidx`) is skipped,
+ * so re-submitting a date is idempotent instead of creating a duplicate date
+ * or a second roster. Cancelled rows do not block re-scheduling.
+ * Returns the ids actually inserted, in payload order.
+ */
+export async function insertOccurrences(
+  db: postgres.ISql,
+  queueId: string,
+  items: PreparedOccurrence[],
+): Promise<string[]> {
+  if (items.length === 0) return [];
+  const rows = items.map((item) => ({
+    queue_id: queueId,
+    starts_at: item.startsAt.toISOString(),
+    ends_at: item.endsAt.toISOString(),
+    timezone: item.timezone,
+    capacity: item.capacity,
+    registration_open_at: item.openAt?.toISOString() ?? null,
+    registration_close_at: item.closeAt?.toISOString() ?? null,
+  }));
+  const inserted = await db<{ id: string }[]>`
+    insert into attendance_occurrences ${db(rows, 'queue_id', 'starts_at', 'ends_at', 'timezone', 'capacity', 'registration_open_at', 'registration_close_at')}
+    on conflict (queue_id, starts_at) where status <> 'cancelled' do nothing
+    returning id`;
+  return inserted.map((row) => row.id);
+}
+
+/** Single-date creation (the API path kept for direct/scripted use). */
 export async function createOccurrence(
   queueId: string,
   userId: string,
@@ -345,77 +488,235 @@ export async function createOccurrence(
   if (!isUuid(queueId) || !isUuid(userId))
     return { ok: false, code: 'not_found', error: 'Queue not found' };
 
-  const startsAt = invalidDate(input.startsAt);
-  const endsAt = invalidDate(input.endsAt);
-  const openAt =
-    input.registrationOpenAt === undefined ? null : invalidDate(input.registrationOpenAt);
-  const closeAt =
-    input.registrationCloseAt === undefined ? null : invalidDate(input.registrationCloseAt);
-  if (
-    !startsAt ||
-    !endsAt ||
-    endsAt <= startsAt ||
-    (input.registrationOpenAt !== undefined && !openAt) ||
-    (input.registrationCloseAt !== undefined && !closeAt)
-  ) {
-    return { ok: false, code: 'invalid', error: 'Invalid occurrence dates' };
-  }
-  if (openAt && closeAt && closeAt <= openAt) {
-    return {
-      ok: false,
-      code: 'invalid',
-      error: 'Registration close must be after registration open',
-    };
-  }
-  if (openAt && openAt > startsAt) {
-    return {
-      ok: false,
-      code: 'invalid',
-      error: 'Registration open must not be after the occurrence starts',
-    };
-  }
-  if (closeAt && closeAt > startsAt) {
-    return {
-      ok: false,
-      code: 'invalid',
-      error: 'Registration close must not be after the occurrence starts',
-    };
-  }
-  if (
-    input.capacity !== undefined &&
-    input.capacity !== null &&
-    (!Number.isInteger(input.capacity) || input.capacity <= 0)
-  ) {
-    return { ok: false, code: 'invalid', error: 'Capacity must be a positive integer' };
-  }
-  const timezone = input.timezone?.trim() || 'UTC';
-  if (timezone.length > 100) return { ok: false, code: 'invalid', error: 'Timezone is too long' };
+  const prepared = prepareOccurrences([input]);
+  if (!prepared.ok) return { ok: false, code: 'invalid', error: prepared.error };
 
-  const queues = await sql<{ owner_id: string; mode: string; is_paid: boolean }[]>`
-    select owner_id, mode, is_paid from queues where id = ${queueId}`;
-  const queue = queues[0];
+  const guard = await requireAttendanceQueueOwner(queueId, userId);
+  if (!guard.ok) return guard;
+
+  const ids = await insertOccurrences(sql, queueId, prepared.items);
+  const row = (await occurrenceRows(ids))[0];
+  if (!row) {
+    return { ok: false, code: 'duplicate', error: 'An occurrence already starts at this time' };
+  }
+  return { ok: true, occurrence: mapOccurrence(row) };
+}
+
+export type CreateOccurrencesResult =
+  | { ok: true; occurrences: AttendanceOccurrence[]; skipped: number }
+  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid'; error: string };
+
+/**
+ * Batch schedule creation behind the multi-date picker and recurrence: one
+ * atomic insert, identical dates skipped, rows returned in date order.
+ */
+export async function createOccurrences(
+  queueId: string,
+  userId: string,
+  inputs: OccurrenceScheduleInput[],
+  locale?: string | null,
+): Promise<CreateOccurrencesResult> {
+  if (!isUuid(queueId) || !isUuid(userId))
+    return { ok: false, code: 'not_found', error: 'Queue not found' };
+  if (inputs.length === 0) return { ok: true, occurrences: [], skipped: 0 };
+
+  const prepared = prepareOccurrences(inputs);
+  if (!prepared.ok) return { ok: false, code: 'invalid', error: prepared.error };
+
+  const guard = await requireAttendanceQueueOwner(queueId, userId);
+  if (!guard.ok) return guard;
+
+  const inserted = await sql.begin((tx) => insertOccurrences(tx, queueId, prepared.items));
+  const rows = (await occurrenceRows(inserted)).sort(
+    (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
+  );
+  return {
+    ok: true,
+    occurrences: rows.map((row) => mapOccurrence(row, locale)),
+    skipped: inputs.length - rows.length,
+  };
+}
+
+export type ListOccurrencesResult =
+  | { ok: true; occurrences: AttendanceOccurrence[] }
+  | { ok: false; code: 'not_found' | 'forbidden'; error: string };
+
+/**
+ * The owner's full schedule: upcoming and past dates (history), cancelled
+ * included. The public discovery feed only exposes live, listed events, so
+ * this is how the manage screen pins what already happened.
+ */
+export async function listQueueOccurrences(
+  queueId: string,
+  userId: string,
+  locale?: string | null,
+): Promise<ListOccurrencesResult> {
+  if (!isUuid(queueId) || !isUuid(userId))
+    return { ok: false, code: 'not_found', error: 'Queue not found' };
+
+  const [queue] = await sql<{ owner_id: string; mode: string }[]>`
+    select owner_id, mode from queues where id = ${queueId}`;
   if (!queue) return { ok: false, code: 'not_found', error: 'Queue not found' };
-  if (queue.owner_id !== userId)
-    return { ok: false, code: 'forbidden', error: 'Only the queue owner can create occurrences' };
-  if (queue.mode !== 'attendance')
-    return { ok: false, code: 'invalid', error: 'Queue is not an attendance queue' };
-  if (queue.is_paid)
-    return { ok: false, code: 'invalid', error: 'Paid attendance is not supported yet' };
+  if (queue.owner_id !== userId) {
+    return { ok: false, code: 'forbidden', error: 'Only the queue owner can view the schedule' };
+  }
+  if (queue.mode !== 'attendance') {
+    return { ok: false, code: 'not_found', error: 'Queue not found' };
+  }
 
-  const inserted = await sql<{ id: string }[]>`
-    insert into attendance_occurrences (
-      queue_id, starts_at, ends_at, timezone, capacity, registration_open_at, registration_close_at
-    ) values (
-      ${queueId}, ${startsAt.toISOString()}, ${endsAt.toISOString()}, ${timezone},
-      ${input.capacity ?? null}, ${openAt?.toISOString() ?? null}, ${closeAt?.toISOString() ?? null}
-    )
-    returning id`;
-  const row = inserted[0];
-  if (!row) return { ok: false, code: 'invalid', error: 'Occurrence insert failed' };
-  const full = await occurrenceRows(row.id);
-  return full[0]
-    ? { ok: true, occurrence: mapOccurrence(full[0]) }
-    : { ok: false, code: 'invalid', error: 'Occurrence insert failed' };
+  const rows = await sql<OccurrenceDbRow[]>`
+    select ao.id, ao.queue_id, q.organization_id, q.category, q.cover_image_url,
+           q.translations, q.default_locale,
+           q.organization_translations, q.organization_default_locale,
+           ao.starts_at, ao.ends_at, ao.timezone,
+           ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
+           ao.status, ao.created_at, ao.updated_at
+    from attendance_occurrences ao
+    join queues_with_content q on q.id = ao.queue_id
+    where ao.queue_id = ${queueId} and q.mode = 'attendance'
+    order by ao.starts_at asc`;
+  return { ok: true, occurrences: rows.map((row) => mapOccurrence(row, locale)) };
+}
+
+export type CancelOccurrenceResult =
+  | { ok: true; occurrence: AttendanceOccurrence }
+  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid_state'; error: string };
+
+/**
+ * Call off one date. Registrations stay as history; the row is not deleted.
+ * A date that already started is history too, and stays frozen.
+ */
+export async function cancelOccurrence(
+  id: string,
+  userId: string,
+): Promise<CancelOccurrenceResult> {
+  if (!isUuid(id) || !isUuid(userId))
+    return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+
+  const rows = await sql<{
+    queue_id: string;
+    starts_at: DateValue;
+    status: string;
+    owner_id: string;
+  }[]>`
+    select ao.queue_id, ao.starts_at, ao.status, q.owner_id
+    from attendance_occurrences ao
+    join queues q on q.id = ao.queue_id
+    where ao.id = ${id}`;
+  const row = rows[0];
+  if (!row) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+  if (row.owner_id !== userId) {
+    return { ok: false, code: 'forbidden', error: 'Only the queue owner can cancel occurrences' };
+  }
+  if (row.status === 'cancelled') {
+    return { ok: false, code: 'invalid_state', error: 'Occurrence is already cancelled' };
+  }
+  if (new Date(row.starts_at).getTime() <= Date.now()) {
+    return { ok: false, code: 'invalid_state', error: 'Past occurrences cannot be cancelled' };
+  }
+
+  await sql`update attendance_occurrences set status = 'cancelled' where id = ${id}`;
+  const full = (await occurrenceRows([id]))[0];
+  if (!full) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+  return { ok: true, occurrence: mapOccurrence(full) };
+}
+
+export type UpdateOccurrenceResult =
+  | { ok: true; occurrence: AttendanceOccurrence }
+  | {
+      ok: false;
+      code: 'not_found' | 'forbidden' | 'invalid' | 'invalid_state' | 'duplicate';
+      error: string;
+    };
+
+/**
+ * Change one date: a partial patch is merged with the stored schedule and then
+ * validated as a whole (so `{ startsAt }` alone is checked against the existing
+ * end time). An already-started or cancelled date is history and stays frozen
+ * (the schedule is forward-only, like creation).
+ */
+export async function updateOccurrence(
+  id: string,
+  userId: string,
+  input: OccurrenceScheduleInput,
+): Promise<UpdateOccurrenceResult> {
+  if (!isUuid(id) || !isUuid(userId))
+    return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+
+  const rows = await sql<{
+    starts_at: DateValue;
+    ends_at: DateValue;
+    timezone: string;
+    capacity: number | string | null;
+    registration_open_at: DateValue | null;
+    registration_close_at: DateValue | null;
+    status: string;
+    owner_id: string;
+  }[]>`
+    select ao.starts_at, ao.ends_at, ao.timezone, ao.capacity,
+           ao.registration_open_at, ao.registration_close_at, ao.status, q.owner_id
+    from attendance_occurrences ao
+    join queues q on q.id = ao.queue_id
+    where ao.id = ${id}`;
+  const row = rows[0];
+  if (!row) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+  if (row.owner_id !== userId) {
+    return { ok: false, code: 'forbidden', error: 'Only the queue owner can edit occurrences' };
+  }
+  if (row.status === 'cancelled') {
+    return { ok: false, code: 'invalid_state', error: 'Cancelled occurrences cannot be edited' };
+  }
+  if (new Date(row.starts_at).getTime() <= Date.now()) {
+    return { ok: false, code: 'invalid_state', error: 'Past occurrences cannot be edited' };
+  }
+
+  const merged: OccurrenceScheduleInput = {
+    startsAt: input.startsAt ?? new Date(row.starts_at).toISOString(),
+    endsAt: input.endsAt ?? new Date(row.ends_at).toISOString(),
+    timezone: input.timezone ?? row.timezone,
+    capacity:
+      input.capacity !== undefined
+        ? input.capacity
+        : row.capacity === null
+          ? null
+          : Number(row.capacity),
+    registrationOpenAt:
+      input.registrationOpenAt !== undefined
+        ? input.registrationOpenAt
+        : toIso(row.registration_open_at),
+    registrationCloseAt:
+      input.registrationCloseAt !== undefined
+        ? input.registrationCloseAt
+        : toIso(row.registration_close_at),
+  };
+  const prepared = prepareOccurrences([merged]);
+  if (!prepared.ok) return { ok: false, code: 'invalid', error: prepared.error };
+  const item = prepared.items[0];
+
+  try {
+    await sql`
+      update attendance_occurrences set
+        starts_at = ${item.startsAt.toISOString()},
+        ends_at = ${item.endsAt.toISOString()},
+        timezone = ${item.timezone},
+        capacity = ${item.capacity},
+        registration_open_at = ${item.openAt?.toISOString() ?? null},
+        registration_close_at = ${item.closeAt?.toISOString() ?? null}
+      where id = ${id}`;
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return {
+        ok: false,
+        code: 'duplicate',
+        error: 'An occurrence already starts at this time',
+      };
+    }
+    throw error;
+  }
+
+  const full = (await occurrenceRows([id]))[0];
+  if (!full) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+  return { ok: true, occurrence: mapOccurrence(full) };
 }
 
 export async function getPublicOccurrence(
@@ -423,7 +724,7 @@ export async function getPublicOccurrence(
   locale?: string | null,
 ): Promise<AttendanceOccurrence | null> {
   if (!isUuid(id)) return null;
-  const rows = await occurrenceRows(id);
+  const rows = await occurrenceRows([id]);
   return rows[0] ? mapOccurrence(rows[0], locale) : null;
 }
 
@@ -437,7 +738,7 @@ export async function getNextOccurrenceForQueue(
            q.translations, q.default_locale,
            q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,
-           ao.capacity, ao.registration_open_at, ao.registration_close_at,
+           ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
            ao.status, ao.created_at, ao.updated_at
     from attendance_occurrences ao
     join queues_with_content q on q.id = ao.queue_id

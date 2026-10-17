@@ -8,6 +8,7 @@ import { Building2, Link2 } from 'lucide-react-native';
 
 import { DateInput } from '@/components/date-input';
 import { LocationPicker } from '@/components/location-picker';
+import { OccurrenceDatesEditor } from '@/components/occurrence-dates-editor';
 import { PickerModal } from '@/components/picker-modal';
 import { QueueCoverPicker } from '@/components/queue-cover-picker';
 import { ThemedInput } from '@/components/themed-input';
@@ -24,13 +25,13 @@ import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
 import { CALENDAR_HORIZONS, type CalendarHorizon } from '@/lib/calendar-horizon';
 import { QUEUE_MODES, getQueueModeConfig, type QueueMode } from '@/lib/queue-modes';
+import { buildOccurrenceInstant, todayString } from '@/lib/occurrence-dates';
 import { translateGeoAddress } from '@/lib/geocode';
 import { getMyOrganization } from '@/lib/api/organizations';
-import { createQueue } from '@/lib/api/queues';
+import { createQueue, type CreateQueueOccurrenceInput } from '@/lib/api/queues';
 import { generateCreateTranslations } from '@/lib/api/translations';
 import { queueMutationError } from '@/lib/queue-errors';
 import { createQueueMonitor } from '@/lib/api/monitors';
-import { createAttendanceOccurrence } from '@/lib/api/attendance';
 import type { Organization } from '@/types/entities';
 type QueueScope = 'org' | 'direct';
 
@@ -187,10 +188,12 @@ export default function CreateQueueScreen() {
   const [slotDuration, setSlotDuration] = useState('30');
   const [calendarHorizon, setCalendarHorizon] = useState<CalendarHorizon>('month');
 
-  // Attendance MVP: one event occurrence per created queue
+  // Attendance: the queue is one event; the dates are its occurrences.
   const defaultAttendanceDate = new Date();
   defaultAttendanceDate.setDate(defaultAttendanceDate.getDate() + 7);
-  const [attendanceDate, setAttendanceDate] = useState(localDateString(defaultAttendanceDate));
+  const [attendanceDates, setAttendanceDates] = useState<string[]>([
+    localDateString(defaultAttendanceDate),
+  ]);
   const [attendanceStart, setAttendanceStart] = useState('10:00');
   const [attendanceEnd, setAttendanceEnd] = useState('12:00');
 
@@ -200,9 +203,12 @@ export default function CreateQueueScreen() {
   // General
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // "Today" is read on focus, never during render (React Compiler purity).
+  const [todayDate, setTodayDate] = useState('');
 
   useFocusEffect(
     useCallback(() => {
+      setTodayDate(todayString());
       if (!user) return;
       setLoadingOrg(true);
       getMyOrganization()
@@ -274,6 +280,28 @@ export default function CreateQueueScreen() {
     setError(null);
     const parsedPrice = ticketPrice ? parseFloat(ticketPrice) : null;
     let queue;
+    // All dates land with the queue in the same backend transaction, so a bad
+    // date can never leave a queue behind or force a second call.
+    const occurrences: CreateQueueOccurrenceInput[] = [];
+    if (modeCfg.occurrences) {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      const capacityValue = capacity ? parseInt(capacity, 10) : null;
+      for (const date of attendanceDates) {
+        const startsAt = buildOccurrenceInstant(date, attendanceStart);
+        const endsAt = buildOccurrenceInstant(date, attendanceEnd);
+        if (!startsAt || !endsAt) {
+          setError(t('queue.errEventTime'));
+          setLoading(false);
+          return;
+        }
+        occurrences.push({
+          startsAt,
+          endsAt,
+          timezone,
+          capacity: capacityValue && capacityValue > 0 ? capacityValue : null,
+        });
+      }
+    }
     try {
       queue = await createQueue({
         organization_id: scope === 'org' ? (org?.id ?? null) : null,
@@ -305,6 +333,7 @@ export default function CreateQueueScreen() {
         longitude: parseFloat(longitude),
         working_hours: buildWorkingHoursJson() as any,
         default_locale: knownLocale,
+        ...(occurrences.length > 0 ? { occurrences } : {}),
       });
     } catch (e) {
       setError(queueMutationError(e, t));
@@ -315,22 +344,6 @@ export default function CreateQueueScreen() {
       setError(t('common.error'));
       setLoading(false);
       return;
-    }
-    if (modeCfg.occurrences) {
-      const startsAt = new Date(`${attendanceDate}T${attendanceStart}:00`);
-      const endsAt = new Date(`${attendanceDate}T${attendanceEnd}:00`);
-      try {
-        await createAttendanceOccurrence(queue.id, {
-          startsAt: startsAt.toISOString(),
-          endsAt: endsAt.toISOString(),
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-          capacity: capacity ? parseInt(capacity, 10) : null,
-        });
-      } catch (e) {
-        setError(e instanceof Error ? e.message : t('common.error'));
-        setLoading(false);
-        return;
-      }
     }
     createQueueMonitor(queue.id).catch(() => {});
     // Queue the (unmetered, text-API) translations and leave immediately: the
@@ -379,17 +392,17 @@ export default function CreateQueueScreen() {
           if (!Number.isInteger(cap) || cap <= 0) return t('queue.errCapacity');
         }
         if (modeCfg.occurrences) {
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(attendanceDate)) return t('queue.errDateFormat');
-          if (!/^\d{2}:\d{2}$/.test(attendanceStart) || !/^\d{2}:\d{2}$/.test(attendanceEnd))
-            return t('queue.errTimeFormat', { day: attendanceDate });
-          const startsAt = new Date(`${attendanceDate}T${attendanceStart}:00`);
-          const endsAt = new Date(`${attendanceDate}T${attendanceEnd}:00`);
-          if (
-            !Number.isFinite(startsAt.getTime()) ||
-            !Number.isFinite(endsAt.getTime()) ||
-            endsAt <= startsAt
-          )
-            return t('queue.errEventTime');
+          if (attendanceDates.length === 0) return t('attendance.dates.required');
+          if (!/^\d{2}:\d{2}$/.test(attendanceStart) || !/^\d{2}:\d{2}$/.test(attendanceEnd)) {
+            return t('queue.errTimeFormat', { day: attendanceDates[0] });
+          }
+          if (attendanceEnd <= attendanceStart) return t('attendance.dates.endAfterStart');
+          for (const date of attendanceDates) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return t('queue.errDateFormat');
+            // Forward-only (dates are local `YYYY-MM-DD`, which compare as
+            // strings); a same-day-but-earlier time is caught by the backend.
+            if (todayDate && date < todayDate) return t('attendance.dates.pastDate');
+          }
         }
         return null;
       case 4:
@@ -586,7 +599,11 @@ export default function CreateQueueScreen() {
 
             {modeCfg.occurrences && (
               <SectionCard title={t('attendance.eventTime')}>
-                <DateInput value={attendanceDate} onChange={setAttendanceDate} />
+                <OccurrenceDatesEditor
+                  dates={attendanceDates}
+                  onChange={setAttendanceDates}
+                  disabled={loading}
+                />
                 <View style={styles.timeRange}>
                   <TimeInput value={attendanceStart} onChange={setAttendanceStart} />
                   <ThemedText>–</ThemedText>
@@ -868,7 +885,8 @@ export default function CreateQueueScreen() {
                     {t('attendance.eventTime')}
                   </ThemedText>
                   <ThemedText>
-                    {attendanceDate} · {attendanceStart}–{attendanceEnd}
+                    {t('attendance.dates.selected', { count: attendanceDates.length })} ·{' '}
+                    {attendanceStart}–{attendanceEnd}
                   </ThemedText>
                 </View>
               )}

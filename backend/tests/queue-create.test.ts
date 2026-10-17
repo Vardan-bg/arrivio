@@ -127,4 +127,155 @@ describe('queue creation (translations-only content)', () => {
       select name from queues_with_content where id = ${queueId}`;
     expect(row.name).toBe('Renamed Once');
   });
+
+  it('creates an attendance queue with its whole date schedule in one call', async () => {
+    const app = await getApp();
+    const first = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    const second = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString();
+    const endsAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000 + 7200000).toISOString();
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/queues',
+      headers: auth(ownerToken),
+      payload: {
+        name: 'Multi-date event',
+        mode: 'attendance',
+        category: 'other',
+        visibility: 'unlisted',
+        occurrences: [
+          { startsAt: first, endsAt, timezone: 'UTC', capacity: 5 },
+          { startsAt: second, endsAt, timezone: 'UTC', capacity: 5 },
+        ],
+      },
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const queueId = (created.json() as { queue: { id: string } }).queue.id;
+    ids.queueIds.push(queueId);
+
+    const rows = await sql<{ count: number | string }[]>`
+      select count(*)::int as count from attendance_occurrences where queue_id = ${queueId}`;
+    expect(Number(rows[0].count)).toBe(2);
+
+    // Occurrences only make sense on an attendance queue.
+    const wrongMode = await app.inject({
+      method: 'POST',
+      url: '/api/queues',
+      headers: auth(ownerToken),
+      payload: { name: 'Nope', mode: 'queue', occurrences: [{ startsAt: first, endsAt }] },
+    });
+    expect(wrongMode.statusCode).toBe(400);
+
+    // A malformed date aborts the whole create; no queue is left behind.
+    const badDate = await app.inject({
+      method: 'POST',
+      url: '/api/queues',
+      headers: auth(ownerToken),
+      payload: {
+        name: 'Half-created',
+        mode: 'attendance',
+        occurrences: [{ startsAt: 'not-a-date', endsAt }],
+      },
+    });
+    expect(badDate.statusCode).toBe(400);
+    const leftovers = await sql<{ count: number | string }[]>`
+      select count(*)::int as count
+      from queue_translations where name = 'Half-created' and updated_by = ${ownerId}`;
+    expect(Number(leftovers[0].count)).toBe(0);
+
+    // Scheduling is forward-only on this path too.
+    const pastDate = await app.inject({
+      method: 'POST',
+      url: '/api/queues',
+      headers: auth(ownerToken),
+      payload: {
+        name: 'Yesterday event',
+        mode: 'attendance',
+        occurrences: [
+          { startsAt: new Date(Date.now() - 86400000).toISOString(), endsAt: first },
+        ],
+      },
+    });
+    expect(pastDate.statusCode).toBe(400);
+    const pastLeftovers = await sql<{ count: number | string }[]>`
+      select count(*)::int as count
+      from queue_translations where name = 'Yesterday event' and updated_by = ${ownerId}`;
+    expect(Number(pastLeftovers[0].count)).toBe(0);
+  });
+
+  it('duplicates a queue with its content and translations, without its dates', async () => {
+    const app = await getApp();
+    const startsAt = new Date(Date.now() + 4 * 24 * 60 * 60 * 1000).toISOString();
+    const endsAt = new Date(Date.now() + 4 * 24 * 60 * 60 * 1000 + 7200000).toISOString();
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/queues',
+      headers: auth(ownerToken),
+      payload: {
+        name: 'Poster A',
+        description: 'First edition',
+        mode: 'attendance',
+        category: 'food',
+        capacity: 7,
+        visibility: 'unlisted',
+        occurrences: [{ startsAt, endsAt, timezone: 'UTC' }],
+      },
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const sourceId = (created.json() as { queue: { id: string } }).queue.id;
+    ids.queueIds.push(sourceId);
+    await sql`update queues set cover_image_url = 'https://example.test/cover.jpg' where id = ${sourceId}`;
+    const put = await app.inject({
+      method: 'PUT',
+      url: `/api/queues/${sourceId}/translations/es`,
+      headers: auth(ownerToken),
+      payload: { name: 'Cartel A' },
+    });
+    expect(put.statusCode, put.body).toBe(200);
+
+    const duplicate = await app.inject({
+      method: 'POST',
+      url: `/api/queues/${sourceId}/duplicate`,
+      headers: auth(ownerToken),
+    });
+    expect(duplicate.statusCode, duplicate.body).toBe(200);
+    const clone = (
+      duplicate.json() as {
+        queue: {
+          id: string;
+          name: string;
+          description: string;
+          category: string;
+          capacity: number | string;
+          cover_image_url: string;
+        };
+      }
+    ).queue;
+    ids.queueIds.push(clone.id);
+    expect(clone.id).not.toBe(sourceId);
+    expect(clone.name).toBe('Poster A');
+    expect(clone.description).toBe('First edition');
+    expect(clone.category).toBe('food');
+    expect(Number(clone.capacity)).toBe(7);
+    expect(clone.cover_image_url).toBe('https://example.test/cover.jpg');
+
+    const translations = await sql<{ locale: string; name: string }[]>`
+      select locale, name from queue_translations where queue_id = ${clone.id} order by locale`;
+    expect(translations.map((row) => row.locale)).toEqual(['en', 'es']);
+    expect(translations.find((row) => row.locale === 'es')?.name).toBe('Cartel A');
+
+    // Dates are what the owner changes on the clone: none are copied.
+    const cloneOccurrences = await sql<{ count: number | string }[]>`
+      select count(*)::int as count from attendance_occurrences where queue_id = ${clone.id}`;
+    expect(Number(cloneOccurrences[0].count)).toBe(0);
+
+    const outsider = await createUser(`qc-dupe-${Date.now()}@arrivio.test`, {});
+    ids.userIds.push(outsider.id);
+    const forbidden = await app.inject({
+      method: 'POST',
+      url: `/api/queues/${sourceId}/duplicate`,
+      headers: auth(await login(outsider.email)),
+    });
+    expect(forbidden.statusCode).toBe(403);
+  });
 });

@@ -3,9 +3,11 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { config } from '../config';
 import { sql } from '../db';
 import {
+  cancelOccurrence,
   cancelRegistration,
   checkIn,
   createOccurrence,
+  createOccurrences,
   getAttendanceAnalytics,
   getNextOccurrenceForQueue,
   getPublicOccurrence,
@@ -14,9 +16,12 @@ import {
   getRoster,
   listMyRegistrations,
   listOccurrences,
+  listQueueOccurrences,
   markNoShow,
   rsvp,
   undoCheckIn,
+  updateOccurrence,
+  type OccurrenceScheduleInput,
   type RequestedRsvpStatus,
 } from '../lib/attendance';
 import { getStaffRole } from '../lib/tickets';
@@ -30,6 +35,8 @@ type OccurrenceBody = {
   registrationOpenAt?: string | null;
   registrationCloseAt?: string | null;
 };
+
+type OccurrenceBatchBody = { occurrences?: OccurrenceScheduleInput[] };
 
 type RsvpBody = {
   rsvpStatus?: RequestedRsvpStatus;
@@ -64,7 +71,7 @@ function errorStatus(code: string): number {
   if (code === 'not_found') return 404;
   if (code === 'registration_closed') return 410;
   if (code === 'registration_not_open') return 400;
-  if (code === 'conflict' || code === 'invalid_state') return 409;
+  if (code === 'conflict' || code === 'invalid_state' || code === 'duplicate') return 409;
   return 400;
 }
 
@@ -97,6 +104,75 @@ export async function attendanceRoutes(app: FastifyInstance) {
         registrationOpenAt: body.registrationOpenAt,
         registrationCloseAt: body.registrationCloseAt,
       });
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.post<{
+    Params: { queueId: string };
+    Body: OccurrenceBatchBody;
+    Querystring: { locale?: string };
+  }>(
+    '/api/attendance/queues/:queueId/occurrences/bulk',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const body = request.body ?? {};
+      if (!Array.isArray(body.occurrences)) {
+        return reply.code(400).send({ error: 'occurrences_required' });
+      }
+      const result = await createOccurrences(
+        request.params.queueId,
+        request.userId,
+        body.occurrences,
+        request.query.locale,
+      );
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.get<{ Params: { queueId: string }; Querystring: { locale?: string } }>(
+    '/api/attendance/queues/:queueId/occurrences',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await listQueueOccurrences(
+        request.params.queueId,
+        request.userId,
+        request.query.locale,
+      );
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/attendance/occurrences/:id/cancel',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await cancelOccurrence(request.params.id, request.userId);
+      if (!result.ok)
+        return reply
+          .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.patch<{ Params: { id: string }; Body: OccurrenceScheduleInput }>(
+    '/api/attendance/occurrences/:id',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await updateOccurrence(request.params.id, request.userId, request.body ?? {});
       if (!result.ok)
         return reply
           .code(errorStatus(result.code))

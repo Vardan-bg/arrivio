@@ -97,13 +97,15 @@ describe('attendance discovery feed', () => {
               where queue_id = ${hiddenQueueId} and locale = 'en'`;
     hiddenOccurrenceId = await createOccurrence(owner.token, hiddenQueueId, startsAt, endsAt);
 
-    // Already-finished occurrence on the listed queue — must stay out.
-    pastOccurrenceId = await createOccurrence(
-      owner.token,
-      queueId,
-      new Date(Date.now() - 3 * 3600_000),
-      new Date(Date.now() - 3600_000),
-    );
+    // Already-finished occurrence on the listed queue — must stay out. A past
+    // date can only exist because time passed (scheduling is forward-only), so
+    // it is seeded directly.
+    const [pastRow] = await sql<{ id: string }[]>`
+      insert into attendance_occurrences (queue_id, starts_at, ends_at, timezone)
+      values (${queueId}, ${new Date(Date.now() - 3 * 3600_000).toISOString()},
+              ${new Date(Date.now() - 3600_000).toISOString()}, 'UTC')
+      returning id`;
+    pastOccurrenceId = pastRow.id;
 
     // Second owner whose organization is still a draft — must stay out.
     const draftOwner = await freshUser('discovery-draft-owner', true);
