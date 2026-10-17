@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { cleanupFixture, closeApp, createQueue, createUser, getApp, login, auth } from './helpers';
+import { cleanupFixture, closeApp, createQueue, createUser, getApp, fixtureToken, auth } from './helpers';
 import { sql } from '../src/db';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
@@ -15,7 +15,7 @@ describe('organization review gate', () => {
     const owner = await createUser(`owner-rev-${Date.now()}@arrivio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
-    ownerToken = await login(owner.email);
+    ownerToken = fixtureToken(owner.email);
     // The org is auto-created by the profiles trigger; keep its placeholder name.
     const meRes = await app.inject({ method: 'GET', url: '/api/orgs', headers: auth(ownerToken) });
     orgId = (meRes.json() as { org: { id: string } }).org.id;
@@ -31,7 +31,7 @@ describe('organization review gate', () => {
     const app = await getApp();
     const user = await createUser(`org-locale-${Date.now()}@arrivio.test`);
     ids.userIds.push(user.id);
-    const token = await login(user.email);
+    const token = fixtureToken(user.email);
 
     const bad = await app.inject({
       method: 'POST',
@@ -111,7 +111,7 @@ describe('organization review gate', () => {
     const app = await getApp();
     const plain = await createUser(`plain-${Date.now()}@arrivio.test`, {});
     ids.userIds.push(plain.id);
-    const plainToken = await login(plain.email);
+    const plainToken = fixtureToken(plain.email);
 
     const denied = await app.inject({
       method: 'GET',
@@ -157,7 +157,7 @@ describe('organization review gate', () => {
     const rev = await createUser(`rev-near-${Date.now()}@arrivio.test`, {});
     ids.userIds.push(rev.id);
     await sql`update profiles set is_reviewer = true where id = ${rev.id}`;
-    const revToken = await login(rev.email);
+    const revToken = fixtureToken(rev.email);
 
     const res = await app.inject({
       method: 'GET',
@@ -176,7 +176,7 @@ describe('organization review gate', () => {
     const rev = await createUser(`rev-list-${Date.now()}@arrivio.test`, {});
     ids.userIds.push(rev.id);
     await sql`update profiles set is_reviewer = true where id = ${rev.id}`;
-    const revToken = await login(rev.email);
+    const revToken = fixtureToken(rev.email);
 
     const byName = await app.inject({
       method: 'GET',
@@ -219,7 +219,7 @@ describe('organization review gate', () => {
     const rev = await createUser(`rev-${Date.now()}@arrivio.test`, {});
     ids.userIds.push(rev.id);
     await sql`update profiles set is_reviewer = true where id = ${rev.id}`;
-    const revToken = await login(rev.email);
+    const revToken = fixtureToken(rev.email);
 
     const res = await app.inject({
       method: 'PATCH',

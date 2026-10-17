@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { sql } from '../src/db';
-import { auth, closeApp, createOrg, createQueue, createUser, getApp, login } from './helpers';
+import { auth, closeApp, createOrg, createQueue, createUser, getApp, fixtureToken } from './helpers';
 
 const stamp = Date.now();
 const adminEmail = `seo-admin-${stamp}@arrivio.test`;
@@ -25,11 +25,11 @@ beforeAll(async () => {
   const admin = await createUser(adminEmail);
   userIds.push(admin.id);
   await sql`update profiles set is_admin = true where id = ${admin.id}`;
-  adminToken = await login(adminEmail);
+  adminToken = fixtureToken(adminEmail);
 
   const owner = await createUser(ownerEmail, { isOwner: true });
   userIds.push(owner.id);
-  const ownerToken = await login(ownerEmail);
+  const ownerToken = fixtureToken(ownerEmail);
   orgId = await createOrg(ownerToken, 'SEO Org');
   await sql`update organizations set status = 'confirmed' where id = ${orgId}`;
   const queue = await createQueue(orgId, owner.id, { name: 'SEO Queue' });
@@ -38,7 +38,7 @@ beforeAll(async () => {
 
   const user = await createUser(userEmail);
   userIds.push(user.id);
-  userToken = await login(userEmail);
+  userToken = fixtureToken(userEmail);
 });
 
 afterAll(async () => {

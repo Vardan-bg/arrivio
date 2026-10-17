@@ -8,7 +8,7 @@ import {
   createQueue,
   createUser,
   getApp,
-  login,
+  fixtureToken,
 } from './helpers';
 
 const runIntegration = process.env.ATTENDANCE_INTEGRATION === '1';
@@ -21,7 +21,7 @@ async function freshUser(
   const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@arrivio.test`;
   const user = await createUser(email, { isOwner });
   ids.userIds.push(user.id);
-  return { id: user.id, token: await login(email), email };
+  return { id: user.id, token: fixtureToken(email), email };
 }
 
 describe.skipIf(!runIntegration)('attendance integration', () => {

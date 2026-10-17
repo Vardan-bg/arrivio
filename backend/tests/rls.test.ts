@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, login } from './helpers';
+import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, fixtureToken } from './helpers';
 import { sql } from '../src/db';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
@@ -23,7 +23,7 @@ describe('rls narrowing', () => {
     const owner = await createUser(`owner-rls-${Date.now()}@arrivio.test`, { isOwner: true });
     userId = owner.id;
     ids.userIds.push(owner.id);
-    const token = await login(owner.email);
+    const token = fixtureToken(owner.email);
     const orgId = await createOrg(token, `org-rls-${Date.now()}`);
     ids.orgIds.push(orgId);
     const queue = await createQueue(orgId, owner.id, { mode: 'queue', name: 'rls-writes' });

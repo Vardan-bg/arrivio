@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import bcrypt from 'bcryptjs';
 
-import { auth, cleanupFixture, closeApp, createUser, getApp, login } from './helpers';
+import { auth, cleanupFixture, closeApp, registerUser, getApp, login } from './helpers';
 import { sql } from '../src/db';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
@@ -21,6 +21,7 @@ describe('auth', () => {
     await cleanupFixture(ids);
     await closeApp();
   });
+  afterEach(() => vi.restoreAllMocks());
 
   it('signup requires email and password', async () => {
     const app = await getApp();
@@ -32,7 +33,9 @@ describe('auth', () => {
   });
 
   it('signup creates a user and returns a token', async () => {
-    const user = await createUser(email, { isOwner: true });
+    const hash = vi.spyOn(bcrypt, 'hash');
+    const user = await registerUser(email, { isOwner: true });
+    expect(hash).toHaveBeenCalledWith(password, 4);
     expect(user.id).toMatch(/^[0-9a-f-]{36}$/);
     userId = user.id;
     ids.userIds.push(userId);

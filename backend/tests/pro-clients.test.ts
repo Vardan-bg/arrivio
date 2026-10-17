@@ -8,7 +8,7 @@ import {
   createQueue,
   createUser,
   getApp,
-  login,
+  fixtureToken,
 } from './helpers';
 import { sql } from '../src/db';
 
@@ -27,7 +27,7 @@ function at(hours: number): Date {
 async function pro(email: string): Promise<{ id: string; token: string }> {
   const u = await createUser(email);
   ids.userIds.push(u.id);
-  const token = await login(u.email);
+  const token = fixtureToken(u.email);
   const app = await getApp();
   const res = await app.inject({
     method: 'POST',
@@ -42,7 +42,7 @@ async function pro(email: string): Promise<{ id: string; token: string }> {
 async function free(email: string): Promise<{ id: string; token: string }> {
   const u = await createUser(email);
   ids.userIds.push(u.id);
-  return { id: u.id, token: await login(u.email) };
+  return { id: u.id, token: fixtureToken(u.email) };
 }
 
 async function newQueue(name: string): Promise<string> {
@@ -84,7 +84,7 @@ describe('pro workspace — clients + book-for-client (J4)', () => {
     const owner = await createUser(`owner-pro-${Date.now()}@arrivio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
-    ownerToken = await login(owner.email);
+    ownerToken = fixtureToken(owner.email);
     orgId = await createOrg(ownerToken, `org-pro-${Date.now()}`);
     ids.orgIds.push(orgId);
   });

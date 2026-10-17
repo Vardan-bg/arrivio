@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { cleanupFixture, closeApp, createUser, getApp, login, auth } from './helpers';
+import { cleanupFixture, closeApp, createUser, getApp, fixtureToken, auth } from './helpers';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
@@ -19,7 +19,7 @@ describe('geocoder proxy (Nominatim)', () => {
     await getApp();
     const user = await createUser(`geo-${Date.now()}@arrivio.test`, {});
     ids.userIds.push(user.id);
-    token = await login(user.email);
+    token = fixtureToken(user.email);
   });
 
   beforeEach(() => {

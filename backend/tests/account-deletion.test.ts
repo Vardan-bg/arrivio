@@ -8,7 +8,7 @@ import {
   createQueue,
   createUser,
   getApp,
-  login,
+  fixtureToken,
 } from './helpers';
 import { sql } from '../src/db';
 import { enqueueDueReminders } from '../src/lib/reminders';
@@ -23,7 +23,7 @@ describe('account deletion keeps financial history (I11)', () => {
     await getApp();
     const owner = await createUser(`owner-i11-${Date.now()}@arrivio.test`, { isOwner: true });
     ids.userIds.push(owner.id);
-    ownerToken = await login(owner.email);
+    ownerToken = fixtureToken(owner.email);
     const orgId = await createOrg(ownerToken, `org-i11-${Date.now()}`);
     ids.orgIds.push(orgId);
     const queue = await createQueue(orgId, owner.id, { name: 'i11' });
@@ -40,7 +40,7 @@ describe('account deletion keeps financial history (I11)', () => {
     const app = await getApp();
     const customer = await createUser(`customer-i11-${Date.now()}@arrivio.test`);
     ids.userIds.push(customer.id);
-    const token = await login(customer.email);
+    const token = fixtureToken(customer.email);
 
     const book = await app.inject({
       method: 'POST',

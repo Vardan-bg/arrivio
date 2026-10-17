@@ -1,10 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { checkIn, createOccurrence, rsvp } from '../src/lib/attendance';
+
+const { sqlMock } = vi.hoisted(() => ({ sqlMock: vi.fn() }));
+vi.mock('../src/db', () => ({ sql: sqlMock }));
+vi.mock('../src/config', () => ({
+  config: { attendanceEncryptionKey: 'unit-test-key' },
+}));
 
 const validUuid = '00000000-0000-4000-8000-000000000000';
 
 describe('attendance validation', () => {
+  afterEach(() => {
+    expect(sqlMock).not.toHaveBeenCalled();
+  });
   it('rejects malformed occurrence dates without touching the database', async () => {
     const result = await createOccurrence(validUuid, validUuid, {
       startsAt: 'not-a-date',

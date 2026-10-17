@@ -8,7 +8,7 @@ import {
   createQueue,
   createUser,
   getApp,
-  login,
+  fixtureToken,
 } from './helpers';
 
 vi.mock('../src/lib/ai', async (importOriginal) => {
@@ -55,7 +55,7 @@ describe('entity AI translation', () => {
     const owner = await createUser(`ent-owner-${Date.now()}@arrivio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
-    ownerToken = await login(owner.email);
+    ownerToken = fixtureToken(owner.email);
     orgId = await createOrg(ownerToken, 'Entity Org');
     ids.orgIds.push(orgId);
     const queue = await createQueue(orgId, owner.id, { name: 'Entity Queue' });
@@ -64,7 +64,7 @@ describe('entity AI translation', () => {
 
     const other = await createUser(`ent-other-${Date.now()}@arrivio.test`);
     ids.userIds.push(other.id);
-    otherToken = await login(other.email);
+    otherToken = fixtureToken(other.email);
 
     await app.inject({
       method: 'PUT',

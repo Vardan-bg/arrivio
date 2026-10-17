@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/lib/textTranslate', () => ({ translateTexts: vi.fn() }));
 
-import { auth, cleanupFixture, closeApp, createUser, getApp, login } from './helpers';
+import { auth, cleanupFixture, closeApp, createUser, getApp, fixtureToken } from './helpers';
 import { translateTexts } from '../src/lib/textTranslate';
 
 const mockedTranslate = vi.mocked(translateTexts);
@@ -16,7 +16,7 @@ describe('POST /api/translate/text', () => {
     await getApp();
     const user = await createUser(`txt-${Date.now()}@arrivio.test`);
     ids.userIds.push(user.id);
-    token = await login(user.email);
+    token = fixtureToken(user.email);
   });
 
   afterAll(async () => {

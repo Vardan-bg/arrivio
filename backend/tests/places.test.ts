@@ -8,7 +8,7 @@ import {
   createQueue,
   createUser,
   getApp,
-  login,
+  fixtureToken,
 } from './helpers';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
@@ -27,7 +27,7 @@ function at(hours: number): Date {
 async function newCustomer(email: string): Promise<{ id: string; token: string }> {
   const u = await createUser(email);
   ids.userIds.push(u.id);
-  return { id: u.id, token: await login(u.email) };
+  return { id: u.id, token: fixtureToken(u.email) };
 }
 
 /** Fresh consumer upgraded to the paid plan (freed_slots granted). */
@@ -124,7 +124,7 @@ describe('my places (J5)', () => {
     const owner = await createUser(`owner-places-${Date.now()}@arrivio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
-    ownerToken = await login(owner.email);
+    ownerToken = fixtureToken(owner.email);
     orgId = await createOrg(ownerToken, `org-places-${Date.now()}`);
     ids.orgIds.push(orgId);
     const booking = await createQueue(orgId, ownerId, { mode: 'booking', name: 'places-booking' });

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { sql } from '../src/db';
-import { auth, closeApp, createOrg, createQueue, createUser, getApp, login } from './helpers';
+import { auth, closeApp, createOrg, createQueue, createUser, getApp, fixtureToken } from './helpers';
 
 const stamp = Date.now();
 const ownerEmail = `tr-owner-${stamp}@arrivio.test`;
@@ -18,14 +18,14 @@ beforeAll(async () => {
   app = await getApp();
   const owner = await createUser(ownerEmail, { isOwner: true });
   userIds.push(owner.id);
-  ownerToken = await login(ownerEmail);
+  ownerToken = fixtureToken(ownerEmail);
   orgId = await createOrg(ownerToken, 'Trans Org');
   const queue = await createQueue(orgId, owner.id, { name: 'Trans Queue' });
   queueId = queue.id;
 
   const other = await createUser(otherEmail);
   userIds.push(other.id);
-  otherToken = await login(otherEmail);
+  otherToken = fixtureToken(otherEmail);
 });
 
 afterAll(async () => {

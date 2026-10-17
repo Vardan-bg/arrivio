@@ -7,7 +7,7 @@ import {
   createUser,
   fakeTranslateEntries,
   getApp,
-  login,
+  fixtureToken,
   restoreLanguageResources,
   scriptifyValue,
   snapshotLanguageResources,
@@ -84,11 +84,11 @@ describe('ui locale translation (K1, AI job queue)', () => {
     ids.userIds.push(admin.id);
     adminId = admin.id;
     await sql`update profiles set is_admin = true where id = ${admin.id}`;
-    adminToken = await login(admin.email);
+    adminToken = fixtureToken(admin.email);
 
     const user = await createUser(`tr-user-${Date.now()}@arrivio.test`);
     ids.userIds.push(user.id);
-    userToken = await login(user.email);
+    userToken = fixtureToken(user.email);
 
     // The worker now writes drafts itself; capture the pre-test state so a dev
     // database with real generated drafts is restored afterwards.

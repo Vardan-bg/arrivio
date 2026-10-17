@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, login, auth } from './helpers';
+import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, fixtureToken, auth } from './helpers';
 import { sql } from '../src/db';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
@@ -8,7 +8,7 @@ const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as s
 async function freshUser(prefix: string): Promise<{ id: string; token: string }> {
   const u = await createUser(`${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@arrivio.test`);
   ids.userIds.push(u.id);
-  return { id: u.id, token: await login(u.email) };
+  return { id: u.id, token: fixtureToken(u.email) };
 }
 
 describe('tickets', () => {
@@ -23,8 +23,8 @@ describe('tickets', () => {
     const owner = await createUser(`owner-t-${Date.now()}@arrivio.test`, { isOwner: true });
     const stranger = await createUser(`stranger-t-${Date.now()}@arrivio.test`);
     ids.userIds.push(owner.id, stranger.id);
-    ownerToken = await login(owner.email);
-    strangerToken = await login(stranger.email);
+    ownerToken = fixtureToken(owner.email);
+    strangerToken = fixtureToken(stranger.email);
     const orgId = await createOrg(ownerToken, `org-t-${Date.now()}`);
     ids.orgIds.push(orgId);
     const free = await createQueue(orgId, owner.id, { mode: 'queue', name: 't-free' });

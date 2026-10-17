@@ -7,7 +7,7 @@ import {
   createQueue,
   createUser,
   getApp,
-  login,
+  fixtureToken,
   auth,
 } from './helpers';
 import { sql } from '../src/db';
@@ -37,7 +37,7 @@ describe('day schedule', () => {
     const owner = await createUser(`owner-schedule-${Date.now()}@arrivio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
-    ownerToken = await login(owner.email);
+    ownerToken = fixtureToken(owner.email);
     const orgId = await createOrg(ownerToken, `org-schedule-${Date.now()}`);
     ids.orgIds.push(orgId);
     const queue = await createQueue(orgId, owner.id, { mode: 'booking', name: 'schedule' });

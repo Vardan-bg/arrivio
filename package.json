@@ -109,6 +109,7 @@
   "jest": {
     "preset": "jest-expo",
     "maxWorkers": 4,
+    "testTimeout": 15000,
     "cacheDirectory": "<rootDir>/.tmp/jest",
     "roots": [
       "<rootDir>/src"

@@ -169,7 +169,7 @@ pnpm dev        # tsx watch (hot reload) on PORT=3000
 pnpm build      # tsc → dist/
 pnpm start      # node dist/server.js
 pnpm typecheck  # tsc --noEmit
-pnpm test       # vitest (integration, hits the LIVE DB)
+pnpm test       # vitest (unit + integration, local Docker DB)
 ```
 
 From the repo root: `npm run backend:dev` / `backend:build` / `backend:start`.
@@ -254,10 +254,21 @@ JS-only changes do not.
 | `npm run lint` | ESLint (expo) |
 | `npx tsc --noEmit` | Frontend typecheck |
 | `npm run build:web` | Static web export + SEO step (per-locale HTML, sitemaps, `robots.txt`). **Refuses** to run with a localhost/missing `EXPO_PUBLIC_SITE_URL` — see §1 Environment |
-| `cd backend && pnpm test` | Backend integration tests (vitest, live DB) |
+| `cd backend && pnpm test` | Backend unit + integration tests (Vitest, local Docker DB) |
+| `npm --prefix backend run test:unit` | Backend unit tests with mocked dependencies; no database access |
 
-> Backend tests create and clean up fixtures against the **live** database; make sure
-> `backend/.env` points to a dev database.
+Jest scans `src/`, uses up to four workers, and keeps compiled dependencies in
+the gitignored `.tmp/jest/` cache across commands. Its 15-second test limit allows
+React Native's initial render on a cold cache under parallel load. Passing tests
+finish as soon as their assertions complete.
+
+Backend integration tests use **local Docker Postgres** (`npm run env:local`
+with the local stack running). Files stay isolated and serial because some
+tests share locale rows and storage manifests. `createUser` inserts a fresh
+fixture with a pregenerated password hash; `fixtureToken` reuses its signed token.
+Auth tests use `registerUser` and `login` to exercise the real endpoints and real
+bcrypt at its minimum cost of 4. Other environments keep cost 10. Unit tests mock
+database, provider configuration, and external HTTP dependencies where relevant.
 
 ---
 

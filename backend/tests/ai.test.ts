@@ -17,6 +17,8 @@ import {
   scriptIssue,
 } from '../src/lib/translate';
 
+vi.mock('../src/config', () => ({ config: { ai: { timeoutMs: 1000 } } }));
+
 const provider: AiProvider = {
   id: 'test',
   label: 'Test',

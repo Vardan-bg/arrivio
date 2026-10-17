@@ -8,7 +8,7 @@ import {
   closeApp,
   createUser,
   getApp,
-  login,
+  fixtureToken,
   restoreLanguageResources,
   snapshotLanguageResources,
   type LanguageResourceSnapshot,
@@ -39,11 +39,11 @@ beforeAll(async () => {
   const admin = await createUser(adminEmail);
   userIds.push(admin.id);
   await sql`update profiles set is_admin = true where id = ${admin.id}`;
-  adminToken = await login(adminEmail);
+  adminToken = fixtureToken(adminEmail);
 
   const user = await createUser(userEmail);
   userIds.push(user.id);
-  userToken = await login(userEmail);
+  userToken = fixtureToken(userEmail);
 });
 
 afterAll(async () => {

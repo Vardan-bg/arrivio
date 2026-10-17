@@ -9,7 +9,7 @@ import {
   createQueue,
   createUser,
   getApp,
-  login,
+  fixtureToken,
 } from './helpers';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
@@ -30,10 +30,10 @@ describe('attendance schedule (multi-date batches, history, cancel)', () => {
   beforeAll(async () => {
     const owner = await createUser(`as-owner-${Date.now()}@arrivio.test`, { isOwner: true });
     ids.userIds.push(owner.id);
-    ownerToken = await login(owner.email);
+    ownerToken = fixtureToken(owner.email);
     const outsider = await createUser(`as-outsider-${Date.now()}@arrivio.test`, {});
     ids.userIds.push(outsider.id);
-    outsiderToken = await login(outsider.email);
+    outsiderToken = fixtureToken(outsider.email);
     const orgId = await createOrg(ownerToken, 'Attendance Schedule Org');
     ids.orgIds.push(orgId);
     queueId = (

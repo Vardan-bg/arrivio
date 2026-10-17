@@ -19,7 +19,7 @@ const {
   createUser,
   fakeTranslateEntries,
   getApp,
-  login,
+  fixtureToken,
   restoreLanguageResources,
   snapshotLanguageResources,
 } = await import('./helpers');
@@ -50,7 +50,7 @@ describe('entity AI translation quota', () => {
     const owner = await createUser(`quota-${Date.now()}@arrivio.test`, { isOwner: true });
     const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [owner.id] };
     try {
-      const token = await login(owner.email);
+      const token = fixtureToken(owner.email);
       const orgId = await createOrg(token, 'Quota Org');
       ids.orgIds.push(orgId);
 
@@ -110,7 +110,7 @@ describe('entity AI translation quota', () => {
     const draftsBefore = await snapshotLanguageResources(['hy', 'fr']);
     try {
       await sql`update profiles set is_admin = true where id = ${admin.id}`;
-      const token = await login(admin.email);
+      const token = fixtureToken(admin.email);
       mockedChat.mockImplementation(async ({ input }) => {
         const { entries, locale } = input as { entries: Record<string, string>; locale: string };
         return {

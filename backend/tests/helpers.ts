@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify';
+import { randomUUID } from 'node:crypto';
 
 import { buildApp } from '../src/app';
+import { config } from '../src/config';
 import { sql } from '../src/db';
+import { TEST_PASSWORD, TEST_PASSWORD_HASH } from './fixtures/credentials';
 
 export interface TestIds {
   orgIds: string[];
@@ -10,6 +13,8 @@ export interface TestIds {
 }
 
 let app: FastifyInstance | null = null;
+type TestUser = { id: string; email: string; token: string };
+const fixtureUsers = new Map<string, TestUser>();
 
 export async function getApp(): Promise<FastifyInstance> {
   if (!app) {
@@ -23,13 +28,59 @@ export async function closeApp(): Promise<void> {
     await app.close();
     app = null;
   }
+  fixtureUsers.clear();
 }
 
 export function auth(token: string): Record<string, string> {
   return { authorization: `Bearer ${token}` };
 }
 
+/** Fresh database fixture. Registration and login are covered by auth.test.ts. */
 export async function createUser(
+  email: string,
+  opts: { isOwner?: boolean; isOperator?: boolean } = {},
+): Promise<TestUser> {
+  const app = await getApp();
+  await app.ready();
+  const id = randomUUID();
+  const normalizedEmail = email.trim().toLowerCase();
+  await sql.begin(async (tx) => {
+    await tx`
+      insert into auth.users (
+        instance_id, id, aud, role, email, encrypted_password,
+        email_confirmed_at, confirmation_token, recovery_token, email_change,
+        raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+        is_sso_user, is_anonymous
+      ) values (
+        '00000000-0000-0000-0000-000000000000', ${id}, 'authenticated', 'authenticated',
+        ${normalizedEmail}, ${TEST_PASSWORD_HASH}, now(), '', '', '',
+        '{"provider":"email","providers":["email"]}', '{}', now(), now(), false, false
+      )`;
+    if (opts.isOwner || opts.isOperator) {
+      // Keep the real profile/org/subscription triggers active in integration tests.
+      await tx`
+        update profiles set is_queue_owner = ${opts.isOwner ?? false},
+          is_operator = ${opts.isOperator ?? false} where id = ${id}`;
+    }
+  });
+  const token = app.jwt.sign(
+    { sub: id, aud: 'authenticated', role: 'authenticated' },
+    { key: config.authJwtSecret || config.supabaseJwtSecret, expiresIn: 7 * 24 * 3600 },
+  );
+  const user = { id, email: normalizedEmail, token };
+  fixtureUsers.set(normalizedEmail, user);
+  return user;
+}
+
+/** Reuse fixture credentials instead of sending a login request during setup. */
+export function fixtureToken(email: string): string {
+  const user = fixtureUsers.get(email.trim().toLowerCase());
+  if (!user) throw new Error(`No fixture created for ${email}`);
+  return user.token;
+}
+
+/** Real signup endpoint, reserved for registration/authentication coverage. */
+export async function registerUser(
   email: string,
   opts: { isOwner?: boolean; isOperator?: boolean } = {},
 ): Promise<{ id: string; email: string; token: string }> {
@@ -39,7 +90,7 @@ export async function createUser(
     url: '/api/auth/signup',
     payload: {
       email,
-      password: 'testpass123',
+      password: TEST_PASSWORD,
       isOwner: opts.isOwner ?? false,
       isOperator: opts.isOperator ?? false,
     },
@@ -56,7 +107,7 @@ export async function login(email: string): Promise<string> {
   const res = await app.inject({
     method: 'POST',
     url: '/api/auth/login',
-    payload: { email, password: 'testpass123' },
+    payload: { email, password: TEST_PASSWORD },
   });
   if (res.statusCode !== 200) {
     throw new Error(`login failed (${res.statusCode}): ${res.body}`);

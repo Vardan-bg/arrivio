@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, login, auth } from './helpers';
+import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, fixtureToken, auth } from './helpers';
 import { sql } from '../src/db';
 
 vi.mock('../src/lib/ameria', () => ({
@@ -25,7 +25,7 @@ const createdIntentIds: string[] = [];
 async function freshUser(prefix: string): Promise<{ id: string; token: string }> {
   const u = await createUser(`${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@arrivio.test`);
   ids.userIds.push(u.id);
-  return { id: u.id, token: await login(u.email) };
+  return { id: u.id, token: fixtureToken(u.email) };
 }
 
 async function freshIntentId(orderId: number): Promise<string> {
@@ -43,7 +43,7 @@ describe('payments', () => {
     await getApp();
     const owner = await createUser(`owner-p-${Date.now()}@arrivio.test`, { isOwner: true });
     ids.userIds.push(owner.id);
-    ownerToken = await login(owner.email);
+    ownerToken = fixtureToken(owner.email);
     const orgId = await createOrg(ownerToken, `org-p-${Date.now()}`);
     ids.orgIds.push(orgId);
     const free = await createQueue(orgId, owner.id, { mode: 'queue', name: 'p-free' });

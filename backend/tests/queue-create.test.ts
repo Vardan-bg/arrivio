@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { sql } from '../src/db';
-import { auth, cleanupFixture, closeApp, createOrg, createUser, getApp, login } from './helpers';
+import { auth, cleanupFixture, closeApp, createOrg, createUser, getApp, fixtureToken } from './helpers';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
@@ -14,7 +14,7 @@ describe('queue creation (translations-only content)', () => {
     const owner = await createUser(`qc-owner-${Date.now()}@arrivio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
-    ownerToken = await login(owner.email);
+    ownerToken = fixtureToken(owner.email);
     orgId = await createOrg(ownerToken, 'Queue Create Org');
     ids.orgIds.push(orgId);
   });
@@ -58,7 +58,7 @@ describe('queue creation (translations-only content)', () => {
     const app = await getApp();
     const plain = await createUser(`qc-plain-${Date.now()}@arrivio.test`, {});
     ids.userIds.push(plain.id);
-    const token = await login(plain.email);
+    const token = fixtureToken(plain.email);
     const res = await app.inject({
       method: 'POST',
       url: '/api/queues',
@@ -72,7 +72,7 @@ describe('queue creation (translations-only content)', () => {
     const app = await getApp();
     const other = await createUser(`qc-other-${Date.now()}@arrivio.test`, { isOwner: true });
     ids.userIds.push(other.id);
-    const otherToken = await login(other.email);
+    const otherToken = fixtureToken(other.email);
     const otherOrgId = await createOrg(otherToken, 'Other Org');
     ids.orgIds.push(otherOrgId);
 
@@ -274,7 +274,7 @@ describe('queue creation (translations-only content)', () => {
     const forbidden = await app.inject({
       method: 'POST',
       url: `/api/queues/${sourceId}/duplicate`,
-      headers: auth(await login(outsider.email)),
+      headers: auth(fixtureToken(outsider.email)),
     });
     expect(forbidden.statusCode).toBe(403);
   });

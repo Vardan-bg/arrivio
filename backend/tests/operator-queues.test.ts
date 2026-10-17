@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { sql } from '../src/db';
-import { auth, cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, login } from './helpers';
+import { auth, cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, fixtureToken } from './helpers';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
@@ -15,9 +15,9 @@ describe('operator queue list', () => {
     const owner = await createUser(`owner-operator-queues-${Date.now()}@arrivio.test`, { isOwner: true });
     const operator = await createUser(`operator-queues-${Date.now()}@arrivio.test`, { isOperator: true });
     ids.userIds.push(owner.id, operator.id);
-    operatorToken = await login(operator.email);
+    operatorToken = fixtureToken(operator.email);
 
-    const orgId = await createOrg(await login(owner.email), `operator-queues-${Date.now()}`);
+    const orgId = await createOrg(fixtureToken(owner.email), `operator-queues-${Date.now()}`);
     ids.orgIds.push(orgId);
     const assigned = await createQueue(orgId, owner.id, { name: 'Assigned queue' });
     const unassigned = await createQueue(orgId, owner.id, { name: 'Unassigned queue' });

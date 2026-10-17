@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, login, auth } from './helpers';
+import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, fixtureToken, auth } from './helpers';
 import { sql } from '../src/db';
 
 // The initiate route talks to the bank; stub it so the guard logic is tested
@@ -27,7 +27,7 @@ describe('account subscription (H1-H3)', () => {
     const owner = await createUser(`owner-sub-${Date.now()}@arrivio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
-    ownerToken = await login(owner.email);
+    ownerToken = fixtureToken(owner.email);
     const orgId = await createOrg(ownerToken, `org-sub-${Date.now()}`);
     ids.orgIds.push(orgId);
     const paid = await createQueue(orgId, owner.id, {
