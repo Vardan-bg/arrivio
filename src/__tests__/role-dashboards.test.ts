@@ -83,7 +83,7 @@ describe('role for path', () => {
     expect(roleForPath('/en/owner')).toBe('owner');
     expect(roleForPath('/en/owner/queues/1')).toBe('owner');
     expect(roleForPath('/en/organizations/1')).toBe('owner');
-    expect(roleForPath('/en/create-org')).toBe('owner');
+    expect(roleForPath('/en/create-org')).toBe('user');
     expect(roleForPath('/en/invitations')).toBe('owner');
     expect(roleForPath('/en/queues/create')).toBe('owner');
     expect(roleForPath('/en/operator')).toBe('operator');

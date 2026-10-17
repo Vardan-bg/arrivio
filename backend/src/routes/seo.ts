@@ -45,7 +45,7 @@ const PAGES_CTE = sql`
     from (values
       ('/sign-in'), ('/sign-up'), ('/queues/*/book'), ('/queues/*/watch'),
       ('/admin'), ('/owner'), ('/operator'), ('/monitor'), ('/user'), ('/account'),
-      ('/organizations'), ('/create-org'), ('/invitations'), ('/payment'), ('/verify')
+      ('/organizations'), ('/invitations'), ('/payment'), ('/verify')
     ) as v(path)
   )`;
 

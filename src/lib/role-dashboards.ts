@@ -31,7 +31,6 @@ export function roleForPath(pathname: string): UserRole {
   if (
     pathInArea(pathname, 'owner') ||
     pathInArea(pathname, 'organizations') ||
-    pathInArea(pathname, 'create-org') ||
     pathInArea(pathname, 'invitations') ||
     /\/queues\/create\/?$/.test(pathname)
   ) {

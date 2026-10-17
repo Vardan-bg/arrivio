@@ -94,7 +94,6 @@ const INTERNAL_DISALLOW = [
   '/payment',
   '/verify',
   '/invitations',
-  '/create-org',
   '/account',
   '/(app)',
   '/(auth)',

@@ -98,8 +98,6 @@
     "legendServing": "En servicio ahora",
     "legendWaiting": "En espera ahora",
     "orgPendingHint": "Tu organización está pendiente de confirmación — sus colas permanecen ocultas hasta entonces.",
-    "noOrgTitle": "Aún no hay organización",
-    "noOrgDesc": "Crea una para mostrar tus colas en la búsqueda.",
     "noQueuesDesc": "Crea tu primera cola — asígnala a tu organización o compártela por enlace directo.",
     "noOrgQueues": "Aún no hay colas en tu organización.",
     "noDirectQueues": "Aún no hay colas solo por enlace.",
@@ -592,8 +590,6 @@
     "publishedAll": "{{count}} idioma(s) publicado(s)"
   },
   "org": {
-    "create": "Crear Organización",
-    "createTitle": "Nueva Organización",
     "statusBadge": "Sin confirmar",
     "submit": "Enviar para confirmación",
     "submitHint": "Completa los datos de tu organización y envíalos para revisión. Aparecerá en la búsqueda global cuando sea confirmada.",

@@ -265,7 +265,7 @@ export default function OwnerDashboard() {
           <StatCard value={totals.serving} label={t('home.statsServing')} />
         </View>
 
-        {org ? (
+        {org && (
           <Pressable
             onPress={() => router.push(`${lhref('')}/organizations/${org.id}` as any)}
             accessibilityRole="button"
@@ -287,15 +287,6 @@ export default function OwnerDashboard() {
             )}
             <ChevronRight size={18} color={theme.textSecondary} />
           </Pressable>
-        ) : (
-          <ThemedView style={[styles.orgStrip, { borderColor: theme.warning }]}>
-            <Building2 size={18} color={theme.warning} />
-            <View style={styles.orgStripBody}>
-              <ThemedText style={styles.orgName}>{t('home.noOrgTitle')}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">{t('home.noOrgDesc')}</ThemedText>
-            </View>
-            <Button title={t('org.create')} variant="secondary" onPress={() => router.push(`${lhref('')}/create-org` as any)} />
-          </ThemedView>
         )}
 
         {org && org.status !== 'confirmed' && (

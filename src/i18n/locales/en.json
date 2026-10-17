@@ -98,8 +98,6 @@
     "legendServing": "In service right now",
     "legendWaiting": "Waiting right now",
     "orgPendingHint": "Your organization is awaiting confirmation — its queues stay unlisted until then.",
-    "noOrgTitle": "No organization yet",
-    "noOrgDesc": "Set one up to list queues in search.",
     "noQueuesDesc": "Create your first queue — attach it to your organization or share it by direct link.",
     "noOrgQueues": "No queues in your organization yet.",
     "noDirectQueues": "No direct-link queues yet.",
@@ -592,8 +590,6 @@
     "publishedAll": "{{count}} language(s) published"
   },
   "org": {
-    "create": "Create Organization",
-    "createTitle": "New Organization",
     "statusBadge": "Not confirmed",
     "submit": "Submit for confirmation",
     "submitHint": "Fill in your organization details, then submit them for review. Your organization appears in global search once confirmed.",

@@ -23,16 +23,8 @@ export async function getOrganizationById(id: string): Promise<Organization | nu
   return org;
 }
 
-/** The backend whitelists the writable columns, so the whole form value can be
- *  forwarded — cherry-picking here silently dropped the structured address. */
-export async function createOrganization(org: Partial<Organization>): Promise<Organization | null> {
-  const { org: created } = await apiFetch<{ org: Organization }>('/api/orgs', {
-    method: 'POST',
-    body: { ...org },
-  });
-  return created;
-}
-
+/** The backend whitelists the writable columns, so callers can forward fields
+ *  directly; the PATCH rejects protected columns with `field_not_editable`. */
 export async function updateOrganization(
   id: string,
   updates: Partial<Organization>,

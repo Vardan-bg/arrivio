@@ -261,7 +261,57 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
-### Transactional email everywhere + legacy categories dropped (current session)
+### Lifecycle notifications: organizer cancel + waitlist promotion + localized email (current session)
+
+Closed the "nobody hears about a cancellation" gap. New `backend/src/lib/event-notify.ts` owns
+lifecycle notifications for changes the customer cannot see happen (they are not in the app):
+
+- **`ticket_cancelled`** — staff cancel of someone else's booking (`cancelTicket`,
+  `updateTicketStatus('cancelled')` in `backend/src/lib/tickets.ts`). Self-cancel is silent.
+- **`occurrence_cancelled`** — the organizer calls off one attendance date
+  (`cancelOccurrence` in `attendance.ts`): every `going`/`maybe`/`waitlisted` registrant is
+  notified. (Deliberately NOT notified: `redirectTicket` — a staff rebalance between services;
+  the customer sees the live position anyway.)
+- **`waitlist_promoted`** — FIFO promotion after a cancellation (route `POST
+  /api/attendance/registrations/:id/cancel` fires it with the `promoted` registration; the
+  promotion itself stays in `promoteWaitlisted`).
+
+**Channel split (same rule as reminders):** account holders go through the `notifications` outbox
+(`notifyUser`: idempotent `dedupe_key` + immediate `dispatchNotification`, push when a device
+token exists, email otherwise). Attendance guests have no account → direct best-effort email in
+**English** (no stored locale). Push data routes the tap (`src/lib/push.ts`):
+`ticket_cancelled` → queue page, `occurrence_cancelled`/`waitlist_promoted` → event page.
+
+**Email is now localized by `profiles.locale`** (`backend/src/lib/email-copy.ts`: en/es/ru/hy,
+English fallback; `normalizeEmailLocale`). All template chrome (subjects, labels, link text) and
+outbox content are built in the recipient's language: confirmation/invitation/credentials
+emails pass the recipient locale (guests pass the public page locale in the RSVP body), the
+reminder scheduler and `promoteNextLocked` build content per user. `notificationEmail` takes a
+`locale` for the link label; the email channel of `dispatchNotification` reads it too.
+
+**Send gate (one place, in `sendMail`):** quiet hours (`EMAIL_QUIET_HOURS`, UTC "22-8" wraps
+midnight, default off) + per-recipient rolling-24h cap (`EMAIL_DAILY_LIMIT`, default 20, 0=off)
+counted from the new **`email_log`** table (migration `20261031000100_email_log.sql`, applied
+local via psql + recorded in `supabase_migrations`; RLS-on/no-policies, backend-only like
+`notifications`/`payment_intents`). Recipients are normalized (trim/lowercase); a transaction reserves each attempt under a
+recipient advisory lock before contacting Resend, so concurrent sends cannot bypass the cap.
+Provider calls time out after 10 seconds. A missing table or a failed reservation
+**fails open** — mail never breaks because the limiter cannot count. No live application needed
+(no deployed backend).
+
+**Tests:** `backend/tests/event-notify.test.ts` (promotion notify + idempotent re-cancel,
+occurrence-cancel fan-out, staff-cancel notify vs silent self-cancel), `email.test.ts` (locale
+fallback + ru/es/hy builders + `quietHoursActive` wrap/invalid specs), `reminders.test.ts`
+(`profiles.locale='ru'` → Russian content). Regression checks include concurrent send caps, failed attempts, untrusted locales, queue
+timezones, cancellation races, and email/push destinations. `attendance.integration.test.ts` stays skipped by default (`ATTENDANCE_INTEGRATION` unset),
+and is also run explicitly when reviewing attendance changes; lifecycle flows are covered by
+the always-on `event-notify.test.ts`.
+
+**Kiosk/tablet (discussed, not built):** the monitor console (`/[locale]/(app)/monitor/[id]`,
+`qm-*@arrivio.app` accounts) already is the kiosk surface (verify/check-in at the door). Ideas
+for a follow-up slice: device-bound auto sign-in, no-auth kiosk mode, larger touch targets.
+
+### Transactional email everywhere + legacy categories dropped (previous session)
 
 **Email (Resend) is now the single transactional layer.** `backend/src/lib/email.ts` owns
 `emailConfigured()`/`sendMail()` plus pure template builders (`attendanceConfirmationEmail`,
@@ -647,7 +697,7 @@ carry enough identity + accountability + content for that call.
   `POST /api/geo/geocode` proxies **Nominatim** (free, no key; serialized to ≤1 req/s, backend-only).
 - **Client:** `UserRole 'reviewer'` (available when `is_admin||is_reviewer`; dashboard
   `/(app)/admin/orgs`); shared `src/components/org-form.tsx` (structured fields, category chips,
-  "Find coordinates" via the geocoder) used by create-org and the org detail edit; submit surfaces
+  "Find coordinates" via the geocoder) used by the org detail edit; submit surfaces
   the missing-field list; reviewer screen has **Pending / Approved** tabs, a name search (300 ms
   debounce), a category chip row, and pagination (10/page), shows org fields, queue preview
   (cover/mode/category/city), nearby-org duplicates, and note + Confirm/Reject on pending rows
