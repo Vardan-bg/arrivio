@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import bcrypt from 'bcryptjs';
 
 import { auth, cleanupFixture, closeApp, createUser, getApp, login } from './helpers';
+import { sql } from '../src/db';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
@@ -34,6 +36,18 @@ describe('auth', () => {
     expect(user.id).toMatch(/^[0-9a-f-]{36}$/);
     userId = user.id;
     ids.userIds.push(userId);
+    expect(user.token.split('.')).toHaveLength(3);
+    const me = await (await getApp()).inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: auth(user.token),
+    });
+    expect(me.statusCode).toBe(200);
+    expect(me.json().user.id).toBe(userId);
+    const [stored] = await sql<{ encrypted_password: string }[]>`
+      select encrypted_password from auth.users where id = ${userId}`;
+    expect(bcrypt.getRounds(stored.encrypted_password)).toBe(4);
+    expect(await bcrypt.compare(password, stored.encrypted_password)).toBe(true);
   });
 
   it('signup rejects duplicate email with 409', async () => {

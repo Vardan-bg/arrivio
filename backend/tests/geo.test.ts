@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cleanupFixture, closeApp, createUser, getApp, login, auth } from './helpers';
 
@@ -13,6 +13,7 @@ function nominatimResponse(body: unknown) {
 
 describe('geocoder proxy (Nominatim)', () => {
   let token = '';
+  let clock = Date.now();
 
   beforeAll(async () => {
     await getApp();
@@ -21,7 +22,16 @@ describe('geocoder proxy (Nominatim)', () => {
     token = await login(user.email);
   });
 
+  beforeEach(() => {
+    // Each case starts beyond the previous throttle window. Only Date.now is
+    // mocked, so auth and the database keep their normal asynchronous behavior.
+    clock += 1100;
+    vi.spyOn(Date, 'now').mockReturnValue(clock);
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -115,5 +125,37 @@ describe('geocoder proxy (Nominatim)', () => {
       payload: { query: '2 Other St, Yerevan, Armenia' },
     });
     expect(res.statusCode).toBe(502);
+  });
+
+  it('spaces queued requests by 1100 ms and continues after an upstream failure', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const upstream = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockImplementation(async () => nominatimResponse([]));
+    vi.stubGlobal('fetch', upstream);
+    const app = await getApp();
+    const request = () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/geo/geocode',
+        headers: auth(token),
+        payload: { query: '1 Main St, Yerevan, Armenia' },
+      });
+
+    expect((await request()).statusCode).toBe(502);
+    const second = request().then((response) => response);
+    const third = request().then((response) => response);
+    // Let injection and authentication finish before advancing the throttle.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(upstream).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1099);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect((await second).statusCode).toBe(404);
+    expect(upstream).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect((await third).statusCode).toBe(404);
+    expect(upstream).toHaveBeenCalledTimes(3);
   });
 });

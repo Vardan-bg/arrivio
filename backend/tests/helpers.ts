@@ -13,7 +13,7 @@ let app: FastifyInstance | null = null;
 
 export async function getApp(): Promise<FastifyInstance> {
   if (!app) {
-    app = await buildApp();
+    app = await buildApp({ logger: false });
   }
   return app;
 }
@@ -32,7 +32,7 @@ export function auth(token: string): Record<string, string> {
 export async function createUser(
   email: string,
   opts: { isOwner?: boolean; isOperator?: boolean } = {},
-): Promise<{ id: string; email: string }> {
+): Promise<{ id: string; email: string; token: string }> {
   const app = await getApp();
   const res = await app.inject({
     method: 'POST',
@@ -47,8 +47,8 @@ export async function createUser(
   if (res.statusCode !== 201 && res.statusCode !== 200) {
     throw new Error(`signup failed (${res.statusCode}): ${res.body}`);
   }
-  const body = res.json() as { user: { id: string; email: string } };
-  return body.user;
+  const body = res.json() as { user: { id: string; email: string }; token: string };
+  return { ...body.user, token: body.token };
 }
 
 export async function login(email: string): Promise<string> {

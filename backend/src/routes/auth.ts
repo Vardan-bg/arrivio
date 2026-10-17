@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 
 import { config } from '../config';
 import { sql } from '../db';
+import { passwordHashRounds } from '../lib/password';
 
 const AUTH_AUD = 'authenticated';
 const AUTH_ROLE = 'authenticated';
@@ -96,7 +97,7 @@ export const authRoutes = async (app: FastifyInstance) => {
       }
       const userId = crypto.randomUUID();
       const now = new Date().toISOString();
-      const hash = await bcrypt.hash(password, 10);
+      const hash = await bcrypt.hash(password, passwordHashRounds(process.env.NODE_ENV));
       // The `profiles_create_org` trigger creates the account's organization
       // as soon as the profile row is marked as a queue owner.
       await sql`

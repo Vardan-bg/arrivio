@@ -9,7 +9,6 @@ import {
   createQueue,
   createUser,
   getApp,
-  login,
 } from './helpers';
 import { sql } from '../src/db';
 import { runFreedSlotPass } from '../src/lib/freedSlots';
@@ -47,7 +46,7 @@ async function newQueue(name: string): Promise<string> {
 async function premium(email: string): Promise<{ id: string; token: string }> {
   const u = await createUser(email);
   ids.userIds.push(u.id);
-  const token = await login(u.email);
+  const token = u.token;
   const app = await getApp();
   const res = await app.inject({
     method: 'POST',
@@ -62,7 +61,7 @@ async function premium(email: string): Promise<{ id: string; token: string }> {
 async function newCustomer(email: string): Promise<{ id: string; token: string }> {
   const u = await createUser(email);
   ids.userIds.push(u.id);
-  const token = await login(u.email);
+  const token = u.token;
   return { id: u.id, token };
 }
 
@@ -144,7 +143,7 @@ describe('session fixes (per-service slots, realtime, guards)', () => {
     const owner = await createUser(`owner-fix-${Date.now()}@arrivio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
-    ownerToken = await login(owner.email);
+    ownerToken = owner.token;
     orgId = await createOrg(ownerToken, `org-fix-${Date.now()}`);
     ids.orgIds.push(orgId);
   });

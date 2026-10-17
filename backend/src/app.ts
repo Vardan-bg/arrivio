@@ -27,8 +27,8 @@ import { realtime } from './plugins/realtime';
 import { attendanceRoutes } from './routes/attendance';
 import { placeRoutes } from './routes/places';
 
-export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: true });
+export async function buildApp(options: { logger?: boolean } = {}): Promise<FastifyInstance> {
+  const app = Fastify({ logger: options.logger ?? true });
 
   await app.register(cors, {
     origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(','),
