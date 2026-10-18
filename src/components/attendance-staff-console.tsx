@@ -206,102 +206,102 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-      <ThemedView style={styles.header}>
-        <ThemedText type="title">{t('attendance.staffTitle')}</ThemedText>
-        <ThemedText type="small">
-          {occurrence.queueName} · {formatDateTime(occurrence.startsAt)}
-        </ThemedText>
-        <ThemedText type="small">
-          {t('attendance.rosterSummary', {
-            registered: roster.counts.going + roster.counts.maybe,
-            checkedIn: roster.counts.checkedIn,
-          })}
-        </ThemedText>
-        {analytics && (
+        <ThemedView style={styles.header}>
+          <ThemedText type="title">{t('attendance.staffTitle')}</ThemedText>
           <ThemedText type="small">
-            {t('attendance.analyticsSummary', {
-              total: analytics.registrations.total,
-              noShow: analytics.attendance.noShow,
-              rate: Math.round(analytics.attendance.checkInRate * 100),
+            {occurrence.queueName} · {formatDateTime(occurrence.startsAt)}
+          </ThemedText>
+          <ThemedText type="small">
+            {t('attendance.rosterSummary', {
+              registered: roster.counts.going + roster.counts.maybe,
+              checkedIn: roster.counts.checkedIn,
             })}
           </ThemedText>
-        )}
-        <Button
-          title={t('attendance.copyLink')}
-          variant="secondary"
-          onPress={() => {
-            const link =
-              Platform.OS === 'web' && typeof window !== 'undefined'
-                ? `${window.location.origin}${lhref('/events/')}${occurrence.id}`
-                : `arrivio://attendance/${occurrence.id}`;
-            Clipboard.setStringAsync(link);
-          }}
-        />
-        <Button title={t('attendance.exportRoster')} variant="secondary" onPress={handleExport} />
-      </ThemedView>
+          {analytics && (
+            <ThemedText type="small">
+              {t('attendance.analyticsSummary', {
+                total: analytics.registrations.total,
+                noShow: analytics.attendance.noShow,
+                rate: Math.round(analytics.attendance.checkInRate * 100),
+              })}
+            </ThemedText>
+          )}
+          <Button
+            title={t('attendance.copyLink')}
+            variant="secondary"
+            onPress={() => {
+              const link =
+                Platform.OS === 'web' && typeof window !== 'undefined'
+                  ? `${window.location.origin}${lhref('/events/')}${occurrence.id}`
+                  : `arrivio://attendance/${occurrence.id}`;
+              Clipboard.setStringAsync(link);
+            }}
+          />
+          <Button title={t('attendance.exportRoster')} variant="secondary" onPress={handleExport} />
+        </ThemedView>
 
-      <ThemedView style={styles.actions}>
-        <Button title={t('attendance.scanQr')} onPress={() => setShowScanner(true)} />
-        <ThemedView style={styles.recoveryRow}>
+        <ThemedView style={styles.actions}>
+          <Button title={t('attendance.scanQr')} onPress={() => setShowScanner(true)} />
+          <ThemedView style={styles.recoveryRow}>
+            <ThemedInput
+              value={recoveryCode}
+              onChangeText={setRecoveryCode}
+              placeholder={t('attendance.recoveryCode')}
+              autoCapitalize="characters"
+              style={styles.recoveryInput}
+            />
+            <Button
+              title={t('attendance.checkIn')}
+              variant="secondary"
+              disabled={!recoveryCode.trim()}
+              onPress={() => runCheckIn({ recoveryCode })}
+            />
+          </ThemedView>
+          <ThemedText type="smallBold">{t('attendance.manualRegistration')}</ThemedText>
           <ThemedInput
-            value={recoveryCode}
-            onChangeText={setRecoveryCode}
-            placeholder={t('attendance.recoveryCode')}
-            autoCapitalize="characters"
-            style={styles.recoveryInput}
+            value={manualName}
+            onChangeText={setManualName}
+            placeholder={t('common.firstName')}
+          />
+          <ThemedInput
+            value={manualEmail}
+            onChangeText={setManualEmail}
+            placeholder={t('auth.email')}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+          <ThemedInput
+            value={manualPhone}
+            onChangeText={setManualPhone}
+            placeholder={t('attendance.phoneOptional')}
+            keyboardType="phone-pad"
           />
           <Button
-            title={t('attendance.checkIn')}
+            title={t('attendance.addAttendee')}
             variant="secondary"
-            disabled={!recoveryCode.trim()}
-            onPress={() => runCheckIn({ recoveryCode })}
+            disabled={!manualName.trim() || !manualEmail.trim()}
+            onPress={handleManualRegistration}
           />
         </ThemedView>
-        <ThemedText type="smallBold">{t('attendance.manualRegistration')}</ThemedText>
-        <ThemedInput
-          value={manualName}
-          onChangeText={setManualName}
-          placeholder={t('common.firstName')}
-        />
-        <ThemedInput
-          value={manualEmail}
-          onChangeText={setManualEmail}
-          placeholder={t('auth.email')}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-        <ThemedInput
-          value={manualPhone}
-          onChangeText={setManualPhone}
-          placeholder={t('attendance.phoneOptional')}
-          keyboardType="phone-pad"
-        />
-        <Button
-          title={t('attendance.addAttendee')}
-          variant="secondary"
-          disabled={!manualName.trim() || !manualEmail.trim()}
-          onPress={handleManualRegistration}
-        />
-      </ThemedView>
 
-      {result && (
-        <ThemedText style={[styles.result, { color: result.ok ? '#15803d' : '#b91c1c' }]}>
-          {result.message}
-        </ThemedText>
-      )}
+        {result && (
+          <ThemedText style={[styles.result, { color: result.ok ? '#15803d' : '#b91c1c' }]}>
+            {result.message}
+          </ThemedText>
+        )}
 
-      <ThemedInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder={t('attendance.searchRoster')}
-      />
+        <ThemedInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('attendance.searchRoster')}
+        />
         {filtered.map((entry) => {
           const displayName =
             entry.guestName ||
             [entry.firstName, entry.lastName].filter(Boolean).join(' ') ||
             entry.guestEmail ||
             t('attendance.unnamedGuest');
-          const canCheckIn = entry.rsvpStatus === 'going' || entry.rsvpStatus === 'maybe';
+          const canCheckIn = entry.rsvpStatus === 'going';
           return (
             <ThemedView key={entry.id} style={[styles.entry, { borderColor: theme.border }]}>
               <ThemedView style={styles.entryHeader}>
@@ -352,7 +352,12 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   container: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.two, paddingBottom: Spacing.four, ...contentColumn() },
+  content: {
+    padding: Spacing.four,
+    gap: Spacing.two,
+    paddingBottom: Spacing.four,
+    ...contentColumn(),
+  },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   header: { gap: Spacing.half },
   actions: { gap: Spacing.two },

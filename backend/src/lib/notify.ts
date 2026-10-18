@@ -52,6 +52,7 @@ export async function sendPush(message: PushMessage): Promise<string | null> {
   try {
     const response = await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
+      signal: AbortSignal.timeout(10_000),
       headers: {
         Accept: 'application/json',
         'Accept-Encoding': 'gzip, deflate',
@@ -161,7 +162,10 @@ export async function dispatchNotification(row: {
     if (queueId) {
       const [queue] = await sql<{ default_locale: string | null }[]>`
         select default_locale from queues where id = ${queueId}`;
-      url = webUrl(queue?.default_locale, occurrenceId ? `/events/${occurrenceId}` : `/queues/${queueId}`);
+      url = webUrl(
+        queue?.default_locale,
+        occurrenceId ? `/events/${occurrenceId}` : `/queues/${queueId}`,
+      );
     }
     const sent = await sendMail(
       notificationEmail({

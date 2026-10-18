@@ -1324,5 +1324,44 @@
       "premium_required": "Se requiere un plan Pro de propietario.",
       "failed": "No se pudieron aplicar los cambios. Revísalos e inténtalo de nuevo."
     }
+  },
+  "attendanceMessages": {
+    "title": "Mensajes y recordatorios",
+    "help": "Los recordatorios se envían solo a participantes confirmados. Desactiva todas las opciones para apagarlos. Los cambios y cancelaciones se siguen enviando.",
+    "minutes": "{{count}} minutos antes",
+    "offset": {
+      "15": "15 minutos antes",
+      "60": "1 hora antes",
+      "1440": "1 día antes",
+      "10080": "1 semana antes"
+    },
+    "refresh": "Actualizar estado de entrega",
+    "recent": "{{count}} mensajes recientes o programados",
+    "retry": "Reintentar entrega",
+    "details": "Mostrar u ocultar detalles de entrega",
+    "message": "Mensaje del evento",
+    "failed": "La entrega falló. Puedes reintentarlo.",
+    "status": {
+      "scheduled": "Programado",
+      "sending": "Enviando",
+      "sent": "Enviado",
+      "failed": "Fallido",
+      "suppressed": "Esperando reintento",
+      "cancelled": "Reemplazado o cancelado",
+      "skipped": "No entregado"
+    },
+    "kind": {
+      "attendance_confirmation": "Registro",
+      "attendance_reminder": "Recordatorio",
+      "occurrence_cancelled": "Cancelación",
+      "occurrence_updated": "Cambio del evento",
+      "waitlist_promoted": "Plaza disponible"
+    },
+    "reason": {
+      "provider_not_configured": "El envío de correo aún no está configurado.",
+      "quiet_hours": "Esperando a que terminen las horas de silencio.",
+      "daily_limit": "Esperando a que se restablezca el límite diario.",
+      "retry_window_expired": "Terminó el plazo de reintento. Comprueba la entrega antes de volver a enviar."
+    }
   }
 }

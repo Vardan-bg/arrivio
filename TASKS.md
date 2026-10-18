@@ -187,12 +187,20 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
     outbox all send through `backend/src/lib/email.ts`. **Deploy step left: verify a domain in
     Resend (DNS)** — until then the sandbox sender `onboarding@resend.dev` only reaches the
     account owner; then switch `EMAIL_FROM` to `noreply@arrivio.app`.
-  - ✅ Legacy direct client writes already removed (`:182`).
-  - ⬜ Mobile E2E (`:204`) — still open.
-  - ❓ Event visibility private/unlisted/public (`:40`): `attendance_occurrences` has no
-    visibility column — an event is visible exactly when its queue's `visibility`
-    (`listed|unlisted`, G3) makes the queue reachable. Decide: keep the 2-state inheritance
-    or add a 3-state to the occurrence.
+  - ✅ Legacy direct client writes removed; atomic queue+initial dates, explicit multi-date
+    repeat helper, individual date edits/cancellation and occurrence-timezone email formatting
+    are implemented. Full series edit scopes remain backlog.
+  - ✅ Cancellation, promotion, reschedule and venue-change notices now use a durable shared
+    guest/account outbox; guests retain their page locale. Attendance reminders, owner settings,
+    delivery diagnostics and safe retries are implemented locally (2026-10-19).
+  - ⬜ Staff-action web E2E, device/production delivery proof and waitlist acceptance deadlines
+    remain open. Operational announcements are a separate remaining N2 slice.
+  - ✅ Visibility decision: inherit queue `listed|unlisted`; unlisted is reachable by link.
+    True invite-only/approval access is a separate proposed capability, not a third visibility
+    state silently assumed to exist.
+  - **Prioritized follow-up:** see §N and the 2026-10-18 source review / competitive priorities
+    in `ATTENDANCE_MODE_PLAN.md`. Small owner page builder requested; detailed scope in
+    `ATTENDANCE_PAGE_BUILDER_PLAN.md`. New items are planned, not implemented.
   - ⚰️ Geolocation check-in — **cancelled by product** (see `ATTENDANCE_MODE_PLAN.md`).
 - [~] **I2 — Phase B leftovers** (`DEVELOPMENT_PLAN.md:19-28`) — **closed/obsolete**:
   - ✅ Operator duty actions (`operator/queues/[id].tsx`), WS realtime (phase 7), staff
@@ -526,6 +534,10 @@ the public SEO surface is done too (see §K/§L). Remaining is product work, hos
 - **Calendar (backlog, not started):** proposal in `CALENDAR_PLAN.md`, tasks in §M.
   Order: native `/calendar` page (M1) → add-to-calendar (M2) → ICS feeds (M3) → optional
   Google OAuth sync (M4). Arrivio stays the source of truth; external calendars are mirrors.
+- **Attendance (§N):** release proof → durable guest/account notices and attendance reminders;
+  then waitlist claim windows, the small owner page builder, custom questions, fuller series
+  management and native offline entry. The builder can follow release proof independently of
+  forms/series work. See `ATTENDANCE_MODE_PLAN.md` for competitive evidence and sequencing.
 - **Cheap wins / hygiene:** G6 (personal-queue analytics scope), I8 (hardcoded colors), I9
   (NativeWind decision), I12 (timezone-aware analytics). I11 done; I5: legacy `categories`
   dropped and `pending`→`waiting` confirmed done — header unification + e2e gaps remain.
@@ -737,6 +749,54 @@ the calendar and stays the source of truth; external calendars are optional mirr
 - [ ] **M6 — Resolve open decisions** (plan §10): read model shape · feed-token storage ·
   org follow · Google tier · free/busy · week view · cancelled-item visibility · feed locale ·
   expo-calendar dep. None of these block M1.
+
+## N — Attendance growth and page builder
+
+Source review and priorities: [`ATTENDANCE_MODE_PLAN.md`](./ATTENDANCE_MODE_PLAN.md).
+Builder specification: [`ATTENDANCE_PAGE_BUILDER_PLAN.md`](./ATTENDANCE_PAGE_BUILDER_PLAN.md).
+Reviewed 2026-10-18. These are open product proposals; N4 is explicitly requested. Existing
+RSVP/QR/capacity/roster, explicit dates/repeat helper, atomic initial creation and lifecycle
+notices are foundations, not new tasks. No ticket payments or attendance Operations Room.
+
+- [ ] **N1 — Release reliability:** verify production sender delivery; full web staff-action
+  E2E and iOS/Android camera/manual/recovery proof; timezone/DST/device mismatch cases;
+  preserve capacity/cancel/atomic-create/tenant race tests; organizer readiness checks.
+- [ ] **N2 — Durable attendance communications:** guest-capable outbox, stored guest locale,
+  retry/dedupe/delivery status; configurable event reminders; cancellation, reschedule/location
+  changes and operational announcements. Domain change and delivery intent commit together;
+  cancelled/revised occurrences invalidate stale reminders. Keep marketing opt-in separate.
+  Core delivery/reminders/settings/diagnostics implemented and locally verified 2026-10-19;
+  operational announcements and production delivery proof remain open.
+- [ ] **N3 — Empty-place recovery:** optional FIFO offers with acceptance deadline/cascade,
+  reserved-offer capacity, reconfirmation with an explicit release policy; concurrency tests
+  for accept/expire/cancel and capacity changes. Keep immediate auto-promotion as default.
+- [ ] **N4 — Small owner page builder:** B0 typed bindings + shared default renderer → B1
+  move/resize/preview/undo editor → B2 private drafts, revisions, publish/restore/conflicts →
+  B3 static-export/hydration + RSVP integration → B4 three designs and reuse for next event.
+  Eight block types; max two responsive columns; title/date/RSVP bound to existing fields;
+  no arbitrary code or public attendee-data bindings. Acceptance and per-slice proof are in
+  `ATTENDANCE_PAGE_BUILDER_PLAN.md`.
+- [ ] **N5 — Event-fit registration:** typed questions and versioned consents; then simple
+  conditional questions, invitation/approval access and groups/plus-ones as separate slices.
+  Group capacity counts every person; roles limit sensitive answers; invite-only access is
+  enforced at the backend/direct URL, separately from discovery visibility.
+- [ ] **N6 — Repeat-event operations:** extend current explicit dates with series identity,
+  bounded generation/exclusions and this/future/all change preview; preserve history and
+  occurrence overrides. One-date signup first; course/series enrollment requires per-date
+  availability semantics. Coordinate with §M without duplicating recurrence state.
+- [ ] **N7 — Door reliability:** continuous scan UX + manual fallback; native encrypted
+  event cache, idempotent offline outbox, pending/conflict UI and reconnection proof;
+  device pairing/revocation before private kiosk sessions. Disconnected scanners cannot
+  guarantee global duplicate prevention. No occupancy claims without exit/re-entry data.
+- [ ] **N8 — Migration and outcomes:** CSV import mapping/preview/duplicate policy and
+  explicit invitation sending; funnel/show-up/waitlist-recovery/arrival reports, opt-in
+  feedback/next event, then embed + signed webhooks. Wallets, sessions, badges, video links,
+  SMS/WhatsApp and enterprise/engagement modules remain customer-evidence driven.
+
+Sequence: N1 → N2; N4 can follow N1 independently; N3 follows N2. Then basic N5 → N6 → N7
+(move offline earlier for unreliable pilot venues), with N8 based on adoption. Each slice
+requires focused regression proof before commit; full `npm run test:all` before push.
+Pilot targets and success measures are in the attendance plan; none are claimed as achieved.
 
 ## Operations Room
 

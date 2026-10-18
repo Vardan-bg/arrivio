@@ -1,6 +1,7 @@
 import { config } from '../config';
 import { sql } from '../db';
 import { emailCopy, normalizeEmailLocale } from './email-copy';
+import type { TransactionSql } from 'postgres';
 
 /**
  * Transactional email (Resend). One sender for every flow: attendance
@@ -32,26 +33,39 @@ export type Mail = {
   html: string;
   /** Send-log kind (rate limiting / diagnostics). */
   kind?: string;
+  /** Stable for retries of one immutable outbox email (provider retains it 24h). */
+  idempotencyKey?: string;
 };
 
 export async function sendMail(mail: Mail): Promise<boolean> {
-  if (!mail.to || !emailConfigured()) return false;
+  return (await sendMailResult(mail)).status === 'sent';
+}
+
+export type MailResult =
+  | { status: 'sent' }
+  | { status: 'suppressed'; reason: 'provider_not_configured' | 'quiet_hours' | 'daily_limit' }
+  | { status: 'failed'; reason: string };
+
+/** Outboxes need the suppression reason in order to retry safely and show it to owners. */
+export async function sendMailResult(
+  mail: Mail,
+  transaction?: TransactionSql,
+): Promise<MailResult> {
+  if (!emailConfigured()) return { status: 'suppressed', reason: 'provider_not_configured' };
+  if (!mail.to) return { status: 'failed', reason: 'missing_recipient' };
   const to = mail.to.trim().toLowerCase();
-  if (!to) return false;
+  if (!to) return { status: 'failed', reason: 'missing_recipient' };
   if (quietHoursActive(new Date())) {
-    // The outbox row (if any) is then marked 'failed' with this reason and is
-    // NOT retried — with quiet hours on, an overnight cancellation email is
-    // intentionally dropped. Push is unaffected; keep that in mind before
-    // enabling EMAIL_QUIET_HOURS for transactional flows.
     console.warn(`Email suppressed (quiet hours): ${mail.kind ?? 'mail'}`);
-    return false;
+    return { status: 'suppressed', reason: 'quiet_hours' };
   }
-  const attempt = await reserveAttempt(to, mail.kind ?? 'generic');
+  const attempt = await reserveAttempt(to, mail.kind ?? 'generic', transaction);
   if (attempt === false) {
     console.warn(`Email suppressed (daily limit): ${mail.kind ?? 'mail'} to ${to}`);
-    return false;
+    return { status: 'suppressed', reason: 'daily_limit' };
   }
   let sent = false;
+  let reason = 'provider_unavailable';
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -59,6 +73,7 @@ export async function sendMail(mail: Mail): Promise<boolean> {
       headers: {
         Authorization: `Bearer ${config.email.resendApiKey}`,
         'Content-Type': 'application/json',
+        ...(mail.idempotencyKey ? { 'Idempotency-Key': mail.idempotencyKey } : {}),
       },
       body: JSON.stringify({
         from: config.email.from,
@@ -68,6 +83,7 @@ export async function sendMail(mail: Mail): Promise<boolean> {
       }),
     });
     sent = response.ok;
+    reason = `provider_http_${response.status}`;
     if (!response.ok) {
       console.error(`Email send failed (HTTP ${response.status})`);
     }
@@ -78,12 +94,18 @@ export async function sendMail(mail: Mail): Promise<boolean> {
   // problem must never block the send itself.
   try {
     if (attempt) {
-      await sql`update email_log set sent = ${sent} where id = ${attempt}`;
+      if (transaction) {
+        await transaction.savepoint(
+          (tx) => tx`update email_log set sent = ${sent} where id = ${attempt}`,
+        );
+      } else {
+        await sql`update email_log set sent = ${sent} where id = ${attempt}`;
+      }
     }
   } catch (error) {
     console.warn('email_log write failed', error);
   }
-  return sent;
+  return sent ? { status: 'sent' } : { status: 'failed', reason };
 }
 
 /**
@@ -102,22 +124,29 @@ export function quietHoursActive(now: Date, spec = config.email.quietHours): boo
 
 /** Reserve before sending, under a recipient lock, so concurrent sends count too.
  * null means logging is unavailable (fail open); false means the cap was hit. */
-async function reserveAttempt(to: string, kind: string): Promise<string | false | null> {
+async function reserveAttempt(
+  to: string,
+  kind: string,
+  transaction?: TransactionSql,
+): Promise<string | false | null> {
   const limit = config.email.dailyLimit;
-  try {
-    return await sql.begin(async (tx) => {
-      await tx`select pg_advisory_xact_lock(hashtextextended(${`email:${to}`}, 0))`;
-      if (Number.isFinite(limit) && limit > 0) {
-        const rows = await tx<{ count: number }[]>`
+  const reserve = async (tx: TransactionSql): Promise<string | false> => {
+    await tx`select pg_advisory_xact_lock(hashtextextended(${`email:${to}`}, 0))`;
+    if (Number.isFinite(limit) && limit > 0) {
+      const rows = await tx<{ count: number }[]>`
           select count(*)::int as count from email_log
           where to_address = ${to} and created_at > now() - interval '24 hours'`;
-        if (Number(rows[0]?.count ?? 0) >= limit) return false;
-      }
-      const [attempt] = await tx<{ id: string }[]>`
+      if (Number(rows[0]?.count ?? 0) >= limit) return false;
+    }
+    const [attempt] = await tx<{ id: string }[]>`
         insert into email_log (to_address, kind, sent)
         values (${to}, ${kind}, false) returning id`;
-      return attempt.id;
-    });
+    return attempt.id;
+  };
+  try {
+    // Outbox workers already own a connection. A nested pool reservation can
+    // deadlock when concurrent workers fill the pool while waiting on a lock.
+    return transaction ? await transaction.savepoint(reserve) : await sql.begin(reserve);
   } catch (error) {
     console.warn('email_log reservation failed', error);
     return null;
@@ -178,9 +207,7 @@ export type AttendanceConfirmationInput = {
   eventUrl: string;
 };
 
-export function attendanceConfirmationEmail(
-  input: AttendanceConfirmationInput,
-): Mail {
+export function attendanceConfirmationEmail(input: AttendanceConfirmationInput): Mail {
   const copy = emailCopy(input.locale);
   const date = formatInZone(input.startsAt, input.timezone, input.locale, {
     dateStyle: 'medium',

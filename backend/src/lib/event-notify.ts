@@ -1,35 +1,12 @@
 import { sql } from '../db';
 import { emailCopy, normalizeEmailLocale } from './email-copy';
-import { emailConfigured, formatInZone, notificationEmail, sendMail } from './email';
+import { emailConfigured, formatInZone } from './email';
 import { dispatchNotification } from './notify';
-import { webUrl } from './urls';
 
-/**
- * Lifecycle notifications for organizer-driven changes the customer must hear
- * about (they are not looking at the app when it happens):
- *
- *   ticket_cancelled      — staff cancelled the customer's booking
- *   occurrence_cancelled  — the organizer called off one event date
- *   waitlist_promoted     — a spot opened and the next in line got it
- *
- * Account holders go through the `notifications` outbox (idempotent by
- * `dedupe_key`, dispatched immediately like freed-slot offers): push when a
- * device is registered, email otherwise — the same channel rule reminders
- * use. Guests have no account (no outbox, no push), so they get a direct
- * best-effort email in English: they have no stored locale. Title/content
- * are built once in the recipient's language and shared by both channels.
- */
+/** Booking cancellation notices. Attendance delivery is owned by the atomic
+ * notification triggers and attendance-delivery worker, including guests. */
 
-export type LifecycleEvent = 'ticket_cancelled' | 'occurrence_cancelled' | 'waitlist_promoted';
-
-/** The minimum occurrence shape a lifecycle email needs. */
-export type NotifyOccurrence = {
-  id: string;
-  queueId: string;
-  queueName: string;
-  startsAt: string;
-  timezone: string;
-};
+export type LifecycleEvent = 'ticket_cancelled';
 
 /** Stored email locale of a user (English when unset). */
 export async function profileLocale(userId: string): Promise<string> {
@@ -90,25 +67,6 @@ export async function notifyUser(input: {
   });
 }
 
-/** One guest (no account): direct best-effort email, no outbox row. */
-export async function emailGuest(
-  to: string | null,
-  title: string,
-  content: string,
-  occurrence: NotifyOccurrence,
-): Promise<void> {
-  if (!to) return;
-  await sendMail({
-    kind: 'guest_lifecycle',
-    ...notificationEmail({
-      to,
-      title,
-      content,
-      url: webUrl('en', `/events/${occurrence.id}`),
-    }),
-  });
-}
-
 /**
  * Tell the ticket owner that staff cancelled their booking. Self-cancel is
  * not notified (the customer did it themselves and sees the result).
@@ -145,101 +103,5 @@ export async function notifyTicketCancelled(ticketId: string): Promise<void> {
     });
   } catch (error) {
     console.warn(`ticket_cancelled notify failed for ${ticketId}`, error);
-  }
-}
-
-export type Registrant = { userId: string | null; guestEmail: string | null };
-
-/**
- * Tell every active registrant that the organizer called off one date. Guest
- * rows get a direct email; account rows go through the outbox.
- *
- * The fan-out is synchronous (like every other dispatch site): each registrant
- * costs a few queries, so a very large date delays the organizer's cancel
- * response by seconds. Acceptable while venue capacity is bounded; revisit
- * with a background queue if event sizes grow.
- *
- * Best-effort: one failed recipient never fails the cancel or the rest.
- */
-export async function notifyOccurrenceCancelled(
-  occurrence: NotifyOccurrence,
-  registrants: Registrant[],
-): Promise<void> {
-  for (const registrant of registrants) {
-    try {
-      if (registrant.userId) {
-        const locale = await profileLocale(registrant.userId);
-        const copy = emailCopy(locale);
-        const when = whenText(occurrence.startsAt, occurrence.timezone, locale);
-        await notifyUser({
-          type: 'occurrence_cancelled',
-          userId: registrant.userId,
-          title: copy.occurrenceCancelledTitle({ event: occurrence.queueName }),
-          content: copy.occurrenceCancelledContent({
-            event: occurrence.queueName,
-            when,
-          }),
-          data: {
-            type: 'occurrence_cancelled',
-            occurrenceId: occurrence.id,
-            queueId: occurrence.queueId,
-          },
-          dedupeKey: `occurrence_cancelled:${occurrence.id}:${registrant.userId}`,
-        });
-      } else if (registrant.guestEmail) {
-        // No account → English (no stored locale for guests).
-        const copy = emailCopy('en');
-        const when = whenText(occurrence.startsAt, occurrence.timezone, 'en');
-        await emailGuest(
-          registrant.guestEmail,
-          copy.occurrenceCancelledTitle({ event: occurrence.queueName }),
-          copy.occurrenceCancelledContent({ event: occurrence.queueName, when }),
-          occurrence,
-        );
-      }
-    } catch (error) {
-      console.warn('occurrence_cancelled notify failed for one registrant', error);
-    }
-  }
-}
-
-/**
- * Tell a waitlisted registrant that a spot opened for them (FIFO promotion
- * after someone cancelled). Same channel split as occurrence cancel.
- * Best-effort: a notification failure never fails the promotion/cancel.
- */
-export async function notifyWaitlistPromoted(
-  occurrence: NotifyOccurrence,
-  registration: { id: string; userId: string | null; guestEmail: string | null },
-): Promise<void> {
-  try {
-    if (registration.userId) {
-      const locale = await profileLocale(registration.userId);
-      const copy = emailCopy(locale);
-      const when = whenText(occurrence.startsAt, occurrence.timezone, locale);
-      await notifyUser({
-        type: 'waitlist_promoted',
-        userId: registration.userId,
-        title: copy.promotedTitle({ event: occurrence.queueName }),
-        content: copy.promotedContent({ event: occurrence.queueName, when }),
-        data: {
-          type: 'waitlist_promoted',
-          occurrenceId: occurrence.id,
-          queueId: occurrence.queueId,
-        },
-        dedupeKey: `waitlist_promoted:${registration.id}`,
-      });
-    } else if (registration.guestEmail) {
-      const copy = emailCopy('en');
-      const when = whenText(occurrence.startsAt, occurrence.timezone, 'en');
-      await emailGuest(
-        registration.guestEmail,
-        copy.promotedTitle({ event: occurrence.queueName }),
-        copy.promotedContent({ event: occurrence.queueName, when }),
-        occurrence,
-      );
-    }
-  } catch (error) {
-    console.warn(`waitlist_promoted notify failed for ${registration.id}`, error);
   }
 }

@@ -1324,5 +1324,44 @@
       "premium_required": "An owner Pro plan is required.",
       "failed": "Could not apply these changes. Review and try again."
     }
+  },
+  "attendanceMessages": {
+    "title": "Messages & reminders",
+    "help": "Reminders go only to confirmed attendees. Turn all options off to disable reminders. Changes and cancellations are still sent.",
+    "minutes": "{{count}} minutes before",
+    "offset": {
+      "15": "15 minutes before",
+      "60": "1 hour before",
+      "1440": "1 day before",
+      "10080": "1 week before"
+    },
+    "refresh": "Refresh delivery status",
+    "recent": "{{count}} recent or scheduled messages",
+    "retry": "Retry delivery",
+    "details": "Show or hide delivery details",
+    "message": "Event message",
+    "failed": "Delivery failed. You can retry.",
+    "status": {
+      "scheduled": "Scheduled",
+      "sending": "Sending",
+      "sent": "Sent",
+      "failed": "Failed",
+      "suppressed": "Waiting to retry",
+      "cancelled": "Replaced or cancelled",
+      "skipped": "Not delivered"
+    },
+    "kind": {
+      "attendance_confirmation": "Registration",
+      "attendance_reminder": "Reminder",
+      "occurrence_cancelled": "Cancellation",
+      "occurrence_updated": "Event update",
+      "waitlist_promoted": "Waitlist promotion"
+    },
+    "reason": {
+      "provider_not_configured": "Email delivery is not configured yet.",
+      "quiet_hours": "Waiting until quiet hours end.",
+      "daily_limit": "Waiting for the daily email limit to reset.",
+      "retry_window_expired": "Automatic retry window ended. Check delivery before sending again."
+    }
   }
 }

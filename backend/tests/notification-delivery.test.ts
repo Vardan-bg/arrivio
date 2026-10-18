@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { config } from '../src/config';
 import { sendMail } from '../src/lib/email';
-import { emailGuest } from '../src/lib/event-notify';
 import { dispatchNotification } from '../src/lib/notify';
 
 const { sqlMock } = vi.hoisted(() => ({ sqlMock: vi.fn() }));
@@ -50,14 +49,4 @@ describe('lifecycle email destinations', () => {
       );
     },
   );
-
-  it('links guest notices directly to the exported event page', async () => {
-    await emailGuest('guest@example.com', 'Event', 'Cancelled', occurrence);
-    expect(sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        html: expect.stringContaining(`${config.appWebUrl}/en/events/date-1`),
-      }),
-    );
-    expect(sqlMock).not.toHaveBeenCalled();
-  });
 });

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 
 import { Button } from '@/components/button';
+import { AttendanceMessages } from '@/components/attendance-messages';
 import { DateInput } from '@/components/date-input';
 import { OccurrenceDatesEditor } from '@/components/occurrence-dates-editor';
 import { ThemedText } from '@/components/themed-text';
@@ -61,6 +62,7 @@ export function QueueOccurrencesSection({ queueId, capacity = null }: Props) {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [messagesId, setMessagesId] = useState<string | null>(null);
   // The clock is read when the schedule loads, never during render (React
   // Compiler purity); rows (and forward-only validation) compare against it.
   const [nowMs, setNowMs] = useState(0);
@@ -183,15 +185,18 @@ export function QueueOccurrencesSection({ queueId, capacity = null }: Props) {
       nowMs > 0 && !isPast && !cancelled && new Date(occurrence.startsAt).getTime() > nowMs;
     if (editing?.id === occurrence.id) {
       return (
-        <View key={occurrence.id} style={[styles.row, styles.editRow, { borderColor: theme.border }]}>
+        <View
+          key={occurrence.id}
+          style={[styles.row, styles.editRow, { borderColor: theme.border }]}
+        >
           <View style={styles.editField}>
-            <DateInput
-              value={editing.date}
-              onChange={(date) => setEditing({ ...editing, date })}
-            />
+            <DateInput value={editing.date} onChange={(date) => setEditing({ ...editing, date })} />
           </View>
           <View style={styles.timeRow}>
-            <TimeInput value={editing.start} onChange={(start) => setEditing({ ...editing, start })} />
+            <TimeInput
+              value={editing.start}
+              onChange={(start) => setEditing({ ...editing, start })}
+            />
             <ThemedText>–</ThemedText>
             <TimeInput value={editing.end} onChange={(end) => setEditing({ ...editing, end })} />
           </View>
@@ -213,36 +218,43 @@ export function QueueOccurrencesSection({ queueId, capacity = null }: Props) {
       );
     }
     return (
-      <View
-        key={occurrence.id}
-        style={[styles.row, { borderColor: theme.border }, isPast && styles.pastRow]}
-      >
-        <View style={styles.rowInfo}>
-          <ThemedText style={isPast ? { opacity: 0.6 } : undefined}>
-            {formatDateTime(occurrence.startsAt, locale)}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {t('attendance.dates.going', { count: occurrence.goingCount })}
-            {cancelled ? ` · ${t('attendance.dates.cancelledBadge')}` : ''}
-            {isPast && !cancelled ? ` · ${t('attendance.dates.pastBadge')}` : ''}
-          </ThemedText>
-        </View>
-        {editable && (
-          <View style={styles.actionsRow}>
-            <Button
-              title={t('common.edit')}
-              variant="secondary"
-              disabled={editing !== null || cancellingId !== null}
-              onPress={() => startEdit(occurrence)}
-            />
-            <Button
-              title={t('attendance.dates.cancelDate')}
-              variant="secondary"
-              loading={cancellingId === occurrence.id}
-              disabled={editing !== null || cancellingId !== null}
-              onPress={() => handleCancel(occurrence)}
-            />
+      <View key={occurrence.id} style={{ gap: Spacing.one }}>
+        <View style={[styles.row, { borderColor: theme.border }, isPast && styles.pastRow]}>
+          <View style={styles.rowInfo}>
+            <ThemedText style={isPast ? { opacity: 0.6 } : undefined}>
+              {formatDateTime(occurrence.startsAt, locale)}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('attendance.dates.going', { count: occurrence.goingCount })}
+              {cancelled ? ` · ${t('attendance.dates.cancelledBadge')}` : ''}
+              {isPast && !cancelled ? ` · ${t('attendance.dates.pastBadge')}` : ''}
+            </ThemedText>
           </View>
+          {editable && (
+            <View style={styles.actionsRow}>
+              <Button
+                title={t('common.edit')}
+                variant="secondary"
+                disabled={editing !== null || cancellingId !== null}
+                onPress={() => startEdit(occurrence)}
+              />
+              <Button
+                title={t('attendance.dates.cancelDate')}
+                variant="secondary"
+                loading={cancellingId === occurrence.id}
+                disabled={editing !== null || cancellingId !== null}
+                onPress={() => handleCancel(occurrence)}
+              />
+            </View>
+          )}
+        </View>
+        <Button
+          title={t('attendanceMessages.title')}
+          variant="ghost"
+          onPress={() => setMessagesId((id) => (id === occurrence.id ? null : occurrence.id))}
+        />
+        {messagesId === occurrence.id && (
+          <AttendanceMessages occurrenceId={occurrence.id} editable={editable} />
         )}
       </View>
     );
@@ -297,6 +309,7 @@ const styles = StyleSheet.create({
   container: { gap: Spacing.two, backgroundColor: 'transparent' },
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.two,
@@ -308,7 +321,7 @@ const styles = StyleSheet.create({
   editRow: { flexDirection: 'column', alignItems: 'stretch' },
   editField: { alignSelf: 'stretch' },
   pastRow: { backgroundColor: 'transparent' },
-  rowInfo: { flex: 1, gap: 2, backgroundColor: 'transparent' },
+  rowInfo: { flex: 1, minWidth: 160, gap: 2, backgroundColor: 'transparent' },
   actionsRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
   addBox: {
     gap: Spacing.two,

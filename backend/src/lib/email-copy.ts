@@ -4,9 +4,8 @@
  * Every template builder in `email.ts` picks its chrome (subjects, labels,
  * link text) by the recipient's stored `profiles.locale`; the notification
  * outbox rows are built in the same language at enqueue time so push content
- * and email content match. Guests without an account fall back to English —
- * they have no stored locale (their immediate RSVP confirmation can pass the
- * public page locale through the request body).
+ * and email content match. Attendance guests retain their RSVP page locale;
+ * unsupported or missing email locales fall back to English.
  *
  * A missing or unknown locale degrades to English, never to a broken mail,
  * so every dictionary keeps exactly the same keys.

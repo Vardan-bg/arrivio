@@ -56,6 +56,37 @@ export type AttendanceRosterEntry = AttendanceRegistration & {
   lastName: string | null;
 };
 
+export type AttendanceDelivery = {
+  id: string;
+  registrationId: string;
+  type: string;
+  status: string;
+  attempts: number;
+  reason: string | null;
+  scheduledAt: string;
+  nextAttemptAt: string | null;
+  sentAt: string | null;
+  recipientName: string | null;
+  recipientEmail: string | null;
+};
+
+export function getAttendanceMessages(occurrenceId: string) {
+  return apiFetch<{ offsetsMinutes: number[]; deliveries: AttendanceDelivery[] }>(
+    `/api/attendance/occurrences/${occurrenceId}/messages`,
+  );
+}
+
+export function setAttendanceReminders(occurrenceId: string, offsetsMinutes: number[]) {
+  return apiFetch(`/api/attendance/occurrences/${occurrenceId}/reminders`, {
+    method: 'PATCH',
+    body: { offsetsMinutes },
+  });
+}
+
+export function retryAttendanceDelivery(deliveryId: string) {
+  return apiFetch(`/api/attendance/deliveries/${deliveryId}/retry`, { method: 'POST' });
+}
+
 export type AttendanceRoster = {
   occurrence: AttendanceOccurrence;
   registrations: AttendanceRosterEntry[];

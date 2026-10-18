@@ -1,7 +1,67 @@
 # Arrivio Attendance Mode Plan
 
-Status: MVP implemented; release hardening remains
-Last updated: 2026-10-17
+Status: MVP implemented; release hardening and competitive roadmap below remain open
+Last updated: 2026-10-19
+
+Related: [page builder specification](./ATTENDANCE_PAGE_BUILDER_PLAN.md),
+[actionable backlog](./TASKS.md#n--attendance-growth-and-page-builder),
+[calendar proposal](./CALENDAR_PLAN.md), [target use cases](./USE_CASES.md).
+
+## Implementation checkpoints (2026-10-19)
+
+- **N1 admission correctness:** normal QR/manual check-in now requires `going`; Maybe no
+  longer bypasses reserved capacity. Check-in rereads cancellation under the occurrence row
+  lock. A concurrent duplicate regression proves one admission audit record.
+- **N2 core implemented locally:** shared notification outbox supports guests, encrypted
+  recovery links, stored guest locale, scheduled reminders, expiring worker claims, bounded
+  retries, suppression reasons and immutable provider requests with idempotency keys.
+  RSVP/promotion/cancellation/reschedule/source-venue changes enqueue atomically through
+  database triggers. Old direct attendance email/notification paths were removed.
+- Owners can choose reminder times and inspect/retry delivery problems per event date;
+  cancelled and past dates retain diagnostics. Default reminders are 24h and 1h, only for
+  confirmed attendees. Superseded jobs are cancelled. Booking delivery remains separate.
+- Local migrations: `20261102000100_attendance_delivery.sql` and
+  `20261102000200_attendance_location_notices.sql`. No hosted migration, deployment, or real
+  email/push send was performed. Test scopes isolate attendance workers; `scheduled` attendance
+  jobs are excluded from the legacy booking dispatcher.
+- Verification: full typecheck/lint/client gate (338 tests), focused backend checks including
+  11 delivery tests, and browser editing/delivery diagnostics at desktop and phone sizes.
+  **Still open:** production sender/device proof, full staff E2E, operational announcements,
+  waitlist claim offers, builder, forms/groups/series/offline, import and expanded reporting.
+
+## Repository review (2026-10-18)
+
+This is a source review, not a claim that these features have been deployed or passed a new
+end-to-end run. Reviewed the attendance plan, TASKS, DEVELOPMENT_PLAN, CALENDAR_PLAN,
+DISCOVERY_PLAN, USE_CASES, Operations Room decisions, and the implementation listed below.
+The competitive roadmap is a recommendation; the small page builder is explicitly requested
+by the owner. All new roadmap items remain unchecked until implemented and verified.
+
+| Capability we wanted | Current source status | Remaining work |
+| --- | --- | --- |
+| Shareable event, cover, multilingual discovery, guest/account RSVP, My upcoming/past events, calendar download | Implemented | Release/device proof; calendar subscriptions are separate backlog |
+| Capacity, separate RSVP/attendance states, FIFO waitlist | Implemented | Promotion currently confirms immediately; no acceptance deadline or expiring offer |
+| QR/manual lookup, duplicate detection, undo, no-show, staff console, realtime, CSV, basic analytics | Implemented | Full staff-action E2E, mobile proof, permission/UX review, fast continuous scanning |
+| Event with multiple dates and repeat helper | Implemented: explicit dates, weekly/monthly/yearly expansion, batch create, individual edit/cancel | Persisted series rules, exceptions, rolling generation, this/future/all edit scope, course enrollment |
+| Queue + initial dates created together | Implemented in one backend transaction | Keep rollback regression coverage; no longer an orphan-queue blocker |
+| Confirmation and lifecycle email | Implemented, now durable for accounts/guests, with reschedule/venue notices and stored guest locale | Production sender verification; operational announcement composer |
+| Timezone-correct confirmation email | Implemented via `formatInZone` | Device/queue timezone mismatch and DST proof across all date-entry paths |
+| Scheduled attendance reminders | Implemented in this branch; configurable per date, account/guest jobs with retries and invalidation | Production delivery proof |
+| Visibility and privacy | Queue-level `listed` / `unlisted`; hidden guest list | Invite-only/approval access would be a new feature; unlisted is reachable by link |
+| Custom questions/consents; groups/plus-ones; sessions/exit tracking | Deferred | Priorities and boundaries below; `checked_out` storage/type alone is not a working checkout flow |
+| Kiosk/device registration; offline scanner | Deferred | Dedicated permission/device design; native offline sync and conflict UX |
+| Branded page with movable/resizable blocks and live field bindings | Newly requested; not implemented | [Small page builder plan](./ATTENDANCE_PAGE_BUILDER_PLAN.md) |
+| Wallets, badges, video links, calendar sync, API/webhooks/CRM, SMS/WhatsApp | Deferred | Sequence after core reliability; provider/integration selection still required |
+| Paid tickets, refunds, discounts, transfers | Original idea, currently frozen | Current product takes no ticket money; changing this needs a separate product/payment decision |
+| Networking, polls/Q&A, sponsors, RFID/NFC, enterprise/SIS/workforce/guardian workflows | Deferred modules | Validate a customer need before expansion; no biometric or geolocation enforcement on this roadmap |
+
+Evidence: `backend/src/lib/attendance.ts`, `backend/src/routes/attendance.ts`,
+`backend/src/routes/queues.ts`, `backend/src/lib/event-notify.ts`,
+`backend/src/lib/email.ts`, `backend/src/lib/reminders.ts`,
+`src/components/occurrence-dates-editor.tsx`, `src/components/queue-occurrences.tsx`,
+`src/components/attendance-staff-console.tsx`, `src/app/[locale]/events/[id].tsx`,
+`backend/tests/attendance-schedule.test.ts`, `backend/tests/queue-create.test.ts`,
+`backend/tests/event-notify.test.ts`, and `e2e/attendance.spec.ts`.
 
 ## Product decisions (2026-10-17)
 
@@ -12,9 +72,13 @@ Last updated: 2026-10-17
 - **Geolocation check-in is cancelled.** Not implemented and will not be; the
   `verification_method` enum keeps the value for compatibility.
 - **Event visibility is inherited from the queue** (`queues.visibility = listed|unlisted`),
-  not stored per occurrence. The MVP list below still says "private, unlisted, and public" —
-  treat that as the desired end state if per-event visibility is ever needed; today a third
-  level does not exist.
+  not stored per occurrence. Unlisted does not provide access control. Truly private or
+  invite-only registration is a future capability, separate from discovery visibility.
+- **No ticket money:** paid attendance/refunds are frozen under the account-subscriptions
+  business model (`TASKS.md` §J). Attendance can display a pay-at-venue price; this plan
+  does not reopen ticket checkout.
+- **Attendance has no Operations Room:** use roster and attendance-specific reports, never
+  ticket positions, service duration, or booking load as attendance metrics.
 
 ## Product decision
 
@@ -37,7 +101,7 @@ MVP must support one complete flow:
 - Authenticated RSVP and guest RSVP through secure email/token link
 - RSVP states: `going`, `maybe`, `declined`, `cancelled`, `waitlisted`
 - Capacity enforcement inside transaction
-- FIFO waitlist with automatic promotion and response deadline
+- FIFO waitlist with automatic promotion (response deadline remains future work)
 - Organizer manual attendee registration
 - Confirmation email and calendar download
 - Opaque high-entropy QR code per registration
@@ -50,7 +114,7 @@ MVP must support one complete flow:
 - Organizer CSV export
 - Manual no-show marking after event
 - Basic attendance analytics: registrations, checked in, no-show, utilization, conversion rate
-- Private, unlisted, and public visibility
+- Queue-inherited listed/unlisted visibility (private access remains future work)
 - Hidden guest list by default
 - Basic accessibility: manual path, large targets, high contrast, text result announcement
 - Backend authorization, audit history, and realtime roster refresh
@@ -58,7 +122,7 @@ MVP must support one complete flow:
 ### MVP does not include
 
 - Paid attendance or refunds
-- Recurring-event management UI
+- Full event-series management (the explicit-date repeat helper already exists)
 - Session or agenda check-in
 - Offline scanning
 - Self-service kiosk mode
@@ -71,7 +135,7 @@ MVP must support one complete flow:
 - CRM, calendar bidirectional sync, Zapier, or public API
 - RFID, NFC, facial recognition, biometrics, or GPS enforcement
 - School SIS, payroll, workforce, or guardian workflows
-- Global event discovery marketplace
+- A standalone global event marketplace (local public discovery already exists)
 
 ## State model
 
@@ -79,7 +143,9 @@ RSVP intent and observed attendance must remain separate.
 
 ### RSVP state
 
-`invited -> pending_approval -> going`
+Current RSVP states: `going`, `maybe`, `declined`, `cancelled`, `waitlisted`.
+
+Future invitation/approval flow (not current stored states): `invited -> pending_approval -> going`.
 
 `going -> cancelled`
 
@@ -93,7 +159,8 @@ RSVP intent and observed attendance must remain separate.
 
 `not_checked_in -> no_show`
 
-`no_show -> checked_in`
+Future explicit staff correction: `no_show -> not_checked_in -> checked_in` with audit reason.
+Normal check-in currently rejects a no-show registration.
 
 `maybe` does not consume capacity by default. Only approved `going` registrations count against capacity.
 
@@ -103,7 +170,8 @@ RSVP intent and observed attendance must remain separate.
 
 One actual event date. Stores queue ID, start/end, timezone, capacity override, RSVP open/close times, status, and location override.
 
-MVP creates one occurrence. Schema must support future event series without forcing recurrence UI into MVP.
+The current UI creates one or multiple explicit occurrences, including dates expanded by a
+repeat helper. No persisted RRULE/series identity or bulk edit scope exists yet.
 
 ### `attendance_registrations`
 
@@ -121,19 +189,22 @@ Append-only operational history. Stores registration, action (`entry` or `exit`)
 - `attendance_devices` for registered scanners and kiosks
 - `attendance_consents` for waivers, marketing, photo, and accessibility data
 - `attendance_invites` for groups, plus-ones, approval, and invitation tokens
-- `attendance_notification_jobs` for reliable email, push, SMS, and WhatsApp delivery
+- Durable attendance delivery jobs (reuse/extend the existing notification outbox where
+  possible; decide the guest recipient extension before adding a parallel jobs table)
+- Page layout revisions and public content, specified in `ATTENDANCE_PAGE_BUILDER_PLAN.md`
 
 ## Planned API and UI
 
 ### Backend
 
-- `POST /api/attendance/occurrences` creates occurrence
+- `POST /api/attendance/queues/:queueId/occurrences` creates occurrence
+- `POST /api/attendance/queues/:queueId/occurrences/bulk` creates an explicit date batch
 - `GET /api/attendance/occurrences/:id` returns public event details
 - `POST /api/attendance/occurrences/:id/rsvp` creates or changes RSVP
 - `POST /api/attendance/registrations/:id/cancel` cancels registration
 - `GET /api/attendance/occurrences/:id/roster` returns role-filtered roster
-- `POST /api/attendance/registrations/:id/check-in` performs idempotent check-in
-- `POST /api/attendance/registrations/:id/check-out` records exit
+- `POST /api/attendance/occurrences/:id/check-in` performs idempotent check-in
+- Future only: a registration check-out endpoint records exit (not implemented)
 - `POST /api/attendance/registrations/:id/no-show` marks no-show
 - `POST /api/attendance/registrations/:id/undo-check-in` reverses check-in with reason
 - `POST /api/attendance/occurrences/:id/manual-registration` adds walk-in or organizer entry
@@ -219,18 +290,20 @@ All attendance writes go through Fastify. Client-side direct updates to tickets 
 
 ### Phase 2: recurring and operational depth
 
-- [ ] Add event series and occurrence generation
+- [x] Add explicit dates and bounded weekly/monthly/yearly repeat expansion
+- [ ] Add persisted event series, rolling occurrence generation and exception semantics
 - [ ] Add occurrence edit scope: this, future, or all
 - [ ] Add custom registration questions and consent records
 - [ ] Add group registration and plus-ones
 - [ ] Add session check-in and entry/exit
-- [ ] Add reliable push/email reminder jobs
+- [x] Add reliable push/email reminder jobs (shared guest/account outbox, 2026-10-19)
 - [ ] Add kiosk mode and device registration
 - [ ] Add native offline scanner with local outbox and conflict UI
 
-### Phase 3: monetization and integrations
+### Phase 3: integrations (ticket monetization frozen)
 
-- [ ] Add paid registration, discounts, refunds, and transfers
+- [!] Paid registration, discounts, refunds, and financial transfers — frozen by the
+      no-ticket-money decision; nonfinancial attendee substitutions can be evaluated separately
 - [ ] Add Apple Wallet and Google Wallet passes
 - [ ] Add badge printing integration
 - [ ] Add calendar sync and video meeting links
@@ -243,7 +316,8 @@ All attendance writes go through Fastify. Client-side direct updates to tickets 
 - [ ] Add sponsors, exhibitors, lead capture, and smart badges
 - [ ] Add RFID/NFC access control
 - [ ] Add SSO, SIS, payroll, guardian, and workforce integrations
-- [ ] Evaluate biometric verification only after legal, privacy, and customer validation
+- [ ] Enterprise extensions require separate customer validation; biometrics are outside
+      the recommended attendance roadmap
 
 ## MVP acceptance criteria
 
@@ -265,34 +339,175 @@ All attendance writes go through Fastify. Client-side direct updates to tickets 
 
 - `backend/src/lib/booking.ts` remains queue-style by design; attendance uses separate registration flow
 - Attendance uses dedicated routes in `backend/src/routes/attendance.ts`; legacy ticket routes remain queue/booking-only
-- Legacy `src/app/(app)/operator/queues/[id].tsx` still filters ticket entries by `slot_start`; attendance uses dedicated staff console route
-- Attendance migrations applied remotely (`20260818182058 / attendance_mvp` plus secret-recovery and actor-index follow-ups)
+- `src/app/[locale]/(app)/operator/queues/[id].tsx` remains ticket-oriented; attendance uses
+  its dedicated staff console route
+- Local schema comes from the baseline plus appended migrations; historical migration files
+  are archived (do not replay the old attendance migration history)
 - Existing generic ticket status remains separate from attendance state
 - `e2e/attendance.spec.ts` covers guest RSVP/credential recovery and opening the owner console; it does not yet exercise check-in actions end to end and tests require configured fixture env vars
 - Mobile E2E remains pending; requires a device/emulator runner
 - Resend confirmation adapter exists, but deployment provider/key/from-address and live delivery remain unverified
-- Attendance reminder scheduling is not implemented; J1 reminders currently target booking tickets only
-- Queue and first occurrence are created by separate client requests; occurrence failure can leave an orphan attendance queue
-- Confirmation email formats event times in server-local timezone instead of the occurrence timezone
+- Attendance reminders now use the shared outbox; J1 booking reminders remain a separate dispatcher
+- Queue and initial occurrences now share one transaction; retain atomic-create tests
+- Confirmation email now formats times in the occurrence timezone; audit other date inputs separately
+- Waitlist promotion is immediate; there is no offer acceptance deadline
+- Guest cancellation/promotion jobs are durable; production delivery still requires sender verification
 - WebSocket queue authorization and attendance change broadcasts are implemented
 - Existing queue four-digit confirmation generation remains unchanged for legacy modes
 
-## Recommended development sequence (2026-10-08)
+## Competitive priorities (reviewed 2026-10-18)
 
-1. **Close MVP launch gaps:** make queue + first occurrence creation atomic (or safely compensate on
-   occurrence failure); configure and smoke-test Resend in deployment; format confirmation times in
-   the occurrence timezone; add web E2E for RSVP → QR/manual check-in → duplicate → undo/no-show, and
-   run core flow on iOS/Android.
-2. **Add attendance reminders:** idempotent notification jobs for registration confirmation and
-   event offsets, with cancellation/reschedule handling. Reuse notification infrastructure, but keep
-   occurrence notifications distinct from booking-ticket reminders.
-3. **Add event series:** series + generated occurrences, then edit scope (this / future / all) and
-   recurrence/timezone/DST tests. Keep current single-occurrence flow as simplest path.
-4. **Expand operations from customer evidence:** group registration/custom questions first if demanded;
-   kiosk/offline check-in only after online scanner reliability and device support are established.
-   Paid attendance, wallet passes, and enterprise modules remain outside MVP.
+Recommended positioning: **the easiest way for a local organizer to publish a good event page,
+fill real places, and admit people reliably, in their language.** Start with workshops/classes
+and recurring community/hobby events from `USE_CASES.md`. This is a product hypothesis to test
+with organizers, not a claim of superiority over every event platform.
 
-## Benchmark references
+QR, RSVP, a pretty page and a waitlist are baseline capabilities. Win through the complete
+workflow and measured organizer outcomes. The following order replaces the older sequence;
+phase lists above preserve the full inventory, not a commitment to build every module.
+
+### N1 — Release reliability (first)
+
+- Verify the production sending domain and delivery to external recipients; expose failed/
+  suppressed delivery and a safe resend path. Source configuration alone is not delivery proof.
+- Cover RSVP → recover confirmation → QR/manual check-in → duplicate → undo → no-show with
+  web E2E; exercise a real iOS and Android device, camera denied, cold reload and slow network.
+- Retain transaction/race tests for capacity, cancellations, queue+dates rollback and tenant
+  isolation. Review staff permissions and sensitive fields in the console, not just the API.
+- `maybe` admission is fixed: normal check-in requires a confirmed `going` registration.
+  An attendee must obtain a capacity-checked confirmation first. Audit credential expiry and
+  revocation against the security requirements rather than assuming opaque QR implies both.
+- Prove event-local dates remain correct when organizer device timezone differs and across DST;
+  confirmation formatting is fixed, but that does not prove every input/export path.
+- Add an organizer readiness checklist: sending ready, date/location complete, registration
+  policy set, scanner tested, fallback ready. Keep this small and actionable.
+
+### N2 — Attendance communications that survive failures (highest product priority)
+
+- Schedule event reminders (suggested defaults 24h and 1h, editable/off); include event-local
+  time, directions, confirmation/QR access and one-tap secure cancel. Never imply a waitlisted
+  attendee has a confirmed place.
+- Reuse the outbox for confirmations, cancellation, promotion and reminders for **accounts and
+  guests**. Guest locale is now retained for later notices. Commit delivery
+  intent with the domain change, retry with backoff and show delivery state to the owner.
+- Add reschedule/location-change notices, old/new details and a reconfirm/cancel action.
+  Invalidate jobs for the old occurrence revision; do not send stale reminders after cancellation.
+- Allow a simple operational announcement to selected registration states with preview, test
+  recipient, audit and deduplication. Marketing remains a separate opt-in.
+- Acceptance: repeated worker runs do not duplicate jobs; a failed guest email remains retryable;
+  cancelled/rescheduled occurrences do not emit old reminders; quiet-hour/cap suppression is visible.
+
+### N3 — Recover empty places without overbooking
+
+- Keep current FIFO auto-confirm behavior as the compatibility default. Offer an optional
+  **claim by a deadline** policy, then cascade to the next person when the offer expires.
+- Model a reserved offer separately from RSVP intent. `going` + active offers must fit capacity;
+  accept/expire/cancel races must release or consume exactly one place. Use an explicit expiry
+  instant and the event timezone for display; never offer a past/cancelled event.
+- Add optional pre-event reconfirmation. An unanswered reminder must not silently cancel an
+  existing confirmed place; automatic release requires a separate owner policy explained at RSVP.
+- Cover capacity increases/decreases, multiple vacancies, unlimited capacity and changing dates.
+  No-show labels are observed attendance data, not automatic permission to oversell.
+- Measure places recovered, offer acceptance and no-show rate. Avoid personal reliability scores
+  or opaque AI predictions in v1.
+
+### N4 — Small owner page builder (explicitly requested)
+
+Deliver after release proof, alongside the first communications improvements. Start from the
+existing event page; owners move blocks, enlarge/shrink them, preview phone/desktop and publish.
+Bind title, dates, venue, cover, capacity/status and RSVP to real event fields. Save reusable
+designs for the next event. Detailed interaction, schema, bindings, static export and acceptance:
+[ATTENDANCE_PAGE_BUILDER_PLAN.md](./ATTENDANCE_PAGE_BUILDER_PLAN.md).
+
+### N5 — Registration that fits the event
+
+- Add typed short/long text, choice, checkbox and terms fields. Basic one-level conditions
+  (for example, show a follow-up only after a selected answer) are a useful second slice.
+- Version questions/answers and consent text; archive a question without losing historical
+  answers. Separate required event terms from optional marketing/photo consent. Limit sensitive
+  answer visibility by role and keep answers out of public pages and analytics events.
+- Add genuine invite-only registration and optional organizer approval, separately from
+  listed/unlisted discovery. Decide whether event details also require access control. Enforce
+  restrictions server-side and on direct URLs; invitation identity must not rely on a forwarded link.
+- Add group/plus-one RSVP with one record and check-in status per person, a booking contact,
+  explicit partial-arrival UX, and atomic group capacity. Decide all-or-nothing vs split waitlist
+  before shipping; never count a party of five as one place.
+
+### N6 — Repeat events without repeated admin work
+
+- Extend the existing date/repeat helper with series identity, bounded generation, exclusions,
+  this/future/all edits and a clear change preview. Preserve past attendance and individual overrides.
+- Support register-for-one-date first, then course/series enrollment if pilots need it. Series
+  enrollment must report per-date availability and avoid partial silent success.
+- Add a public upcoming-dates block and owner template reuse. Coordinate with `CALENDAR_PLAN.md`;
+  calendar views/ICS are mirrors of occurrences, not a second recurrence system.
+
+### N7 — A dependable door on ordinary phones
+
+- Make continuous/express scanning an option, with manual review mode, clear text + sound/haptic
+  feedback, duplicate guard, recent scans and fast fallback search. No color-only results.
+- Native offline scanning: pre-download a minimal authorized event roster/validators, encrypt
+  local data, show last sync and pending operations, keep an idempotent outbox, reconcile on reconnect.
+  Independently disconnected devices cannot guarantee global duplicate prevention. Show offline
+  admissions as provisional and conflicts explicitly; document revocation lag and cache expiry.
+- Device pairing, named devices and revocation precede shared-tablet kiosk mode. Kiosk sessions
+  expose no full roster/email search and reset between people; staff escape requires authentication.
+  The existing monitor console is useful groundwork, not proof of unattended-kiosk privacy.
+- Start web scanning online with manual fallback; PWA offline admission is a separate proof later.
+  Advanced badges, sessions and occupancy require measured demand; checked-in totals alone do
+  not prove current occupancy without exit/re-entry tracking.
+
+### N8 — Bring existing organizers over and show results
+
+- Add CSV roster import with mapping/preview, validation, duplicate policy and a batch audit.
+  Imported names/emails are organizer records, not proof of account identity or marketing consent.
+  Provide preview/test before an owner explicitly sends invitations; no automatic mass email.
+- Improve reports: registration funnel, show-up rate, waitlist recovery, arrival curve and repeat
+  attendance within the organizer's own scope. Define denominators and excluded cancelled/maybe
+  records; do not infer attendance from QR display or an online-link click.
+- Offer optional feedback and a next-event invitation with appropriate opt-in. Embeddable RSVP
+  and basic signed webhooks come before a broad CRM/Zapier integration catalog.
+- Wallet passes are useful after delivery/scanning reliability. Sessions/entry-exit, badges,
+  video links, SMS/WhatsApp, sponsors/networking/polls and enterprise modules stay demand-led.
+
+### Delivery order and success evidence
+
+1. N1 release proof → N2 durable messages/reminders.
+2. N4 builder v1 can follow N1 independently of new forms; N3 offer/deadline policy follows N2.
+3. N5 basic questions → N6 series improvements → N7 native offline + devices; prioritize N7
+   earlier if pilot venues have unreliable connectivity. Groups/approval/kiosk remain separate slices.
+4. N8 import/reporting and integrations follow real organizer usage. Keep subscriptions as
+   revenue; advanced designs/automation can be plan capabilities, while core admission correctness,
+   accessible fallback and attendee data export remain available. Pricing is not decided here.
+
+Proposed pilot: five organizers across workshops/classes and community events, with repeat events
+to observe retention. Measure a baseline before promising improvements. Targets to validate:
+first page published in ≤5 minutes; no designer help; online scan confirmation p95 ≤2 seconds
+on the agreed device/network test profile; no lost admissions during tested reconnect/retry flows.
+Track registration completion, show-up rate, recovered places, delivery failures, time spent at
+the door and whether owners run their next event on Arrivio. Report sample sizes; a before/after
+change is not by itself causal proof.
+
+## Competitive evidence and implications
+
+Official product/help pages checked 2026-10-18. This is a focused benchmark, not an exhaustive
+internet survey or a hands-on quality comparison. Feature/plan availability may change.
+
+| Product | Documented capability | Implication for Arrivio |
+| --- | --- | --- |
+| [Luma check-in](https://help.luma.com/p/check-in) | QR/manual entry, standard/express scan modes, wallet passes, check-in staff | Scanning alone is baseline; make our full arrival flow easy and reliable |
+| [Luma registration](https://help.luma.com/p/event-registration-process) | Guest signup, registration emails, event reminders | No-account RSVP already matches the expected flow; attendance reminders are a real gap |
+| [Luma questions](https://help.luma.com/p/collect-registration-questions) | Custom questions; its help page lists conditional branching as unsupported | Simple conditional questions are a possible advantage to validate, not a universal market gap |
+| [Ticket Tailor sync](https://help.tickettailor.com/en/articles/9330194-when-does-my-check-in-app-sync) | Downloaded doorlist supports offline use; online connection required to synchronize | Offline readiness and honest sync/conflict status matter at real venues |
+| [RSVPify builder](https://rsvpify.com/event-website-builder/) and [blocks](https://help.rsvpify.com/en/articles/3961305-how-to-add-details-to-my-event-website) | Branded drag/drop pages with content blocks and integrated registration | A builder is useful but already exists in the market; our hypothesis is simpler editing plus dependable field bindings |
+| [Eventbrite check-in](https://www.eventbrite.com/help/en-gb/articles/741083/how-to-check-in-attendees-at-the-event-with-eventbrite-organizer/) and [recurring events](https://www.eventbrite.com/help/en-us/articles/692566/create-a-recurring-or-timed-entry-event-in-eventbrites-new-recurring-event/) | Manual/scanned check-in and multiple event dates/time slots | Build on our existing multi-date foundation; compete on repeat-event operations |
+| [Cvent OnArrival](https://www.cvent.com/en/event-marketing-management/onarrival-event-check-in-software) | Kiosks, badge printing, session capacity and onsite reporting | Useful later capabilities; do not make a local workshop organizer configure an enterprise suite |
+
+Our proposed advantage is the combination of small-owner simplicity, multilingual pages/messages,
+fewer wasted places and trustworthy door operations. The benchmark does not establish that any
+competitor lacks this whole combination; pilots must establish whether owners prefer our execution.
+
+## Additional benchmark references (original research list; not all revalidated)
 
 - Eventbrite Organizer: https://www.eventbrite.com/organizer/features/organizer-check-in-app/
 - Cvent OnArrival: https://www.cvent.com/en/event-marketing-management/onarrival-event-check-in-software

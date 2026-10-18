@@ -1,6 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
-import { config } from '../config';
 import { sql } from '../db';
 import {
   cancelOccurrence,
@@ -26,9 +25,6 @@ import {
   type RequestedRsvpStatus,
 } from '../lib/attendance';
 import { getStaffRole } from '../lib/tickets';
-import { sendAttendanceConfirmation } from '../lib/email';
-import { normalizeEmailLocale } from '../lib/email-copy';
-import { notifyWaitlistPromoted, profileLocale } from '../lib/event-notify';
 
 type OccurrenceBody = {
   startsAt?: string;
@@ -85,22 +81,85 @@ function csvCell(value: string | number | null): string {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
-async function profileEmail(userId: string | null): Promise<string | null> {
-  if (!userId) return null;
-  const rows = await sql<
-    { email: string | null }[]
-  >`select email from profiles where id = ${userId}`;
-  return rows[0]?.email ?? null;
-}
-
-/** Email locale: the account's stored preference, or the page locale a guest
- *  RSVP'd from (English when neither is known). */
-async function confirmLocale(userId: string | null, requested?: string): Promise<string> {
-  if (userId) return profileLocale(userId);
-  return normalizeEmailLocale(requested);
-}
-
 export async function attendanceRoutes(app: FastifyInstance) {
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  async function ownerOccurrence(id: string, userId: string) {
+    if (!uuidPattern.test(id)) return null;
+    const [row] = await sql<{ owner_id: string; reminder_offsets_minutes: number[] }[]>`
+      select q.owner_id, ao.reminder_offsets_minutes from attendance_occurrences ao
+      join queues q on q.id = ao.queue_id where ao.id = ${id}`;
+    return row?.owner_id === userId ? row : null;
+  }
+
+  app.get<{ Params: { id: string } }>(
+    '/api/attendance/occurrences/:id/messages',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const occurrence = await ownerOccurrence(request.params.id, request.userId);
+      if (!occurrence)
+        return reply.code(403).send({ error: 'Only the event owner can manage messages' });
+      const deliveries = await sql`
+        select n.id, n.attendance_registration_id as "registrationId", n.type, n.status,
+          n.attempts, n.sent_error as reason, n.scheduled_at as "scheduledAt",
+          n.next_attempt_at as "nextAttemptAt", n.sent_at as "sentAt"
+          , coalesce(r.guest_name, nullif(concat_ws(' ', p.first_name, p.last_name), '')) as "recipientName"
+          , coalesce(r.guest_email, p.email) as "recipientEmail"
+        from notifications n join attendance_registrations r on r.id = n.attendance_registration_id
+        left join profiles p on p.id = r.user_id where attendance_occurrence_id = ${request.params.id}
+        order by n.scheduled_at desc, n.id limit 100`;
+      return { offsetsMinutes: occurrence.reminder_offsets_minutes, deliveries };
+    },
+  );
+  app.patch<{ Params: { id: string }; Body: { offsetsMinutes?: unknown } }>(
+    '/api/attendance/occurrences/:id/reminders',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!(await ownerOccurrence(request.params.id, request.userId)))
+        return reply.code(403).send({ error: 'Only the event owner can manage reminders' });
+      const raw = request.body?.offsetsMinutes;
+      if (
+        !Array.isArray(raw) ||
+        raw.length > 4 ||
+        raw.some((v) => !Number.isInteger(v) || v <= 0 || v > 43200)
+      ) {
+        return reply
+          .code(400)
+          .send({ error: 'Choose up to four reminder offsets between 1 and 43200 minutes' });
+      }
+      const offsets = [...new Set(raw as number[])].sort((a, b) => b - a);
+      const updated =
+        await sql`update attendance_occurrences ao set reminder_offsets_minutes = ${offsets}
+        from queues q where ao.id = ${request.params.id} and ao.starts_at > now() and ao.status = 'active'
+          and ao.queue_id = q.id and q.owner_id = ${request.userId} returning ao.id`;
+      if (!updated[0])
+        return reply.code(409).send({ error: 'Only upcoming active events can change reminders' });
+      return { offsetsMinutes: offsets };
+    },
+  );
+  app.post<{ Params: { id: string } }>(
+    '/api/attendance/deliveries/:id/retry',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!uuidPattern.test(request.params.id))
+        return reply.code(404).send({ error: 'Delivery not found' });
+      const [job] = await sql<{ id: string; owner_id: string }[]>`
+        select n.id, q.owner_id from notifications n
+        join attendance_occurrences ao on ao.id = n.attendance_occurrence_id
+        join queues q on q.id = ao.queue_id where n.id = ${request.params.id}`;
+      if (!job || job.owner_id !== request.userId)
+        return reply.code(403).send({ error: 'Only the event owner can retry messages' });
+      const updated =
+        await sql`update notifications set status = 'scheduled', next_attempt_at = now(), attempts = 0,
+        claim_token = null, claimed_at = null where id = ${job.id} and status in ('failed','suppressed')
+        and (delivery_started_at is null or delivery_started_at > now() - interval '23 hours')
+        and exists (select 1 from attendance_occurrences ao join queues q on q.id = ao.queue_id
+          where ao.id = notifications.attendance_occurrence_id and q.owner_id = ${request.userId}) returning id`;
+      if (!updated[0])
+        return reply.code(409).send({ error: 'This message cannot be retried safely' });
+      return { ok: true };
+    },
+  );
+
   app.post<{ Params: { queueId: string }; Body: OccurrenceBody }>(
     '/api/attendance/queues/:queueId/occurrences',
     { preHandler: app.requireAuth },
@@ -332,25 +391,12 @@ export async function attendanceRoutes(app: FastifyInstance) {
         lastName: body.lastName,
         email: body.email,
         phone: body.phone,
+        locale: body.locale,
       });
       if (!result.ok)
         return reply
           .code(errorStatus(result.code))
           .send({ error: result.error, code: result.code });
-      void sendAttendanceConfirmation({
-        to: result.payload.registration.guestEmail ?? (await profileEmail(userId)),
-        locale: await confirmLocale(userId, body.locale),
-        eventName: result.occurrence.queueName,
-        organizationName: result.occurrence.organizationName,
-        startsAt: result.occurrence.startsAt,
-        endsAt: result.occurrence.endsAt,
-        timezone: result.occurrence.timezone,
-        location: [result.occurrence.address, result.occurrence.city, result.occurrence.country]
-          .filter(Boolean)
-          .join(', '),
-        recoveryCode: result.payload.recoveryCode,
-        eventUrl: `${config.appWebUrl}/attendance/${result.occurrence.id}?registrationId=${result.payload.registration.id}${result.payload.manageToken ? `&manageToken=${encodeURIComponent(result.payload.manageToken)}` : ''}`,
-      }).catch(() => {});
       return { occurrence: result.occurrence, ...result.payload };
     },
   );
@@ -365,16 +411,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
         return reply
           .code(errorStatus(result.code))
           .send({ error: result.error, code: result.code });
-      // A cancellation frees the slot: the FIFO waitlist head just became
-      // 'going' and is not watching the app — tell them (push or email).
-      // Awaited (best-effort inside): the organizer's cancel response must
-      // only return once the promotion notice is durable.
-      if (result.promoted) {
-        const occurrence = await getPublicOccurrence(result.registration.occurrenceId);
-        if (occurrence) {
-          await notifyWaitlistPromoted(occurrence, result.promoted);
-        }
-      }
+      // Promotion delivery is committed by the registration trigger.
       return result;
     },
   );
@@ -411,6 +448,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
           lastName: body.lastName,
           email: body.email,
           phone: body.phone,
+          locale: body.locale,
         },
         { allowAfterStart: true },
       );
@@ -419,20 +457,6 @@ export async function attendanceRoutes(app: FastifyInstance) {
           .code(errorStatus(result.code))
           .send({ error: result.error, code: result.code });
       }
-      void sendAttendanceConfirmation({
-        to: result.payload.registration.guestEmail,
-        locale: body.locale,
-        eventName: result.occurrence.queueName,
-        organizationName: result.occurrence.organizationName,
-        startsAt: result.occurrence.startsAt,
-        endsAt: result.occurrence.endsAt,
-        timezone: result.occurrence.timezone,
-        location: [result.occurrence.address, result.occurrence.city, result.occurrence.country]
-          .filter(Boolean)
-          .join(', '),
-        recoveryCode: result.payload.recoveryCode,
-        eventUrl: `${config.appWebUrl}/attendance/${result.occurrence.id}?registrationId=${result.payload.registration.id}${result.payload.manageToken ? `&manageToken=${encodeURIComponent(result.payload.manageToken)}` : ''}`,
-      }).catch(() => {});
       return { occurrence: result.occurrence, ...result.payload };
     },
   );

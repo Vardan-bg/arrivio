@@ -277,6 +277,29 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
+### Attendance durable delivery (2026-10-19)
+
+- Attendance now uses the shared `notifications` outbox for guests and accounts. Domain
+  triggers enqueue confirmation, promotion, cancellation, reschedule/venue-change notices
+  and future reminders atomically. Do not reintroduce direct attendance mail sends.
+- `backend/src/lib/attendance-delivery.ts` claims `scheduled` jobs with leases, scope and
+  version checks; the booking dispatcher excludes attendance jobs. Tests use unique
+  `JOB_SCOPE` values. Defaults are 24h/1h; owners can change reminders per occurrence and
+  inspect/retry delivery through the date's Messages & reminders panel.
+- Guest locale/manage credentials are retained; notification email payloads are encrypted.
+  Provider requests are frozen with idempotency keys; retries stop before the provider's
+  24h retention window. Mail rate-limit logging uses the worker transaction/savepoints,
+  avoiding a second pool reservation while the worker holds its occurrence lock.
+- Migrations `20261102000100_attendance_delivery.sql` and
+  `20261102000200_attendance_location_notices.sql` are applied locally only. Hosted schema,
+  sender verification and real-device delivery remain deployment work. Browser preview
+  uses ports 3001/8082 with external delivery disabled.
+- Normal attendance admission now requires `going`; Maybe no longer bypasses capacity.
+  Check-in rereads cancellation under the occurrence row lock. Regression evidence is in
+  `attendance-admission.test.ts`, `attendance-delivery.test.ts`, `email-transaction.test.ts`
+  and the owner reminder UI tests. Full client gate: 338 tests. See attendance plan for
+  remaining N1/N2 work and N3–N8; the page builder specification is not yet implemented.
+
 ### Attendance has no Operations Room + crawlable public chrome links (current session)
 
 **Operations Room is ticket-flow only.** Attendance is roster-only (RSVP + QR check-in), so
