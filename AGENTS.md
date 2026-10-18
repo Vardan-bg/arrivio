@@ -261,6 +261,45 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
+### Platform admin console — metrics, search, health signals (current session)
+
+Added the platform-operations dashboard (`/[locale]/(app)/admin`, `is_admin` only — the
+org-review surface stays `is_admin || is_reviewer`). Replaces "diagnose with manual SQL".
+
+- **Backend** `backend/src/routes/admin.ts` (read-only aggregation, no migrations):
+  - `GET /api/admin/dashboard?days=1..90` — one payload: a **continuous zero-filled daily
+    series** (`generate_series` span; `days=7` → exactly 7 points, today included) of new
+    users/orgs/queues/bookings/RSVPs; all-time totals + 7d/30d booking/RSVP windows;
+    subscription conversion per plan (`account_subscriptions ⋈ subscription_plans`,
+    `active` = `expires_at is null or > now()`); health **signals**: stuck payment intents
+    (pending > 1h), reminder backlog (pending notifications > 1h), failed notifications
+    (7d), email failures (`email_log.sent=false`, 7d), unstaffed active queues (no active
+    `queue_operators` row).
+  - `GET /api/admin/users?q=&limit=&offset=` — `auth.users ⋈ profiles` + org name + ticket
+    counts (total/active), `count(*) over()` for total.
+  - `GET /api/admin/queues?status=&q=&limit=&offset=` — `queues_with_content` + owner email +
+    active tickets + `staffed` flag; invalid status → 400.
+- **Client**: `src/lib/api/admin.ts`; `src/lib/chart-bars.ts` (pure `barHeights` /
+  `bucketSeries` — a 90-day series buckets to ≤14 bars, summing, label `from–to`; a flat
+  all-zero series stays flat); `src/components/bar-chart.tsx` (plain `View` bars, no chart
+  dependency, a11y label per bar, tallest bar = `theme.primary`); screen
+  `admin/index.tsx` with Segmented tabs **Overview** (KPI grid, metric-chip bar chart,
+  subscriptions, signals with warning badges) / **Users** (debounced search, pagination) /
+  **Queues** (status chips, search, "No staff" tag). Header menu gained a "Platform
+  dashboard" entry above "Organization review" / "Search indexing". i18n `adminDash.*`
+  en/es.
+- **Tests**: `backend/tests/admin.test.ts` (9 — 403 non-admin/401 anon, series
+  continuity, days clamp, stuck-payment delta incl. a fresh intent that must not count,
+  unstaffed delta + row `staffed=false`, user search/pagination, queue status/search
+  filters + invalid status 400); `src/__tests__/chart-bars.test.ts` (8 — scaling, flat
+  series, bucket aggregation preserves totals). Live-verified via Playwright on the local
+  plane: KPIs/chart/subscriptions/signals render real data (e.g. 90 active queues, 10 stuck
+  intents, 67 unstaffed), user + queue search/filters, es locale.
+- **Env gotcha (cost an hour):** a zombie `vitest` from `.tmp/operations-worktree` was
+  hammering the same local DB and broke before/after delta assertions (plus AI-job flakes).
+  Kill stray `vitest`/`tsx watch` processes from other worktrees before trusting backend
+  suite results here.
+
 ### Lifecycle notifications: organizer cancel + waitlist promotion + localized email (current session)
 
 Closed the "nobody hears about a cancellation" gap. New `backend/src/lib/event-notify.ts` owns

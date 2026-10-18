@@ -248,6 +248,30 @@ export function HeaderRight() {
                   accessibilityRole="button"
                   onPress={() => {
                     close();
+                    router.push(`${lhref('')}/admin` as any);
+                  }}
+                  style={styles.menuItem}
+                >
+                  <View style={styles.menuItemLeft}>
+                    <ThemedText>{t('adminDash.title')}</ThemedText>
+                  </View>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    close();
+                    router.push(`${lhref('')}/admin/orgs` as any);
+                  }}
+                  style={styles.menuItem}
+                >
+                  <View style={styles.menuItemLeft}>
+                    <ThemedText>{t('admin.title')}</ThemedText>
+                  </View>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    close();
                     router.push(`${lhref('')}/admin/seo` as any);
                   }}
                   style={styles.menuItem}

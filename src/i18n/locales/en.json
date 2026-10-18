@@ -535,6 +535,59 @@
   "premium": {
     "tooltip": "Premium — see what's included"
   },
+  "adminDash": {
+    "title": "Platform dashboard",
+    "tabOverview": "Overview",
+    "tabUsers": "Users",
+    "tabQueues": "Queues",
+    "kpiUsers": "Users",
+    "kpiOrgs": "Organizations",
+    "kpiQueues": "Queues",
+    "kpiActiveQueues": "Active queues",
+    "kpiBookings7d": "Bookings 7d",
+    "kpiBookings30d": "Bookings 30d",
+    "kpiRsvps7d": "RSVPs 7d",
+    "kpiRsvps30d": "RSVPs 30d",
+    "chartTitle": "New per day",
+    "metric": {
+      "users": "Users",
+      "orgs": "Orgs",
+      "queues": "Queues",
+      "bookings": "Bookings",
+      "rsvps": "RSVPs"
+    },
+    "subscriptionsTitle": "Subscriptions",
+    "kind": {
+      "owner": "Owner",
+      "consumer": "Consumer"
+    },
+    "subActive": "{{active}} active / {{total}} total",
+    "signalsTitle": "Health signals",
+    "signalStuckPayments": "Stuck payments",
+    "signalStuckPaymentsHint": "Pending payment intents older than 1 hour",
+    "signalBacklog": "Reminder backlog",
+    "signalBacklogHint": "Pending notifications older than 1 hour",
+    "signalFailedNotifications": "Failed notifications (7d)",
+    "signalFailedNotificationsHint": "Push/email dispatch failures in the last 7 days",
+    "signalEmailFailures": "Email failures (7d)",
+    "signalEmailFailuresHint": "Provider rejections in the last 7 days",
+    "signalUnstaffed": "Unstaffed active queues",
+    "signalUnstaffedHint": "Active queues without an operator",
+    "searchUser": "Search by email or name",
+    "searchQueue": "Search by queue name",
+    "noUsers": "No users match.",
+    "noQueues": "No queues match.",
+    "userTickets": "{{total}} tickets · {{active}} active",
+    "tagAdmin": "Admin",
+    "tagUnstaffed": "No staff",
+    "allStatuses": "All statuses",
+    "queueStatus": {
+      "active": "Active",
+      "paused": "Paused",
+      "closed": "Closed"
+    },
+    "queueActiveTickets": "{{count}} active"
+  },
   "admin": {
     "title": "Organization review",
     "noPending": "No organizations awaiting review.",
