@@ -1,10 +1,24 @@
 import { fireEvent, render } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { Button } from '@/components/button';
 import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 jest.mock('@/hooks/use-theme', () => ({ useTheme: jest.fn() }));
+
+it('pairs an optional decorative action icon with its label and variant foreground', async () => {
+  jest.mocked(useTheme).mockReturnValue(Colors.dark);
+  const renderIcon = jest.fn((_props: { color: string; accessible: boolean }) => null);
+  const ui = await render(
+    <Button title="Add" icon={renderIcon as unknown as LucideIcon} variant="primary" />,
+  );
+  expect(renderIcon.mock.calls[0][0]).toMatchObject({
+    color: Colors.dark.textOnPrimary,
+    accessible: false,
+  });
+  expect(ui.getByText('Add')).toBeTruthy();
+});
 
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5]

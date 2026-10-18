@@ -80,9 +80,18 @@ export function operationsTimeCandidates(
   timezone: string,
 ) {
   if (!/^(\d{1,2}):(\d{2})$/.test(text.trim())) return [];
-  return zonedTimeInstants(localDateKey(dayStart, timezone), text.trim(), timezone).filter(
-    (time) => time >= dayStart && time < dayEnd,
-  );
+  const firstDate = localDateKey(dayStart, timezone),
+    lastDate = localDateKey(dayEnd - 1, timezone);
+  const dates = [firstDate];
+  for (
+    let date = nextDate(firstDate, 1);
+    date <= lastDate && dates.length < 3;
+    date = nextDate(date, 1)
+  )
+    dates.push(date);
+  return dates
+    .flatMap((day) => zonedTimeInstants(day, text.trim(), timezone))
+    .filter((time) => time >= dayStart && time < dayEnd);
 }
 function spanForDate(hours: WorkingHours | undefined, day: string): DaySpan | null | undefined {
   if (!hours || !Object.keys(hours).length) return undefined;

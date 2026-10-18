@@ -34,6 +34,9 @@
   --color-buttonBorder: #737780;
   --color-buttonText: #1d4ed8;
   --color-buttonPressedBackground: #e0e1e6;
+  /* Timeline chrome is independent of semantic chart/brand colors. */
+  --color-timelineProgress: #d8e5fa;
+  --color-timelineCursor: #2454a6;
   --color-inputBackground: #f5f5f5;
   --color-primary: #2563eb;
   --color-primaryPressed: #1d4ed8;
@@ -60,6 +63,8 @@ html.dark {
   --color-buttonBorder: #92929c;
   --color-buttonText: #c2c1ff;
   --color-buttonPressedBackground: #45454a;
+  --color-timelineProgress: #405169;
+  --color-timelineCursor: #a9c7f5;
   --color-inputBackground: #302f32;
   --color-primary: #6966fa;
   --color-primaryPressed: #5a57e8;

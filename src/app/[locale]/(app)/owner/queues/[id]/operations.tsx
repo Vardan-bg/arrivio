@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { View, useWindowDimensions } from 'react-native';
@@ -15,8 +15,9 @@ import { useOperationsClock } from '@/hooks/use-operations-clock';
 import type { OperationsTimeline } from '@/lib/operations';
 
 export default function QueueOperationsScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation();
+  const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
+  const router = useRouter();
+  const { t, i18n } = useTranslation();
   const { width } = useWindowDimensions();
   const [model, setModel] = useState<OperationsTimeline | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,8 +25,6 @@ export default function QueueOperationsScreen() {
   const [receivedAt, setReceivedAt] = useState(0);
   const request = useRef(0);
   const [mode, setMode] = useState<OperationsMode>('scene');
-  const [selection, setSelection] = useState<{ queueId: string; date: string } | null>(null);
-  const date = selection?.queueId === id ? selection.date : undefined;
   const [calendar, setCalendar] = useState<{
     queueId: string;
     date: string;
@@ -39,7 +38,7 @@ export default function QueueOperationsScreen() {
       const queue = await getQueueById(id);
       if (!queue?.organization_id) throw new Error('standalone');
       const result = await apiFetch<OperationsTimeline>(
-        `/api/orgs/${queue.organization_id}/operations/timeline?queueId=${id}${date ? `&date=${date}` : ''}`,
+        `/api/orgs/${queue.organization_id}/operations/timeline?queueId=${id}&locale=${encodeURIComponent(i18n.language)}${date ? `&date=${encodeURIComponent(date)}` : ''}`,
       );
       if (revision === request.current) {
         setReceivedAt(performance.now());
@@ -69,7 +68,7 @@ export default function QueueOperationsScreen() {
     } finally {
       if (revision === request.current) setLoading(false);
     }
-  }, [id, date]);
+  }, [id, date, i18n.language]);
   useFocusEffect(
     useCallback(() => {
       void refresh();
@@ -127,11 +126,12 @@ export default function QueueOperationsScreen() {
                     onChange={(value) => {
                       request.current++;
                       setModel(null);
-                      setSelection(
-                        value === (calendar.latestDate ?? calendar.today)
-                          ? null
-                          : { queueId: id, date: value },
-                      );
+                      // The latest day is the server default: keeping it out of
+                      // the URL stops a stale bookmark from pinning the room to
+                      // a past day after a day rollover.
+                      router.setParams({
+                        date: value === (calendar.latestDate ?? calendar.today) ? undefined : value,
+                      });
                     }}
                   />
                 </View>
@@ -150,16 +150,29 @@ export default function QueueOperationsScreen() {
           liveNow={liveNow}
           initialMode={mode}
           onModeChange={setMode}
+          allowApply
         />
       ) : (
-        <>
-          <ThemedText style={{ padding: 24 }}>
-            {t(error ? `operations.room.${error}` : 'common.loading')}
-          </ThemedText>
+        <View style={{ padding: 24, gap: 12 }}>
+          <ThemedText>{t(error ? `operations.room.${error}` : 'common.loading')}</ThemedText>
           {error && (
-            <Button title={t('common.retry')} onPress={() => void refresh()} loading={loading} />
+            <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+              <Button title={t('common.retry')} onPress={() => void refresh()} loading={loading} />
+              {date && (
+                <Button
+                  title={t('operations.room.backToToday')}
+                  variant="secondary"
+                  onPress={() => {
+                    request.current++;
+                    setModel(null);
+                    setError(null);
+                    router.setParams({ date: undefined });
+                  }}
+                />
+              )}
+            </View>
           )}
-        </>
+        </View>
       )}
     </SafeAreaView>
   );

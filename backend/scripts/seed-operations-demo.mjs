@@ -28,6 +28,9 @@ const banking = '4cdaedc0-40a9-4edb-a9cb-d0e0c1000010';
 const insurance = '4cdaedc0-40a9-4edb-a9cb-d0e0c1000011';
 const advice = '4cdaedc0-40a9-4edb-a9cb-d0e0c1000012';
 const password = 'testpass123';
+const requestedDate = process.argv[2];
+if (process.argv.length > 3 || (requestedDate && !/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)))
+  throw new Error('Usage: node backend/scripts/seed-operations-demo.mjs [YYYY-MM-DD]');
 const workingHours = Object.fromEntries(
   ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => [
     day,
@@ -108,8 +111,14 @@ try {
     const [clock] = await tx`select clock_timestamp() now,
       ((current_timestamp at time zone 'Asia/Yerevan')::date::timestamp at time zone 'Asia/Yerevan') day_start,
       (select started_at from operations_history_epoch) epoch`;
-    const dayStart = new Date(clock.day_start).getTime();
-    const observedAt = new Date(clock.now).getTime() - 1000;
+    const dayStart = requestedDate
+      ? Date.parse(`${requestedDate}T00:00:00+04:00`)
+      : new Date(clock.day_start).getTime();
+    const observedAt = requestedDate
+      ? dayStart + 17 * 3600000
+      : new Date(clock.now).getTime() - 1000;
+    if (observedAt > new Date(clock.now).getTime())
+      throw new Error('Choose a completed demo day');
     const coverageStart = Math.max(dayStart + 8 * 3600000, new Date(clock.epoch).getTime());
     if (observedAt <= coverageStart)
       throw new Error('Run this daytime demo after 08:00 and after history recording starts');

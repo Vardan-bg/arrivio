@@ -123,6 +123,28 @@ function model(): OperationsTimeline {
     ],
   };
 }
+
+it.each(['completed', 'cancelled', 'no_show'])(
+  'does not present a terminal %s ticket as still served when a session end is missing',
+  (outcome) => {
+    const m = model();
+    m.events = [
+      event(1, 'one', '08:30', 'waiting'),
+      event(2, 'one', '09:00', 'in_progress'),
+      event(3, 'one', '09:30', outcome),
+    ];
+    m.sessions = [
+      { ...session('legacy-open', 'one', 'op', '09:00', '09:30'), ended_at: null, outcome: null },
+    ];
+    const original = JSON.stringify(m);
+    expect(snapshot(m, ms(t('09:15')))!.operators[0].serving).toHaveLength(1);
+    const after = snapshot(m, ms(t('09:30')))!.operators[0];
+    expect(after.serving).toHaveLength(0);
+    expect(after.unresolvedServices).toHaveLength(1);
+    expect(simulate(m, ms(t('09:45')), ms(t('10:00')))!.reason).toBe('ongoing_unknown');
+    expect(JSON.stringify(m)).toBe(original);
+  },
+);
 describe('shared Operations Room model', () => {
   it('keeps pre-closing busy minutes while marking missing post-closing work unknown', () => {
     const m = model();
@@ -382,7 +404,7 @@ describe('shared Operations Room model', () => {
           to: ms(t('10:20')),
         },
       ])!.backlogMinutes,
-    ).toBe(5); // actual allocation resumes when the override ends
+    ).toBe(0); // the current service finishes; actual allocation resumes for the next ticket
     expect(JSON.stringify(m)).toBe(before);
     expect(snapshot(m, ms(t('11:00')))!.operators[0].assignableAssignments).toEqual([]);
     m.config.push({
@@ -392,7 +414,9 @@ describe('shared Operations Room model', () => {
       effective_to: null,
       data: { queueId: 'other' },
     });
-    expect(() =>
+    // A malformed override is reported as an unknown scenario, never thrown:
+    // the what-if view calls simulate during render.
+    expect(
       simulate(m, ms(t('10:00')), ms(t('10:30')), [
         {
           operatorId: 'op',
@@ -400,7 +424,7 @@ describe('shared Operations Room model', () => {
           available: true,
         },
       ]),
-    ).toThrow('ineligible_operator');
+    ).toMatchObject({ unknown: true, reason: 'ineligible_operator' });
   });
   it('never projects modern configuration before coverage', () => {
     expect(snapshot(model(), ms(t('07:59')))).toBeNull();
@@ -521,11 +545,11 @@ describe('shared Operations Room model', () => {
     expect(paused.capacityMinutes).toBe(0);
     expect(paused.backlogMinutes).toBe(20);
     expect(JSON.stringify(m)).toBe(before);
-    expect(() =>
+    expect(
       simulate(m, ms(t('10:00')), ms(t('11:00')), [
         { operatorId: 'op', assignmentIds: ['foreign'], available: true },
       ]),
-    ).toThrow('ineligible_operator');
+    ).toMatchObject({ unknown: true, reason: 'ineligible_operator' });
   });
   it('does not fabricate duration assumptions and uses stable assignment colours', () => {
     const m = model();
@@ -564,8 +588,10 @@ describe('shared Operations Room model', () => {
     m.events = ['a1', 'a2', 'a3', 'a4'].map((id, i) => event(i, id, '09:30', 'waiting'));
     m.events.push(event(10, 'b1', '09:30', 'waiting', 'b'));
     const result = simulate(m, ms(t('10:30')), ms(t('11:30')))!;
-    expect(result).toMatchObject({ unknown: false, capacityMinutes: 60, backlogMinutes: 10 });
-    expect(result.assignments.find((a) => a.id === 'a')!.serviceMinutes).toBe(30);
+    // Equal-time a/b tickets are mixed before the 11:00 move; b is no longer
+    // postponed solely because its category sorts after all the a ticket numbers.
+    expect(result).toMatchObject({ unknown: false, capacityMinutes: 60, backlogMinutes: 20 });
+    expect(result.assignments.find((a) => a.id === 'a')!.serviceMinutes).toBe(20);
     expect(result.assignments.find((a) => a.id === 'b')!.serviceMinutes).toBe(10);
   });
   it('uses service-start configuration when planned duration changes mid-interval', () => {

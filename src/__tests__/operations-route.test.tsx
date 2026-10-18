@@ -6,12 +6,21 @@ import { getQueueById } from '@/lib/api/queues';
 import { operationsPreview } from '@/lib/operations-preview';
 
 let mockQueueId = 'first';
+let mockDate: string | undefined;
+let mockSetParams: jest.Mock;
+let mockLanguage = 'en';
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: mockLanguage } }),
+}));
 jest.mock('expo-router', () => ({
   Stack: {
     Screen: ({ options }: { options: { headerTitle?: () => ReactNode } }) =>
       options.headerTitle?.() ?? null,
   },
-  useLocalSearchParams: () => ({ id: mockQueueId }),
+  useLocalSearchParams: () => (mockDate ? { id: mockQueueId, date: mockDate } : { id: mockQueueId }),
+  useRouter: () => ({
+    setParams: (params: { date?: string }) => mockSetParams(params),
+  }),
   useFocusEffect: (callback: () => void) =>
     jest.requireActual('react').useEffect(callback, [callback]),
 }));
@@ -54,6 +63,11 @@ jest.mock('@/components/operations-room', () => ({
 }));
 beforeEach(() => {
   mockQueueId = 'first';
+  mockDate = undefined;
+  mockSetParams = jest.fn((params: { date?: string }) => {
+    mockDate = params.date;
+  });
+  mockLanguage = 'en';
   (apiFetch as jest.Mock).mockReset();
   (getQueueById as jest.Mock).mockReset().mockResolvedValue({ organization_id: 'org' });
 });
@@ -70,6 +84,23 @@ it('places date navigation in the centered screen header', async () => {
   expect(header.getByRole('button', { name: 'operations.room.previousDay' })).toBeTruthy();
   expect(header.getByRole('button', { name: 'operations.room.nextDay' })).toBeTruthy();
   expect(ui.getAllByLabelText('operations.room.selectDate')).toHaveLength(1);
+});
+
+it('reloads localized historical configuration when the UI language changes', async () => {
+  (apiFetch as jest.Mock).mockResolvedValue(operationsPreview('2026-10-15'));
+  const ui = await render(<QueueOperationsScreen />);
+  await waitFor(() =>
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/orgs/org/operations/timeline?queueId=first&locale=en',
+    ),
+  );
+  mockLanguage = 'es';
+  await ui.rerender(<QueueOperationsScreen />);
+  await waitFor(() =>
+    expect(apiFetch).toHaveBeenLastCalledWith(
+      '/api/orgs/org/operations/timeline?queueId=first&locale=es',
+    ),
+  );
 });
 
 it('automatically refreshes the default day when opening time arrives', async () => {
@@ -129,7 +160,9 @@ it('shows the Pro restriction without substituting sample data', async () => {
   const ui = await render(<QueueOperationsScreen />);
   await waitFor(() => expect(ui.getByText('operations.room.premiumRequired')).toBeTruthy());
   expect(ui.queryByText('sample-org')).toBeNull();
-  expect(apiFetch).toHaveBeenCalledWith('/api/orgs/org/operations/timeline?queueId=first');
+  expect(apiFetch).toHaveBeenCalledWith(
+    '/api/orgs/org/operations/timeline?queueId=first&locale=en',
+  );
 });
 
 it('keeps standalone queues explicit while the organization dashboard is being implemented', async () => {
@@ -181,14 +214,19 @@ it('fetches only the selected date and ignores stale day responses while returni
   const ui = await render(<QueueOperationsScreen />);
   await waitFor(() => expect(ui.getByText('today-org')).toBeTruthy());
   await fireEvent.press(ui.getByLabelText('operations.room.previousDay'));
+  expect(mockSetParams).toHaveBeenCalledWith({ date: '2026-10-15' });
+  await ui.rerender(<QueueOperationsScreen />);
   await waitFor(() =>
     expect(apiFetch).toHaveBeenNthCalledWith(
       2,
-      '/api/orgs/org/operations/timeline?queueId=first&date=2026-10-15',
+      '/api/orgs/org/operations/timeline?queueId=first&locale=en&date=2026-10-15',
     ),
   );
   expect(ui.queryByText('today-org')).toBeNull();
   await fireEvent.press(ui.getByLabelText('operations.room.nextDay'));
+  // Returning to the latest day clears the URL param instead of pinning it.
+  expect(mockSetParams).toHaveBeenLastCalledWith({ date: undefined });
+  await ui.rerender(<QueueOperationsScreen />);
   await waitFor(() => expect(ui.getByText('returned-today')).toBeTruthy());
   await act(async () => {
     finish({
@@ -200,4 +238,42 @@ it('fetches only the selected date and ignores stale day responses while returni
   });
   expect(ui.queryByText('stale-history')).toBeNull();
   expect(ui.getByLabelText('operations.room.nextDay')).toBeDisabled();
+});
+
+it('opens the day carried by the URL so a reload stays on it', async () => {
+  mockDate = '2026-10-15';
+  (apiFetch as jest.Mock).mockResolvedValue({
+    ...operationsPreview('2026-10-15'),
+    date: '2026-10-15',
+    today: '2026-10-16',
+    orgId: 'url-day',
+  });
+  const ui = await render(<QueueOperationsScreen />);
+  await waitFor(() =>
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/orgs/org/operations/timeline?queueId=first&locale=en&date=2026-10-15',
+    ),
+  );
+  expect(ui.getByText('url-day')).toBeTruthy();
+  expect(ui.getByLabelText('operations.room.selectDate').props.value).toBe('2026-10-15');
+});
+
+it('encodes the URL date so it cannot inject extra query parameters', async () => {
+  // The date is user-editable on web; a raw & would append a backend param.
+  mockDate = '2026-10-15&queueId=5cc406cf-d74a-4b5d-9aee-a6773074c92b';
+  (apiFetch as jest.Mock).mockResolvedValue(operationsPreview('2026-10-15'));
+  await render(<QueueOperationsScreen />);
+  await waitFor(() => expect(apiFetch).toHaveBeenCalled());
+  expect(apiFetch).toHaveBeenCalledWith(
+    '/api/orgs/org/operations/timeline?queueId=first&locale=en&date=2026-10-15%26queueId%3D5cc406cf-d74a-4b5d-9aee-a6773074c92b',
+  );
+});
+
+it('offers a way back to today when a stale URL date is rejected', async () => {
+  mockDate = '2099-01-01';
+  (apiFetch as jest.Mock).mockRejectedValue(new ApiError('invalid_date', 400, ''));
+  const ui = await render(<QueueOperationsScreen />);
+  await waitFor(() => expect(ui.getByText('operations.room.loadFailed')).toBeTruthy());
+  await fireEvent.press(ui.getByText('operations.room.backToToday'));
+  expect(mockSetParams).toHaveBeenCalledWith({ date: undefined });
 });

@@ -545,6 +545,18 @@ async function handleTranslateEntity(job: AiJob, log?: FastifyBaseLogger): Promi
       provider: last.provider,
       model: last.model,
     });
+    // Category names are queue content, separate from the interface locale file.
+    if (entity === 'queue') {
+      await translateQueueAssignmentNames(
+        id,
+        locale,
+        canonical.defaultLocale,
+        languageName,
+        useAi,
+        job.user_id,
+        log,
+      );
+    }
     applied.push(locale);
   }
 
@@ -554,6 +566,66 @@ async function handleTranslateEntity(job: AiJob, log?: FastifyBaseLogger): Promi
     model: last?.model ?? null,
     usage: last?.usage ?? null,
   };
+}
+
+/**
+ * Translate a queue's category (assignment) names/descriptions into one locale
+ * and persist them. Provider calls happen per assignment (the entity prompt
+ * takes a single content object), but every write lands in one transaction, so
+ * a mid-loop failure cannot leave a locale half-translated; the existence
+ * re-check inside the transaction keeps a concurrent job from double-inserting.
+ */
+async function translateQueueAssignmentNames(
+  queueId: string,
+  locale: string,
+  from: string,
+  languageName: string,
+  useAi: boolean,
+  userId: string,
+  log?: FastifyBaseLogger,
+): Promise<void> {
+  const assignments = await sql<{ id: string; name: string; description: string | null }[]>`
+    select a.id, a.name, a.description from queue_assignments a
+    join queues q on q.id = ${queueId}
+    where a.queue_id = q.id or a.organization_id = q.organization_id`;
+  const pending: { id: string; name: string; description: string | null }[] = [];
+  for (const assignment of assignments) {
+    const [existing] = await sql`
+      select name from queue_assignment_translations
+      where assignment_id = ${assignment.id} and locale = ${locale}`;
+    if (existing?.name) continue;
+    pending.push(assignment);
+  }
+  if (pending.length === 0) return;
+  const translated: { id: string; name: string; description: string | null }[] = [];
+  for (const assignment of pending) {
+    const result = await translateEntityContent(
+      normalizeContent({ name: assignment.name, description: assignment.description }),
+      from,
+      locale,
+      languageName,
+      useAi,
+      log,
+    );
+    translated.push({
+      id: assignment.id,
+      name: result.content.name,
+      description: result.content.description,
+    });
+  }
+  await sql.begin(async (tx) => {
+    for (const row of translated) {
+      const [existing] = await tx`
+        select name from queue_assignment_translations
+        where assignment_id = ${row.id} and locale = ${locale}`;
+      if (existing?.name) continue;
+      await tx`
+        insert into queue_assignment_translations (assignment_id, locale, name, description, updated_by)
+        values (${row.id}, ${locale}, ${row.name},
+          ${row.description}, ${userId})
+        on conflict (assignment_id, locale) do nothing`;
+    }
+  });
 }
 
 /**
@@ -607,7 +679,9 @@ async function translateEntityDraft(
   }
 
   if (Object.keys(translations).length === 0) {
-    throw new Error(`draft translation failed: ${Object.values(errors).join(' | ') || 'no locales'}`);
+    throw new Error(
+      `draft translation failed: ${Object.values(errors).join(' | ') || 'no locales'}`,
+    );
   }
   return {
     result: { translations, ...(Object.keys(errors).length > 0 ? { errors } : {}) },
@@ -722,7 +796,9 @@ export function startAiJobScheduler(log: FastifyBaseLogger): void {
   timer.unref?.();
   // A restart orphaned whatever was running: heal this worker's scope before
   // the first tick (a job requeued here is claimed on the next pass).
-  void requeueStaleRunningJobs(true).catch((err) => log.error({ err }, 'startup job requeue failed'));
+  void requeueStaleRunningJobs(true).catch((err) =>
+    log.error({ err }, 'startup job requeue failed'),
+  );
   void tick();
 }
 

@@ -60,3 +60,22 @@ export function OperationsPet({ dog = false, color }: { dog?: boolean; color: st
     </Svg>
   );
 }
+
+/** Reuse the scene pets' faces, clipped above their bodies for compact rows. */
+export function OperationsPetHead({ dog = false }: { dog?: boolean }) {
+  return (
+    <Svg
+      aria-hidden
+      pointerEvents="none"
+      testID={dog ? 'operations-dog-head' : 'operations-cat-head'}
+      width={18}
+      height={14}
+      viewBox="0 0 24 15"
+      style={{ overflow: 'hidden' }}
+    >
+      {(dog ? DOG : CAT).map(([fill, d], i) => (
+        <Path key={i} fill={fill === 'accent' ? '#e6a65b' : fill} d={d} />
+      ))}
+    </Svg>
+  );
+}

@@ -68,11 +68,28 @@ async function startDbListener(app: FastifyInstance) {
       app.log.warn({ err }, 'bad attendance notify payload');
     }
   });
+  const operationsPending = new Set<string>();
+  let operationsFlush: ReturnType<typeof setTimeout> | undefined;
   await sql.listen('arrivio_operations_change', (payload) => {
     try {
       const ev = JSON.parse(payload) as { org_id?: string };
-      if (ev.org_id)
-        broadcast(ev.org_id, { type: 'operations', orgId: ev.org_id }, operationsSockets);
+      if (!ev.org_id) return;
+      // One transaction can emit a notify per row (a bulk cancel touches every
+      // ticket: the close UPDATE plus the new event row), and each signal makes
+      // the owner's client refetch the whole timeline. Coalesce per org over a
+      // short window — the same guard the slot-freed listener needs — so a bulk
+      // change produces one broadcast instead of one per row. The trigger stays
+      // un-narrowed: an effective_to-only close of a prior-day row changes
+      // today's unresolved-service view and must still signal.
+      operationsPending.add(ev.org_id);
+      if (operationsFlush) return;
+      operationsFlush = setTimeout(() => {
+        operationsFlush = undefined;
+        const orgs = [...operationsPending];
+        operationsPending.clear();
+        for (const orgId of orgs)
+          broadcast(orgId, { type: 'operations', orgId }, operationsSockets);
+      }, 50);
     } catch (err) {
       app.log.warn({ err }, 'bad operations notify payload');
     }

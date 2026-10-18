@@ -109,6 +109,7 @@ export type StatusResult =
         | 'forbidden'
         | 'invalid_status'
         | 'operator_busy'
+        | 'ineligible_operator'
         | 'shift_required'
         | 'shift_paused';
       error: string;
@@ -139,6 +140,7 @@ export async function updateTicketStatus(
     result: TicketRow | null;
     notifies: Notify[];
     busy?: boolean;
+    ineligible?: boolean;
     shiftError?: 'shift_required' | 'shift_paused';
   }>(async (tx) => {
     // Advisory lock first (bookings/claims take it first too) — consistent order.
@@ -147,6 +149,17 @@ export async function updateTicketStatus(
     await tx`select set_config('arrivio.actor_id', ${staffRole === 'monitor' ? '' : userId}, true)`;
     const [current] = await tx<TicketRow[]>`select * from tickets where id=${ticketId} for update`;
     if (current?.status === status) return { result: current, notifies: [] };
+    // Removing future eligibility must not strand an existing service: terminal
+    // actions remain available. New calls/starts require CURRENT eligibility.
+    if (
+      staffRole === 'operator' &&
+      current?.assignment_id &&
+      (status === 'called' || status === 'in_progress')
+    ) {
+      const [link] =
+        await tx`select 1 from operator_assignments where operator_id=${userId} and assignment_id=${current.assignment_id}`;
+      if (!link) return { result: null, notifies: [], ineligible: true };
+    }
     if (status === 'in_progress') {
       const shiftError = await serviceShiftError(tx, ticket.queue_id, userId);
       if (shiftError) return { result: null, notifies: [], shiftError };
@@ -172,6 +185,8 @@ export async function updateTicketStatus(
     return { result, notifies: [] as Notify[] };
   });
   if (outcome.shiftError) return { ok: false, code: outcome.shiftError, error: outcome.shiftError };
+  if (outcome.ineligible)
+    return { ok: false, code: 'ineligible_operator', error: 'ineligible_operator' };
   if (outcome.busy)
     return { ok: false, code: 'operator_busy', error: 'Operator is already serving a ticket' };
   if (!outcome.result) {

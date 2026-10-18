@@ -79,10 +79,24 @@ const points = (model: OperationsTimeline, to = '12:00', from = '08:00') =>
 const value = (model: OperationsTimeline, at: string) => points(model, at).at(-1)!.slots;
 
 describe('normalized service pressure', () => {
-  it('keeps on-time service and known idle time at the common baseline', () => {
+  it('keeps excess at zero for on-time service and known idle time', () => {
     const model = fixture();
     work(model, 'normal', '09:00', '09:10');
     expect(points(model).every((point) => point.slots === 0)).toBe(true);
+  });
+  it('shows activity rising during on-time work and falling during recorded idle time', () => {
+    const model = fixture();
+    work(model, 'normal', '09:00', '09:08');
+    const activity = (at: string) => points(model, at).at(-1)!.activity!;
+    expect(activity('08:55')).toBe(0);
+    expect(activity('09:05')).toBeGreaterThan(0.5);
+    expect(activity('09:08')).toBeGreaterThan(activity('09:05'));
+    expect(activity('09:10')).toBeLessThan(activity('09:08'));
+    expect(activity('09:30')).toBeLessThan(0.02);
+    expect(
+      points(model).every((p) => p.activity != null && p.activity >= 0 && p.activity <= 1),
+    ).toBe(true);
+    expect(points(model).every((p) => p.slots === 0)).toBe(true);
   });
   it('rises only after the plan is exceeded and falls during known idle time', () => {
     const model = fixture();
@@ -135,7 +149,9 @@ describe('normalized service pressure', () => {
   it('preserves excess at a range start instead of restarting the calculation there', () => {
     const model = fixture();
     work(model, 'slow', '09:00', '09:20');
-    expect(points(model, '09:20', '09:15')[0]).toEqual({ at: time('09:15'), slots: 0.5 });
+    const cropped = points(model, '09:20', '09:15')[0];
+    expect(cropped).toMatchObject({ at: time('09:15'), slots: 0.5 });
+    expect(cropped.activity).toBeCloseTo(points(model, '09:15').at(-1)!.activity!);
   });
   it('deduplicates participant segments and measures each full shared participant on the same scale', () => {
     const model = fixture();
@@ -147,12 +163,14 @@ describe('normalized service pressure', () => {
     );
     const rows = operatorPressure(model, time('08:00'), time('09:20'))!;
     expect(rows.map((row) => row.points.at(-1)?.slots)).toEqual([1, 1]);
+    expect(rows[0].points.at(-1)?.activity).toBe(rows[1].points.at(-1)?.activity);
   });
   it('shows unknown durations, partial participation and overlapping work as gaps', () => {
     const model = fixture();
     work(model, 'unknown', '09:00', '09:20');
     model.config[0].data.slot_duration = null;
     expect(value(model, '09:15')).toBeNull();
+    expect(points(model, '09:15').at(-1)?.activity).toBeNull();
     model.config[0].data.slot_duration = 10;
     model.sessions[0].started_at = iso('09:05');
     expect(value(model, '09:15')).toBeNull();

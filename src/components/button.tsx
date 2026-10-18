@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import type { LucideIcon } from 'lucide-react-native';
 import {
   ActivityIndicator,
   Pressable,
+  Platform,
   StyleSheet,
   Text,
   type PressableProps,
@@ -17,6 +19,8 @@ export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 type ButtonProps = Omit<PressableProps, 'style'> & {
   title: string;
+  /** Pair an action icon with the visible title; its color follows the variant. */
+  icon?: LucideIcon;
   variant?: ButtonVariant;
   loading?: boolean;
   fullWidth?: boolean;
@@ -26,6 +30,7 @@ type ButtonProps = Omit<PressableProps, 'style'> & {
 
 export function Button({
   title,
+  icon: Icon,
   variant = 'primary',
   loading = false,
   fullWidth = false,
@@ -88,7 +93,18 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={palette.color} />
       ) : (
-        <Text style={[styles.text, { color: palette.color }, textStyle]}>{title}</Text>
+        <>
+          {Icon && (
+            <Icon
+              size={16}
+              color={palette.color}
+              {...(Platform.OS === 'web'
+                ? { 'aria-hidden': true as const }
+                : { accessible: false })}
+            />
+          )}
+          <Text style={[styles.text, { color: palette.color }, textStyle]}>{title}</Text>
+        </>
       )}
     </Pressable>
   );
@@ -97,6 +113,8 @@ export function Button({
 const styles = StyleSheet.create({
   base: {
     flexDirection: 'row',
+    maxWidth: '100%',
+    columnGap: 8,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
@@ -105,5 +123,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   fullWidth: { alignSelf: 'stretch' },
-  text: { fontWeight: '600', fontSize: 15 },
+  text: { fontWeight: '600', fontSize: 15, flexShrink: 1 },
 });

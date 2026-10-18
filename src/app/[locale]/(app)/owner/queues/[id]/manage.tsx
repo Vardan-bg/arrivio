@@ -573,14 +573,14 @@ export default function QueueManageScreen() {
               }}
             >
               <ThemedInput
-                value={`${Platform.OS === 'web' ? window.location.origin : ''}/monitor/${id}/sign-in`}
+                value={`${Platform.OS === 'web' ? window.location.origin : ''}${lhref(`/monitor/${id}/sign-in`)}`}
                 editable={false}
                 selectTextOnFocus
                 style={{ flex: 1 }}
               />
               <Pressable
                 onPress={() => {
-                  const url = `${Platform.OS === 'web' ? window.location.origin : ''}/monitor/${id}/sign-in`;
+                  const url = `${Platform.OS === 'web' ? window.location.origin : ''}${lhref(`/monitor/${id}/sign-in`)}`;
                   if (Platform.OS === 'web') window.open(url, '_blank');
                 }}
               >

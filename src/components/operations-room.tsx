@@ -1,51 +1,63 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Platform,
   ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Check, Clock3, Info, RefreshCw } from 'lucide-react-native';
+import {
+  Check,
+  Clock3,
+  Info,
+  RefreshCw,
+  Maximize2,
+  Minimize2,
+  BriefcaseBusiness,
+  Cat,
+} from 'lucide-react-native';
 import { Button } from './button';
 import { Segmented } from './segmented';
 import { OperationsTimelineControls } from './operations-timeline';
 import { OperationsTicketSign } from './operations-ticket-sign';
+import { OperationsServingTicket } from './operations-serving-ticket';
 import { OperatorPressureChart } from './operator-pressure-chart';
-import { OperationsPet } from './operations-pet';
+import { OperationsWhatIf, type OperationsScenarioDraft } from './operations-what-if';
+import { OperationsRangeFields } from './operations-range-fields';
+import { OperationsPet, OperationsPetHead } from './operations-pet';
+import { OperationsWaitingHeads } from './operations-waiting-heads';
 import { ThemedText } from './themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { storage } from '@/lib/storage';
 import {
   assignmentColor,
   operatorPressure,
+  overallOperatorPressure,
+  operationsWorkingRange,
+  operationsRecordedEnd,
+  type OperationsRange,
   queueClosingTime,
   queueHistoryCoverage,
   effective,
   ms,
-  simulate,
   snapshot,
   scopeOperationsSnapshot,
   summarize,
   type OperationsTimeline,
-  type StaffOverride,
 } from '@/lib/operations';
 
 export type OperationsMode = 'scene' | 'statistics' | 'whatIf';
+
+const MINIFIED_VIEW_KEY = 'operationsRoom.minified';
 type Mode = OperationsMode;
-const NO_OVERRIDES: StaffOverride[] = [];
 function useOperationsData(
   model: OperationsTimeline,
   at: number,
   queueId: string | undefined,
   from: number,
-  until: number,
-  overrides: StaffOverride[],
-  mode: Mode,
-  adjustmentFrom: number,
+  to: number,
 ) {
   const organizationState = useMemo(() => snapshot(model, at), [model, at]);
   const state = useMemo(
@@ -54,29 +66,15 @@ function useOperationsData(
   );
   const stats = useMemo(
     () =>
-      Number.isFinite(from) && queueHistoryCoverage(model, from, at, queueId) === 'complete'
-        ? summarize(model, from, at, queueId)
+      Number.isFinite(from) &&
+      Number.isFinite(to) &&
+      to >= from &&
+      queueHistoryCoverage(model, from, to, queueId) === 'complete'
+        ? summarize(model, from, to, queueId)
         : null,
-    [model, from, at, queueId],
+    [model, from, to, queueId],
   );
-  const baseline = useMemo(
-    () => (mode === 'whatIf' ? simulate(model, at, until, NO_OVERRIDES, queueId) : null),
-    [model, at, until, queueId, mode],
-  );
-  const scenario = useMemo(
-    () =>
-      mode === 'whatIf' && Number.isFinite(adjustmentFrom) && adjustmentFrom < until
-        ? simulate(
-            model,
-            at,
-            until,
-            overrides.map((o) => ({ ...o, from: adjustmentFrom, to: until })),
-            queueId,
-          )
-        : null,
-    [model, at, until, overrides, queueId, mode, adjustmentFrom],
-  );
-  return { state, stats, baseline, scenario };
+  return { state, stats };
 }
 
 export function OperationsRoom({
@@ -88,6 +86,7 @@ export function OperationsRoom({
   liveNow,
   initialMode = 'scene',
   onModeChange,
+  allowApply = false,
 }: {
   model: OperationsTimeline;
   queueId?: string;
@@ -97,6 +96,7 @@ export function OperationsRoom({
   liveNow?: number;
   initialMode?: OperationsMode;
   onModeChange?: (mode: OperationsMode) => void;
+  allowApply?: boolean;
 }) {
   const model = useMemo(
     () =>
@@ -107,47 +107,64 @@ export function OperationsRoom({
   );
   const { t } = useTranslation();
   const theme = useTheme();
-  const { width, height } = useWindowDimensions();
-  const [touchLayout, setTouchLayout] = useState(false);
+  const { width: windowWidth } = useWindowDimensions();
+  const [containerWidth, setContainerWidth] = useState<number | null>(null);
+  const width = containerWidth ?? windowWidth;
+  // Layout follows available width, including split views and resized windows.
+  // Platform, touch/pointer type and shortest screen edge must not select a layout.
+  const layout = width < 600 ? 'phone' : width < 1200 ? 'tablet' : 'desktop';
+  // Size chooses the initial view; an explicit choice survives window resizing
+  // and is remembered in device storage across reloads.
+  const [minifiedOverride, setMinifiedOverride] = useState<boolean | null>(null);
+  const minifiedTouched = useRef(false);
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.matchMedia) return;
-    const pointer = window.matchMedia('(pointer: coarse)');
-    const update = () => setTouchLayout(pointer.matches);
-    update();
-    pointer.addEventListener('change', update);
-    return () => pointer.removeEventListener('change', update);
+    void storage.get(MINIFIED_VIEW_KEY).then((stored) => {
+      if (minifiedTouched.current) return;
+      if (stored === 'minified' || stored === 'full') setMinifiedOverride(stored === 'minified');
+    });
   }, []);
-  const compact =
-    width < 1100 || ((Platform.OS !== 'web' || touchLayout) && Math.min(width, height) < 1100);
-  const narrow = width < 500;
+  // Landscape phones need compact rows too; wide tablet/full cards remain available manually.
+  const compact = minifiedOverride ?? width < 1100;
+  const toggleMinified = () => {
+    minifiedTouched.current = true;
+    const next = !compact;
+    setMinifiedOverride(next);
+    void storage.set(MINIFIED_VIEW_KEY, next ? 'minified' : 'full');
+  };
+  const miniColumns = compact && width >= 720 ? 2 : 1;
+  const tablet = layout === 'tablet';
+  const condensed = layout !== 'desktop' || compact;
+  const narrow = (Math.min(width, 1250) - 24 - (miniColumns - 1) * 12) / miniColumns < 500;
+  const measureContainer = (event: { nativeEvent: { layout: { width: number } } }) => {
+    const next = event.nativeEvent.layout.width;
+    if (next > 0) setContainerWidth(next);
+  };
   const [mode, setMode] = useState<Mode>(initialMode);
+  // Recording may begin before opening (configuration/shift preparation). Use
+  // the same historical working-day start as the default analysis interval.
+  const workingRange = useMemo(() => operationsWorkingRange(model, queueId), [model, queueId]);
+  const start = Math.max(ms(model.dayStart), Math.min(ms(model.now), workingRange.from));
   const historical = !!(model.date && model.today && model.date < model.today);
   const [live, setLive] = useState(!historical);
-  const [cursor, setCursor] = useState(
-    historical
-      ? Math.max(ms(model.dayStart), Math.min(ms(model.now), ms(model.coverageStart)))
-      : ms(model.now),
-  );
+  const [cursor, setCursor] = useState(historical ? start : ms(model.now));
   const [playing, setPlaying] = useState(false);
   const [replayStepEntry, setReplayStepEntry] = useState<string | null>(null);
   const [professional, setProfessional] = useState(false);
   const [selection, setSelection] = useState<string | null>(null);
-  const [addingFor, setAddingFor] = useState<string | null>(null);
-  const [showClosed, setShowClosed] = useState(false);
-  const [showInfo, setShowInfo] = useState(false);
-  const dayMinutes = Math.round((ms(model.dayEnd) - ms(model.dayStart)) / 60000);
-  const [rangeDuration, setRangeDuration] = useState(
-    `${Math.floor(dayMinutes / 60)
-      .toString()
-      .padStart(2, '0')}:${(dayMinutes % 60).toString().padStart(2, '0')}`,
-  );
-  const [horizon, setHorizon] = useState('60');
-  const [adjustmentDelay, setAdjustmentDelay] = useState('0');
-  const [preciseEntry, setPreciseEntry] = useState<{ day: string; text: string } | null>(null);
-  const [scenarioState, setScenarioState] = useState<{ at: number; rows: StaffOverride[] } | null>(
+  const [scenarioDraft, setScenarioDraft] = useState<OperationsScenarioDraft | null>(null);
+  const [scenarioOpened, setScenarioOpened] = useState(initialMode === 'whatIf');
+  const rangeKey = `${model.dayStart}/${queueId ?? ''}`;
+  const [rangeChoice, setRangeChoice] = useState<{ key: string; value: OperationsRange } | null>(
     null,
   );
-  const start = Math.max(ms(model.dayStart), Math.min(ms(model.now), ms(model.coverageStart)));
+  const selectedRange = rangeChoice?.key === rangeKey ? rangeChoice.value : workingRange;
+  const changeRange = (value: OperationsRange) => {
+    setPlaying(false);
+    setRangeChoice({ key: rangeKey, value });
+  };
+  const [showClosed, setShowClosed] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
+  const [preciseEntry, setPreciseEntry] = useState<{ day: string; text: string } | null>(null);
   const end = ms(model.now);
   const at = live ? end : Math.max(start, Math.min(end, cursor));
   const replayQueue = model.config.find(
@@ -157,7 +174,6 @@ export function OperationsRoom({
       effective(config.effective_from, config.effective_to, at),
   );
   // This fallback is a UI playback step, never an assumed analytical service duration.
-  const overrides = scenarioState?.at === at ? scenarioState.rows : NO_OVERRIDES;
   const preciseTime =
     preciseEntry?.day === model.dayStart
       ? preciseEntry.text
@@ -170,33 +186,11 @@ export function OperationsRoom({
   function setPreciseTime(text: string) {
     setPreciseEntry({ day: model.dayStart, text });
   }
-  function setOverrides(rows: StaffOverride[] | ((old: StaffOverride[]) => StaffOverride[])) {
-    setScenarioState({ at, rows: typeof rows === 'function' ? rows(overrides) : rows });
-  }
-  const rangeParts = /^(\d{1,2}):([0-5]\d)$/.exec(rangeDuration.trim());
-  const range = rangeParts ? Number(rangeParts[1]) * 60 + Number(rangeParts[2]) : NaN;
-  const from =
-    Number.isFinite(range) && range > 0 && range <= Math.max(1440, dayMinutes)
-      ? Math.max(start, at - range * 60000)
-      : NaN;
-  const duration = Number(horizon);
-  const until =
-    Number.isFinite(duration) && duration > 0
-      ? Math.min(ms(model.dayEnd), at + Math.min(duration, Math.max(1440, dayMinutes)) * 60000)
-      : at;
-  const delay = Number(adjustmentDelay);
-  const adjustmentFrom =
-    adjustmentDelay.trim() && Number.isFinite(delay) && delay >= 0 ? at + delay * 60000 : NaN;
-  const { state, stats, baseline, scenario } = useOperationsData(
-    model,
-    at,
-    queueId,
-    from,
-    until,
-    overrides,
-    mode,
-    adjustmentFrom,
-  );
+  // Scene follows replay from the recorded timeline start. Analysis edits must
+  // never hide earlier work or cap Scene totals at the What-if interval's end.
+  const from = mode === 'scene' ? start : selectedRange.from;
+  const statsTo = mode === 'scene' ? at : selectedRange.to;
+  const { state, stats } = useOperationsData(model, at, queueId, from, statsTo);
   const clock = (value: number) =>
     new Intl.DateTimeFormat(undefined, {
       timeZone: model.timezone,
@@ -262,23 +256,31 @@ export function OperationsRoom({
       return;
     const timer = setInterval(
       () =>
-        setCursor((old) => {
-          if (old + replayMinutes * 60000 >= replayEnd) {
-            setPlaying(false);
-            return replayEnd;
-          }
-          return old + replayMinutes * 60000;
-        }),
+        // Pure updater: reaching the end is observed by the effect below, so a
+        // StrictMode double-invocation cannot double-fire the stop.
+        setCursor((old) =>
+          old + replayMinutes * 60000 >= replayEnd ? replayEnd : old + replayMinutes * 60000,
+        ),
       500,
     );
     return () => clearInterval(timer);
   }, [playing, replayEnd, replayMinutes]);
+  useEffect(() => {
+    // Derived stop: the cursor reaching the replay end ends playback. Kept out
+    // of the setCursor updater so that function stays pure.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (playing && cursor >= replayEnd) setPlaying(false);
+  }, [playing, cursor, replayEnd]);
   const pressureTo = Math.min(at, closingTime ?? at);
   const pressure = useMemo(
     () =>
       mode === 'scene' && start < pressureTo ? operatorPressure(model, start, pressureTo) : null,
     [model, start, pressureTo, mode],
   );
+  const overallPressure = useMemo(() => {
+    const until = Math.min(end, timelineEnd);
+    return start < until ? overallOperatorPressure(model, start, until, queueId) : [];
+  }, [model, start, end, timelineEnd, queueId]);
   const selectionOutline = {
     outlineStyle: 'solid' as const,
     outlineColor: theme.text,
@@ -290,12 +292,6 @@ export function OperationsRoom({
     setLive(false);
     setPlaying(false);
     setCursor(Math.max(start, Math.min(end, time)));
-  }
-  function changeOperator(id: string, assignmentIds: string[], available: boolean) {
-    setOverrides((old) => [
-      ...old.filter((o) => o.operatorId !== id),
-      { operatorId: id, assignmentIds, available },
-    ]);
   }
   function metric(label: string, n: number | null | undefined, incomplete = false) {
     return (
@@ -311,6 +307,11 @@ export function OperationsRoom({
       end={end}
       at={at}
       timelineEnd={timelineEnd}
+      scenarioInterval={mode !== 'scene' ? selectedRange : undefined}
+      onRangeChange={mode !== 'scene' ? changeRange : undefined}
+      onRangeDragStart={() => setPlaying(false)}
+      pressure={overallPressure}
+      rangeLimit={operationsRecordedEnd(model)}
       availableIntervals={model.config
         .filter((row) => row.kind === 'queue' && (!queueId || row.entity_id === queueId))
         .map((row) => ({
@@ -354,19 +355,27 @@ export function OperationsRoom({
     model.historyStatus === 'missing'
   )
     return (
-      <View style={{ flex: 1 }}>
+      <View testID={`operations-layout-${layout}`} onLayout={measureContainer} style={{ flex: 1 }}>
         <ThemedText style={{ flex: 1, padding: 24 }}>
           {t('operations.room.missingHistory')}
         </ThemedText>
-        {timeline}
+        {model.historyStatus !== 'missing' && timeline}
       </View>
     );
   return (
-    <View style={{ flex: 1, backgroundColor: theme.backgroundElement }}>
+    <View
+      testID={`operations-layout-${layout}`}
+      onLayout={measureContainer}
+      style={{ flex: 1, backgroundColor: theme.backgroundElement }}
+    >
       <ScrollView
         testID="operations-content"
         style={{ backgroundColor: theme.backgroundElement }}
-        contentContainerStyle={[styles.page, compact && styles.compactPage]}
+        contentContainerStyle={[
+          styles.page,
+          tablet && styles.tabletPage,
+          compact && styles.compactPage,
+        ]}
       >
         {model.historyStatus === 'partial' && (
           <ThemedText type="smallBold" style={{ color: theme.warning }}>
@@ -379,23 +388,26 @@ export function OperationsRoom({
         <View style={styles.heading}>
           <View
             style={
-              compact ? { gap: 2, flex: 1, minWidth: 0 } : { gap: 6, flexGrow: 1, flexBasis: 260 }
+              condensed ? { gap: 2, flex: 1, minWidth: 0 } : { gap: 6, flexGrow: 1, flexBasis: 260 }
             }
           >
-            {!compact && (
+            {!condensed && (
               <ThemedText type="small" style={{ color: theme.brand }}>
                 ARRIVIO / PRO
               </ThemedText>
             )}
             <ThemedText
-              type={compact ? 'smallBold' : 'title'}
-              style={{ fontSize: compact ? 14 : 32, lineHeight: compact ? 20 : 40 }}
+              type={compact || layout === 'phone' ? 'smallBold' : 'title'}
+              style={{
+                fontSize: compact || layout === 'phone' ? 14 : tablet ? 24 : 32,
+                lineHeight: compact || layout === 'phone' ? 20 : tablet ? 32 : 40,
+              }}
             >
               {t('operations.room.title')}
             </ThemedText>
             <ThemedText
-              type={compact ? 'small' : 'default'}
-              numberOfLines={compact ? 1 : undefined}
+              type={condensed ? 'small' : 'default'}
+              numberOfLines={condensed ? 1 : undefined}
             >
               {state.queues[0]?.data.name ?? t('operations.room.organization')} · {model.timezone}
             </ThemedText>
@@ -405,12 +417,12 @@ export function OperationsRoom({
             accessibilityLabel={t('operations.room.info')}
             accessibilityState={{ expanded: showInfo }}
             onPress={() => setShowInfo((visible) => !visible)}
-            style={{ padding: compact ? 6 : 10 }}
+            style={{ padding: condensed ? 6 : 10 }}
           >
-            <Info size={compact ? 20 : 24} color={theme.text} />
+            <Info size={condensed ? 20 : 24} color={theme.text} />
           </Pressable>
           {onRefresh &&
-            (compact ? (
+            (condensed ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('operations.room.refresh')}
@@ -427,6 +439,7 @@ export function OperationsRoom({
             ) : (
               <Button
                 title={t('operations.room.refresh')}
+                icon={RefreshCw}
                 variant="secondary"
                 textStyle={{ color: theme.text }}
                 loading={refreshing}
@@ -434,11 +447,11 @@ export function OperationsRoom({
               />
             ))}
         </View>
-        {(!compact || showInfo) && (
+        {(!condensed || showInfo) && (
           <View
             style={[
               styles.notice,
-              compact && { padding: 10 },
+              condensed && { padding: 10 },
               { backgroundColor: theme.premiumSoft },
             ]}
           >
@@ -455,6 +468,7 @@ export function OperationsRoom({
             setMode(next);
             onModeChange?.(next);
             if (next === 'whatIf') {
+              setScenarioOpened(true);
               setLive(false);
               setCursor(at);
               setPlaying(false);
@@ -465,8 +479,12 @@ export function OperationsRoom({
             label: t(`operations.room.${value}`),
           }))}
         />
+        <View style={{ display: mode === 'scene' ? 'none' : 'flex' }}>
+          <OperationsRangeFields model={model} value={selectedRange} onChange={changeRange} />
+        </View>
         {showInfo && (
           <View style={[styles.panel, border]}>
+            <ThemedText type="small">{t('operations.room.overallPressureHelp')}</ThemedText>
             <View style={styles.row}>
               {state.demand.pastScheduled.length > 0 && (
                 <ThemedText type="small" style={{ color: theme.warning }}>
@@ -548,22 +566,67 @@ export function OperationsRoom({
         )}
         {mode === 'scene' && (
           <>
-            {compact ? (
-              <ThemedText type="smallBold">{t('operations.room.compactCategories')}</ThemedText>
-            ) : (
-              <View style={styles.row}>
-                <ThemedText type="subtitle">{t('operations.room.sharedQueues')}</ThemedText>
-                <Button
-                  variant="secondary"
-                  textStyle={{ color: theme.text }}
-                  title={t(
-                    professional ? 'operations.room.decorative' : 'operations.room.professional',
-                  )}
-                  onPress={() => setProfessional((p) => !p)}
-                />
-              </View>
-            )}
-            <View style={compact ? styles.operatorList : styles.grid}>
+            <View style={[styles.row, styles.panel, border]} testID="operations-scene-summary">
+              <ThemedText type="smallBold">{t('operations.room.recordedMoment')}</ThemedText>
+              <ThemedText type="small">
+                {t('operations.room.demandSummary', {
+                  waiting: state.demand.due.length,
+                  serving: state.tickets.filter((t) => t.status === 'in_progress').length,
+                  ready: sceneOperators.filter((o) => o.onShift && o.available && !o.serving.length)
+                    .length,
+                })}
+              </ThemedText>
+            </View>
+            {state.assignments
+              .filter(
+                (a) =>
+                  state.demand.due.some((t) => t.assignment_id === a.entity_id) &&
+                  !sceneOperators.some(
+                    (o) => o.onShift && o.available && o.assignments.includes(a.entity_id),
+                  ),
+              )
+              .map((a) => (
+                <ThemedText key={a.entity_id} type="smallBold" style={{ color: theme.warning }}>
+                  {t('operations.room.unstaffedWaiting', { assignment: name(a.entity_id) })}
+                </ThemedText>
+              ))}
+            <View style={[styles.row, { justifyContent: 'space-between' }]}>
+              {compact ? (
+                <ThemedText type="smallBold">{t('operations.room.compactCategories')}</ThemedText>
+              ) : (
+                <View style={[styles.row, { maxWidth: '100%', flexShrink: 1 }]}>
+                  <ThemedText
+                    type="subtitle"
+                    style={[tablet && styles.tabletSectionTitle, { maxWidth: '100%' }]}
+                  >
+                    {t('operations.room.sharedQueues')}
+                  </ThemedText>
+                  <Button
+                    variant="secondary"
+                    textStyle={{ color: theme.text }}
+                    icon={professional ? Cat : BriefcaseBusiness}
+                    title={t(
+                      professional ? 'operations.room.decorative' : 'operations.room.professional',
+                    )}
+                    onPress={() => setProfessional((p) => !p)}
+                  />
+                </View>
+              )}
+              <Button
+                accessibilityRole="button"
+                accessibilityLabel={t('operations.room.toggleMinified')}
+                variant="secondary"
+                title={t(compact ? 'operations.room.fullView' : 'operations.room.minifiedView')}
+                icon={compact ? Maximize2 : Minimize2}
+                onPress={toggleMinified}
+              />
+            </View>
+            <View
+              testID="operations-category-grid"
+              style={
+                compact ? [styles.operatorList, miniColumns === 2 && styles.miniGrid] : styles.grid
+              }
+            >
               {[
                 ...new Set([
                   ...state.assignments.map((a) => a.entity_id),
@@ -595,6 +658,7 @@ export function OperationsRoom({
                       onPress={() => setSelection(selection === id ? null : id)}
                       style={[
                         styles.compactOperator,
+                        miniColumns === 2 && styles.miniColumn,
                         { minHeight: 40 },
                         border,
                         selected && selectionOutline,
@@ -606,10 +670,11 @@ export function OperationsRoom({
                       <ThemedText
                         type="smallBold"
                         numberOfLines={1}
-                        style={{ flex: 1, fontSize: 12 }}
+                        style={{ flex: 2, fontSize: 12 }}
                       >
                         {name(id)}
                       </ThemedText>
+                      <OperationsWaitingHeads count={waiting.length} assignmentId={id} />
                       <ThemedText type="small" style={{ fontSize: 12 }}>
                         {t('operations.room.compactWaiting', { count: waiting.length })}
                       </ThemedText>
@@ -646,7 +711,15 @@ export function OperationsRoom({
                     accessibilityLabel={`${name(id)} · ${waiting.length}`}
                     accessibilityState={{ selected }}
                     onPress={() => setSelection(selection === id ? null : id)}
-                    style={[styles.queue, border, { borderWidth: 1 }, selected && selectionOutline]}
+                    testID={`operations-category-card-${id}`}
+                    style={[
+                      styles.queue,
+                      tablet && styles.tabletCard,
+                      layout === 'phone' && styles.fullPhoneCard,
+                      border,
+                      { borderWidth: 1 },
+                      selected && selectionOutline,
+                    ]}
                   >
                     <View style={styles.row}>
                       <View style={[styles.dot, { backgroundColor: color }]} />
@@ -727,11 +800,19 @@ export function OperationsRoom({
                 );
               })}
             </View>
-            <ThemedText type={compact ? 'smallBold' : 'subtitle'}>
+            <ThemedText
+              type={compact ? 'smallBold' : 'subtitle'}
+              style={tablet ? styles.tabletSectionTitle : undefined}
+            >
               {t(compact ? 'operations.room.compactOperators' : 'operations.room.operators')}
             </ThemedText>
 
-            <View style={compact ? styles.operatorList : styles.grid}>
+            <View
+              testID="operations-operator-grid"
+              style={
+                compact ? [styles.operatorList, miniColumns === 2 && styles.miniGrid] : styles.grid
+              }
+            >
               {sceneOperators.map((op) => {
                 const selected = selection === op.id || op.assignments.includes(selection ?? '');
                 const measured = stats?.operators.find((o) => o.id === op.id);
@@ -756,23 +837,61 @@ export function OperationsRoom({
                           ? 'available'
                           : 'paused';
                   const statusText = t(`operations.room.${status}`);
-                  const shortStatus =
-                    tickets.length && !op.unresolvedServices.length
-                      ? tickets.join(', ')
-                      : t(
-                          `operations.room.${status === 'available' ? 'compactReady' : status === 'paused' ? 'compactPaused' : status}`,
-                        );
+                  const shortStatus = t(
+                    `operations.room.${status === 'available' ? 'compactReady' : status === 'paused' ? 'compactPaused' : status}`,
+                  );
                   return (
                     <Pressable
                       key={op.id}
                       testID={`operations-compact-operator-${op.id}`}
                       accessibilityRole="button"
                       accessibilityLabel={op.name}
-                      accessibilityHint={`${statusText}${tickets.length ? ` · ${tickets.join(', ')}` : ''}`}
+                      accessibilityHint={`${statusText}${tickets.length ? ` · ${tickets.join(', ')}` : ''} · ${op.assignments
+                        .filter((id) => state.assignments.some((a) => a.entity_id === id))
+                        .map((id) => name(id))
+                        .join(', ')}`}
                       accessibilityState={{ selected }}
                       onPress={() => setSelection(selection === op.id ? null : op.id)}
-                      style={[styles.compactOperator, border, selected && selectionOutline]}
+                      style={[
+                        styles.compactOperator,
+                        miniColumns === 2 && styles.miniColumn,
+                        border,
+                        selected && selectionOutline,
+                      ]}
                     >
+                      {/* Category marks are absolute chrome, not a second row.
+                          Keep compact card height and useful content unchanged. */}
+                      <View
+                        pointerEvents="none"
+                        testID={`operations-compact-categories-${op.id}`}
+                        style={{
+                          position: 'absolute',
+                          left: 10,
+                          right: 10,
+                          bottom: 3,
+                          height: 2,
+                          flexDirection: 'row',
+                          gap: 3,
+                        }}
+                      >
+                        {op.assignments
+                          .filter((id) => state.assignments.some((a) => a.entity_id === id))
+                          .map((id) => (
+                            <View
+                              key={id}
+                              testID={`operations-compact-category-mark-${op.id}-${id}`}
+                              style={{
+                                flex: 1,
+                                maxWidth: 20,
+                                minWidth: 0,
+                                height: 2,
+                                borderRadius: 1,
+                                backgroundColor: assignmentColor(id),
+                              }}
+                            />
+                          ))}
+                      </View>
+                      <OperationsPetHead dog />
                       <ThemedText
                         type="smallBold"
                         numberOfLines={1}
@@ -780,22 +899,46 @@ export function OperationsRoom({
                       >
                         {op.name}
                       </ThemedText>
-                      <ThemedText
-                        type="small"
-                        numberOfLines={1}
-                        accessibilityLabel={`${statusText}${tickets.length ? ` · ${tickets.join(', ')}` : ''}`}
-                        style={{
-                          width: narrow ? 54 : 150,
-                          fontSize: 11,
-                          flexShrink: 1,
-                          color: op.unresolvedServices.length ? theme.warning : theme.textSecondary,
-                        }}
-                      >
-                        {shortStatus}
-                      </ThemedText>
+                      <View style={{ width: narrow ? 54 : 80, minWidth: 0, flexShrink: 1 }}>
+                        {serving.length ? (
+                          serving.map((session) => (
+                            <OperationsServingTicket
+                              key={session.id}
+                              serviceId={session.id}
+                              number={
+                                state.tickets.find(
+                                  (ticket) => ticket.ticket_id === session.ticket_id,
+                                )?.ticket_number ?? null
+                              }
+                              category={name(session.assignment_id)}
+                              color={
+                                session.assignment_id
+                                  ? assignmentColor(session.assignment_id)
+                                  : theme.textSecondary
+                              }
+                              compact
+                            />
+                          ))
+                        ) : (
+                          <ThemedText
+                            type="small"
+                            numberOfLines={1}
+                            accessibilityLabel={statusText}
+                            style={{
+                              fontSize: 11,
+                              color: op.unresolvedServices.length
+                                ? theme.warning
+                                : theme.textSecondary,
+                            }}
+                          >
+                            {shortStatus}
+                          </ThemedText>
+                        )}
+                      </View>
                       <View
                         style={styles.compactFigure}
                         accessible
+                        testID={`operations-compact-processed-${op.id}`}
                         accessibilityLabel={t('operations.room.processedTitle', {
                           count: value(measured?.completedParticipations),
                         })}
@@ -848,7 +991,14 @@ export function OperationsRoom({
                     accessibilityLabel={op.name}
                     accessibilityState={{ selected }}
                     onPress={() => setSelection(selection === op.id ? null : op.id)}
-                    style={[styles.operator, border, selected && selectionOutline]}
+                    testID={`operations-operator-card-${op.id}`}
+                    style={[
+                      styles.operator,
+                      tablet && styles.tabletCard,
+                      layout === 'phone' && styles.fullPhoneCard,
+                      border,
+                      selected && selectionOutline,
+                    ]}
                   >
                     <ThemedText type="smallBold" testID={`operations-operator-name-${op.id}`}>
                       {op.name}
@@ -866,22 +1016,18 @@ export function OperationsRoom({
                               state.tickets.find((ticket) => ticket.ticket_id === session.ticket_id)
                                 ?.ticket_number ?? '—';
                             return (
-                              <View
+                              <OperationsServingTicket
                                 key={session.id}
-                                accessible
-                                accessibilityLabel={`${t('operations.room.nowServing')} · ${number}`}
-                                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-                              >
-                                <OperationsTicketSign
-                                  number={number}
-                                  color={assignmentColor(session.assignment_id ?? 'unknown')}
-                                />
-                                {!professional && (
-                                  <OperationsPet
-                                    color={assignmentColor(session.assignment_id ?? 'unknown')}
-                                  />
-                                )}
-                              </View>
+                                serviceId={session.id}
+                                number={number}
+                                category={name(session.assignment_id)}
+                                color={
+                                  session.assignment_id
+                                    ? assignmentColor(session.assignment_id)
+                                    : theme.textSecondary
+                                }
+                                decorative={!professional}
+                              />
                             );
                           })}
                       </View>
@@ -955,20 +1101,7 @@ export function OperationsRoom({
         )}
         {mode === 'statistics' && (
           <>
-            <View style={styles.row}>
-              <ThemedText>{t('operations.room.rangeDuration')}</ThemedText>
-              <TextInput
-                accessibilityLabel={t('operations.room.rangeDuration')}
-                placeholder="HH:mm"
-                maxLength={5}
-                value={rangeDuration}
-                onChangeText={setRangeDuration}
-                style={[styles.input, { color: theme.text, borderColor: theme.border }]}
-              />
-              <ThemedText>
-                {Number.isFinite(from) ? `${clock(from)} – ${clock(at)}` : '—'}
-              </ThemedText>
-            </View>
+            <ThemedText type="smallBold">{t('operations.room.recordedStatistics')}</ThemedText>
             {!stats ? (
               <ThemedText>{t('operations.room.noCoverage')}</ThemedText>
             ) : (
@@ -1154,206 +1287,22 @@ export function OperationsRoom({
             )}
           </>
         )}
-        {mode === 'whatIf' && (
-          <>
-            <View style={[styles.notice, { backgroundColor: theme.premiumSoft }]}>
-              <ThemedText type="smallBold">{t('operations.room.estimates')}</ThemedText>
-              <ThemedText type="small">{t('operations.room.assumptions')}</ThemedText>
-            </View>
-            <View style={styles.row}>
-              <ThemedText>{t('operations.room.horizon')}</ThemedText>
-              <TextInput
-                accessibilityLabel={t('operations.room.horizon')}
-                keyboardType="numeric"
-                value={horizon}
-                onChangeText={setHorizon}
-                style={[styles.input, { color: theme.text, borderColor: theme.border }]}
-              />
-              <ThemedText>
-                {clock(at)} — {clock(until)}
-              </ThemedText>
-              <Button
-                title={t('operations.room.reset')}
-                variant="secondary"
-                textStyle={{ color: theme.text }}
-                onPress={() => setOverrides([])}
-              />
-            </View>
-            <View style={styles.row}>
-              <ThemedText>{t('operations.room.delayChanges')}</ThemedText>
-              <TextInput
-                accessibilityLabel={t('operations.room.delayChanges')}
-                keyboardType="numeric"
-                value={adjustmentDelay}
-                onChangeText={setAdjustmentDelay}
-                style={[styles.input, { color: theme.text, borderColor: theme.border }]}
-              />
-              <ThemedText>
-                {Number.isFinite(adjustmentFrom) && adjustmentFrom < until
-                  ? `${clock(adjustmentFrom)} — ${clock(until)}`
-                  : t('operations.room.invalidWindow')}
-              </ThemedText>
-            </View>
-            <View style={styles.grid}>
-              {state.operators.map((op) => {
-                const current = overrides.find((o) => o.operatorId === op.id) ?? {
-                  operatorId: op.id,
-                  assignmentIds: op.assignments,
-                  available: op.available,
-                };
-                return (
-                  <View key={op.id} style={[styles.operator, border]}>
-                    <ThemedText type="smallBold">{op.name}</ThemedText>
-                    <Button
-                      variant="secondary"
-                      textStyle={{ color: theme.text }}
-                      title={t(
-                        current.available
-                          ? 'operations.room.makeUnavailable'
-                          : 'operations.room.makeAvailable',
-                      )}
-                      onPress={() =>
-                        changeOperator(op.id, current.assignmentIds, !current.available)
-                      }
-                    />
-                    <View style={styles.row}>
-                      {current.assignmentIds
-                        .filter((id) => state.assignments.some((a) => a.entity_id === id))
-                        .map((id) => (
-                          <Pressable
-                            key={id}
-                            accessibilityRole="checkbox"
-                            accessibilityLabel={`${op.name} · ${name(id)}`}
-                            accessibilityState={{ checked: true }}
-                            accessibilityHint={t('operations.room.removeAssignment')}
-                            onPress={() =>
-                              changeOperator(
-                                op.id,
-                                current.assignmentIds.filter((a) => a !== id),
-                                current.available,
-                              )
-                            }
-                            style={[
-                              styles.chip,
-                              {
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 6,
-                                borderColor: theme.text,
-                                backgroundColor: theme.text,
-                              },
-                            ]}
-                          >
-                            <View style={[styles.dot, { backgroundColor: assignmentColor(id) }]} />
-                            <ThemedText style={{ color: theme.background }}>
-                              {!op.assignments.includes(id) ? '+ ' : ''}
-                              {name(id)} ×
-                            </ThemedText>
-                          </Pressable>
-                        ))}
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('operations.room.addAssignmentFor', {
-                          name: op.name,
-                        })}
-                        accessibilityState={{ expanded: addingFor === op.id }}
-                        onPress={() => setAddingFor(addingFor === op.id ? null : op.id)}
-                        style={[styles.chip, { borderColor: theme.textSecondary }]}
-                      >
-                        <ThemedText>+ {t('operations.room.addAssignment')}</ThemedText>
-                      </Pressable>
-                    </View>
-                    {addingFor === op.id && (
-                      <View
-                        style={[
-                          styles.row,
-                          { padding: 8, backgroundColor: theme.backgroundElement, borderRadius: 8 },
-                        ]}
-                      >
-                        {op.assignableAssignments
-                          .filter(
-                            (id) =>
-                              !current.assignmentIds.includes(id) &&
-                              state.assignments.some((a) => a.entity_id === id),
-                          )
-                          .map((id) => (
-                            <Pressable
-                              key={id}
-                              accessibilityRole="button"
-                              accessibilityLabel={t('operations.room.addAssignmentTo', {
-                                assignment: name(id),
-                                name: op.name,
-                              })}
-                              onPress={() => {
-                                changeOperator(
-                                  op.id,
-                                  [...current.assignmentIds, id],
-                                  current.available,
-                                );
-                                setAddingFor(null);
-                              }}
-                              style={[
-                                styles.chip,
-                                {
-                                  borderColor: theme.textSecondary,
-                                  backgroundColor: theme.background,
-                                },
-                              ]}
-                            >
-                              <ThemedText>+ {name(id)}</ThemedText>
-                            </Pressable>
-                          ))}
-                        {!op.assignableAssignments.some(
-                          (id) =>
-                            !current.assignmentIds.includes(id) &&
-                            state.assignments.some((a) => a.entity_id === id),
-                        ) && (
-                          <ThemedText type="small">
-                            {t('operations.room.noMoreAssignments')}
-                          </ThemedText>
-                        )}
-                      </View>
-                    )}
-                  </View>
-                );
-              })}
-            </View>
-            {showInfo && (
-              <ThemedText type="small">{t('operations.room.scenarioChipGuide')}</ThemedText>
-            )}
-            {showInfo && (
-              <ThemedText type="small">{t('operations.room.allocationHelp')}</ThemedText>
-            )}
-            <View style={styles.grid}>
-              {metric(t('operations.room.baselineBacklog'), baseline?.backlogMinutes)}
-              {metric(t('operations.room.scenarioBacklog'), scenario?.backlogMinutes)}
-              {metric(t('operations.room.sharedCapacity'), scenario?.capacityMinutes)}
-            </View>
-            {baseline && scenario && !baseline.unknown && !scenario.unknown && (
-              <View style={[styles.panel, border]}>
-                <ThemedText type="subtitle">{t('operations.room.backlogByAssignment')}</ThemedText>
-                {scenario.assignments.map((a) => (
-                  <View key={a.id} style={styles.row}>
-                    <View style={[styles.dot, { backgroundColor: assignmentColor(a.id) }]} />
-                    <ThemedText style={{ flex: 1 }}>{name(a.id)}</ThemedText>
-                    <ThemedText>
-                      {value(
-                        baseline.assignments.find((b) => b.id === a.id)?.backlogMinutes ?? null,
-                      )}{' '}
-                      → {value(a.backlogMinutes)} min
-                    </ThemedText>
-                  </View>
-                ))}
-                {showInfo && (
-                  <ThemedText type="small">{t('operations.room.backlogComparisonHelp')}</ThemedText>
-                )}
-              </View>
-            )}
-            {scenario?.unknown && (
-              <ThemedText>{t(`operations.room.${scenario.reason ?? 'noCoverage'}`)}</ThemedText>
-            )}
-            <ThemedText type="small">{t('operations.room.readOnly')}</ThemedText>
-          </>
+        {scenarioOpened && (
+          <View style={{ display: mode === 'whatIf' ? 'flex' : 'none' }}>
+            <OperationsWhatIf
+              model={model}
+              queueId={queueId}
+              at={at}
+              active={mode === 'whatIf'}
+              showInfo={showInfo}
+              range={selectedRange}
+              onRangeChange={changeRange}
+              hideRangeFields
+              savedDraft={scenarioDraft}
+              onDraft={setScenarioDraft}
+              onApplied={allowApply && !sample ? onRefresh : undefined}
+            />
+          </View>
         )}
       </ScrollView>
       {timeline}
@@ -1371,7 +1320,14 @@ const styles = StyleSheet.create({
   },
   heading: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' },
   compactPage: { padding: 12, gap: 8, paddingBottom: 12 },
+  tabletPage: { padding: 16, gap: 14, paddingBottom: 24 },
+  tabletSectionTitle: { fontSize: 20, lineHeight: 28 },
+  // Cap the last tile as well, so odd tablet grids retain two aligned columns.
+  tabletCard: { flexBasis: '48%', maxWidth: '49%', flexGrow: 1, padding: 14 },
   operatorList: { gap: 6 },
+  miniGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  miniColumn: { flexBasis: '48%', maxWidth: '49%', flexGrow: 1 },
+  fullPhoneCard: { flexBasis: '100%', maxWidth: '100%', flexShrink: 1 },
   compactOperator: {
     flexDirection: 'row',
     alignItems: 'center',

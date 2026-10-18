@@ -22,6 +22,9 @@ export const Colors = {
     buttonBorder: '#737780',
     buttonText: '#1d4ed8',
     buttonPressedBackground: '#E0E1E6',
+    /** Timeline chrome only. Keep the green-to-red data line and brand intact. */
+    timelineProgress: '#D8E5FA',
+    timelineCursor: '#2454A6',
     inputBackground: '#F5F5F5',
     primary: '#2563eb',
     primaryPressed: '#1d4ed8',
@@ -49,6 +52,8 @@ export const Colors = {
     buttonBorder: '#92929C',
     buttonText: '#C2C1FF',
     buttonPressedBackground: '#45454A',
+    timelineProgress: '#405169',
+    timelineCursor: '#A9C7F5',
     inputBackground: '#302F32',
     primary: '#6966FA',
     primaryPressed: '#5A57E8',

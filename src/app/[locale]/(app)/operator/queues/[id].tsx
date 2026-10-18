@@ -18,10 +18,11 @@ import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
+import { useQueueRealtimeSignal } from '@/hooks/use-queue-realtime';
 import { useRecordsView } from '@/hooks/use-records-view';
 import { getQueueById } from '@/lib/api/queues';
 import { redirectTicket, updateTicketStatus } from '@/lib/api/tickets';
-import { getMyOperatorAssignmentIds, getQueueOperators } from '@/lib/api/operators';
+import { getMyOperatorWorkScope, getQueueOperators } from '@/lib/api/operators';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
 import { getQueueModeConfig } from '@/lib/queue-modes';
 import { supabase } from '@/lib/supabase';
@@ -46,6 +47,7 @@ export default function OperatorQueueScreen() {
   const { tickets, refresh } = useQueueTicketsRealtime(id ?? '');
   const [assignmentNames, setAssignmentNames] = useState<Record<string, string>>({});
   const [myAssignmentIds, setMyAssignmentIds] = useState<string[]>([]);
+  const [servingTicketIds, setServingTicketIds] = useState<string[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [ticketView, setTicketView] = useRecordsView('recordsView.operatorTickets');
   const [operators, setOperators] = useState<QueueOperator[]>([]);
@@ -60,19 +62,19 @@ export default function OperatorQueueScreen() {
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    const scoped =
-      myAssignmentIds.length > 0
-        ? tickets.filter(
-            (tk) => tk.assignment_id == null || myAssignmentIds.includes(tk.assignment_id),
-          )
-        : [];
+    const scoped = tickets.filter(
+      (tk) =>
+        servingTicketIds.includes(tk.id) ||
+        (myAssignmentIds.length > 0 &&
+          (tk.assignment_id == null || myAssignmentIds.includes(tk.assignment_id))),
+    );
     const filtered = scoped.filter((tk) =>
       showHistory ? HISTORY_STATUSES.includes(tk.status) : ACTIVE_STATUSES.includes(tk.status),
     );
 
     return filtered.filter((tk) => {
-      if (!tk.slot_start) return false;
       if (tk.status === 'in_progress' || tk.status === 'called') return true;
+      if (!tk.slot_start) return false;
       const d = new Date(tk.slot_start);
       d.setHours(0, 0, 0, 0);
       if (d < today) return false;
@@ -83,7 +85,7 @@ export default function OperatorQueueScreen() {
         new Date(tk.slot_start) <= new Date()
       );
     });
-  }, [tickets, myAssignmentIds, showHistory]);
+  }, [tickets, myAssignmentIds, servingTicketIds, showHistory]);
 
   const waiting = useMemo(
     () => visibleTickets.filter((t) => t.status === 'waiting'),
@@ -96,9 +98,9 @@ export default function OperatorQueueScreen() {
     const q = await getQueueById(id);
     setQueue(q as QueueRow | null);
     const orgId = q?.organization_id ?? undefined;
-    const [asgns, myAsgnIds, , ops] = await Promise.all([
+    const [asgns, workScope, , ops] = await Promise.all([
       getQueueAssignments(id),
-      getMyOperatorAssignmentIds(id, profile.id, orgId),
+      getMyOperatorWorkScope(id, orgId),
       refresh(),
       getQueueOperators(id, orgId),
     ]);
@@ -118,7 +120,8 @@ export default function OperatorQueueScreen() {
         }),
       ),
     );
-    setMyAssignmentIds(myAsgnIds);
+    setMyAssignmentIds(workScope.assignmentIds);
+    setServingTicketIds(workScope.servingTicketIds);
     setOperators(ops.filter((op) => op.operator_id !== profile.id && op.assignments.length > 0));
   }, [id, profile, refresh]);
 
@@ -130,6 +133,17 @@ export default function OperatorQueueScreen() {
   );
 
   const { refreshing, onRefresh } = useRefresh(load);
+  useQueueRealtimeSignal(id ?? '', () => {
+    if (id && profile)
+      void getMyOperatorWorkScope(id, queue?.organization_id ?? undefined)
+        .then((scope) => {
+          setMyAssignmentIds(scope.assignmentIds);
+          setServingTicketIds(scope.servingTicketIds);
+        })
+        .catch(() => {
+          /* Retain the last known scope until refresh/reconnect. */
+        });
+  });
 
   useEffect(() => {
     if (!id || !profile) return;
@@ -141,17 +155,17 @@ export default function OperatorQueueScreen() {
           event: '*',
           schema: 'public',
           table: 'operator_assignments',
-          filter: `queue_id=eq.${id}`,
+          filter: `operator_id=eq.${profile.id}`,
         },
         () => {
-          getMyOperatorAssignmentIds(id, profile.id).then(setMyAssignmentIds);
+          void load();
         },
       )
       .subscribe();
     return () => {
       supabase.removeChannel(ch);
     };
-  }, [id, profile]);
+  }, [id, profile, load]);
 
   function serviceError(error: unknown) {
     return error instanceof ApiError &&

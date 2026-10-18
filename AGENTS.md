@@ -95,6 +95,12 @@ Postgres**, not the hosted Supabase project (which is slow and rate-limited).
   versions and does not yet know the baseline. Before any `supabase db push`,
   run `supabase migration repair --status applied 20260101000000` so the baseline
   is not re-applied to production.
+- **Restart Metro with `--clear` after a rebase** (or any git rewrite of files)
+  while it is running: the Windows/OneDrive watcher can miss the rewrite and keep
+  serving a stale transform — seen live as `global.css` custom properties
+  (`--color-timelineCursor` et al.) missing from the injected CSS, which silently
+  made themed chrome (timeline range handles) invisible while the JS bundle
+  referenced the vars correctly.
 
 ## Domain model (see chat history / product doc for full detail)
 

@@ -49,10 +49,17 @@ export async function getMyOperatorAssignmentIds(
   _operatorId: string,
   orgId?: string,
 ): Promise<string[]> {
-  const { assignmentIds } = await apiFetch<{ assignmentIds: string[] }>(
+  const { assignmentIds } = await getMyOperatorWorkScope(queueId, orgId);
+  return assignmentIds;
+}
+
+export async function getMyOperatorWorkScope(
+  queueId: string,
+  orgId?: string,
+): Promise<{ assignmentIds: string[]; servingTicketIds: string[] }> {
+  return apiFetch(
     `/api/operators/me/assignments?queueId=${queueId}${orgId ? `&orgId=${orgId}` : ''}`,
   );
-  return assignmentIds;
 }
 
 export async function inviteOperator(

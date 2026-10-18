@@ -158,6 +158,39 @@ describe('entity AI translation', () => {
     expect(hy?.status).toBe('ai');
   });
 
+  it('translates queue categories and preserves existing category translations', async () => {
+    const [category] = await sql`insert into queue_assignments (queue_id, scope, name)
+      values (${queueId}, 'queue', 'Quick checks') returning id`;
+    try {
+      const app = await getApp();
+      const translate = async () => {
+        const res = await app.inject({
+          method: 'POST',
+          url: `/api/queues/${queueId}/translations/ai`,
+          headers: auth(ownerToken),
+          payload: { locales: ['ru'] },
+        });
+        expect(res.statusCode).toBe(200);
+        await runAiJobPass();
+        const [job] = await sql`select status, error from ai_jobs where id = ${res.json().jobId}`;
+        expect(job.error).toBeNull();
+        expect(job.status).toBe('done');
+      };
+      await translate();
+      const [row] = await sql`select name from queue_assignment_translations
+        where assignment_id = ${category.id} and locale = 'ru'`;
+      expect(row.name).toBe('AI Name');
+      await sql`update queue_assignment_translations set name = 'Проверки'
+        where assignment_id = ${category.id} and locale = 'ru'`;
+      await translate();
+      const [saved] = await sql`select name from queue_assignment_translations
+        where assignment_id = ${category.id} and locale = 'ru'`;
+      expect(saved.name).toBe('Проверки');
+    } finally {
+      await sql`delete from queue_assignments where id = ${category.id}`;
+    }
+  });
+
   it('generates draft-only translations without persisting them', async () => {
     const app = await getApp();
     // The job must translate the client's source snapshot, not the stored

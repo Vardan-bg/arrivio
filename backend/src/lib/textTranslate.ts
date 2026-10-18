@@ -63,22 +63,28 @@ function batchTexts(texts: string[]): number[][] {
  * Google and Azure both translate the name inside the braces (`{{count}}` →
  * `{{संख्या}}`), rename per language, occasionally drop a token or mangle the
  * braces — and Google strips private-use sentinels entirely. Masking each
- * placeholder as a numbered `{{0}}` survives both providers (digits are
- * copied verbatim) and the original token is restored afterwards. A token the
- * provider lost, duplicated or corrupted fails the batch, so the chain falls
- * back to the next provider / the AI chain instead of shipping broken text.
+ * placeholder as a numbered `{{x0}}` survives both providers and the original
+ * token is restored afterwards. A token the provider lost, duplicated or
+ * corrupted fails the batch, so the chain falls back to the next provider /
+ * the AI chain instead of shipping broken text.
+ *
+ * The mask carries a letter prefix because a bare number is not opaque:
+ * Google's NMT renders `{{0}}` as the numeral `0` inside a translated
+ * sentence (`{{0}} draft(s) saved…` → `Сохранено 0 черновиков…`, probed
+ * 2026-10-18), which silently drops the braces and fails the restore. Digits
+ * alone are still accepted on the way back, since engines may localize them.
  */
 function maskPlaceholders(text: string): { masked: string; tokens: string[] } {
   const tokens: string[] = [];
   const masked = text.replace(/\{\{[^{}]*\}\}/g, (token) => {
     tokens.push(token);
-    return `{{${tokens.length - 1}}}`;
+    return `{{x${tokens.length - 1}}}`;
   });
   return { masked, tokens };
 }
 
 /** Every Unicode decimal digit (any script — engines may localize `0`). */
-const MASK_RE = /\{\{\s*(\p{Nd}+)\s*\}\}/gu;
+const MASK_RE = /\{\{\s*x\s*(\p{Nd}+)\s*\}\}/gu;
 
 /** Decimal digits of any script → their numeric value; null when unmappable. */
 function numericValue(digits: string): number | null {

@@ -23,7 +23,12 @@ export function OperationsTicketSign({ number, color }: { number: string | null;
       }}
     >
       <ThemedText
-        style={{ color: ticketSignInk(color), fontSize: 12, lineHeight: 16, fontWeight: '700' }}
+        style={{
+          color: ticketSignInk(color),
+          fontSize: 12,
+          lineHeight: 16,
+          fontWeight: '700',
+        }}
       >
         {number ?? '—'}
       </ThemedText>

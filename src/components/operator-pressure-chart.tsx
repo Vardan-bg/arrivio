@@ -13,6 +13,11 @@ export function OperatorPressureChart({
   to,
   clock,
   compact = false,
+  axis = true,
+  height,
+  testID,
+  edgeToEdge = false,
+  guides = true,
 }: {
   name: string;
   points: PressurePoint[];
@@ -20,6 +25,12 @@ export function OperatorPressureChart({
   to: number;
   clock: (time: number) => string;
   compact?: boolean;
+  axis?: boolean;
+  height?: number;
+  testID?: string;
+  edgeToEdge?: boolean;
+  /** Timeline slots already provide structure; reference rules would split them. */
+  guides?: boolean;
 }) {
   const theme = useTheme(),
     { t } = useTranslation();
@@ -43,13 +54,23 @@ export function OperatorPressureChart({
       connected = false;
       continue;
     }
-    const x = 8 + Math.max(0, Math.min(1, (point.at - from) / Math.max(1, to - from))) * 264;
-    const y = 76 - (Math.min(3, Math.max(0, point.slots)) / 3) * 64;
+    const x =
+      (edgeToEdge ? 0 : 8) +
+      Math.max(0, Math.min(1, (point.at - from) / Math.max(1, to - from))) *
+        (edgeToEdge ? 280 : 264);
+    // Green band: ordinary recorded activity, including work finished on time.
+    // Above it: accumulated excess service. Never color normal activity as delay.
+    const rise =
+      point.slots > 0
+        ? 24 + (Math.min(3, point.slots) / 3) * 40
+        : Math.max(0, Math.min(1, point.activity ?? 0)) * 24;
+    const y = 76 - rise;
     path += `${connected ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)} `;
     connected = true;
   }
   return (
     <View
+      testID={testID}
       accessible
       accessibilityRole="image"
       accessibilityLabel={t('operations.room.pressureFor', { name })}
@@ -72,7 +93,7 @@ export function OperatorPressureChart({
       <Svg
         aria-hidden={true}
         width="100%"
-        height={compact ? 32 : 86}
+        height={height ?? (compact ? 32 : 86)}
         viewBox="0 0 280 86"
         preserveAspectRatio="none"
       >
@@ -86,14 +107,32 @@ export function OperatorPressureChart({
             gradientUnits="userSpaceOnUse"
           >
             <Stop offset="0" stopColor="#22a06b" />
-            <Stop offset="0.12" stopColor="#e5a123" />
-            <Stop offset="0.22" stopColor="#e66728" />
-            <Stop offset="0.35" stopColor="#dc2626" />
+            <Stop offset="0.375" stopColor="#22a06b" />
+            <Stop offset="0.46" stopColor="#e5a123" />
+            <Stop offset="0.56" stopColor="#e66728" />
+            <Stop offset="0.7" stopColor="#dc2626" />
             <Stop offset="1" stopColor="#991b1b" />
           </LinearGradient>
         </Defs>
-        <Path d="M8 76H272" stroke={theme.textSecondary} strokeWidth={1} strokeDasharray="4 4" />
-        <Path d="M8 12H272" stroke={theme.border} strokeWidth={1} />
+        {guides && (
+          <>
+            <Path
+              testID="operator-pressure-baseline"
+              d={edgeToEdge ? 'M0 76H280' : 'M8 76H272'}
+              stroke={theme.textSecondary}
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+              strokeDasharray="4 4"
+            />
+            <Path
+              testID="operator-pressure-ceiling"
+              d={edgeToEdge ? 'M0 12H280' : 'M8 12H272'}
+              stroke={theme.border}
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+            />
+          </>
+        )}
         {path ? (
           <Path
             testID="operator-pressure-line"
@@ -101,18 +140,15 @@ export function OperatorPressureChart({
             fill="none"
             stroke={`url(#${gradientId})`}
             strokeWidth={2.5}
+            // The plot stretches to its container. Keep the visible stroke in
+            // screen units so wide/short charts cannot turn slopes into ribbons.
+            vectorEffect="non-scaling-stroke"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
         ) : null}
       </Svg>
-      {compact && status === 'pressureUnknown' && (
-        <ThemedText
-          type="small"
-          style={{ position: 'absolute', right: 0, top: 0, color: theme.textSecondary }}
-        >
-          ?
-        </ThemedText>
-      )}
-      {!compact && (
+      {!compact && axis && (
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <ThemedText type="small">{clock(from)}</ThemedText>
           <ThemedText type="small">{clock(to)}</ThemedText>

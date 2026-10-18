@@ -6,8 +6,125 @@ import {
   type Session,
 } from './operations';
 
-export type PressurePoint = { at: number; slots: number | null };
+export type PressurePoint = {
+  at: number;
+  /** Accumulated excess service, kept separate from ordinary activity. */
+  slots: number | null;
+  /** Recorded busy/idle signal, exponentially smoothed over half a planned slot.
+   * 0..1 is visual activity, not utilization %, capacity or a performance score. */
+  activity?: number | null;
+};
 export type OperatorPressure = { id: string; points: PressurePoint[] };
+
+/** One normalized historical line for the recorded staff serving this queue.
+ * Missing pressure for an active resource makes the aggregate unknown; it is
+ * never averaged away or replaced by an invented zero. Clip only when drawing. */
+export function overallOperatorPressure(
+  model: OperationsTimeline,
+  from: number,
+  to: number,
+  queueId?: string,
+  source?: OperatorPressure[] | null,
+): PressurePoint[] {
+  const series = source ?? operatorPressure(model, from, to);
+  if (!series) return [];
+  const times = new Set<number>([from, to]);
+  for (const row of series)
+    for (const p of row.points) if (p.at >= from && p.at <= to) times.add(p.at);
+  for (const row of [...model.config, ...model.eligibility]) {
+    const a = ms(row.effective_from),
+      b = row.effective_to ? ms(row.effective_to) : Infinity;
+    if (a >= from && a <= to) times.add(a);
+    if (b >= from && b <= to) times.add(b);
+  }
+  for (const row of [...model.shifts, ...model.availability]) {
+    const a = ms(row.started_at),
+      b = row.ended_at ? ms(row.ended_at) : Infinity;
+    if (a >= from && a <= to) times.add(a);
+    if (b >= from && b <= to) times.add(b);
+  }
+  const indexes = new Map<string, number>();
+  return [...times]
+    .sort((a, b) => a - b)
+    .map((at) => {
+      if (
+        queueId &&
+        !model.config.some(
+          (c) =>
+            c.kind === 'queue' &&
+            c.entity_id === queueId &&
+            effective(c.effective_from, c.effective_to, at),
+        )
+      )
+        return { at, slots: null };
+      const assignments = new Set(
+        model.config
+          .filter(
+            (c) =>
+              c.kind === 'assignment' &&
+              (!queueId || c.data.queueId === queueId) &&
+              !c.data.archived_at &&
+              effective(c.effective_from, c.effective_to, at),
+          )
+          .map((c) => c.entity_id),
+      );
+      const active = series.filter(
+        (row) =>
+          model.shifts.some(
+            (s) =>
+              s.operator_id === row.id &&
+              effective(s.started_at, s.ended_at, at) &&
+              model.availability.some(
+                (a) => a.shift_id === s.id && effective(a.started_at, a.ended_at, at),
+              ),
+          ) &&
+          (!queueId ||
+            model.sessions.some(
+              (s) =>
+                s.operator_id === row.id &&
+                s.queue_id === queueId &&
+                effective(s.started_at, s.ended_at, at),
+            ) ||
+            model.eligibility.some(
+              (e) =>
+                e.operator_id === row.id &&
+                assignments.has(e.assignment_id) &&
+                effective(e.effective_from, e.effective_to, at),
+            )),
+      );
+      let total = 0,
+        activity = 0,
+        activityKnown = true,
+        known = active.length > 0;
+      for (const row of active) {
+        let i = indexes.get(row.id) ?? -1;
+        while (i + 1 < row.points.length && row.points[i + 1].at <= at) i++;
+        indexes.set(row.id, i);
+        const left = row.points[i],
+          right = row.points[i + 1];
+        if (!left || left.slots === null) {
+          known = false;
+          continue;
+        }
+        total +=
+          right && right.slots !== null && right.at > left.at
+            ? left.slots + ((right.slots - left.slots) * (at - left.at)) / (right.at - left.at)
+            : left.slots;
+        if (left.activity == null) activityKnown = false;
+        else
+          activity +=
+            right && right.activity != null && right.at > left.at
+              ? left.activity +
+                ((right.activity - left.activity) * (at - left.at)) / (right.at - left.at)
+              : left.activity;
+      }
+      return {
+        at,
+        slots: known ? total / active.length : null,
+        activity: known && activityKnown ? activity / active.length : null,
+      };
+    });
+}
 type Job = {
   start: number;
   end: number;
@@ -23,6 +140,8 @@ type Job = {
  * Known idle time absorbs excess at the last observed planned service rate.
  * An on-time finish clears the episode. No future completion is used before its time.
  * Unknown/off-shift periods break the line and start a new observation episode.
+ * A separate causal busy/idle signal makes on-time work visible in the green band.
+ * It does not alter excess-service calculations, statistics or scenario capacity.
  * The UI shares one 0–3+ scale, so extreme overruns cannot rescale another chart. */
 export function operatorPressure(
   model: OperationsTimeline,
@@ -230,6 +349,7 @@ export function operatorPressure(
     const ordered = [...times].sort((a, b) => a - b),
       points: PressurePoint[] = [];
     let debt = 0,
+      activity = 0,
       lastPlan: number | null = null,
       current: Job | null = null,
       base = 0,
@@ -237,8 +357,10 @@ export function operatorPressure(
     const point = (at: number, slots: number | null) => {
       if (at < from) return;
       const previous = points.at(-1);
-      if (previous?.at === at && previous.slots === slots) return;
-      points.push({ at, slots });
+      const visibleActivity = slots === null ? null : activity;
+      if (previous?.at === at && previous.slots === slots && previous.activity === visibleActivity)
+        return;
+      points.push({ at, slots, activity: visibleActivity });
     };
     for (let i = 0; i < ordered.length - 1; i++) {
       const left = ordered[i],
@@ -249,6 +371,7 @@ export function operatorPressure(
       if (job?.known && left < job.cutoff) {
         if (reset) {
           debt = 0;
+          activity = 0;
           reset = false;
           current = null;
         }
@@ -259,6 +382,7 @@ export function operatorPressure(
         lastPlan = job.plan!;
         point(left, base + Math.max(0, (left - job.start) / (lastPlan * 60000) - 1));
         debt = base + Math.max(0, (right - job.start) / (lastPlan * 60000) - 1);
+        activity = 1 - (1 - activity) * Math.exp(-(right - left) / (lastPlan * 30000));
         point(right, debt);
         if (job.end === right) {
           if (job.recover)
@@ -271,11 +395,13 @@ export function operatorPressure(
       } else if (active.size === 0 && available(left)) {
         if (reset) {
           debt = 0;
+          activity = 0;
           reset = false;
         }
         current = null;
         point(left, debt);
         debt = Math.max(0, debt - (lastPlan === null ? 0 : (right - left) / (lastPlan * 60000)));
+        activity *= Math.exp(-(right - left) / ((lastPlan ?? 10) * 30000));
         point(right, debt);
       } else {
         point(left, null);

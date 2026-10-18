@@ -2,7 +2,9 @@
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import bcrypt from 'bcryptjs';
-import { whatIfFixtures } from './lib/operations-what-if-data.mjs';
+import { whatIfFixtures, largeOperationsDefinition } from './lib/operations-what-if-data.mjs';
+import { unbalancedDefinitions } from './lib/operations-unbalanced-data.mjs';
+import { workloadDefinition } from './lib/operations-workload-data.mjs';
 
 const env = readFileSync(new URL('../.env.local', import.meta.url), 'utf8');
 const connection = env
@@ -17,11 +19,18 @@ if (
   throw new Error(
     'What-if fixtures require backend/.env.local pointing to local Docker PostgreSQL :54322',
   );
-const requestedDate = process.argv[2];
-if (process.argv.length > 3)
-  throw new Error('Usage: node backend/scripts/seed-operations-what-if.mjs [YYYY-MM-DD]');
+const large = process.argv.includes('--large');
+const unbalanced = process.argv.includes('--unbalanced');
+const workload = process.argv.includes('--workload');
+const args = process.argv
+  .slice(2)
+  .filter((arg) => !['--large', '--unbalanced', '--workload'].includes(arg));
+const requestedDate = args[0];
+if (args.length > 1 || [large, unbalanced, workload].filter(Boolean).length > 1)
+  throw new Error(
+    'Usage: node backend/scripts/seed-operations-what-if.mjs [YYYY-MM-DD] [--large | --unbalanced | --workload]',
+  );
 const db = postgres(connection, { max: 1, onnotice: () => {} });
-const originalQueue = '4cdaedc0-40a9-4edb-a9cb-d0e0c1000001';
 const passwordHash = bcrypt.hashSync('testpass123', 10);
 
 try {
@@ -36,7 +45,17 @@ try {
       await tx`select clock_timestamp() now, (select started_at from operations_history_epoch) epoch,
       to_char((current_timestamp at time zone 'Asia/Yerevan')::date - case when (current_timestamp at time zone 'Asia/Yerevan')::time < time '17:00' then 1 else 0 end,'YYYY-MM-DD') date`;
     const date = requestedDate ?? clock.date;
-    const fixtures = whatIfFixtures(date, owner.org_id);
+    const fixtures = whatIfFixtures(
+      date,
+      owner.org_id,
+      workload
+        ? [workloadDefinition]
+        : unbalanced
+          ? unbalancedDefinitions
+          : large
+            ? [largeOperationsDefinition]
+            : undefined,
+    );
     if (Date.parse(fixtures[0].model.coverageStart) < new Date(clock.epoch).getTime())
       throw new Error(
         'Fixture day begins before local history recording; choose a later completed day',
@@ -55,16 +74,16 @@ try {
     if (existing.length)
       return {
         created: false,
-        message: 'All four fixtures already exist; left unchanged.',
+        message: 'Requested fixtures already exist; left unchanged.',
         queues: existing.map((row) => row.id),
       };
 
     const fingerprint = async () =>
       (
         await tx`select
-      (select md5(coalesce(jsonb_agg(to_jsonb(t) order by id)::text,'[]')) from tickets t where queue_id=${originalQueue}) tickets,
-      (select md5(coalesce(jsonb_agg(to_jsonb(e) order by id)::text,'[]')) from operations_ticket_events e where queue_id=${originalQueue}) events,
-      (select md5(coalesce(jsonb_agg(to_jsonb(s) order by id)::text,'[]')) from operations_service_sessions s where queue_id=${originalQueue}) sessions`
+      (select md5(coalesce(jsonb_agg(to_jsonb(t) order by id)::text,'[]')) from tickets t where queue_id in (select id from queues where organization_id=${owner.org_id} and id not in ${tx(queueIds)})) tickets,
+      (select md5(coalesce(jsonb_agg(to_jsonb(e) order by id)::text,'[]')) from operations_ticket_events e where queue_id in (select id from queues where organization_id=${owner.org_id} and id not in ${tx(queueIds)})) events,
+      (select md5(coalesce(jsonb_agg(to_jsonb(s) order by id)::text,'[]')) from operations_service_sessions s where queue_id in (select id from queues where organization_id=${owner.org_id} and id not in ${tx(queueIds)})) sessions`
       )[0];
     const before = await fingerprint();
     async function user(id, email, name, isOperator) {
@@ -96,7 +115,7 @@ try {
       }
       for (const row of model.config.filter((row) => row.kind === 'membership'))
         await tx`insert into queue_operators(id,queue_id,operator_id,status) values(${row.entity_id},${fixture.id},${row.data.operator_id},'active')`;
-      for (const row of model.eligibility)
+      for (const row of model.eligibility.filter((e) => e.effective_to === null))
         await tx`insert into operator_assignments(queue_id,operator_id,assignment_id) values(${fixture.id},${row.operator_id},${row.assignment_id})`;
       // Booking activation requires a staffed leaf service, just like the real wizard.
       await tx`update queues set status='active' where id=${fixture.id}`;
@@ -120,7 +139,7 @@ try {
       for (const row of fixture.tickets) {
         await user(row.userId, row.email, `${fixture.key} customer ${row.position}`, false);
         await tx`insert into tickets(id,queue_id,user_id,assignment_id,status,ticket_number,position,slot_start,slot_end,created_at,booking_time,checked_in_at,service_start_time,completion_time)
-          values(${row.id},${fixture.id},${row.userId},${row.assignment},'completed',${row.number},${row.position},${row.slot},${row.slotEnd},${row.created},${row.created},${row.called},${row.start},${row.finish})`;
+          values(${row.id},${fixture.id},${row.userId},${row.assignment},${row.status ?? 'completed'},${row.number},${row.position},${row.slot},${row.slotEnd},${row.created},${row.created},${row.called},${row.start},${row.finish})`;
       }
       await tx`delete from operations_ticket_events where queue_id=${fixture.id}`;
       for (const row of model.events)
@@ -131,7 +150,7 @@ try {
         values(${row.id},${owner.org_id},${fixture.id},${row.ticket_id},${row.assignment_id},${row.operator_id},${row.started_at},${row.ended_at},${row.outcome},true)`;
     }
     if (JSON.stringify(before) !== JSON.stringify(await fingerprint()))
-      throw new Error('Original demo history changed; rolling back fixture creation');
+      throw new Error('Existing demo history changed; rolling back fixture creation');
     return {
       created: true,
       date,

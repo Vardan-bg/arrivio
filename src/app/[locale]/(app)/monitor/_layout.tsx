@@ -1,12 +1,15 @@
 import { lhref } from '@/lib/i18n/href';
-import { Redirect, Stack, usePathname } from 'expo-router';
+import { Redirect, Stack, useGlobalSearchParams } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useAuth } from '@/contexts/auth';
 
 export default function MonitorLayout() {
   const { activeView, user, isLoading, monitorQueueId } = useAuth();
-  const pathname = usePathname();
+  // The pathname carries the `[locale]` segment (`/en/monitor/<id>`), so index
+  // parsing is wrong; the child `[id]` is reachable via the global params.
+  const { id } = useGlobalSearchParams<{ id?: string | string[] }>();
+  const queueId = Array.isArray(id) ? id[0] : id;
 
   if (isLoading) {
     return (
@@ -17,13 +20,10 @@ export default function MonitorLayout() {
   }
 
   if (!user) {
-    const parts = pathname.split('/');
-    const queueId = parts[2];
-    if (queueId) return <Redirect href={`${lhref('/')}monitor/${queueId}/sign-in` as any} />;
+    if (queueId) return <Redirect href={lhref(`/monitor/${queueId}/sign-in`) as any} />;
     return <Redirect href={lhref('/sign-in') as any} />;
   }
 
-  const queueId = pathname.split('/')[2];
   const isMonitor =
     activeView === 'monitor' && !!queueId && monitorQueueId === queueId;
 

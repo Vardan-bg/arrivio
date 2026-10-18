@@ -1,13 +1,7 @@
-import { createHash } from 'node:crypto';
-
-// Fixed identifiers keep this local-only fixture repeatable without replacing data.
-export function whatIfId(key) {
-  const bytes = createHash('sha256').update(`arrivio-local-what-if-v1:${key}`).digest();
-  bytes[6] = (bytes[6] & 15) | 64;
-  bytes[8] = (bytes[8] & 63) | 128;
-  const hex = bytes.subarray(0, 16).toString('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
+import { whatIfId } from './operations-demo-id.mjs';
+import { populateUnbalanced } from './operations-unbalanced-data.mjs';
+import { populateWorkload } from './operations-workload-data.mjs';
+export { whatIfId } from './operations-demo-id.mjs';
 
 export const whatIfDefinitions = [
   {
@@ -53,7 +47,46 @@ export const whatIfDefinitions = [
   },
 ].map((definition) => ({ ...definition, id: whatIfId(`queue:${definition.key}`) }));
 
-export function whatIfFixtures(date, orgId = whatIfId('organization')) {
+export const largeOperationsDefinition = {
+  key: 'large',
+  name: 'Operations Demo · 10 operators / 10 categories',
+  minutes: 10,
+  categories: [
+    'Banking',
+    'Insurance',
+    'Payments',
+    'Registration',
+    'Documents',
+    'Consultations',
+    'Permits',
+    'Support',
+    'Benefits',
+    'Appointments',
+  ],
+  operators: [
+    'Alex',
+    'Blake',
+    'Casey',
+    'Drew',
+    'Emery',
+    'Finley',
+    'Gray',
+    'Harper',
+    'Jordan',
+    'Kai',
+  ],
+  at: '11:30',
+  horizon: 60,
+  change:
+    'Inspect the morning and afternoon demand peaks, staggered lunch breaks and shared category coverage.',
+  id: whatIfId('queue:large'),
+};
+
+export function whatIfFixtures(
+  date,
+  orgId = whatIfId('organization'),
+  definitions = whatIfDefinitions,
+) {
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
     new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date
@@ -67,7 +100,7 @@ export function whatIfFixtures(date, orgId = whatIfId('organization')) {
       { enabled: true, start: '09:00', end: '17:00' },
     ]),
   );
-  return whatIfDefinitions.map((definition) => {
+  return definitions.map((definition) => {
     const key = definition.key;
     const operators = definition.operators.map((name, i) => ({
       id: whatIfId(`${key}:operator:${i}`),
@@ -79,15 +112,16 @@ export function whatIfFixtures(date, orgId = whatIfId('organization')) {
       name,
     }));
     const eligibility = operators.flatMap((operator, i) => {
-      const assignment = key === 'skills' && i > 0 ? 1 : 0;
-      return [
-        {
-          operator_id: operator.id,
-          assignment_id: categories[assignment].id,
-          effective_from: at(480),
-          effective_to: null,
-        },
-      ];
+      const assignment = key === 'large' ? i : key === 'skills' && i > 0 ? 1 : 0;
+      return (
+        definition.skills?.[i] ??
+        (key === 'large' ? [assignment, (assignment + 1) % categories.length] : [assignment])
+      ).map((index) => ({
+        operator_id: operator.id,
+        assignment_id: categories[index].id,
+        effective_from: at(480),
+        effective_to: null,
+      }));
     });
     const shifts = operators.map((operator) => ({
       id: whatIfId(`${key}:shift:${operator.id}`),
@@ -97,17 +131,22 @@ export function whatIfFixtures(date, orgId = whatIfId('organization')) {
     }));
     const availability = shifts.flatMap((shift, i) => {
       const intervals =
-        key === 'break'
+        key === 'large'
           ? [
-              [540, 660],
-              [720, 1020],
+              [540, 720 + (i % 5) * 10],
+              [750 + (i % 5) * 10, 1020],
             ]
-          : key === 'surge' && i === 2
+          : key === 'break'
             ? [
-                [540, 650],
-                [750, 1020],
+                [540, 660],
+                [720, 1020],
               ]
-            : [[540, 1020]];
+            : key === 'surge' && i === 2
+              ? [
+                  [540, 650],
+                  [750, 1020],
+                ]
+              : [[540, 1020]];
       return intervals.map(([from, to]) => ({
         shift_id: shift.id,
         started_at: at(from),
@@ -246,12 +285,63 @@ export function whatIfFixtures(date, orgId = whatIfId('organization')) {
         start: at(start),
         finish: at(finish),
       });
+      return tickets.at(-1);
     };
-    // Measured warm-up work provides meaningful averages and pressure evidence.
-    operators.forEach((_, i) =>
-      add(key === 'skills' && i > 0 ? 1 : 0, 550 + i * 5, 550 + i * 5, i),
-    );
-    if (key === 'surge') {
+    // Every operator has measured warm-up work before the first demand wave.
+    if (!definition.skills)
+      operators.forEach((_, i) =>
+        add(
+          key === 'large' ? i : key === 'skills' && i > 0 ? 1 : 0,
+          550 + i * (key === 'large' ? 2 : 5),
+          550 + i * (key === 'large' ? 2 : 5),
+          i,
+        ),
+      );
+    if (key === 'uneven-workload') populateWorkload({ model, operators, add, at });
+    else if (definition.skills)
+      populateUnbalanced({ definition, model, operators, categories, add, at, dayStart, tickets });
+    else if (key === 'large') {
+      const free = operators.map((op) =>
+        Math.max(
+          ...model.sessions
+            .filter((s) => s.operator_id === op.id)
+            .map((s) => (Date.parse(s.ended_at) - dayStart) / 60000),
+        ),
+      );
+      for (let wave = 0, slot = 600; slot <= 960; wave++, slot += 20) {
+        const copies = (slot >= 660 && slot < 720) || (slot >= 840 && slot < 900) ? 2 : 1;
+        for (let copy = 0; copy < copies; copy++)
+          for (let step = 0; step < 10; step++) {
+            const category = (step + wave) % 10;
+            const duration = [8, 10, 12, 15, 18][(wave + category + copy) % 5];
+            const choices = operators
+              .flatMap((op, index) => {
+                if (
+                  !eligibility.some(
+                    (e) => e.operator_id === op.id && e.assignment_id === categories[category].id,
+                  )
+                )
+                  return [];
+                const shift = shifts[index];
+                for (const span of availability.filter((a) => a.shift_id === shift.id)) {
+                  const start = Math.max(
+                    slot,
+                    free[index],
+                    (Date.parse(span.started_at) - dayStart) / 60000,
+                  );
+                  if (start + duration <= (Date.parse(span.ended_at) - dayStart) / 60000)
+                    return [{ index, start }];
+                }
+                return [];
+              })
+              .sort((a, b) => a.start - b.start || a.index - b.index);
+            if (!choices.length) throw new Error('Large fixture exceeded recorded shift capacity');
+            const chosen = choices[0];
+            add(category, slot, chosen.start, chosen.index, duration, slot - 40);
+            free[chosen.index] = chosen.start + duration;
+          }
+      }
+    } else if (key === 'surge') {
       for (let i = 0; i < 18; i++) add(0, 660, 660 + Math.floor(i / 2) * 10, i % 2, 10, 620);
     } else if (key === 'skills') {
       for (let i = 0; i < 12; i++) add(0, 660, 660 + i * 15, 0, 15, 620);

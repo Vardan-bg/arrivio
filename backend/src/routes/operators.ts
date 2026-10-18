@@ -61,11 +61,8 @@ export async function operatorRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get(
-    '/api/operators/me/queues',
-    { preHandler: app.requireAuth },
-    async (request) => {
-      const rows = await sql`
+  app.get('/api/operators/me/queues', { preHandler: app.requireAuth }, async (request) => {
+    const rows = await sql`
         select q.*
         from queue_operators qo
         join queues_with_content q on q.id = qo.queue_id
@@ -73,11 +70,10 @@ export async function operatorRoutes(app: FastifyInstance) {
           and qo.status = 'active'
           and q.status = 'active'
         order by q.created_at desc`;
-      // View rows carry the source text, all translation rows (JSON) and the
-      // organization name; the client resolves them for the active locale.
-      return { queues: rows };
-    },
-  );
+    // View rows carry the source text, all translation rows (JSON) and the
+    // organization name; the client resolves them for the active locale.
+    return { queues: rows };
+  });
 
   app.get<{ Querystring: { queueId?: string; orgId?: string } }>(
     '/api/operators/me/assignments',
@@ -102,7 +98,14 @@ export async function operatorRoutes(app: FastifyInstance) {
           for (const row of r) ids.add(row.assignment_id);
         }
       }
-      return { assignmentIds: [...ids] };
+      // A removed category stops new work, but the participant must still see
+      // their ongoing ticket and be able to finish it (including after reload).
+      const serving = queueId
+        ? await sql`
+        select ticket_id from operations_service_sessions where queue_id=${queueId}
+        and operator_id=${request.userId} and ended_at is null`
+        : [];
+      return { assignmentIds: [...ids], servingTicketIds: serving.map((s) => s.ticket_id) };
     },
   );
 
@@ -324,7 +327,8 @@ export async function operatorRoutes(app: FastifyInstance) {
     '/api/invitations/:id',
     { preHandler: app.requireAuth },
     async (request, reply) => {
-      const rows = await sql`select queue_id from operator_invitations where id = ${request.params.id}`;
+      const rows =
+        await sql`select queue_id from operator_invitations where id = ${request.params.id}`;
       const row = rows[0];
       if (!row) {
         return reply.code(404).send({ error: 'not_found' });
@@ -341,7 +345,8 @@ export async function operatorRoutes(app: FastifyInstance) {
     '/api/invitations/:id/assignments',
     { preHandler: app.requireAuth },
     async (request, reply) => {
-      const rows = await sql`select queue_id from operator_invitations where id = ${request.params.id}`;
+      const rows =
+        await sql`select queue_id from operator_invitations where id = ${request.params.id}`;
       const row = rows[0];
       if (!row) {
         return reply.code(404).send({ error: 'not_found' });

@@ -71,6 +71,37 @@ describe('Operations Room foundation', () => {
     expect((await request('GET', `/api/orgs/${orgId}/analytics/premium`)).statusCode).toBe(402);
     await sql`update account_subscriptions set plan_id='premium' where owner_id=${ownerId} and kind='owner'`;
   });
+  it('rejects a queueId that belongs to another organization', async () => {
+    // Authz regression guard: the org-scoped timeline must not read another
+    // organization's queue through a hand-picked queueId.
+    const other = await createUser(`operations-other-${Date.now()}@arrivio.test`, {
+      isOwner: true,
+    });
+    ids.userIds.push(other.id);
+    const otherOrg = await createOrg(await login(other.email), 'Operations other org');
+    ids.orgIds.push(otherOrg);
+    const otherQueue = await createQueue(otherOrg, other.id, { name: 'Other org queue' });
+    ids.queueIds.push(otherQueue.id);
+    expect((await request('GET', url() + `/timeline?queueId=${otherQueue.id}`)).statusCode).toBe(
+      404,
+    );
+  });
+  it('localizes category names without changing recorded source history', async () => {
+    await sql`insert into queue_assignment_translations (assignment_id, locale, name)
+      values (${assignmentId}, 'ru', 'Банковские услуги')`;
+    const translated = await request('GET', url() + `/timeline?queueId=${queueId}&locale=ru`);
+    expect(translated.statusCode).toBe(200);
+    const categories = (translated.json() as OperationsTimeline).config;
+    expect(categories.find((r) => r.entity_id === assignmentId)?.data.name).toBe(
+      'Банковские услуги',
+    );
+    expect(categories.find((r) => r.entity_id === secondAssignment)?.data.name).toBe('Insurance');
+    const source = await request('GET', url() + `/timeline?queueId=${queueId}&locale=en`);
+    expect(
+      (source.json() as OperationsTimeline).config.find((r) => r.entity_id === assignmentId)?.data
+        .name,
+    ).toBe('Banking');
+  });
   it('uses the queue timezone and requires selection for a mixed-zone organization', async () => {
     await sql`update queues set timezone='Asia/Yerevan' where id=${queueId}`;
     const res = await request('GET', url() + '/timeline');
@@ -494,6 +525,7 @@ describe('Operations Room foundation', () => {
     const tables = [
       'operations_config',
       'operations_eligibility',
+      'operations_history_epoch',
       'operator_shifts',
       'operator_availability',
       'operations_ticket_events',

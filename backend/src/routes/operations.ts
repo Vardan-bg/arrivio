@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { sql } from '../db';
+import { operationsApplyRoutes } from '../lib/operations-apply';
 import { getOrgRole } from '../lib/orgs';
 import { hasFeature } from '../lib/entitlements';
 import { serviceShiftError } from '../lib/shifts';
@@ -16,6 +17,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ROWS = 20000;
 
 export async function operationsRoutes(app: FastifyInstance) {
+  await operationsApplyRoutes(app);
   // Presence is not an entitlement: all legitimate operators can record their work.
   for (const scope of ['orgs', 'queues'] as const) {
     app.get<{ Params: { orgId: string } }>(
@@ -63,14 +65,16 @@ export async function operationsRoutes(app: FastifyInstance) {
           scope === 'orgs'
             ? await getOrgRole(scopeId, req.userId)
             : await getStaffRole(scopeId, req.userId);
+        // Authorize before taking the advisory lock: an unauthorized caller
+        // must not burn a queue lock and a transaction before the 403.
+        if ((action === 'start' || action === 'resume') && (!role || role === 'monitor'))
+          return reply.code(403).send({ error: 'forbidden' });
         const result = await sql.begin(async (tx) => {
           await tx`select pg_advisory_xact_lock(hashtextextended(${`shift:${req.userId}`},0))`;
           const [shift] =
             await tx`select * from operator_shifts where operator_id=${req.userId} and ended_at is null for update`;
           if (shift && (shift.org_id !== orgId || shift.queue_id !== queueId))
             return { error: 'shift_other_organization' };
-          if ((action === 'start' || action === 'resume') && (!role || role === 'monitor'))
-            return { error: 'forbidden' };
           if (!shift && action !== 'start') return { error: 'shift_not_started' };
           if (action === 'start') {
             if (shift) return { error: 'shift_already_started' };
@@ -137,7 +141,10 @@ export async function operationsRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get<{ Params: { orgId: string }; Querystring: { queueId?: string; date?: string } }>(
+  app.get<{
+    Params: { orgId: string };
+    Querystring: { queueId?: string; date?: string; locale?: string };
+  }>(
     '/api/orgs/:orgId/operations/timeline',
     { preHandler: app.requireAuth },
     async (req, reply) => {
@@ -158,8 +165,11 @@ export async function operationsRoutes(app: FastifyInstance) {
       )
         return reply.code(404).send({ error: 'not_found' });
       const result = await sql.begin('isolation level repeatable read read only', async (tx) => {
+        // Ordered and capped like every other row set below, so the org-wide
+        // zone lookup cannot become an unbounded jsonb scan and the "first
+        // zone" fallback stays deterministic across identical requests.
         const zones =
-          await tx`select id,timezone,working_hours from queues where organization_id=${orgId}`;
+          await tx`select id,timezone,working_hours from queues where organization_id=${orgId} order by id limit ${MAX_ROWS + 1}`;
         const selected = req.query.queueId ? zones.find((q) => q.id === req.query.queueId) : null;
         if (req.query.queueId && !selected) return { error: 'not_found' };
         if (!selected && new Set(zones.map((q) => q.timezone)).size > 1)
@@ -168,8 +178,11 @@ export async function operationsRoutes(app: FastifyInstance) {
         if (!timezone || !(await tx`select 1 from pg_timezone_names where name=${timezone}`)[0])
           return { error: 'queue_timezone_required' };
         // Local-midnight convention: each bound is converted independently for DST.
+        // server_now is reporting metadata, so it takes the fresh wall clock;
+        // today/now stay pinned to the transaction snapshot (repeatable read)
+        // so the day bounds and the event rows can never disagree.
         const [clock] =
-          await tx`select to_char(current_timestamp at time zone ${timezone},'YYYY-MM-DD') today, current_timestamp server_now, ((current_timestamp at time zone ${timezone})::date+1)::timestamp at time zone ${timezone} tomorrow`;
+          await tx`select to_char(current_timestamp at time zone ${timezone},'YYYY-MM-DD') today, clock_timestamp() server_now, ((current_timestamp at time zone ${timezone})::date+1)::timestamp at time zone ${timezone} tomorrow`;
         const schedule = selected ?? zones[0];
         const opening = queueOpeningTime(
           { timezone, working_hours: schedule?.working_hours as WorkingHours },
@@ -236,7 +249,7 @@ export async function operationsRoutes(app: FastifyInstance) {
         const [coverage] =
           await tx`select greatest(min(effective_from),(select started_at from operations_history_epoch)) start from operations_config where org_id=${orgId}`;
         if (
-          [config, eligibility, shifts, availability, events, sessions, operators].some(
+          [zones, config, eligibility, shifts, availability, events, sessions, operators].some(
             (rows) => rows.length > MAX_ROWS,
           )
         )
@@ -261,6 +274,27 @@ export async function operationsRoutes(app: FastifyInstance) {
           sessions,
           operators,
         };
+        if (req.query.locale) {
+          // Only the assignments actually present in this payload are looked
+          // up: the previous org-wide scan read every translation row of the
+          // org on every request, including days with no assignment config.
+          const assignmentIds = [
+            ...new Set(
+              config.filter((row) => row.kind === 'assignment').map((row) => row.entity_id),
+            ),
+          ];
+          const translations = assignmentIds.length
+            ? await tx<{ assignment_id: string; name: string }[]>`
+                select t.assignment_id, t.name from queue_assignment_translations t
+                where t.locale = ${req.query.locale} and nullif(t.name, '') is not null
+                  and t.assignment_id in ${sql(assignmentIds)}`
+            : [];
+          const names = new Map(translations.map((row) => [row.assignment_id, row.name]));
+          for (const row of config) {
+            const translated = row.kind === 'assignment' ? names.get(row.entity_id) : undefined;
+            if (translated) row.data = { ...row.data, name: translated };
+          }
+        }
         const normalized = JSON.parse(JSON.stringify(payload)) as OperationsTimeline;
         normalized.historyStatus = queueHistoryCoverage(
           normalized,
@@ -268,8 +302,9 @@ export async function operationsRoutes(app: FastifyInstance) {
           new Date(normalized.now).getTime(),
           req.query.queueId,
         );
-        if (JSON.stringify(normalized).length > 4000000)
-          return { error: 'operations_payload_limit' };
+        // One serialization serves both the payload cap and the response.
+        const serialized = JSON.stringify(normalized);
+        if (serialized.length > 4000000) return { error: 'operations_payload_limit' };
         // Normalize Postgres Date values into the same ISO contract used on the client.
         return normalized;
       });

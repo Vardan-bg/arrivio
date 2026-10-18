@@ -282,6 +282,14 @@ describe('translation script guard', () => {
     expect(scriptIssue('लोड हो रहा है loading', 'hi')).toContain('untranslated Latin words');
   });
 
+  it('accepts email as a technical token in non-Latin locales', () => {
+    // Probed live (2026-10-18): providers translate `auth.email` keeping the
+    // Latin word "email" ("Ваш email…"), which is the standard Russian UI
+    // term — the guard must not fail the locale over it.
+    expect(scriptIssue('Ваш email подтверждён', 'ru')).toBeNull();
+    expect(scriptIssue('لطفاً email خود را وارد کنید', 'fa')).toBeNull();
+  });
+
   it('is a no-op for Latin-script and unknown locales', () => {
     expect(scriptIssue('Loading…', 'fr')).toBeNull();
     expect(scriptIssue('anything goes', 'zz')).toBeNull();

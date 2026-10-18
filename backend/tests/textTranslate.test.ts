@@ -75,7 +75,7 @@ describe('google translate api', () => {
   it('masks placeholders before the request and restores them verbatim', async () => {
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
       const body = JSON.parse(init.body as string) as { q: string[] };
-      expect(body.q).toEqual(['Step {{0}}', '{{0}} waiting']);
+      expect(body.q).toEqual(['Step {{x0}}', '{{x0}} waiting']);
       return jsonResponse({
         data: {
           translations: body.q.map((text) => ({ translatedText: text.replace('Step', 'Paso') })),
@@ -89,11 +89,35 @@ describe('google translate api', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the mask opaque: a provider that renders it as a bare number fails the batch', async () => {
+    // Probed live (2026-10-18): Google NMT naturalizes a bare `{{0}}` into the
+    // numeral `0` inside a translated sentence (`{{0}} draft(s) saved…` →
+    // `Сохранено 0 черновиков…`), silently dropping the braces. The letter
+    // prefix keeps the token opaque; a provider that still strips it must fail
+    // the batch so the chain falls through instead of shipping broken text.
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(init.body as string) as { q: string[] };
+      expect(body.q).toEqual(['{{x0}} draft(s) saved. Publish to make them live.']);
+      return jsonResponse({
+        data: {
+          translations: body.q.map((text) => ({
+            translatedText: text.replace(/\{\{x\d+\}\}/g, '0'),
+          })),
+        },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      google.translate(['{{count}} draft(s) saved. Publish to make them live.'], 'en', 'ru'),
+    ).rejects.toThrow('google: placeholder lost in translation: {{count}}');
+  });
+
   it('restores a mask whose digits arrived in another script', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
-        jsonResponse({ data: { translations: [{ translatedText: 'चरण {{०}}' }] } }),
+        jsonResponse({ data: { translations: [{ translatedText: 'चरण {{x०}}' }] } }),
       ),
     );
     await expect(google.translate(['Step {{number}}'], 'en', 'hi')).resolves.toEqual([
@@ -107,7 +131,7 @@ describe('google translate api', () => {
       return jsonResponse({
         data: {
           translations: body.q.map((text) => ({
-            translatedText: text.replace(/\{\{\d+\}\}/g, ''),
+            translatedText: text.replace(/\{\{x\d+\}\}/g, ''),
           })),
         },
       });
@@ -161,8 +185,8 @@ describe('azure translate api', () => {
   it('masks placeholders before the request and restores them', async () => {
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
       const body = JSON.parse(init.body as string) as { Text: string }[];
-      expect(body).toEqual([{ Text: 'Open ({{0}})' }]);
-      return jsonResponse([{ translations: [{ text: 'Abierto ({{0}})' }] }]);
+      expect(body).toEqual([{ Text: 'Open ({{x0}})' }]);
+      return jsonResponse([{ translations: [{ text: 'Abierto ({{x0}})' }] }]);
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -173,10 +197,10 @@ describe('azure translate api', () => {
   it('rejects a corrupted placeholder mask', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => jsonResponse([{ translations: [{ text: 'Abierto ({{3}})' }] }])),
+      vi.fn(async () => jsonResponse([{ translations: [{ text: 'Abierto ({{x3}})' }] }])),
     );
     await expect(azure.translate(['Open ({{count}})'], 'en', 'es')).rejects.toThrow(
-      'azure: unexpected placeholder mask {{3}}',
+      'azure: unexpected placeholder mask {{x3}}',
     );
   });
 });

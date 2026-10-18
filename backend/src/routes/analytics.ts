@@ -219,21 +219,15 @@ export async function analyticsRoutes(app: FastifyInstance) {
 
       // Keep the report's existing ticket-creation cohort. Allocation cannot prove
       // service: count distinct measured participation, including earlier handovers.
-      const participation = cutoff
-        ? await sql<{ queue_id: string; operator_id: string; count: number }[]>`
-          select s.queue_id,s.operator_id,count(distinct s.ticket_id)::int count
-          from operations_service_sessions s join tickets t on t.id=s.ticket_id and t.queue_id=s.queue_id
-          where s.org_id=${orgId} and t.queue_id=any(${queueIds}) and t.created_at>=${cutoff}
-          and t.status='completed' and s.operator_id is not null and s.ended_at>s.started_at
-          and s.started_at<t.completion_time
-          group by s.queue_id,s.operator_id`
-        : await sql<{ queue_id: string; operator_id: string; count: number }[]>`
-          select s.queue_id,s.operator_id,count(distinct s.ticket_id)::int count
-          from operations_service_sessions s join tickets t on t.id=s.ticket_id and t.queue_id=s.queue_id
-          where s.org_id=${orgId} and t.queue_id=any(${queueIds})
-          and t.status='completed' and s.operator_id is not null and s.ended_at>s.started_at
-          and s.started_at<t.completion_time
-          group by s.queue_id,s.operator_id`;
+      // The cutoff is a nullable bound — one query serves both report windows.
+      const participation = await sql<{ queue_id: string; operator_id: string; count: number }[]>`
+        select s.queue_id,s.operator_id,count(distinct s.ticket_id)::int count
+        from operations_service_sessions s join tickets t on t.id=s.ticket_id and t.queue_id=s.queue_id
+        where s.org_id=${orgId} and t.queue_id=any(${queueIds})
+        and (${cutoff}::timestamptz is null or t.created_at>=${cutoff})
+        and t.status='completed' and s.operator_id is not null and s.ended_at>s.started_at
+        and s.started_at<t.completion_time
+        group by s.queue_id,s.operator_id`;
       const participationByQueue = new Map<string, Map<string, number>>();
       for (const row of participation) {
         if (!participationByQueue.has(row.queue_id))

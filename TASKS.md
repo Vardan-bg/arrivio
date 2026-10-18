@@ -8,6 +8,31 @@
 
 Legend: each task lists **files** to touch and **acceptance** where useful.
 
+- [x] **What-if — uneven work without waiting**: independent, guarded balance
+  objective; bounded joint category changes; actual/current/trial workload and
+  added/removed category chips in one operator report/editor. Same attendance,
+  service conservation, backup protection and two-duration verification. Five-demo
+  comparison and remaining limitations: OPERATIONS_RECOMMENDATIONS_VALIDATION.md.
+
+- [x] **Operations charts — visible on-time activity**: individual and shared
+  timeline curves include a causal busy/idle signal in the green band, keeping
+  accumulated overruns separate above it. Same scale in full/compact views;
+  missing history remains a gap. No additional queries or simulation changes.
+
+- [x] **Operations demo — uneven utilization without delays**: additive local
+  `--workload` fixture; four operators at 80%/80%/14%/14%, on-time services,
+  same attendance and lunch. Manual category redistribution verified against
+  observed/slower durations. Setup and automatic-selection limitation:
+  OPERATIONS_WHAT_IF_FIXTURES.md.
+
+- [x] **Operations Room — history-led configuration review**: full recorded-day default;
+  one automatic/manual category configuration with immediate recalculation; recorded
+  shifts/breaks fixed; observed category-duration estimates and one weighted slot
+  reference; balanced/robust bounded search; shared timeline range handles and recorded
+  overall delay line across all three modes. Real Apply is deferred. Implementation:
+  OPERATIONS_WHAT_IF_REDESIGN.md; measured validation:
+  OPERATIONS_RECOMMENDATIONS_VALIDATION.md.
+
 ---
 
 ## F — Account ↔ Organization (1:1) + verification
@@ -740,4 +765,30 @@ Operator cards: name first, then puppy → active ticket → kitten, processed c
 
 Queue kitten rows use tighter spacing, clocks beside portraits and fixed height for populated/empty cards; larger groups scroll horizontally.
 
-What-if redesign proposal: explicit HH:mm start/end, outlined interval independent of the inspection cursor, compact timed staffing changes, waiting/delay comparison curves and assignment trade-offs. Current endpoint-only results and historical-arrival limitations documented in OPERATIONS_WHAT_IF_REDESIGN.md; UI replacement not yet implemented.
+What-if core redesign implemented: independent HH:mm Start/End and timed staffing changes, outlined timeline interval, waiting/delay curves, unique completions and shared-queue trade-offs. Historical arrivals, fixed withdrawals and explicit remaining-service assumptions reuse the existing pure engine. Full gate green (226 client / 314 backend tests). Semantics, measured runtime and optional future tools: OPERATIONS_WHAT_IF_REDESIGN.md.
+
+Scene presentation: manual Minified / Full view toggle; minified rows use two columns
+from 720px and one below. Width defaults apply until manually overridden; resizing
+preserves the choice and analytical evidence. Details in OPERATIONS_PLAN.md.
+
+What-if now prefills a verified single-operator suggestion for untouched drafts,
+preserves owner edits, and offers an explicit retry. Uses recorded qualifications,
+shared-capacity comparisons and clearly disclosed pause assumptions; no real writes.
+Rules, limits and measured search cost: OPERATIONS_WHAT_IF_REDESIGN.md.
+
+Recommendation reliability revision: uninterrupted services, ID-independent matching,
+observed-duration evidence and slower sensitivity, meaningful benefit/assignment-harm
+gates, bounded short interventions, and three deliberately unbalanced local demos.
+Implemented Scene/Statistics/What-if clarity and accessibility improvements. Outcomes,
+measurements and remaining limitations: OPERATIONS_RECOMMENDATIONS_VALIDATION.md.
+# Operations Room clarification (16 October 2026)
+
+What-if optimizes category distribution with fixed recorded shifts/pauses, mixed
+equal-time dispatch, backup protection and workload-balance preference. Simpler
+comparison/change intervals, expandable assumptions and labelled action icons are
+described in OPERATIONS_WHAT_IF_REDESIGN.md. Pause-return suggestions are superseded.
+
+Operations Room (18 October): Statistics has draggable timeline range controls;
+What-if can explicitly review/apply live category deltas atomically, preserving
+ongoing service and bookings, checking stale revisions and cross-queue coverage.
+See OPERATIONS_PLAN.md and OPERATIONS_RECOMMENDATIONS_VALIDATION.md.

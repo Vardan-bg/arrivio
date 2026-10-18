@@ -141,6 +141,7 @@ const ALLOWED_LATIN_WORDS = new Set([
   'api',
   'apis',
   'csv',
+  'email',
   'fifo',
   'gps',
   'hh',

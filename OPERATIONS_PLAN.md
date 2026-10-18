@@ -1,8 +1,15 @@
 # Operations Room — updated implementation plan
 
-What-if usability review: [OPERATIONS_WHAT_IF_REDESIGN.md](OPERATIONS_WHAT_IF_REDESIGN.md)
-records the proposed decision-focused interval/staffing/comparison design and current
-engine limitations. It is a design proposal; the replacement UI is not yet implemented.
+Latest What-if implementation: [OPERATIONS_WHAT_IF_REDESIGN.md](OPERATIONS_WHAT_IF_REDESIGN.md),
+“Implemented: review category configurations against recorded history” (16 October),
+supersedes the earlier one-hour default, timed operator interventions and duration
+switcher. Full recorded-day defaults, category-only trial edits, one automatic/manual
+configuration, observed category-duration evidence and one weighted slot reference are
+implemented. Statistics and What-if share an exact HH:mm analysis range; draggable
+timeline handles appear only in What-if. Scene totals run from timeline start to its
+actual replay cursor, independently of that range. Every mode shows the same recorded
+overall service-delay line. Real configuration Apply remains deferred. Historical
+implementation sections below retain earlier decisions; the latest revision wins.
 
 Owner Pro (`operations_overview`), per-queue view plus organization roll-up. Preserve
 approved analytics, sharing matrix, privacy, assignment colours, accessible controls
@@ -778,3 +785,212 @@ existing exact header counts and the 12-cat aggregation limit are preserved.
 Browser verified a populated and empty assignment card both measure 216px high at
 phone width, with 76px kitten space and no page overflow. All 40 Operations Room
 tests pass, including the new empty/populated row-height regression.
+
+
+#### What-if staffing comparison implemented
+
+The approved redesign is now functional: independent HH:mm Start/End, compact timed
+staffing edits, an outlined timeline interval, waiting-over-time comparisons, unique
+estimated completions, per-assignment effects and connected-queue trade-offs. Historical
+arrivals and fixed withdrawal outcomes enrich the existing simulator. Explicit remaining
+service assumptions never modify actual evidence. See [OPERATIONS_WHAT_IF_REDESIGN.md](OPERATIONS_WHAT_IF_REDESIGN.md)
+for precise semantics, limits, regression results and measured runtime. No database or
+background infrastructure changes were required.
+
+
+#### Available-width layouts, including tablets
+
+Operations Room now uses its measured container width, falling back to window width
+until layout is measured. No platform, pointer/touch detection, user-agent classification
+or shortest-edge rule selects the presentation. Narrow windows below 600px use compact
+summary rows. Medium widths (600–1199px) use a tablet layout: two aligned columns of
+scene cards, full pet/ticket relationships and pressure charts, smaller headings and
+16px page padding. Widths of 1200px or more retain the full desktop layout, even in a
+short window or on a touch screen. Rotation and split-panel resizing preserve selection,
+playback, analytical evidence and What-if drafts. All three modes remain available.
+Regression: 54 Operations Room tests pass, including breakpoint boundaries, wide/short
+windows, medium portrait/landscape sizes and scenario preservation through measured
+container resizing. TypeScript and targeted lint pass; browser verified medium-width
+two-column alignment and no horizontal overflow.
+
+#### Manual minified Scene view
+
+Scene now has a Minified view / Full view action at every available width. Until an
+owner makes a choice, the existing width-based default applies (minified below 600px).
+An explicit choice remains in place through resizing and switching modes. Minified
+category and operator rows use two aligned columns from 720px, and one column below
+720px; name/status widths depend on the row width so each load chart retains space.
+Full cards can also be selected on a narrow window, with wrapping controls and cards
+bounded to available width. This changes presentation only: selection, exact counts,
+pressure evidence and What-if edits are preserved. Regression: all 56 Operations Room
+tests pass, with focused checks for manual toggling, the 719/720px column boundary,
+measured values and narrow full cards. TypeScript and targeted lint pass. Browser
+verified the populated 10×10 queue as paired rows, single rows and narrow full cards.
+
+#### Minified pet-head indicators
+
+Operator rows show a small puppy head before the name and a kitten before the
+completed-participation checkmark/count. Category rows place waiting kitten heads
+directly before the waiting label; their completed count keeps only its checkmark.
+Waiting heads align to the right within their allotted area. Show one per waiting
+ticket when they fit; otherwise show a leading + and the faces that fit, retaining
+the exact numeric waiting count. Zero waiting produces no waiting faces. The
+width-measured strip bounds rendered artwork even for very large queues. Faces
+reuse the existing vector pets cropped above their bodies. Browser verified all
+10 operators and categories, including 320px width without overflow. Regression:
+62 tests pass across Operations Room and waiting-head layout/rendering checks.
+
+#### Landscape minified default
+
+Automatic minification now applies below **1100px** of available container width,
+superseding the earlier 600px default. This keeps ordinary phone landscape widths
+minified without platform, pointer or shortest-edge detection. Rows remain two-column
+from 720–1099px and single-column below 720px. At 1100px and wider, Full view is the
+default. Explicit Full/Minified choices still override this automatic behavior and
+survive resizing. Tablet full cards remain available through the manual toggle.
+Regression: 61 Operations Room tests pass, including 844×390 and 932×430 landscape
+sizes, the 1099/1100 boundary, rotation without lost selection/chart evidence and
+manual full cards below the cutoff. Browser verified all 10 operators in two mini
+columns at 844×433 CSS pixels without horizontal overflow. TypeScript and lint pass.
+
+#### Automatically suggested What-if starting point
+
+Fresh What-if drafts can now start with one simulation-verified staffing change.
+The bounded search tests existing shared qualifications first, then an explicitly
+hypothetical earlier return from a recorded pause by an on-shift operator. Never add
+skills, shifts or guessed service remainders. Accept only reduced waiting without
+fewer completions, more waiting at End, greater maximum delay or harm to other queues
+sharing staff. Stop the override at recorded availability/shift/qualification changes.
+Historical initial opening can choose a busy recorded hour; an owner's selected
+moment, edited draft or Reset is preserved. Suggest staffing / Replace with suggestion
+retries explicitly and leaves edits intact if no beneficial candidate is found.
+The verified origin label hides after editing or when refreshed evidence no longer
+supports its benefit; edits remain intact. All changes remain read-only estimates.
+
+Reuses loaded selected-day inputs and the same pure shared-capacity engine; no SQL,
+schema or infrastructure changes. At most six candidate trials across two shortlisted
+historical windows. A representative 1,000-ticket / 20-operator / 8-hour, six-trial
+search measured 206 ms median / 300 ms warm maximum (373 ms cold); the surge example
+about 4 ms. Browser verified the prefilled Reserve scenario (11:00–12:00, waiting
+6 → 0, completions 12 → 18) on the retained 15 October day without overflow. Detailed
+acceptance rules and future performance alternatives: OPERATIONS_WHAT_IF_REDESIGN.md.
+
+#### Recommendation reliability and unbalanced demo validation
+
+Supersedes the initial planned-duration, six-trial heuristic. Running services finish
+before staffing changes affect new work. Priority-preserving dispatch matching and
+staffing schedule keys remove operator-ID artifacts. Ticket, service and shared
+capacity accounting has regression coverage, including time finishing outside assumed
+availability. Duration estimates use reliable samples completed by Start: 8 per
+assignment or 20 per queue, planned fallback/floor, and a slower robustness test.
+
+Accept only meaningful gains (10 waiting ticket-minutes and 5% in both duration tests)
+with bounded assignment harm, no shared-queue harm and no benefit from extra finishing
+time outside availability. No reliable improvement is valid. Short 10/15/20/30-minute
+interventions are searched after the correctness gate. A measured costly long-range
+search was reduced; long/large intervals disclose a six-trial budget. No SQL or new
+infrastructure was needed.
+
+Added three local-only queues: severe understaffing, shared bottlenecks and dynamic
+staffing. The original 10×10 fragile option is rejected. The understaffed queue has a
+robust conditional pause-return option; the other tested intervals honestly have no
+reliable reallocation. Scene/Statistics/What-if now distinguish recorded evidence from
+estimates, explain benefits and harms, scope staff correctly, improve touch targets
+and fix filtered chart inspection. Detailed evidence, IDs, performance, exhaustive
+comparisons, limitations and larger UX opportunities:
+OPERATIONS_RECOMMENDATIONS_VALIDATION.md.
+
+16 October owner clarification: recommendations optimize category allocation with
+recorded attendance fixed; earlier pause returns and editable availability are removed.
+Equal-time categories are interleaved in the simulator. Backup protection and a
+workload-balance preference supplement waiting/completion/assignment-harm checks.
+The prior pause-return recommendation is withdrawn under this scope. See the final
+allocation-only section in OPERATIONS_WHAT_IF_REDESIGN.md for controls and limitations.
+
+### 17 October — on-time service activity in charts
+
+Individual operator lines and the shared timeline now display ordinary activity in
+a reserved green band, rather than flattening every on-time service to zero. The
+causal busy/idle signal rises during measured service and decays in recorded idle
+time, with an exponential time constant of half the service's historical planned
+slot. It resets across unavailable/unknown intervals. It uses no future finishes,
+new queries, snapshots or background jobs; the existing event sweep does the work.
+
+Accumulated excess service remains a separate `slots` metric with unchanged recovery
+rules. Positive excess uses the band above ordinary activity and the existing
+green/yellow/orange/red gradient. Activity height is not utilization %, ticket counts
+or an employee score. Statistics retains actual busy/available minutes and ratios.
+The shared timeline averages activity and excess separately, counting each available
+operator once; missing evidence still breaks the line. What-if calculations are
+unchanged. Information-panel text explains the distinction in English and Spanish.
+
+Verified with the uneven-workload demo: frequently serving desks have sustained green
+activity, sparse desks have isolated green peaks. Regression checks cover causal
+activity, range continuity, missing evidence, participant deduplication, aggregate
+activity and chart geometry; 32 backend and 83 client tests pass. Client/backend
+typechecking and targeted lint pass. Desktop and 390px mobile verified manually.
+
+### 17 October — useful What-if balance recommendations and unified editing
+
+Removed the waiting-only early exit for materially uneven modeled utilization.
+Allocation can now improve either waiting or workload balance, with a separate
+acceptance policy: sufficiently large samples, availability-weighted deviation
+improvement of at least 5 points and 25%, unchanged attendance/work/outcomes, no
+new per-assignment or connected-queue harm, no lost backup and no higher busiest
+utilization. The same objective must survive typical and slower-duration checks.
+The deterministic 24-candidate budget includes a few joint category configurations;
+dispatch, current-service continuity and production data remain unchanged.
+
+The on-time uneven demo now recommends adding Payments to Casey and Documents to
+Drew, keeping original links. Utilization changes 80/80/14.2/14.2% to
+53.3/53.3/40.9/40.9%, with all 106 completions, zero waiting and 848 service minutes.
+The busiest share is 95.6% → 63.6% under slower service, still without waiting harm.
+Training and comparable service times in added categories are explicit assumptions.
+Other demos retain their honest recommendations/no-improvement outcomes.
+
+Owner review requested one block rather than duplicate suggested actions and edit
+cards. Each operator now has actual/current/trial busy time with editable category
+chips directly beneath it. Plus/green outlines mark additions; minus/red outlines
+and strike-through mark removals; checks mark kept coverage. Added/Removed text
+badges are omitted; native accessibility hints retain the state. Per-person category
+expansion and Reset have icons. There is no separate full-editor toggle. Unknown
+actual workload stays unknown instead of copying model values. Empty waiting charts
+become a compact explanation; detailed category impacts expand, while harms remain
+called out. Shared definitions and hidden evidence remain available under information.
+
+Five-demo metrics, conservative assumptions, small-fixture exhaustive comparison,
+runtime measurements, remaining dispatch/qualification limits and inspection at
+1440/820/390/320px are documented in OPERATIONS_RECOMMENDATIONS_VALIDATION.md.
+No migrations, new queries, periodic jobs, AI or optimization infrastructure were
+introduced. The remaining large-case UI-thread cost is documented rather than hidden.
+
+### 18 October — Statistics range and explicit live application
+
+Statistics and What-if share HH:mm endpoints and draggable timeline boundaries;
+Scene still accumulates from opening to the replay cursor. The analysis interval
+is not a staffing schedule.
+
+What-if calculations remain pure. An explicit **Apply to queue → live review →
+Apply now** flow now applies category-link deltas from now onward, permanently
+until edited again. It never writes a historical configuration over current rows,
+changes working hours/shifts, reschedules bookings or ends service sessions. New
+category qualification remains the owner's responsibility. Current settings may
+differ from the historical analysis; the review shows only effective live deltas.
+
+The owner/Pro-gated batch checks membership, category scope/archive state,
+revision and final coverage, including other queues affected by org categories.
+All handoffs commit together through existing temporal triggers. A stale review
+or loss of last coverage is rejected without partial updates. Queue advisory
+locks serialize starts/bookings; a short link-table write lock also covers legacy
+writers. It has a three-second lock timeout and is never held during UI review.
+Apply is bounded to 100 changed operators and 100 added/removed categories per
+person; organizations over 500 queues need a narrower server-side review before
+using this flow.
+
+Existing services remain visible to their participating operator after category
+removal, including reload. They may finish, but cannot call/start new work in the
+removed category. A called ticket without a service session stays in the common
+category pool; no personal association is invented. Queue invalidation signals
+refresh coverage and service scope after commit. Existing future bookings remain
+valid even if lower capacity increases waiting; no cancellations are fabricated.
+No migration, job, archive or automatic apply/rollback was introduced.

@@ -79,7 +79,12 @@ export async function ticketRoutes(app: FastifyInstance) {
     // Best-effort confirmation email; the booking itself never fails on mail.
     if (emailConfigured()) {
       const [queueInfo] = await sql<
-        { name: string; organization_name: string | null; timezone: string; default_locale: string | null }[]
+        {
+          name: string;
+          organization_name: string | null;
+          timezone: string;
+          default_locale: string | null;
+        }[]
       >`
         select name, organization_name, timezone, default_locale
         from queues_with_content where id = ${queueId}`;
@@ -166,10 +171,12 @@ export async function ticketRoutes(app: FastifyInstance) {
             ? 403
             : result.code === 'not_found'
               ? 404
-              : ['operator_busy', 'shift_required', 'shift_paused'].includes(result.code)
+              : ['operator_busy', 'shift_required', 'shift_paused', 'ineligible_operator'].includes(
+                    result.code,
+                  )
                 ? 409
                 : 400;
-        return reply.code(code).send({ error: result.error });
+        return reply.code(code).send({ error: result.error, code: result.code });
       }
       return { ticket: result.ticket };
     },

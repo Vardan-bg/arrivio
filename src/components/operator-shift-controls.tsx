@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { Play, Pause, Square, RefreshCw } from 'lucide-react-native';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
@@ -84,6 +85,7 @@ export function OperatorShiftControls({
       {!known && !busy && (
         <Button
           title={t('common.retry')}
+          icon={RefreshCw}
           onPress={() => {
             setBusy(true);
             void load()
@@ -98,6 +100,7 @@ export function OperatorShiftControls({
           {!shift ? (
             <Button
               title={t('operations.shift.start')}
+              icon={Play}
               disabled={busy}
               onPress={() => void change('start')}
             />
@@ -105,11 +108,13 @@ export function OperatorShiftControls({
             <>
               <Button
                 title={t(`operations.shift.${shift.available ? 'pause' : 'resume'}`)}
+                icon={shift.available ? Pause : Play}
                 disabled={busy}
                 onPress={() => void change(shift.available ? 'pause' : 'resume')}
               />
               <Button
                 title={t('operations.shift.end')}
+                icon={Square}
                 disabled={busy}
                 onPress={() => void change('end')}
               />
