@@ -13,6 +13,7 @@ import { ThemedView } from '@/components/themed-view';
 import { EventCard } from '@/components/event-card';
 import { PublicLink } from '@/components/public-link';
 import { MyPlacesList } from '@/components/my-places';
+import { HomeNavigation, type HomeTab } from '@/components/home-navigation';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { RecordGrid } from '@/components/record-grid';
 import { SegmentedControl } from '@/components/segmented-control';
@@ -42,7 +43,7 @@ export default function UserDashboard() {
   const theme = useTheme();
   const { locale = 'en' } = useLocalSearchParams<{ locale: string }>();
   const { user } = useAuth();
-  const [tab, setTab] = useState<'browse' | 'my'>('browse');
+  const [tab, setTab] = useState<HomeTab>('browse');
   const [refreshKey, setRefreshKey] = useState(0);
   const { location } = useLocation();
   // Prerendered discovery feed (build cache during SSG, serialized payload on
@@ -116,7 +117,7 @@ export default function UserDashboard() {
 
   // Tabs don't refocus the screen, so remount the places list on switch (a
   // remount re-runs its focus load).
-  function switchTab(next: 'browse' | 'my') {
+  function switchTab(next: HomeTab) {
     setTab(next);
     setRefreshKey((k) => k + 1);
   }
@@ -173,22 +174,7 @@ export default function UserDashboard() {
       {initialFeed ? <SeoData cacheKey={`home:${locale}`} data={initialFeed} /> : null}
       {/* Guests have no places: show only the browse feed, and no tab row (a
           lone tab would be dead chrome; the header already offers Sign in). */}
-      {user && (
-        <ThemedView style={styles.tabRow}>
-          <Pressable
-            style={[styles.tab, tab === 'browse' && { backgroundColor: theme.backgroundSelected }]}
-            onPress={() => switchTab('browse')}
-          >
-            <ThemedText>{t('home.browse')}</ThemedText>
-          </Pressable>
-          <Pressable
-            style={[styles.tab, tab === 'my' && { backgroundColor: theme.backgroundSelected }]}
-            onPress={() => switchTab('my')}
-          >
-            <ThemedText>{t('places.title')}</ThemedText>
-          </Pressable>
-        </ThemedView>
-      )}
+      {user && <HomeNavigation value={tab} onChange={switchTab} />}
 
       {!user || tab === 'browse' ? (
         <RefreshableScrollView
@@ -305,14 +291,6 @@ export default function UserDashboard() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn(MaxWideWidth) },
-  tabRow: {
-    flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.two,
-    marginTop: Spacing.two,
-    ...contentColumn(MaxWideWidth),
-  },
-  tab: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16 },
   chipRow: { gap: Spacing.two, paddingVertical: Spacing.one },
   chipWrap: {
     flexDirection: 'row',
