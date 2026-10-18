@@ -78,6 +78,7 @@ const script = [
   `truncate table ${truncateList} cascade;`,
   authData,
   publicData,
+  'set search_path = public, extensions;',
   resetDevPasswords,
   'set session_replication_role = default;',
 ].join('\n');
