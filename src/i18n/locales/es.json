@@ -539,6 +539,59 @@
   "premium": {
     "tooltip": "Premium — ver qué incluye"
   },
+  "adminDash": {
+    "title": "Panel de plataforma",
+    "tabOverview": "Resumen",
+    "tabUsers": "Usuarios",
+    "tabQueues": "Colas",
+    "kpiUsers": "Usuarios",
+    "kpiOrgs": "Organizaciones",
+    "kpiQueues": "Colas",
+    "kpiActiveQueues": "Colas activas",
+    "kpiBookings7d": "Reservas 7d",
+    "kpiBookings30d": "Reservas 30d",
+    "kpiRsvps7d": "Confirmaciones 7d",
+    "kpiRsvps30d": "Confirmaciones 30d",
+    "chartTitle": "Nuevos por día",
+    "metric": {
+      "users": "Usuarios",
+      "orgs": "Orgs",
+      "queues": "Colas",
+      "bookings": "Reservas",
+      "rsvps": "RSVP"
+    },
+    "subscriptionsTitle": "Suscripciones",
+    "kind": {
+      "owner": "Propietario",
+      "consumer": "Consumidor"
+    },
+    "subActive": "{{active}} activas / {{total}} total",
+    "signalsTitle": "Señales de salud",
+    "signalStuckPayments": "Pagos atascados",
+    "signalStuckPaymentsHint": "Intenciones de pago pendientes de más de 1 hora",
+    "signalBacklog": "Recordatorios atrasados",
+    "signalBacklogHint": "Notificaciones pendientes de más de 1 hora",
+    "signalFailedNotifications": "Notificaciones fallidas (7d)",
+    "signalFailedNotificationsHint": "Fallos de envío push/email en los últimos 7 días",
+    "signalEmailFailures": "Emails fallidos (7d)",
+    "signalEmailFailuresHint": "Rechazos del proveedor en los últimos 7 días",
+    "signalUnstaffed": "Colas activas sin personal",
+    "signalUnstaffedHint": "Colas activas sin operador",
+    "searchUser": "Buscar por email o nombre",
+    "searchQueue": "Buscar por nombre de cola",
+    "noUsers": "Ningún usuario coincide.",
+    "noQueues": "Ninguna cola coincide.",
+    "userTickets": "{{total}} tickets · {{active}} activos",
+    "tagAdmin": "Admin",
+    "tagUnstaffed": "Sin personal",
+    "allStatuses": "Todos los estados",
+    "queueStatus": {
+      "active": "Activa",
+      "paused": "Pausada",
+      "closed": "Cerrada"
+    },
+    "queueActiveTickets": "{{count}} activos"
+  },
   "admin": {
     "title": "Revisión de organizaciones",
     "noPending": "No hay organizaciones pendientes de revisión.",

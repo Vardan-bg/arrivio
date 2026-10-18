@@ -102,6 +102,10 @@ export default function AppLayout() {
           options={{ title: t('admin.title'), headerBackTitle: t('common.back') }}
         />
         <Stack.Screen
+          name="admin/index"
+          options={{ title: t('adminDash.title'), headerBackTitle: t('common.back') }}
+        />
+        <Stack.Screen
           name="account/subscription"
           options={{ title: t('account.subscription'), headerBackTitle: t('common.back') }}
         />

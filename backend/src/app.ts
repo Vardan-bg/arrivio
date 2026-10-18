@@ -27,6 +27,7 @@ import { realtime } from './plugins/realtime';
 import { attendanceRoutes } from './routes/attendance';
 import { placeRoutes } from './routes/places';
 import { operationsRoutes } from './routes/operations';
+import { adminRoutes } from './routes/admin';
 
 export async function buildApp(options: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: options.logger ?? true });
@@ -62,6 +63,7 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
   await app.register(attendanceRoutes);
   await app.register(placeRoutes);
   await app.register(operationsRoutes);
+  await app.register(adminRoutes);
   await app.register(realtime);
 
   return app;
