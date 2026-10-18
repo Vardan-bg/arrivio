@@ -57,6 +57,8 @@ export type HomeFeed = {
 export type CategoryFeed = { orgs: OrgWithDistance[]; events: DiscoveryOccurrence[] };
 
 export type OrgQueueItem = {
+  category?: string;
+  coverImageUrl?: string | null;
   id: string;
   name: string;
   description: string | null;
@@ -231,12 +233,15 @@ function buildLocale(raw: RawDiscovery, locale: string): void {
   const byOrg = new Map<string, OrgQueueItem[]>();
   for (const q of raw.queues) {
     if (!q.organization_id || !orgName.has(q.organization_id)) continue;
+    if (q.mode !== 'booking' && q.mode !== 'queue') continue;
     const cat = byCategory.get(q.category) ?? new Map<string, number>();
     cat.set(q.organization_id, (cat.get(q.organization_id) ?? 0) + 1);
     byCategory.set(q.category, cat);
     const list = byOrg.get(q.organization_id) ?? [];
     const text = resolveEntityContent(q.translations, locale, q.default_locale);
     list.push({
+      category: q.category,
+      coverImageUrl: q.cover_image_url,
       id: q.id,
       name: text.name ?? '',
       description: text.description,
@@ -248,7 +253,6 @@ function buildLocale(raw: RawDiscovery, locale: string): void {
   for (const [category, orgCounts] of byCategory) {
     const rows: OrgWithDistance[] = [...orgCounts.entries()]
       .map(([orgId, queueCount]) => {
-        const o = raw.orgs.find((x) => x.id === orgId)!;
         return {
           id: orgId,
           name: orgName.get(orgId) ?? null,
@@ -268,8 +272,11 @@ function buildLocale(raw: RawDiscovery, locale: string): void {
   const popular = [...events].sort((a, b) => b.goingCount - a.goingCount).slice(0, 10);
 
   // Fill each category's events now that they exist.
-  for (const category of byCategory.keys()) {
-    const feed = cache.get(`category:${category}:${locale}`) as CategoryFeed;
+  for (const category of new Set([...byCategory.keys(), ...events.map((e) => e.category)])) {
+    const feed = (cache.get(`category:${category}:${locale}`) as CategoryFeed | undefined) ?? {
+      orgs: [],
+      events: [],
+    };
     cache.set(`category:${category}:${locale}`, {
       ...feed,
       events: events.filter((e) => e.category === category),
@@ -284,11 +291,7 @@ function buildLocale(raw: RawDiscovery, locale: string): void {
   const today = events.filter((e) => within(e, ranges.today));
   const weekend = events.filter((e) => within(e, ranges.weekend));
   const upcoming = events.filter((e) => within(e, ranges.upcoming));
-  const range: HomeFeed['range'] = today.length
-    ? 'today'
-    : weekend.length
-      ? 'weekend'
-      : 'upcoming';
+  const range: HomeFeed['range'] = today.length ? 'today' : weekend.length ? 'weekend' : 'upcoming';
   const initial = today.length ? today : weekend.length ? weekend : upcoming;
   cache.set('home:' + locale, { services, popular, events: initial, range } satisfies HomeFeed);
 }

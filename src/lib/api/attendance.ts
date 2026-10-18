@@ -128,6 +128,8 @@ export type DiscoveryOccurrence = {
 };
 
 export type OccurrenceFeedParams = {
+  period?: 'upcoming' | 'past';
+  offset?: number;
   category?: string;
   city?: string;
   from?: string;
@@ -143,6 +145,8 @@ export async function getOccurrenceFeed(
   params: OccurrenceFeedParams = {},
 ): Promise<DiscoveryOccurrence[]> {
   const query = new URLSearchParams();
+  if (params.period) query.set('period', params.period);
+  if (params.offset != null) query.set('offset', String(params.offset));
   if (params.category) query.set('category', params.category);
   if (params.city) query.set('city', params.city);
   if (params.from) query.set('from', params.from);
@@ -296,7 +300,9 @@ export async function getMyAttendanceRegistration(
     registration: AttendanceRegistration | null;
     qrData?: string;
     recoveryCode?: string;
-  }>(`/api/attendance/occurrences/${occurrenceId}/my-registration?locale=${encodeURIComponent(locale)}`);
+  }>(
+    `/api/attendance/occurrences/${occurrenceId}/my-registration?locale=${encodeURIComponent(locale)}`,
+  );
   if (!response.registration || !response.occurrence) return null;
   return {
     occurrence: response.occurrence,

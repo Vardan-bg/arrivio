@@ -1,7 +1,9 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import { EntityCover } from '@/components/entity-cover';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
@@ -41,7 +43,11 @@ export default function OrgQueuesScreen() {
   // Prerendered queue list (build cache / serialized payload); the effect below
   // refines it on the client.
   const initialQueues = readInitialDiscovery<OrgQueueItem[]>(`orgqueues:${id}:${locale}`);
-  const [queues, setQueues] = useState<OrgQueueItem[]>(initialQueues ?? []);
+  const [queues, setQueues] = useState<OrgQueueItem[]>(
+    (initialQueues ?? []).filter(
+      (q) => (q.mode === 'booking' || q.mode === 'queue') && (!category || q.category === category),
+    ),
+  );
   const [loading, setLoading] = useState(initialQueues == null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -54,6 +60,8 @@ export default function OrgQueuesScreen() {
         name: q.name ?? '',
         description: q.description,
         mode: q.mode,
+        category: q.category,
+        coverImageUrl: q.cover_image_url,
         waitingCount: q.waitingCount,
       })),
     );
@@ -95,6 +103,12 @@ export default function OrgQueuesScreen() {
           refreshing={refreshing}
           onRefresh={onRefresh}
           contentContainerStyle={styles.list}
+          ListHeaderComponent={
+            <View style={styles.heading}>
+              <ThemedText type="subtitle">{t('browse.queuesTitle')}</ThemedText>
+              <ThemedText themeColor="textSecondary">{t('browse.chooseQueue')}</ThemedText>
+            </View>
+          }
           ListEmptyComponent={
             <ThemedView style={styles.center}>
               <ThemedText>{t('browse.noQueues')}</ThemedText>
@@ -103,14 +117,29 @@ export default function OrgQueuesScreen() {
           renderItem={({ item }) => (
             <PublicLink href={`${lhref('/queues/', locale)}${item.id}`} label={item.name}>
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-                <ThemedText type="subtitle">{item.name}</ThemedText>
-                {item.description && <ThemedText type="small">{item.description}</ThemedText>}
-                <ThemedView style={styles.metaRow}>
-                  <ThemedText type="small">{t(`queue.modeName.${item.mode}`)}</ThemedText>
-                  <ThemedText type="small">
-                    {t('browse.waiting', { count: item.waitingCount })}
-                  </ThemedText>
-                </ThemedView>
+                <EntityCover
+                  uri={item.coverImageUrl}
+                  category={item.category}
+                  size="sm"
+                  style={styles.cover}
+                />
+                <View style={styles.body}>
+                  <ThemedText type="smallBold">{item.name}</ThemedText>
+                  {item.description && (
+                    <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                      {item.description}
+                    </ThemedText>
+                  )}
+                  <ThemedView style={styles.metaRow}>
+                    <ThemedText type="small">{t(`queue.modeName.${item.mode}`)}</ThemedText>
+                    {item.mode === 'queue' ? (
+                      <ThemedText type="small">
+                        {t('browse.waiting', { count: item.waitingCount })}
+                      </ThemedText>
+                    ) : null}
+                  </ThemedView>
+                </View>
+                <ChevronRight size={20} color={theme.textSecondary} />
               </ThemedView>
             </PublicLink>
           )}
@@ -129,7 +158,23 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     padding: Spacing.four,
   },
-  list: { padding: Spacing.four, gap: Spacing.three },
-  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, borderWidth: 1 },
+  list: {
+    padding: Spacing.four,
+    gap: Spacing.three,
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
+  },
+  heading: { gap: Spacing.two, marginBottom: Spacing.three },
+  cover: { width: 72, height: 72, borderRadius: 16 },
+  body: { flex: 1, gap: Spacing.one },
+  card: {
+    padding: Spacing.three,
+    borderRadius: 20,
+    gap: Spacing.three,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });

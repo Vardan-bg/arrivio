@@ -191,6 +191,21 @@ describe('attendance discovery feed', () => {
     expect(fallback.queueName).toBe('discovery-event');
   });
 
+  it('exposes finished events only through the explicit paged archive', async () => {
+    const result = await feed('?period=past&category=community&city=Yerevan');
+    expect(result.occurrences.map((o) => o.id)).toContain(pastOccurrenceId);
+    expect(result.occurrences.map((o) => o.id)).not.toContain(occurrenceId);
+    expect(result.occurrences.every((o) => new Date(String(o.endsAt)).getTime() < Date.now())).toBe(true);
+    const first = await feed('?period=past&category=community&limit=1');
+    const second = await feed('?period=past&category=community&limit=1&offset=1');
+    expect(second.occurrences.map((o) => o.id)).not.toContain(first.occurrences[0]?.id);
+    const app = await getApp();
+    for (const query of ['period=all', 'offset=-1', 'offset=1.5', 'offset=nope']) {
+      const response = await app.inject({ method: 'GET', url: `/api/attendance/occurrences?${query}` });
+      expect(response.statusCode).toBe(400);
+    }
+  });
+
   it('filters by category and city without leaking other rows', async () => {
     const byCategory = await feed('?category=community');
     expect(byCategory.occurrences.map((o) => o.id)).toContain(occurrenceId);

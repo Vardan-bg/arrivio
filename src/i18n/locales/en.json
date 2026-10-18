@@ -750,6 +750,15 @@
     "useGps": "Use my current location"
   },
   "browse": {
+    "categoryHint": "Find a service to book or an event to attend.",
+    "chooseOrg": "Choose an organization to explore its services.",
+    "upcoming": "Upcoming",
+    "pastEvents": "Past events",
+    "noPastEvents": "No past events in this category yet.",
+    "loadMore": "Load more events",
+    "loadError": "Could not load this page. Please try again.",
+    "chooseQueue": "Choose a service to view details and book.",
+    "categoriesHint": "Explore services and events, your way.",
     "title": "Browse",
     "subtitle": "By category",
     "noOrgs": "No organizations in this category yet.",

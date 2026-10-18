@@ -29,6 +29,7 @@ export async function getOrgsByCategory(
     .eq('category', category)
     .eq('status', 'active')
     .eq('visibility', 'listed')
+    .in('mode', ['booking', 'queue'])
     .not('organization_id', 'is', null);
   if (!queues || queues.length === 0) return [];
 
@@ -81,6 +82,8 @@ export async function getOrgActiveQueues(
     .from('queues_with_content')
     .select('*')
     .eq('organization_id', orgId)
+    .eq('visibility', 'listed')
+    .in('mode', ['booking', 'queue'])
     .eq('status', 'active');
   if (category) query = query.eq('category', category);
   const { data: queues } = await query.order('created_at', { ascending: false });
@@ -127,7 +130,11 @@ export async function getQueueLiveStats(queueId: string): Promise<QueueLiveStats
   let avgServiceMin: number | null = null;
   if (served && served.length > 0) {
     const durations = served
-      .map((tk) => (new Date(tk.completion_time!).getTime() - new Date(tk.service_start_time!).getTime()) / 60000)
+      .map(
+        (tk) =>
+          (new Date(tk.completion_time!).getTime() - new Date(tk.service_start_time!).getTime()) /
+          60000,
+      )
       .filter((d) => d > 0 && d < 240);
     if (durations.length > 0) {
       avgServiceMin = durations.reduce((a, b) => a + b, 0) / durations.length;

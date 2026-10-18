@@ -789,6 +789,8 @@ export type DiscoveryOccurrence = {
 };
 
 export type OccurrenceFeedFilters = {
+  period?: 'upcoming' | 'past';
+  offset?: number;
   category?: string;
   city?: string;
   from?: string;
@@ -841,7 +843,7 @@ function mapDiscoveryOccurrence(
 }
 
 /**
- * Public discovery feed: upcoming occurrences of listed, active queues that
+ * Public discovery feed: upcoming occurrences (or the explicit past archive) of listed, active queues that
  * belong to confirmed organizations. The featured ordering term is a
  * placeholder for future paid/premium placement (nothing writes
  * queues.featured_until yet — see DISCOVERY_PLAN.md section 10).
@@ -849,9 +851,7 @@ function mapDiscoveryOccurrence(
 export async function listOccurrences(
   filters: OccurrenceFeedFilters,
 ): Promise<DiscoveryOccurrence[]> {
-  const categoryClause = filters.category
-    ? sql`and q.category = ${filters.category}`
-    : sql``;
+  const categoryClause = filters.category ? sql`and q.category = ${filters.category}` : sql``;
   const cityClause = filters.city ? sql`and q.city = ${filters.city}` : sql``;
   const fromDate = filters.from ? new Date(filters.from) : null;
   const toDate = filters.to ? new Date(filters.to) : null;
@@ -864,11 +864,16 @@ export async function listOccurrences(
       ? sql`and ao.starts_at < ${toDate.toISOString()}`
       : sql``;
   const limit = Math.min(Math.max(filters.limit ?? 50, 1), 100);
+  const offset = Math.max(filters.offset ?? 0, 0);
+  const periodClause =
+    filters.period === 'past' ? sql`and ao.ends_at < now()` : sql`and ao.ends_at >= now()`;
   const orderClause =
-    filters.sort === 'popular'
-      ? sql`order by going_count desc, ao.starts_at asc`
-      : sql`order by (q.featured_until is not null and q.featured_until > now()) desc,
-                ao.starts_at asc`;
+    filters.period === 'past'
+      ? sql`order by ao.starts_at desc, ao.id desc`
+      : filters.sort === 'popular'
+        ? sql`order by going_count desc, ao.starts_at asc, ao.id asc`
+        : sql`order by (q.featured_until is not null and q.featured_until > now()) desc,
+                ao.starts_at asc, ao.id asc`;
 
   const rows = await sql<DiscoveryOccurrenceDbRow[]>`
     select ao.id, ao.queue_id, q.category, q.latitude, q.longitude, q.cover_image_url,
@@ -882,13 +887,13 @@ export async function listOccurrences(
       and q.status = 'active'
       and q.visibility = 'listed'
       and q.organization_status = 'confirmed'
-      and ao.ends_at >= now()
+      ${periodClause}
       ${categoryClause}
       ${cityClause}
       ${fromClause}
       ${toClause}
     ${orderClause}
-    limit ${limit}`;
+    limit ${limit} offset ${offset}`;
   return rows.map((row) => mapDiscoveryOccurrence(row, filters.locale));
 }
 

@@ -1,5 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { StyleSheet, View } from 'react-native';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import { EntityCover } from '@/components/entity-cover';
+import { RecordGrid } from '@/components/record-grid';
+import { ThemedView } from '@/components/themed-view';
+import { useTheme } from '@/hooks/use-theme';
 
 import { PublicLink } from '@/components/public-link';
 import { PublicShell } from '@/components/public/public-shell';
@@ -14,6 +20,7 @@ import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 export default function PublicBrowse() {
   const { locale = 'en' } = useLocalSearchParams<{ locale: string }>();
   const { t } = useTranslation();
+  const theme = useTheme();
   const meta = generateSeo({
     entity: {
       kind: 'static',
@@ -28,17 +35,38 @@ export default function PublicBrowse() {
   return (
     <>
       <SeoHead meta={meta} />
-      <PublicShell title={t('browse.title')} description={t('browse.subtitle')}>
-        {QUEUE_CATEGORIES.map((category) => (
-          <PublicLink
-            key={category.value}
-            href={`${lhref('/browse/', locale)}${category.value}`}
-            label={t(category.labelKey)}
-          >
-            <ThemedText>{t(category.labelKey)}</ThemedText>
-          </PublicLink>
-        ))}
+      <PublicShell title={t('browse.title')} description={t('browse.categoriesHint')}>
+        <RecordGrid view="grid" minItemWidth={260}>
+          {QUEUE_CATEGORIES.map((category) => (
+            <PublicLink
+              key={category.value}
+              href={`${lhref('/browse/', locale)}${category.value}`}
+              label={t(category.labelKey)}
+            >
+              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+                <EntityCover category={category.value} size="sm" style={styles.cover} />
+                <View style={styles.label}>
+                  <ThemedText type="smallBold">{t(category.labelKey)}</ThemedText>
+                </View>
+                <ChevronRight size={18} color={theme.textSecondary} />
+              </ThemedView>
+            </PublicLink>
+          ))}
+        </RecordGrid>
       </PublicShell>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  card: {
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  cover: { width: 52, height: 52, borderRadius: 14 },
+  label: { flex: 1 },
+});

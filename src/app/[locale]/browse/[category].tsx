@@ -1,11 +1,15 @@
 import { lhref } from '@/lib/i18n/href';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Building2 from 'lucide-react-native/icons/building';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { EventCard } from '@/components/event-card';
+import { Button } from '@/components/button';
+import { EntityCover } from '@/components/entity-cover';
 import { PublicLink } from '@/components/public-link';
 import { RefreshableFlatList } from '@/components/refreshable';
 import { SegmentedControl } from '@/components/segmented-control';
@@ -17,7 +21,6 @@ import { useLocation } from '@/contexts/location';
 import { getOrgsByCategory, type OrgWithDistance } from '@/lib/api/browse';
 import { getOccurrenceFeed, type DiscoveryOccurrence } from '@/lib/api/attendance';
 import { readInitialDiscovery, type CategoryFeed } from '@/lib/public/discovery';
-import { feedRanges } from '@/lib/discovery';
 import { getCategory, QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { SeoData, SeoHead } from '@/components/seo-head';
 import { generateSeo } from '@/lib/seo/generator';
@@ -55,26 +58,44 @@ export default function CategoryOrgsScreen() {
   const [orgs, setOrgs] = useState<OrgWithDistance[]>(initialFeed?.orgs ?? []);
   const [events, setEvents] = useState<DiscoveryOccurrence[]>(initialFeed?.events ?? []);
   const [view, setView] = useState<CategoryView>('bookings');
+  const [period, setPeriod] = useState<'upcoming' | 'past'>('upcoming');
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const requestId = useRef(0);
   const [loading, setLoading] = useState(initialFeed == null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     if (!category) return;
-    const window = feedRanges().upcoming;
+    const current = ++requestId.current;
+    setError(false);
+    setLoadingMore(false);
     const [orgRows, eventRows] = await Promise.all([
-      getOrgsByCategory(category, location.latitude, location.longitude, locale).catch(() => []),
-      getOccurrenceFeed({ category, from: window.from, to: window.to, limit: 30, locale }).catch(
-        () => [],
-      ),
+      getOrgsByCategory(category, location.latitude, location.longitude, locale),
+      getOccurrenceFeed({ category, period, limit: 30, locale }),
     ]);
+    if (current !== requestId.current) return;
     setOrgs(orgRows);
     setEvents(eventRows);
-  }, [category, location.latitude, location.longitude, locale]);
+    setMore(eventRows.length === 30);
+  }, [category, location.latitude, location.longitude, locale, period]);
 
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
-      void load().finally(() => setLoading(false));
+      let active = true;
+      void load()
+        .catch(() => {
+          if (active) setError(true);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+        requestId.current += 1;
+      };
     }, [load]),
   );
 
@@ -82,33 +103,105 @@ export default function CategoryOrgsScreen() {
     setRefreshing(true);
     try {
       await load();
+    } catch {
+      setError(true);
     } finally {
       setRefreshing(false);
     }
   }, [load]);
 
+  const loadMore = async () => {
+    const current = requestId.current;
+    setLoadingMore(true);
+    setError(false);
+    try {
+      const rows = await getOccurrenceFeed({
+        category,
+        period,
+        locale,
+        offset: events.length,
+        limit: 30,
+      });
+      if (current !== requestId.current) return;
+      setEvents((previous) => [...previous, ...rows]);
+      setMore(rows.length === 30);
+    } catch {
+      if (current === requestId.current) setError(true);
+    } finally {
+      if (current === requestId.current) setLoadingMore(false);
+    }
+  };
+
   const catMeta = category ? getCategory(category) : undefined;
   const title = catMeta ? t(catMeta.labelKey) : (category ?? '');
-  const showSegments = orgs.length > 0 && events.length > 0;
-  const effectiveView: CategoryView = showSegments
-    ? view
-    : events.length > 0
-      ? 'events'
-      : 'bookings';
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title, headerBackTitle: t('common.back') }} />
+      <Stack.Screen options={{ title: t('browse.title'), headerBackTitle: t('common.back') }} />
       <SeoHead meta={seoMeta} />
       {initialFeed ? (
         <SeoData cacheKey={`category:${category}:${locale}`} data={initialFeed} />
+      ) : null}
+      <View style={styles.heading}>
+        <View style={styles.headingRow}>
+          <EntityCover category={category} size="sm" style={styles.categoryCover} />
+          <View style={styles.headingText}>
+            <ThemedText type="subtitle">{title}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('browse.categoryHint')}
+            </ThemedText>
+          </View>
+        </View>
+        <SegmentedControl
+          options={[
+            { value: 'bookings', label: t('home.bookings') },
+            { value: 'events', label: t('home.events') },
+          ]}
+          value={view}
+          onChange={(value) => setView(value as CategoryView)}
+        />
+        {view === 'events' ? (
+          <SegmentedControl
+            options={[
+              { value: 'upcoming', label: t('browse.upcoming') },
+              { value: 'past', label: t('browse.pastEvents') },
+            ]}
+            value={period}
+            onChange={(value) => {
+              if (value === period) return;
+              setEvents([]);
+              setMore(false);
+              setPeriod(value as 'upcoming' | 'past');
+            }}
+          />
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('browse.chooseOrg')}
+          </ThemedText>
+        )}
+      </View>
+      {error ? (
+        <View style={styles.notice}>
+          <ThemedText type="small">{t('browse.loadError')}</ThemedText>
+          <Button title={t('common.retry')} variant="secondary" onPress={onRefresh} />
+        </View>
       ) : null}
       {loading ? (
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
-      ) : effectiveView === 'events' ? (
+      ) : view === 'events' ? (
         <RefreshableFlatList
+          ListFooterComponent={
+            more ? (
+              <Button
+                title={t('browse.loadMore')}
+                variant="secondary"
+                loading={loadingMore}
+                onPress={loadMore}
+              />
+            ) : null
+          }
           data={events}
           keyExtractor={(e) => e.id}
           refreshing={refreshing}
@@ -116,22 +209,10 @@ export default function CategoryOrgsScreen() {
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <ThemedView style={styles.center}>
-              <ThemedText>{t('browse.noEvents')}</ThemedText>
+              <ThemedText>
+                {t(period === 'past' ? 'browse.noPastEvents' : 'browse.noEvents')}
+              </ThemedText>
             </ThemedView>
-          }
-          ListHeaderComponent={
-            showSegments ? (
-              <ThemedView style={styles.segments}>
-                <SegmentedControl
-                  options={[
-                    { value: 'bookings', label: t('home.bookings') },
-                    { value: 'events', label: t('home.events') },
-                  ]}
-                  value={view}
-                  onChange={(value) => setView(value as CategoryView)}
-                />
-              </ThemedView>
-            ) : null
           }
           renderItem={({ item }) => (
             <EventCard
@@ -153,40 +234,29 @@ export default function CategoryOrgsScreen() {
               <ThemedText>{t('browse.noOrgs')}</ThemedText>
             </ThemedView>
           }
-          ListHeaderComponent={
-            showSegments ? (
-              <ThemedView style={styles.segments}>
-                <SegmentedControl
-                  options={[
-                    { value: 'bookings', label: t('home.bookings') },
-                    { value: 'events', label: t('home.events') },
-                  ]}
-                  value={view}
-                  onChange={(value) => setView(value as CategoryView)}
-                />
-              </ThemedView>
-            ) : null
-          }
           renderItem={({ item }) => (
             <PublicLink
               href={`${lhref('/browse/org/', locale)}${item.id}?category=${category}`}
               label={item.name ?? ''}
             >
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-                <ThemedText type="subtitle">{item.name}</ThemedText>
-                {item.address && <ThemedText type="small">{item.address}</ThemedText>}
-                <ThemedView style={styles.metaRow}>
-                  <ThemedText type="small">
-                    {t('browse.queueCount', { count: item.queueCount })}
-                  </ThemedText>
-                  {item.distanceKm != null && (
-                    <ThemedText type="small">
-                      {item.distanceKm < 1
-                        ? `${Math.round(item.distanceKm * 1000)} m`
-                        : `${item.distanceKm.toFixed(1)} km`}
-                    </ThemedText>
-                  )}
-                </ThemedView>
+                <View style={[styles.orgIcon, { backgroundColor: theme.backgroundElement }]}>
+                  <Building2 size={24} color={theme.primary} />
+                </View>
+                <View style={styles.orgBody}>
+                  <ThemedText type="smallBold">{item.name}</ThemedText>
+                  {item.address && <ThemedText type="small">{item.address}</ThemedText>}
+                  <ThemedView style={styles.metaRow}>
+                    {item.distanceKm != null && (
+                      <ThemedText type="small">
+                        {item.distanceKm < 1
+                          ? `${Math.round(item.distanceKm * 1000)} m`
+                          : `${item.distanceKm.toFixed(1)} km`}
+                      </ThemedText>
+                    )}
+                  </ThemedView>
+                </View>
+                <ChevronRight size={20} color={theme.textSecondary} />
               </ThemedView>
             </PublicLink>
           )}
@@ -205,8 +275,34 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     padding: Spacing.four,
   },
-  list: { padding: Spacing.four, gap: Spacing.three },
+  list: {
+    padding: Spacing.four,
+    gap: Spacing.three,
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
+  },
+  heading: {
+    padding: Spacing.four,
+    gap: Spacing.three,
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
+  },
+  headingRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  headingText: { flex: 1, gap: Spacing.one },
+  categoryCover: { width: 56, height: 56, borderRadius: 16 },
+  orgIcon: { padding: Spacing.three, borderRadius: 16 },
+  orgBody: { flex: 1, gap: Spacing.one },
+  notice: { padding: Spacing.three, gap: Spacing.two, alignItems: 'center' },
   segments: { marginBottom: Spacing.one },
-  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, borderWidth: 1 },
+  card: {
+    padding: Spacing.four,
+    borderRadius: 20,
+    gap: Spacing.three,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });

@@ -221,10 +221,19 @@ export async function attendanceRoutes(app: FastifyInstance) {
       to?: string;
       limit?: string;
       sort?: string;
+      period?: string;
+      offset?: string;
       locale?: string;
     };
   }>('/api/attendance/occurrences', async (request, reply) => {
-    const { category, city, from, to, limit, sort, locale } = request.query;
+    const { category, city, from, to, limit, sort, locale, period, offset } = request.query;
+    if (period && period !== 'upcoming' && period !== 'past') {
+      return reply.code(400).send({ error: 'Invalid period' });
+    }
+    const parsedOffset = offset === undefined ? 0 : Number(offset);
+    if (!Number.isSafeInteger(parsedOffset) || parsedOffset < 0) {
+      return reply.code(400).send({ error: 'Invalid offset' });
+    }
     if (from && !Number.isFinite(new Date(from).getTime())) {
       return reply.code(400).send({ error: 'Invalid from' });
     }
@@ -239,6 +248,8 @@ export async function attendanceRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: 'Invalid limit' });
     }
     const occurrences = await listOccurrences({
+      period: period === 'past' ? 'past' : 'upcoming',
+      offset: parsedOffset,
       category,
       city,
       from,
