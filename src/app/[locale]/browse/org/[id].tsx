@@ -10,7 +10,7 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { RefreshableFlatList } from '@/components/refreshable';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn, MaxWideWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { getOrgActiveQueues } from '@/lib/api/browse';
 import { EntitySeo } from '@/components/public/entity-seo';
@@ -158,19 +158,13 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     padding: Spacing.four,
   },
-  list: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    width: '100%',
-    maxWidth: 960,
-    alignSelf: 'center',
-  },
+  list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn(MaxWideWidth) },
   heading: { gap: Spacing.two, marginBottom: Spacing.three },
   cover: { width: 72, height: 72, borderRadius: 16 },
   body: { flex: 1, gap: Spacing.one },
   card: {
     padding: Spacing.three,
-    borderRadius: 20,
+    borderRadius: Spacing.three,
     gap: Spacing.three,
     borderWidth: 1,
     flexDirection: 'row',

@@ -11,7 +11,7 @@ import { QRScanner } from '@/components/qr-scanner';
 import { AttendanceStaffConsole } from '@/components/attendance-staff-console';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { getQueueModeConfig } from '@/lib/queue-modes';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
   header: { padding: Spacing.four, gap: Spacing.one },
   tabRow: { flexDirection: 'row', paddingHorizontal: Spacing.four, gap: Spacing.two },
   tab: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 8 },
-  scroll: { padding: Spacing.four, gap: Spacing.three },
+  scroll: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   tabBody: { gap: Spacing.two },
   statsRow: { flexDirection: 'row', justifyContent: 'space-between' },
   codeCol: { alignItems: 'center', gap: Spacing.two },

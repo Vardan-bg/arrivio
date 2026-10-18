@@ -10,7 +10,7 @@ import { RefreshableScrollView } from '@/components/refreshable';
 import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
@@ -524,7 +524,7 @@ export default function SeoAdminScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { padding: Spacing.three, gap: Spacing.two },
+  scroll: { padding: Spacing.three, gap: Spacing.two, ...contentColumn() },
   filters: { gap: Spacing.two },
   search: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
@@ -551,7 +551,7 @@ const styles = StyleSheet.create({
   pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   card: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.two,
   },

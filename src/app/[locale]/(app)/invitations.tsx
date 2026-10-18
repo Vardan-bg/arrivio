@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { RefreshableFlatList } from '@/components/refreshable';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import {
@@ -90,7 +90,7 @@ export default function InvitationsPage() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
-  list: { padding: Spacing.four, gap: Spacing.three },
+  list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
   acceptBtn: {
     backgroundColor: '#4a7c59',

@@ -5,6 +5,7 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { EntityCover } from '@/components/entity-cover';
 import { RecordGrid } from '@/components/record-grid';
 import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { PublicLink } from '@/components/public-link';
@@ -60,12 +61,12 @@ export default function PublicBrowse() {
 
 const styles = StyleSheet.create({
   card: {
-    padding: 16,
-    borderRadius: 20,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: Spacing.three,
   },
   cover: { width: 52, height: 52, borderRadius: 14 },
   label: { flex: 1 },

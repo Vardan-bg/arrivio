@@ -16,6 +16,7 @@ import {
   getRoster,
   listMyRegistrations,
   listOccurrences,
+  listPublicQueueOccurrences,
   listQueueOccurrences,
   markNoShow,
   rsvp,
@@ -210,6 +211,18 @@ export async function attendanceRoutes(app: FastifyInstance) {
       );
       if (!occurrence) return reply.code(404).send({ error: 'Occurrence not found' });
       return { occurrence };
+    },
+  );
+
+  /** Public date list for a queue's attendance page (upcoming + history). */
+  app.get<{ Params: { queueId: string }; Querystring: { locale?: string } }>(
+    '/api/attendance/queues/:queueId/occurrences/public',
+    async (request) => {
+      const occurrences = await listPublicQueueOccurrences(
+        request.params.queueId,
+        request.query.locale,
+      );
+      return { occurrences };
     },
   );
 

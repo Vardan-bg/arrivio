@@ -107,6 +107,20 @@ export async function getNextAttendanceOccurrence(
   }
 }
 
+/**
+ * All dates of an attendance queue for its public page: upcoming and history,
+ * cancelled dates included. Guests can RSVP from an event page (no account).
+ */
+export async function getPublicQueueOccurrences(
+  queueId: string,
+  locale: string = getCurrentLocale(),
+): Promise<AttendanceOccurrence[]> {
+  const { occurrences } = await apiFetch<{ occurrences: AttendanceOccurrence[] }>(
+    `/api/attendance/queues/${queueId}/occurrences/public?locale=${encodeURIComponent(locale)}`,
+  );
+  return occurrences;
+}
+
 export type DiscoveryOccurrence = {
   id: string;
   queueId: string;

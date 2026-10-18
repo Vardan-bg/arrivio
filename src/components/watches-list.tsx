@@ -9,7 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { RefreshableScrollView } from '@/components/refreshable';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   listMyWatches,
@@ -227,13 +227,7 @@ export function WatchesList() {
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    width: '100%',
-    maxWidth: 720,
-    alignSelf: 'center',
-  },
+  scroll: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   card: { gap: Spacing.one, padding: Spacing.three, borderWidth: 1, borderRadius: Spacing.three },
   row: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.one },
   badge: { marginLeft: 'auto', alignSelf: 'center' },

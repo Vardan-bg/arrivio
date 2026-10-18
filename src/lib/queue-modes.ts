@@ -37,6 +37,9 @@ export interface QueueModeConfig {
   occurrences: boolean;
   /** Subscriber freed-slot alerts (watch / offers / density). */
   freedSlots: boolean;
+  /** Operations Room (live workload/pressure console). Needs the ticket flow
+   *  with services and operators — attendance is roster-only, no room. */
+  operationsRoom: boolean;
 
   /** Status a freshly created queue starts in. */
   initialStatus: 'active' | 'paused';
@@ -61,6 +64,7 @@ export const QUEUE_MODES: Record<QueueMode, QueueModeConfig> = {
     paidTickets: true,
     occurrences: false,
     freedSlots: true,
+    operationsRoom: true,
     initialStatus: 'paused',
     requiresStaffedServiceToActivate: true,
     staffConsole: 'tickets',
@@ -81,6 +85,7 @@ export const QUEUE_MODES: Record<QueueMode, QueueModeConfig> = {
     paidTickets: false,
     occurrences: true,
     freedSlots: false,
+    operationsRoom: false,
     initialStatus: 'active',
     requiresStaffedServiceToActivate: false,
     staffConsole: 'attendance',
@@ -99,6 +104,7 @@ export const QUEUE_MODES: Record<QueueMode, QueueModeConfig> = {
     paidTickets: true,
     occurrences: false,
     freedSlots: false,
+    operationsRoom: true,
     initialStatus: 'active',
     requiresStaffedServiceToActivate: false,
     staffConsole: 'tickets',

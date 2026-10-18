@@ -10,12 +10,13 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { PremiumButton } from '@/components/premium';
 import { SlotRangePicker, type SlotRange } from '@/components/slot-range-picker';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { useQueueRealtimeSignal } from '@/hooks/use-queue-realtime';
 import { useRangeWatchers, type WatcherRange } from '@/hooks/use-range-watchers';
 import { getQueueById } from '@/lib/api/queues';
+import { getQueueModeConfig } from '@/lib/queue-modes';
 import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { supabase } from '@/lib/supabase';
 import { bookTicket, checkActiveTicket } from '@/lib/api/tickets';
@@ -122,6 +123,12 @@ export default function BookQueueScreen() {
       (async () => {
         try {
           const q = await getQueueById(id, locale);
+          // Attendance/RSVP queues have no bookable tickets; send deep links
+          // back to the queue page, which opens the event flow.
+          if (q && getQueueModeConfig(q.mode).customerFlow === 'rsvp') {
+            router.replace(`${lhref('/queues/')}${id}` as any);
+            return;
+          }
           setQueue(q as QueueRow | null);
           const orgId = (q as any)?.organization_id;
           const [queueAsgns, orgAsgns] = await Promise.all([
@@ -984,7 +991,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scroll: { padding: Spacing.four, gap: Spacing.three },
+  scroll: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   stepBody: {
     gap: Spacing.two,
     padding: Spacing.three,

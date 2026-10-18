@@ -11,16 +11,25 @@ import { router } from 'expo-router';
  * style props, so a `style` here would be silently ignored on web. Style the
  * content instead (the chip/card `ThemedView`), as `EventCard`/`ServiceCard` do,
  * so both platforms look the same.
+ *
+ * `replace` mirrors `router.replace` for links that must not stack history
+ * (the header logo's "go home").
  */
 export function PublicLink({
   href,
   children,
   label,
+  replace,
 }: {
   href: string;
   children: ReactNode;
   label?: string;
+  replace?: boolean;
 }) {
+  const navigate = () => {
+    if (replace) router.replace(href as never);
+    else router.push(href as never);
+  };
   if (Platform.OS === 'web') {
     return createElement(
       'a',
@@ -38,18 +47,14 @@ export function PublicLink({
           // Let modifier-clicks (new tab/window) behave natively.
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
-          router.push(href as never);
+          navigate();
         },
       },
       children,
     );
   }
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={label}
-      onPress={() => router.push(href as never)}
-    >
+    <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={navigate}>
       {children}
     </Pressable>
   );

@@ -11,7 +11,7 @@ import { Segmented } from '@/components/segmented';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import {
@@ -399,13 +399,7 @@ function Kpi({ label, value }: { label: string; value: number | undefined }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  list: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-  },
+  list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   kpi: {
     flexGrow: 1,

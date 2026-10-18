@@ -13,7 +13,7 @@ import { QRScanner } from '@/components/qr-scanner';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { RecordGrid } from '@/components/record-grid';
 import { ViewModeToggle } from '@/components/view-mode-toggle';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
@@ -548,7 +548,7 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     padding: Spacing.four,
   },
-  scrollContent: { paddingBottom: Spacing.four },
+  scrollContent: { paddingBottom: Spacing.four, ...contentColumn() },
   gridWrap: { paddingHorizontal: Spacing.four, marginTop: Spacing.two },
   infoCard: { padding: Spacing.four, gap: Spacing.one, borderBottomWidth: 1 },
   callNextRow: {

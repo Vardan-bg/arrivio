@@ -13,7 +13,7 @@ import { RecordGrid } from '@/components/record-grid';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ViewModeToggle } from '@/components/view-mode-toggle';
 import { useRecordsView } from '@/hooks/use-records-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { getMyPlaces, type Place, type PlaceAction, type PlaceKind } from '@/lib/api/places';
 import { cancelTicket } from '@/lib/api/tickets';
@@ -287,13 +287,7 @@ export function MyPlacesList({ locale }: { locale?: string }) {
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    width: '100%',
-    maxWidth: 720,
-    alignSelf: 'center',
-  },
+  scroll: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   card: { gap: Spacing.one, padding: Spacing.three, borderWidth: 1, borderRadius: Spacing.three },
   headerRow: {
     flexDirection: 'row',

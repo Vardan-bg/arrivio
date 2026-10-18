@@ -61,3 +61,11 @@ export const QUEUE_CATEGORIES: QueueCategory[] = [
 export function getCategory(value: string): QueueCategory | undefined {
   return QUEUE_CATEGORIES.find((c) => c.value === value);
 }
+
+/** The neutral `other` chip — the tint used when a category is missing/unknown
+ *  (cover placeholders, tiles that must always render something). */
+const OTHER_CATEGORY = QUEUE_CATEGORIES[QUEUE_CATEGORIES.length - 1];
+
+export function getCategoryOrDefault(value: string | null | undefined): QueueCategory {
+  return (value ? getCategory(value) : undefined) ?? OTHER_CATEGORY;
+}

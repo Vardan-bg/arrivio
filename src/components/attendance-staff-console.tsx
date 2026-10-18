@@ -10,7 +10,7 @@ import { QRScanner } from '@/components/qr-scanner';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAttendanceRealtime } from '@/hooks/use-attendance-realtime';
 import { formatDateTime } from '@/lib/datetime';
@@ -352,7 +352,7 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   container: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.two, paddingBottom: Spacing.four },
+  content: { padding: Spacing.four, gap: Spacing.two, paddingBottom: Spacing.four, ...contentColumn() },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   header: { gap: Spacing.half },
   actions: { gap: Spacing.two },

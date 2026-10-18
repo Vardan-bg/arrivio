@@ -3,18 +3,17 @@ import { useTranslation } from 'react-i18next';
 import { Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Image } from 'expo-image';
 
 import { Button } from '@/components/button';
+import { EntityCover } from '@/components/entity-cover';
 import { QRCodeDisplay } from '@/components/qr-code';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
-import { getCategory } from '@/lib/constants/categories';
 import {
   cancelAttendanceRegistration,
   getAttendanceRegistration,
@@ -107,6 +106,10 @@ export default function AttendanceEventScreen() {
   }>();
   const { user, isLoading: authLoading } = useAuth();
   const [occurrence, setOccurrence] = useState<AttendanceOccurrence | null>(null);
+  /** RSVP/attend actions are only offered for a live, future date. A past or
+   *  cancelled date still opens (history) but with no actions. Computed at
+   *  load — `Date.now()` is impure in render under the React Compiler. */
+  const [canRsvp, setCanRsvp] = useState(true);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -123,6 +126,7 @@ export default function AttendanceEventScreen() {
     try {
       const event = await getAttendanceOccurrence(id, locale);
       setOccurrence(event);
+      setCanRsvp(event.status === 'active' && new Date(event.endsAt).getTime() > Date.now());
       const restored = registrationId
         ? await getAttendanceRegistration(registrationId, manageToken, locale)
         : user
@@ -253,8 +257,6 @@ export default function AttendanceEventScreen() {
     );
   }
 
-  const category = getCategory(occurrence.category);
-  const initial = occurrence.queueName.trim().charAt(0).toUpperCase() || '?';
   const location = [occurrence.address, occurrence.city, occurrence.country]
     .filter(Boolean)
     .join(', ');
@@ -269,23 +271,12 @@ export default function AttendanceEventScreen() {
         contentContainerStyle={styles.scroll}
       >
         <View style={styles.hero}>
-          {occurrence.coverImageUrl ? (
-            <Image
-              source={{ uri: occurrence.coverImageUrl }}
-              style={styles.heroImage}
-              contentFit="cover"
-            />
-          ) : (
-            <View
-              style={[
-                styles.heroImage,
-                styles.heroFallback,
-                { backgroundColor: category?.color ?? theme.backgroundSelected },
-              ]}
-            >
-              <ThemedText style={styles.heroInitial}>{initial}</ThemedText>
-            </View>
-          )}
+          <EntityCover
+            uri={occurrence.coverImageUrl}
+            category={occurrence.category}
+            size="lg"
+            style={styles.heroImage}
+          />
         </View>
 
         <View style={styles.titleBlock}>
@@ -329,13 +320,13 @@ export default function AttendanceEventScreen() {
           <ThemedView style={[styles.card, { borderColor: theme.border }]}>
             <ThemedText type="subtitle">{t('attendance.confirmed')}</ThemedText>
             <ThemedText>{t(`attendance.rsvp.${confirmation.registration.rsvpStatus}`)}</ThemedText>
-            {confirmation.qrData && (
+            {canRsvp && confirmation.qrData && (
               <ThemedView style={styles.qrBlock}>
                 <QRCodeDisplay data={confirmation.qrData} size={220} />
                 <ThemedText type="small">{t('attendance.showQr')}</ThemedText>
               </ThemedView>
             )}
-            {confirmation.recoveryCode && (
+            {canRsvp && confirmation.recoveryCode && (
               <ThemedView style={styles.recovery}>
                 <ThemedText type="small">{t('attendance.recoveryCode')}</ThemedText>
                 <ThemedText type="title" selectable>
@@ -343,15 +334,34 @@ export default function AttendanceEventScreen() {
                 </ThemedText>
               </ThemedView>
             )}
-            <Button
-              title={t('attendance.addCalendar')}
-              variant="secondary"
-              onPress={shareCalendar}
-            />
-            {confirmation.registration.rsvpStatus !== 'cancelled' && (
-              <Button title={t('attendance.cancelRsvp')} variant="danger" onPress={handleCancel} />
+            {canRsvp ? (
+              <>
+                <Button
+                  title={t('attendance.addCalendar')}
+                  variant="secondary"
+                  onPress={shareCalendar}
+                />
+                {confirmation.registration.rsvpStatus !== 'cancelled' && (
+                  <Button title={t('attendance.cancelRsvp')} variant="danger" onPress={handleCancel} />
+                )}
+                <ThemedText type="small">{t('attendance.saveCodeHint')}</ThemedText>
+              </>
+            ) : (
+              <ThemedText type="small">{t('attendance.eventPast')}</ThemedText>
             )}
-            <ThemedText type="small">{t('attendance.saveCodeHint')}</ThemedText>
+          </ThemedView>
+        ) : !canRsvp ? (
+          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+            <ThemedText type="subtitle">
+              {t(
+                occurrence.status === 'cancelled'
+                  ? 'attendance.dates.cancelledBadge'
+                  : 'attendance.dates.pastBadge',
+              )}
+            </ThemedText>
+            {occurrence.status !== 'cancelled' && (
+              <ThemedText type="small">{t('attendance.eventPast')}</ThemedText>
+            )}
           </ThemedView>
         ) : (
           <ThemedView style={[styles.card, { borderColor: theme.border }]}>
@@ -405,6 +415,7 @@ export default function AttendanceEventScreen() {
         <ShareRow
           url={localizedUrl(locale, `/events/${occurrence.id}`)}
           title={occurrence.queueName}
+          description={occurrence.description}
         />
       </RefreshableScrollView>
     </SafeAreaView>
@@ -414,17 +425,9 @@ export default function AttendanceEventScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.four },
-  scroll: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    maxWidth: 720,
-    width: '100%',
-    alignSelf: 'center',
-  },
+  scroll: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   hero: { borderRadius: Spacing.three, overflow: 'hidden' },
   heroImage: { width: '100%', height: 220 },
-  heroFallback: { alignItems: 'center', justifyContent: 'center' },
-  heroInitial: { color: '#fff', fontSize: 64, fontWeight: '700' },
   titleBlock: { gap: Spacing.half },
   card: {
     gap: Spacing.two,

@@ -12,7 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { RefreshableScrollView } from '@/components/refreshable';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
@@ -247,7 +247,7 @@ export default function AccountSubscriptionScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
-  scroll: { padding: Spacing.four, gap: Spacing.two, width: '100%', maxWidth: 800, alignSelf: 'center' },
+  scroll: { padding: Spacing.four, gap: Spacing.two, ...contentColumn() },
   // Plans flow side by side when each has room, and stack when the text/screen
   // gets tight (flexBasis is the minimum comfortable card width).
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },

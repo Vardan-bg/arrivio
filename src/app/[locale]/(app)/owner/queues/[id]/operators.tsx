@@ -13,7 +13,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { RefreshableScrollView } from '@/components/refreshable';
-import { Spacing, MaxContentWidth } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
@@ -206,7 +206,7 @@ export default function QueueOperatorsScreen() {
       <Stack.Screen options={{ title: t('queue.manage.sectionOperators'), headerBackTitle: t('common.back') }} />
 
       <RefreshableScrollView
-        contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}
+        contentContainerStyle={styles.scroll}
         refreshing={refreshing}
         onRefresh={onRefresh}
       >
@@ -477,7 +477,7 @@ function AssignmentsCheckItem({ asgn, all, depth, selected, toggle, t }: Assignm
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { padding: Spacing.two, gap: Spacing.two, alignSelf: 'center', width: '100%' },
+  scroll: { padding: Spacing.two, gap: Spacing.two, ...contentColumn() },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   section: { gap: Spacing.two },
   linkSection: { gap: Spacing.two },

@@ -17,6 +17,7 @@ describe('tickets', () => {
   let freeQueueId = '';
   let paidQueueId = '';
   let closedQueueId = '';
+  let rsvpQueueId = '';
 
   beforeAll(async () => {
     await getApp();
@@ -30,10 +31,12 @@ describe('tickets', () => {
     const free = await createQueue(orgId, owner.id, { mode: 'queue', name: 't-free' });
     const paid = await createQueue(orgId, owner.id, { mode: 'booking', name: 't-paid', isPaid: true, price: 25, currency: 'USD' });
     const closed = await createQueue(orgId, owner.id, { mode: 'queue', name: 't-closed', status: 'closed' });
+    const rsvp = await createQueue(orgId, owner.id, { mode: 'attendance', name: 't-rsvp' });
     freeQueueId = free.id;
     paidQueueId = paid.id;
     closedQueueId = closed.id;
-    ids.queueIds.push(freeQueueId, paidQueueId, closedQueueId);
+    rsvpQueueId = rsvp.id;
+    ids.queueIds.push(freeQueueId, paidQueueId, closedQueueId, rsvpQueueId);
   });
 
   afterAll(async () => {
@@ -84,6 +87,18 @@ describe('tickets', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json() as { ticket: { id: string; payment_status: string } };
     expect(body.ticket.payment_status).not.toBe('paid');
+  });
+
+  it('book on an attendance queue is refused (RSVP only)', async () => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/book',
+      payload: { queueId: rsvpQueueId },
+      headers: auth(strangerToken),
+    });
+    expect(res.statusCode).toBe(409);
+    expect((res.json() as { code: string }).code).toBe('wrong_mode');
   });
 
   it('book free queue creates a waiting ticket with position', async () => {

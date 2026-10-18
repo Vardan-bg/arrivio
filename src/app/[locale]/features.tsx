@@ -9,7 +9,7 @@ import { PublicLink } from '@/components/public-link';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { availableLocales } from '@/lib/seo/available-locales';
 import { generateSeo } from '@/lib/seo/generator';
@@ -92,13 +92,7 @@ export default function FeaturesHubScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    width: '100%',
-    maxWidth: 720,
-    alignSelf: 'center',
-  },
+  scroll: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   hero: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
   center: { textAlign: 'center' },
   card: { borderWidth: 1, borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },

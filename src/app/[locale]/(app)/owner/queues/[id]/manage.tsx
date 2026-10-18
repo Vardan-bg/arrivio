@@ -17,7 +17,7 @@ import { ThemedView } from '@/components/themed-view';
 import { TimeInput } from '@/components/time-input';
 import { SlotDurationInput } from '@/components/slot-duration-input';
 import { DEFAULT_SLOT_DURATION, validSlotDuration } from '@/lib/slot-duration';
-import { Spacing, MaxContentWidth } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
@@ -363,7 +363,12 @@ export default function QueueManageScreen() {
             title={t('queue.manage.sectionOperators')}
             onPress={() => router.push(`${lhref('')}/owner/queues/${id}/operators` as any)}
           />
-          <PremiumButton title={t('operations.room.title')} onPress={() => router.push(lhref(`/owner/queues/${id}/operations`) as any)} />
+          {modeCfg.operationsRoom && (
+            <PremiumButton
+              title={t('operations.room.title')}
+              onPress={() => router.push(lhref(`/owner/queues/${id}/operations`) as any)}
+            />
+          )}
           {modeCfg.assignments && (
             <Button
               title={t('queue.manage.sectionAssignments')}
@@ -729,7 +734,7 @@ export default function QueueManageScreen() {
       </Pressable>
 
       <RefreshableScrollView
-        contentContainerStyle={[styles.scroll, { maxWidth: MaxContentWidth }]}
+        contentContainerStyle={styles.scroll}
         refreshing={refreshing}
         onRefresh={onRefresh}
       >
@@ -758,12 +763,12 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(128,128,128,0.45)',
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scroll: { padding: Spacing.three, gap: Spacing.three, alignSelf: 'center', width: '100%' },
+  scroll: { padding: Spacing.three, gap: Spacing.three, ...contentColumn() },
   backBtn: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   section: { backgroundColor: 'transparent' },
   headerSection: {
     backgroundColor: 'transparent',
-    borderRadius: 12,
+    borderRadius: Spacing.three,
     borderWidth: 1,
     padding: Spacing.three,
     gap: Spacing.two,
@@ -777,7 +782,7 @@ const styles = StyleSheet.create({
   sectionBody: {
     padding: Spacing.three,
     gap: Spacing.two,
-    borderRadius: 12,
+    borderRadius: Spacing.three,
     borderWidth: 1,
   },
   controlGroup: {

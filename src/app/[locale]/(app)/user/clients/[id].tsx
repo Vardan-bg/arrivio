@@ -9,7 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ThemedInput } from '@/components/themed-input';
 import { Button } from '@/components/button';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   deleteClient,
@@ -222,7 +222,7 @@ export default function ClientDetailScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three },
-  scroll: { padding: Spacing.four, gap: Spacing.two, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  scroll: { padding: Spacing.four, gap: Spacing.two, ...contentColumn() },
   sectionTitle: { marginTop: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, borderWidth: 1 },
   ticketRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { Image } from 'expo-image';
 
+import { EntityCover } from '@/components/entity-cover';
 import { PublicLink } from '@/components/public-link';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -24,24 +24,11 @@ export function ServiceCard({ service, href }: ServiceCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const category = getCategory(service.category);
-  const initial = service.name.trim().charAt(0).toUpperCase() || '?';
 
   return (
     <PublicLink href={href} label={service.name}>
       <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-        {service.coverImageUrl ? (
-          <Image source={{ uri: service.coverImageUrl }} style={styles.cover} contentFit="cover" />
-        ) : (
-          <View
-            style={[
-              styles.cover,
-              styles.coverFallback,
-              { backgroundColor: category?.color ?? theme.backgroundSelected },
-            ]}
-          >
-            <ThemedText style={styles.initial}>{initial}</ThemedText>
-          </View>
-        )}
+        <EntityCover uri={service.coverImageUrl} category={service.category} size="sm" style={styles.cover} />
         <View style={styles.body}>
           <ThemedText type="smallBold" numberOfLines={2}>
             {service.name}
@@ -81,8 +68,6 @@ const styles = StyleSheet.create({
     padding: Spacing.two,
   },
   cover: { width: 64, height: 64, borderRadius: Spacing.two },
-  coverFallback: { alignItems: 'center', justifyContent: 'center' },
-  initial: { color: '#fff', fontSize: 24, fontWeight: '700' },
   body: { flex: 1, gap: Spacing.half },
   chip: {
     borderWidth: 1,

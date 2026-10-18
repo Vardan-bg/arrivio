@@ -18,7 +18,7 @@ import { RecordGrid } from '@/components/record-grid';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ServiceCard } from '@/components/service-card';
 import { ViewModeToggle } from '@/components/view-mode-toggle';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn, MaxWideWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRecordsView } from '@/hooks/use-records-view';
 import { useAuth } from '@/contexts/auth';
@@ -304,12 +304,13 @@ export default function UserDashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  list: { padding: Spacing.four, gap: Spacing.three },
+  list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn(MaxWideWidth) },
   tabRow: {
     flexDirection: 'row',
     paddingHorizontal: Spacing.four,
     gap: Spacing.two,
     marginTop: Spacing.two,
+    ...contentColumn(MaxWideWidth),
   },
   tab: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 16 },
   chipRow: { gap: Spacing.two, paddingVertical: Spacing.one },

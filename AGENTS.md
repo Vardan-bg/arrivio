@@ -277,7 +277,43 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
-### Platform admin console — metrics, search, health signals (current session)
+### Attendance has no Operations Room + crawlable public chrome links (current session)
+
+**Operations Room is ticket-flow only.** Attendance is roster-only (RSVP + QR check-in), so
+it must not offer the room:
+
+- `queue-modes.ts` gained `operationsRoom` (booking + legacy walk-in true, attendance false) —
+  screens branch on the flag, never on `mode === 'attendance'` directly.
+- `manage.tsx` renders the PremiumButton only when `modeCfg.operationsRoom`.
+- The timeline route refuses an explicit attendance `queueId` with 400
+  `queue_not_supported` (checked after the org-role/402 gates, before the transaction);
+  the screen maps that code to `operations.room.notSupported` (en/es) so a hand-made URL
+  or stale bookmark gets an honest message instead of a retry loop.
+- Tests: `src/__tests__/queue-modes.test.ts` (flag per mode) and an
+  `operations.test.ts` case. **The test deletes its attendance queue inline** — the
+  org-wide timeline tests require a single-timezone org, and any extra queue (default
+  UTC) would make the shared fixture org mixed-zone and 409 every later unscoped call.
+
+**Public chrome is real links.** Two navigational buttons on indexable pages were
+JS-only; both now render `<a href>` on web (design unchanged):
+
+- `PublicLink` gained a `replace` option (the header logo goes home via
+  `router.replace`, never stacking history).
+- `header-left.tsx` (every public page's logo) and `public-shell.tsx` (brand on
+  browse/org/queue/event SSG branches) link to the locale home.
+- **The URL locale comes from `usePathname().split('/')[1]`, not from params**: these
+  hrefs are baked per locale during the static export, where `lhref`'s client mirror
+  would pin `/en/...`. Guarded by a new invariant case in `public-routes.test.ts`; the
+  exported `dist/` was spot-checked (es home/browse/features/org pages contain only
+  `/es` hrefs, zero `/en`).
+- Audited and deliberately left alone: the Sign-in button (auth pages are not
+  indexable), the features CTA (`/account/subscription` is gated), "Book now"
+  (`/book` is a noindex action page), the locale menu (hreflang alternates already
+  cover locale variants), and the My-places cards (targets are indexable but the list
+  only renders for signed-in users — zero crawl value — and its nested action buttons
+  would double-fire inside a raw `<a>`).
+
+### Platform admin console — metrics, search, health signals (previous session)
 
 Added the platform-operations dashboard (`/[locale]/(app)/admin`, `is_admin` only — the
 org-review surface stays `is_admin || is_reviewer`). Replaces "diagnose with manual SQL".

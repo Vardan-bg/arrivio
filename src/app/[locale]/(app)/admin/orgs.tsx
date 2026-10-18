@@ -1,17 +1,18 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, Stack, useFocusEffect } from 'expo-router';
 
+import { EntityCover } from '@/components/entity-cover';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { RefreshableFlatList } from '@/components/refreshable';
 import { Segmented } from '@/components/segmented';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
@@ -311,11 +312,12 @@ export default function AdminOrgsScreen() {
                   )}
                   {queues?.map((q) => (
                     <View key={q.id} style={styles.queueRow}>
-                      {q.cover_image_url ? (
-                        <Image source={{ uri: q.cover_image_url }} style={styles.queueCover} />
-                      ) : (
-                        <View style={[styles.queueCover, { backgroundColor: theme.backgroundElement }]} />
-                      )}
+                      <EntityCover
+                        uri={q.cover_image_url}
+                        category={q.category}
+                        size="xs"
+                        style={styles.queueCover}
+                      />
                       <View style={styles.queueBody}>
                         <ThemedText type="smallBold" numberOfLines={1}>{q.name}</ThemedText>
                         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
@@ -387,13 +389,7 @@ export default function AdminOrgsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { justifyContent: 'center', alignItems: 'center', padding: Spacing.four },
-  list: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-  },
+  list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   filters: { gap: Spacing.two, marginBottom: Spacing.one },
   chipsRow: { gap: Spacing.one, paddingVertical: 2 },
   chip: {

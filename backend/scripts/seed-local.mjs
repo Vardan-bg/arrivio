@@ -62,7 +62,9 @@ const sql = postgres(DATABASE_URL, { max: 4, onnotice: () => {} });
 const uid = () => crypto.randomUUID();
 const iso = (d) => new Date(d).toISOString();
 const days = (n) => Date.now() + n * 86400000;
-const hours = (n) => Date.now() + n * 3600000;
+// Offset helper: callers compose it with `days()` (e.g. `days(-20) + hours(3)`),
+// so it must NOT add Date.now() again — doing so landed timestamps in 2083.
+const hours = (n) => n * 3600000;
 const minutes = (n) => n * 60000;
 const hex = (n) => crypto.randomBytes(n).toString('hex');
 
@@ -414,15 +416,8 @@ async function patchOrg(key, o) {
   const reviewed = o.reviewedDaysAgo != null ? iso(days(-o.reviewedDaysAgo)) : null;
   await sql`
     update organizations set
-      name = ${o.name},
-      description = ${o.desc ?? null},
       category = ${o.category},
       status = ${o.status},
-      country = 'Armenia',
-      country_code = ${o.cc},
-      city = ${o.city},
-      state_region = ${o.state ?? null},
-      postcode = ${o.postcode ?? null},
       latitude = ${o.lat ?? null},
       longitude = ${o.lng ?? null},
       contact_email = ${`contact@${key}.example`},
@@ -433,6 +428,18 @@ async function patchOrg(key, o) {
       reviewed_at = ${reviewed}::timestamptz,
       review_note = ${o.reviewNote ?? null}
     where id = ${orgId}`;
+  // Entity text lives only in the translations table (source locale included).
+  await sql`
+    insert into organization_translations
+      (organization_id, locale, name, description, address, city, state_region, postcode,
+       country, country_code, updated_by, updated_at)
+    values (${orgId}, 'en', ${o.name}, ${o.desc ?? null}, ${o.address ?? null}, ${o.city ?? null},
+            ${o.state ?? null}, ${o.postcode ?? null}, 'Armenia', ${o.cc ?? 'AM'}, ${ownerId}, now())
+    on conflict (organization_id, locale) do update set
+      name = excluded.name, description = excluded.description, address = excluded.address,
+      city = excluded.city, state_region = excluded.state_region, postcode = excluded.postcode,
+      country = excluded.country, country_code = excluded.country_code,
+      updated_by = excluded.updated_by, updated_at = now()`;
 }
 
 async function setSubscription(ownerKey, kind, planId, expired = false) {
@@ -464,20 +471,31 @@ async function insertQueue(q) {
   const stagingStatus = q.mode === 'booking' && q.status === 'active' ? 'paused' : q.status;
   const rows = await sql`
     insert into queues (
-      organization_id, owner_id, name, description, mode, status, capacity, verification_method,
-      country, country_code, city, address, postcode, state_region, latitude, longitude,
-      working_hours, category, timezone, slot_duration, calendar_horizon, is_paid, ticket_price,
-      currency, visibility, featured_until
+      organization_id, owner_id, mode, status, capacity, verification_method,
+      latitude, longitude, working_hours, category, timezone, slot_duration, calendar_horizon,
+      is_paid, ticket_price, currency, visibility, featured_until
     ) values (
-      ${orgId}, ${users[q.owner]}, ${q.name}, ${q.desc ?? null}, ${q.mode}::queue_mode,
+      ${orgId}, ${users[q.owner]}, ${q.mode}::queue_mode,
       ${stagingStatus}::queue_status, ${q.capacity ?? null}, ${q.vm}::verification_method,
-      'Armenia', ${q.cc ?? 'AM'}, ${q.city ?? null}, ${q.address ?? null}, ${q.postcode ?? null},
-      ${q.state ?? null}, ${q.lat ?? null}, ${q.lng ?? null},
+      ${q.lat ?? null}, ${q.lng ?? null},
       ${sql.json(WEEK)}, ${q.category}, ${q.tz ?? 'UTC'}, ${q.slot ?? null},
       ${q.horizon ?? 'month'}, ${!!q.paid}, ${q.paid ? q.price : null}, ${q.currency ?? 'USD'},
       ${q.visibility}, ${q.featuredDays ? iso(days(q.featuredDays)) : null}::timestamptz
     ) returning id`;
-  queues[q.key] = rows[0].id;
+  const queueId = rows[0].id;
+  queues[q.key] = queueId;
+  // Queue text lives only in the translations table (source locale included).
+  await sql`
+    insert into queue_translations
+      (queue_id, locale, name, description, address, city, state_region, postcode,
+       country, country_code, updated_by, updated_at)
+    values (${queueId}, 'en', ${q.name}, ${q.desc ?? null}, ${q.address ?? null}, ${q.city ?? null},
+            ${q.state ?? null}, ${q.postcode ?? null}, 'Armenia', ${q.cc ?? 'AM'}, ${users[q.owner]}, now())
+    on conflict (queue_id, locale) do update set
+      name = excluded.name, description = excluded.description, address = excluded.address,
+      city = excluded.city, state_region = excluded.state_region, postcode = excluded.postcode,
+      country = excluded.country, country_code = excluded.country_code,
+      updated_by = excluded.updated_by, updated_at = now()`;
 }
 
 async function insertServices(q) {
@@ -727,7 +745,7 @@ async function seed() {
     values (${queues['food-booking']}, ${watchFuture[0].id}, ${users['customer-alice']},
       ${assignments['food-booking/Dinner Table']}, ${iso(Date.parse('2027-03-15T19:00:00Z'))}::timestamptz,
       ${iso(Date.parse('2027-03-15T21:00:00Z'))}::timestamptz, 'pending', false,
-      ${iso(hours(-1))}::timestamptz, ${iso(hours(1))}::timestamptz)`;
+      ${iso(Date.now() + hours(-1))}::timestamptz, ${iso(Date.now() + hours(1))}::timestamptz)`;
   await sql`
     insert into slot_offers (queue_id, watch_id, user_id, assignment_id, slot_start, slot_end, status, auto,
       offered_at, expires_at, resolved_at)

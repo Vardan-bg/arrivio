@@ -15,7 +15,7 @@ import {
   type SlotCell,
   type SlotRange,
 } from '@/components/slot-range-picker';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useQueueRealtimeSignal } from '@/hooks/use-queue-realtime';
 import { useRangeWatchers, type WatcherRange } from '@/hooks/use-range-watchers';
@@ -874,7 +874,7 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     padding: Spacing.four,
   },
-  scroll: { padding: Spacing.four, gap: Spacing.three },
+  scroll: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   card: { gap: Spacing.two, padding: Spacing.three, borderWidth: 1, borderRadius: Spacing.three },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   footer: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.four },

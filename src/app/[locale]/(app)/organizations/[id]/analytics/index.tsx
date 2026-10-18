@@ -9,7 +9,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { Segmented } from '@/components/segmented';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { RequireRole } from '@/lib/guards';
@@ -285,7 +285,7 @@ export default function AnalyticsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
-  scroll: { padding: Spacing.four, gap: Spacing.two },
+  scroll: { padding: Spacing.four, gap: Spacing.two, ...contentColumn() },
   section: {
     padding: Spacing.three,
     borderRadius: Spacing.three,

@@ -770,6 +770,31 @@ export async function getNextOccurrenceForQueue(
   return rows[0] ? mapOccurrence(rows[0], locale) : null;
 }
 
+/**
+ * A queue's full date list for its public attendance page: upcoming first
+ * (soonest first), then history (newest first). Cancelled dates stay as
+ * history. The caller splits on `status`/`endsAt`; no account is involved
+ * (guests can RSVP from an event page).
+ */
+export async function listPublicQueueOccurrences(
+  queueId: string,
+  locale?: string | null,
+): Promise<AttendanceOccurrence[]> {
+  if (!isUuid(queueId)) return [];
+  const rows = await sql<OccurrenceDbRow[]>`
+    select ao.id, ao.queue_id, q.organization_id, q.category, q.cover_image_url,
+           q.translations, q.default_locale,
+           q.organization_translations, q.organization_default_locale,
+           ao.starts_at, ao.ends_at, ao.timezone,
+           ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
+           ao.status, ao.created_at, ao.updated_at
+    from attendance_occurrences ao
+    join queues_with_content q on q.id = ao.queue_id
+    where ao.queue_id = ${queueId} and q.mode = 'attendance'
+    order by ao.starts_at asc`;
+  return rows.map((row) => mapOccurrence(row, locale));
+}
+
 export type DiscoveryOccurrence = {
   id: string;
   queueId: string;

@@ -9,7 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { RefreshableFlatList } from '@/components/refreshable';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth, type UserRole } from '@/contexts/auth';
@@ -252,6 +252,6 @@ const styles = StyleSheet.create({
   roleBadgeText: { color: '#fff', fontSize: 13 },
   switcher: { padding: Spacing.two, borderRadius: 8, gap: Spacing.one },
   switcherItem: { padding: Spacing.two, borderRadius: 6 },
-  list: { padding: Spacing.four, gap: Spacing.three },
+  list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
 });

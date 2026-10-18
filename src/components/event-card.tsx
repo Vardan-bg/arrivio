@@ -1,14 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { Image } from 'expo-image';
 
+import { EntityCover } from '@/components/entity-cover';
 import { PublicLink } from '@/components/public-link';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { DiscoveryOccurrence } from '@/lib/api/attendance';
-import { getCategory } from '@/lib/constants/categories';
 
 function formatWhen(iso: string, locale: string): string {
   return new Date(iso).toLocaleString(locale, {
@@ -31,8 +30,6 @@ type EventCardProps = {
 export function EventCard({ occurrence, href, locale }: EventCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const category = getCategory(occurrence.category);
-  const initial = occurrence.queueName.trim().charAt(0).toUpperCase() || '?';
   const venue = occurrence.city ?? occurrence.address;
 
   return (
@@ -41,23 +38,12 @@ export function EventCard({ occurrence, href, locale }: EventCardProps) {
       label={`${occurrence.queueName}, ${formatWhen(occurrence.startsAt, locale)}`}
     >
       <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-        {occurrence.coverImageUrl ? (
-          <Image
-            source={{ uri: occurrence.coverImageUrl }}
-            style={styles.cover}
-            contentFit="cover"
-          />
-        ) : (
-          <View
-            style={[
-              styles.cover,
-              styles.coverFallback,
-              { backgroundColor: category?.color ?? theme.backgroundSelected },
-            ]}
-          >
-            <ThemedText style={styles.initial}>{initial}</ThemedText>
-          </View>
-        )}
+        <EntityCover
+          uri={occurrence.coverImageUrl}
+          category={occurrence.category}
+          size="md"
+          style={styles.cover}
+        />
         <View style={styles.body}>
           <ThemedText type="smallBold" numberOfLines={2}>
             {occurrence.queueName}
@@ -107,8 +93,6 @@ const styles = StyleSheet.create({
     padding: Spacing.two,
   },
   cover: { width: 104, height: 104, borderRadius: Spacing.two },
-  coverFallback: { alignItems: 'center', justifyContent: 'center' },
-  initial: { color: '#fff', fontSize: 36, fontWeight: '700' },
   body: { flex: 1, gap: Spacing.half, justifyContent: 'center' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.half },
   org: { flexShrink: 1 },

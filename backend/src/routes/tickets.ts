@@ -71,7 +71,8 @@ export async function ticketRoutes(app: FastifyInstance) {
           ? 500
           : result.code === 'active_ticket' ||
               result.code === 'slot_reserved' ||
-              result.code === 'unstaffed'
+              result.code === 'unstaffed' ||
+              result.code === 'wrong_mode'
             ? 409
             : 400;
       return reply.code(code).send({ error: result.error, code: result.code });

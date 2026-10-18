@@ -11,7 +11,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { StatCard } from '@/components/stat-card';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { getMyOrganization } from '@/lib/api/organizations';
@@ -340,7 +340,7 @@ export default function OwnerDashboard() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.two, padding: Spacing.four },
-  list: { padding: Spacing.four, gap: Spacing.three, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
   greetingBlock: { flexShrink: 1, gap: Spacing.half },
   greeting: { fontSize: 22, fontWeight: '700', lineHeight: 28 },

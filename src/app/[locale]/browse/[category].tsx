@@ -15,7 +15,7 @@ import { RefreshableFlatList } from '@/components/refreshable';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn, MaxWideWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLocation } from '@/contexts/location';
 import { getOrgsByCategory, type OrgWithDistance } from '@/lib/api/browse';
@@ -275,20 +275,8 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     padding: Spacing.four,
   },
-  list: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    width: '100%',
-    maxWidth: 960,
-    alignSelf: 'center',
-  },
-  heading: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    width: '100%',
-    maxWidth: 960,
-    alignSelf: 'center',
-  },
+  list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn(MaxWideWidth) },
+  heading: { padding: Spacing.four, gap: Spacing.three, ...contentColumn(MaxWideWidth) },
   headingRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   headingText: { flex: 1, gap: Spacing.one },
   categoryCover: { width: 56, height: 56, borderRadius: 16 },
@@ -298,7 +286,7 @@ const styles = StyleSheet.create({
   segments: { marginBottom: Spacing.one },
   card: {
     padding: Spacing.four,
-    borderRadius: 20,
+    borderRadius: Spacing.three,
     gap: Spacing.three,
     borderWidth: 1,
     flexDirection: 'row',

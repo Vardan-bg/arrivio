@@ -84,4 +84,24 @@ describe('public route SEO coverage', () => {
       }
     }
   });
+
+  // The shared public chrome renders on every indexable page: the header logo
+  // is a real link home, the shell's brand too. Their hrefs are baked per
+  // locale at export, so the URL locale must come from the path, not from the
+  // client locale mirror.
+  it('the public header logo and shell brand links carry the URL locale', () => {
+    const header = readFileSync(
+      join(process.cwd(), 'src', 'components', 'header-left.tsx'),
+      'utf8',
+    );
+    expect(header).toMatch(/const locale = pathname\.split\('\/'\)\[1\]/);
+    expect(header).toMatch(/href=\{homeForPath\(pathname, locale\)\}/);
+
+    const shell = readFileSync(
+      join(process.cwd(), 'src', 'components', 'public', 'public-shell.tsx'),
+      'utf8',
+    );
+    expect(shell).toMatch(/const locale = pathname\.split\('\/'\)\[1\]/);
+    expect(shell).toMatch(/href=\{lhref\('\/', locale\)\}/);
+  });
 });

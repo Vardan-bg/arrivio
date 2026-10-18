@@ -26,6 +26,7 @@ describe('attendance schedule (multi-date batches, history, cancel)', () => {
   let ownerToken = '';
   let outsiderToken = '';
   let queueId = '';
+  let bookingQueueId = '';
 
   beforeAll(async () => {
     const owner = await createUser(`as-owner-${Date.now()}@arrivio.test`, { isOwner: true });
@@ -44,6 +45,11 @@ describe('attendance schedule (multi-date batches, history, cancel)', () => {
       })
     ).id;
     ids.queueIds.push(queueId);
+    // A non-attendance queue, to prove the public list is attendance-only.
+    bookingQueueId = (
+      await createQueue(orgId, owner.id, { mode: 'booking', name: 'schedule-booking' })
+    ).id;
+    ids.queueIds.push(bookingQueueId);
   });
 
   afterAll(async () => {
@@ -183,6 +189,33 @@ describe('attendance schedule (multi-date batches, history, cancel)', () => {
       headers: auth(outsiderToken),
     });
     expect(forbidden.statusCode).toBe(403);
+  });
+
+  it('serves the public date list (upcoming + history) without auth, attendance-only', async () => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/attendance/queues/${queueId}/occurrences/public?locale=en`,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const occurrences = (
+      res.json() as { occurrences: { startsAt: string; status: string; goingCount: number }[] }
+    ).occurrences;
+    // Same schedule the owner sees (upcoming and the seeded past date), no account.
+    expect(occurrences.length).toBeGreaterThanOrEqual(3);
+    const sorted = occurrences.every(
+      (entry, index) => index === 0 || occurrences[index - 1].startsAt <= entry.startsAt,
+    );
+    expect(sorted).toBe(true);
+    expect(typeof occurrences[0].goingCount).toBe('number');
+
+    // A booking queue has no attendance dates to serve.
+    const booking = await app.inject({
+      method: 'GET',
+      url: `/api/attendance/queues/${bookingQueueId}/occurrences/public?locale=en`,
+    });
+    expect(booking.statusCode).toBe(200);
+    expect((booking.json() as { occurrences: unknown[] }).occurrences).toHaveLength(0);
   });
 
   it('refuses a batch larger than the scheduling cap', async () => {

@@ -86,6 +86,19 @@ describe('Operations Room foundation', () => {
       404,
     );
   });
+  it('rejects an attendance queue — attendance has no Operations Room', async () => {
+    const attendance = await createQueue(orgId, ownerId, {
+      name: 'Attendance only',
+      mode: 'attendance',
+    });
+    ids.queueIds.push(attendance.id);
+    const res = await request('GET', url() + `/timeline?queueId=${attendance.id}`);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: 'queue_not_supported' });
+    // Remove it again: the org-wide timeline tests require a single timezone,
+    // and any extra queue (default UTC) would make this org mixed-zone.
+    await sql`delete from queues where id=${attendance.id}`;
+  });
   it('localizes category names without changing recorded source history', async () => {
     await sql`insert into queue_assignment_translations (assignment_id, locale, name)
       values (${assignmentId}, 'ru', 'Банковские услуги')`;

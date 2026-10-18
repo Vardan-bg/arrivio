@@ -35,7 +35,14 @@ export type BookTicketResult =
   | { ok: true; ticket: TicketRow }
   | {
       ok: false;
-      code: 'past_slot' | 'active_ticket' | 'slot_full' | 'slot_reserved' | 'unstaffed' | 'failed';
+      code:
+        | 'past_slot'
+        | 'active_ticket'
+        | 'slot_full'
+        | 'slot_reserved'
+        | 'unstaffed'
+        | 'wrong_mode'
+        | 'failed';
       error: string;
     };
 
@@ -59,6 +66,18 @@ export async function bookTicketTx(tx: TransactionSql, input: BookTicketInput): 
 
   // Serialize bookings for this queue within the transaction.
   await tx`select pg_advisory_xact_lock(hashtextextended(${queueId}, 0))`;
+
+  // Attendance/RSVP queues have no tickets; they accept RSVPs only. Guarded
+  // here (the single booking chokepoint) so every path — book, walk-in,
+  // mock-pay — refuses consistently.
+  const queueMode = await tx<{ mode: string }[]>`select mode from queues where id = ${queueId}`;
+  if (queueMode[0]?.mode === 'attendance') {
+    return {
+      ok: false,
+      code: 'wrong_mode',
+      error: 'This queue only accepts RSVP registrations',
+    };
+  }
 
   // Double-booking prevention. Scoped per (user, client): a Pro may hold one
   // active ticket per client in a queue, plus one for themselves (client null).

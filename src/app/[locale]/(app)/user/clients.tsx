@@ -12,7 +12,7 @@ import { ThemedInput } from '@/components/themed-input';
 import { Button } from '@/components/button';
 import { PremiumButton } from '@/components/premium';
 import { RefreshableFlatList } from '@/components/refreshable';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { ApiError } from '@/lib/api-client';
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
   centerText: { textAlign: 'center' },
-  list: { padding: Spacing.four, gap: Spacing.three },
+  list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one, borderWidth: 1 },

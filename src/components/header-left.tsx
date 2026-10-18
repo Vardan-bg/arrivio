@@ -4,18 +4,28 @@ import { router, usePathname } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 
 import { ArrivioLogo } from '@/components/arrivio-logo';
+import { PublicLink } from '@/components/public-link';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-function homeForPath(pathname: string): string {
-  if (pathInArea(pathname, 'owner')) return `${lhref('')}/owner`;
-  if (pathInArea(pathname, 'operator')) return `${lhref('')}/operator`;
-  return lhref('/');
+function homeForPath(pathname: string, locale?: string): string {
+  if (pathInArea(pathname, 'owner')) return `${lhref('', locale)}/owner`;
+  if (pathInArea(pathname, 'operator')) return `${lhref('', locale)}/operator`;
+  return lhref('/', locale);
 }
 
+/**
+ * The header logo is a real link on web: on every public (indexable) page it
+ * points at the locale home, which search crawlers need to see as an `<a href>`
+ * rather than a JS-only button. `replace` keeps the old behavior — going home
+ * must not stack history.
+ */
 export function HeaderLeft() {
   const theme = useTheme();
   const pathname = usePathname();
+  // URL locale from the path itself: the href is baked into prerendered HTML
+  // during the static export, where `lhref`'s client mirror is not usable.
+  const locale = pathname.split('/')[1] || undefined;
   return (
     <View style={styles.row}>
       {router.canGoBack() && (
@@ -23,9 +33,11 @@ export function HeaderLeft() {
           <ChevronLeft size={24} color={theme.text} />
         </Pressable>
       )}
-      <Pressable onPress={() => router.replace(homeForPath(pathname) as any)} hitSlop={8} style={styles.btn}>
-        <ArrivioLogo size={24} gradient />
-      </Pressable>
+      <PublicLink href={homeForPath(pathname, locale)} label="Arrivio" replace>
+        <View style={styles.btn}>
+          <ArrivioLogo size={24} gradient />
+        </View>
+      </PublicLink>
     </View>
   );
 }

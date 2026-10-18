@@ -126,4 +126,16 @@ export const Spacing = {
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+/** Default content column width: dashboard / form / detail screens. */
 export const MaxContentWidth = 800;
+/** Wider column for public discovery grids (home feed, browse listings). */
+export const MaxWideWidth = 960;
+
+/**
+ * Screen body container: full width on phones, capped and centered on wide
+ * screens. Spread into a page's `list` / `scroll` style so every page body
+ * shares one column instead of drifting between 640/720/800/960/full-bleed.
+ */
+export function contentColumn(maxWidth: number = MaxContentWidth) {
+  return { width: '100%' as const, maxWidth, alignSelf: 'center' as const };
+}

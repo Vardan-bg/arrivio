@@ -5,9 +5,10 @@ import { router } from 'expo-router';
 import { PublicLink } from '@/components/public-link';
 
 // babel-jest hoists this above the imports, so `router` below is the mock.
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
 
 const push = router.push as unknown as jest.Mock;
+const replace = router.replace as unknown as jest.Mock;
 const ORIGINAL_OS = Platform.OS;
 
 type AnchorJson = {
@@ -19,6 +20,7 @@ type ModifierClick = { preventDefault: () => void; metaKey?: boolean };
 describe('PublicLink', () => {
   afterEach(() => {
     push.mockClear();
+    replace.mockClear();
     Platform.OS = ORIGINAL_OS;
   });
 
@@ -55,5 +57,32 @@ describe('PublicLink', () => {
     );
     fireEvent.press(tree.getByLabelText('Clinic'));
     expect(push).toHaveBeenCalledWith('/en/queues/9');
+  });
+
+  it('replaces history when replace is set (header logo → home)', async () => {
+    Platform.OS = 'ios';
+    const tree = await render(
+      <PublicLink href="/en" label="Arrivio" replace>
+        <Text>Arrivio</Text>
+      </PublicLink>,
+    );
+    fireEvent.press(tree.getByLabelText('Arrivio'));
+    expect(replace).toHaveBeenCalledWith('/en');
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('still renders the real <a href> when replace is set', async () => {
+    Platform.OS = 'web';
+    const tree = await render(
+      <PublicLink href="/en" label="Arrivio" replace>
+        <Text>Arrivio</Text>
+      </PublicLink>,
+    );
+    const json = tree.toJSON() as unknown as AnchorJson;
+    expect(json.type).toBe('a');
+    expect(json.props.href).toBe('/en');
+    json.props.onClick({ preventDefault: jest.fn() });
+    expect(replace).toHaveBeenCalledWith('/en');
+    expect(push).not.toHaveBeenCalled();
   });
 });

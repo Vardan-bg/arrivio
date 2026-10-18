@@ -18,7 +18,7 @@ import { Button } from '@/components/button';
 import { TimeInput } from '@/components/time-input';
 import { SlotDurationInput } from '@/components/slot-duration-input';
 import { DEFAULT_SLOT_DURATION, validSlotDuration } from '@/lib/slot-duration';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { useLocale } from '@/contexts/locale';
@@ -987,10 +987,10 @@ const styles = StyleSheet.create({
   },
   stepCircleActive: { transform: [{ scale: 1.15 }] },
   stepCircleText: { fontSize: 15, fontWeight: '600' },
-  step: { flex: 1, paddingHorizontal: Spacing.four, gap: Spacing.two },
+  step: { flex: 1, paddingHorizontal: Spacing.four, gap: Spacing.two, ...contentColumn() },
   card: {
     padding: Spacing.three,
-    borderRadius: 12,
+    borderRadius: Spacing.three,
     borderWidth: 1,
     borderColor: 'rgba(128,128,128,0.45)',
     gap: Spacing.one,
@@ -1009,7 +1009,7 @@ const styles = StyleSheet.create({
   sectionCard: {
     padding: Spacing.three,
     gap: Spacing.two,
-    borderRadius: 12,
+    borderRadius: Spacing.three,
     borderWidth: 1,
   },
   sectionCardTitle: { marginBottom: Spacing.half },

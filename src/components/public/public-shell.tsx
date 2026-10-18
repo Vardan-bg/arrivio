@@ -1,12 +1,13 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ArrivioLogo } from '@/components/arrivio-logo';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
 import { PublicLink } from '@/components/public-link';
-import { Spacing } from '@/constants/theme';
+import { Spacing, contentColumn, MaxWideWidth } from '@/constants/theme';
+import { lhref } from '@/lib/i18n/href';
 
 /**
  * Chrome shared by lightweight public pages: brand header with the language
@@ -25,14 +26,23 @@ export function PublicShell({
   titleHref?: string;
   children?: React.ReactNode;
 }) {
+  // URL locale from the path itself: taken from params it would be reliable
+  // only at runtime, while these hrefs are baked into prerendered HTML during
+  // the static export (`lhref`'s client mirror would pin /en there).
+  const pathname = usePathname();
+  const locale = pathname.split('/')[1] || undefined;
   return (
     <ThemedView style={styles.root}>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.header}>
-        <View style={styles.brand}>
-          <ArrivioLogo size={28} gradient />
-          <ThemedText type="subtitle">Arrivio</ThemedText>
-        </View>
+        {/* Brand → home is a real <a href> on web: a crawlable internal link
+            from every public page back to the index. */}
+        <PublicLink href={lhref('/', locale)} label="Arrivio">
+          <View style={styles.brand}>
+            <ArrivioLogo size={28} gradient />
+            <ThemedText type="subtitle">Arrivio</ThemedText>
+          </View>
+        </PublicLink>
         <HeaderLocaleAuth />
       </View>
       <ScrollView contentContainerStyle={styles.body}>
@@ -60,5 +70,5 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  body: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.six, gap: Spacing.three },
+  body: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.six, gap: Spacing.three, ...contentColumn(MaxWideWidth) },
 });

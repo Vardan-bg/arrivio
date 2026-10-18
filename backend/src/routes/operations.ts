@@ -157,13 +157,16 @@ export async function operationsRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: 'forbidden' });
       if (!(await hasFeature(req.userId, 'owner', 'operations_overview')))
         return reply.code(402).send({ error: 'premium_required' });
-      if (
-        req.query.queueId &&
-        !(
-          await sql`select 1 from queues where id=${req.query.queueId} and organization_id=${orgId}`
-        )[0]
-      )
-        return reply.code(404).send({ error: 'not_found' });
+      if (req.query.queueId) {
+        const [target] =
+          await sql`select mode from queues where id=${req.query.queueId} and organization_id=${orgId}`;
+        if (!target) return reply.code(404).send({ error: 'not_found' });
+        // Attendance is roster-only (RSVP + QR check-in, no ticket flow): it has
+        // no Operations Room. The client hides the entry; keep the API honest
+        // for hand-made URLs and stale bookmarks.
+        if (target.mode === 'attendance')
+          return reply.code(400).send({ error: 'queue_not_supported' });
+      }
       const result = await sql.begin('isolation level repeatable read read only', async (tx) => {
         // Ordered and capped like every other row set below, so the org-wide
         // zone lookup cannot become an unbounded jsonb scan and the "first

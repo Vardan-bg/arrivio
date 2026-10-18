@@ -60,9 +60,11 @@ export default function QueueOperationsScreen() {
             ? 'premiumRequired'
             : e instanceof ApiError && e.status === 403
               ? 'forbidden'
-              : e instanceof Error && e.message === 'standalone'
-                ? 'standalone'
-                : 'loadFailed',
+              : e instanceof ApiError && e.code === 'queue_not_supported'
+                ? 'notSupported'
+                : e instanceof Error && e.message === 'standalone'
+                  ? 'standalone'
+                  : 'loadFailed',
         );
       }
     } finally {

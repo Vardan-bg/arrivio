@@ -18,7 +18,7 @@ import { EntityTranslationsStatus } from '@/components/entity-translations-statu
 import { RefreshableFlatList } from '@/components/refreshable';
 import { useRefresh } from '@/hooks/use-refresh';
 import { ApiError } from '@/lib/api-client';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLocalizedEntityName } from '@/hooks/use-localized-entity-name';
 import {
@@ -439,13 +439,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     padding: Spacing.four,
   },
-  list: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-  },
+  list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   headerBlock: { gap: Spacing.three },
   titleRow: {
     flexDirection: 'row',
