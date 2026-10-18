@@ -25,6 +25,7 @@ import {
   type RequestedRsvpStatus,
 } from '../lib/attendance';
 import { getStaffRole } from '../lib/tickets';
+import { getPublishedAttendancePage } from '../lib/attendance-page';
 
 type OccurrenceBody = {
   startsAt?: string;
@@ -257,7 +258,9 @@ export async function attendanceRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const occurrence = await getPublicOccurrence(request.params.id, request.query.locale);
       if (!occurrence) return reply.code(404).send({ error: 'Occurrence not found' });
-      return { occurrence };
+      return {
+        occurrence: { ...occurrence, page: await getPublishedAttendancePage(occurrence.queueId) },
+      };
     },
   );
 

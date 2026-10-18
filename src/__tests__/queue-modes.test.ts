@@ -1,6 +1,11 @@
 import { getQueueModeConfig } from '@/lib/queue-modes';
 
 describe('queue mode flags', () => {
+  it('offers the page builder only for attendance events', () => {
+    expect(getQueueModeConfig('attendance').pageBuilder).toBe(true);
+    expect(getQueueModeConfig('booking').pageBuilder).toBe(false);
+    expect(getQueueModeConfig('queue').pageBuilder).toBe(false);
+  });
   it('gates the Operations Room to ticket-flow modes (attendance is roster-only)', () => {
     expect(getQueueModeConfig('booking').operationsRoom).toBe(true);
     // Legacy walk-in queues keep rendering the way they always did.

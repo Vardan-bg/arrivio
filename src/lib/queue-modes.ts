@@ -35,6 +35,8 @@ export interface QueueModeConfig {
   paidTickets: boolean;
   /** Recurring event occurrences + RSVP roster (`attendance_occurrences`). */
   occurrences: boolean;
+  /** Owner block editor and published RSVP page designs. */
+  pageBuilder: boolean;
   /** Subscriber freed-slot alerts (watch / offers / density). */
   freedSlots: boolean;
   /** Operations Room (live workload/pressure console). Needs the ticket flow
@@ -63,6 +65,7 @@ export const QUEUE_MODES: Record<QueueMode, QueueModeConfig> = {
     workingHours: true,
     paidTickets: true,
     occurrences: false,
+    pageBuilder: false,
     freedSlots: true,
     operationsRoom: true,
     initialStatus: 'paused',
@@ -84,6 +87,7 @@ export const QUEUE_MODES: Record<QueueMode, QueueModeConfig> = {
     workingHours: false,
     paidTickets: false,
     occurrences: true,
+    pageBuilder: true,
     freedSlots: false,
     operationsRoom: false,
     initialStatus: 'active',
@@ -103,6 +107,7 @@ export const QUEUE_MODES: Record<QueueMode, QueueModeConfig> = {
     workingHours: true,
     paidTickets: true,
     occurrences: false,
+    pageBuilder: false,
     freedSlots: false,
     operationsRoom: true,
     initialStatus: 'active',

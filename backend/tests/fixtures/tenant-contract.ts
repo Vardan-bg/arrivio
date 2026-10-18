@@ -5,6 +5,8 @@ export const tenantContract = {
     'ai_jobs',
     'attendance_checkin_events',
     'attendance_registrations',
+    'attendance_pages',
+    'attendance_page_revisions',
     'clients',
     'device_tokens',
     'email_log',
@@ -23,6 +25,7 @@ export const tenantContract = {
   ],
   publicMetadata: [
     'attendance_occurrences',
+    'attendance_page_publications',
     'languages',
     'organization_translations',
     'organizations',

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { Button } from '@/components/button';
-import { EntityCover } from '@/components/entity-cover';
+import { AttendancePageRenderer } from '@/components/attendance-page-renderer';
+import { defaultAttendancePage } from '@/lib/attendance-page';
 import { QRCodeDisplay } from '@/components/qr-code';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { ThemedInput } from '@/components/themed-input';
@@ -24,7 +25,6 @@ import {
   type AttendanceRegistration,
 } from '@/lib/api/attendance';
 import { EntitySeo } from '@/components/public/entity-seo';
-import { PublicLink } from '@/components/public-link';
 import { PublicShell } from '@/components/public/public-shell';
 import { ShareRow } from '@/components/share-row';
 import { lhref } from '@/lib/i18n/href';
@@ -49,16 +49,6 @@ export async function generateStaticParams({ params }: { params: { locale: strin
   return pages
     .filter((page) => page.locales.includes(params.locale))
     .map((page) => ({ locale: params.locale, id: page.id }));
-}
-
-function formatEventDate(occurrence: AttendanceOccurrence, locale: string): string {
-  return `${new Date(occurrence.startsAt).toLocaleString(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })} - ${new Date(occurrence.endsAt).toLocaleTimeString(locale, {
-    hour: '2-digit',
-    minute: '2-digit',
-  })}`;
 }
 
 function buildCalendarText(occurrence: AttendanceOccurrence): string {
@@ -215,18 +205,38 @@ export default function AttendanceEventScreen() {
     const q = publicEvent.queues;
     const qText = q ? localizeByName(q.queue_translations, locale, q.default_locale) : null;
     const name = qText?.name || t('common.appName');
-    const date = new Date(publicEvent.starts_at).toLocaleString(locale, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
+    const org = q?.organizations;
+    const orgText = org
+      ? localizeByName(org.organization_translations, locale, org.default_locale)
+      : null;
     return (
       <PublicShell
         title={name}
-        description={date}
+        hideTitle
         titleHref={`${lhref('/queues/', locale)}${publicEvent.queue_id}`}
       >
         <EntitySeo kind="event" id={id} locale={locale} />
-        {qText?.address ? <ThemedText type="small">{qText.address}</ThemedText> : null}
+        <AttendancePageRenderer
+          document={publicEvent.page?.document ?? defaultAttendancePage()}
+          showAvailability={false}
+          locale={locale}
+          context={{
+            queueId: publicEvent.queue_id,
+            title: name,
+            description: qText?.description,
+            category: q?.category,
+            coverImageUrl: q?.cover_image_url,
+            organizer: orgText?.name,
+            venue: [qText?.address, qText?.city, qText?.country].filter(Boolean).join(', '),
+            startsAt: publicEvent.starts_at,
+            endsAt: publicEvent.ends_at,
+            timezone: publicEvent.timezone,
+            capacity: publicEvent.capacity,
+            goingCount: publicEvent.going_count ?? 0,
+            status: publicEvent.status,
+          }}
+          rsvpSlot={<ThemedText>{t('attendance.rsvpTitle')}</ThemedText>}
+        />
       </PublicShell>
     );
   }
@@ -270,148 +280,129 @@ export default function AttendanceEventScreen() {
         onRefresh={onRefresh}
         contentContainerStyle={styles.scroll}
       >
-        <View style={styles.hero}>
-          <EntityCover
-            uri={occurrence.coverImageUrl}
-            category={occurrence.category}
-            size="lg"
-            style={styles.heroImage}
-          />
-        </View>
-
-        <View style={styles.titleBlock}>
-          <PublicLink
-            href={`${lhref('/queues/', locale)}${occurrence.queueId}`}
-            label={occurrence.queueName}
-          >
-            <ThemedText type="subtitle">{occurrence.queueName}</ThemedText>
-          </PublicLink>
-          <ThemedText type="smallBold" themeColor="textSecondary">
-            {occurrence.organizationName}
-          </ThemedText>
-        </View>
-
-        <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-          <ThemedText type="smallBold">{formatEventDate(occurrence, locale)}</ThemedText>
-          {location ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {location}
-            </ThemedText>
-          ) : null}
-          {occurrence.capacity !== null && (
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('attendance.capacity', { count: occurrence.capacity })}
-              {occurrence.goingCount > 0
-                ? ` · ${t('attendance.spotsLeft', {
-                    count: Math.max(0, occurrence.capacity - occurrence.goingCount),
-                  })}`
-                : ''}
-            </ThemedText>
-          )}
-        </ThemedView>
-
-        {occurrence.description && (
-          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-            <ThemedText>{occurrence.description}</ThemedText>
-          </ThemedView>
-        )}
-
-        {confirmation ? (
-          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-            <ThemedText type="subtitle">{t('attendance.confirmed')}</ThemedText>
-            <ThemedText>{t(`attendance.rsvp.${confirmation.registration.rsvpStatus}`)}</ThemedText>
-            {canRsvp && confirmation.qrData && (
-              <ThemedView style={styles.qrBlock}>
-                <QRCodeDisplay data={confirmation.qrData} size={220} />
-                <ThemedText type="small">{t('attendance.showQr')}</ThemedText>
-              </ThemedView>
-            )}
-            {canRsvp && confirmation.recoveryCode && (
-              <ThemedView style={styles.recovery}>
-                <ThemedText type="small">{t('attendance.recoveryCode')}</ThemedText>
-                <ThemedText type="title" selectable>
-                  {confirmation.recoveryCode}
+        <AttendancePageRenderer
+          document={occurrence.page?.document ?? defaultAttendancePage()}
+          locale={locale}
+          context={{
+            queueId: occurrence.queueId,
+            title: occurrence.queueName,
+            description: occurrence.description,
+            category: occurrence.category,
+            coverImageUrl: occurrence.coverImageUrl,
+            organizer: occurrence.organizationName,
+            venue: location,
+            startsAt: occurrence.startsAt,
+            endsAt: occurrence.endsAt,
+            timezone: occurrence.timezone,
+            capacity: occurrence.capacity,
+            goingCount: occurrence.goingCount,
+            status: occurrence.status,
+          }}
+          rsvpSlot={
+            confirmation ? (
+              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+                <ThemedText type="subtitle">{t('attendance.confirmed')}</ThemedText>
+                <ThemedText>
+                  {t(`attendance.rsvp.${confirmation.registration.rsvpStatus}`)}
                 </ThemedText>
-              </ThemedView>
-            )}
-            {canRsvp ? (
-              <>
-                <Button
-                  title={t('attendance.addCalendar')}
-                  variant="secondary"
-                  onPress={shareCalendar}
-                />
-                {confirmation.registration.rsvpStatus !== 'cancelled' && (
-                  <Button title={t('attendance.cancelRsvp')} variant="danger" onPress={handleCancel} />
+                {canRsvp && confirmation.qrData && (
+                  <ThemedView style={styles.qrBlock}>
+                    <QRCodeDisplay data={confirmation.qrData} size={220} />
+                    <ThemedText type="small">{t('attendance.showQr')}</ThemedText>
+                  </ThemedView>
                 )}
-                <ThemedText type="small">{t('attendance.saveCodeHint')}</ThemedText>
-              </>
+                {canRsvp && confirmation.recoveryCode && (
+                  <ThemedView style={styles.recovery}>
+                    <ThemedText type="small">{t('attendance.recoveryCode')}</ThemedText>
+                    <ThemedText type="title" selectable>
+                      {confirmation.recoveryCode}
+                    </ThemedText>
+                  </ThemedView>
+                )}
+                {canRsvp ? (
+                  <>
+                    <Button
+                      title={t('attendance.addCalendar')}
+                      variant="secondary"
+                      onPress={shareCalendar}
+                    />
+                    {confirmation.registration.rsvpStatus !== 'cancelled' && (
+                      <Button
+                        title={t('attendance.cancelRsvp')}
+                        variant="danger"
+                        onPress={handleCancel}
+                      />
+                    )}
+                    <ThemedText type="small">{t('attendance.saveCodeHint')}</ThemedText>
+                  </>
+                ) : (
+                  <ThemedText type="small">{t('attendance.eventPast')}</ThemedText>
+                )}
+              </ThemedView>
+            ) : !canRsvp ? (
+              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+                <ThemedText type="subtitle">
+                  {t(
+                    occurrence.status === 'cancelled'
+                      ? 'attendance.dates.cancelledBadge'
+                      : 'attendance.dates.pastBadge',
+                  )}
+                </ThemedText>
+                {occurrence.status !== 'cancelled' && (
+                  <ThemedText type="small">{t('attendance.eventPast')}</ThemedText>
+                )}
+              </ThemedView>
             ) : (
-              <ThemedText type="small">{t('attendance.eventPast')}</ThemedText>
-            )}
-          </ThemedView>
-        ) : !canRsvp ? (
-          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-            <ThemedText type="subtitle">
-              {t(
-                occurrence.status === 'cancelled'
-                  ? 'attendance.dates.cancelledBadge'
-                  : 'attendance.dates.pastBadge',
-              )}
-            </ThemedText>
-            {occurrence.status !== 'cancelled' && (
-              <ThemedText type="small">{t('attendance.eventPast')}</ThemedText>
-            )}
-          </ThemedView>
-        ) : (
-          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-            <ThemedText type="subtitle">{t('attendance.rsvpTitle')}</ThemedText>
-            <ThemedView style={styles.choiceRow}>
-              {(['going', 'maybe'] as const).map((value) => (
+              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+                <ThemedText type="subtitle">{t('attendance.rsvpTitle')}</ThemedText>
+                <ThemedView style={styles.choiceRow}>
+                  {(['going', 'maybe'] as const).map((value) => (
+                    <Button
+                      key={value}
+                      title={t(`attendance.rsvp.${value}`)}
+                      variant={rsvpStatus === value ? 'primary' : 'secondary'}
+                      onPress={() => setRsvpStatus(value)}
+                    />
+                  ))}
+                </ThemedView>
+                {!user && (
+                  <>
+                    <ThemedInput
+                      value={firstName}
+                      onChangeText={setFirstName}
+                      placeholder={t('common.firstName')}
+                    />
+                    <ThemedInput
+                      value={lastName}
+                      onChangeText={setLastName}
+                      placeholder={t('common.lastName')}
+                    />
+                    <ThemedInput
+                      value={email}
+                      onChangeText={setEmail}
+                      placeholder={t('auth.email')}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                    />
+                    <ThemedInput
+                      value={phone}
+                      onChangeText={setPhone}
+                      placeholder={t('attendance.phoneOptional')}
+                      keyboardType="phone-pad"
+                    />
+                  </>
+                )}
+                {error && <ThemedText style={styles.error}>{error}</ThemedText>}
                 <Button
-                  key={value}
-                  title={t(`attendance.rsvp.${value}`)}
-                  variant={rsvpStatus === value ? 'primary' : 'secondary'}
-                  onPress={() => setRsvpStatus(value)}
+                  title={submitting ? t('common.loading') : t('attendance.rsvpButton')}
+                  onPress={handleRsvp}
+                  loading={submitting}
                 />
-              ))}
-            </ThemedView>
-            {!user && (
-              <>
-                <ThemedInput
-                  value={firstName}
-                  onChangeText={setFirstName}
-                  placeholder={t('common.firstName')}
-                />
-                <ThemedInput
-                  value={lastName}
-                  onChangeText={setLastName}
-                  placeholder={t('common.lastName')}
-                />
-                <ThemedInput
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder={t('auth.email')}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                />
-                <ThemedInput
-                  value={phone}
-                  onChangeText={setPhone}
-                  placeholder={t('attendance.phoneOptional')}
-                  keyboardType="phone-pad"
-                />
-              </>
-            )}
-            {error && <ThemedText style={styles.error}>{error}</ThemedText>}
-            <Button
-              title={submitting ? t('common.loading') : t('attendance.rsvpButton')}
-              onPress={handleRsvp}
-              loading={submitting}
-            />
-            {!user && <ThemedText type="small">{t('attendance.guestHint')}</ThemedText>}
-          </ThemedView>
-        )}
+                {!user && <ThemedText type="small">{t('attendance.guestHint')}</ThemedText>}
+              </ThemedView>
+            )
+          }
+        />
         <ShareRow
           url={localizedUrl(locale, `/events/${occurrence.id}`)}
           title={occurrence.queueName}

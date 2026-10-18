@@ -1363,5 +1363,109 @@
       "daily_limit": "Waiting for the daily email limit to reset.",
       "retry_window_expired": "Automatic retry window ended. Check delivery before sending again."
     }
+  },
+  "attendancePage": {
+    "title": "Event page builder",
+    "hint": "Build your page with blocks. Draft changes save automatically; visitors see them only after you publish.",
+    "status": {
+      "loading": "Loading draft…",
+      "saved": "Draft saved",
+      "dirty": "Unsaved changes",
+      "saving": "Saving…",
+      "error": "Could not save",
+      "conflict": "A newer draft exists"
+    },
+    "publishedRevision": "Published version {{revision}}",
+    "websiteHint": "The app uses your published page now. The website snapshot updates with the next website release.",
+    "notPublished": "Using the standard event page",
+    "undo": "Undo",
+    "redo": "Redo",
+    "publish": "Publish page",
+    "openPublic": "Open event page",
+    "conflict": "Another tab saved a newer draft. Your edits are still here. Reload the saved draft to continue; Undo can recover your local layout.",
+    "saveError": "The draft could not be saved. Check the content and connection, then try Save again.",
+    "reload": "Reload saved draft",
+    "templates": "Start with a layout",
+    "templatesList": {
+      "workshop": "Workshop",
+      "meetup": "Meetup",
+      "class": "Class"
+    },
+    "blocksTitle": "Your blocks",
+    "moveHint": "Drag to reorder on web, or use the arrow buttons. Half-width blocks stack on phones.",
+    "hidden": "Hidden",
+    "editBlock": "Edit block",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "addBlock": "Add a block",
+    "blocks": {
+      "hero": "Cover & title",
+      "event-details": "Date & location",
+      "about": "About the event",
+      "image": "Image",
+      "information": "Information",
+      "faq": "Questions & answers",
+      "organizer": "Organizer",
+      "rsvp": "Registration"
+    },
+    "fields": {
+      "event": {
+        "title": "Event title",
+        "cover": "Event cover",
+        "description": "Event description",
+        "venue": "Event location"
+      },
+      "organizer": {
+        "name": "Organizer name"
+      },
+      "occurrence": {
+        "timeRange": "Event date & time"
+      },
+      "registration": {
+        "action": "Live RSVP form"
+      }
+    },
+    "width": "Block width",
+    "full": "Full width",
+    "half": "Half width",
+    "size": "Block size",
+    "compact": "Compact",
+    "normal": "Regular",
+    "large": "Large",
+    "airy": "Spacious",
+    "linkedFields": "Linked event fields",
+    "editEvent": "Edit event details",
+    "contentLanguage": "Content language",
+    "fallbackHint": "Missing translations use the original language. Preview follows this language.",
+    "customText": "Own text",
+    "heading": "Heading",
+    "text": "Text",
+    "uploadImage": "Own image",
+    "alt": "Image description",
+    "caption": "Caption",
+    "question": "Question",
+    "answer": "Answer",
+    "addQuestion": "Add a question",
+    "show": "Show block",
+    "hide": "Hide block",
+    "palette": "Accent color",
+    "palettes": {
+      "system": "Default",
+      "ocean": "Ocean",
+      "forest": "Forest",
+      "sunset": "Sunset"
+    },
+    "spacing": "Spacing",
+    "history": "Published versions",
+    "restoreRevision": "Restore version {{revision}} to draft",
+    "preview": "Preview",
+    "desktop": "Desktop",
+    "phone": "Phone",
+    "registrationHint": "Your live RSVP form and confirmation appear here. Changing the layout keeps registration working.",
+    "whenWhere": "When & where",
+    "noDate": "Add an event date to see the schedule here.",
+    "about": "About the event",
+    "organizer": "Hosted by",
+    "faq": "Questions & answers"
   }
 }

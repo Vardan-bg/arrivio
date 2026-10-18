@@ -27,7 +27,14 @@ Related: [page builder specification](./ATTENDANCE_PAGE_BUILDER_PLAN.md),
 - Verification: full typecheck/lint/client gate (338 tests), focused backend checks including
   11 delivery tests, and browser editing/delivery diagnostics at desktop and phone sizes.
   **Still open:** production sender/device proof, full staff E2E, operational announcements,
-  waitlist claim offers, builder, forms/groups/series/offline, import and expanded reporting.
+  waitlist claim offers, forms/groups/series/offline, import and expanded reporting.
+- **N4 web v1 implemented locally:** typed public bindings, shared renderer, eight blocks,
+  move/size/width controls, templates, phone preview, localized public text/FAQ/images,
+  private autosaved drafts, optimistic conflicts, atomic publish, history restore and design
+  reuse on event duplication. Existing RSVP/confirmation/recovery stays inside the renderer.
+  En/es static HTML and hydration were verified, including no-JavaScript published content
+  and no stale remaining-place claims. Native-device/RTL/large-font and owner-pilot proof
+  remain open; see the builder specification for the exact checkpoint.
 
 ## Repository review (2026-10-18)
 
@@ -50,7 +57,7 @@ by the owner. All new roadmap items remain unchecked until implemented and verif
 | Visibility and privacy | Queue-level `listed` / `unlisted`; hidden guest list | Invite-only/approval access would be a new feature; unlisted is reachable by link |
 | Custom questions/consents; groups/plus-ones; sessions/exit tracking | Deferred | Priorities and boundaries below; `checked_out` storage/type alone is not a working checkout flow |
 | Kiosk/device registration; offline scanner | Deferred | Dedicated permission/device design; native offline sync and conflict UX |
-| Branded page with movable/resizable blocks and live field bindings | Newly requested; not implemented | [Small page builder plan](./ATTENDANCE_PAGE_BUILDER_PLAN.md) |
+| Branded page with movable/resizable blocks and live field bindings | Web v1 implemented and locally verified; private drafts/publish/history and shared public renderer | Native/RTL/large-font and owner-pilot proof; [checkpoint](./ATTENDANCE_PAGE_BUILDER_PLAN.md#implementation-checkpoint-2026-10-19) |
 | Wallets, badges, video links, calendar sync, API/webhooks/CRM, SMS/WhatsApp | Deferred | Sequence after core reliability; provider/integration selection still required |
 | Paid tickets, refunds, discounts, transfers | Original idea, currently frozen | Current product takes no ticket money; changing this needs a separate product/payment decision |
 | Networking, polls/Q&A, sponsors, RFID/NFC, enterprise/SIS/workforce/guardian workflows | Deferred modules | Validate a customer need before expansion; no biometric or geolocation enforcement on this roadmap |

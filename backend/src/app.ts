@@ -25,6 +25,7 @@ import { localeRoutes } from './routes/locales';
 import { aiJobRoutes } from './routes/ai-jobs';
 import { realtime } from './plugins/realtime';
 import { attendanceRoutes } from './routes/attendance';
+import { attendancePageRoutes } from './routes/attendance-page';
 import { placeRoutes } from './routes/places';
 import { operationsRoutes } from './routes/operations';
 import { adminRoutes } from './routes/admin';
@@ -61,6 +62,7 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
   await app.register(localeRoutes);
   await app.register(aiJobRoutes);
   await app.register(attendanceRoutes);
+  await app.register(attendancePageRoutes);
   await app.register(placeRoutes);
   await app.register(operationsRoutes);
   await app.register(adminRoutes);

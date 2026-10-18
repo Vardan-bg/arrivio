@@ -1363,5 +1363,109 @@
       "daily_limit": "Esperando a que se restablezca el límite diario.",
       "retry_window_expired": "Terminó el plazo de reintento. Comprueba la entrega antes de volver a enviar."
     }
+  },
+  "attendancePage": {
+    "title": "Constructor de página del evento",
+    "hint": "Crea tu página con bloques. El borrador se guarda automáticamente; los visitantes verán los cambios cuando publiques.",
+    "status": {
+      "loading": "Cargando borrador…",
+      "saved": "Borrador guardado",
+      "dirty": "Cambios sin guardar",
+      "saving": "Guardando…",
+      "error": "No se pudo guardar",
+      "conflict": "Existe un borrador más reciente"
+    },
+    "publishedRevision": "Versión publicada {{revision}}",
+    "websiteHint": "La aplicación ya usa tu página publicada. La copia del sitio web se actualiza con la próxima versión del sitio.",
+    "notPublished": "Se usa la página estándar del evento",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "publish": "Publicar página",
+    "openPublic": "Abrir página del evento",
+    "conflict": "Otra pestaña guardó un borrador más reciente. Tus cambios siguen aquí. Recarga el borrador guardado para continuar; Deshacer permite recuperar tu diseño local.",
+    "saveError": "No se pudo guardar el borrador. Revisa el contenido y la conexión y vuelve a pulsar Guardar.",
+    "reload": "Recargar borrador guardado",
+    "templates": "Elige un diseño inicial",
+    "templatesList": {
+      "workshop": "Taller",
+      "meetup": "Encuentro",
+      "class": "Clase"
+    },
+    "blocksTitle": "Tus bloques",
+    "moveHint": "Arrastra para reordenar en la web o usa las flechas. Los bloques de media anchura se apilan en el móvil.",
+    "hidden": "Oculto",
+    "editBlock": "Editar bloque",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "addBlock": "Añadir bloque",
+    "blocks": {
+      "hero": "Portada y título",
+      "event-details": "Fecha y lugar",
+      "about": "Sobre el evento",
+      "image": "Imagen",
+      "information": "Información",
+      "faq": "Preguntas y respuestas",
+      "organizer": "Organizador",
+      "rsvp": "Inscripción"
+    },
+    "fields": {
+      "event": {
+        "title": "Título del evento",
+        "cover": "Portada del evento",
+        "description": "Descripción del evento",
+        "venue": "Lugar del evento"
+      },
+      "organizer": {
+        "name": "Nombre del organizador"
+      },
+      "occurrence": {
+        "timeRange": "Fecha y hora del evento"
+      },
+      "registration": {
+        "action": "Formulario de inscripción"
+      }
+    },
+    "width": "Anchura del bloque",
+    "full": "Anchura completa",
+    "half": "Media anchura",
+    "size": "Tamaño del bloque",
+    "compact": "Compacto",
+    "normal": "Normal",
+    "large": "Grande",
+    "airy": "Amplio",
+    "linkedFields": "Campos vinculados del evento",
+    "editEvent": "Editar detalles del evento",
+    "contentLanguage": "Idioma del contenido",
+    "fallbackHint": "Las traducciones que faltan usan el idioma original. La vista previa sigue este idioma.",
+    "customText": "Texto propio",
+    "heading": "Encabezado",
+    "text": "Texto",
+    "uploadImage": "Imagen propia",
+    "alt": "Descripción de imagen",
+    "caption": "Pie de imagen",
+    "question": "Pregunta",
+    "answer": "Respuesta",
+    "addQuestion": "Añadir pregunta",
+    "show": "Mostrar bloque",
+    "hide": "Ocultar bloque",
+    "palette": "Color de acento",
+    "palettes": {
+      "system": "Predeterminado",
+      "ocean": "Océano",
+      "forest": "Bosque",
+      "sunset": "Atardecer"
+    },
+    "spacing": "Espaciado",
+    "history": "Versiones publicadas",
+    "restoreRevision": "Restaurar versión {{revision}} al borrador",
+    "preview": "Vista previa",
+    "desktop": "Escritorio",
+    "phone": "Móvil",
+    "registrationHint": "Aquí aparecerán el formulario de inscripción y la confirmación. Cambiar el diseño mantiene la inscripción funcionando.",
+    "whenWhere": "Cuándo y dónde",
+    "noDate": "Añade una fecha al evento para ver aquí el horario.",
+    "about": "Sobre el evento",
+    "organizer": "Organizado por",
+    "faq": "Preguntas y respuestas"
   }
 }

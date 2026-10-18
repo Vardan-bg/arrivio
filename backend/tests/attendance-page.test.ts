@@ -1,0 +1,206 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { sql } from '../src/db';
+import { config } from '../src/config';
+import { defaultAttendancePage, createPageBlock } from '../src/shared/attendance-page';
+import {
+  auth,
+  cleanupFixture,
+  closeApp,
+  createOrg,
+  createQueue,
+  createUser,
+  getApp,
+} from './helpers';
+
+const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
+describe('attendance page publishing', () => {
+  let owner: Awaited<ReturnType<typeof createUser>>;
+  let stranger: Awaited<ReturnType<typeof createUser>>;
+  let queueId: string;
+  let otherMode: string;
+  beforeAll(async () => {
+    owner = await createUser(`page-${randomUUID()}@arrivio.test`, { isOwner: true });
+    stranger = await createUser(`page-other-${randomUUID()}@arrivio.test`);
+    ids.userIds.push(owner.id, stranger.id);
+    const org = await createOrg(owner.token, 'Page studio');
+    ids.orgIds.push(org);
+    await sql`update organizations set status = 'confirmed' where id = ${org}`;
+    queueId = (await createQueue(org, owner.id, { name: 'Workshop', mode: 'attendance' })).id;
+    otherMode = (await createQueue(org, owner.id, { name: 'Queue', status: 'paused' })).id;
+    ids.queueIds.push(queueId, otherMode);
+  });
+  beforeEach(async () => {
+    await sql`delete from attendance_pages where queue_id = ${queueId}`;
+    await sql`delete from attendance_page_revisions where queue_id = ${queueId}`;
+  });
+  afterAll(async () => {
+    await cleanupFixture(ids);
+    await closeApp();
+  });
+  async function request(
+    method: 'GET' | 'PUT' | 'POST',
+    action = '',
+    payload?: object,
+    token: string | null = owner.token,
+    queue = queueId,
+  ) {
+    return (await getApp()).inject({
+      method,
+      url: `/api/attendance/queues/${queue}/page${action}`,
+      headers: token ? auth(token) : {},
+      ...(payload ? { payload } : {}),
+    });
+  }
+  const save = (expectedRevision = 0, document = defaultAttendancePage()) =>
+    request('PUT', '/draft', { expectedRevision, document });
+
+  it('keeps unwritten defaults and saved drafts private, and restricts all writes to attendance owners', async () => {
+    expect((await request('GET', '/draft')).json().revision).toBe(0);
+    expect(await sql`select * from attendance_pages where queue_id = ${queueId}`).toHaveLength(0);
+    expect((await request('GET', '/draft', undefined, null)).statusCode).toBe(401);
+    expect((await request('GET', '/draft', undefined, stranger.token)).statusCode).toBe(403);
+    expect((await request('GET', '/draft', undefined, owner.token, otherMode)).statusCode).toBe(
+      403,
+    );
+    expect((await save()).statusCode).toBe(200);
+    expect((await request('GET', '', undefined, null)).json()).toEqual({ page: null });
+    for (const action of ['/draft', '/publish', '/restore']) {
+      expect(
+        (
+          await request(
+            action === '/draft' ? 'PUT' : 'POST',
+            action,
+            { expectedRevision: 1, document: defaultAttendancePage(), revisionId: randomUUID() },
+            stranger.token,
+          )
+        ).statusCode,
+      ).toBe(403);
+    }
+  });
+  it('serializes concurrent tabs, publishes exactly the saved revision, and keeps publications during edits', async () => {
+    const saves = await Promise.all([save(), save()]);
+    expect(saves.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect((await request('POST', '/publish', { expectedRevision: 0 })).statusCode).toBe(409);
+    expect((await request('POST', '/publish', { expectedRevision: 1 })).statusCode).toBe(200);
+    expect((await request('POST', '/publish', { expectedRevision: 1 })).statusCode).toBe(200);
+    expect(
+      await sql`select * from attendance_page_revisions where queue_id = ${queueId}`,
+    ).toHaveLength(1);
+    expect((await save(1, defaultAttendancePage('meetup'))).statusCode).toBe(200);
+    const published = (await request('GET', '', undefined, null)).json().page;
+    expect(published.revision).toBe(1);
+    expect(published.document).toEqual(defaultAttendancePage());
+    expect(JSON.stringify(published)).not.toContain('draft');
+  });
+  it('restores a snapshot as a new private draft and rejects unknown or foreign revisions', async () => {
+    await save();
+    await request('POST', '/publish', { expectedRevision: 1 });
+    const history = (await request('GET', '/draft')).json().revisions;
+    await save(1, defaultAttendancePage('class'));
+    await request('POST', '/publish', { expectedRevision: 2 });
+    const [foreign] =
+      await sql`insert into attendance_page_revisions (queue_id, revision, document, published_by)
+      values (${otherMode}, 1, ${sql.json(JSON.parse(JSON.stringify(defaultAttendancePage())))}, ${owner.id}) returning id`;
+    expect(
+      (await request('POST', '/restore', { expectedRevision: 2, revisionId: foreign.id }))
+        .statusCode,
+    ).toBe(404);
+    expect(
+      (await request('POST', '/restore', { expectedRevision: 2, revisionId: randomUUID() }))
+        .statusCode,
+    ).toBe(404);
+    const restored = await request('POST', '/restore', {
+      expectedRevision: 2,
+      revisionId: history[0].id,
+    });
+    expect(restored.json()).toEqual({ revision: 3, document: defaultAttendancePage() });
+    expect((await request('GET', '', undefined, null)).json().page.revision).toBe(2);
+    expect((await request('POST', '/publish', { expectedRevision: 3 })).statusCode).toBe(200);
+  });
+  it('rejects private bindings and arbitrary or foreign image paths while accepting own uploads', async () => {
+    const document = defaultAttendancePage();
+    document.blocks[0].bindings.title = 'registration.guestEmail';
+    expect((await save(0, document)).statusCode).toBe(400);
+    const image = createPageBlock('image', 'test-image');
+    for (const url of [
+      'https://tracker.example/a.png',
+      `${config.supabaseUrl}/storage/v1/object/public/queue-covers/${stranger.id}/x.png`,
+      `${config.supabaseUrl}/storage/v1/object/public/queue-covers/${owner.id}/../x.png`,
+    ]) {
+      image.content!.translations.en.imageUrl = url;
+      expect(
+        (
+          await save(0, {
+            ...defaultAttendancePage(),
+            blocks: [...defaultAttendancePage().blocks, image],
+          })
+        ).statusCode,
+      ).toBe(400);
+    }
+    image.content!.translations.en.imageUrl = `${config.supabaseUrl}/storage/v1/object/public/queue-covers/${owner.id}/x.png`;
+    expect(
+      (
+        await save(0, {
+          ...defaultAttendancePage(),
+          blocks: [...defaultAttendancePage().blocks, image],
+        })
+      ).statusCode,
+    ).toBe(200);
+  });
+  it('denies direct draft/history reads and publication writes, and hides inactive publications', async () => {
+    await save();
+    await request('POST', '/publish', { expectedRevision: 1 });
+    for (const role of ['anon', 'authenticated']) {
+      const result = await sql.begin(async (tx) => {
+        await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: stranger.id, role })}, true)`;
+        await tx.unsafe(`set local role ${role}`);
+        const [privileges] =
+          await tx`select has_table_privilege(current_user, 'public.attendance_pages', 'SELECT') as draft,
+          has_table_privilege(current_user, 'public.attendance_page_revisions', 'SELECT') as history,
+          has_table_privilege(current_user, 'public.attendance_page_publications', 'UPDATE') as write`;
+        return {
+          privileges,
+          rows: await tx`select * from attendance_page_publications where queue_id = ${queueId}`,
+        };
+      });
+      expect(result.privileges).toEqual({ draft: false, history: false, write: false });
+      expect(result.rows).toHaveLength(1);
+    }
+    await sql`update queues set status = 'paused' where id = ${queueId}`;
+    expect((await request('GET', '', undefined, null)).json().page).toBeNull();
+    await sql`update queues set status = 'active' where id = ${queueId}`;
+    await sql`update queues set visibility = 'unlisted' where id = ${queueId}`;
+    const unlisted = await sql.begin(async (tx) => {
+      await tx`set local role anon`;
+      return tx`select queue_id from attendance_page_publications where queue_id = ${queueId}`;
+    });
+    expect(unlisted).toEqual([]);
+    expect((await request('GET', '', undefined, null)).json().page.revision).toBe(1);
+    await sql`update queues set visibility = 'listed' where id = ${queueId}`;
+  });
+  it('duplicates the published design into a private draft with fresh block ids and no dates', async () => {
+    await save();
+    await request('POST', '/publish', { expectedRevision: 1 });
+    const res = await (
+      await getApp()
+    ).inject({
+      method: 'POST',
+      url: `/api/queues/${queueId}/duplicate`,
+      headers: auth(owner.token),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const cloneId = res.json().queue.id;
+    ids.queueIds.push(cloneId);
+    const clone = (await request('GET', '/draft', undefined, owner.token, cloneId)).json();
+    expect(clone.revision).toBe(1);
+    expect(clone.document.blocks.map((b: { type: string }) => b.type)).toEqual(
+      defaultAttendancePage().blocks.map((b) => b.type),
+    );
+    expect(clone.document.blocks[0].id).not.toBe(defaultAttendancePage().blocks[0].id);
+    expect((await request('GET', '', undefined, null, cloneId)).json().page).toBeNull();
+    expect(
+      await sql`select * from attendance_occurrences where queue_id = ${cloneId}`,
+    ).toHaveLength(0);
+  });
+});

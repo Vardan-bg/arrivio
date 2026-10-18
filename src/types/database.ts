@@ -14,7 +14,135 @@ export type Database = {
   }
   public: {
     Tables: {
-      account_subscriptions: {
+      attendance_pages: {
+        Row: {
+          draft: Json
+          draft_revision: number
+          queue_id: string
+          updated_at: string
+        }
+        Insert: {
+          draft: Json
+          draft_revision: number
+          queue_id: string
+          updated_at?: string
+        }
+        Update: {
+          draft?: Json
+          draft_revision?: number
+          queue_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_pages_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: true
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_pages_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: true
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+attendance_page_revisions: {
+        Row: {
+          document: Json
+          id: string
+          published_at: string
+          published_by: string | null
+          queue_id: string
+          revision: number
+        }
+        Insert: {
+          document: Json
+          id?: string
+          published_at?: string
+          published_by?: string | null
+          queue_id: string
+          revision: number
+        }
+        Update: {
+          document?: Json
+          id?: string
+          published_at?: string
+          published_by?: string | null
+          queue_id?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_page_revisions_published_by_fkey"
+            columns: ["published_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_page_revisions_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_page_revisions_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+attendance_page_publications: {
+        Row: {
+          document: Json
+          published_at: string
+          queue_id: string
+          revision: number
+        }
+        Insert: {
+          document: Json
+          published_at: string
+          queue_id: string
+          revision: number
+        }
+        Update: {
+          document?: Json
+          published_at?: string
+          queue_id?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_page_publications_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: true
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_page_publications_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: true
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_page_publications_queue_id_revision_fkey"
+            columns: ["queue_id", "revision"]
+            isOneToOne: false
+            referencedRelation: "attendance_page_revisions"
+            referencedColumns: ["queue_id", "revision"]
+          },
+        ]
+      }
+account_subscriptions: {
         Row: {
           commission_rate: number | null
           created_at: string

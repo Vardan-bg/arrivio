@@ -776,6 +776,9 @@ notices are foundations, not new tasks. No ticket payments or attendance Operati
   Eight block types; max two responsive columns; title/date/RSVP bound to existing fields;
   no arbitrary code or public attendee-data bindings. Acceptance and per-slice proof are in
   `ATTENDANCE_PAGE_BUILDER_PLAN.md`.
+  Web v1 implemented and locally browser/export verified 2026-10-19. Native-device,
+  large-font/RTL usability and the first-owner pilot remain open; do not treat web proof
+  as a completed native release gate.
 - [ ] **N5 — Event-fit registration:** typed questions and versioned consents; then simple
   conditional questions, invitation/approval access and groups/plus-ones as separate slices.
   Group capacity counts every person; roles limit sensitive answers; invite-only access is

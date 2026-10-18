@@ -1,11 +1,40 @@
 # Small Attendance Page Builder
 
-Status: requested product feature; specification only, not implemented
-Last updated: 2026-10-18
+Status: web v1 implemented locally; native-device and owner-pilot validation pending
+Last updated: 2026-10-19
 
 Related: [attendance roadmap N4](./ATTENDANCE_MODE_PLAN.md#n4--small-owner-page-builder-explicitly-requested),
 [TASKS N4](./TASKS.md#n--attendance-growth-and-page-builder),
 [static export and discovery](./DISCOVERY_PLAN.md).
+
+## Implementation checkpoint (2026-10-19)
+
+The owner Manage screen now offers **Event page builder** for attendance only. Eight typed
+blocks, three starting layouts, web drag and keyboard/arrow movement, full/half width, three
+sizes, optional visibility, public text/FAQ/image content, localized field fallback, accent
+and spacing controls, undo/redo, debounced saves, stale-tab conflict recovery, publish and
+restore are implemented. Phone/native editing uses visible controls; native touch dragging
+and a bottom-sheet inspector are not implemented. The current phone inspector stays inline.
+
+The preview and public event use one renderer and the existing RSVP/confirmation flow.
+Required title/details/RSVP cannot be removed or hidden. Only allowlisted public event
+fields can bind to blocks; custom images must use the owner's existing cover-storage folder.
+Duplicate event copies the published design into a new private draft with fresh block IDs,
+without registrations, credentials, staff or dates.
+
+Private drafts/history and the public current publication have separate RLS boundaries.
+Draft writes/publish/restore serialize under the queue lock with optimistic revisions.
+Local migrations `20261102000300` and `20261102000400` are applied only to local Docker;
+no production migration or deployment was performed. Website exports read publications in
+bounded batches and serialize only the published document into the page-specific SEO payload.
+Static HTML omits live remaining-place claims; live RSVP remains server-authoritative.
+
+Verified: six local backend publication/security/clone regressions; shared schema, renderer,
+responsive fallback, export-loader and draft-state tests; isolated browser drag/keyboard,
+size/width, en/es editing and published pages, phone preview, real local guest RSVP; en/es
+static HTML with JavaScript disabled, canonical links and hydration with no errors.
+Native camera/device checks, large-font/RTL usability and the first-owner pilot remain open.
+The B0–B4 table below retains those release criteria; web proof alone is not a native sign-off.
 
 ## 1. Owner experience
 
@@ -121,15 +150,17 @@ Keep normalized event data and page presentation separate. Proposed conceptual s
       "id": "details-1",
       "type": "event-details",
       "width": "half",
+      "size": "normal",
       "bindings": { "when": "occurrence.timeRange", "where": "event.venue" }
     },
     {
       "id": "about-1",
       "type": "about",
       "width": "half",
+      "size": "normal",
       "bindings": { "text": "event.description" }
     },
-    { "id": "rsvp-1", "type": "rsvp", "width": "full", "size": "large" }
+    { "id": "rsvp-1", "type": "rsvp", "width": "full", "size": "large", "bindings": { "action": "registration.action" } }
   ]
 }
 ```
@@ -138,13 +169,15 @@ The ordered array packs into a maximum of two columns; a full-width block starts
 At narrow widths all blocks stack in that order. No per-breakpoint manual coordinates in v1.
 Bindings/props are validated per block, unknown keys rejected, required blocks enforced.
 
-Proposed storage (new migration required; names to finalize during implementation):
+Implemented storage (2026-10-19; local migrations only):
 
-- `attendance_pages`: one row per attendance queue, draft document, draft revision number,
-  current published revision reference, timestamps. Owner access only for draft reads/writes.
+- `attendance_pages`: one private draft per attendance queue, draft revision and timestamp.
+  Owner access is through the authorized backend; no client table access.
 - `attendance_page_revisions`: immutable validated public layout/content snapshots keyed to
-  page and revision, schema version, publisher and timestamp. Public reads expose only the
-  revision currently published and only under the event's existing public-access rules.
+  page and revision, document schema version, publisher and timestamp. History is backend-only.
+- `attendance_page_publications`: the current published document/revision/timestamp only.
+  Anonymous collection/export reads require a listed active attendance queue and confirmed
+  organization. A known unlisted link uses the existing public attendance API.
 - Builder-owned text stores source locale plus per-locale values by stable block ID. Layout
   and bindings are shared across languages; use the same fallback policy as public event text.
 - New pages without a saved layout render the default. Unknown/malformed future blocks fail

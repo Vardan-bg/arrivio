@@ -277,6 +277,29 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
+### Attendance page builder web v1 (2026-10-19)
+
+- `queue-modes.ts` has `pageBuilder` for attendance. Manage opens the owner `/page` route.
+  The pure schema/binding registry is in `backend/src/shared/attendance-page.ts`, re-exported
+  by the app. Keep it runtime-free: the backend Docker build only includes `backend/`.
+- Eight bounded block types, full/half width, three sizes, templates, localized text/FAQ/
+  uploaded images, web drag plus keyboard/arrow movement, phone preview and undo/redo.
+  Native uses the visible controls; native dragging/bottom-sheet and device proof are open.
+- Private `attendance_pages` drafts and `attendance_page_revisions` history use owner-only
+  backend APIs. Queue locks + expected revision prevent stale saves/publishes/restores.
+  `attendance_page_publications` holds only the current public snapshot. Its collection RLS
+  matches listed/active/confirmed event rules; known unlisted links use the attendance API.
+- `AttendancePageRenderer` is shared by preview, public runtime and static export, and keeps
+  the existing RSVP/confirmation slot. Required title/details/RSVP stay visible; bindings
+  cannot access attendees or credentials. Custom images must use the owner's cover folder.
+  Event duplication copies only a published design into a new private draft with fresh IDs.
+- `primeEventPages`/`getPublicEvent` attach publications in batches of 100. Never cache drafts
+  or personal RSVP state in SEO data. Static HTML suppresses remaining-place claims and
+  retains per-page `seoDataId`, locale links and authoritative event metadata.
+- Migrations `20261102000300`/`20261102000400` applied locally only. Browser checks cover
+  drag/keyboard, sizes, en/es content, phone preview and guest RSVP; static en/es HTML works
+  without JavaScript and hydrates without errors. Native/RTL/large-font and owner pilot remain.
+
 ### Attendance durable delivery (2026-10-19)
 
 - Attendance now uses the shared `notifications` outbox for guests and accounts. Domain

@@ -1,10 +1,12 @@
 import { apiFetch } from '@/lib/api-client';
 import { getCurrentLocale } from '@/lib/i18n/current';
+import type { PublishedAttendancePage } from '@/lib/attendance-page';
 
 export type AttendanceRsvpStatus = 'going' | 'maybe' | 'declined' | 'waitlisted' | 'cancelled';
 export type AttendanceStatus = 'not_checked_in' | 'checked_in' | 'checked_out' | 'no_show';
 
 export type AttendanceOccurrence = {
+  page?: PublishedAttendancePage | null;
   id: string;
   queueId: string;
   queueName: string;

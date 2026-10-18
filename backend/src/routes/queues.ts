@@ -8,6 +8,7 @@ import {
 } from '../lib/attendance';
 import { getOrgRole, isAdmin } from '../lib/orgs';
 import { TRANSLATION_FIELDS } from '../lib/translations';
+import { cloneAttendancePage, type AttendancePageDocument } from '../shared/attendance-page';
 
 /** Language-independent queue fields accepted at creation. */
 const QUEUE_FIELDS = [
@@ -56,8 +57,7 @@ export async function queueRoutes(app: FastifyInstance) {
           select is_queue_owner from profiles where id = ${request.userId}`;
         if (!profile?.is_queue_owner) return reply.code(403).send({ error: 'forbidden' });
       }
-      const organizationId =
-        typeof body.organization_id === 'string' ? body.organization_id : null;
+      const organizationId = typeof body.organization_id === 'string' ? body.organization_id : null;
       if (organizationId && (await getOrgRole(organizationId, request.userId)) !== 'owner') {
         return reply.code(403).send({ error: 'forbidden' });
       }
@@ -75,7 +75,11 @@ export async function queueRoutes(app: FastifyInstance) {
         default_locale: defaultLocale,
       };
       for (const field of QUEUE_FIELDS) {
-        if (field !== 'organization_id' && field !== 'default_locale' && body[field] !== undefined) {
+        if (
+          field !== 'organization_id' &&
+          field !== 'default_locale' &&
+          body[field] !== undefined
+        ) {
           data[field] = body[field];
         }
       }
@@ -135,8 +139,7 @@ export async function queueRoutes(app: FastifyInstance) {
       const sourceRows = await sql<Record<string, unknown>[]>`
         select * from queues where id = ${request.params.id}`;
       const source = sourceRows[0] as
-        | (Record<string, unknown> & { owner_id: string; mode: string; status: string })
-        | undefined;
+        (Record<string, unknown> & { owner_id: string; mode: string; status: string }) | undefined;
       if (!source) return reply.code(404).send({ error: 'not_found' });
       if (source.owner_id !== request.userId && !(await isAdmin(request.userId))) {
         return reply.code(403).send({ error: 'forbidden' });
@@ -184,6 +187,15 @@ export async function queueRoutes(app: FastifyInstance) {
                  country, country_code, ${request.userId}, ai_translated_at, ai_model,
                  ai_content_hash, manual_edited_at
           from queue_translations where queue_id = ${request.params.id}`;
+        if (source.mode === 'attendance' && source.owner_id === request.userId) {
+          const [design] = await tx<{ document: AttendancePageDocument }[]>`
+            select document from attendance_page_publications where queue_id = ${request.params.id}`;
+          if (design) {
+            const document = cloneAttendancePage(design.document, `copy-${row.id}`);
+            await tx`insert into attendance_pages (queue_id, draft, draft_revision)
+              values (${row.id}, ${tx.json(JSON.parse(JSON.stringify(document)))}, 1)`;
+          }
+        }
         const [created] = await tx`
           select * from queues_with_content where id = ${row.id}`;
         return created;
