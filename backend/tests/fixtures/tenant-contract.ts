@@ -58,6 +58,9 @@ export const tenantContract = {
   ],
   backendFunctions: [
     'add_queue_operator',
+    'enqueue_attendance_location_change',
+    'enqueue_attendance_notice',
+    'enqueue_attendance_reminders',
     'check_email_exists',
     'check_queue_invitation',
     'count_queue_tickets',
@@ -69,6 +72,11 @@ export const tenantContract = {
     'set_operator_assignments',
   ],
   triggerFunctions: [
+    'attendance_location_delivery',
+    'attendance_occurrence_delivery',
+    'attendance_occurrence_delivery_version',
+    'attendance_registration_delivery',
+    'attendance_registration_delivery_version',
     'check_assignment_scope',
     'check_operator_assignment_scope',
     'enforce_queue_activation',
