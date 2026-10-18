@@ -12,6 +12,7 @@
     "test": "node --test tests/operations-demo.test.mjs && vitest run --config tests/vitest.config.ts",
     "test:unit": "vitest run --config tests/vitest.config.ts tests/ai.test.ts tests/attendance.test.ts tests/email.test.ts tests/gotrue.test.ts tests/notification-delivery.test.ts tests/password.test.ts tests/textTranslate.test.ts",
     "test:watch": "vitest --config tests/vitest.config.ts",
+    "test:tenant": "node scripts/test-tenant-isolation.mjs",
     "seed:local": "node scripts/seed-local.mjs"
   },
   "dependencies": {

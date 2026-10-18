@@ -176,16 +176,16 @@ type RegistrationWithOccurrenceDbRow = RegistrationDbRow &
     cover_image_url: string | null;
     organization_id: string;
     starts_at: DateValue;
-  ends_at: DateValue;
-  timezone: string;
-  capacity: number | string | null;
-  going_count: number | string | null;
-  registration_open_at: DateValue | null;
-  registration_close_at: DateValue | null;
-  status: 'active' | 'closed' | 'cancelled';
-  occurrence_created_at: DateValue;
-  occurrence_updated_at: DateValue;
-};
+    ends_at: DateValue;
+    timezone: string;
+    capacity: number | string | null;
+    going_count: number | string | null;
+    registration_open_at: DateValue | null;
+    registration_close_at: DateValue | null;
+    status: 'active' | 'closed' | 'cancelled';
+    occurrence_created_at: DateValue;
+    occurrence_updated_at: DateValue;
+  };
 
 type OperationResult =
   | { ok: true; registration: AttendanceRegistration; duplicate: boolean; operationId: string }
@@ -381,8 +381,7 @@ export function prepareOccurrences(
     // `null` (and absence) both mean "no registration window": the column is
     // nullable, so an explicit null must clear it, not fail validation.
     const openAt = item.registrationOpenAt == null ? null : invalidDate(item.registrationOpenAt);
-    const closeAt =
-      item.registrationCloseAt == null ? null : invalidDate(item.registrationCloseAt);
+    const closeAt = item.registrationCloseAt == null ? null : invalidDate(item.registrationCloseAt);
     if (
       !startsAt ||
       !endsAt ||
@@ -428,8 +427,7 @@ export function prepareOccurrences(
 }
 
 type OccurrenceQueueGuard =
-  | { ok: true }
-  | { ok: false; code: 'not_found' | 'forbidden' | 'invalid'; error: string };
+  { ok: true } | { ok: false; code: 'not_found' | 'forbidden' | 'invalid'; error: string };
 
 async function requireAttendanceQueueOwner(
   queueId: string,
@@ -594,12 +592,14 @@ export async function cancelOccurrence(
   if (!isUuid(id) || !isUuid(userId))
     return { ok: false, code: 'not_found', error: 'Occurrence not found' };
 
-  const rows = await sql<{
-    queue_id: string;
-    starts_at: DateValue;
-    status: string;
-    owner_id: string;
-  }[]>`
+  const rows = await sql<
+    {
+      queue_id: string;
+      starts_at: DateValue;
+      status: string;
+      owner_id: string;
+    }[]
+  >`
     select ao.queue_id, ao.starts_at, ao.status, q.owner_id
     from attendance_occurrences ao
     join queues q on q.id = ao.queue_id
@@ -660,16 +660,18 @@ export async function updateOccurrence(
   if (!isUuid(id) || !isUuid(userId))
     return { ok: false, code: 'not_found', error: 'Occurrence not found' };
 
-  const rows = await sql<{
-    starts_at: DateValue;
-    ends_at: DateValue;
-    timezone: string;
-    capacity: number | string | null;
-    registration_open_at: DateValue | null;
-    registration_close_at: DateValue | null;
-    status: string;
-    owner_id: string;
-  }[]>`
+  const rows = await sql<
+    {
+      starts_at: DateValue;
+      ends_at: DateValue;
+      timezone: string;
+      capacity: number | string | null;
+      registration_open_at: DateValue | null;
+      registration_close_at: DateValue | null;
+      status: string;
+      owner_id: string;
+    }[]
+  >`
     select ao.starts_at, ao.ends_at, ao.timezone, ao.capacity,
            ao.registration_open_at, ao.registration_close_at, ao.status, q.owner_id
     from attendance_occurrences ao
@@ -1185,6 +1187,13 @@ export async function rsvp(
           : [];
       const existing = existingRows[0] ?? null;
 
+      // An email address is not proof of guest identity. Repeating a public RSVP
+      // must not rotate and disclose another guest's QR/manage credentials.
+      // Existing guests use the capability-protected recovery/cancel flow.
+      if (existing && !input.userId) {
+        return { ok: false, code: 'conflict', error: 'Registration already exists' };
+      }
+
       let actualStatus: RsvpStatus = requested;
       if (requested === 'going' && occurrence.capacity !== null) {
         const countRows = await tx<{ count: number | string }[]>`
@@ -1423,9 +1432,12 @@ export async function checkIn(
   return sql
     .begin(async (tx): Promise<OperationResult> => {
       await tx`select pg_advisory_xact_lock(hashtextextended(${occurrenceId}, 0))`;
-      const prior = await tx<{ registration_id: string }[]>`
-      select registration_id from attendance_checkin_events where operation_id = ${opId}`;
+      const prior = await tx<{ registration_id: string; occurrence_id: string }[]>`
+      select registration_id, occurrence_id from attendance_checkin_events where operation_id = ${opId}`;
       if (prior[0]) {
+        if (prior[0].occurrence_id !== occurrenceId) {
+          return { ok: false, code: 'conflict', error: 'Operation id was already used' };
+        }
         if (prior[0].registration_id !== input.registrationId && input.registrationId) {
           return { ok: false, code: 'conflict', error: 'Operation id was already used' };
         }

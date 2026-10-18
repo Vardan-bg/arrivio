@@ -1,6 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, fixtureToken } from './helpers';
+import {
+  cleanupFixture,
+  closeApp,
+  createOrg,
+  createQueue,
+  createUser,
+  getApp,
+  fixtureToken,
+} from './helpers';
 import { sql } from '../src/db';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
@@ -46,7 +54,8 @@ describe('rls narrowing', () => {
   });
 
   it('any_queue_access no longer grants ticket holders full queue reads', async () => {
-    const rows = await sql`select pg_get_functiondef(oid) as def from pg_proc where proname = 'any_queue_access'`;
+    const rows =
+      await sql`select pg_get_functiondef(oid) as def from pg_proc where proname = 'any_queue_access'`;
     const def = (rows[0]?.def as string | undefined) ?? '';
     expect(def).toContain('is_queue_owner');
     expect(def).toContain('queue_monitors');
@@ -98,8 +107,8 @@ describe('rls narrowing', () => {
       where schemaname = 'public' and tablename = 'queue_monitors' and cmd = 'SELECT'`;
     expect(rows.length).toBe(1);
     const qual = String(rows[0]?.qual ?? '');
-    expect(qual).toContain('queue_operators');
-    expect(qual).toContain('profiles.email');
+    expect(qual).toContain('is_queue_operator');
+    expect(qual).toContain('p.email');
   });
 
   it('tickets has no write policies (every ticket write goes through the backend)', async () => {

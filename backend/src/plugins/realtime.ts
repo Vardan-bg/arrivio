@@ -7,6 +7,23 @@ import { hasFeature } from '../lib/entitlements';
 
 const queueSockets = new Map<string, Set<WebSocket>>();
 const operationsSockets = new Map<string, Set<WebSocket>>();
+const subscriptions = new WeakMap<
+  WebSocket,
+  { expiresAt: number; allowed: () => Promise<boolean> }
+>();
+
+async function queueSubscriptionAllowed(queueId: string, userId: string): Promise<boolean> {
+  const [access] = await sql<{ allowed: boolean }[]>`
+    select exists(select 1 from queues q where q.id=${queueId} and (
+      q.owner_id=${userId}
+      or exists(select 1 from queue_operators qo where qo.queue_id=q.id and qo.operator_id=${userId} and qo.status='active')
+      or exists(select 1 from queue_monitors qm join profiles p on p.email=qm.email where qm.queue_id=q.id and p.id=${userId})
+      or exists(select 1 from tickets t where t.queue_id=q.id and t.user_id=${userId} and t.status not in ('cancelled','completed','no_show'))
+      or exists(select 1 from slot_watches sw where sw.queue_id=q.id and sw.user_id=${userId} and sw.active)
+      or (q.visibility='listed' and q.status='active')
+    )) as allowed`;
+  return access?.allowed === true;
+}
 
 function addSocket(queueId: string, ws: WebSocket, sockets = queueSockets) {
   let set = sockets.get(queueId);
@@ -21,13 +38,27 @@ function addSocket(queueId: string, ws: WebSocket, sockets = queueSockets) {
   });
 }
 
-function broadcast(queueId: string, message: unknown, sockets = queueSockets) {
+async function broadcast(queueId: string, message: unknown, sockets = queueSockets) {
   const set = sockets.get(queueId);
   if (!set) return;
   const data = JSON.stringify(message);
-  for (const ws of set) {
-    if (ws.readyState === ws.OPEN) ws.send(data);
-  }
+  await Promise.all(
+    [...set].map(async (ws) => {
+      if (ws.readyState !== ws.OPEN) return;
+      const access = subscriptions.get(ws);
+      try {
+        // Recheck at delivery: a connected socket cannot retain revoked staff or
+        // expired subscription/token access. Fail closed on DB/authorization errors.
+        if (!access || Date.now() >= access.expiresAt || !(await access.allowed())) {
+          ws.close(1008, 'subscription access expired');
+          return;
+        }
+        if (ws.readyState === ws.OPEN) ws.send(data);
+      } catch {
+        ws.close(1008, 'subscription access denied');
+      }
+    }),
+  );
 }
 
 async function startDbListener(app: FastifyInstance) {
@@ -36,10 +67,9 @@ async function startDbListener(app: FastifyInstance) {
       const ev = JSON.parse(payload) as { queue_id?: string; ticket_id?: string; event?: string };
       if (!ev.queue_id) return;
       app.log.debug({ queueId: ev.queue_id, event: ev.event }, 'ticket change');
-      broadcast(ev.queue_id, {
+      void broadcast(ev.queue_id, {
         type: 'ticket',
         queueId: ev.queue_id,
-        ticketId: ev.ticket_id ?? null,
         event: ev.event ?? 'change',
       });
     } catch (err) {
@@ -58,7 +88,7 @@ async function startDbListener(app: FastifyInstance) {
         { queueId: ev.queue_id, occurrenceId: ev.occurrence_id, event: ev.event },
         'attendance change',
       );
-      broadcast(ev.queue_id, {
+      void broadcast(ev.queue_id, {
         type: 'attendance',
         queueId: ev.queue_id,
         occurrenceId: ev.occurrence_id ?? null,
@@ -88,7 +118,7 @@ async function startDbListener(app: FastifyInstance) {
         const orgs = [...operationsPending];
         operationsPending.clear();
         for (const orgId of orgs)
-          broadcast(orgId, { type: 'operations', orgId }, operationsSockets);
+          void broadcast(orgId, { type: 'operations', orgId }, operationsSockets);
       }, 50);
     } catch (err) {
       app.log.warn({ err }, 'bad operations notify payload');
@@ -105,6 +135,7 @@ async function realtimePlugin(app: FastifyInstance) {
 
     wss.on('connection', (ws) => {
       let subscribed = false;
+      let subscribing = false;
 
       const timeout = setTimeout(() => {
         if (!subscribed) {
@@ -123,17 +154,23 @@ async function realtimePlugin(app: FastifyInstance) {
         const operations = msg.type === 'subscribe_operations';
         const scopeId = operations ? msg.orgId : msg.queueId;
         if ((!operations && msg.type !== 'subscribe') || !scopeId || !msg.token) return;
+        // Bind each socket once; overlapping async subscribe messages must not
+        // register multiple scopes under a single authorization callback.
+        if (subscribed || subscribing) return;
+        subscribing = true;
         if (!/^[0-9a-f-]{36}$/.test(scopeId)) {
           ws.send(JSON.stringify({ type: 'error', message: 'invalid queue id' }));
           ws.close();
           return;
         }
         let userId = '';
+        let expiresAt = Infinity;
         try {
           // The secret resolver is a function, so verify resolves async —
           // without await, `sub` is a Promise and every subscribe is rejected.
-          const payload = await app.jwt.verify<{ sub?: string }>(msg.token);
+          const payload = await app.jwt.verify<{ sub?: string; exp?: number }>(msg.token);
           userId = payload.sub ?? '';
+          if (typeof payload.exp === 'number') expiresAt = payload.exp * 1000;
         } catch {
           userId = '';
         }
@@ -154,6 +191,12 @@ async function realtimePlugin(app: FastifyInstance) {
             }
             clearTimeout(timeout);
             subscribed = true;
+            subscriptions.set(ws, {
+              expiresAt,
+              allowed: async () =>
+                (await getOrgRole(scopeId, userId)) === 'owner' &&
+                (await hasFeature(userId, 'owner', 'operations_overview')),
+            });
             addSocket(scopeId, ws, operationsSockets);
             ws.send(JSON.stringify({ type: 'subscribed_operations', orgId: scopeId }));
           } catch {
@@ -163,47 +206,7 @@ async function realtimePlugin(app: FastifyInstance) {
           return;
         }
         try {
-          const access = await sql<{ allowed: boolean }[]>`
-            select exists (
-              select 1
-              from queues q
-              where q.id = ${scopeId}
-                and (
-                  q.owner_id = ${userId}
-                  or exists (
-                    select 1
-                    from queue_operators qo
-                    where qo.queue_id = q.id
-                      and qo.operator_id = ${userId}
-                      and qo.status = 'active'
-                  )
-                  or exists (
-                    select 1
-                    from queue_monitors qm
-                    join profiles monitor_profile on monitor_profile.email = qm.email
-                    where qm.queue_id = q.id and monitor_profile.id = ${userId}
-                  )
-                  or exists (
-                    select 1
-                    from tickets t
-                    where t.queue_id = q.id
-                      and t.user_id = ${userId}
-                      and t.status not in ('cancelled', 'completed', 'no_show')
-                  )
-                  or exists (
-                    select 1
-                    from slot_watches sw
-                    where sw.queue_id = q.id
-                      and sw.user_id = ${userId}
-                      and sw.active
-                  )
-                  -- Public queues: any signed-in customer browsing/booking may
-                  -- receive change signals (the push carries no data, callers
-                  -- refetch through the normal authorized endpoints).
-                  or (q.visibility = 'listed' and q.status = 'active')
-                )
-            ) as allowed`;
-          if (!access[0]?.allowed) {
+          if (!(await queueSubscriptionAllowed(scopeId, userId))) {
             ws.send(JSON.stringify({ type: 'error', message: 'queue access denied' }));
             ws.close();
             return;
@@ -215,6 +218,10 @@ async function realtimePlugin(app: FastifyInstance) {
         }
         clearTimeout(timeout);
         subscribed = true;
+        subscriptions.set(ws, {
+          expiresAt,
+          allowed: () => queueSubscriptionAllowed(scopeId, userId),
+        });
         addSocket(scopeId, ws);
         ws.send(JSON.stringify({ type: 'subscribed', queueId: msg.queueId }));
       });

@@ -51,6 +51,20 @@ const PROTECTED = [
   'default_locale',
 ];
 
+/** These fields are also protected by organization_private_fields in PostgREST.
+ * Backend DB access bypasses RLS, so queue staff need the same public projection. */
+const PRIVATE_ORG_FIELDS = [
+  'subscription_tier',
+  'subscription_start',
+  'subscription_end',
+  'commission_rate',
+  'flat_fee',
+  'submitted_at',
+  'reviewed_at',
+  'review_note',
+  'registration_id',
+] as const;
+
 /** Text fields present in a request body (merged into the source row). */
 function contentFields(body: Record<string, unknown>): Record<string, string> {
   const content: Record<string, string> = {};
@@ -290,11 +304,14 @@ export async function orgRoutes(app: FastifyInstance) {
       if (!role) {
         return reply.code(403).send({ error: 'forbidden' });
       }
-      const rows = await sql`select * from organizations_with_content where id = ${request.params.id}`;
+      const rows =
+        await sql`select * from organizations_with_content where id = ${request.params.id}`;
       if (!rows[0]) {
         return reply.code(404).send({ error: 'not_found' });
       }
-      return { org: rows[0] };
+      const org = { ...rows[0] };
+      if (role !== 'owner') for (const field of PRIVATE_ORG_FIELDS) org[field] = null;
+      return { org };
     },
   );
 
