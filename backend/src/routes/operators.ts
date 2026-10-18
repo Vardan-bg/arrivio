@@ -9,6 +9,35 @@ async function staffOnQueue(queueId: string, userId: string): Promise<boolean> {
   return (await getStaffRole(queueId, userId)) !== null;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Validate every referenced service before deleting or inserting any links. */
+async function assignmentsInScope(
+  ids: unknown,
+  queueId?: string | null,
+  orgId?: string | null,
+): Promise<boolean> {
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !UUID.test(id)))
+    return false;
+  if (new Set(ids).size !== ids.length) return false;
+  if (!ids.length) return true;
+  const rows = await sql`
+    select id from queue_assignments where id = any(${ids})
+      and ((scope='queue' and queue_id=${queueId ?? null})
+        or (scope='org' and organization_id=${orgId ?? null}))`;
+  return rows.length === ids.length;
+}
+
+async function parentInScope(
+  parentId: unknown,
+  queueId?: string | null,
+  orgId?: string | null,
+): Promise<boolean> {
+  if (parentId === null || parentId === undefined) return true;
+  if (typeof parentId !== 'string' || !UUID.test(parentId)) return false;
+  return assignmentsInScope([parentId], queueId, orgId);
+}
+
 export async function operatorRoutes(app: FastifyInstance) {
   app.get<{ Params: { queueId: string }; Querystring: { orgId?: string } }>(
     '/api/queues/:queueId/operators',
@@ -19,6 +48,10 @@ export async function operatorRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: 'forbidden' });
       }
       const orgId = request.query.orgId || null;
+      const [queue] = await sql`select organization_id from queues where id=${queueId}`;
+      if (orgId && queue?.organization_id !== orgId) {
+        return reply.code(400).send({ error: 'queue_org_mismatch' });
+      }
       const ops = await sql`
         select qo.*, p.first_name, p.last_name, p.email
         from queue_operators qo
@@ -125,6 +158,10 @@ export async function operatorRoutes(app: FastifyInstance) {
       if (!email || !email.includes('@')) {
         return reply.code(400).send({ error: 'email is required' });
       }
+      const [queue] = await sql`select organization_id from queues where id=${queueId}`;
+      if (!(await assignmentsInScope(assignmentIds, queueId, queue?.organization_id))) {
+        return reply.code(400).send({ error: 'assignment_scope_mismatch' });
+      }
       const existing = await sql`
         select id from operator_invitations
         where queue_id = ${queueId} and lower(email) = ${email} and status = 'pending'`;
@@ -200,16 +237,26 @@ export async function operatorRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { operatorId } = request.params;
       const { assignmentIds = [], queueId, orgId } = request.body ?? {};
+      if (queueId && orgId) {
+        const [queue] = await sql`select organization_id from queues where id=${queueId}`;
+        if (queue?.organization_id !== orgId) {
+          return reply.code(400).send({ error: 'queue_org_mismatch' });
+        }
+      }
       if (orgId) {
         if (!(await getOrgRole(orgId, request.userId))) {
           return reply.code(403).send({ error: 'forbidden' });
         }
-      } else if (queueId) {
+      }
+      if (queueId) {
         if (!(await staffOnQueue(queueId, request.userId))) {
           return reply.code(403).send({ error: 'forbidden' });
         }
-      } else {
+      } else if (!orgId) {
         return reply.code(400).send({ error: 'queueId or orgId is required' });
+      }
+      if (!(await assignmentsInScope(assignmentIds, queueId, orgId))) {
+        return reply.code(400).send({ error: 'assignment_scope_mismatch' });
       }
       // Registered users keep their operators: while the queue (or any queue of
       // the org, for a global assignment) has active tickets, assignments can
@@ -355,6 +402,10 @@ export async function operatorRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: 'forbidden' });
       }
       const assignmentIds = request.body?.assignmentIds ?? [];
+      const [queue] = await sql`select organization_id from queues where id=${row.queue_id}`;
+      if (!(await assignmentsInScope(assignmentIds, row.queue_id, queue?.organization_id))) {
+        return reply.code(400).send({ error: 'assignment_scope_mismatch' });
+      }
       const metadata = assignmentIds.length > 0 ? { assignment_ids: assignmentIds } : {};
       await sql`update operator_invitations set metadata = ${JSON.stringify(metadata)}::jsonb where id = ${request.params.id}`;
       return { success: true };
@@ -414,14 +465,18 @@ export async function operatorRoutes(app: FastifyInstance) {
       if (!token) {
         return reply.code(400).send({ error: 'token is required' });
       }
-      const found = await sql`
-        select id, queue_id, invited_by, status, expires_at from operator_invitations
-        where token::text = ${token}`;
-      const inv = found[0];
-      if (!inv || inv.status !== 'pending' || new Date(inv.expires_at) < new Date()) {
-        return reply.code(400).send({ error: 'invitation not found, already used, or expired' });
-      }
-      await sql.begin(async (tx) => {
+      const result = await sql.begin(async (tx) => {
+        // Lock before checking status: concurrent redemption cannot both succeed.
+        const [inv] = await tx`
+          select id, queue_id, email, invited_by from operator_invitations
+          where token::text=${token} and status='pending' and expires_at>now()
+          for update`;
+        if (!inv) return { status: 400, error: 'invitation not found, already used, or expired' };
+        // Use the account identity, not a client-editable contact field.
+        const [user] = await tx`select email from auth.users where id=${request.userId}`;
+        if (!user?.email || user.email.trim().toLowerCase() !== inv.email.trim().toLowerCase()) {
+          return { status: 403, error: 'invitation belongs to another account' };
+        }
         await tx`
           update operator_invitations set status = 'accepted', used_by = ${request.userId}, used_at = now()
           where id = ${inv.id}`;
@@ -430,8 +485,10 @@ export async function operatorRoutes(app: FastifyInstance) {
           values (${inv.queue_id}, ${request.userId}, ${inv.invited_by}, 'active')
           on conflict (queue_id, operator_id) do update set status = 'active'`;
         await tx`update profiles set is_operator = true where id = ${request.userId}`;
+        return { status: 200, queueId: inv.queue_id };
       });
-      return { ok: true, queueId: inv.queue_id };
+      if (result.error) return reply.code(result.status).send({ error: result.error });
+      return { ok: true, queueId: result.queueId };
     },
   );
 
@@ -502,6 +559,9 @@ export async function operatorRoutes(app: FastifyInstance) {
     if (!name || !name.trim()) {
       return reply.code(400).send({ error: 'name is required' });
     }
+    if (!(await parentInScope(parentId, orgId ? null : queueId, orgId))) {
+      return reply.code(400).send({ error: 'parent_scope_mismatch' });
+    }
     if (orgId) {
       if (!(await getOrgRole(orgId, request.userId))) {
         return reply.code(403).send({ error: 'forbidden' });
@@ -543,6 +603,9 @@ export async function operatorRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: 'forbidden' });
       }
       const body = request.body ?? {};
+      if (!(await parentInScope(body.parent_id, row.queue_id, row.organization_id))) {
+        return reply.code(400).send({ error: 'parent_scope_mismatch' });
+      }
       const data: Record<string, unknown> = {};
       for (const k of ['name', 'description', 'sort_order', 'parent_id']) {
         if (body[k] !== undefined) data[k] = body[k];

@@ -210,8 +210,19 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
 - [ ] **I4 — Phase E** (`DEVELOPMENT_PLAN.md:48-54`):
   - ⛔ Payments hardening — frozen with the no-ticket-money decision (§J); only subscription
     checkout uses Ameria. Blocked on the bank answer (I7).
-  - 🔶 Multi-tenant RLS audit — `backend/tests/rls.test.ts` guards the known narrowings;
-    a full org-level audit is not done.
+  - 🔶 **Tenant isolation audit (RLS + backend authorization)** — database hardening applied
+    and verified locally + hosted (2026-10-18); backend fixes implemented in source.
+    Exhaustive per-endpoint coverage and any future hosted backend deployment remain open. Findings/fixes in
+    [`TENANT_ISOLATION_RESULTS.md`](./TENANT_ISOLATION_RESULTS.md), access contract in
+    [`TENANT_ACCESS_MATRIX.md`](./TENANT_ACCESS_MATRIX.md), remaining scope in
+    [`TENANT_ISOLATION_AUDIT.md`](./TENANT_ISOLATION_AUDIT.md). Closed privileged legacy
+    RPCs, profile-email impersonation, mixed service scopes, guest RSVP credential takeover,
+    owner self-review, public language drafts, invitation identity/replay gaps, cross-event
+    check-in replay, stale socket access and public organization internals. Three appended
+    migrations; local catalog + two-tenant + PostgREST/Storage/WebSocket tests via
+    `npm --prefix backend run test:tenant` (55 passing). Hosted catalog checks + seven
+    anonymous API checks confirm RPC denial, draft isolation, private-field redaction and
+    preserved public reads. Backend source changes are separate from database deployment.
   - ❌ Offline/PWA + kiosk/tablet — not started.
   - ❌ Print service — not started (owner-side concern; see the decision note in §J/§L).
   - 🔶 Platform admin dashboard — org review (F4) + SEO/languages (§K) exist; platform-wide

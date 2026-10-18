@@ -67,7 +67,10 @@ Detailed scope, explicit MVP boundary, deferred backlog, schema direction, and a
   venue"); the platform never collects ticket money → no chargebacks, no payouts, no KYC.
   Ticket-payment endpoints are frozen pending a bank answer on sub-merchants/holdback
   (see `TASKS.md` §J).
-- Multi-tenant hardening (org-level RLS audit).
+- Tenant isolation hardening: RLS **and** backend authorization (the backend DB connection
+  bypasses RLS). Track before production exposure, including org-less account-owned queues,
+  public data and guest access; staged scope and acceptance in
+  [`TENANT_ISOLATION_AUDIT.md`](./TENANT_ISOLATION_AUDIT.md), tracked under `TASKS.md` I4.
 - Offline caching + PWA polish, kiosk/tablet mode for operators.
 - Print service (only if needed; low priority vs q-master).
 - Admin dashboard (org verification review exists; platform-wide next).
