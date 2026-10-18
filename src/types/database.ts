@@ -14,7 +14,67 @@ export type Database = {
   }
   public: {
     Tables: {
-      attendance_pages: {
+      attendance_announcements: {
+        Row: {
+          audience: string[]
+          created_at: string
+          created_by: string
+          id: string
+          message: string
+          occurrence_id: string
+          occurrence_version: number
+          queued_at: string | null
+          recipient_count: number
+          recipient_ids: string[]
+          source_locale: string
+          subject: string
+        }
+        Insert: {
+          audience: string[]
+          created_at?: string
+          created_by: string
+          id?: string
+          message: string
+          occurrence_id: string
+          occurrence_version: number
+          queued_at?: string | null
+          recipient_count?: number
+          recipient_ids: string[]
+          source_locale: string
+          subject: string
+        }
+        Update: {
+          audience?: string[]
+          created_at?: string
+          created_by?: string
+          id?: string
+          message?: string
+          occurrence_id?: string
+          occurrence_version?: number
+          queued_at?: string | null
+          recipient_count?: number
+          recipient_ids?: string[]
+          source_locale?: string
+          subject?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_announcements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_announcements_occurrence_id_fkey"
+            columns: ["occurrence_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_occurrences"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+attendance_pages: {
         Row: {
           draft: Json
           draft_revision: number

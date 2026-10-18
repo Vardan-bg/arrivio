@@ -1355,7 +1355,9 @@
       "attendance_reminder": "Reminder",
       "occurrence_cancelled": "Cancellation",
       "occurrence_updated": "Event update",
-      "waitlist_promoted": "Waitlist promotion"
+      "waitlist_promoted": "Waitlist promotion",
+      "attendance_announcement": "Event update",
+      "attendance_announcement_test": "Owner test message"
     },
     "reason": {
       "provider_not_configured": "Email delivery is not configured yet.",
@@ -1467,5 +1469,33 @@
     "about": "About the event",
     "organizer": "Hosted by",
     "faq": "Questions & answers"
+  },
+  "attendanceAnnouncement": {
+    "open": "Write an event update",
+    "title": "Event update",
+    "help": "Send practical information about this event. Write in your attendees’ language; your text is sent as written.",
+    "subject": "Update subject",
+    "message": "Message to attendees",
+    "audience": "Who should receive it?",
+    "preview": "Preview recipients & message",
+    "previewCount_one": "{{count}} recipient in this preview",
+    "previewCount_other": "{{count}} recipients in this preview",
+    "snapshotHint": "This preview is valid for 15 minutes. It includes the selected attendees registered now. People who cancel before sending are excluded.",
+    "test": "Send a test to me",
+    "send_one": "Send to {{count}} attendee",
+    "send_other": "Send to {{count}} attendees",
+    "testQueued": "Test queued to {{email}}. Delivery status appears below.",
+    "queued_one": "Update queued for {{count}} attendee. Check delivery status below.",
+    "queued_other": "Update queued for {{count}} attendees. Check delivery status below.",
+    "history": "Recent updates",
+    "errors": {
+      "preview_expired": "The event changed or the preview expired. Preview again before sending.",
+      "event_not_active": "Updates can only be sent for an active event that has not ended.",
+      "announcement_limit": "This event has reached its limit of 5 updates in 24 hours.",
+      "invalid_announcement": "Enter a subject and message, and select at least one group.",
+      "email_required": "Add an email to your account to receive a test.",
+      "audience_too_large": "A single update supports up to 5,000 attendees.",
+      "forbidden": "Only the event owner can send updates."
+    }
   }
 }

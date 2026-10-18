@@ -1355,7 +1355,9 @@
       "attendance_reminder": "Recordatorio",
       "occurrence_cancelled": "Cancelación",
       "occurrence_updated": "Cambio del evento",
-      "waitlist_promoted": "Plaza disponible"
+      "waitlist_promoted": "Plaza disponible",
+      "attendance_announcement": "Actualización del evento",
+      "attendance_announcement_test": "Mensaje de prueba al propietario"
     },
     "reason": {
       "provider_not_configured": "El envío de correo aún no está configurado.",
@@ -1467,5 +1469,33 @@
     "about": "Sobre el evento",
     "organizer": "Organizado por",
     "faq": "Preguntas y respuestas"
+  },
+  "attendanceAnnouncement": {
+    "open": "Escribir una actualización del evento",
+    "title": "Actualización del evento",
+    "help": "Envía información práctica sobre este evento. Escribe en el idioma de tus asistentes; el texto se envía tal como lo escribas.",
+    "subject": "Asunto de la actualización",
+    "message": "Mensaje para los asistentes",
+    "audience": "¿Quién debe recibirlo?",
+    "preview": "Ver destinatarios y mensaje",
+    "previewCount_one": "{{count}} destinatario en esta vista previa",
+    "previewCount_other": "{{count}} destinatarios en esta vista previa",
+    "snapshotHint": "Esta vista previa es válida durante 15 minutos. Incluye a los asistentes seleccionados inscritos ahora. Se excluye a quienes cancelen antes del envío.",
+    "test": "Enviarme una prueba",
+    "send_one": "Enviar a {{count}} asistente",
+    "send_other": "Enviar a {{count}} asistentes",
+    "testQueued": "Prueba en cola para {{email}}. El estado de entrega aparece abajo.",
+    "queued_one": "Actualización en cola para {{count}} asistente. Revisa la entrega abajo.",
+    "queued_other": "Actualización en cola para {{count}} asistentes. Revisa la entrega abajo.",
+    "history": "Actualizaciones recientes",
+    "errors": {
+      "preview_expired": "El evento cambió o la vista previa caducó. Revísala de nuevo antes de enviar.",
+      "event_not_active": "Solo se pueden enviar actualizaciones para un evento activo que no haya terminado.",
+      "announcement_limit": "Este evento alcanzó el límite de 5 actualizaciones en 24 horas.",
+      "invalid_announcement": "Introduce un asunto y un mensaje y selecciona al menos un grupo.",
+      "email_required": "Añade un correo a tu cuenta para recibir una prueba.",
+      "audience_too_large": "Una actualización admite hasta 5.000 asistentes.",
+      "forbidden": "Solo el propietario del evento puede enviar actualizaciones."
+    }
   }
 }

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Switch, View } from 'react-native';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
+import { AttendanceAnnouncementComposer } from '@/components/attendance-announcement-composer';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -28,6 +29,7 @@ export function AttendanceMessages({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showDeliveries, setShowDeliveries] = useState(false);
+  const [showComposer, setShowComposer] = useState(false);
   const load = useCallback(async () => {
     try {
       const result = await getAttendanceMessages(occurrenceId);
@@ -124,6 +126,16 @@ export function AttendanceMessages({
           ))}
       {data && editable && (
         <Button title={t('common.save')} variant="secondary" loading={busy} onPress={save} />
+      )}
+      {editable && (
+        <Button
+          title={t('attendanceAnnouncement.open')}
+          variant="secondary"
+          onPress={() => setShowComposer((value) => !value)}
+        />
+      )}
+      {editable && showComposer && (
+        <AttendanceAnnouncementComposer occurrenceId={occurrenceId} onQueued={() => void load()} />
       )}
       <Button
         title={t('attendanceMessages.refresh')}

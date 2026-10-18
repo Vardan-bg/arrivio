@@ -38,6 +38,7 @@ describe('notification tap destinations', () => {
     'attendance_reminder',
     'occurrence_updated',
     'attendance_announcement',
+    'attendance_announcement_test',
   ])('opens %s on the event page', (type) => {
     expect(routeFromNotification({ type, occurrenceId: 'date-1' })).toBe('/en/events/date-1');
   });

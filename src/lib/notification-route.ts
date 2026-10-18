@@ -22,6 +22,7 @@ export function routeFromNotification(
       'attendance_reminder',
       'occurrence_updated',
       'attendance_announcement',
+      'attendance_announcement_test',
     ].includes(String(data.type)) &&
     typeof data.occurrenceId === 'string'
   ) {

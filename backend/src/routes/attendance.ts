@@ -105,8 +105,8 @@ export async function attendanceRoutes(app: FastifyInstance) {
           n.next_attempt_at as "nextAttemptAt", n.sent_at as "sentAt"
           , coalesce(r.guest_name, nullif(concat_ws(' ', p.first_name, p.last_name), '')) as "recipientName"
           , coalesce(r.guest_email, p.email) as "recipientEmail"
-        from notifications n join attendance_registrations r on r.id = n.attendance_registration_id
-        left join profiles p on p.id = r.user_id where attendance_occurrence_id = ${request.params.id}
+        from notifications n left join attendance_registrations r on r.id = n.attendance_registration_id
+        left join profiles p on p.id = coalesce(r.user_id, n.user_id) where attendance_occurrence_id = ${request.params.id}
         order by n.scheduled_at desc, n.id limit 100`;
       return { offsetsMinutes: occurrence.reminder_offsets_minutes, deliveries };
     },

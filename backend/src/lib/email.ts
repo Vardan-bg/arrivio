@@ -337,7 +337,7 @@ export function notificationEmail(input: NotificationEmailInput): Mail {
     subject: input.title ?? 'Arrivio',
     html: `
       ${input.title ? `<h2>${escapeHtml(input.title)}</h2>` : ''}
-      <p>${escapeHtml(input.content)}</p>
+      <p>${escapeHtml(input.content).replace(/\r?\n/g, '<br>')}</p>
       ${input.url ? link(input.url, copy.openArrivio) : ''}
     `,
   };

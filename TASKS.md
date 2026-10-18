@@ -765,8 +765,8 @@ notices are foundations, not new tasks. No ticket payments or attendance Operati
   retry/dedupe/delivery status; configurable event reminders; cancellation, reschedule/location
   changes and operational announcements. Domain change and delivery intent commit together;
   cancelled/revised occurrences invalidate stale reminders. Keep marketing opt-in separate.
-  Core delivery/reminders/settings/diagnostics implemented and locally verified 2026-10-19;
-  operational announcements and production delivery proof remain open.
+  Delivery/reminders/settings/diagnostics and reviewed operational announcements with
+  owner-only tests are implemented locally (2026-10-19). Production delivery proof remains open.
 - [ ] **N3 — Empty-place recovery:** optional FIFO offers with acceptance deadline/cascade,
   reserved-offer capacity, reconfirmation with an explicit release policy; concurrency tests
   for accept/expire/cancel and capacity changes. Keep immediate auto-promotion as default.

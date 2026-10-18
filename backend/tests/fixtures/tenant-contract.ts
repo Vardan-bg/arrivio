@@ -4,6 +4,7 @@ export const tenantContract = {
     'account_subscriptions',
     'ai_jobs',
     'attendance_checkin_events',
+    'attendance_announcements',
     'attendance_registrations',
     'attendance_pages',
     'attendance_page_revisions',

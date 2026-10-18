@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 
 import { config } from './config';
+import { requestLogger } from './lib/request-logging';
 import { authPlugin } from './plugins/auth';
 import { paymentRoutes } from './routes/payments';
 import { ticketRoutes } from './routes/tickets';
@@ -26,12 +27,19 @@ import { aiJobRoutes } from './routes/ai-jobs';
 import { realtime } from './plugins/realtime';
 import { attendanceRoutes } from './routes/attendance';
 import { attendancePageRoutes } from './routes/attendance-page';
+import { attendanceAnnouncementRoutes } from './routes/attendance-announcements';
 import { placeRoutes } from './routes/places';
 import { operationsRoutes } from './routes/operations';
 import { adminRoutes } from './routes/admin';
 
-export async function buildApp(options: { logger?: boolean } = {}): Promise<FastifyInstance> {
-  const app = Fastify({ logger: options.logger ?? true });
+export async function buildApp(
+  options: { logger?: boolean; logStream?: { write(message: string): void } } = {},
+): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: options.logger === false ? false : requestLogger(options.logStream),
+  });
+  // Fastify's default 404 message logs the full URL, bypassing req serialization.
+  app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: 'not_found' }));
 
   await app.register(cors, {
     origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(','),
@@ -63,6 +71,7 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
   await app.register(aiJobRoutes);
   await app.register(attendanceRoutes);
   await app.register(attendancePageRoutes);
+  await app.register(attendanceAnnouncementRoutes);
   await app.register(placeRoutes);
   await app.register(operationsRoutes);
   await app.register(adminRoutes);

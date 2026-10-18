@@ -277,6 +277,25 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
+### Attendance operational updates and recovery privacy (2026-10-19)
+
+- Owner Messages & reminders now has an event-update composer. Preview stores an immutable
+  recipient snapshot (selected going/maybe/waitlisted groups), then explicit send atomically
+  records the audit and outbox jobs. Preview expires after 15 minutes or event revision changes.
+  Cancelled recipients are removed at send time; new registrants are not added to old previews.
+  Repeat sends of a preview are idempotent. Limits: 5/event/24h, 5,000 recipients/update.
+- `attendance_announcements` is backend-only/RLS locked. No arbitrary test address: a test
+  job targets only the owner's profile email and uses the attendance worker without an RSVP
+  row. Worker claims by occurrence ID, validates the owner-test context, and never adds pass
+  credentials to announcement/test content. The date's diagnostics include owner tests.
+- Operational copy is sent as written (email chrome remains recipient-localized); marketing
+  opt-in remains a separate feature. Plain-text paragraphs are escaped before email line breaks.
+  Migration `20261102000500` is local-only; no production send or deployment occurred.
+- `request-logging.ts` omits URL query values and headers. Keep the custom 404 handler:
+  Fastify's default 404 logger bypasses request serialization and prints the raw URL.
+  `ApiError` similarly strips query values from its path/message/stack, not the actual fetch.
+  Recovery credentials must never enter logs or diagnostic error strings.
+
 ### Attendance page builder web v1 (2026-10-19)
 
 - `queue-modes.ts` has `pageBuilder` for attendance. Manage opens the owner `/page` route.

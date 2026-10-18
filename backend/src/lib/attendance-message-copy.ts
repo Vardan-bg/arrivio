@@ -4,6 +4,9 @@ import { normalizeEmailLocale } from './email-copy';
 
 const copy = {
   en: {
+    test: 'Test',
+    testHint:
+      'This is a preview sent only to the event owner. It is not an RSVP or an admission pass.',
     reminder: 'Event reminder',
     changed: 'Event details changed',
     previous: 'Previously',
@@ -14,6 +17,9 @@ const copy = {
     manage: 'Open your registration to view your QR code or cancel.',
   },
   es: {
+    test: 'Prueba',
+    testHint:
+      'Esta vista previa se envía solo al organizador. No es una inscripción ni una entrada.',
     reminder: 'Recordatorio del evento',
     changed: 'Los detalles del evento cambiaron',
     previous: 'Antes',
@@ -24,6 +30,8 @@ const copy = {
     manage: 'Abre tu registro para ver el código QR o cancelar.',
   },
   ru: {
+    test: 'Тест',
+    testHint: 'Это пробное сообщение только для организатора, а не регистрация или пропуск.',
     reminder: 'Напоминание о событии',
     changed: 'Данные события изменились',
     previous: 'Раньше',
@@ -34,6 +42,9 @@ const copy = {
     manage: 'Откройте регистрацию, чтобы показать QR-код или отменить участие.',
   },
   hy: {
+    test: 'Փորձարկում',
+    testHint:
+      'Սա փորձնական հաղորդագրություն է միայն կազմակերպչի համար, ոչ գրանցում կամ մուտքի անցագիր։',
     reminder: 'Միջոցառման հիշեցում',
     changed: 'Միջոցառման տվյալները փոխվել են',
     previous: 'Նախկինում',

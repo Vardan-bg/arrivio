@@ -60,7 +60,7 @@ export type AttendanceRosterEntry = AttendanceRegistration & {
 
 export type AttendanceDelivery = {
   id: string;
-  registrationId: string;
+  registrationId: string | null;
   type: string;
   status: string;
   attempts: number;

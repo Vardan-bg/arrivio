@@ -26,7 +26,7 @@ Related: [page builder specification](./ATTENDANCE_PAGE_BUILDER_PLAN.md),
   jobs are excluded from the legacy booking dispatcher.
 - Verification: full typecheck/lint/client gate (338 tests), focused backend checks including
   11 delivery tests, and browser editing/delivery diagnostics at desktop and phone sizes.
-  **Still open:** production sender/device proof, full staff E2E, operational announcements,
+  **Still open:** production sender/device proof, full staff E2E,
   waitlist claim offers, forms/groups/series/offline, import and expanded reporting.
 - **N4 web v1 implemented locally:** typed public bindings, shared renderer, eight blocks,
   move/size/width controls, templates, phone preview, localized public text/FAQ/images,
@@ -35,6 +35,16 @@ Related: [page builder specification](./ATTENDANCE_PAGE_BUILDER_PLAN.md),
   En/es static HTML and hydration were verified, including no-JavaScript published content
   and no stale remaining-place claims. Native-device/RTL/large-font and owner-pilot proof
   remain open; see the builder specification for the exact checkpoint.
+- **N2 operational updates implemented locally:** owner previews snapshot selected RSVP
+  groups for 15 minutes, may queue an owner-only test, then explicitly send. Cancellation
+  removes recipients before enqueue; new registrations after preview are not silently added.
+  Audited sends and outbox jobs commit together, repeat requests dedupe, stale event previews
+  are rejected. Limits: 5 updates/event/24h and 5,000 recipients/update. Text is sent as written;
+  marketing opt-in remains separate. Trial messages use the same bounded delivery worker,
+  without registering the owner or generating a pass. Local migration `20261102000500` only.
+- **N1 recovery privacy:** request logs omit query values/authorization, including default
+  404 handling; client errors/stacks omit recovery queries while actual requests retain them.
+  Focused production-logger and client regressions cover these boundaries.
 
 ## Repository review (2026-10-18)
 
@@ -51,7 +61,7 @@ by the owner. All new roadmap items remain unchecked until implemented and verif
 | QR/manual lookup, duplicate detection, undo, no-show, staff console, realtime, CSV, basic analytics | Implemented | Full staff-action E2E, mobile proof, permission/UX review, fast continuous scanning |
 | Event with multiple dates and repeat helper | Implemented: explicit dates, weekly/monthly/yearly expansion, batch create, individual edit/cancel | Persisted series rules, exceptions, rolling generation, this/future/all edit scope, course enrollment |
 | Queue + initial dates created together | Implemented in one backend transaction | Keep rollback regression coverage; no longer an orphan-queue blocker |
-| Confirmation and lifecycle email | Implemented, now durable for accounts/guests, with reschedule/venue notices and stored guest locale | Production sender verification; operational announcement composer |
+| Confirmation, lifecycle email and operational announcements | Durable account/guest delivery, reschedule/venue notices, retained guest locale; reviewed/audited operational sends and owner-only tests | Production sender verification |
 | Timezone-correct confirmation email | Implemented via `formatInZone` | Device/queue timezone mismatch and DST proof across all date-entry paths |
 | Scheduled attendance reminders | Implemented in this branch; configurable per date, account/guest jobs with retries and invalidation | Production delivery proof |
 | Visibility and privacy | Queue-level `listed` / `unlisted`; hidden guest list | Invite-only/approval access would be a new feature; unlisted is reachable by link |

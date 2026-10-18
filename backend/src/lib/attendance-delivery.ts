@@ -23,7 +23,7 @@ type Job = {
   channel: string;
   user_id: string | null;
   attendance_occurrence_id: string;
-  attendance_registration_id: string;
+  attendance_registration_id: string | null;
   occurrence_version: number;
   registration_version: number;
   attempts: number;
@@ -50,6 +50,9 @@ type Context = {
   organization_default_locale: string | null;
   recovery_code_encrypted: string | null;
   manage_token_encrypted: string | null;
+  announcement_subject: string | null;
+  announcement_message: string | null;
+  announcement_queued_at: Date | null;
 };
 type Prepared = { mail: Mail; title: string; content: string };
 type Outcome = 'sent' | 'failed' | 'suppressed' | 'cancelled';
@@ -59,16 +62,32 @@ export function attendanceRetryMinutes(attempt: number): number {
 }
 
 async function loadContext(job: Job, tx: TransactionSql): Promise<Context | undefined> {
+  const announcementId = typeof job.data.announcementId === 'string' ? job.data.announcementId : '';
+  if (job.type === 'attendance_announcement_test' && !job.attendance_registration_id) {
+    const [context] = await tx<Context[]>`select a.created_by as user_id, p.email, p.locale,
+      ao.starts_at, ao.ends_at, ao.timezone, ao.status as occurrence_status, ao.message_version as occurrence_version,
+      0 as registration_version, 'going'::text as rsvp_status, 'not_checked_in'::text as attendance_status,
+      null::text as recovery_code_encrypted, null::text as manage_token_encrypted,
+      q.translations, q.default_locale, q.organization_translations, q.organization_default_locale,
+      a.subject as announcement_subject, a.message as announcement_message, a.queued_at as announcement_queued_at
+      from attendance_announcements a join attendance_occurrences ao on ao.id = a.occurrence_id
+      join queues_with_content q on q.id = ao.queue_id join profiles p on p.id = a.created_by
+      where a.id::text = ${announcementId} and ao.id = ${job.attendance_occurrence_id}
+        and a.created_by = ${job.user_id} and q.owner_id = a.created_by`;
+    return context;
+  }
   const [row] = await tx<Context[]>`
     select r.user_id, coalesce(p.email, r.guest_email) as email, coalesce(p.locale, r.guest_locale) as locale,
       ao.starts_at, ao.ends_at, ao.timezone, ao.status as occurrence_status,
       ao.message_version as occurrence_version, r.message_version as registration_version,
       r.rsvp_status, r.attendance_status, r.recovery_code_encrypted, r.manage_token_encrypted,
-      q.translations, q.default_locale, q.organization_translations, q.organization_default_locale
+      q.translations, q.default_locale, q.organization_translations, q.organization_default_locale,
+      a.subject as announcement_subject, a.message as announcement_message, a.queued_at as announcement_queued_at
     from attendance_registrations r
     join attendance_occurrences ao on ao.id = r.occurrence_id
     join queues_with_content q on q.id = ao.queue_id
     left join profiles p on p.id = r.user_id
+    left join attendance_announcements a on a.id::text = ${announcementId} and a.occurrence_id = ao.id
     where r.id = ${job.attendance_registration_id} and ao.id = ${job.attendance_occurrence_id}`;
   return row;
 }
@@ -92,7 +111,8 @@ function prepare(job: Job, ctx: Context): Prepared {
   const recoveryCode = decryptSecret(ctx.recovery_code_encrypted);
   const token = !ctx.user_id ? decryptSecret(ctx.manage_token_encrypted) : null;
   const query = new URLSearchParams();
-  if (ctx.user_id || token) query.set('registrationId', job.attendance_registration_id);
+  if (job.attendance_registration_id && (ctx.user_id || token))
+    query.set('registrationId', job.attendance_registration_id);
   if (token) query.set('manageToken', token);
   const url =
     webUrl(locale, `/events/${job.attendance_occurrence_id}`) + (query.size ? `?${query}` : '');
@@ -120,7 +140,11 @@ function prepare(job: Job, ctx: Context): Prepared {
     });
     return { mail, title: mail.subject, content: `${when(ctx.starts_at)}. ${state}` };
   }
-  if (job.type === 'occurrence_cancelled') {
+  if (['attendance_announcement', 'attendance_announcement_test'].includes(job.type)) {
+    const isTest = job.type === 'attendance_announcement_test';
+    title = `${isTest ? `[${text.test}] ` : ''}${ctx.announcement_subject ?? text.changed}`;
+    content = `${ctx.announcement_message ?? ''}\n\n${eventName} · ${when(ctx.starts_at)}.${isTest ? `\n${text.testHint}` : ''}`;
+  } else if (job.type === 'occurrence_cancelled') {
     title = copy.occurrenceCancelledTitle({ event: eventName });
     content = copy.occurrenceCancelledContent({ event: eventName, when: when(ctx.starts_at) });
   } else if (job.type === 'waitlist_promoted') {
@@ -139,7 +163,13 @@ function prepare(job: Job, ctx: Context): Prepared {
     content = `${when(ctx.starts_at)}. ${state}`;
   }
   content += `${location ? ` ${location}.` : ''} ${text.manage}`;
-  if (ctx.rsvp_status === 'going' && job.type !== 'occurrence_cancelled' && recoveryCode)
+  if (
+    ctx.rsvp_status === 'going' &&
+    !['occurrence_cancelled', 'attendance_announcement', 'attendance_announcement_test'].includes(
+      job.type,
+    ) &&
+    recoveryCode
+  )
     content += ` ${copy.attendanceCode} ${recoveryCode}`;
   return {
     title,
@@ -149,6 +179,14 @@ function prepare(job: Job, ctx: Context): Prepared {
 }
 
 function valid(job: Job, ctx: Context, now: Date): boolean {
+  if (job.type === 'attendance_announcement_test')
+    return (
+      ctx.user_id === job.user_id &&
+      !!ctx.announcement_subject &&
+      ctx.occurrence_status === 'active' &&
+      ctx.ends_at > now &&
+      job.occurrence_version === ctx.occurrence_version
+    );
   if (job.registration_version !== ctx.registration_version) return false;
   if (job.type === 'occurrence_cancelled') return ctx.occurrence_status === 'cancelled';
   if (
@@ -163,6 +201,12 @@ function valid(job: Job, ctx: Context, now: Date): boolean {
       ctx.starts_at > now &&
       ctx.attendance_status === 'not_checked_in'
     );
+  if (job.type === 'attendance_announcement')
+    return (
+      !!ctx.announcement_queued_at &&
+      job.occurrence_version === ctx.occurrence_version &&
+      ctx.ends_at > now
+    );
   return ctx.ends_at > now;
 }
 
@@ -171,7 +215,7 @@ async function claim(now: Date): Promise<Job | undefined> {
   const [row] = await sql<Job[]>`
     update notifications n set status = 'sending', claim_token = ${claimToken}, claimed_at = ${now}
     where n.id = (
-      select id from notifications where attendance_registration_id is not null
+      select id from notifications where attendance_occurrence_id is not null
         and (delivery_scope = ${config.jobScope} or (${config.jobScope} = 'dev' and delivery_scope = 'default'))
         and scheduled_at <= ${now} and (next_attempt_at is null or next_attempt_at <= ${now})
         and (status in ('scheduled','suppressed') or (status = 'failed' and attempts < 8 and next_attempt_at is not null)
