@@ -13,23 +13,29 @@ export function useRangeWatchers(
   queueId: string | undefined,
   assignmentId: string | null,
   range: WatcherRange | null,
+  enabled = true,
 ): number | null {
   const start = range?.start.getTime() ?? null;
   const end = range?.end.getTime() ?? null;
-  const [result, setResult] = useState<{ start: number; end: number; applied: number } | null>(
-    null,
-  );
+  const [result, setResult] = useState<{
+    queueId: string;
+    assignmentId: string | null;
+    start: number;
+    end: number;
+    applied: number;
+  } | null>(null);
 
   useEffect(() => {
-    if (!queueId || start === null || end === null) return;
+    if (!enabled || !queueId || start === null || end === null) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
+      setResult(null);
       try {
         const density = await getSlotDensity(queueId, assignmentId, [
           new Date(start),
           new Date(end),
         ]);
-        if (!cancelled) setResult({ start, end, applied: density.applied });
+        if (!cancelled) setResult({ queueId, assignmentId, start, end, applied: density.applied });
       } catch {
         // density is best-effort
       }
@@ -38,7 +44,14 @@ export function useRangeWatchers(
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [queueId, assignmentId, start, end]);
+  }, [enabled, queueId, assignmentId, start, end]);
 
-  return result && result.start === start && result.end === end ? result.applied : null;
+  return enabled &&
+    result &&
+    result.queueId === queueId &&
+    result.assignmentId === assignmentId &&
+    result.start === start &&
+    result.end === end
+    ? result.applied
+    : null;
 }

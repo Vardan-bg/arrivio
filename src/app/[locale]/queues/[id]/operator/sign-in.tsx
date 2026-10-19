@@ -1,3 +1,4 @@
+import { NoIndexHead } from '@/components/no-index-head';
 import { lhref } from '@/lib/i18n/href';
 import { useRef, useState } from 'react';
 import { StyleSheet, type TextInput } from 'react-native';
@@ -19,7 +20,12 @@ import { getMyOperatorQueues } from '@/lib/api/queues';
 export default function OperatorSignInPage() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { id, email: urlEmail, error: urlError, token: urlToken } = useLocalSearchParams<{ id: string; email?: string; error?: string; token?: string }>();
+  const {
+    id,
+    email: urlEmail,
+    error: urlError,
+    token: urlToken,
+  } = useLocalSearchParams<{ id: string; email?: string; error?: string; token?: string }>();
   const { signIn, refreshProfile } = useAuth();
 
   const [email, setEmail] = useState(urlEmail ?? '');
@@ -32,7 +38,10 @@ export default function OperatorSignInPage() {
 
   async function handleSignIn() {
     if (submitting) return;
-    if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
+    if (!email.trim() || !password.trim()) {
+      setError(t('auth.errRequired'));
+      return;
+    }
     setError(null);
     setSubmitting(true);
 
@@ -68,6 +77,7 @@ export default function OperatorSignInPage() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
+      <NoIndexHead />
       <Stack.Screen options={{ title: t('common.appName'), headerShown: false }} />
       <ThemedView style={styles.form}>
         <ThemedText type="title">{t('common.appName')}</ThemedText>
@@ -92,7 +102,11 @@ export default function OperatorSignInPage() {
           onSubmitEditing={() => void handleSignIn()}
         />
         {error && <ThemedText style={{ color: 'red' }}>{error}</ThemedText>}
-        <Button title={submitting ? t('common.loading') : t('auth.signIn')} onPress={handleSignIn} loading={submitting} />
+        <Button
+          title={submitting ? t('common.loading') : t('auth.signIn')}
+          onPress={handleSignIn}
+          loading={submitting}
+        />
       </ThemedView>
     </SafeAreaView>
   );

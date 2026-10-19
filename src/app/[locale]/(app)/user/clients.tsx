@@ -1,5 +1,7 @@
+import { useAuth } from '@/contexts/auth';
+import { getAccountSubscription } from '@/lib/api/account';
 import { lhref } from '@/lib/i18n/href';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,6 +28,8 @@ import { shareCsv } from '@/lib/export';
 export default function ClientsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { user } = useAuth();
+  const requestVersion = useRef(0);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [upsell, setUpsell] = useState(false);
@@ -37,23 +41,42 @@ export default function ClientsScreen() {
   const [email, setEmail] = useState('');
   const [note, setNote] = useState('');
 
-  const load = useCallback(() => {
-    return listClients()
-      .then((rows) => {
-        setClients(rows);
-        setUpsell(false);
-      })
-      .catch((e) => {
-        if (e instanceof ApiError && e.status === 403) setUpsell(true);
-        else setError(e instanceof Error ? e.message : t('common.error'));
-      })
-      .finally(() => setLoading(false));
-  }, [t]);
+  const load = useCallback(async () => {
+    const version = ++requestVersion.current;
+    const current = () => version === requestVersion.current;
+    setLoading(true);
+    setClients([]);
+    setShowForm(false);
+    setError(null);
+    setUpsell(false);
+    try {
+      if (!user) {
+        setUpsell(true);
+        return;
+      }
+      const { features } = await getAccountSubscription('consumer');
+      if (!current()) return;
+      if (features.clients !== true) {
+        setUpsell(true);
+        return;
+      }
+      const rows = await listClients();
+      if (current()) setClients(rows);
+    } catch (e) {
+      if (!current()) return;
+      if (e instanceof ApiError && e.status === 403) setUpsell(true);
+      else setError(e instanceof Error ? e.message : t('common.error'));
+    } finally {
+      if (current()) setLoading(false);
+    }
+  }, [t, user]);
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
       void load();
+      return () => {
+        requestVersion.current++;
+      };
     }, [load]),
   );
 
@@ -112,6 +135,11 @@ export default function ClientsScreen() {
       ) : loading ? (
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
+      ) : error && clients.length === 0 ? (
+        <ThemedView style={styles.center}>
+          <ThemedText>{error}</ThemedText>
+          <Button title={t('common.retry')} onPress={() => void load()} />
         </ThemedView>
       ) : (
         <RefreshableFlatList
@@ -198,7 +226,13 @@ export default function ClientsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.four,
+  },
   centerText: { textAlign: 'center' },
   list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

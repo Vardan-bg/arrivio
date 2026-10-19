@@ -1,3 +1,4 @@
+import { formatDateTimeRange } from '@/lib/datetime';
 import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -33,12 +34,7 @@ export type AttendancePageContext = {
 };
 export function attendanceTimeRange(context: AttendancePageContext, locale: string): string | null {
   if (!context.startsAt || !context.endsAt) return null;
-  const options: Intl.DateTimeFormatOptions = {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: context.timezone || 'UTC',
-  };
-  return `${new Date(context.startsAt).toLocaleString(locale, options)} – ${new Date(context.endsAt).toLocaleString(locale, options)} · ${context.timezone || 'UTC'}`;
+  return `${formatDateTimeRange(context.startsAt, context.endsAt, locale, context.timezone || 'UTC')} · ${context.timezone || 'UTC'}`;
 }
 
 const imageHeights = { compact: 140, normal: 240, large: 360 };

@@ -1,7 +1,22 @@
+import { organizationIndexable, queueIndexable, eventIndexable } from '@/lib/seo/eligibility';
 import { isRtl } from '@/lib/i18n/languages';
 import { isOgSized, ogImageUrl } from '@/lib/images/variants';
-import { localizeByName, type PublicEvent, type PublicOrganization, type PublicQueue } from '@/lib/public/entities';
-import { breadcrumbJsonLd, eventJsonLd, faqJsonLd, organizationJsonLd, queueJsonLd, webPageJsonLd, webSiteJsonLd, DEFAULT_OG_IMAGE } from '@/lib/seo/jsonld';
+import {
+  localizeByName,
+  type PublicEvent,
+  type PublicOrganization,
+  type PublicQueue,
+} from '@/lib/public/entities';
+import {
+  breadcrumbJsonLd,
+  eventJsonLd,
+  faqJsonLd,
+  organizationJsonLd,
+  queueJsonLd,
+  webPageJsonLd,
+  webSiteJsonLd,
+  DEFAULT_OG_IMAGE,
+} from '@/lib/seo/jsonld';
 import { localizedPath, localizedUrl } from '@/lib/seo/site';
 import type { JsonLd, SeoMeta } from '@/lib/seo/types';
 
@@ -12,7 +27,13 @@ export type SeoEntity =
   | { kind: 'organization'; org: PublicOrganization }
   | { kind: 'queue'; queue: PublicQueue }
   | { kind: 'event'; event: PublicEvent }
-  | { kind: 'static'; path: string; name: string; description: string | null; faq?: { question: string; answer: string }[] }
+  | {
+      kind: 'static';
+      path: string;
+      name: string;
+      description: string | null;
+      faq?: { question: string; answer: string }[];
+    }
   | { kind: 'category'; path: string; name: string; description: string | null };
 
 export type GenerateSeoInput = {
@@ -100,8 +121,7 @@ function buildAlternates(
 export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInput): SeoMeta {
   const path = entityPath(entity);
   const dir: 'ltr' | 'rtl' = isRtl(locale) ? 'rtl' : 'ltr';
-  const siteLocales =
-    availableLocales.length > 0 ? availableLocales : [DEFAULT_LOCALE];
+  const siteLocales = availableLocales.length > 0 ? availableLocales : [DEFAULT_LOCALE];
 
   let title: string;
   let description: string | null;
@@ -122,13 +142,23 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
         sanitize(t.description) ?? `${t.name}${t.city ? ` — ${t.city}` : ''} on ${SITE_NAME}`,
         300,
       );
-      const locales = entityLocales(entity.org.default_locale, entity.org.organization_translations, siteLocales);
+      const locales = entityLocales(
+        entity.org.default_locale,
+        entity.org.organization_translations,
+        siteLocales,
+      );
       canonical = localizedUrl(canonicalLocale(locales, locale, entity.org.default_locale), path);
       alternates = buildAlternates(locales, path, entity.org.default_locale);
-      indexable = entity.org.is_indexable;
+      indexable = organizationIndexable(entity.org);
       jsonLd.push(organizationJsonLd(entity.org, t, locale));
       jsonLd.push(
-        breadcrumbJsonLd([{ name: SITE_NAME, path: '/' }, { name: t.name, path }], locale),
+        breadcrumbJsonLd(
+          [
+            { name: SITE_NAME, path: '/' },
+            { name: t.name, path },
+          ],
+          locale,
+        ),
       );
       break;
     }
@@ -143,17 +173,27 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
         sanitize(t.description) ?? `${t.name}${t.city ? ` — ${t.city}` : ''} on ${SITE_NAME}`,
         300,
       );
-      const locales = entityLocales(entity.queue.default_locale, entity.queue.queue_translations, siteLocales);
+      const locales = entityLocales(
+        entity.queue.default_locale,
+        entity.queue.queue_translations,
+        siteLocales,
+      );
       canonical = localizedUrl(canonicalLocale(locales, locale, entity.queue.default_locale), path);
       alternates = buildAlternates(locales, path, entity.queue.default_locale);
-      indexable = entity.queue.is_indexable;
+      indexable = queueIndexable(entity.queue);
       const org = entity.queue.organizations;
       const orgText = org
         ? localizeByName(org.organization_translations, locale, org.default_locale)
         : null;
       jsonLd.push(queueJsonLd(entity.queue, t, orgText, locale));
       jsonLd.push(
-        breadcrumbJsonLd([{ name: SITE_NAME, path: '/' }, { name: t.name, path }], locale),
+        breadcrumbJsonLd(
+          [
+            { name: SITE_NAME, path: '/' },
+            { name: t.name, path },
+          ],
+          locale,
+        ),
       );
       break;
     }
@@ -163,22 +203,29 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
       const name = qText?.name || SITE_NAME;
       const date = formatDate(entity.event.starts_at, locale, entity.event.timezone);
       title = `${name} · ${date} · ${SITE_NAME}`;
-      description = clamp(
-        sanitize(qText?.description) ?? `${name} — ${date} on ${SITE_NAME}`,
-        300,
-      );
+      description = clamp(sanitize(qText?.description) ?? `${name} — ${date} on ${SITE_NAME}`, 300);
       const defaultLocale = q?.default_locale ?? DEFAULT_LOCALE;
-      const locales = q ? entityLocales(defaultLocale, q.queue_translations, siteLocales) : siteLocales;
+      const locales = q
+        ? entityLocales(defaultLocale, q.queue_translations, siteLocales)
+        : siteLocales;
       canonical = localizedUrl(canonicalLocale(locales, locale, defaultLocale), path);
       alternates = buildAlternates(locales, path, defaultLocale);
-      indexable = (q?.is_indexable ?? true) && entity.event.status === 'active';
+      indexable = eventIndexable(entity.event);
       const org = q?.organizations;
       const orgText = org
         ? localizeByName(org.organization_translations, locale, org.default_locale)
         : null;
-      jsonLd.push(eventJsonLd(entity.event, name, qText?.description ?? null, qText, orgText, locale));
       jsonLd.push(
-        breadcrumbJsonLd([{ name: SITE_NAME, path: '/' }, { name, path }], locale),
+        eventJsonLd(entity.event, name, qText?.description ?? null, qText, orgText, locale),
+      );
+      jsonLd.push(
+        breadcrumbJsonLd(
+          [
+            { name: SITE_NAME, path: '/' },
+            { name, path },
+          ],
+          locale,
+        ),
       );
       break;
     }
@@ -189,14 +236,24 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
       canonical = localizedUrl(locale, path);
       alternates = buildAlternates(siteLocales, path, DEFAULT_LOCALE);
       const pageType =
-        entity.kind === 'category' ? 'CollectionPage' : path.startsWith('/features') ? 'AboutPage' : 'WebPage';
+        entity.kind === 'category'
+          ? 'CollectionPage'
+          : path.startsWith('/features')
+            ? 'AboutPage'
+            : 'WebPage';
       jsonLd.push(webPageJsonLd(path, entity.name, description, locale, pageType));
       if (path === '/') jsonLd.push(webSiteJsonLd(locale));
       if (entity.kind === 'static' && entity.faq?.length) {
         jsonLd.push(faqJsonLd(entity.faq, locale));
       }
       jsonLd.push(
-        breadcrumbJsonLd([{ name: SITE_NAME, path: '/' }, { name: entity.name, path }], locale),
+        breadcrumbJsonLd(
+          [
+            { name: SITE_NAME, path: '/' },
+            { name: entity.name, path },
+          ],
+          locale,
+        ),
       );
       break;
     }

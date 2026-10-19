@@ -49,9 +49,7 @@ describe('public route SEO coverage', () => {
   it('does not leave stray routes outside the locale tree', () => {
     // The customer screens must not reappear under (app)/user (duplicates).
     const appDir = join(process.cwd(), 'src', 'app', '(app)', 'user');
-    const entries = statSync(appDir, { throwIfNoEntry: false })
-      ? readdirSync(appDir)
-      : [];
+    const entries = statSync(appDir, { throwIfNoEntry: false }) ? readdirSync(appDir) : [];
     expect(entries).not.toContain('queues');
     expect(entries).not.toContain('browse');
   });
@@ -104,4 +102,17 @@ describe('public route SEO coverage', () => {
     expect(shell).toMatch(/const locale = pathname\.split\('\/'\)\[1\]/);
     expect(shell).toMatch(/href=\{lhref\('\/', locale\)\}/);
   });
+});
+
+it('internal preview, verification and queue operator routes emit noindex in every rendered branch', () => {
+  for (const route of [
+    'operations-preview.tsx',
+    'verify/[queueId]/[code].tsx',
+    'queues/[id]/operator.tsx',
+    'queues/[id]/operator/sign-in.tsx',
+    'queues/[id]/operator/sign-up.tsx',
+  ]) {
+    const source = readFileSync(join(LOCALE_DIR, ...route.split('/')), 'utf8');
+    expect(source).toContain('<NoIndexHead />');
+  }
 });

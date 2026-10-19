@@ -1,0 +1,90 @@
+import { indexableMeta, buildLocaleEntries } from '../../scripts/generate-web-seo.mjs';
+
+describe('sitemap entity eligibility', () => {
+  it('excludes every ineligible entity even when its localized HTML exists', async () => {
+    const organizations = ['confirmed', 'draft', 'pending', 'rejected'].flatMap((status) =>
+      [true, false].map((is_indexable) => ({
+        id: `${status}-${is_indexable}`,
+        status,
+        is_indexable,
+        updated_at: '2026-01-01',
+        logo_svg: null,
+      })),
+    );
+    const queues = organizations.flatMap((org) =>
+      ['active', 'paused', 'closed'].flatMap((status) =>
+        ['listed', 'unlisted'].flatMap((visibility) =>
+          [true, false].map((is_indexable) => ({
+            id: `${org.id}-${status}-${visibility}-${is_indexable}`,
+            status,
+            visibility,
+            is_indexable,
+            organizations: org,
+            updated_at: '2026-01-01',
+            cover_image_url: 'https://img.example/cover.jpg',
+          })),
+        ),
+      ),
+    );
+    queues.push({ ...queues[0], id: 'missing-parent', organizations: null! });
+    const events = queues.flatMap((queue) =>
+      ['active', 'cancelled'].map((status) => ({
+        id: `${queue.id}-${status}`,
+        status,
+        queues: queue,
+        updated_at: '2026-01-01',
+      })),
+    );
+    events.push({ ...events[0], id: 'missing-queue', queues: null! });
+    const tables: Record<string, unknown[]> = {
+      static_route_indexing: [
+        { route_id: 'static:/features', is_indexable: true, updated_at: '2026-01-01' },
+      ],
+      organizations,
+      queues,
+      attendance_occurrences: events,
+    };
+    const read = jest.fn(async (table: string) => tables[table]);
+    const meta = await indexableMeta(read);
+    const orgId = 'confirmed-true';
+    const queueId = `${orgId}-active-listed-true`;
+    const expected = [
+      '/features',
+      `/org/${orgId}`,
+      `/queues/${queueId}`,
+      `/events/${queueId}-active`,
+    ];
+    expect([...meta.keys()].sort()).toEqual(expected.sort());
+    expect(meta.get(`/queues/${queueId}`).images).toEqual(['https://img.example/cover.jpg']);
+    const exported = new Set([
+      '/features',
+      ...organizations.map((o) => `/org/${o.id}`),
+      ...queues.map((q) => `/queues/${q.id}`),
+      ...events.map((e) => `/events/${e.id}`),
+    ]);
+    const entries = buildLocaleEntries(
+      new Map([
+        ['en', exported],
+        ['es', exported],
+      ]),
+      meta,
+      'en',
+    );
+    for (const locale of ['en', 'es']) {
+      const urls = entries.get(locale)!;
+      expect(urls).toHaveLength(4);
+      expect(
+        urls.every((u: { loc: string }) =>
+          expected.some((path) => u.loc.endsWith(`/${locale}${path}`)),
+        ),
+      ).toBe(true);
+    }
+    const requests = read.mock.calls as unknown as [string, { select: string }][];
+    expect(requests.find(([name]) => name === 'queues')![1].select).toContain(
+      'organizations(status,is_indexable)',
+    );
+    expect(requests.find(([name]) => name === 'attendance_occurrences')![1].select).toContain(
+      'status,visibility,is_indexable',
+    );
+  });
+});

@@ -47,3 +47,24 @@ describe('useRangeWatchers', () => {
     expect(result.current).toBeNull();
   });
 });
+
+it('does not query when denied and cancels pending requests on revocation', async () => {
+  jest.useFakeTimers();
+  api().getSlotDensity.mockClear();
+  const { rerender, result } = await renderHook<number | null, { enabled: boolean }>(
+    ({ enabled }) => useRangeWatchers('q1', null, range, enabled),
+    { initialProps: { enabled: false } },
+  );
+  await act(async () => {
+    jest.advanceTimersByTime(300);
+  });
+  expect(api().getSlotDensity).not.toHaveBeenCalled();
+  await rerender({ enabled: true });
+  await rerender({ enabled: false });
+  await act(async () => {
+    jest.advanceTimersByTime(300);
+  });
+  expect(api().getSlotDensity).not.toHaveBeenCalled();
+  expect(result.current).toBeNull();
+  jest.useRealTimers();
+});

@@ -1,3 +1,4 @@
+import { NoIndexHead } from '@/components/no-index-head';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
@@ -28,8 +29,8 @@ function fetchEntity(kind: Kind, id: string) {
 
 /**
  * Renders `<SeoHead>` for a dynamic entity page. Uses the build-time cache /
- * serialized data on first render (so static export embeds the metadata) and a
- * fetch on client navigation. Renders nothing until data is available.
+ * serialized data on first render (so static export embeds the metadata), then
+ * revalidates on the client. Missing or inaccessible data stays noindex.
  */
 export function EntitySeo({
   kind,
@@ -40,20 +41,39 @@ export function EntitySeo({
   id: string | undefined;
   locale: string;
 }) {
-  const [entity, setEntity] = useState<PublicQueue | PublicOrganization | PublicEvent | null>(() =>
-    id ? readInitial(keyOf(kind, id)) : null,
-  );
+  const cacheKey = keyOf(kind, id ?? '');
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    data: PublicQueue | PublicOrganization | PublicEvent | null;
+  } | null>(null);
+  const entity =
+    loaded?.key === cacheKey
+      ? loaded.data
+      : id
+        ? readInitial<PublicQueue | PublicOrganization | PublicEvent>(cacheKey)
+        : null;
 
   useEffect(() => {
     // Nothing to emit off the web (the head is a no-op on native) — skip the fetch.
     if (Platform.OS !== 'web') return;
-    if (entity || !id) return;
+    if (!id) return;
+    let active = true;
     void fetchEntity(kind, id)
-      .then((data) => setEntity(data))
-      .catch(() => setEntity(null));
-  }, [entity, id, kind]);
+      .then((data) => {
+        if (active) setLoaded({ key: cacheKey, data });
+      })
+      .catch(() => {
+        // A transport failure says nothing about eligibility. Keep known SSG
+        // metadata; only an authoritative null/ineligible response may replace
+        // it with noindex. With no known entity we already render NoIndexHead.
+      });
+    return () => {
+      active = false;
+    };
+  }, [cacheKey, id, kind]);
 
-  if (Platform.OS !== 'web' || !entity) return null;
+  if (Platform.OS !== 'web') return null;
+  if (!entity) return <NoIndexHead />;
 
   const seoEntity: SeoEntity =
     kind === 'queue'

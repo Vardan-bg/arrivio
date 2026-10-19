@@ -103,17 +103,27 @@ export default function BookQueueScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      getAccountSubscription('consumer')
-        .then(({ features }) => {
-          setFreedUnlocked(features.freed_slots === true);
-          if (!features.clients) return;
-          setProUnlocked(true);
-          listClients()
-            .then(setClients)
-            .catch(() => {});
-        })
-        .catch(() => {});
-    }, []),
+      let active = true;
+      setFreedUnlocked(false);
+      setProUnlocked(false);
+      setClients([]);
+      setSelectedClientId(null);
+      if (user)
+        void getAccountSubscription('consumer')
+          .then(async ({ features }) => {
+            if (!active) return;
+            setFreedUnlocked(features.freed_slots === true);
+            setProUnlocked(features.clients === true);
+            if (features.clients) {
+              const rows = await listClients();
+              if (active) setClients(rows);
+            }
+          })
+          .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }, [user]),
   );
 
   useFocusEffect(
@@ -386,11 +396,13 @@ export default function BookQueueScreen() {
     queue?.id,
     selectedLeaf?.id ?? null,
     step === 2 ? dayRange : null,
+    freedUnlocked,
   );
   const slotWatchers = useRangeWatchers(
     queue?.id,
     selectedLeaf?.id ?? null,
     step === 3 ? timeRange : null,
+    freedUnlocked,
   );
 
   const refreshAvailability = useCallback(async () => {

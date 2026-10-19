@@ -23,6 +23,7 @@ export type Translation = {
 export type PublicOrgRef = {
   id: string;
   status: string | null;
+  is_indexable: boolean;
   latitude: number | null;
   longitude: number | null;
   default_locale: string;
@@ -40,6 +41,7 @@ export type PublicService = {
 };
 
 export type PublicOrganization = {
+  status: string | null;
   id: string;
   category: string | null;
   latitude: number | null;
@@ -55,6 +57,8 @@ export type PublicOrganization = {
 };
 
 export type PublicQueue = {
+  status: string | null;
+  visibility: string | null;
   id: string;
   category: string | null;
   mode: 'queue' | 'booking' | 'attendance';
@@ -138,21 +142,21 @@ export function localizeByName(
 const TRANSLATION_FIELDS =
   'locale,name,description,address,city,state_region,postcode,country,country_code';
 
-const ORG_REF_SELECT = `id,status,latitude,longitude,default_locale,organization_translations(${TRANSLATION_FIELDS})`;
+const ORG_REF_SELECT = `id,status,is_indexable,latitude,longitude,default_locale,organization_translations(${TRANSLATION_FIELDS})`;
 
 const ORG_SELECT =
-  'id,category,latitude,longitude,contact_email,contact_phone,website,logo_svg,default_locale,is_indexable,updated_at,' +
+  'id,status,category,latitude,longitude,contact_email,contact_phone,website,logo_svg,default_locale,is_indexable,updated_at,' +
   `organization_translations(${TRANSLATION_FIELDS})`;
 
 const QUEUE_SELECT =
-  'id,category,mode,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,working_hours,default_locale,is_indexable,updated_at,' +
+  'id,status,visibility,category,mode,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,working_hours,default_locale,is_indexable,updated_at,' +
   `organizations(${ORG_REF_SELECT}),` +
   `queue_translations(${TRANSLATION_FIELDS}),` +
   'queue_assignments(id,name,description,parent_id,sort_order,scope,queue_assignment_translations(locale,name,description))';
 
 const EVENT_SELECT =
   'id,queue_id,starts_at,ends_at,timezone,capacity,going_count,status,' +
-  'queues!inner(id,category,mode,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,working_hours,default_locale,is_indexable,updated_at,' +
+  'queues!inner(id,status,visibility,category,mode,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,working_hours,default_locale,is_indexable,updated_at,' +
   `organizations(${ORG_REF_SELECT}),` +
   `queue_translations(${TRANSLATION_FIELDS}),` +
   'queue_assignments(id,name,description,parent_id,sort_order,scope,queue_assignment_translations(locale,name,description)))';

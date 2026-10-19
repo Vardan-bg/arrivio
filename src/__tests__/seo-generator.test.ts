@@ -8,6 +8,7 @@ const AVAILABLE = ['en', 'hy', 'ru'];
 function org(overrides: Partial<PublicOrganization> = {}): PublicOrganization {
   return {
     id: 'org-1',
+    status: 'confirmed',
     category: 'healthcare',
     latitude: 40.18,
     longitude: 44.51,
@@ -36,6 +37,8 @@ function org(overrides: Partial<PublicOrganization> = {}): PublicOrganization {
 function queue(overrides: Partial<PublicQueue> = {}): PublicQueue {
   return {
     id: 'q-1',
+    status: 'active',
+    visibility: 'listed',
     category: 'healthcare',
     mode: 'booking',
     latitude: null,
@@ -52,6 +55,7 @@ function queue(overrides: Partial<PublicQueue> = {}): PublicQueue {
     organizations: {
       id: 'org-1',
       status: 'confirmed',
+      is_indexable: true,
       latitude: null,
       longitude: null,
       default_locale: 'en',
@@ -66,7 +70,9 @@ function queue(overrides: Partial<PublicQueue> = {}): PublicQueue {
         },
       ],
     },
-    queue_translations: [{ locale: 'en', name: 'Clinic queue', description: null, city: 'Yerevan' }],
+    queue_translations: [
+      { locale: 'en', name: 'Clinic queue', description: null, city: 'Yerevan' },
+    ],
     queue_assignments: [],
     ...overrides,
   };
@@ -252,7 +258,12 @@ describe('generateSeo', () => {
 
   it('emits WebSite + WebPage nodes for static pages', () => {
     const meta = generateSeo({
-      entity: { kind: 'static', path: '/', name: 'Book local services & events', description: 'Desc' },
+      entity: {
+        kind: 'static',
+        path: '/',
+        name: 'Book local services & events',
+        description: 'Desc',
+      },
       locale: 'en',
       availableLocales: AVAILABLE,
     });
@@ -269,5 +280,49 @@ describe('generateSeo', () => {
       availableLocales: AVAILABLE,
     });
     expect(meta.jsonLd[0]['@type']).toBe('CollectionPage');
+  });
+});
+
+describe('lifecycle restrictions preserve localized SEO metadata', () => {
+  it.each(['draft', 'pending', 'rejected'])(
+    'noindexes %s organizations and their queues/events',
+    (status) => {
+      const organization = org({ status });
+      const q = queue({ organizations: { ...queue().organizations!, status } });
+      for (const entity of [
+        { kind: 'organization' as const, org: organization },
+        { kind: 'queue' as const, queue: q },
+        { kind: 'event' as const, event: event({ queues: q }) },
+      ]) {
+        const meta = generateSeo({ entity, locale: 'en', availableLocales: AVAILABLE });
+        expect(meta.robots).toBe('noindex,follow');
+        expect(meta.title).toContain('Arrivio');
+        expect(meta.jsonLd.length).toBeGreaterThan(0);
+        expect(meta.canonical).toContain('/en/');
+      }
+    },
+  );
+  it.each([
+    { status: 'paused' },
+    { status: 'closed' },
+    { visibility: 'unlisted' },
+    { is_indexable: false },
+    { organizations: { ...queue().organizations!, is_indexable: false } },
+  ])('noindexes ineligible queues and their event pages: %p', (overrides) => {
+    const q = queue(overrides);
+    expect(
+      generateSeo({
+        entity: { kind: 'queue', queue: q },
+        locale: 'en',
+        availableLocales: AVAILABLE,
+      }).robots,
+    ).toBe('noindex,follow');
+    expect(
+      generateSeo({
+        entity: { kind: 'event', event: event({ queues: q }) },
+        locale: 'en',
+        availableLocales: AVAILABLE,
+      }).robots,
+    ).toBe('noindex,follow');
   });
 });

@@ -1,3 +1,5 @@
+import { QueueContent } from '@/components/public/queue-content';
+import { formatDateTimeRange } from '@/lib/datetime';
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,10 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
-import {
-  getPublicQueueOccurrences,
-  type AttendanceOccurrence,
-} from '@/lib/api/attendance';
+import { getPublicQueueOccurrences, type AttendanceOccurrence } from '@/lib/api/attendance';
 import { cancelTicket, extendCheckInDeadline } from '@/lib/api/tickets';
 import { registerForPush } from '@/lib/push';
 import { EntitySeo } from '@/components/public/entity-seo';
@@ -52,13 +51,12 @@ type AttendanceSchedule = {
 };
 
 function formatOccurrenceWhen(occurrence: AttendanceOccurrence, locale: string): string {
-  return `${new Date(occurrence.startsAt).toLocaleString(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })} - ${new Date(occurrence.endsAt).toLocaleTimeString(locale, {
-    hour: '2-digit',
-    minute: '2-digit',
-  })}`;
+  return formatDateTimeRange(
+    occurrence.startsAt,
+    occurrence.endsAt,
+    locale,
+    occurrence.timezone || 'UTC',
+  );
 }
 
 /**
@@ -214,18 +212,15 @@ export default function UserQueueScreen() {
   // serialized hydration payload so the page is crawlable.
   const publicQueue = readInitial<PublicQueue>(`queue:${id}`);
   if (!queue && publicQueue) {
-    const text = localizeByName(
-      publicQueue.queue_translations,
-      locale,
-      publicQueue.default_locale,
-    );
+    const text = localizeByName(publicQueue.queue_translations, locale, publicQueue.default_locale);
     const org = publicQueue.organizations;
     const orgText = org
       ? localizeByName(org.organization_translations, locale, org.default_locale)
       : null;
     const category = publicQueue.category ? getCategory(publicQueue.category) : undefined;
     return (
-      <PublicShell title={text.name} description={text.description}>
+      <PublicShell title={text.name}>
+        <QueueContent description={text.description} workingHours={publicQueue.working_hours} />
         <EntitySeo kind="queue" id={id} locale={locale} />
         {text.address ? <ThemedText type="small">{text.address}</ThemedText> : null}
         {orgText?.name && org ? (
@@ -234,7 +229,10 @@ export default function UserQueueScreen() {
           </PublicLink>
         ) : null}
         {category ? (
-          <PublicLink href={`${lhref('/browse/', locale)}${category.value}`} label={t(category.labelKey)}>
+          <PublicLink
+            href={`${lhref('/browse/', locale)}${category.value}`}
+            label={t(category.labelKey)}
+          >
             <ThemedText type="linkPrimary">{t(category.labelKey)}</ThemedText>
           </PublicLink>
         ) : null}
@@ -271,7 +269,11 @@ export default function UserQueueScreen() {
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: queue.name ?? '' }} />
         <EntitySeo kind="queue" id={id} locale={locale} />
-        <RefreshableScrollView refreshing={refreshing} onRefresh={onRefresh} contentContainerStyle={styles.scroll}>
+        <RefreshableScrollView
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          contentContainerStyle={styles.scroll}
+        >
           <ThemedView style={[styles.compactHeader, { borderColor: theme.border }]}>
             <ThemedText type="title">{queue.name}</ThemedText>
             {queue.organization_name && queue.organization_id && (
@@ -283,6 +285,7 @@ export default function UserQueueScreen() {
               </PublicLink>
             )}
             {address.length > 0 && <ThemedText type="small">{address}</ThemedText>}
+            <QueueContent description={queue.description} workingHours={queue.working_hours} />
           </ThemedView>
 
           {!schedule ? (
@@ -358,6 +361,7 @@ export default function UserQueueScreen() {
             </PublicLink>
           )}
           {address.length > 0 && <ThemedText type="small">{address}</ThemedText>}
+          <QueueContent description={queue.description} workingHours={queue.working_hours} />
           {queue.is_paid && queue.ticket_price ? (
             <ThemedText type="smallBold" themeColor="textSecondary">
               {t('queue.paidPrice', {
@@ -513,7 +517,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Spacing.three,
   },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.two },
+  cardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+  },
   section: { gap: Spacing.two },
   bookCta: { paddingVertical: Spacing.two },
   latePicker: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },

@@ -1,3 +1,4 @@
+import { organizationIndexable, queueIndexable, eventIndexable } from '../src/lib/seo/eligibility.mjs';
 // Post-export SEO build step for the static site.
 //
 // After `expo export` produces `dist/`, this:
@@ -259,10 +260,10 @@ function rewriteHtmlLang(languages) {
  * from `static_route_indexing` (so the admin toggles work); entities carry their
  * `updated_at` and cover/logo image.
  */
-async function indexableMeta() {
+export async function indexableMeta(read = rest) {
   const meta = new Map();
 
-  const routes = await rest('static_route_indexing', {
+  const routes = await read('static_route_indexing', {
     select: 'route_id,is_indexable,updated_at',
     is_indexable: 'eq.true',
   });
@@ -270,18 +271,21 @@ async function indexableMeta() {
     meta.set(r.route_id.replace(/^static:/, ''), { lastmod: r.updated_at, images: [] });
   }
 
-  const orgs = await rest('organizations', {
-    select: 'id,is_indexable,updated_at,logo_svg',
+  const orgs = await read('organizations', {
+    select: 'id,status,is_indexable,updated_at,logo_svg',
     status: 'eq.confirmed',
     is_indexable: 'eq.true',
     limit: '5000',
   });
   for (const o of orgs) {
+    if (!organizationIndexable(o)) continue;
     meta.set(`/org/${o.id}`, { lastmod: o.updated_at, images: o.logo_svg ? [o.logo_svg] : [] });
   }
 
-  const queues = await rest('queues', {
-    select: 'id,is_indexable,updated_at,cover_image_url',
+  // Filters reduce the payload; shared predicates also validate parent policy.
+  // Do not rely on RLS to enforce indexing: readable direct links may be unlisted.
+  const queues = await read('queues', {
+    select: 'id,status,visibility,is_indexable,updated_at,cover_image_url,organizations(status,is_indexable)',
     status: 'eq.active',
     visibility: 'eq.listed',
     organization_id: 'not.is.null',
@@ -289,19 +293,21 @@ async function indexableMeta() {
     limit: '5000',
   });
   for (const q of queues) {
+    if (!queueIndexable(q)) continue;
     meta.set(`/queues/${q.id}`, {
       lastmod: q.updated_at,
       images: q.cover_image_url ? [q.cover_image_url] : [],
     });
   }
 
-  const events = await rest('attendance_occurrences', {
-    select: 'id,updated_at,queues!inner(is_indexable,cover_image_url)',
+  const events = await read('attendance_occurrences', {
+    select: 'id,status,updated_at,queues!inner(status,visibility,is_indexable,cover_image_url,organizations(status,is_indexable))',
     status: 'eq.active',
     'queues.is_indexable': 'eq.true',
     limit: '5000',
   });
   for (const e of events) {
+    if (!eventIndexable(e)) continue;
     meta.set(`/events/${e.id}`, {
       lastmod: e.updated_at,
       images: e.queues?.cover_image_url ? [e.queues.cover_image_url] : [],
