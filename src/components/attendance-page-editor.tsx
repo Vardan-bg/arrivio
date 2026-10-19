@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import {
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -18,6 +17,7 @@ import { Button } from '@/components/button';
 import { CoverImageControls } from '@/components/cover-image-controls';
 import { AttendancePageLayoutEditor } from '@/components/attendance-page-layout-editor';
 import { PickerModal } from '@/components/picker-modal';
+import { Pressable } from '@/components/ui/pressable';
 import { DEFAULT_LANGUAGES, type Language } from '@/lib/i18n/languages';
 import { ThemedText } from '@/components/themed-text';
 import { useAttendancePageDraft } from '@/hooks/use-attendance-page-draft';

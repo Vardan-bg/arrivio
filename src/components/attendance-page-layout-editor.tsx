@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { LucideIcon } from 'lucide-react-native';
 import ArrowDown from 'lucide-react-native/icons/arrow-down';
@@ -22,6 +22,7 @@ import Building2 from 'lucide-react-native/icons/building';
 import { Button } from '@/components/button';
 import { PageBlockDrag, PageRowDrop } from '@/components/page-block-drag';
 import { ThemedText } from '@/components/themed-text';
+import { Pressable } from '@/components/ui/pressable';
 import { useTheme } from '@/hooks/use-theme';
 import type { AttendancePageDocument, PageBlock } from '@/lib/attendance-page';
 import {

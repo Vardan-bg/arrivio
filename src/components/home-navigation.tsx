@@ -1,8 +1,9 @@
 import { Compass, Bookmark } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Pressable } from '@/components/ui/pressable';
 import { contentColumn, MaxWideWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -46,15 +47,18 @@ export function HomeNavigation({ value, onChange }: HomeNavigationProps) {
               ]}
             >
               {/* Brand color marks the current home section; this is page navigation. */}
-              <Icon
-                size={18}
-                strokeWidth={selected ? 2.2 : 1.8}
-                color={selected ? theme.brand : theme.textSecondary}
-                {...(Platform.OS === 'web'
-                  ? { 'aria-hidden': true as const }
-                  : { accessible: false })}
-              />
+              <View style={styles.icon}>
+                <Icon
+                  size={18}
+                  strokeWidth={selected ? 2.2 : 1.8}
+                  color={selected ? theme.brand : theme.textSecondary}
+                  {...(Platform.OS === 'web'
+                    ? { 'aria-hidden': true as const }
+                    : { accessible: false })}
+                />
+              </View>
               <ThemedText
+                numberOfLines={1}
                 style={[styles.label, { fontWeight: selected ? '700' : '500' }]}
                 themeColor={selected ? 'text' : 'textSecondary'}
               >
@@ -87,6 +91,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     flexDirection: 'row',
+    flexWrap: 'nowrap',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 1,
@@ -98,6 +103,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 8,
     borderTopRightRadius: 8,
   },
+  icon: { flexShrink: 0 },
   label: { fontSize: 15, lineHeight: 22, flexShrink: 1 },
   indicator: {
     position: 'absolute',

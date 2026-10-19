@@ -33,6 +33,15 @@ describe.each(['light', 'dark'] as const)('HomeNavigation (%s)', (scheme) => {
     expect(onChange).toHaveBeenLastCalledWith('browse');
   });
 
+  it('keeps the icon and label on one row', async () => {
+    const { getByRole } = await render(<HomeNavigation value="browse" onChange={jest.fn()} />);
+
+    expect(getByRole('tab', { name: 'Browse' })).toHaveStyle({
+      flexDirection: 'row',
+      flexWrap: 'nowrap',
+    });
+  });
+
   it('keeps the current section mounted when its tab is tapped again', async () => {
     const onChange = jest.fn();
     const { getByRole } = await render(<HomeNavigation value="my" onChange={onChange} />);
