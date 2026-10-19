@@ -32,4 +32,14 @@ describe('notification tap destinations', () => {
       expect(routeFromNotification(data)).toBeNull();
     }
   });
+
+  it.each([
+    'attendance_confirmation',
+    'attendance_reminder',
+    'occurrence_updated',
+    'attendance_announcement',
+    'attendance_announcement_test',
+  ])('opens %s on the event page', (type) => {
+    expect(routeFromNotification({ type, occurrenceId: 'date-1' })).toBe('/en/events/date-1');
+  });
 });

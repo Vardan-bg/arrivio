@@ -3,6 +3,7 @@ import { sql } from '../db';
 import { emailConfigured, formatInZone } from './email';
 import { emailCopy, normalizeEmailLocale } from './email-copy';
 import { dispatchNotification } from './notify';
+import { dispatchAttendancePending } from './attendance-delivery';
 
 /**
  * Booking reminders (J1).
@@ -153,6 +154,7 @@ export async function dispatchPending(limit = 50): Promise<{ sent: number; faile
     select id, user_id, channel, title, content, ticket_id, data
     from notifications
     where status = 'pending'
+      and attendance_registration_id is null
     order by created_at asc
     limit ${limit}`;
 
@@ -173,14 +175,22 @@ export async function runReminderPass(now = new Date()): Promise<{
   failed: number;
 }> {
   const enqueued = await enqueueDueReminders(now);
-  const { sent, failed } = await dispatchPending();
-  return { enqueued, sent, failed };
+  const booking = await dispatchPending();
+  const attendance = await dispatchAttendancePending(now);
+  return {
+    enqueued,
+    sent: booking.sent + attendance.sent,
+    failed: booking.failed + attendance.failed,
+  };
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
 /** Start the background scheduler. Idempotent. */
-export function startReminderScheduler(log: { info: (o: unknown, m?: string) => void; warn: (o: unknown, m?: string) => void }): void {
+export function startReminderScheduler(log: {
+  info: (o: unknown, m?: string) => void;
+  warn: (o: unknown, m?: string) => void;
+}): void {
   if (timer) return;
   const tick = async () => {
     try {

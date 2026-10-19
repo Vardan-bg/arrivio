@@ -36,3 +36,17 @@ describe('EntityCover', () => {
     expect(COVER_GLYPH_SIZE.md).toBeLessThan(COVER_GLYPH_SIZE.lg);
   });
 });
+
+it('passes requested image fit and percentage anchoring to the image renderer', async () => {
+  const view = await render(
+    <EntityCover
+      uri="https://cdn/cover.jpg"
+      contentFit="contain"
+      contentPosition={{ left: '25%', top: '100%' }}
+    />,
+  );
+  expect(view.getByTestId('entity-cover-image').props).toMatchObject({
+    contentFit: 'contain',
+    contentPosition: { left: '25%', top: '100%' },
+  });
+});

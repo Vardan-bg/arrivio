@@ -1324,5 +1324,259 @@
       "premium_required": "An owner Pro plan is required.",
       "failed": "Could not apply these changes. Review and try again."
     }
+  },
+  "attendanceMessages": {
+    "title": "Messages & reminders",
+    "help": "Reminders go only to confirmed attendees. Turn all options off to disable reminders. Changes and cancellations are still sent.",
+    "minutes": "{{count}} minutes before",
+    "offset": {
+      "15": "15 minutes before",
+      "60": "1 hour before",
+      "1440": "1 day before",
+      "10080": "1 week before"
+    },
+    "refresh": "Refresh delivery status",
+    "recent": "{{count}} recent or scheduled messages",
+    "retry": "Retry delivery",
+    "details": "Show or hide delivery details",
+    "message": "Event message",
+    "failed": "Delivery failed. You can retry.",
+    "status": {
+      "scheduled": "Scheduled",
+      "sending": "Sending",
+      "sent": "Sent",
+      "failed": "Failed",
+      "suppressed": "Waiting to retry",
+      "cancelled": "Replaced or cancelled",
+      "skipped": "Not delivered"
+    },
+    "kind": {
+      "attendance_confirmation": "Registration",
+      "attendance_reminder": "Reminder",
+      "occurrence_cancelled": "Cancellation",
+      "occurrence_updated": "Event update",
+      "waitlist_promoted": "Waitlist promotion",
+      "attendance_announcement": "Event update",
+      "attendance_announcement_test": "Owner test message"
+    },
+    "reason": {
+      "provider_not_configured": "Email delivery is not configured yet.",
+      "quiet_hours": "Waiting until quiet hours end.",
+      "daily_limit": "Waiting for the daily email limit to reset.",
+      "retry_window_expired": "Automatic retry window ended. Check delivery before sending again."
+    }
+  },
+  "attendancePage": {
+    "title": "Page builder",
+    "hint": "Arrange the existing event fields. Edit their content in the event editor.",
+    "status": {
+      "loading": "Loading draft…",
+      "saved": "Draft saved",
+      "dirty": "Unsaved changes",
+      "saving": "Saving…",
+      "error": "Could not save",
+      "conflict": "A newer draft exists"
+    },
+    "publishedRevision": "Published version {{revision}}",
+    "websiteHint": "The app uses your published page now. The website snapshot updates with the next website release.",
+    "notPublished": "Using the standard event page",
+    "undo": "Undo",
+    "redo": "Redo",
+    "publish": "Publish page",
+    "openPublic": "Open event page",
+    "conflict": "Another tab saved a newer draft. Your edits are still here. Reload the saved draft to continue; Undo can recover your local layout.",
+    "saveError": "The draft could not be saved. Check the content and connection, then try Save again.",
+    "reload": "Reload saved draft",
+    "templates": "Start with a layout",
+    "templatesList": {
+      "workshop": "Workshop",
+      "meetup": "Meetup",
+      "class": "Class"
+    },
+    "blocksTitle": "Your blocks",
+    "moveHint": "Drag a block beside another to share a row, or into a gap for its own row. Select a block for move and split controls.",
+    "editBlock": "Edit block",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "blocks": {
+      "cover": "Cover image",
+      "title": "Event title",
+      "event-details": "Date and time",
+      "location": "Location",
+      "about": "Description",
+      "capacity": "Capacity",
+      "category": "Category",
+      "organizer": "Organizer",
+      "rsvp": "Registration"
+    },
+    "fields": {
+      "event": {
+        "title": "Event title",
+        "cover": "Event cover",
+        "description": "Event description",
+        "venue": "Event location",
+        "category": "Event category"
+      },
+      "organizer": {
+        "name": "Organizer name"
+      },
+      "occurrence": {
+        "timeRange": "Event date & time",
+        "capacity": "Event capacity"
+      },
+      "registration": {
+        "action": "Live RSVP form"
+      }
+    },
+    "full": "Full width",
+    "size": "Block size",
+    "compact": "Compact",
+    "normal": "Regular",
+    "large": "Large",
+    "airy": "Spacious",
+    "linkedFields": "Linked event fields",
+    "editEvent": "Edit event details",
+    "show": "Show block",
+    "hide": "Hide block",
+    "palette": "Accent color",
+    "palettes": {
+      "system": "Default",
+      "ocean": "Ocean",
+      "forest": "Forest",
+      "sunset": "Sunset"
+    },
+    "spacing": "Spacing",
+    "history": "Published versions",
+    "restoreRevision": "Restore version {{revision}} to draft",
+    "preview": "Preview",
+    "desktop": "Desktop",
+    "phone": "Phone",
+    "registrationHint": "Your live RSVP form and confirmation appear here. Changing the layout keeps registration working.",
+    "noDate": "Add an event date to see the schedule here.",
+    "about": "About the event",
+    "organizer": "Hosted by",
+    "lineLayout": "Line layout",
+    "lines": {
+      "full": "Full line",
+      "start": "Start a shared line",
+      "share": "Share previous line"
+    },
+    "widthShare": "Width within the line",
+    "weights": {
+      "1": "Standard",
+      "2": "Wider",
+      "3": "Widest"
+    },
+    "responsiveHint": "Share a line with any number of blocks. They wrap in reading order when the screen gets narrower.",
+    "maxWidth": "Maximum page width",
+    "maxWidthHint": "The page stays centered and fills smaller screens. Desktop preview uses this width.",
+    "tablet": "Tablet",
+    "when": "Date and time",
+    "location": "Location",
+    "hidden": "Hidden",
+    "layout": {
+      "row": "Row {{number}}",
+      "columns_one": "{{count}} column",
+      "columns_other": "{{count}} columns",
+      "dropRow": "Drop here for a separate row",
+      "moveLeft": "Move left",
+      "moveRight": "Move right",
+      "rowUp": "Move row up",
+      "rowDown": "Move row down",
+      "ownRow": "Own row",
+      "joinAbove": "Join above",
+      "joinBelow": "Join below",
+      "hidden": "Hidden blocks"
+    },
+    "zoom": {
+      "label": "Preview zoom",
+      "fit": "Fit",
+      "actual": "Actual size (100%)",
+      "hint": "Zoom changes only the view. The selected device width, columns and text wrapping stay the same."
+    },
+    "coverDisplay": {
+      "padding": "Cover padding",
+      "padded": "Padded",
+      "edge": "Edge to edge",
+      "fit": "Image display",
+      "fits": {
+        "cover": "Crop to fill",
+        "contain": "Fit inside",
+        "fill": "Stretch",
+        "none": "Original size",
+        "scale-down": "Shrink only",
+        "repeat": "Repeat"
+      },
+      "hints": {
+        "cover": "Fills the cover without distortion. Use position to choose which area stays visible.",
+        "contain": "Shows the whole image without cropping. Empty space may remain.",
+        "fill": "Stretches the image to fill the cover. This can change its proportions; position is not used.",
+        "none": "Keeps the original image size. Anything outside the cover is clipped.",
+        "scale-down": "Shrinks large images to fit and keeps small images at their original size.",
+        "repeat": "Tiles the existing cover image. Choose the direction, tile width and starting position."
+      },
+      "repeat": "Repeat direction",
+      "repeats": {
+        "repeat": "Both directions",
+        "repeat-x": "Horizontally",
+        "repeat-y": "Vertically"
+      },
+      "tileWidth": "Tile width",
+      "position": "Image position",
+      "horizontal": "Horizontal position (%)",
+      "vertical": "Vertical position (%)",
+      "positions": {
+        "topLeft": "Top left",
+        "topCenter": "Top center",
+        "topRight": "Top right",
+        "centerLeft": "Center left",
+        "center": "Center",
+        "centerRight": "Center right",
+        "bottomLeft": "Bottom left",
+        "bottomCenter": "Bottom center",
+        "bottomRight": "Bottom right"
+      }
+    },
+    "selectBlock": "Select {{block}}",
+    "appearance": {
+      "title": "Block appearance",
+      "background": "Background",
+      "border": "Border",
+      "padding": "Inner padding"
+    },
+    "registrationDisplay": {
+      "title": "Registration information",
+      "showRemaining": "Show places left",
+      "showTotal": "Show total capacity",
+      "unlimited": "Unlimited capacity"
+    }
+  },
+  "attendanceAnnouncement": {
+    "open": "Write an event update",
+    "title": "Event update",
+    "help": "Send practical information about this event. Write in your attendees’ language; your text is sent as written.",
+    "subject": "Update subject",
+    "message": "Message to attendees",
+    "audience": "Who should receive it?",
+    "preview": "Preview recipients & message",
+    "previewCount_one": "{{count}} recipient in this preview",
+    "previewCount_other": "{{count}} recipients in this preview",
+    "snapshotHint": "This preview is valid for 15 minutes. It includes the selected attendees registered now. People who cancel before sending are excluded.",
+    "test": "Send a test to me",
+    "send_one": "Send to {{count}} attendee",
+    "send_other": "Send to {{count}} attendees",
+    "testQueued": "Test queued to {{email}}. Delivery status appears below.",
+    "queued_one": "Update queued for {{count}} attendee. Check delivery status below.",
+    "queued_other": "Update queued for {{count}} attendees. Check delivery status below.",
+    "history": "Recent updates",
+    "errors": {
+      "preview_expired": "The event changed or the preview expired. Preview again before sending.",
+      "event_not_active": "Updates can only be sent for an active event that has not ended.",
+      "announcement_limit": "This event has reached its limit of 5 updates in 24 hours.",
+      "invalid_announcement": "Enter a subject and message, and select at least one group.",
+      "email_required": "Add an email to your account to receive a test.",
+      "audience_too_large": "A single update supports up to 5,000 attendees.",
+      "forbidden": "Only the event owner can send updates."
+    }
   }
 }

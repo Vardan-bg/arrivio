@@ -375,6 +375,13 @@ export default function QueueManageScreen() {
               onPress={() => router.push(`${lhref('')}/owner/queues/${id}/assignments` as any)}
             />
           )}
+          {modeCfg.pageBuilder && id && (
+            <Button
+              title={t('attendancePage.title')}
+              variant="secondary"
+              onPress={() => router.push(lhref(`/owner/queues/${id}/page`) as never)}
+            />
+          )}
           {modeCfg.occurrences && id && (
             <Button
               title={t('attendance.openRoster')}
@@ -437,6 +444,8 @@ export default function QueueManageScreen() {
       </CollapsibleSection>
 
       <CollapsibleSection title={t('translations.title', 'Content language')} defaultOpen={false}>
+        {/* Public editable fields are the page constructor's source of truth.
+            Add their bound blocks in shared/attendance-page.ts; never add text inputs there. */}
         <TranslationEditor ref={trRef} kind="queue" id={id} includeLocation />
       </CollapsibleSection>
 

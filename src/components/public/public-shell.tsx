@@ -18,12 +18,18 @@ export function PublicShell({
   title,
   description,
   titleHref,
+  hideTitle = false,
+  contentMaxWidth = MaxWideWidth,
   children,
 }: {
   title: string;
   description?: string | null;
   /** When set, the title is a real internal link (crawlable) on web. */
   titleHref?: string;
+  /** A shared event renderer supplies its own accessible heading. */
+  hideTitle?: boolean;
+  /** Content cap including the shell's horizontal padding. */
+  contentMaxWidth?: number;
   children?: React.ReactNode;
 }) {
   // URL locale from the path itself: taken from params it would be reliable
@@ -45,15 +51,16 @@ export function PublicShell({
         </PublicLink>
         <HeaderLocaleAuth />
       </View>
-      <ScrollView contentContainerStyle={styles.body}>
-        {titleHref ? (
-          <PublicLink href={titleHref} label={title}>
+      <ScrollView contentContainerStyle={[styles.body, { maxWidth: contentMaxWidth }]}>
+        {!hideTitle &&
+          (titleHref ? (
+            <PublicLink href={titleHref} label={title}>
+              <ThemedText type="title">{title}</ThemedText>
+            </PublicLink>
+          ) : (
             <ThemedText type="title">{title}</ThemedText>
-          </PublicLink>
-        ) : (
-          <ThemedText type="title">{title}</ThemedText>
-        )}
-        {description ? <ThemedText>{description}</ThemedText> : null}
+          ))}
+        {!hideTitle && description ? <ThemedText>{description}</ThemedText> : null}
         {children}
       </ScrollView>
     </ThemedView>
@@ -70,5 +77,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  body: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.six, gap: Spacing.three, ...contentColumn(MaxWideWidth) },
+  body: {
+    paddingHorizontal: Spacing.four,
+    paddingBottom: Spacing.six,
+    gap: Spacing.three,
+    ...contentColumn(MaxWideWidth),
+  },
 });

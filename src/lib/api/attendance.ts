@@ -1,10 +1,12 @@
 import { apiFetch } from '@/lib/api-client';
 import { getCurrentLocale } from '@/lib/i18n/current';
+import type { PublishedAttendancePage } from '@/lib/attendance-page';
 
 export type AttendanceRsvpStatus = 'going' | 'maybe' | 'declined' | 'waitlisted' | 'cancelled';
 export type AttendanceStatus = 'not_checked_in' | 'checked_in' | 'checked_out' | 'no_show';
 
 export type AttendanceOccurrence = {
+  page?: PublishedAttendancePage | null;
   id: string;
   queueId: string;
   queueName: string;
@@ -14,6 +16,8 @@ export type AttendanceOccurrence = {
   address: string | null;
   city: string | null;
   country: string | null;
+  stateRegion?: string | null;
+  postcode?: string | null;
   organizationId: string;
   organizationName: string;
   startsAt: string;
@@ -55,6 +59,37 @@ export type AttendanceRosterEntry = AttendanceRegistration & {
   firstName: string | null;
   lastName: string | null;
 };
+
+export type AttendanceDelivery = {
+  id: string;
+  registrationId: string | null;
+  type: string;
+  status: string;
+  attempts: number;
+  reason: string | null;
+  scheduledAt: string;
+  nextAttemptAt: string | null;
+  sentAt: string | null;
+  recipientName: string | null;
+  recipientEmail: string | null;
+};
+
+export function getAttendanceMessages(occurrenceId: string) {
+  return apiFetch<{ offsetsMinutes: number[]; deliveries: AttendanceDelivery[] }>(
+    `/api/attendance/occurrences/${occurrenceId}/messages`,
+  );
+}
+
+export function setAttendanceReminders(occurrenceId: string, offsetsMinutes: number[]) {
+  return apiFetch(`/api/attendance/occurrences/${occurrenceId}/reminders`, {
+    method: 'PATCH',
+    body: { offsetsMinutes },
+  });
+}
+
+export function retryAttendanceDelivery(deliveryId: string) {
+  return apiFetch(`/api/attendance/deliveries/${deliveryId}/retry`, { method: 'POST' });
+}
 
 export type AttendanceRoster = {
   occurrence: AttendanceOccurrence;

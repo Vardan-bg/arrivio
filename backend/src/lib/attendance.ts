@@ -1,11 +1,4 @@
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-  randomBytes,
-  randomInt,
-  timingSafeEqual,
-} from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type postgres from 'postgres';
 import type { TransactionSql } from 'postgres';
 
@@ -13,7 +6,8 @@ import { sql } from '../db';
 import { config } from '../config';
 
 import { getStaffRole } from './tickets';
-import { notifyOccurrenceCancelled } from './event-notify';
+import { decryptSecret, encryptSecret } from './attendance-secrets';
+import { normalizeEmailLocale } from './email-copy';
 import { resolveTranslationContent } from './translations';
 
 /** View JSON columns that let a reader resolve an occurrence's text. */
@@ -34,6 +28,8 @@ function localizedOccurrenceText(
   address: string | null;
   city: string | null;
   country: string | null;
+  stateRegion: string | null;
+  postcode: string | null;
   organizationName: string;
 } {
   const queue = resolveTranslationContent(row.translations, locale, row.default_locale);
@@ -48,6 +44,8 @@ function localizedOccurrenceText(
     address: queue.address,
     city: queue.city,
     country: queue.country,
+    stateRegion: queue.state_region,
+    postcode: queue.postcode,
     organizationName: org.name ?? '',
   };
 }
@@ -63,6 +61,8 @@ export type AttendanceOccurrence = {
   description: string | null;
   category: string;
   coverImageUrl: string | null;
+  stateRegion?: string | null;
+  postcode?: string | null;
   address: string | null;
   city: string | null;
   country: string | null;
@@ -122,6 +122,7 @@ export type RsvpInput = {
   lastName?: string;
   email?: string;
   phone?: string;
+  locale?: string;
 };
 
 type DateValue = string | Date;
@@ -210,37 +211,6 @@ function hashSecret(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
-function encryptionKey(): Buffer {
-  return createHash('sha256').update(config.attendanceEncryptionKey, 'utf8').digest();
-}
-
-function encryptSecret(value: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', encryptionKey(), iv);
-  const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
-  return [iv, cipher.getAuthTag(), encrypted].map((part) => part.toString('base64url')).join('.');
-}
-
-function decryptSecret(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    const [ivEncoded, tagEncoded, dataEncoded] = value.split('.');
-    if (!ivEncoded || !tagEncoded || !dataEncoded) return null;
-    const decipher = createDecipheriv(
-      'aes-256-gcm',
-      encryptionKey(),
-      Buffer.from(ivEncoded, 'base64url'),
-    );
-    decipher.setAuthTag(Buffer.from(tagEncoded, 'base64url'));
-    return Buffer.concat([
-      decipher.update(Buffer.from(dataEncoded, 'base64url')),
-      decipher.final(),
-    ]).toString('utf8');
-  } catch {
-    return null;
-  }
-}
-
 function randomSecret(bytes = 32): string {
   return randomBytes(bytes).toString('base64url');
 }
@@ -274,6 +244,8 @@ function mapOccurrence(row: OccurrenceDbRow, locale?: string | null): Attendance
     description: text.description,
     category: row.category,
     coverImageUrl: row.cover_image_url,
+    stateRegion: text.stateRegion,
+    postcode: text.postcode,
     address: text.address,
     city: text.city,
     country: text.country,
@@ -470,9 +442,10 @@ export async function insertOccurrences(
     capacity: item.capacity,
     registration_open_at: item.openAt?.toISOString() ?? null,
     registration_close_at: item.closeAt?.toISOString() ?? null,
+    delivery_scope: config.jobScope,
   }));
   const inserted = await db<{ id: string }[]>`
-    insert into attendance_occurrences ${db(rows, 'queue_id', 'starts_at', 'ends_at', 'timezone', 'capacity', 'registration_open_at', 'registration_close_at')}
+    insert into attendance_occurrences ${db(rows, 'queue_id', 'starts_at', 'ends_at', 'timezone', 'capacity', 'registration_open_at', 'registration_close_at', 'delivery_scope')}
     on conflict (queue_id, starts_at) where status <> 'cancelled' do nothing
     returning id`;
   return inserted.map((row) => row.id);
@@ -623,19 +596,9 @@ export async function cancelOccurrence(
   }
   const full = (await occurrenceRows([id]))[0];
   if (!full) return { ok: false, code: 'not_found', error: 'Occurrence not found' };
-  const occurrence = mapOccurrence(full);
-  // Nobody is watching the app when a date is called off: push (accounts with
-  // a device) or email for every active registrant before returning.
-  const registrantRows = await sql<{ user_id: string | null; guest_email: string | null }[]>`
-    select user_id, guest_email from attendance_registrations
-    where occurrence_id = ${id}
-      and rsvp_status in ('going', 'maybe', 'waitlisted')
-      and (user_id is not null or guest_email is not null)`;
-  await notifyOccurrenceCancelled(
-    occurrence,
-    registrantRows.map((row) => ({ userId: row.user_id, guestEmail: row.guest_email })),
-  );
-  return { ok: true, occurrence };
+  // The database trigger commits the fan-out with the cancellation. Delivery
+  // runs in the background, including guests, and survives a process restart.
+  return { ok: true, occurrence: mapOccurrence(full) };
 }
 
 export type UpdateOccurrenceResult =
@@ -1249,6 +1212,8 @@ export async function rsvp(
                 then 'not_checked_in' else attendance_status end,
                qr_secret_hash = ${values[6]}, manage_token_hash = ${values[7]}, recovery_code_hash = ${values[8]},
                qr_secret_encrypted = ${values[9]}, recovery_code_encrypted = ${values[10]}
+              , guest_locale = ${normalizeEmailLocale(input.locale)},
+                manage_token_encrypted = ${encryptSecret(manageToken)}
             where id = ${existing.id}
             returning id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
               rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
@@ -1257,9 +1222,10 @@ export async function rsvp(
             insert into attendance_registrations (
               occurrence_id, user_id, guest_name, guest_email, guest_phone, rsvp_status,
                qr_secret_hash, manage_token_hash, recovery_code_hash,
-               qr_secret_encrypted, recovery_code_encrypted
+               qr_secret_encrypted, recovery_code_encrypted, guest_locale, manage_token_encrypted
              ) values (${values[0]}, ${values[1]}, ${values[2]}, ${values[3]}, ${values[4]}, ${values[5]},
-               ${values[6]}, ${values[7]}, ${values[8]}, ${values[9]}, ${values[10]})
+               ${values[6]}, ${values[7]}, ${values[8]}, ${values[9]}, ${values[10]},
+               ${normalizeEmailLocale(input.locale)}, ${encryptSecret(manageToken)})
             returning id, occurrence_id, user_id, guest_name, guest_email, guest_phone,
               rsvp_status, attendance_status, qr_secret_hash, manage_token_hash,
               recovery_code_hash, checked_in_at, checked_out_at, created_at, updated_at`;
@@ -1457,6 +1423,15 @@ export async function checkIn(
   return sql
     .begin(async (tx): Promise<OperationResult> => {
       await tx`select pg_advisory_xact_lock(hashtextextended(${occurrenceId}, 0))`;
+      // Keep cancellation and admission ordered on the occurrence row. The
+      // public read above can become stale while this transaction waits.
+      const [currentOccurrence] = await tx<{ status: string }[]>`
+        select status from attendance_occurrences where id = ${occurrenceId} for update`;
+      if (!currentOccurrence)
+        return { ok: false, code: 'not_found', error: 'Occurrence not found' };
+      if (currentOccurrence.status === 'cancelled') {
+        return { ok: false, code: 'invalid_state', error: 'Occurrence is cancelled' };
+      }
       const prior = await tx<{ registration_id: string; occurrence_id: string }[]>`
       select registration_id, occurrence_id from attendance_checkin_events where operation_id = ${opId}`;
       if (prior[0]) {
@@ -1514,12 +1489,7 @@ export async function checkIn(
       if (row.attendance_status === 'checked_in') {
         return { ok: true, registration: mapRegistration(row), duplicate: true, operationId: opId };
       }
-      if (
-        row.rsvp_status === 'cancelled' ||
-        row.rsvp_status === 'waitlisted' ||
-        row.rsvp_status === 'declined' ||
-        row.attendance_status === 'no_show'
-      ) {
+      if (row.rsvp_status !== 'going' || row.attendance_status === 'no_show') {
         return { ok: false, code: 'invalid_state', error: 'Registration cannot be checked in' };
       }
       if (row.attendance_status === 'checked_out')

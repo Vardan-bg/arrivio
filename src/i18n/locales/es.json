@@ -1324,5 +1324,259 @@
       "premium_required": "Se requiere un plan Pro de propietario.",
       "failed": "No se pudieron aplicar los cambios. Revísalos e inténtalo de nuevo."
     }
+  },
+  "attendanceMessages": {
+    "title": "Mensajes y recordatorios",
+    "help": "Los recordatorios se envían solo a participantes confirmados. Desactiva todas las opciones para apagarlos. Los cambios y cancelaciones se siguen enviando.",
+    "minutes": "{{count}} minutos antes",
+    "offset": {
+      "15": "15 minutos antes",
+      "60": "1 hora antes",
+      "1440": "1 día antes",
+      "10080": "1 semana antes"
+    },
+    "refresh": "Actualizar estado de entrega",
+    "recent": "{{count}} mensajes recientes o programados",
+    "retry": "Reintentar entrega",
+    "details": "Mostrar u ocultar detalles de entrega",
+    "message": "Mensaje del evento",
+    "failed": "La entrega falló. Puedes reintentarlo.",
+    "status": {
+      "scheduled": "Programado",
+      "sending": "Enviando",
+      "sent": "Enviado",
+      "failed": "Fallido",
+      "suppressed": "Esperando reintento",
+      "cancelled": "Reemplazado o cancelado",
+      "skipped": "No entregado"
+    },
+    "kind": {
+      "attendance_confirmation": "Registro",
+      "attendance_reminder": "Recordatorio",
+      "occurrence_cancelled": "Cancelación",
+      "occurrence_updated": "Cambio del evento",
+      "waitlist_promoted": "Plaza disponible",
+      "attendance_announcement": "Actualización del evento",
+      "attendance_announcement_test": "Mensaje de prueba al propietario"
+    },
+    "reason": {
+      "provider_not_configured": "El envío de correo aún no está configurado.",
+      "quiet_hours": "Esperando a que terminen las horas de silencio.",
+      "daily_limit": "Esperando a que se restablezca el límite diario.",
+      "retry_window_expired": "Terminó el plazo de reintento. Comprueba la entrega antes de volver a enviar."
+    }
+  },
+  "attendancePage": {
+    "title": "Constructor de páginas",
+    "hint": "Organiza los campos existentes. Edita su contenido en el editor del evento.",
+    "status": {
+      "loading": "Cargando borrador…",
+      "saved": "Borrador guardado",
+      "dirty": "Cambios sin guardar",
+      "saving": "Guardando…",
+      "error": "No se pudo guardar",
+      "conflict": "Existe un borrador más reciente"
+    },
+    "publishedRevision": "Versión publicada {{revision}}",
+    "websiteHint": "La aplicación ya usa tu página publicada. La copia del sitio web se actualiza con la próxima versión del sitio.",
+    "notPublished": "Se usa la página estándar del evento",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "publish": "Publicar página",
+    "openPublic": "Abrir página del evento",
+    "conflict": "Otra pestaña guardó un borrador más reciente. Tus cambios siguen aquí. Recarga el borrador guardado para continuar; Deshacer permite recuperar tu diseño local.",
+    "saveError": "No se pudo guardar el borrador. Revisa el contenido y la conexión y vuelve a pulsar Guardar.",
+    "reload": "Recargar borrador guardado",
+    "templates": "Elige un diseño inicial",
+    "templatesList": {
+      "workshop": "Taller",
+      "meetup": "Encuentro",
+      "class": "Clase"
+    },
+    "blocksTitle": "Tus bloques",
+    "moveHint": "Arrastra un bloque junto a otro para compartir fila o a un espacio para crear su propia fila. Selecciona un bloque para moverlo o separarlo.",
+    "editBlock": "Editar bloque",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "blocks": {
+      "cover": "Imagen de portada",
+      "title": "Título del evento",
+      "event-details": "Fecha y hora",
+      "location": "Ubicación",
+      "about": "Descripción",
+      "capacity": "Aforo",
+      "category": "Categoría",
+      "organizer": "Organizador",
+      "rsvp": "Inscripción"
+    },
+    "fields": {
+      "event": {
+        "title": "Título del evento",
+        "cover": "Portada del evento",
+        "description": "Descripción del evento",
+        "venue": "Ubicación del evento",
+        "category": "Categoría del evento"
+      },
+      "organizer": {
+        "name": "Nombre del organizador"
+      },
+      "occurrence": {
+        "timeRange": "Fecha y hora del evento",
+        "capacity": "Aforo del evento"
+      },
+      "registration": {
+        "action": "Formulario de inscripción"
+      }
+    },
+    "full": "Anchura completa",
+    "size": "Tamaño del bloque",
+    "compact": "Compacto",
+    "normal": "Normal",
+    "large": "Grande",
+    "airy": "Amplio",
+    "linkedFields": "Campos vinculados del evento",
+    "editEvent": "Editar detalles del evento",
+    "show": "Mostrar bloque",
+    "hide": "Ocultar bloque",
+    "palette": "Color de acento",
+    "palettes": {
+      "system": "Predeterminado",
+      "ocean": "Océano",
+      "forest": "Bosque",
+      "sunset": "Atardecer"
+    },
+    "spacing": "Espaciado",
+    "history": "Versiones publicadas",
+    "restoreRevision": "Restaurar versión {{revision}} al borrador",
+    "preview": "Vista previa",
+    "desktop": "Escritorio",
+    "phone": "Móvil",
+    "registrationHint": "Aquí aparecerán el formulario de inscripción y la confirmación. Cambiar el diseño mantiene la inscripción funcionando.",
+    "noDate": "Añade una fecha al evento para ver aquí el horario.",
+    "about": "Sobre el evento",
+    "organizer": "Organizado por",
+    "lineLayout": "Diseño de la fila",
+    "lines": {
+      "full": "Fila completa",
+      "start": "Iniciar fila compartida",
+      "share": "Compartir fila anterior"
+    },
+    "widthShare": "Ancho dentro de la fila",
+    "weights": {
+      "1": "Normal",
+      "2": "Más ancho",
+      "3": "El más ancho"
+    },
+    "responsiveHint": "Comparte una fila con cualquier número de bloques. Se ajustan en orden de lectura cuando la pantalla se estrecha.",
+    "maxWidth": "Ancho máximo de la página",
+    "maxWidthHint": "La página permanece centrada y ocupa las pantallas pequeñas. La vista previa de escritorio usa este ancho.",
+    "tablet": "Tableta",
+    "when": "Fecha y hora",
+    "location": "Ubicación",
+    "hidden": "Oculto",
+    "layout": {
+      "row": "Fila {{number}}",
+      "columns_one": "{{count}} columna",
+      "columns_other": "{{count}} columnas",
+      "dropRow": "Suelta aquí para crear una fila independiente",
+      "moveLeft": "Mover a la izquierda",
+      "moveRight": "Mover a la derecha",
+      "rowUp": "Subir fila",
+      "rowDown": "Bajar fila",
+      "ownRow": "Fila propia",
+      "joinAbove": "Unir arriba",
+      "joinBelow": "Unir abajo",
+      "hidden": "Bloques ocultos"
+    },
+    "zoom": {
+      "label": "Zoom de la vista previa",
+      "fit": "Ajustar",
+      "actual": "Tamaño real (100%)",
+      "hint": "El zoom solo cambia la vista. El ancho del dispositivo seleccionado, las columnas y los saltos de texto se mantienen."
+    },
+    "coverDisplay": {
+      "padding": "Relleno de la portada",
+      "padded": "Con relleno",
+      "edge": "De borde a borde",
+      "fit": "Mostrar imagen",
+      "fits": {
+        "cover": "Recortar para llenar",
+        "contain": "Ajustar dentro",
+        "fill": "Estirar",
+        "none": "Tamaño original",
+        "scale-down": "Solo reducir",
+        "repeat": "Repetir"
+      },
+      "hints": {
+        "cover": "Llena la portada sin deformar la imagen. Elige qué zona permanece visible con la posición.",
+        "contain": "Muestra la imagen completa sin recortarla. Puede quedar espacio vacío.",
+        "fill": "Estira la imagen para llenar la portada. Puede cambiar sus proporciones; no se usa la posición.",
+        "none": "Conserva el tamaño original y recorta lo que queda fuera de la portada.",
+        "scale-down": "Reduce las imágenes grandes y conserva el tamaño original de las pequeñas.",
+        "repeat": "Repite la imagen de portada existente. Elige la dirección, el ancho y la posición inicial."
+      },
+      "repeat": "Dirección de repetición",
+      "repeats": {
+        "repeat": "Ambas direcciones",
+        "repeat-x": "Horizontalmente",
+        "repeat-y": "Verticalmente"
+      },
+      "tileWidth": "Ancho de cada copia",
+      "position": "Posición de la imagen",
+      "horizontal": "Posición horizontal (%)",
+      "vertical": "Posición vertical (%)",
+      "positions": {
+        "topLeft": "Arriba a la izquierda",
+        "topCenter": "Arriba al centro",
+        "topRight": "Arriba a la derecha",
+        "centerLeft": "Centro izquierda",
+        "center": "Centro",
+        "centerRight": "Centro derecha",
+        "bottomLeft": "Abajo a la izquierda",
+        "bottomCenter": "Abajo al centro",
+        "bottomRight": "Abajo a la derecha"
+      }
+    },
+    "selectBlock": "Seleccionar {{block}}",
+    "appearance": {
+      "title": "Aspecto del bloque",
+      "background": "Fondo",
+      "border": "Borde",
+      "padding": "Relleno interior"
+    },
+    "registrationDisplay": {
+      "title": "Información de inscripción",
+      "showRemaining": "Mostrar plazas disponibles",
+      "showTotal": "Mostrar capacidad total",
+      "unlimited": "Capacidad ilimitada"
+    }
+  },
+  "attendanceAnnouncement": {
+    "open": "Escribir una actualización del evento",
+    "title": "Actualización del evento",
+    "help": "Envía información práctica sobre este evento. Escribe en el idioma de tus asistentes; el texto se envía tal como lo escribas.",
+    "subject": "Asunto de la actualización",
+    "message": "Mensaje para los asistentes",
+    "audience": "¿Quién debe recibirlo?",
+    "preview": "Ver destinatarios y mensaje",
+    "previewCount_one": "{{count}} destinatario en esta vista previa",
+    "previewCount_other": "{{count}} destinatarios en esta vista previa",
+    "snapshotHint": "Esta vista previa es válida durante 15 minutos. Incluye a los asistentes seleccionados inscritos ahora. Se excluye a quienes cancelen antes del envío.",
+    "test": "Enviarme una prueba",
+    "send_one": "Enviar a {{count}} asistente",
+    "send_other": "Enviar a {{count}} asistentes",
+    "testQueued": "Prueba en cola para {{email}}. El estado de entrega aparece abajo.",
+    "queued_one": "Actualización en cola para {{count}} asistente. Revisa la entrega abajo.",
+    "queued_other": "Actualización en cola para {{count}} asistentes. Revisa la entrega abajo.",
+    "history": "Actualizaciones recientes",
+    "errors": {
+      "preview_expired": "El evento cambió o la vista previa caducó. Revísala de nuevo antes de enviar.",
+      "event_not_active": "Solo se pueden enviar actualizaciones para un evento activo que no haya terminado.",
+      "announcement_limit": "Este evento alcanzó el límite de 5 actualizaciones en 24 horas.",
+      "invalid_announcement": "Introduce un asunto y un mensaje y selecciona al menos un grupo.",
+      "email_required": "Añade un correo a tu cuenta para recibir una prueba.",
+      "audience_too_large": "Una actualización admite hasta 5.000 asistentes.",
+      "forbidden": "Solo el propietario del evento puede enviar actualizaciones."
+    }
   }
 }

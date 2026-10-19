@@ -14,7 +14,195 @@ export type Database = {
   }
   public: {
     Tables: {
-      account_subscriptions: {
+      attendance_announcements: {
+        Row: {
+          audience: string[]
+          created_at: string
+          created_by: string
+          id: string
+          message: string
+          occurrence_id: string
+          occurrence_version: number
+          queued_at: string | null
+          recipient_count: number
+          recipient_ids: string[]
+          source_locale: string
+          subject: string
+        }
+        Insert: {
+          audience: string[]
+          created_at?: string
+          created_by: string
+          id?: string
+          message: string
+          occurrence_id: string
+          occurrence_version: number
+          queued_at?: string | null
+          recipient_count?: number
+          recipient_ids: string[]
+          source_locale: string
+          subject: string
+        }
+        Update: {
+          audience?: string[]
+          created_at?: string
+          created_by?: string
+          id?: string
+          message?: string
+          occurrence_id?: string
+          occurrence_version?: number
+          queued_at?: string | null
+          recipient_count?: number
+          recipient_ids?: string[]
+          source_locale?: string
+          subject?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_announcements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_announcements_occurrence_id_fkey"
+            columns: ["occurrence_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_occurrences"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+attendance_pages: {
+        Row: {
+          draft: Json
+          draft_revision: number
+          queue_id: string
+          updated_at: string
+        }
+        Insert: {
+          draft: Json
+          draft_revision: number
+          queue_id: string
+          updated_at?: string
+        }
+        Update: {
+          draft?: Json
+          draft_revision?: number
+          queue_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_pages_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: true
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_pages_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: true
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+attendance_page_revisions: {
+        Row: {
+          document: Json
+          id: string
+          published_at: string
+          published_by: string | null
+          queue_id: string
+          revision: number
+        }
+        Insert: {
+          document: Json
+          id?: string
+          published_at?: string
+          published_by?: string | null
+          queue_id: string
+          revision: number
+        }
+        Update: {
+          document?: Json
+          id?: string
+          published_at?: string
+          published_by?: string | null
+          queue_id?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_page_revisions_published_by_fkey"
+            columns: ["published_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_page_revisions_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_page_revisions_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+attendance_page_publications: {
+        Row: {
+          document: Json
+          published_at: string
+          queue_id: string
+          revision: number
+        }
+        Insert: {
+          document: Json
+          published_at: string
+          queue_id: string
+          revision: number
+        }
+        Update: {
+          document?: Json
+          published_at?: string
+          queue_id?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_page_publications_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: true
+            referencedRelation: "queues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_page_publications_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: true
+            referencedRelation: "queues_with_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_page_publications_queue_id_revision_fkey"
+            columns: ["queue_id", "revision"]
+            isOneToOne: false
+            referencedRelation: "attendance_page_revisions"
+            referencedColumns: ["queue_id", "revision"]
+          },
+        ]
+      }
+account_subscriptions: {
         Row: {
           commission_rate: number | null
           created_at: string
@@ -230,12 +418,15 @@ export type Database = {
         Row: {
           capacity: number | null
           created_at: string
+          delivery_scope: string
           ends_at: string
           going_count: number
           id: string
+          message_version: number
           queue_id: string
           registration_close_at: string | null
           registration_open_at: string | null
+          reminder_offsets_minutes: number[]
           starts_at: string
           status: string
           timezone: string
@@ -244,12 +435,15 @@ export type Database = {
         Insert: {
           capacity?: number | null
           created_at?: string
+          delivery_scope?: string
           ends_at: string
           going_count?: number
           id?: string
+          message_version?: number
           queue_id: string
           registration_close_at?: string | null
           registration_open_at?: string | null
+          reminder_offsets_minutes?: number[]
           starts_at: string
           status?: string
           timezone?: string
@@ -258,12 +452,15 @@ export type Database = {
         Update: {
           capacity?: number | null
           created_at?: string
+          delivery_scope?: string
           ends_at?: string
           going_count?: number
           id?: string
+          message_version?: number
           queue_id?: string
           registration_close_at?: string | null
           registration_open_at?: string | null
+          reminder_offsets_minutes?: number[]
           starts_at?: string
           status?: string
           timezone?: string
@@ -293,10 +490,13 @@ export type Database = {
           checked_out_at: string | null
           created_at: string
           guest_email: string | null
+          guest_locale: string
           guest_name: string | null
           guest_phone: string | null
           id: string
+          manage_token_encrypted: string | null
           manage_token_hash: string
+          message_version: number
           occurrence_id: string
           qr_secret_encrypted: string | null
           qr_secret_hash: string
@@ -312,10 +512,13 @@ export type Database = {
           checked_out_at?: string | null
           created_at?: string
           guest_email?: string | null
+          guest_locale?: string
           guest_name?: string | null
           guest_phone?: string | null
           id?: string
+          manage_token_encrypted?: string | null
           manage_token_hash: string
+          message_version?: number
           occurrence_id: string
           qr_secret_encrypted?: string | null
           qr_secret_hash: string
@@ -331,10 +534,13 @@ export type Database = {
           checked_out_at?: string | null
           created_at?: string
           guest_email?: string | null
+          guest_locale?: string
           guest_name?: string | null
           guest_phone?: string | null
           id?: string
+          manage_token_encrypted?: string | null
           manage_token_hash?: string
+          message_version?: number
           occurrence_id?: string
           qr_secret_encrypted?: string | null
           qr_secret_hash?: string
@@ -517,54 +723,110 @@ export type Database = {
       }
       notifications: {
         Row: {
+          attempts: number
+          attendance_occurrence_id: string | null
+          attendance_registration_id: string | null
           channel: string
+          claim_token: string | null
+          claimed_at: string | null
           content: string | null
           created_at: string
           data: Json
           dedupe_key: string | null
+          delivery_scope: string
+          delivery_started_at: string | null
           dispatched_at: string | null
           id: string
+          next_attempt_at: string | null
+          occurrence_version: number | null
+          payload_encrypted: string | null
+          recipient_email: string | null
+          recipient_locale: string | null
+          registration_version: number | null
+          scheduled_at: string
           sent_at: string | null
           sent_error: string | null
           status: string
           ticket_id: string | null
           title: string | null
           type: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
+          attempts?: number
+          attendance_occurrence_id?: string | null
+          attendance_registration_id?: string | null
           channel?: string
+          claim_token?: string | null
+          claimed_at?: string | null
           content?: string | null
           created_at?: string
           data?: Json
           dedupe_key?: string | null
+          delivery_scope?: string
+          delivery_started_at?: string | null
           dispatched_at?: string | null
           id?: string
+          next_attempt_at?: string | null
+          occurrence_version?: number | null
+          payload_encrypted?: string | null
+          recipient_email?: string | null
+          recipient_locale?: string | null
+          registration_version?: number | null
+          scheduled_at?: string
           sent_at?: string | null
           sent_error?: string | null
           status?: string
           ticket_id?: string | null
           title?: string | null
           type: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
+          attempts?: number
+          attendance_occurrence_id?: string | null
+          attendance_registration_id?: string | null
           channel?: string
+          claim_token?: string | null
+          claimed_at?: string | null
           content?: string | null
           created_at?: string
           data?: Json
           dedupe_key?: string | null
+          delivery_scope?: string
+          delivery_started_at?: string | null
           dispatched_at?: string | null
           id?: string
+          next_attempt_at?: string | null
+          occurrence_version?: number | null
+          payload_encrypted?: string | null
+          recipient_email?: string | null
+          recipient_locale?: string | null
+          registration_version?: number | null
+          scheduled_at?: string
           sent_at?: string | null
           sent_error?: string | null
           status?: string
           ticket_id?: string | null
           title?: string | null
           type?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "notifications_attendance_occurrence_id_fkey"
+            columns: ["attendance_occurrence_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_occurrences"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_attendance_registration_id_fkey"
+            columns: ["attendance_registration_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_registrations"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "notifications_ticket_id_fkey"
             columns: ["ticket_id"]

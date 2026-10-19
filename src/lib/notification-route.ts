@@ -15,7 +15,15 @@ export function routeFromNotification(
     return `${lhref('/queues/')}${data.queueId}`;
   }
   if (
-    (data.type === 'occurrence_cancelled' || data.type === 'waitlist_promoted') &&
+    [
+      'occurrence_cancelled',
+      'waitlist_promoted',
+      'attendance_confirmation',
+      'attendance_reminder',
+      'occurrence_updated',
+      'attendance_announcement',
+      'attendance_announcement_test',
+    ].includes(String(data.type)) &&
     typeof data.occurrenceId === 'string'
   ) {
     return `${lhref('/events/')}${data.occurrenceId}`;

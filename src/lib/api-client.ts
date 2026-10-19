@@ -18,10 +18,13 @@ export class ApiError extends Error {
   details?: unknown;
 
   constructor(message: string, status: number, path: string, code?: string, details?: unknown) {
-    super(message);
+    // Recovery URLs contain credentials. Error messages/stacks may be copied
+    // into diagnostics, so preserve only the route path while fetching the full URL.
+    const safePath = path.split('?')[0];
+    super(path.includes('?') ? message.split(path).join(safePath) : message);
     this.name = 'ApiError';
     this.status = status;
-    this.path = path;
+    this.path = safePath;
     this.code = code;
     this.details = details;
   }

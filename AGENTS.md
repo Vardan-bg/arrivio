@@ -277,6 +277,71 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
+### Attendance operational updates and recovery privacy (2026-10-19)
+
+- Owner Messages & reminders now has an event-update composer. Preview stores an immutable
+  recipient snapshot (selected going/maybe/waitlisted groups), then explicit send atomically
+  records the audit and outbox jobs. Preview expires after 15 minutes or event revision changes.
+  Cancelled recipients are removed at send time; new registrants are not added to old previews.
+  Repeat sends of a preview are idempotent. Limits: 5/event/24h, 5,000 recipients/update.
+- `attendance_announcements` is backend-only/RLS locked. No arbitrary test address: a test
+  job targets only the owner's profile email and uses the attendance worker without an RSVP
+  row. Worker claims by occurrence ID, validates the owner-test context, and never adds pass
+  credentials to announcement/test content. The date's diagnostics include owner tests.
+- Operational copy is sent as written (email chrome remains recipient-localized); marketing
+  opt-in remains a separate feature. Plain-text paragraphs are escaped before email line breaks.
+  Migration `20261102000500` is local-only; no production send or deployment occurred.
+- `request-logging.ts` omits URL query values and headers. Keep the custom 404 handler:
+  Fastify's default 404 logger bypasses request serialization and prints the raw URL.
+  `ApiError` similarly strips query values from its path/message/stack, not the actual fetch.
+  Recovery credentials must never enter logs or diagnostic error strings.
+
+### Attendance page builder web v1 (2026-10-19)
+
+- `queue-modes.ts` has `pageBuilder` for attendance. Manage opens the owner `/page` route.
+  The pure schema/binding registry is in `backend/src/shared/attendance-page.ts`, re-exported
+  by the app. Keep it runtime-free: the backend Docker build only includes `backend/`.
+- Eight bounded block types, full/half width, three sizes, templates, localized text/FAQ/
+  uploaded images, web drag plus keyboard/arrow movement, phone preview and undo/redo.
+  Native uses the visible controls; native dragging/bottom-sheet and device proof are open.
+- Private `attendance_pages` drafts and `attendance_page_revisions` history use owner-only
+  backend APIs. Queue locks + expected revision prevent stale saves/publishes/restores.
+  `attendance_page_publications` holds only the current public snapshot. Its collection RLS
+  matches listed/active/confirmed event rules; known unlisted links use the attendance API.
+- `AttendancePageRenderer` is shared by preview, public runtime and static export, and keeps
+  the existing RSVP/confirmation slot. Required title/details/RSVP stay visible; bindings
+  cannot access attendees or credentials. Custom images must use the owner's cover folder.
+  Event duplication copies only a published design into a new private draft with fresh IDs.
+- `primeEventPages`/`getPublicEvent` attach publications in batches of 100. Never cache drafts
+  or personal RSVP state in SEO data. Static HTML suppresses remaining-place claims and
+  retains per-page `seoDataId`, locale links and authoritative event metadata.
+- Migrations `20261102000300`/`20261102000400` applied locally only. Browser checks cover
+  drag/keyboard, sizes, en/es content, phone preview and guest RSVP; static en/es HTML works
+  without JavaScript and hydrates without errors. Native/RTL/large-font and owner pilot remain.
+
+### Attendance durable delivery (2026-10-19)
+
+- Attendance now uses the shared `notifications` outbox for guests and accounts. Domain
+  triggers enqueue confirmation, promotion, cancellation, reschedule/venue-change notices
+  and future reminders atomically. Do not reintroduce direct attendance mail sends.
+- `backend/src/lib/attendance-delivery.ts` claims `scheduled` jobs with leases, scope and
+  version checks; the booking dispatcher excludes attendance jobs. Tests use unique
+  `JOB_SCOPE` values. Defaults are 24h/1h; owners can change reminders per occurrence and
+  inspect/retry delivery through the date's Messages & reminders panel.
+- Guest locale/manage credentials are retained; notification email payloads are encrypted.
+  Provider requests are frozen with idempotency keys; retries stop before the provider's
+  24h retention window. Mail rate-limit logging uses the worker transaction/savepoints,
+  avoiding a second pool reservation while the worker holds its occurrence lock.
+- Migrations `20261102000100_attendance_delivery.sql` and
+  `20261102000200_attendance_location_notices.sql` are applied locally only. Hosted schema,
+  sender verification and real-device delivery remain deployment work. Browser preview
+  uses ports 3001/8082 with external delivery disabled.
+- Normal attendance admission now requires `going`; Maybe no longer bypasses capacity.
+  Check-in rereads cancellation under the occurrence row lock. Regression evidence is in
+  `attendance-admission.test.ts`, `attendance-delivery.test.ts`, `email-transaction.test.ts`
+  and the owner reminder UI tests. Full client gate: 338 tests. See attendance plan for
+  remaining N1/N2 work and N3–N8; the page builder specification is not yet implemented.
+
 ### Attendance has no Operations Room + crawlable public chrome links (current session)
 
 **Operations Room is ticket-flow only.** Attendance is roster-only (RSVP + QR check-in), so

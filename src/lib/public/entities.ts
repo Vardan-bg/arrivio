@@ -1,5 +1,10 @@
 import { seoDataId } from '@/lib/seo/data-id';
 import { restGet } from '@/lib/public/rest';
+import {
+  normalizeAttendancePage,
+  defaultAttendancePage,
+  type PublishedAttendancePage,
+} from '@/lib/attendance-page';
 
 /** A translation row; every translatable text field lives here, including the
  *  source locale's row (`default_locale` names it). */
@@ -71,6 +76,7 @@ export type PublicQueue = {
 };
 
 export type PublicEvent = {
+  page?: PublishedAttendancePage | null;
   id: string;
   queue_id: string;
   starts_at: string;
@@ -179,7 +185,42 @@ export async function getPublicEvent(id: string): Promise<PublicEvent | null> {
     status: 'eq.active',
     limit: '1',
   });
+  if (rows[0]) await attachPublishedPages(rows);
   return rows[0] ?? null;
+}
+
+/** Public-only table; drafts and historical snapshots cannot enter SEO payloads. */
+async function attachPublishedPages(events: PublicEvent[]) {
+  if (!events.length) return;
+  const queueIds = [...new Set(events.map((event) => event.queue_id))];
+  type PublishedRow = {
+    queue_id: string;
+    revision: number;
+    document: PublishedAttendancePage['document'];
+    published_at: string;
+  };
+  const pages: PublishedRow[] = [];
+  // Bound URL length and response size even for thousands of exported events.
+  for (let offset = 0; offset < queueIds.length; offset += 100) {
+    pages.push(
+      ...(await restGet<PublishedRow[]>('attendance_page_publications', {
+        select: 'queue_id,revision,document,published_at',
+        queue_id: `in.(${queueIds.slice(offset, offset + 100).join(',')})`,
+        limit: '100',
+      })),
+    );
+  }
+  const byQueue = new Map(
+    pages.map((page) => [
+      page.queue_id,
+      {
+        revision: page.revision,
+        document: normalizeAttendancePage(page.document) ?? defaultAttendancePage(),
+        publishedAt: page.published_at,
+      },
+    ]),
+  );
+  for (const event of events) event.page = byQueue.get(event.queue_id) ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -271,6 +312,7 @@ export function primeEventPages(): Promise<PageRef[]> {
       ends_at: `gt.${new Date().toISOString()}`,
       limit: '5000',
     });
+    await attachPublishedPages(rows);
     for (const e of rows) entityCache.set(`event:${e.id}`, e);
     return rows.map((e) => ({
       id: e.id,

@@ -120,8 +120,10 @@ describe('lifecycle notifications', () => {
       select user_id, type, dedupe_key, content from notifications
       where type = 'waitlist_promoted' and user_id = ${attendeeB.id}`;
     expect(rows).toHaveLength(1);
-    expect(rows[0].dedupe_key).toBe(`waitlist_promoted:${second.registration.id}`);
-    expect(rows[0].content).toContain('lifecycle-event');
+    expect(rows[0].dedupe_key).toContain(`:${second.registration.id}:`);
+    // Content is rendered by the durable worker; the intent exists before
+    // returning even when the provider is down or no worker is running.
+    expect(rows[0].content).toBeNull();
 
     // Cancelling again is idempotent: no duplicate notification.
     const again = await app.inject({
@@ -130,8 +132,8 @@ describe('lifecycle notifications', () => {
       headers: auth(attendeeA.token),
     });
     expect(again.statusCode).toBe(200);
-    const after =
-      await sql`select 1 from notifications where dedupe_key = ${`waitlist_promoted:${second.registration.id}`}`;
+    const after = await sql`select 1 from notifications where type = 'waitlist_promoted'
+        and attendance_registration_id = ${second.registration.id}`;
     expect(after).toHaveLength(1);
   });
 
@@ -155,7 +157,7 @@ describe('lifecycle notifications', () => {
       select user_id, type, content from notifications
       where type = 'occurrence_cancelled' and dedupe_key like ${`occurrence_cancelled:${occurrenceId}:%`}`;
     expect(rows.map((r) => r.user_id).sort()).toEqual([attendeeA.id, attendeeB.id].sort());
-    expect(rows[0].content).toContain('lifecycle-event');
+    expect(rows[0].content).toBeNull();
   });
 
   it('notifies the ticket owner when staff cancel their booking (not on self-cancel)', async () => {
@@ -240,7 +242,8 @@ describe('lifecycle notifications', () => {
     );
     expect(responses.map((response) => response.statusCode).sort()).toEqual([200, 409]);
     expect(
-      await sql`select id from notifications where dedupe_key = ${`occurrence_cancelled:${occurrenceId}:${attendeeA.id}`}`,
+      await sql`select id from notifications where type = 'occurrence_cancelled'
+        and attendance_occurrence_id = ${occurrenceId} and user_id = ${attendeeA.id}`,
     ).toHaveLength(1);
   });
 

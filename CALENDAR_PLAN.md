@@ -1,7 +1,7 @@
 # Arrivio Calendar — Backlog Plan
 
 Status: **backlog proposal** — nothing implemented, no migrations, no dependencies added.
-Actionable index: `TASKS.md` §M. Last updated: 2026-10-14
+Actionable index: `TASKS.md` §M. Last updated: 2026-10-18 (attendance status reconciliation)
 
 Related: `TASKS.md` §M (task breakdown), `ATTENDANCE_MODE_PLAN.md` (recurrence/series, reminders),
 `DISCOVERY_PLAN.md` (public event feed, discovery rules), `USE_CASES.md` §4 (education use cases).
@@ -21,18 +21,19 @@ Related: `TASKS.md` §M (task breakdown), `ATTENDANCE_MODE_PLAN.md` (recurrence/
 3. **Week view is deferred.** Month + agenda carry the information on phone; week view is a
    later enhancement, not MVP. The calendar grid also has different *interaction* semantics
    than the existing picker (see §4).
-4. **"Reminders" today means booking reminders only.** J1 targets booking tickets
-   (`backend/src/lib/reminders.ts`); attendance reminder scheduling does not exist yet
-   (`ATTENDANCE_MODE_PLAN.md` blocker list). The calendar may surface booking reminders and
-   freed-slot offer deadlines now; attendance reminders arrive with their own track.
+4. **Booking and attendance reminders have distinct dispatch paths.** J1 targets booking
+   tickets; attendance now schedules durable guest/account outbox jobs per occurrence
+   (`ATTENDANCE_MODE_PLAN.md` N2, 2026-10-19). The calendar can mirror their state but must not
+   create a second scheduler or assume queued messages have already been delivered.
 5. **Google Calendar reminders only work for events we create natively via API.** VALARM
    entries in subscribed/imported ICS are stripped by Google by design (see §6). The ICS tier
    provides display, not reminders.
 6. **Recurrence is not stored as RRULE anywhere.** `attendance_occurrences` are materialized
-   one row per date (that row set *is* the exception model). Series generation/editing is
-   planned under `ATTENDANCE_MODE_PLAN.md` Phase 2 and must land before calendar feeds can
-   promise "recurring events with exceptions". ICS compaction into `RRULE`+`EXDATE` is an
-   export-layer option only (§5.4).
+   one row per date. Explicit multi-date entry and a weekly/monthly/yearly repeat helper
+   already generate those dates; individual dates can be edited/cancelled. Persisted series
+   rules, rolling generation and this/future/all edit scopes remain planned under
+   `ATTENDANCE_MODE_PLAN.md` N6. Calendar feeds mirror materialized occurrences; ICS compaction
+   into `RRULE`+`EXDATE` is an export-layer option only (§5.4).
 7. **"Smart slot recommendations" already exist in pieces.** J2 forecast (drift + personal
    windows) and J3 freed slots/offers are the recommendation surface; the calendar should
    surface them under existing entitlements, not grow a second recommendation engine.
@@ -121,9 +122,10 @@ external-calendar links. **Grep for `ics`/`webcal`/RRULE across the repo: none.*
 - **I12 — timezone-aware aggregation**: booking slots in `book.tsx` are built from
   device-local hours; analytics bucket in server time. A calendar that renders across queues
   in different timezones must resolve per-queue `timezone`, not the device.
-- Attendance confirmation email formats times in server-local timezone instead of the
-  occurrence timezone (`ATTENDANCE_MODE_PLAN.md` blockers).
-- Attendance reminders do not exist yet (J1 is booking-only).
+- Attendance confirmation email now formats in the occurrence timezone. Still prove every
+  date-input/calendar/export path with device timezone different from the event and across DST
+  (`ATTENDANCE_MODE_PLAN.md` N1); a fixed email formatter does not prove those paths.
+- Attendance reminders are implemented in the attendance outbox; calendar display is still backlog.
 - `notifications.data` payload content is minimal today; the calendar's "actionable deadlines"
   need stable deep-link payloads (offer id, watch id, occurrence id). Verify/extend as part
   of C1 rather than inventing a second table.
@@ -240,7 +242,7 @@ Google OAuth (§6.3) — both explicitly deferred.
 
 - Storage stays as-is: materialized occurrence rows per date; the row set is the exception
   model (edit/delete one date = edit/delete one row).
-- Series creation/editing ("this / future / all") is `ATTENDANCE_MODE_PLAN.md` Phase 2 —
+- Full series editing ("this / future / all") is `ATTENDANCE_MODE_PLAN.md` N6 —
   **a calendar dependency, not a calendar feature**. The calendar displays whatever rows
   exist.
 - Booking recurrence is derived from `working_hours` + `slot_duration` (+ horizon); the
@@ -426,8 +428,8 @@ need C1 and, for follow, a product decision.
 6. **Notification/deadline coupling.** "Actionable deadlines" depend on `notifications.data`
    carrying stable ids; extending payloads lightly is fine, but the calendar must not become
    a second notification system.
-7. **Recurrence scoping creep.** Calendar work must not absorb series generation (attendance
-   Phase 2); display what exists.
+7. **Recurrence scoping creep.** Calendar work must not absorb full series management
+   (attendance N6); display the materialized dates that exist.
 8. **Grid performance on native** (month cells with items) — memoised cells + windowed
    loading per month, learned from the range picker's 370-cell case.
 
