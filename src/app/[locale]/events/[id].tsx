@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Share, StyleSheet } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
@@ -326,7 +326,7 @@ export default function AttendanceEventScreen() {
           }}
           rsvpSlot={
             confirmation ? (
-              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+              <View style={{ gap: Spacing.two }}>
                 <ThemedText type="subtitle">{t('attendance.confirmed')}</ThemedText>
                 <ThemedText>
                   {t(`attendance.rsvp.${confirmation.registration.rsvpStatus}`)}
@@ -364,9 +364,9 @@ export default function AttendanceEventScreen() {
                 ) : (
                   <ThemedText type="small">{t('attendance.eventPast')}</ThemedText>
                 )}
-              </ThemedView>
+              </View>
             ) : !canRsvp ? (
-              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+              <View style={{ gap: Spacing.two }}>
                 <ThemedText type="subtitle">
                   {t(
                     occurrence.status === 'cancelled'
@@ -377,11 +377,11 @@ export default function AttendanceEventScreen() {
                 {occurrence.status !== 'cancelled' && (
                   <ThemedText type="small">{t('attendance.eventPast')}</ThemedText>
                 )}
-              </ThemedView>
+              </View>
             ) : (
-              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+              <View style={{ gap: Spacing.two }}>
                 <ThemedText type="subtitle">{t('attendance.rsvpTitle')}</ThemedText>
-                <ThemedView style={styles.choiceRow}>
+                <View style={styles.choiceRow}>
                   {(['going', 'maybe'] as const).map((value) => (
                     <Button
                       key={value}
@@ -390,7 +390,7 @@ export default function AttendanceEventScreen() {
                       onPress={() => setRsvpStatus(value)}
                     />
                   ))}
-                </ThemedView>
+                </View>
                 {!user && (
                   <>
                     <ThemedInput
@@ -425,7 +425,7 @@ export default function AttendanceEventScreen() {
                   loading={submitting}
                 />
                 {!user && <ThemedText type="small">{t('attendance.guestHint')}</ThemedText>}
-              </ThemedView>
+              </View>
             )
           }
         />
@@ -446,12 +446,6 @@ const styles = StyleSheet.create({
   hero: { borderRadius: Spacing.three, overflow: 'hidden' },
   heroImage: { width: '100%', height: 220 },
   titleBlock: { gap: Spacing.half },
-  card: {
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
-  },
   choiceRow: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
   qrBlock: { alignItems: 'center', gap: Spacing.one },
   recovery: { alignItems: 'center', gap: Spacing.half },

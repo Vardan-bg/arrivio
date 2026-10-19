@@ -1,10 +1,21 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  View,
+  useWindowDimensions,
+  type ViewStyle,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
+import Check from 'lucide-react-native/icons/check';
 import type { AttendancePageContext } from '@/components/attendance-page-renderer';
 import { AttendancePagePreview } from '@/components/attendance-page-preview';
 import { AttendancePreviewViewport } from '@/components/attendance-preview-viewport';
 import { Button } from '@/components/button';
+import { CoverImageControls } from '@/components/cover-image-controls';
 import { AttendancePageLayoutEditor } from '@/components/attendance-page-layout-editor';
 import { PickerModal } from '@/components/picker-modal';
 import { DEFAULT_LANGUAGES, type Language } from '@/lib/i18n/languages';
@@ -12,7 +23,12 @@ import { ThemedText } from '@/components/themed-text';
 import { useAttendancePageDraft } from '@/hooks/use-attendance-page-draft';
 import { useTheme } from '@/hooks/use-theme';
 import { attendancePageMaxWidth, PAGE_MAX_WIDTHS } from '@/lib/attendance-page-layout';
-import { defaultAttendancePage, type PageBlock } from '@/lib/attendance-page';
+import {
+  defaultAttendancePage,
+  pageBlockAppearance,
+  REGISTRATION_DISPLAY_DEFAULTS,
+  type PageBlock,
+} from '@/lib/attendance-page';
 
 export function AttendancePageEditor({
   queueId,
@@ -35,10 +51,22 @@ export function AttendancePageEditor({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const window = useWindowDimensions();
   const draft = useAttendancePageDraft(queueId);
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<'desktop' | 'tablet' | 'phone'>('desktop');
   const [editLocale, setEditLocale] = useState(locale);
+  const toolsRef = useRef<ScrollView>(null);
+  const inspectorTop = useRef(0);
+  const revealInspector = useRef(false);
+  function selectFromPreview(id: string) {
+    setSelected(id);
+    revealInspector.current = true;
+    if (inspectorTop.current > 0) {
+      toolsRef.current?.scrollTo({ y: inspectorTop.current, animated: true });
+      revealInspector.current = false;
+    }
+  }
   function chooseLocale(language: string) {
     setEditLocale(language);
     onPreviewLocaleChange?.(language);
@@ -132,7 +160,22 @@ export function AttendancePageEditor({
         <ThemedText type="small">{t('attendancePage.websiteHint')}</ThemedText>
       )}
       <View style={styles.columns}>
-        <View style={[styles.controls, { borderColor: theme.border }]}>
+        <ScrollView
+          ref={toolsRef}
+          testID="attendance-page-tools"
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.toolsContent}
+          style={[
+            styles.controls,
+            {
+              borderColor: theme.border,
+              maxHeight: window.width >= 900 ? Math.max(280, window.height - 280) : undefined,
+            },
+            // Keep a wheel/trackpad gesture inside the tools at either scroll boundary.
+            Platform.OS === 'web' && ({ overscrollBehavior: 'contain' } as ViewStyle),
+          ]}
+        >
           <ThemedText type="smallBold">{t('attendancePage.templates')}</ThemedText>
           <View style={styles.row}>
             {(['workshop', 'meetup', 'class'] as const).map((template) => (
@@ -157,8 +200,117 @@ export function AttendancePageEditor({
             onChange={draft.change}
           />
           {!!block && (
-            <View testID="block-inspector" style={[styles.panel, { borderColor: theme.border }]}>
+            <View
+              testID="block-inspector"
+              style={[styles.panel, { borderColor: theme.border }]}
+              onLayout={(event) => {
+                inspectorTop.current = event.nativeEvent.layout.y;
+                if (revealInspector.current) {
+                  toolsRef.current?.scrollTo({ y: inspectorTop.current, animated: true });
+                  revealInspector.current = false;
+                }
+              }}
+            >
               <ThemedText style={styles.heading}>{label(block.type)}</ThemedText>
+              {block.type === 'rsvp' && (
+                <>
+                  <ThemedText type="smallBold">
+                    {t('attendancePage.registrationDisplay.title')}
+                  </ThemedText>
+                  {(['showRemaining', 'showTotal'] as const).map((property) => {
+                    const checked =
+                      block.registration?.[property] ?? REGISTRATION_DISPLAY_DEFAULTS[property];
+                    return (
+                      <Pressable
+                        key={property}
+                        accessibilityRole="checkbox"
+                        accessibilityLabel={t(`attendancePage.registrationDisplay.${property}`)}
+                        accessibilityState={{ checked, disabled: draft.busy }}
+                        aria-checked={checked}
+                        disabled={draft.busy}
+                        onPress={() =>
+                          updateBlock({
+                            registration: { ...block.registration, [property]: !checked },
+                          })
+                        }
+                        style={({ pressed }) => [
+                          styles.checkboxRow,
+                          {
+                            backgroundColor: pressed
+                              ? theme.buttonPressedBackground
+                              : 'transparent',
+                          },
+                        ]}
+                      >
+                        <View
+                          style={{
+                            width: 20,
+                            height: 20,
+                            borderWidth: 1,
+                            borderRadius: 4,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            borderColor: checked ? theme.primary : theme.buttonBorder,
+                            backgroundColor: checked ? theme.primary : 'transparent',
+                          }}
+                        >
+                          {checked && (
+                            <Check
+                              size={14}
+                              color={theme.textOnPrimary}
+                              {...(Platform.OS === 'web'
+                                ? { 'aria-hidden': true as const }
+                                : { accessible: false })}
+                            />
+                          )}
+                        </View>
+                        <ThemedText type="small" style={styles.grow}>
+                          {t(`attendancePage.registrationDisplay.${property}`)}
+                        </ThemedText>
+                      </Pressable>
+                    );
+                  })}
+                </>
+              )}
+              <>
+                <ThemedText type="smallBold">{t('attendancePage.appearance.title')}</ThemedText>
+                {(['background', 'border', 'padding'] as const).map((property) => (
+                  <View key={property} style={styles.switchRow}>
+                    <ThemedText type="small">
+                      {t(`attendancePage.appearance.${property}`)}
+                    </ThemedText>
+                    <Switch
+                      accessibilityLabel={t(`attendancePage.appearance.${property}`)}
+                      value={pageBlockAppearance(block)[property]}
+                      disabled={draft.busy}
+                      onValueChange={(value) =>
+                        updateBlock({ appearance: { ...block.appearance, [property]: value } })
+                      }
+                      trackColor={{ false: theme.buttonBorder, true: theme.primary }}
+                      thumbColor={theme.textOnPrimary}
+                    />
+                  </View>
+                ))}
+              </>
+              {block.type === 'cover' && (
+                <>
+                  <Button
+                    title={t('attendancePage.coverDisplay.edge')}
+                    variant="secondary"
+                    disabled={draft.busy}
+                    onPress={() =>
+                      updateBlock({
+                        appearance: { ...block.appearance, padding: false, border: false },
+                      })
+                    }
+                  />
+                  <CoverImageControls
+                    value={block.cover}
+                    disabled={draft.busy}
+                    onChange={(cover) => updateBlock({ cover })}
+                  />
+                </>
+              )}
               <ThemedText type="small">{t('attendancePage.size')}</ThemedText>
               <View style={styles.row}>
                 {(['compact', 'normal', 'large'] as const).map((size) => (
@@ -242,7 +394,7 @@ export function AttendancePageEditor({
               ))}
             </>
           )}
-        </View>
+        </ScrollView>
         <View style={styles.previewColumn}>
           <ThemedText type="smallBold">{t('attendancePage.maxWidth')}</ThemedText>
           <View style={styles.row}>
@@ -296,6 +448,8 @@ export function AttendancePageEditor({
               context={context}
               locale={editLocale}
               forceSingleColumn={preview === 'phone'}
+              selectedBlockId={selected}
+              onSelectBlock={selectFromPreview}
             />
           </AttendancePreviewViewport>
         </View>
@@ -309,15 +463,30 @@ const styles = StyleSheet.create({
   heading: { fontSize: 20, lineHeight: 28, fontWeight: '700' },
   toolbar: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
   grow: { flexGrow: 1, flexShrink: 1 },
   columns: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 20 },
   controls: {
     width: 360,
     maxWidth: '100%',
-    gap: 12,
-    padding: 12,
+    flexGrow: 0,
+    flexShrink: 0,
     borderWidth: 1,
     borderRadius: 16,
+  },
+  toolsContent: { gap: 12, padding: 12 },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    padding: 6,
+    gap: 10,
+    borderRadius: 8,
   },
   panel: { gap: 8, padding: 12, borderWidth: 1, borderRadius: 12 },
   previewColumn: { flex: 1, minWidth: 280, maxWidth: '100%', gap: 12 },

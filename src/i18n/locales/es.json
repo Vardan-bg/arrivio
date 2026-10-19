@@ -1367,7 +1367,7 @@
     }
   },
   "attendancePage": {
-    "title": "Constructor de página del evento",
+    "title": "Constructor de páginas",
     "hint": "Organiza los campos existentes. Edita su contenido en el editor del evento.",
     "status": {
       "loading": "Cargando borrador…",
@@ -1493,6 +1493,62 @@
       "fit": "Ajustar",
       "actual": "Tamaño real (100%)",
       "hint": "El zoom solo cambia la vista. El ancho del dispositivo seleccionado, las columnas y los saltos de texto se mantienen."
+    },
+    "coverDisplay": {
+      "padding": "Relleno de la portada",
+      "padded": "Con relleno",
+      "edge": "De borde a borde",
+      "fit": "Mostrar imagen",
+      "fits": {
+        "cover": "Recortar para llenar",
+        "contain": "Ajustar dentro",
+        "fill": "Estirar",
+        "none": "Tamaño original",
+        "scale-down": "Solo reducir",
+        "repeat": "Repetir"
+      },
+      "hints": {
+        "cover": "Llena la portada sin deformar la imagen. Elige qué zona permanece visible con la posición.",
+        "contain": "Muestra la imagen completa sin recortarla. Puede quedar espacio vacío.",
+        "fill": "Estira la imagen para llenar la portada. Puede cambiar sus proporciones; no se usa la posición.",
+        "none": "Conserva el tamaño original y recorta lo que queda fuera de la portada.",
+        "scale-down": "Reduce las imágenes grandes y conserva el tamaño original de las pequeñas.",
+        "repeat": "Repite la imagen de portada existente. Elige la dirección, el ancho y la posición inicial."
+      },
+      "repeat": "Dirección de repetición",
+      "repeats": {
+        "repeat": "Ambas direcciones",
+        "repeat-x": "Horizontalmente",
+        "repeat-y": "Verticalmente"
+      },
+      "tileWidth": "Ancho de cada copia",
+      "position": "Posición de la imagen",
+      "horizontal": "Posición horizontal (%)",
+      "vertical": "Posición vertical (%)",
+      "positions": {
+        "topLeft": "Arriba a la izquierda",
+        "topCenter": "Arriba al centro",
+        "topRight": "Arriba a la derecha",
+        "centerLeft": "Centro izquierda",
+        "center": "Centro",
+        "centerRight": "Centro derecha",
+        "bottomLeft": "Abajo a la izquierda",
+        "bottomCenter": "Abajo al centro",
+        "bottomRight": "Abajo a la derecha"
+      }
+    },
+    "selectBlock": "Seleccionar {{block}}",
+    "appearance": {
+      "title": "Aspecto del bloque",
+      "background": "Fondo",
+      "border": "Borde",
+      "padding": "Relleno interior"
+    },
+    "registrationDisplay": {
+      "title": "Información de inscripción",
+      "showRemaining": "Mostrar plazas disponibles",
+      "showTotal": "Mostrar capacidad total",
+      "unlimited": "Capacidad ilimitada"
     }
   },
   "attendanceAnnouncement": {

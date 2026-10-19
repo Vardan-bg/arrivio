@@ -162,6 +162,45 @@ describe('attendance page publishing', () => {
       (await request('PUT', '/draft', { expectedRevision: 0, document: value })).statusCode,
     ).toBe(400);
   });
+  it('publishes and restores cover presentation and independent title styles without accepting alternate images or arbitrary styles', async () => {
+    const document = defaultAttendancePage();
+    document.blocks[0].cover = {
+      fit: 'repeat',
+      repeat: 'repeat-x',
+      tileWidth: 64,
+      positionX: 27,
+      positionY: 100,
+      padding: false,
+    };
+    document.blocks[2].appearance = { background: false, border: false, padding: false };
+    document.blocks[1].titleStyle = { background: false, border: true, padding: false };
+    document.blocks[8].registration = { showRemaining: false, showTotal: true };
+    expect((await save(0, document)).statusCode).toBe(200);
+    expect((await request('POST', '/publish', { expectedRevision: 1 })).statusCode).toBe(200);
+    expect((await request('GET', '', undefined, null)).json().page.document).toEqual(document);
+    const history = (await request('GET', '/draft')).json().revisions;
+    expect((await save(1)).statusCode).toBe(200);
+    const restored = await request('POST', '/restore', {
+      expectedRevision: 2,
+      revisionId: history[0].id,
+    });
+    expect(restored.json()).toEqual({ revision: 3, document });
+    for (const cover of [
+      { fit: 'cover', uri: 'https://another-image' },
+      { padding: 'false' },
+      { positionX: 101 },
+    ]) {
+      const invalid = {
+        ...document,
+        blocks: document.blocks.map((block, index) => (index === 0 ? { ...block, cover } : block)),
+      };
+      expect(
+        (await request('PUT', '/draft', { expectedRevision: 3, document: invalid })).statusCode,
+      ).toBe(400);
+    }
+    expect((await request('GET', '/draft')).json()).toMatchObject({ revision: 3, document });
+    expect((await request('GET', '', undefined, null)).json().page.document).toEqual(document);
+  });
   it('denies direct draft/history reads and publication writes, and hides inactive publications', async () => {
     await save();
     await request('POST', '/publish', { expectedRevision: 1 });

@@ -120,7 +120,7 @@ blocks, width weights, max-width limits, equal-height stretch, phone stacking, a
 conflicts, cross-owner/private-data denial, atomic publishing and public-only export reads.
 Browser proof includes actual save/publish, desktop/tablet/phone layout and guest RSVP.
 
-Local checkpoint: 381 client tests pass; the previous backend checkpoint is 516 passing tests.
+Local checkpoint: 401 client tests and 517 backend tests pass.
 Browser verification confirms
 five existing fields on one equal-height row, the same block switching to a full line, width
 weights, a centered 1440 px public cap, tablet/phone wrapping and real guest RSVP. Optional
@@ -135,3 +135,16 @@ screen-reader adjustment actions; physical-device zoom gestures remain part of n
 Native camera/device checks, touch dragging, large-font/RTL review and the first-owner pilot
 remain open. Web proof is not a native release sign-off. New forms, questions, custom public
 content and page plugins require an explicit future product decision.
+
+## Block presentation controls
+
+Every existing block has independent Background, Border and Inner padding switches. These
+change the shared block frame; registration content has no second card frame. Earlier title
+and cover presentation settings remain readable. Cover includes an Edge to edge preset,
+cover/contain/stretch/original/scale-down fits, repeating on either or both axes, tile width,
+a nine-point position picker and precise horizontal/vertical percentage positions.
+
+Selecting a tools row outlines the corresponding preview block. Selecting the preview opens
+that block's tools. The tools panel scrolls independently on wide screens. Registration shows
+live places left by default; total capacity is optional and disabled by default. Exported HTML
+omits remaining-place claims until live data loads. Public pages have no editing overlays.

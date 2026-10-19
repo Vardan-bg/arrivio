@@ -1367,7 +1367,7 @@
     }
   },
   "attendancePage": {
-    "title": "Event page builder",
+    "title": "Page builder",
     "hint": "Arrange the existing event fields. Edit their content in the event editor.",
     "status": {
       "loading": "Loading draft…",
@@ -1493,6 +1493,62 @@
       "fit": "Fit",
       "actual": "Actual size (100%)",
       "hint": "Zoom changes only the view. The selected device width, columns and text wrapping stay the same."
+    },
+    "coverDisplay": {
+      "padding": "Cover padding",
+      "padded": "Padded",
+      "edge": "Edge to edge",
+      "fit": "Image display",
+      "fits": {
+        "cover": "Crop to fill",
+        "contain": "Fit inside",
+        "fill": "Stretch",
+        "none": "Original size",
+        "scale-down": "Shrink only",
+        "repeat": "Repeat"
+      },
+      "hints": {
+        "cover": "Fills the cover without distortion. Use position to choose which area stays visible.",
+        "contain": "Shows the whole image without cropping. Empty space may remain.",
+        "fill": "Stretches the image to fill the cover. This can change its proportions; position is not used.",
+        "none": "Keeps the original image size. Anything outside the cover is clipped.",
+        "scale-down": "Shrinks large images to fit and keeps small images at their original size.",
+        "repeat": "Tiles the existing cover image. Choose the direction, tile width and starting position."
+      },
+      "repeat": "Repeat direction",
+      "repeats": {
+        "repeat": "Both directions",
+        "repeat-x": "Horizontally",
+        "repeat-y": "Vertically"
+      },
+      "tileWidth": "Tile width",
+      "position": "Image position",
+      "horizontal": "Horizontal position (%)",
+      "vertical": "Vertical position (%)",
+      "positions": {
+        "topLeft": "Top left",
+        "topCenter": "Top center",
+        "topRight": "Top right",
+        "centerLeft": "Center left",
+        "center": "Center",
+        "centerRight": "Center right",
+        "bottomLeft": "Bottom left",
+        "bottomCenter": "Bottom center",
+        "bottomRight": "Bottom right"
+      }
+    },
+    "selectBlock": "Select {{block}}",
+    "appearance": {
+      "title": "Block appearance",
+      "background": "Background",
+      "border": "Border",
+      "padding": "Inner padding"
+    },
+    "registrationDisplay": {
+      "title": "Registration information",
+      "showRemaining": "Show places left",
+      "showTotal": "Show total capacity",
+      "unlimited": "Unlimited capacity"
     }
   },
   "attendanceAnnouncement": {

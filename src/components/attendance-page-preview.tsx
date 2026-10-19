@@ -4,7 +4,6 @@ import { I18nextProvider, useTranslation } from 'react-i18next';
 import { AttendancePageRenderer } from '@/components/attendance-page-renderer';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { useTheme } from '@/hooks/use-theme';
 import { ensureLocaleResources } from '@/lib/i18n/runtime';
 
 /** Preview language is local: never change the app's language, URL or preference. */
@@ -34,9 +33,8 @@ export function AttendancePagePreview(
 
 function RegistrationPreview() {
   const { t } = useTranslation();
-  const theme = useTheme();
   return (
-    <View style={[styles.panel, { borderColor: theme.border }]}>
+    <View style={styles.panel}>
       <ThemedText style={styles.heading}>{t('attendance.rsvpTitle')}</ThemedText>
       <ThemedText type="small">{t('attendancePage.registrationHint')}</ThemedText>
       <Button title={t('attendance.rsvpButton')} disabled />
@@ -44,6 +42,6 @@ function RegistrationPreview() {
   );
 }
 const styles = StyleSheet.create({
-  panel: { gap: 8, padding: 12, borderWidth: 1, borderRadius: 12 },
+  panel: { gap: 8 },
   heading: { fontSize: 20, lineHeight: 28, fontWeight: '700' },
 });

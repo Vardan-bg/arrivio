@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
-import type { ImageStyle } from 'expo-image';
+import type { ImageProps, ImageStyle } from 'expo-image';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { getCategoryOrDefault } from '@/lib/constants/categories';
@@ -26,6 +26,8 @@ type EntityCoverProps = {
   size?: CoverSize;
   /** Container box (width/height/borderRadius) — the cover fills it. */
   style?: StyleProp<ViewStyle>;
+  contentFit?: ImageProps['contentFit'];
+  contentPosition?: ImageProps['contentPosition'];
 };
 
 /**
@@ -35,13 +37,21 @@ type EntityCoverProps = {
  * caller names the entity in adjacent text, so it is hidden from screen
  * readers instead of repeating a label.
  */
-export function EntityCover({ uri, category, size = 'md', style }: EntityCoverProps) {
+export function EntityCover({
+  uri,
+  category,
+  size = 'md',
+  style,
+  contentFit = 'cover',
+  contentPosition,
+}: EntityCoverProps) {
   if (uri) {
     return (
       <Image
         source={{ uri }}
         style={style as StyleProp<ImageStyle>}
-        contentFit="cover"
+        contentFit={contentFit}
+        contentPosition={contentPosition}
         accessible={false}
         testID="entity-cover-image"
       />

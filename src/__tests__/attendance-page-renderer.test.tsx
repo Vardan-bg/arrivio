@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { AttendancePageRenderer, attendanceTimeRange } from '@/components/attendance-page-renderer';
 import { defaultAttendancePage } from '@/lib/attendance-page';
 jest.mock('@/hooks/use-theme', () => ({
@@ -122,4 +122,109 @@ it('caps the public container and lays the same blocks out in shared or full lin
   });
   expect(view.getByTestId('page-block-event-details-3')).toHaveStyle({ width: '100%' });
   expect(view.getByText('Original description')).toBeTruthy();
+});
+
+it('renders an edge-to-edge cover and plain title without card padding, borders or accent', async () => {
+  const document = defaultAttendancePage();
+  document.theme.palette = 'ocean';
+  document.blocks[0].cover = { padding: false, fit: 'fill', positionX: 0 };
+  document.blocks[1].plain = true;
+  const props = {
+    document,
+    context: { ...context, coverImageUrl: 'https://cdn/cover.jpg' },
+    locale: 'en',
+    rsvpSlot: <Text>Form</Text>,
+  };
+  const view = await render(<AttendancePageRenderer {...props} />);
+  expect(view.getByTestId('page-block-cover-1')).toHaveStyle({
+    padding: 0,
+    borderWidth: 0,
+    borderTopWidth: 0,
+  });
+  expect(view.getByTestId('entity-cover-image').props).toMatchObject({ contentFit: 'fill' });
+  expect(view.getByTestId('entity-cover-image')).toHaveStyle({
+    flex: 1,
+    minHeight: 240,
+    borderRadius: 16,
+  });
+  expect(view.getByTestId('page-block-title-2')).toHaveStyle({
+    padding: 0,
+    borderWidth: 0,
+    borderTopWidth: 0,
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+  });
+  expect(view.queryAllByTestId(/^preview-select-/)).toHaveLength(0);
+  expect(view.getByText('Workshop')).toBeTruthy();
+});
+it('outlines a selected preview field and reports clicks without changing public styles or layout', async () => {
+  const document = defaultAttendancePage();
+  const onSelectBlock = jest.fn();
+  const props = { document, context, locale: 'en', rsvpSlot: <Text>Form</Text>, onSelectBlock };
+  const view = await render(<AttendancePageRenderer {...props} selectedBlockId="title-2" />);
+  expect(view.getByTestId('preview-select-title-2').props.accessibilityState.selected).toBe(true);
+  await act(async () => fireEvent.press(view.getByTestId('preview-select-cover-1')));
+  expect(onSelectBlock).toHaveBeenCalledWith('cover-1');
+  await view.rerender(<AttendancePageRenderer {...props} selectedBlockId="cover-1" />);
+  expect(view.getByTestId('preview-select-cover-1').props.accessibilityState.selected).toBe(true);
+  expect(view.getByTestId('preview-select-title-2').props.accessibilityState.selected).toBe(false);
+  expect(view.getByTestId('page-block-cover-1')).toHaveStyle({ padding: 18, borderWidth: 1 });
+});
+
+it('switches title background, border and padding independently while preserving heading text', async () => {
+  const document = defaultAttendancePage();
+  document.theme.palette = 'ocean';
+  document.blocks[1].titleStyle = { background: false, border: true, padding: true };
+  const props = { document, context, locale: 'en', rsvpSlot: <Text>Form</Text> };
+  const view = await render(<AttendancePageRenderer {...props} />);
+  expect(view.getByTestId('page-block-title-2')).toHaveStyle({
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderTopWidth: 3,
+    padding: 18,
+  });
+  const next = {
+    ...document,
+    blocks: document.blocks.map((block) =>
+      block.type === 'title'
+        ? { ...block, titleStyle: { background: true, border: false, padding: false } }
+        : block,
+    ),
+  };
+  await view.rerender(<AttendancePageRenderer {...props} document={next} />);
+  expect(view.getByTestId('page-block-title-2')).toHaveStyle({
+    borderWidth: 0,
+    borderTopWidth: 0,
+    padding: 0,
+  });
+  expect(view.getByTestId('page-block-title-2').props.style[1].backgroundColor).not.toBe(
+    'transparent',
+  );
+  expect(view.getByText('Workshop')).toBeTruthy();
+});
+
+it('applies independent frame controls to every existing block', async () => {
+  const document = defaultAttendancePage();
+  document.blocks = document.blocks.map((block) => ({
+    ...block,
+    hidden: false,
+    appearance: { background: false, border: false, padding: false },
+  }));
+  const view = await render(
+    <AttendancePageRenderer
+      document={document}
+      context={{ ...context, venue: 'Hall', capacity: 12, category: 'music' }}
+      locale="en"
+      rsvpSlot={<Text>RSVP</Text>}
+    />,
+  );
+  for (const block of document.blocks) {
+    const frame = view.getByTestId('page-block-' + block.id);
+    expect(StyleSheet.flatten(frame.props.style)).toMatchObject({
+      padding: 0,
+      borderWidth: 0,
+      borderTopWidth: 0,
+      backgroundColor: 'transparent',
+    });
+  }
 });

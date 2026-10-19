@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { EntityCover } from '@/components/entity-cover';
+import { PageCoverImage } from '@/components/page-cover-image';
 import { PublicLink } from '@/components/public-link';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -12,6 +12,8 @@ import {
   defaultAttendancePage,
   type AttendancePageDocument,
   type PageBlock,
+  pageBlockAppearance,
+  REGISTRATION_DISPLAY_DEFAULTS,
 } from '@/lib/attendance-page';
 /** Public values come from the queue editor and occurrence; layout never owns text. */
 export type AttendancePageContext = {
@@ -54,6 +56,8 @@ export function AttendancePageRenderer({
   rsvpSlot,
   forceSingleColumn = false,
   showAvailability = true,
+  selectedBlockId,
+  onSelectBlock,
 }: {
   document: AttendancePageDocument;
   context: AttendancePageContext;
@@ -61,6 +65,8 @@ export function AttendancePageRenderer({
   rsvpSlot: ReactNode;
   forceSingleColumn?: boolean;
   showAvailability?: boolean;
+  selectedBlockId?: string | null;
+  onSelectBlock?: (id: string) => void;
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -73,14 +79,24 @@ export function AttendancePageRenderer({
     switch (block.type) {
       case 'cover':
         return (
-          <EntityCover
+          <PageCoverImage
             uri={context.coverImageUrl}
             category={context.category}
-            size="lg"
-            style={{ width: '100%', height: imageHeights[block.size], borderRadius: 12 }}
+            options={block.cover}
+            style={
+              !pageBlockAppearance(block).padding
+                ? { width: '100%', minHeight: imageHeights[block.size], flex: 1, borderRadius: 16 }
+                : { width: '100%', height: imageHeights[block.size], borderRadius: 12 }
+            }
           />
         );
       case 'title':
+        if (onSelectBlock)
+          return (
+            <ThemedText accessibilityRole="header" style={[styles.title, titleSizes[block.size]]}>
+              {context.title}
+            </ThemedText>
+          );
         return (
           <PublicLink href={lhref('/queues/', locale) + context.queueId} label={context.title}>
             <ThemedText accessibilityRole="header" style={[styles.title, titleSizes[block.size]]}>
@@ -144,7 +160,29 @@ export function AttendancePageRenderer({
           </>
         ) : null;
       case 'rsvp':
-        return rsvpSlot;
+        return (
+          <>
+            {(block.registration?.showRemaining ?? REGISTRATION_DISPLAY_DEFAULTS.showRemaining) &&
+              showAvailability &&
+              context.capacity != null &&
+              context.goingCount != null && (
+                <ThemedText testID="registration-remaining" type="smallBold">
+                  {t('attendance.spotsLeft', {
+                    count: Math.max(0, context.capacity - context.goingCount),
+                  })}
+                </ThemedText>
+              )}
+            {(block.registration?.showTotal ?? REGISTRATION_DISPLAY_DEFAULTS.showTotal) &&
+              context.capacity !== undefined && (
+                <ThemedText testID="registration-total" type="small">
+                  {context.capacity === null
+                    ? t('attendancePage.registrationDisplay.unlimited')
+                    : t('attendance.capacity', { count: context.capacity })}
+                </ThemedText>
+              )}
+            {rsvpSlot}
+          </>
+        );
     }
   }
   const contents = new Map(
@@ -164,26 +202,67 @@ export function AttendancePageRenderer({
     >
       {rows.map((row) => (
         <View key={row[0].block.id} style={[styles.row, { gap }]}>
-          {row.map(({ block, width: blockWidth }) => (
-            <View
-              key={block.id}
-              testID={'page-block-' + block.id}
-              style={[
-                styles.block,
-                {
-                  width: blockWidth,
-                  padding: block.size === 'compact' ? 12 : block.size === 'large' ? 24 : 18,
-                  backgroundColor: theme.background,
-                  borderColor: theme.border,
-                  // Page accents decorate content; shared Button semantic colors stay intact.
-                  borderTopColor: accent,
-                  borderTopWidth: page.theme.palette === 'system' ? 1 : 3,
-                },
-              ]}
-            >
-              {contents.get(block.id)}
-            </View>
-          ))}
+          {row.map(({ block, width: blockWidth }) => {
+            const appearance = pageBlockAppearance(block);
+            return (
+              <View
+                key={block.id}
+                testID={'page-block-' + block.id}
+                style={[
+                  styles.block,
+                  {
+                    width: blockWidth,
+                    padding:
+                      appearance.padding === false
+                        ? 0
+                        : block.size === 'compact'
+                          ? 12
+                          : block.size === 'large'
+                            ? 24
+                            : 18,
+                    ...(appearance.border === false ? { borderWidth: 0 } : {}),
+                    ...(appearance.border === false && !appearance.background
+                      ? { borderRadius: 0 }
+                      : {}),
+                    backgroundColor:
+                      appearance.background === false ? 'transparent' : theme.background,
+                    borderColor: theme.border,
+                    // Page accents decorate content; shared Button semantic colors stay intact.
+                    borderTopColor: accent,
+                    borderTopWidth:
+                      appearance.border === false ? 0 : page.theme.palette === 'system' ? 1 : 3,
+                  },
+                ]}
+              >
+                {contents.get(block.id)}
+                {onSelectBlock && (
+                  <Pressable
+                    testID={`preview-select-${block.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('attendancePage.selectBlock', {
+                      block: t(`attendancePage.blocks.${block.type}`),
+                    })}
+                    accessibilityState={{ selected: selectedBlockId === block.id }}
+                    {...(Platform.OS === 'web'
+                      ? { 'aria-pressed': selectedBlockId === block.id }
+                      : {})}
+                    onPress={() => onSelectBlock(block.id)}
+                    style={{
+                      position: 'absolute',
+                      top: -3,
+                      bottom: -3,
+                      left: -3,
+                      right: -3,
+                      borderWidth: 2,
+                      borderColor: selectedBlockId === block.id ? theme.primary : 'transparent',
+                      borderRadius: appearance.border === false && !appearance.background ? 0 : 18,
+                      zIndex: 1,
+                    }}
+                  />
+                )}
+              </View>
+            );
+          })}
         </View>
       ))}
     </View>

@@ -116,3 +116,125 @@ it('validates relative sizing, line breaks and a bounded maximum width', () => {
       }).ok,
     ).toBe(false);
 });
+
+it('round-trips each cover display mode, bounded positioning and edge padding without changing its binding', () => {
+  for (const fit of ['cover', 'contain', 'fill', 'none', 'scale-down', 'repeat'] as const) {
+    const document = defaultAttendancePage();
+    document.blocks[0].cover = {
+      fit,
+      repeat: 'repeat-y',
+      tileWidth: 32,
+      positionX: 0,
+      positionY: 100,
+      padding: false,
+    };
+    document.blocks[1].plain = true;
+    expect(validateAttendancePage(document).ok).toBe(true);
+    expect(normalizeAttendancePage(document)).toEqual(document);
+    expect(document.blocks[0].bindings).toEqual({ image: 'event.cover' });
+  }
+});
+it('rejects invalid cover styles and all injected content or styles on the wrong field', () => {
+  const invalid = [
+    null,
+    [],
+    { fit: 'stretch' },
+    { fit: 'javascript:bad' },
+    { repeat: 'round' },
+    { positionX: -1 },
+    { positionY: 101 },
+    { positionX: '50' },
+    { positionY: 0.5 },
+    { positionX: NaN },
+    { tileWidth: 31 },
+    { tileWidth: 513 },
+    { padding: 'false' },
+    { uri: 'https://another-image' },
+    { background: 'red' },
+  ];
+  for (const cover of invalid) {
+    const document = defaultAttendancePage();
+    expect(
+      validateAttendancePage({
+        ...document,
+        blocks: document.blocks.map((block, index) => (index === 0 ? { ...block, cover } : block)),
+      }).ok,
+    ).toBe(false);
+  }
+  const document = defaultAttendancePage();
+  document.blocks[1].cover = { fit: 'cover' };
+  expect(validateAttendancePage(document).ok).toBe(false);
+  delete document.blocks[1].cover;
+  document.blocks[0].plain = true;
+  expect(validateAttendancePage(document).ok).toBe(false);
+  document.blocks[0].plain = undefined;
+  expect(
+    validateAttendancePage({
+      ...document,
+      blocks: document.blocks.map((block, index) =>
+        index === 1 ? { ...block, plain: 'yes' } : block,
+      ),
+    }).ok,
+  ).toBe(false);
+});
+
+it('accepts independent title styles, preserves legacy plain titles, and rejects arbitrary styles', () => {
+  const document = defaultAttendancePage();
+  document.blocks[1].titleStyle = { background: false, border: true, padding: false };
+  expect(validateAttendancePage(document).ok).toBe(true);
+  expect(normalizeAttendancePage(document)).toEqual(document);
+  for (const titleStyle of [{ background: 'false' }, { color: 'red' }, null, []]) {
+    expect(
+      validateAttendancePage({
+        ...document,
+        blocks: document.blocks.map((block, index) =>
+          index === 1 ? { ...block, titleStyle } : block,
+        ),
+      }).ok,
+    ).toBe(false);
+  }
+  document.blocks[0].titleStyle = { background: false };
+  expect(validateAttendancePage(document).ok).toBe(false);
+});
+
+it('validates registration visibility switches only on the registration block', () => {
+  const document = defaultAttendancePage();
+  document.blocks[8].registration = { showRemaining: false, showTotal: true };
+  expect(validateAttendancePage(document).ok).toBe(true);
+  expect(normalizeAttendancePage(document)).toEqual(document);
+  for (const registration of [
+    null,
+    [],
+    { showRemaining: 'false' },
+    { showTotal: 1 },
+    { label: 'Custom text' },
+  ]) {
+    expect(
+      validateAttendancePage({
+        ...document,
+        blocks: document.blocks.map((block, index) =>
+          index === 8 ? { ...block, registration } : block,
+        ),
+      }).ok,
+    ).toBe(false);
+  }
+  document.blocks[0].registration = { showTotal: true };
+  expect(validateAttendancePage(document).ok).toBe(false);
+});
+
+it('validates shared appearance for every field and rejects arbitrary styles', () => {
+  const page = defaultAttendancePage();
+  page.blocks = page.blocks.map((block) => ({
+    ...block,
+    appearance: { background: false, border: true, padding: false },
+  }));
+  expect(validateAttendancePage(page).ok).toBe(true);
+  for (const appearance of [{ background: 'no' }, { padding: 12 }, { color: 'red' }, null]) {
+    expect(
+      validateAttendancePage({
+        ...page,
+        blocks: page.blocks.map((block, i) => (i === 0 ? { ...block, appearance } : block)),
+      }).ok,
+    ).toBe(false);
+  }
+});

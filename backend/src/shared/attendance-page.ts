@@ -12,6 +12,26 @@ export const PAGE_BLOCK_TYPES = [
 ] as const;
 export type PageBlockType = (typeof PAGE_BLOCK_TYPES)[number];
 export const MAX_PAGE_BLOCKS = PAGE_BLOCK_TYPES.length;
+export const COVER_IMAGE_FITS = [
+  'cover',
+  'contain',
+  'fill',
+  'none',
+  'scale-down',
+  'repeat',
+] as const;
+export const COVER_IMAGE_REPEATS = ['repeat', 'repeat-x', 'repeat-y'] as const;
+export type CoverImageOptions = {
+  fit?: (typeof COVER_IMAGE_FITS)[number];
+  positionX?: number;
+  positionY?: number;
+  repeat?: (typeof COVER_IMAGE_REPEATS)[number];
+  tileWidth?: number;
+  padding?: boolean;
+};
+export type TitleBlockOptions = { background?: boolean; border?: boolean; padding?: boolean };
+export const REGISTRATION_DISPLAY_DEFAULTS = { showRemaining: true, showTotal: false } as const;
+export type RegistrationDisplayOptions = { showRemaining?: boolean; showTotal?: boolean };
 export type PageBlock = {
   id: string;
   type: PageBlockType;
@@ -21,7 +41,33 @@ export type PageBlock = {
   size: 'compact' | 'normal' | 'large';
   hidden?: boolean;
   bindings: Record<string, string>;
+  /** Presentation only; the image always comes from the bound event.cover field. */
+  cover?: CoverImageOptions;
+  /** Title text without a card background, border, accent or inner padding. */
+  plain?: boolean;
+  titleStyle?: TitleBlockOptions;
+  appearance?: TitleBlockOptions;
+  registration?: RegistrationDisplayOptions;
 };
+export function titleBlockPresentation(block: PageBlock): Required<TitleBlockOptions> {
+  return {
+    background: block.titleStyle?.background ?? !block.plain,
+    border: block.titleStyle?.border ?? !block.plain,
+    padding: block.titleStyle?.padding ?? !block.plain,
+  };
+}
+/** Shared frame controls, retaining older saved presentation settings. */
+export function pageBlockAppearance(block: PageBlock): Required<TitleBlockOptions> {
+  const legacy =
+    block.type === 'title'
+      ? titleBlockPresentation(block)
+      : {
+          background: true,
+          border: !(block.type === 'cover' && block.cover?.padding === false),
+          padding: !(block.type === 'cover' && block.cover?.padding === false),
+        };
+  return { ...legacy, ...block.appearance };
+}
 export type AttendancePageDocument = {
   schemaVersion: 2;
   theme: {
@@ -152,7 +198,21 @@ export function validateAttendancePage(
   for (const block of value.blocks) {
     if (
       !object(block) ||
-      !keys(block, ['id', 'type', 'width', 'newLine', 'weight', 'size', 'hidden', 'bindings'])
+      !keys(block, [
+        'id',
+        'type',
+        'width',
+        'newLine',
+        'weight',
+        'size',
+        'hidden',
+        'bindings',
+        'cover',
+        'plain',
+        'titleStyle',
+        'appearance',
+        'registration',
+      ])
     )
       return fail('Invalid block properties');
     if (
@@ -169,6 +229,56 @@ export function validateAttendancePage(
       return fail('Use existing event fields once');
     const type = block.type as PageBlockType;
     types.add(type);
+    if (
+      block.appearance !== undefined &&
+      (!object(block.appearance) ||
+        !keys(block.appearance, ['background', 'border', 'padding']) ||
+        Object.values(block.appearance).some((value) => typeof value !== 'boolean'))
+    )
+      return fail('Invalid block appearance');
+    if (block.plain !== undefined && (type !== 'title' || typeof block.plain !== 'boolean'))
+      return fail('Invalid title presentation');
+    if (
+      block.titleStyle !== undefined &&
+      (type !== 'title' ||
+        !object(block.titleStyle) ||
+        !keys(block.titleStyle, ['background', 'border', 'padding']) ||
+        Object.values(block.titleStyle).some((value) => typeof value !== 'boolean'))
+    )
+      return fail('Invalid title presentation');
+    if (
+      block.registration !== undefined &&
+      (type !== 'rsvp' ||
+        !object(block.registration) ||
+        !keys(block.registration, ['showRemaining', 'showTotal']) ||
+        Object.values(block.registration).some((value) => typeof value !== 'boolean'))
+    )
+      return fail('Invalid registration presentation');
+    if (block.cover !== undefined) {
+      const cover = block.cover;
+      if (
+        type !== 'cover' ||
+        !object(cover) ||
+        !keys(cover, ['fit', 'positionX', 'positionY', 'repeat', 'tileWidth', 'padding']) ||
+        (cover.fit !== undefined &&
+          !COVER_IMAGE_FITS.includes(cover.fit as CoverImageOptions['fit'] & string)) ||
+        (cover.repeat !== undefined &&
+          !COVER_IMAGE_REPEATS.includes(cover.repeat as CoverImageOptions['repeat'] & string)) ||
+        ['positionX', 'positionY'].some(
+          (axis) =>
+            cover[axis] !== undefined &&
+            (!Number.isInteger(cover[axis]) ||
+              Number(cover[axis]) < 0 ||
+              Number(cover[axis]) > 100),
+        ) ||
+        (cover.tileWidth !== undefined &&
+          (!Number.isInteger(cover.tileWidth) ||
+            Number(cover.tileWidth) < 32 ||
+            Number(cover.tileWidth) > 512)) ||
+        (cover.padding !== undefined && typeof cover.padding !== 'boolean')
+      )
+        return fail('Invalid cover presentation');
+    }
     if (
       !['full', 'half', 'shared'].includes(String(block.width)) ||
       !['compact', 'normal', 'large'].includes(String(block.size))
