@@ -773,7 +773,8 @@ notices are foundations, not new tasks. No ticket payments or attendance Operati
 - [ ] **N4 — Small owner page builder:** B0 typed bindings + shared default renderer → B1
   move/resize/preview/undo editor → B2 private drafts, revisions, publish/restore/conflicts →
   B3 static-export/hydration + RSVP integration → B4 three designs and reuse for next event.
-  Eight block types; max two responsive columns; title/date/RSVP bound to existing fields;
+  Nine block types (cover and title separate); flexible shared rows with responsive wrapping and a centered maximum
+  page width; title/date/RSVP bound to existing fields;
   no arbitrary code or public attendee-data bindings. Acceptance and per-slice proof are in
   `ATTENDANCE_PAGE_BUILDER_PLAN.md`.
   Web v1 implemented and locally browser/export verified 2026-10-19. Native-device,

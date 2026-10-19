@@ -28,6 +28,8 @@ function localizedOccurrenceText(
   address: string | null;
   city: string | null;
   country: string | null;
+  stateRegion: string | null;
+  postcode: string | null;
   organizationName: string;
 } {
   const queue = resolveTranslationContent(row.translations, locale, row.default_locale);
@@ -42,6 +44,8 @@ function localizedOccurrenceText(
     address: queue.address,
     city: queue.city,
     country: queue.country,
+    stateRegion: queue.state_region,
+    postcode: queue.postcode,
     organizationName: org.name ?? '',
   };
 }
@@ -57,6 +61,8 @@ export type AttendanceOccurrence = {
   description: string | null;
   category: string;
   coverImageUrl: string | null;
+  stateRegion?: string | null;
+  postcode?: string | null;
   address: string | null;
   city: string | null;
   country: string | null;
@@ -238,6 +244,8 @@ function mapOccurrence(row: OccurrenceDbRow, locale?: string | null): Attendance
     description: text.description,
     category: row.category,
     coverImageUrl: row.cover_image_url,
+    stateRegion: text.stateRegion,
+    postcode: text.postcode,
     address: text.address,
     city: text.city,
     country: text.country,

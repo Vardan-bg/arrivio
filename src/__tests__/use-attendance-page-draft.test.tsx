@@ -26,6 +26,38 @@ beforeEach(() => {
     revision: revision + 1,
   }));
 });
+it('upgrades a combined legacy cover/title as a saved private edit before publishing', async () => {
+  const document = defaultAttendancePage();
+  document.blocks = [
+    {
+      id: 'legacy-hero',
+      type: 'hero',
+      width: 'full',
+      size: 'normal',
+      bindings: { title: 'event.title', image: 'event.cover' },
+    },
+    ...document.blocks.filter((block) => !['cover', 'title'].includes(block.type)),
+  ] as unknown as typeof document.blocks;
+  const legacy = { ...document, schemaVersion: 1 } as unknown as typeof document;
+  load.mockResolvedValue({ document: legacy, revision: 1, publishedRevision: 1, revisions: [] });
+  const { result } = await renderHook(() => useAttendancePageDraft('event'));
+  await waitFor(() => expect(result.current.document?.blocks[0].type).toBe('cover'));
+  expect(result.current.document?.blocks[1].type).toBe('title');
+  expect(result.current.publishedRevision).toBe(1);
+  await act(async () => result.current.publish());
+  expect(save).toHaveBeenCalledWith(
+    'event',
+    expect.objectContaining({
+      blocks: expect.arrayContaining([
+        expect.objectContaining({ type: 'cover' }),
+        expect.objectContaining({ type: 'title' }),
+      ]),
+    }),
+    1,
+  );
+  expect(publish).toHaveBeenCalledWith('event', 2);
+  expect(document.blocks[0].type).toBe('hero');
+});
 it('serializes saves and publishes the latest local edits, with undo/redo', async () => {
   const { result } = await renderHook(() => useAttendancePageDraft('event'));
   await waitFor(() => expect(result.current.document).not.toBeNull());

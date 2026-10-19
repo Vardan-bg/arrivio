@@ -444,6 +444,8 @@ export default function QueueManageScreen() {
       </CollapsibleSection>
 
       <CollapsibleSection title={t('translations.title', 'Content language')} defaultOpen={false}>
+        {/* Public editable fields are the page constructor's source of truth.
+            Add their bound blocks in shared/attendance-page.ts; never add text inputs there. */}
         <TranslationEditor ref={trRef} kind="queue" id={id} includeLocation />
       </CollapsibleSection>
 

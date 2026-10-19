@@ -17,53 +17,59 @@ jest.mock('@/lib/api/attendance-page', () => ({
 }));
 beforeEach(() => {
   jest.clearAllMocks();
-  jest
-    .mocked(getPageDraft)
-    .mockResolvedValue({
-      document: defaultAttendancePage(),
-      revision: 1,
-      publishedRevision: null,
-      revisions: [],
-    });
+  jest.mocked(getPageDraft).mockResolvedValue({
+    document: defaultAttendancePage(),
+    revision: 1,
+    publishedRevision: null,
+    revisions: [],
+  });
   jest
     .mocked(savePageDraft)
     .mockImplementation(async (_id, document, revision) => ({ document, revision: revision + 1 }));
   jest.mocked(publishPage).mockResolvedValue({ revision: 2, publishedAt: '2026-10-19T00:00:00Z' });
 });
-it('adds localized information, moves and resizes it, and publishes the latest draft', async () => {
+it('arranges existing fields without Add, Remove or text inputs, and publishes the latest layout', async () => {
+  const onEditEvent = jest.fn();
   const view = await render(
     <AttendancePageEditor
       queueId="queue"
       locale="en"
       sourceLocale="en"
       context={{ queueId: 'queue', title: 'Workshop' }}
-      onEditEvent={jest.fn()}
+      onEditEvent={onEditEvent}
     />,
   );
   await view.findByText('attendancePage.blocksTitle');
-  await act(async () => fireEvent.press(view.getByText('+ attendancePage.blocks.information')));
+  expect(view.queryByText('attendancePage.addBlock')).toBeNull();
+  expect(view.queryByText('+ attendancePage.blocks.faq')).toBeNull();
   await act(async () =>
-    fireEvent.changeText(view.getByLabelText('attendancePage.heading'), 'Bring a notebook'),
+    fireEvent.press(view.getByLabelText('attendancePage.editBlock attendancePage.blocks.title')),
   );
-  await act(async () => fireEvent.press(view.getByText('ES')));
-  await act(async () =>
-    fireEvent.changeText(view.getByLabelText('attendancePage.heading'), 'Trae un cuaderno'),
-  );
-  await act(async () => fireEvent.press(view.getByText('attendancePage.half')));
+  expect(view.queryByLabelText('attendancePage.heading')).toBeNull();
+  expect(view.queryByText('common.remove')).toBeNull();
+  await act(async () => fireEvent.press(view.getByText('attendancePage.lines.start')));
+  await act(async () => fireEvent.press(view.getByText('attendancePage.weights.2')));
   await act(async () => fireEvent.press(view.getByText('attendancePage.large')));
+  await act(async () => fireEvent.press(view.getByText('1200 px')));
   await act(async () =>
-    fireEvent.press(view.getByLabelText('attendancePage.moveUp attendancePage.blocks.information')),
+    fireEvent.press(view.getByLabelText('attendancePage.moveUp attendancePage.blocks.title')),
   );
+  await act(async () => fireEvent.press(view.getByText('attendancePage.editEvent')));
+  expect(onEditEvent).toHaveBeenCalledTimes(1);
   await act(async () => fireEvent.press(view.getByText('attendancePage.publish')));
   await waitFor(() => expect(publishPage).toHaveBeenCalledWith('queue', 2));
   const document = jest.mocked(savePageDraft).mock.calls[0][1];
-  const info = document.blocks[4];
-  expect(info.type).toBe('information');
-  expect(info.width).toBe('half');
-  expect(info.size).toBe('large');
-  expect(info.content?.translations).toEqual({
-    en: { heading: 'Bring a notebook' },
-    es: { heading: 'Trae un cuaderno' },
+  expect(document.blocks).toHaveLength(9);
+  expect(document.blocks[0]).toMatchObject({
+    type: 'title',
+    width: 'shared',
+    weight: 2,
+    size: 'large',
   });
-  expect(document.blocks.filter((block) => block.type === 'rsvp')).toHaveLength(1);
+  expect(document.blocks.find((block) => block.type === 'cover')).toMatchObject({
+    width: 'full',
+    size: 'normal',
+  });
+  expect(document.theme.maxWidth).toBe(1200);
+  expect(JSON.stringify(document)).not.toContain('content');
 });

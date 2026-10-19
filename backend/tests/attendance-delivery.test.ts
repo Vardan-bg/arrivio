@@ -303,9 +303,12 @@ describe('durable attendance delivery', () => {
       where attendance_occurrence_id = ${id} and type = 'attendance_confirmation'`;
     expect((await dispatchAttendancePending()).sent).toBe(1);
     expect(send).toHaveBeenCalledTimes(1);
-    await sql`update notifications set status = 'failed', attempts = 1, next_attempt_at = now(), delivery_started_at = now() - interval '24 hours'
+    // Use one clock: Postgres now() can be a fraction of a millisecond ahead of JS Date.
+    const retryAt = new Date(Date.now() + 1_000);
+    const deliveryStarted = new Date(retryAt.getTime() - 24 * 60 * 60_000);
+    await sql`update notifications set status = 'failed', attempts = 1, next_attempt_at = ${retryAt}, delivery_started_at = ${deliveryStarted}
       where attendance_occurrence_id = ${id} and type = 'attendance_confirmation'`;
-    expect((await dispatchAttendancePending()).failed).toBe(1);
+    expect((await dispatchAttendancePending(retryAt)).failed).toBe(1);
     expect(send).toHaveBeenCalledTimes(1);
     const [job] =
       await sql`select sent_error, attempts from notifications where attendance_occurrence_id = ${id} and type = 'attendance_confirmation'`;

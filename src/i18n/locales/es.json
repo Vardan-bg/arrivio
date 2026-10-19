@@ -1368,7 +1368,7 @@
   },
   "attendancePage": {
     "title": "Constructor de página del evento",
-    "hint": "Crea tu página con bloques. El borrador se guarda automáticamente; los visitantes verán los cambios cuando publiques.",
+    "hint": "Organiza los campos existentes. Edita su contenido en el editor del evento.",
     "status": {
       "loading": "Cargando borrador…",
       "saved": "Borrador guardado",
@@ -1394,19 +1394,18 @@
       "class": "Clase"
     },
     "blocksTitle": "Tus bloques",
-    "moveHint": "Arrastra para reordenar en la web o usa las flechas. Los bloques de media anchura se apilan en el móvil.",
-    "hidden": "Oculto",
+    "moveHint": "Arrastra para reordenar en la web o usa las flechas. Las filas compartidas se ajustan a las pantallas pequeñas.",
     "editBlock": "Editar bloque",
     "moveUp": "Subir",
     "moveDown": "Bajar",
-    "addBlock": "Añadir bloque",
     "blocks": {
-      "hero": "Portada y título",
-      "event-details": "Fecha y lugar",
-      "about": "Sobre el evento",
-      "image": "Imagen",
-      "information": "Información",
-      "faq": "Preguntas y respuestas",
+      "cover": "Imagen de portada",
+      "title": "Título del evento",
+      "event-details": "Fecha y hora",
+      "location": "Ubicación",
+      "about": "Descripción",
+      "capacity": "Aforo",
+      "category": "Categoría",
       "organizer": "Organizador",
       "rsvp": "Inscripción"
     },
@@ -1415,21 +1414,21 @@
         "title": "Título del evento",
         "cover": "Portada del evento",
         "description": "Descripción del evento",
-        "venue": "Lugar del evento"
+        "venue": "Ubicación del evento",
+        "category": "Categoría del evento"
       },
       "organizer": {
         "name": "Nombre del organizador"
       },
       "occurrence": {
-        "timeRange": "Fecha y hora del evento"
+        "timeRange": "Fecha y hora del evento",
+        "capacity": "Aforo del evento"
       },
       "registration": {
         "action": "Formulario de inscripción"
       }
     },
-    "width": "Anchura del bloque",
     "full": "Anchura completa",
-    "half": "Media anchura",
     "size": "Tamaño del bloque",
     "compact": "Compacto",
     "normal": "Normal",
@@ -1437,17 +1436,6 @@
     "airy": "Amplio",
     "linkedFields": "Campos vinculados del evento",
     "editEvent": "Editar detalles del evento",
-    "contentLanguage": "Idioma del contenido",
-    "fallbackHint": "Las traducciones que faltan usan el idioma original. La vista previa sigue este idioma.",
-    "customText": "Texto propio",
-    "heading": "Encabezado",
-    "text": "Texto",
-    "uploadImage": "Imagen propia",
-    "alt": "Descripción de imagen",
-    "caption": "Pie de imagen",
-    "question": "Pregunta",
-    "answer": "Respuesta",
-    "addQuestion": "Añadir pregunta",
     "show": "Mostrar bloque",
     "hide": "Ocultar bloque",
     "palette": "Color de acento",
@@ -1464,11 +1452,28 @@
     "desktop": "Escritorio",
     "phone": "Móvil",
     "registrationHint": "Aquí aparecerán el formulario de inscripción y la confirmación. Cambiar el diseño mantiene la inscripción funcionando.",
-    "whenWhere": "Cuándo y dónde",
     "noDate": "Añade una fecha al evento para ver aquí el horario.",
     "about": "Sobre el evento",
     "organizer": "Organizado por",
-    "faq": "Preguntas y respuestas"
+    "lineLayout": "Diseño de la fila",
+    "lines": {
+      "full": "Fila completa",
+      "start": "Iniciar fila compartida",
+      "share": "Compartir fila anterior"
+    },
+    "widthShare": "Ancho dentro de la fila",
+    "weights": {
+      "1": "Normal",
+      "2": "Más ancho",
+      "3": "El más ancho"
+    },
+    "responsiveHint": "Comparte una fila con cualquier número de bloques. Se ajustan en orden de lectura cuando la pantalla se estrecha.",
+    "maxWidth": "Ancho máximo de la página",
+    "maxWidthHint": "La página permanece centrada y ocupa las pantallas pequeñas. La vista previa de escritorio usa este ancho.",
+    "tablet": "Tableta",
+    "when": "Fecha y hora",
+    "location": "Ubicación",
+    "hidden": "Oculto"
   },
   "attendanceAnnouncement": {
     "open": "Escribir una actualización del evento",

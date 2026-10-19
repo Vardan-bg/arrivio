@@ -36,6 +36,23 @@ it('fails a build read when the published layout cannot be loaded instead of sil
     .mockRejectedValueOnce(new Error('Unavailable'));
   await expect(getPublicEvent('event')).rejects.toThrow('Unavailable');
 });
+it('keeps retired custom blocks out of a legacy publication hydration payload', async () => {
+  get.mockResolvedValueOnce([{ id: 'legacy-event', queue_id: 'queue' }]).mockResolvedValueOnce([
+    {
+      queue_id: 'queue',
+      revision: 1,
+      published_at: '2026-10-19T00:00:00Z',
+      document: {
+        schemaVersion: 1,
+        theme: { palette: 'system', spacing: 'normal' },
+        blocks: [{ id: 'custom', type: 'faq', content: { question: 'Retired custom content' } }],
+      },
+    },
+  ]);
+  const event = await getPublicEvent('legacy-event');
+  expect(event?.page?.document.schemaVersion).toBe(2);
+  expect(JSON.stringify(event)).not.toContain('Retired custom content');
+});
 
 it('batches layout reads for a large event export while caching the matching published revision', async () => {
   const events = Array.from({ length: 201 }, (_, index) => ({

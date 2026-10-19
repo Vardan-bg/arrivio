@@ -7,6 +7,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { Button } from '@/components/button';
 import { AttendancePageRenderer } from '@/components/attendance-page-renderer';
 import { defaultAttendancePage } from '@/lib/attendance-page';
+import { attendancePageMaxWidth } from '@/lib/attendance-page-layout';
 import { QRCodeDisplay } from '@/components/qr-code';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { ThemedInput } from '@/components/themed-input';
@@ -213,6 +214,10 @@ export default function AttendanceEventScreen() {
       <PublicShell
         title={name}
         hideTitle
+        contentMaxWidth={
+          attendancePageMaxWidth(publicEvent.page?.document ?? defaultAttendancePage()) +
+          Spacing.four * 2
+        }
         titleHref={`${lhref('/queues/', locale)}${publicEvent.queue_id}`}
       >
         <EntitySeo kind="event" id={id} locale={locale} />
@@ -227,7 +232,15 @@ export default function AttendanceEventScreen() {
             category: q?.category,
             coverImageUrl: q?.cover_image_url,
             organizer: orgText?.name,
-            venue: [qText?.address, qText?.city, qText?.country].filter(Boolean).join(', '),
+            venue: [
+              qText?.address,
+              qText?.city,
+              qText?.state_region,
+              qText?.postcode,
+              qText?.country,
+            ]
+              .filter(Boolean)
+              .join(', '),
             startsAt: publicEvent.starts_at,
             endsAt: publicEvent.ends_at,
             timezone: publicEvent.timezone,
@@ -267,7 +280,13 @@ export default function AttendanceEventScreen() {
     );
   }
 
-  const location = [occurrence.address, occurrence.city, occurrence.country]
+  const location = [
+    occurrence.address,
+    occurrence.city,
+    occurrence.stateRegion,
+    occurrence.postcode,
+    occurrence.country,
+  ]
     .filter(Boolean)
     .join(', ');
 
@@ -278,7 +297,14 @@ export default function AttendanceEventScreen() {
       <RefreshableScrollView
         refreshing={refreshing}
         onRefresh={onRefresh}
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            maxWidth:
+              attendancePageMaxWidth(occurrence.page?.document ?? defaultAttendancePage()) +
+              Spacing.four * 2,
+          },
+        ]}
       >
         <AttendancePageRenderer
           document={occurrence.page?.document ?? defaultAttendancePage()}

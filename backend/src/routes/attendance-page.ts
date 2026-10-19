@@ -1,7 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { sql } from '../db';
 import { checkedPage, getPublishedAttendancePage } from '../lib/attendance-page';
-import { defaultAttendancePage, type AttendancePageDocument } from '../shared/attendance-page';
+import {
+  defaultAttendancePage,
+  normalizeAttendancePage,
+  type AttendancePageDocument,
+} from '../shared/attendance-page';
 
 type DraftRow = { draft: AttendancePageDocument; draft_revision: number };
 class PageError extends Error {
@@ -75,7 +79,7 @@ export async function attendancePageRoutes(app: FastifyInstance) {
             if ((page?.draft_revision ?? 0) !== expected) throw new PageError(409, 'page_conflict');
             if (action === 'publish') {
               if (!page) throw new PageError(400, 'save_before_publishing');
-              const document = checkedPage(page.draft, request.userId);
+              const document = checkedPage(page.draft);
               if (!document) throw new PageError(400, 'invalid_page');
               const [snapshot] = await tx<{ revision: number; published_at: Date }[]>`
                 insert into attendance_page_revisions (queue_id, revision, document, published_by)
@@ -98,9 +102,9 @@ export async function attendancePageRoutes(app: FastifyInstance) {
                 { document: AttendancePageDocument }[]
               >`select document from attendance_page_revisions where id = ${body.revisionId} and queue_id = ${request.params.id}`;
               if (!snapshot) throw new PageError(404, 'not_found');
-              value = snapshot.document;
+              value = normalizeAttendancePage(snapshot.document) ?? snapshot.document;
             }
-            const document = checkedPage(value, request.userId);
+            const document = checkedPage(value);
             if (!document) throw new PageError(400, 'invalid_page');
             await tx`insert into attendance_pages (queue_id, draft, draft_revision) values (${request.params.id}, ${tx.json(JSON.parse(JSON.stringify(document)))}, ${expected + 1})
               on conflict (queue_id) do update set draft = excluded.draft, draft_revision = excluded.draft_revision, updated_at = now()`;

@@ -19,6 +19,7 @@ export function PublicShell({
   description,
   titleHref,
   hideTitle = false,
+  contentMaxWidth = MaxWideWidth,
   children,
 }: {
   title: string;
@@ -27,6 +28,8 @@ export function PublicShell({
   titleHref?: string;
   /** A shared event renderer supplies its own accessible heading. */
   hideTitle?: boolean;
+  /** Content cap including the shell's horizontal padding. */
+  contentMaxWidth?: number;
   children?: React.ReactNode;
 }) {
   // URL locale from the path itself: taken from params it would be reliable
@@ -48,7 +51,7 @@ export function PublicShell({
         </PublicLink>
         <HeaderLocaleAuth />
       </View>
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={[styles.body, { maxWidth: contentMaxWidth }]}>
         {!hideTitle &&
           (titleHref ? (
             <PublicLink href={titleHref} label={title}>

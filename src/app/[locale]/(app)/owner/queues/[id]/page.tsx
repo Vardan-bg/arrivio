@@ -63,7 +63,9 @@ export default function AttendancePageEditorScreen() {
               category: queue.category,
               coverImageUrl: queue.cover_image_url,
               organizer: queue.organization_name,
-              venue: [queue.address, queue.city, queue.country].filter(Boolean).join(', '),
+              venue: [queue.address, queue.city, queue.state_region, queue.postcode, queue.country]
+                .filter(Boolean)
+                .join(', '),
               startsAt: data?.occurrence?.startsAt,
               endsAt: data?.occurrence?.endsAt,
               timezone: data?.occurrence?.timezone,

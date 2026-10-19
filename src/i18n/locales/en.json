@@ -1368,7 +1368,7 @@
   },
   "attendancePage": {
     "title": "Event page builder",
-    "hint": "Build your page with blocks. Draft changes save automatically; visitors see them only after you publish.",
+    "hint": "Arrange the existing event fields. Edit their content in the event editor.",
     "status": {
       "loading": "Loading draft…",
       "saved": "Draft saved",
@@ -1394,19 +1394,18 @@
       "class": "Class"
     },
     "blocksTitle": "Your blocks",
-    "moveHint": "Drag to reorder on web, or use the arrow buttons. Half-width blocks stack on phones.",
-    "hidden": "Hidden",
+    "moveHint": "Drag to reorder on web, or use the arrow buttons. Shared lines wrap to fit smaller screens.",
     "editBlock": "Edit block",
     "moveUp": "Move up",
     "moveDown": "Move down",
-    "addBlock": "Add a block",
     "blocks": {
-      "hero": "Cover & title",
-      "event-details": "Date & location",
-      "about": "About the event",
-      "image": "Image",
-      "information": "Information",
-      "faq": "Questions & answers",
+      "cover": "Cover image",
+      "title": "Event title",
+      "event-details": "Date and time",
+      "location": "Location",
+      "about": "Description",
+      "capacity": "Capacity",
+      "category": "Category",
       "organizer": "Organizer",
       "rsvp": "Registration"
     },
@@ -1415,21 +1414,21 @@
         "title": "Event title",
         "cover": "Event cover",
         "description": "Event description",
-        "venue": "Event location"
+        "venue": "Event location",
+        "category": "Event category"
       },
       "organizer": {
         "name": "Organizer name"
       },
       "occurrence": {
-        "timeRange": "Event date & time"
+        "timeRange": "Event date & time",
+        "capacity": "Event capacity"
       },
       "registration": {
         "action": "Live RSVP form"
       }
     },
-    "width": "Block width",
     "full": "Full width",
-    "half": "Half width",
     "size": "Block size",
     "compact": "Compact",
     "normal": "Regular",
@@ -1437,17 +1436,6 @@
     "airy": "Spacious",
     "linkedFields": "Linked event fields",
     "editEvent": "Edit event details",
-    "contentLanguage": "Content language",
-    "fallbackHint": "Missing translations use the original language. Preview follows this language.",
-    "customText": "Own text",
-    "heading": "Heading",
-    "text": "Text",
-    "uploadImage": "Own image",
-    "alt": "Image description",
-    "caption": "Caption",
-    "question": "Question",
-    "answer": "Answer",
-    "addQuestion": "Add a question",
     "show": "Show block",
     "hide": "Hide block",
     "palette": "Accent color",
@@ -1464,11 +1452,28 @@
     "desktop": "Desktop",
     "phone": "Phone",
     "registrationHint": "Your live RSVP form and confirmation appear here. Changing the layout keeps registration working.",
-    "whenWhere": "When & where",
     "noDate": "Add an event date to see the schedule here.",
     "about": "About the event",
     "organizer": "Hosted by",
-    "faq": "Questions & answers"
+    "lineLayout": "Line layout",
+    "lines": {
+      "full": "Full line",
+      "start": "Start a shared line",
+      "share": "Share previous line"
+    },
+    "widthShare": "Width within the line",
+    "weights": {
+      "1": "Standard",
+      "2": "Wider",
+      "3": "Widest"
+    },
+    "responsiveHint": "Share a line with any number of blocks. They wrap in reading order when the screen gets narrower.",
+    "maxWidth": "Maximum page width",
+    "maxWidthHint": "The page stays centered and fills smaller screens. Desktop preview uses this width.",
+    "tablet": "Tablet",
+    "when": "Date and time",
+    "location": "Location",
+    "hidden": "Hidden"
   },
   "attendanceAnnouncement": {
     "open": "Write an event update",

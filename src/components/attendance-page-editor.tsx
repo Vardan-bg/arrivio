@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
@@ -7,24 +7,18 @@ import {
 } from '@/components/attendance-page-renderer';
 import { Button } from '@/components/button';
 import { PageBlockDrag } from '@/components/page-block-drag';
-import { QueueCoverPicker } from '@/components/queue-cover-picker';
 import { PickerModal } from '@/components/picker-modal';
 import { DEFAULT_LANGUAGES, type Language } from '@/lib/i18n/languages';
-import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { useAttendancePageDraft } from '@/hooks/use-attendance-page-draft';
 import { useTheme } from '@/hooks/use-theme';
 import {
-  createPageBlock,
-  defaultAttendancePage,
-  movePageBlock,
-  pageBlockText,
-  type PageBlock,
-  type PageBlockType,
-  type PageText,
-} from '@/lib/attendance-page';
+  attendancePageMaxWidth,
+  PAGE_MAX_WIDTHS,
+  setPageBlockLine,
+} from '@/lib/attendance-page-layout';
+import { defaultAttendancePage, movePageBlock, type PageBlock } from '@/lib/attendance-page';
 
-const extraTypes: PageBlockType[] = ['information', 'image', 'faq', 'about', 'organizer'];
 export function AttendancePageEditor({
   queueId,
   locale,
@@ -48,16 +42,14 @@ export function AttendancePageEditor({
   const theme = useTheme();
   const draft = useAttendancePageDraft(queueId);
   const [selected, setSelected] = useState<string | null>(null);
-  const [phone, setPhone] = useState(false);
+  const [preview, setPreview] = useState<'desktop' | 'tablet' | 'phone'>('desktop');
   const [editLocale, setEditLocale] = useState(locale);
   function chooseLocale(language: string) {
     setEditLocale(language);
     onPreviewLocaleChange?.(language);
   }
-  const nextId = useRef(0);
   const document = draft.document;
   const block = document?.blocks.find((item) => item.id === selected);
-  const text = block ? pageBlockText(block, editLocale) : {};
   const compactButton = { fontSize: 13, lineHeight: 18 };
   const label = (type: string) => t(`attendancePage.blocks.${type}`);
   const field = (name: string) => t(`attendancePage.fields.${name}`);
@@ -69,31 +61,6 @@ export function AttendancePageEditor({
         item.id === block.id ? { ...item, ...changes } : item,
       ),
     });
-  }
-  function updateText(changes: Partial<PageText>) {
-    if (!block) return;
-    const content = block.content ?? { sourceLocale, translations: { [sourceLocale]: {} } };
-    updateBlock({
-      content: {
-        ...content,
-        translations: {
-          ...content.translations,
-          [editLocale]: { ...content.translations[editLocale], ...changes },
-        },
-      },
-    });
-  }
-  function add(type: PageBlockType) {
-    if (!document || document.blocks.length >= 20) return;
-    nextId.current += 1;
-    while (document.blocks.some((item) => item.id === `block-new-${nextId.current}`))
-      nextId.current += 1;
-    const id = `block-new-${nextId.current}`;
-    draft.change({
-      ...document,
-      blocks: [...document.blocks, createPageBlock(type, id, sourceLocale)],
-    });
-    setSelected(id);
   }
   if (!document)
     return (
@@ -234,35 +201,56 @@ export function AttendancePageEditor({
               </View>
             </PageBlockDrag>
           ))}
-          <ThemedText type="smallBold">{t('attendancePage.addBlock')}</ThemedText>
-          <View style={styles.row}>
-            {extraTypes.map((type) => (
-              <Button
-                key={type}
-                title={`+ ${label(type)}`}
-                textStyle={compactButton}
-                variant="secondary"
-                disabled={draft.busy || document.blocks.length >= 20}
-                onPress={() => add(type)}
-              />
-            ))}
-          </View>
           {!!block && (
             <View testID="block-inspector" style={[styles.panel, { borderColor: theme.border }]}>
               <ThemedText style={styles.heading}>{label(block.type)}</ThemedText>
-              <ThemedText type="small">{t('attendancePage.width')}</ThemedText>
+              <ThemedText type="small">{t('attendancePage.lineLayout')}</ThemedText>
               <View style={styles.row}>
-                {(['full', 'half'] as const).map((width) => (
+                {(['full', 'start', 'share'] as const).map((mode) => (
                   <Button
-                    key={width}
-                    title={t(`attendancePage.${width}`)}
+                    key={mode}
+                    title={t(`attendancePage.lines.${mode}`)}
                     textStyle={compactButton}
-                    variant={block.width === width ? 'primary' : 'secondary'}
-                    disabled={draft.busy}
-                    onPress={() => updateBlock({ width })}
+                    variant={
+                      (
+                        mode === 'full'
+                          ? block.width === 'full'
+                          : mode === 'start'
+                            ? block.width === 'shared' && block.newLine
+                            : block.width !== 'full' && !block.newLine
+                      )
+                        ? 'primary'
+                        : 'secondary'
+                    }
+                    disabled={
+                      draft.busy ||
+                      (mode === 'share' &&
+                        !document.blocks
+                          .slice(0, document.blocks.indexOf(block))
+                          .some((item) => !item.hidden))
+                    }
+                    onPress={() => draft.change(setPageBlockLine(document, block.id, mode))}
                   />
                 ))}
               </View>
+              {block.width !== 'full' && (
+                <>
+                  <ThemedText type="small">{t('attendancePage.widthShare')}</ThemedText>
+                  <View style={styles.row}>
+                    {[1, 2, 3].map((weight) => (
+                      <Button
+                        key={weight}
+                        title={t(`attendancePage.weights.${weight}`)}
+                        textStyle={compactButton}
+                        variant={(block.weight ?? 1) === weight ? 'primary' : 'secondary'}
+                        disabled={draft.busy}
+                        onPress={() => updateBlock({ width: 'shared', weight })}
+                      />
+                    ))}
+                  </View>
+                </>
+              )}
+              <ThemedText type="small">{t('attendancePage.responsiveHint')}</ThemedText>
               <ThemedText type="small">{t('attendancePage.size')}</ThemedText>
               <View style={styles.row}>
                 {(['compact', 'normal', 'large'] as const).map((size) => (
@@ -292,177 +280,7 @@ export function AttendancePageEditor({
                   />
                 </>
               )}
-              {['information', 'faq', 'image'].includes(block.type) && (
-                <>
-                  <ThemedText type="small">{t('attendancePage.contentLanguage')}</ThemedText>
-                  <View style={styles.row}>
-                    {[...new Set([sourceLocale, locale, 'en', 'es'])].map((language) => (
-                      <Button
-                        key={language}
-                        title={language.toUpperCase()}
-                        textStyle={compactButton}
-                        variant={editLocale === language ? 'primary' : 'secondary'}
-                        onPress={() => chooseLocale(language)}
-                      />
-                    ))}
-                  </View>
-                  <PickerModal
-                    value={editLocale}
-                    options={[
-                      ...new Set([sourceLocale, ...languages.map((language) => language.code)]),
-                    ].map((code) => ({
-                      value: code,
-                      label:
-                        languages.find((language) => language.code === code)?.nativeName ?? code,
-                    }))}
-                    onSelect={chooseLocale}
-                  />
-                  <ThemedText type="small">{t('attendancePage.fallbackHint')}</ThemedText>
-                </>
-              )}
-              {block.type === 'information' && (
-                <>
-                  <View style={styles.row}>
-                    <Button
-                      title={t('attendancePage.customText')}
-                      variant={!block.bindings.text ? 'primary' : 'secondary'}
-                      textStyle={compactButton}
-                      onPress={() => updateBlock({ bindings: {} })}
-                    />
-                    <Button
-                      title={field('event.description')}
-                      variant={block.bindings.text ? 'primary' : 'secondary'}
-                      textStyle={compactButton}
-                      onPress={() => updateBlock({ bindings: { text: 'event.description' } })}
-                    />
-                  </View>
-                  {!block.bindings.text && (
-                    <>
-                      <ThemedInput
-                        accessibilityLabel={t('attendancePage.heading')}
-                        placeholder={t('attendancePage.heading')}
-                        value={text.heading ?? ''}
-                        onChangeText={(heading) => updateText({ heading })}
-                        maxLength={200}
-                        editable={!draft.busy}
-                      />
-                      <ThemedInput
-                        accessibilityLabel={t('attendancePage.text')}
-                        placeholder={t('attendancePage.text')}
-                        value={text.text ?? ''}
-                        multiline
-                        onChangeText={(text) => updateText({ text })}
-                        maxLength={4000}
-                        editable={!draft.busy}
-                      />
-                    </>
-                  )}
-                </>
-              )}
-              {block.type === 'image' && (
-                <>
-                  <View style={styles.row}>
-                    <Button
-                      title={t('attendancePage.uploadImage')}
-                      textStyle={compactButton}
-                      variant={!block.bindings.image ? 'primary' : 'secondary'}
-                      onPress={() => updateBlock({ bindings: {} })}
-                    />
-                    <Button
-                      title={field('event.cover')}
-                      textStyle={compactButton}
-                      variant={block.bindings.image ? 'primary' : 'secondary'}
-                      onPress={() => updateBlock({ bindings: { image: 'event.cover' } })}
-                    />
-                  </View>
-                  {!block.bindings.image && (
-                    <QueueCoverPicker
-                      value={text.imageUrl || null}
-                      onChange={(imageUrl) => updateText({ imageUrl: imageUrl || '' })}
-                      disabled={draft.busy}
-                    />
-                  )}
-                  <ThemedInput
-                    placeholder={t('attendancePage.alt')}
-                    accessibilityLabel={t('attendancePage.alt')}
-                    value={text.alt ?? ''}
-                    onChangeText={(alt) => updateText({ alt })}
-                    maxLength={200}
-                    editable={!draft.busy}
-                  />
-                  <ThemedInput
-                    placeholder={t('attendancePage.caption')}
-                    accessibilityLabel={t('attendancePage.caption')}
-                    value={text.caption ?? ''}
-                    onChangeText={(caption) => updateText({ caption })}
-                    maxLength={200}
-                    editable={!draft.busy}
-                  />
-                </>
-              )}
-              {block.type === 'faq' && (
-                <>
-                  <ThemedInput
-                    placeholder={t('attendancePage.heading')}
-                    accessibilityLabel={t('attendancePage.heading')}
-                    value={text.heading ?? ''}
-                    onChangeText={(heading) => updateText({ heading })}
-                    maxLength={200}
-                    editable={!draft.busy}
-                  />
-                  {(text.items ?? []).map((item, index) => (
-                    <View key={index} style={styles.panel}>
-                      <ThemedInput
-                        placeholder={t('attendancePage.question')}
-                        accessibilityLabel={`${t('attendancePage.question')} ${index + 1}`}
-                        value={item.question}
-                        maxLength={200}
-                        onChangeText={(question) =>
-                          updateText({
-                            items: text.items!.map((entry, i) =>
-                              i === index ? { ...entry, question } : entry,
-                            ),
-                          })
-                        }
-                        editable={!draft.busy}
-                      />
-                      <ThemedInput
-                        placeholder={t('attendancePage.answer')}
-                        accessibilityLabel={`${t('attendancePage.answer')} ${index + 1}`}
-                        value={item.answer}
-                        multiline
-                        maxLength={2000}
-                        onChangeText={(answer) =>
-                          updateText({
-                            items: text.items!.map((entry, i) =>
-                              i === index ? { ...entry, answer } : entry,
-                            ),
-                          })
-                        }
-                        editable={!draft.busy}
-                      />
-                      <Button
-                        title={t('common.remove')}
-                        variant="secondary"
-                        textStyle={compactButton}
-                        onPress={() =>
-                          updateText({ items: text.items!.filter((_, i) => i !== index) })
-                        }
-                      />
-                    </View>
-                  ))}
-                  <Button
-                    title={t('attendancePage.addQuestion')}
-                    variant="secondary"
-                    textStyle={compactButton}
-                    disabled={(text.items?.length ?? 0) >= 10 || draft.busy}
-                    onPress={() =>
-                      updateText({ items: [...(text.items ?? []), { question: '', answer: '' }] })
-                    }
-                  />
-                </>
-              )}
-              {!['hero', 'event-details', 'rsvp'].includes(block.type) && (
+              {!['title', 'event-details', 'rsvp'].includes(block.type) && (
                 <View style={styles.row}>
                   <Button
                     title={t(block.hidden ? 'attendancePage.show' : 'attendancePage.hide')}
@@ -470,19 +288,6 @@ export function AttendancePageEditor({
                     textStyle={compactButton}
                     disabled={draft.busy}
                     onPress={() => updateBlock({ hidden: !block.hidden })}
-                  />
-                  <Button
-                    title={t('common.remove')}
-                    variant="danger"
-                    textStyle={compactButton}
-                    disabled={draft.busy}
-                    onPress={() => {
-                      draft.change({
-                        ...document,
-                        blocks: document.blocks.filter((item) => item.id !== block.id),
-                      });
-                      setSelected(null);
-                    }}
                   />
                 </View>
               )}
@@ -531,27 +336,53 @@ export function AttendancePageEditor({
           )}
         </View>
         <View style={styles.previewColumn}>
+          <ThemedText type="smallBold">{t('attendancePage.maxWidth')}</ThemedText>
+          <View style={styles.row}>
+            {PAGE_MAX_WIDTHS.map((maxWidth) => (
+              <Button
+                key={maxWidth}
+                title={`${maxWidth} px`}
+                textStyle={compactButton}
+                variant={attendancePageMaxWidth(document) === maxWidth ? 'primary' : 'secondary'}
+                disabled={draft.busy}
+                onPress={() =>
+                  draft.change({ ...document, theme: { ...document.theme, maxWidth } })
+                }
+              />
+            ))}
+          </View>
+          <ThemedText type="small">{t('attendancePage.maxWidthHint')}</ThemedText>
           <View style={styles.row}>
             <ThemedText style={styles.heading}>{t('attendancePage.preview')}</ThemedText>
-            <Button
-              title={t('attendancePage.desktop')}
-              textStyle={compactButton}
-              variant={!phone ? 'primary' : 'secondary'}
-              onPress={() => setPhone(false)}
-            />
-            <Button
-              title={t('attendancePage.phone')}
-              textStyle={compactButton}
-              variant={phone ? 'primary' : 'secondary'}
-              onPress={() => setPhone(true)}
-            />
+            {(['desktop', 'tablet', 'phone'] as const).map((device) => (
+              <Button
+                key={device}
+                title={t(`attendancePage.${device}`)}
+                textStyle={compactButton}
+                variant={preview === device ? 'primary' : 'secondary'}
+                onPress={() => setPreview(device)}
+              />
+            ))}
           </View>
+          <PickerModal
+            value={editLocale}
+            options={languages.map((language) => ({
+              value: language.code,
+              label: language.nativeName,
+            }))}
+            onSelect={chooseLocale}
+          />
           <ScrollView horizontal contentContainerStyle={styles.previewScroll}>
             <View
               style={[
                 styles.preview,
                 {
-                  width: phone ? 350 : 760,
+                  width:
+                    preview === 'phone'
+                      ? 350
+                      : preview === 'tablet'
+                        ? 800
+                        : attendancePageMaxWidth(document) + 32,
                   backgroundColor: theme.backgroundElement,
                   borderColor: theme.border,
                 },
@@ -561,7 +392,7 @@ export function AttendancePageEditor({
                 document={document}
                 context={context}
                 locale={editLocale}
-                forceSingleColumn={phone}
+                forceSingleColumn={preview === 'phone'}
                 rsvpSlot={
                   <View style={styles.panel}>
                     <ThemedText style={styles.heading}>{t('attendance.rsvpTitle')}</ThemedText>

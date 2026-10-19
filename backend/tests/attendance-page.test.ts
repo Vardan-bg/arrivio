@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { sql } from '../src/db';
-import { config } from '../src/config';
-import { defaultAttendancePage, createPageBlock } from '../src/shared/attendance-page';
+import { defaultAttendancePage } from '../src/shared/attendance-page';
 import {
   auth,
   cleanupFixture,
@@ -118,35 +117,50 @@ describe('attendance page publishing', () => {
     expect((await request('GET', '', undefined, null)).json().page.revision).toBe(2);
     expect((await request('POST', '/publish', { expectedRevision: 3 })).statusCode).toBe(200);
   });
-  it('rejects private bindings and arbitrary or foreign image paths while accepting own uploads', async () => {
+  it('round-trips shared rows, relative widths and the public container cap through publishing', async () => {
     const document = defaultAttendancePage();
-    document.blocks[0].bindings.title = 'registration.guestEmail';
+    document.theme.maxWidth = 1440;
+    document.blocks = document.blocks.map((block, index) => ({
+      ...block,
+      width: 'shared',
+      newLine: index === 0,
+      weight: index === 1 ? 3 : 1,
+    }));
+    expect((await save(0, document)).statusCode).toBe(200);
+    expect((await request('GET', '/draft')).json().document).toEqual(document);
+    expect((await request('GET', '', undefined, null)).json().page).toBeNull();
+    expect((await request('POST', '/publish', { expectedRevision: 1 })).statusCode).toBe(200);
+    expect((await request('GET', '', undefined, null)).json().page.document).toEqual(document);
+    document.theme.maxWidth = 5000;
+    expect((await save(1, document)).statusCode).toBe(400);
+    expect((await request('GET', '', undefined, null)).json().page.document.theme.maxWidth).toBe(
+      1440,
+    );
+  });
+  it('accepts only bound event fields and rejects constructor-owned text, images and FAQ', async () => {
+    const document = defaultAttendancePage();
+    document.blocks[1].bindings.title = 'registration.guestEmail';
     expect((await save(0, document)).statusCode).toBe(400);
-    const image = createPageBlock('image', 'test-image');
-    for (const url of [
-      'https://tracker.example/a.png',
-      `${config.supabaseUrl}/storage/v1/object/public/queue-covers/${stranger.id}/x.png`,
-      `${config.supabaseUrl}/storage/v1/object/public/queue-covers/${owner.id}/../x.png`,
-    ]) {
-      image.content!.translations.en.imageUrl = url;
+    for (const type of ['faq', 'information', 'image']) {
+      const value = {
+        ...defaultAttendancePage(),
+        blocks: defaultAttendancePage().blocks.map((block, index) =>
+          index === 0 ? { ...block, type } : block,
+        ),
+      };
       expect(
-        (
-          await save(0, {
-            ...defaultAttendancePage(),
-            blocks: [...defaultAttendancePage().blocks, image],
-          })
-        ).statusCode,
+        (await request('PUT', '/draft', { expectedRevision: 0, document: value })).statusCode,
       ).toBe(400);
     }
-    image.content!.translations.en.imageUrl = `${config.supabaseUrl}/storage/v1/object/public/queue-covers/${owner.id}/x.png`;
+    const value = {
+      ...defaultAttendancePage(),
+      blocks: defaultAttendancePage().blocks.map((block, index) =>
+        index === 0 ? { ...block, content: { imageUrl: 'https://tracker.example/a.png' } } : block,
+      ),
+    };
     expect(
-      (
-        await save(0, {
-          ...defaultAttendancePage(),
-          blocks: [...defaultAttendancePage().blocks, image],
-        })
-      ).statusCode,
-    ).toBe(200);
+      (await request('PUT', '/draft', { expectedRevision: 0, document: value })).statusCode,
+    ).toBe(400);
   });
   it('denies direct draft/history reads and publication writes, and hides inactive publications', async () => {
     await save();
@@ -178,6 +192,50 @@ describe('attendance page publishing', () => {
     expect(unlisted).toEqual([]);
     expect((await request('GET', '', undefined, null)).json().page.revision).toBe(1);
     await sql`update queues set visibility = 'listed' where id = ${queueId}`;
+  });
+  it('reads and restores legacy designs as field-only layouts without changing their stored history', async () => {
+    const legacy = {
+      ...defaultAttendancePage(),
+      schemaVersion: 1,
+      blocks: [
+        {
+          id: 'hero',
+          type: 'hero',
+          width: 'full',
+          size: 'large',
+          bindings: { title: 'event.title', image: 'event.cover' },
+        },
+        ...defaultAttendancePage().blocks.filter(
+          (block) => !['title', 'cover'].includes(block.type),
+        ),
+        {
+          id: 'faq',
+          type: 'faq',
+          content: {
+            translations: {
+              en: { items: [{ question: 'Retired custom content', answer: 'Not a queue field' }] },
+            },
+          },
+        },
+      ],
+    };
+    const [snapshot] =
+      await sql`insert into attendance_page_revisions (queue_id, revision, document, published_by)
+      values (${queueId}, 1, ${sql.json(JSON.parse(JSON.stringify(legacy)))}, ${owner.id}) returning id`;
+    await sql`insert into attendance_page_publications (queue_id, revision, document, published_at)
+      values (${queueId}, 1, ${sql.json(JSON.parse(JSON.stringify(legacy)))}, now())`;
+    const published = (await request('GET', '', undefined, null)).json().page;
+    expect(published.document.schemaVersion).toBe(2);
+    expect(JSON.stringify(published)).not.toContain('Retired custom content');
+    const restored = await request('POST', '/restore', {
+      expectedRevision: 0,
+      revisionId: snapshot.id,
+    });
+    expect(restored.statusCode).toBe(200);
+    expect(restored.json().document.schemaVersion).toBe(2);
+    const [unchanged] =
+      await sql`select document from attendance_page_revisions where id = ${snapshot.id}`;
+    expect(unchanged.document).toEqual(legacy);
   });
   it('duplicates the published design into a private draft with fresh block ids and no dates', async () => {
     await save();

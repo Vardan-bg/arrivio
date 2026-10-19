@@ -16,6 +16,8 @@ export type AttendanceOccurrence = {
   address: string | null;
   city: string | null;
   country: string | null;
+  stateRegion?: string | null;
+  postcode?: string | null;
   organizationId: string;
   organizationName: string;
   startsAt: string;

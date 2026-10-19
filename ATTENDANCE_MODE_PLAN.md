@@ -28,8 +28,9 @@ Related: [page builder specification](./ATTENDANCE_PAGE_BUILDER_PLAN.md),
   11 delivery tests, and browser editing/delivery diagnostics at desktop and phone sizes.
   **Still open:** production sender/device proof, full staff E2E,
   waitlist claim offers, forms/groups/series/offline, import and expanded reporting.
-- **N4 web v1 implemented locally:** typed public bindings, shared renderer, eight blocks,
-  move/size/width controls, templates, phone preview, localized public text/FAQ/images,
+- **N4 web v1 implemented locally:** typed public bindings, shared renderer, nine blocks,
+  layout-only controls for existing fields, separate cover/title, responsive shared rows,
+  equal-height Flexbox cards, a centered width cap, templates and phone/tablet preview,
   private autosaved drafts, optimistic conflicts, atomic publish, history restore and design
   reuse on event duplication. Existing RSVP/confirmation/recovery stays inside the renderer.
   En/es static HTML and hydration were verified, including no-JavaScript published content
@@ -432,6 +433,8 @@ phase lists above preserve the full inventory, not a commitment to build every m
 
 Deliver after release proof, alongside the first communications improvements. Start from the
 existing event page; owners move blocks, enlarge/shrink them, preview phone/desktop and publish.
+Any block can occupy a full line or share a line with any number of existing blocks; responsive
+wrapping preserves reading order. Owners choose relative widths and a centered maximum page width.
 Bind title, dates, venue, cover, capacity/status and RSVP to real event fields. Save reusable
 designs for the next event. Detailed interaction, schema, bindings, static export and acceptance:
 [ATTENDANCE_PAGE_BUILDER_PLAN.md](./ATTENDANCE_PAGE_BUILDER_PLAN.md).

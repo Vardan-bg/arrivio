@@ -1,6 +1,10 @@
 import { seoDataId } from '@/lib/seo/data-id';
 import { restGet } from '@/lib/public/rest';
-import type { PublishedAttendancePage } from '@/lib/attendance-page';
+import {
+  normalizeAttendancePage,
+  defaultAttendancePage,
+  type PublishedAttendancePage,
+} from '@/lib/attendance-page';
 
 /** A translation row; every translatable text field lives here, including the
  *  source locale's row (`default_locale` names it). */
@@ -209,7 +213,11 @@ async function attachPublishedPages(events: PublicEvent[]) {
   const byQueue = new Map(
     pages.map((page) => [
       page.queue_id,
-      { revision: page.revision, document: page.document, publishedAt: page.published_at },
+      {
+        revision: page.revision,
+        document: normalizeAttendancePage(page.document) ?? defaultAttendancePage(),
+        publishedAt: page.published_at,
+      },
     ]),
   );
   for (const event of events) event.page = byQueue.get(event.queue_id) ?? null;

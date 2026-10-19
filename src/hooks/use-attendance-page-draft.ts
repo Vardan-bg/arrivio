@@ -7,7 +7,11 @@ import {
   savePageDraft,
   type PageDraft,
 } from '@/lib/api/attendance-page';
-import { validateAttendancePage, type AttendancePageDocument } from '@/lib/attendance-page';
+import {
+  normalizeAttendancePage,
+  validateAttendancePage,
+  type AttendancePageDocument,
+} from '@/lib/attendance-page';
 
 export function useAttendancePageDraft(queueId: string) {
   const [document, setDocument] = useState<AttendancePageDocument | null>(null);
@@ -33,17 +37,18 @@ export function useAttendancePageDraft(queueId: string) {
       await chain.current;
       const data = await getPageDraft(queueId);
       if (current.current) undo.current = [...undo.current, current.current].slice(-50);
-      current.current = data.document;
+      const next = normalizeAttendancePage(data.document) ?? data.document;
+      current.current = next;
       revision.current = data.revision;
       saved.current = JSON.stringify(data.document);
       blocked.current = false;
       redo.current = [];
       setUndoCount(undo.current.length);
       setRedoCount(0);
-      setDocument(data.document);
+      setDocument(next);
       setHistory(data.revisions);
       setPublishedRevision(data.publishedRevision);
-      setStatus('saved');
+      setStatus(next === data.document ? 'saved' : 'dirty');
     } catch {
       setStatus('error');
     }
@@ -135,13 +140,14 @@ export function useAttendancePageDraft(queueId: string) {
       const result = await restorePage(queueId, id, savedRevision);
       if (current.current) undo.current = [...undo.current, current.current].slice(-50);
       redo.current = [];
-      current.current = result.document;
+      const next = normalizeAttendancePage(result.document) ?? result.document;
+      current.current = next;
       revision.current = result.revision;
       saved.current = JSON.stringify(result.document);
-      setDocument(result.document);
+      setDocument(next);
       setUndoCount(undo.current.length);
       setRedoCount(0);
-      setStatus('saved');
+      setStatus(next === result.document ? 'saved' : 'dirty');
     } catch (error) {
       blocked.current = error instanceof ApiError && error.status === 409;
       setStatus(blocked.current ? 'conflict' : 'error');
