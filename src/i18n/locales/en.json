@@ -1487,6 +1487,12 @@
       "joinAbove": "Join above",
       "joinBelow": "Join below",
       "hidden": "Hidden blocks"
+    },
+    "zoom": {
+      "label": "Preview zoom",
+      "fit": "Fit",
+      "actual": "Actual size (100%)",
+      "hint": "Zoom changes only the view. The selected device width, columns and text wrapping stay the same."
     }
   },
   "attendanceAnnouncement": {

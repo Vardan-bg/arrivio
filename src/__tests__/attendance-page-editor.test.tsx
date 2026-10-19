@@ -73,3 +73,22 @@ it('arranges existing fields without Add, Remove or text inputs, and publishes t
   expect(document.theme.maxWidth).toBe(1200);
   expect(JSON.stringify(document)).not.toContain('content');
 });
+
+it('keeps zoom and device-preview changes out of saved page data', async () => {
+  const view = await render(
+    <AttendancePageEditor
+      queueId="queue"
+      locale="en"
+      sourceLocale="en"
+      context={{ queueId: 'queue', title: 'Workshop' }}
+      onEditEvent={jest.fn()}
+    />,
+  );
+  await view.findByText('attendancePage.blocksTitle');
+  await act(async () => fireEvent.press(view.getByLabelText('attendancePage.zoom.actual')));
+  await act(async () => fireEvent.press(view.getByText('attendancePage.phone')));
+  await act(async () => fireEvent.press(view.getByText('attendancePage.zoom.fit')));
+  await act(async () => fireEvent.press(view.getByText('attendancePage.publish')));
+  await waitFor(() => expect(publishPage).toHaveBeenCalledWith('queue', 1));
+  expect(savePageDraft).not.toHaveBeenCalled();
+});

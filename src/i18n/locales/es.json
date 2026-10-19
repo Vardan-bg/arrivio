@@ -1487,6 +1487,12 @@
       "joinAbove": "Unir arriba",
       "joinBelow": "Unir abajo",
       "hidden": "Bloques ocultos"
+    },
+    "zoom": {
+      "label": "Zoom de la vista previa",
+      "fit": "Ajustar",
+      "actual": "Tamaño real (100%)",
+      "hint": "El zoom solo cambia la vista. El ancho del dispositivo seleccionado, las columnas y los saltos de texto se mantienen."
     }
   },
   "attendanceAnnouncement": {

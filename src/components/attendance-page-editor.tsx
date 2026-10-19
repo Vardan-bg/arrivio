@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { AttendancePageContext } from '@/components/attendance-page-renderer';
 import { AttendancePagePreview } from '@/components/attendance-page-preview';
+import { AttendancePreviewViewport } from '@/components/attendance-preview-viewport';
 import { Button } from '@/components/button';
 import { AttendancePageLayoutEditor } from '@/components/attendance-page-layout-editor';
 import { PickerModal } from '@/components/picker-modal';
@@ -281,30 +282,22 @@ export function AttendancePageEditor({
               onSelect={chooseLocale}
             />
           </View>
-          <ScrollView horizontal contentContainerStyle={styles.previewScroll}>
-            <View
-              style={[
-                styles.preview,
-                {
-                  width:
-                    preview === 'phone'
-                      ? 350
-                      : preview === 'tablet'
-                        ? 800
-                        : attendancePageMaxWidth(document) + 32,
-                  backgroundColor: theme.backgroundElement,
-                  borderColor: theme.border,
-                },
-              ]}
-            >
-              <AttendancePagePreview
-                document={document}
-                context={context}
-                locale={editLocale}
-                forceSingleColumn={preview === 'phone'}
-              />
-            </View>
-          </ScrollView>
+          <AttendancePreviewViewport
+            width={
+              preview === 'phone'
+                ? 350
+                : preview === 'tablet'
+                  ? 800
+                  : attendancePageMaxWidth(document) + 32
+            }
+          >
+            <AttendancePagePreview
+              document={document}
+              context={context}
+              locale={editLocale}
+              forceSingleColumn={preview === 'phone'}
+            />
+          </AttendancePreviewViewport>
         </View>
       </View>
     </View>
@@ -328,6 +321,4 @@ const styles = StyleSheet.create({
   },
   panel: { gap: 8, padding: 12, borderWidth: 1, borderRadius: 12 },
   previewColumn: { flex: 1, minWidth: 280, maxWidth: '100%', gap: 12 },
-  previewScroll: { flexGrow: 1 },
-  preview: { padding: 16, borderWidth: 1, borderRadius: 20 },
 });

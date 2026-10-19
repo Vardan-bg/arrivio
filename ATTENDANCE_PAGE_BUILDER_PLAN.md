@@ -68,6 +68,10 @@ renderer/context. A nearby comment in Manage documents the same rule.
   translation scope shares bundled/published resources without changing the global language,
   URL or saved preference; missing translations use the normal fallback. Edit event opens
   the existing content editor.
+- Preview zoom ranges from 10% to 150%, with Fit (default, follows available width) and
+  100% controls. Magnification keeps the chosen desktop/tablet/phone canvas width fixed:
+  columns, text wrapping, natural heights and font styles remain identical. The scroll
+  footprint follows the scaled canvas bounds. Zoom is local UI state, never a draft edit.
 - Palette/spacing, three starting arrangements, undo/redo, autosave, save, explicit publish,
   revision history, conflict recovery and restore remain available.
 
@@ -116,13 +120,17 @@ blocks, width weights, max-width limits, equal-height stretch, phone stacking, a
 conflicts, cross-owner/private-data denial, atomic publishing and public-only export reads.
 Browser proof includes actual save/publish, desktop/tablet/phone layout and guest RSVP.
 
-Local checkpoint: 378 client tests pass; the previous backend checkpoint is 516 passing tests.
+Local checkpoint: 381 client tests pass; the previous backend checkpoint is 516 passing tests.
 Browser verification confirms
 five existing fields on one equal-height row, the same block switching to a full line, width
 weights, a centered 1440 px public cap, tablet/phone wrapping and real guest RSVP. Optional
 empty fields are omitted. Save and publish succeed against the current preview API. The row
 map also has browser proof for real grip dragging, side joins, row-gap splits, keyboard and
 phone actions, whole-row moves, weights, undo/redo and autosave/reload.
+Zoom browser proof compares unscaled block sizes, text, font styles and row membership at
+100%/50% across desktop/tablet/phone, checks pointer/keyboard slider control and Fit after
+resizing the editor, and confirms there are no draft writes. The native slider has bounded
+screen-reader adjustment actions; physical-device zoom gestures remain part of native QA.
 
 Native camera/device checks, touch dragging, large-font/RTL review and the first-owner pilot
 remain open. Web proof is not a native release sign-off. New forms, questions, custom public
