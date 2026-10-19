@@ -18,6 +18,7 @@ import {
   DEFAULT_OG_IMAGE,
 } from '@/lib/seo/jsonld';
 import { localizedPath, localizedUrl } from '@/lib/seo/site';
+import { staticRouteIndexable } from '@/lib/seo/route-indexability';
 import type { JsonLd, SeoMeta } from '@/lib/seo/types';
 
 const SITE_NAME = 'Arrivio';
@@ -233,8 +234,12 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
     case 'static': {
       title = `${entity.name} · ${SITE_NAME}`;
       description = clamp(sanitize(entity.description) ?? `${entity.name} on ${SITE_NAME}`, 300);
-      canonical = localizedUrl(locale, path);
+      // A fallback load can request a runtime-only locale that has no exported
+      // page. Canonicalize to a build locale; the shell/SEO layer marks it
+      // noindex until the next export.
+      canonical = localizedUrl(canonicalLocale(siteLocales, locale, DEFAULT_LOCALE), path);
       alternates = buildAlternates(siteLocales, path, DEFAULT_LOCALE);
+      indexable = staticRouteIndexable(path) && siteLocales.includes(locale);
       const pageType =
         entity.kind === 'category'
           ? 'CollectionPage'
@@ -265,7 +270,7 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
     description,
     canonical,
     alternates,
-    robots: indexable ? 'index,follow' : 'noindex,follow',
+    robots: indexable && siteLocales.includes(locale) ? 'index,follow' : 'noindex,follow',
     locale,
     dir,
     og: {

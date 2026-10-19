@@ -645,7 +645,15 @@
     "publishOne": "Publicar {{code}}",
     "publishAll": "Publicar todo",
     "published": "{{code}} publicado",
-    "publishedAll": "{{count}} idioma(s) publicado(s)"
+    "publishedAll": "{{count}} idioma(s) publicado(s)",
+    "languageAvailability": "Disponibilidad de idiomas",
+    "languageAvailabilityHint": "Desactivar oculta el idioma en la app pública y lo elimina de la próxima exportación SEO. Los archivos publicados se conservan para poder reactivarlo.",
+    "languageEnabledState": "Activo",
+    "languageDisabledState": "Desactivado",
+    "languageEnabled": "{{language}} activado",
+    "languageDisabled": "{{language}} desactivado",
+    "unpublish": "Despublicar",
+    "languageUnpublished": "{{language}} despublicado"
   },
   "org": {
     "statusBadge": "Sin confirmar",

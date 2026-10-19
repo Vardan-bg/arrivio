@@ -175,4 +175,71 @@ describe('UI locale publishing', () => {
     expect(res.statusCode, res.body).toBe(200);
     expect((res.json() as { codes: string[] }).codes).toEqual([CODE]);
   });
+
+  it('refuses to disable the default language', async () => {
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/languages/en',
+      headers: auth(adminToken),
+      payload: { enabled: false },
+    });
+    expect(res.statusCode, res.body).toBe(400);
+    expect((res.json() as { error: string }).error).toBe('cannot_disable_default_language');
+  });
+
+  it('enables, disables, and unpublishes a language through the admin API', async () => {
+    const [before] = await sql<{ enabled: boolean }[]>`
+      select enabled from languages where code = ${CODE}`;
+    try {
+      const disable = await app.inject({
+        method: 'PATCH',
+        url: `/api/admin/languages/${CODE}`,
+        headers: auth(adminToken),
+        payload: { enabled: false },
+      });
+      expect(disable.statusCode, disable.body).toBe(200);
+
+      const publish = await app.inject({
+        method: 'POST',
+        url: `/api/admin/language-resources/${CODE}/publish`,
+        headers: auth(adminToken),
+      });
+      expect(publish.statusCode, publish.body).toBe(409);
+      expect((publish.json() as { error: string }).error).toBe('language_disabled');
+
+      let manifest = (await (await publicLocales()).json()) as {
+        languages: Record<string, unknown>;
+      };
+      expect(manifest.languages[CODE]).toBeUndefined();
+
+      const enable = await app.inject({
+        method: 'PATCH',
+        url: `/api/admin/languages/${CODE}`,
+        headers: auth(adminToken),
+        payload: { enabled: true },
+      });
+      expect(enable.statusCode, enable.body).toBe(200);
+      manifest = (await (await publicLocales()).json()) as {
+        languages: Record<string, unknown>;
+      };
+      expect(manifest.languages[CODE]).toBeDefined();
+
+      const unpublish = await app.inject({
+        method: 'POST',
+        url: `/api/admin/language-resources/${CODE}/unpublish`,
+        headers: auth(adminToken),
+      });
+      expect(unpublish.statusCode, unpublish.body).toBe(200);
+      const [row] = await sql<{ published_version: string | null }[]>`
+        select published_version from language_resources where code = ${CODE}`;
+      expect(row.published_version).toBeNull();
+      manifest = (await (await publicLocales()).json()) as {
+        languages: Record<string, unknown>;
+      };
+      expect(manifest.languages[CODE]).toBeUndefined();
+    } finally {
+      await sql`update languages set enabled = ${before.enabled} where code = ${CODE}`;
+      await refreshManifest().catch(() => {});
+    }
+  });
 });

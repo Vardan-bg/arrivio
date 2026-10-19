@@ -281,6 +281,17 @@ describe('generateSeo', () => {
     });
     expect(meta.jsonLd[0]['@type']).toBe('CollectionPage');
   });
+
+  it('canonicalizes a runtime-only static locale and hides it from index/hreflang', () => {
+    const meta = generateSeo({
+      entity: { kind: 'static', path: '/', name: 'Home', description: null },
+      locale: 'de',
+      availableLocales: AVAILABLE,
+    });
+    expect(meta.canonical).toBe(`${SITE_URL}/en`);
+    expect(meta.robots).toBe('noindex,follow');
+    expect(meta.alternates.map((a) => a.hreflang)).not.toContain('de');
+  });
 });
 
 describe('lifecycle restrictions preserve localized SEO metadata', () => {

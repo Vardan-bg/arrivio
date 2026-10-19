@@ -253,7 +253,7 @@ JS-only changes do not.
 | `npm run test:e2e` | Web e2e (Playwright; starts `npm run web`) |
 | `npm run lint` | ESLint (expo) |
 | `npx tsc --noEmit` | Frontend typecheck |
-| `npm run build:web` | Static web export + SEO step (per-locale HTML, sitemaps, `robots.txt`). **Refuses** to run with a localhost/missing `EXPO_PUBLIC_SITE_URL` — see §1 Environment |
+| `npm run build:web` | Client-plane preflight, clean export, static web export + SEO step (per-locale HTML, `app-shell.html`, sitemaps, `robots.txt`). **Refuses** to run with a localhost/missing `EXPO_PUBLIC_SITE_URL` — see §1 Environment and `docs/DEPLOYMENT.md` |
 | `cd backend && pnpm test` | Backend unit + integration tests (Vitest, local Docker DB) |
 | `npm --prefix backend run test:unit` | Backend unit tests with mocked dependencies; no database access |
 
@@ -279,6 +279,15 @@ database, provider configuration, and external HTTP dependencies where relevant.
   app. The exported HTML for a public page comes from that page's **SSG preview branch**
   (`if (!entity && publicEntity)`) — anything only in the interactive branch (links,
   metadata) will NOT be in the HTML a crawler sees.
+- **Web deployment is hybrid SSG + SPA shell:** public pages keep prerendered HTML;
+  private/action routes are served from `dist/app-shell.html` when no file exists.
+  Hosts must serve static files first and rewrite only misses to the shell (200).
+  See `docs/DEPLOYMENT.md` for Cloudflare Pages, Netlify, Vercel, 404 and caching
+  rules. Do not route frontend traffic through Fastify.
+- **Publishing translations is not an SEO deploy:** the UI language becomes live
+  from the Storage manifest, but sitemap/hreflang/canonical pages update only on
+  the next `npm run build:web` (or the future CI deploy hook). A runtime-only
+  language uses the noindex shell until then.
 
 - **Payments:** ticket money is informational only — the customer pays the organizer at the
   venue. Platform revenue = account subscriptions. The Ameria vPOS flow is used only for

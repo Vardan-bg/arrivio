@@ -4,7 +4,7 @@ import { storage } from '@/lib/storage';
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const MANIFEST_KEY = 'arrivio.i18n.manifest';
 const CACHE_PREFIX = 'arrivio.i18n.';
-const MANIFEST_TTL_MS = 5 * 60 * 1000;
+const MANIFEST_TTL_MS = 60 * 1000;
 
 type Manifest = {
   version: string;
@@ -16,17 +16,19 @@ function baseUrl(): string | null {
   return SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/locales` : null;
 }
 
-async function fetchManifest(): Promise<Manifest | null> {
+async function fetchManifest(fresh = false): Promise<Manifest | null> {
   const base = baseUrl();
   if (!base) return null;
-  try {
-    const raw = await storage.get(MANIFEST_KEY);
-    if (raw) {
-      const cached = JSON.parse(raw) as { at: number; manifest: Manifest };
-      if (Date.now() - cached.at < MANIFEST_TTL_MS) return cached.manifest;
+  if (!fresh) {
+    try {
+      const raw = await storage.get(MANIFEST_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw) as { at: number; manifest: Manifest };
+        if (Date.now() - cached.at < MANIFEST_TTL_MS) return cached.manifest;
+      }
+    } catch {
+      /* fall through to a network fetch */
     }
-  } catch {
-    /* fall through to a network fetch */
   }
   try {
     const res = await fetch(`${base}/manifest.json`);
@@ -41,6 +43,14 @@ async function fetchManifest(): Promise<Manifest | null> {
 
 /** Codes already registered (bundled or previously fetched). */
 const loaded = new Set<string>(supportedLanguages);
+
+/** Locales with a published UI resource; `null` when the manifest is unavailable. */
+export async function getPublishedLocaleCodes(options?: {
+  fresh?: boolean;
+}): Promise<string[] | null> {
+  const manifest = await fetchManifest(options?.fresh);
+  return manifest ? Object.keys(manifest.languages) : null;
+}
 
 /**
  * Load a published UI locale from Supabase Storage and register it with

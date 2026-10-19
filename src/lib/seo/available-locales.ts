@@ -1,11 +1,11 @@
 import { getExportLanguages } from '@/lib/i18n/build';
-import { DEFAULT_LANGUAGES } from '@/lib/i18n/languages';
 
 /**
  * Locales the site actually has pages for. During static export this is the
  * build-resolved set; on the client it is read from the serialized
  * `__seo_langs__` so hreflang/canonical stay identical to the prerendered HTML.
- * Falls back to the bundled static list only outside a build (offline/dev).
+ * Falls back to an empty set outside a build; callers treat a missing set as
+ * default-locale-only rather than advertising every enabled language.
  */
 export function availableLocales(): string[] {
   if (typeof document !== 'undefined') {
@@ -20,6 +20,5 @@ export function availableLocales(): string[] {
     }
   }
   const build = getExportLanguages();
-  if (build && build.length > 0) return build;
-  return DEFAULT_LANGUAGES.map((l) => l.code);
+  return build && build.length > 0 ? build : [];
 }

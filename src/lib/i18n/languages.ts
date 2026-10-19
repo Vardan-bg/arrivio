@@ -4,6 +4,8 @@ export type Language = {
   nativeName: string;
   flag: string; // emoji, display only
   rtl: boolean;
+  /** Registry availability; undefined on the bundled static fallback = enabled. */
+  enabled?: boolean;
 };
 
 /**

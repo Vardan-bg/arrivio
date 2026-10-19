@@ -6,7 +6,11 @@ import {
   SITE,
   alternates,
   assertDeployableSiteUrl,
+  assertSitemapTargets,
   buildLocaleEntries,
+  createAppShell,
+  injectSeoLangs,
+  injectStaticIndexing,
   localized,
   pruneArtifacts,
   robotsTxt,
@@ -64,6 +68,70 @@ describe('generate-web-seo', () => {
     ).toThrow(/cannot point/);
   });
 
+  it('builds a non-hydrating noindex app shell with locale bootstrap', () => {
+    const source =
+      '<!DOCTYPE html><html lang="en"><head><title data-rh="true"></title>' +
+      '<script type="module">globalThis.__EXPO_ROUTER_HYDRATE__=true;</script></head>' +
+      '<body><div id="root"></div><script src="/_expo/static/js/web/entry.js"></script></body></html>';
+
+    const shell = createAppShell(
+      source,
+      [
+        { code: 'en', rtl: false },
+        { code: 'ar', rtl: true },
+      ],
+      ['en'],
+    );
+
+    expect(shell).not.toContain('__EXPO_ROUTER_HYDRATE__');
+    expect(shell).toContain('<meta name="robots" content="noindex,follow"/>');
+    expect(shell).toContain('<title>Arrivio</title>');
+    expect(shell).toContain('document.documentElement.dir');
+    expect(shell).toContain('"ar":true');
+    expect(shell).toContain('__ARRIVIO_SPA_SHELL__');
+    expect(shell).toContain('id="__seo_langs__"');
+    expect(shell).toContain('["en"]');
+    expect(shell).toContain('/_expo/static/js/web/entry.js');
+    expect(createAppShell(shell, [{ code: 'en', rtl: false }], ['en'])).toBe(
+      createAppShell(source, [{ code: 'en', rtl: false }], ['en']),
+    );
+  });
+
+  it('injects stable SEO maps outside React Head and replaces stale values', () => {
+    const html = '<html><head></head><body></body></html>';
+    const withLangs = injectSeoLangs(html, ['en', 'es']);
+    expect(withLangs).toContain('id="__seo_langs__"');
+    expect(withLangs).toContain('["en","es"]');
+    expect(injectSeoLangs(withLangs, ['en'])).toContain('["en"]');
+    expect([...injectSeoLangs(withLangs, ['en']).matchAll(/id="__seo_langs__"/g)]).toHaveLength(1);
+
+    const withIndex = injectStaticIndexing(withLangs, { '/': true, '/features': false });
+    expect(withIndex).toContain('id="__seo_static_index__"');
+    expect(withIndex).toContain('"/features":false');
+  });
+
+  it('refuses to build an app shell without the root mount point', () => {
+    expect(() => createAppShell('<html><head><title>x</title></head><body></body></html>')).toThrow(
+      /no #root mount point/,
+    );
+  });
+
+  it('fails when a sitemap URL has no exported target', () => {
+    const dir = fixture();
+    const byLocale = scanDist(dir, new Set(['en', 'hy']));
+    const entries = buildLocaleEntries(byLocale, new Map([['/', {}]]), 'en');
+    expect(() => assertSitemapTargets(dir, entries)).not.toThrow();
+
+    entries.set('en', [
+      {
+        loc: `${SITE}/en/org/missing`,
+        alternates: [],
+        images: [],
+      },
+    ]);
+    expect(() => assertSitemapTargets(dir, entries)).toThrow(/no exported target/);
+  });
+
   it('builds hreflang alternates including x-default', () => {
     expect(alternates(['en', 'fr'], '/browse/food', 'en')).toEqual([
       { hreflang: 'en', href: `${SITE}/en/browse/food` },
@@ -73,7 +141,9 @@ describe('generate-web-seo', () => {
   });
 
   it('scans the exported artifact per locale and ignores unknown locales', () => {
-    const byLocale = scanDist(fixture(), new Set(['en', 'hy']));
+    const dir = fixture();
+    writeFileSync(join(dir, 'app-shell.html'), '<html></html>');
+    const byLocale = scanDist(dir, new Set(['en', 'hy']));
     expect([...byLocale.keys()].sort()).toEqual(['en', 'hy']);
     expect([...byLocale.get('en')].sort()).toEqual(['/', '/org/1', '/org/2']);
     expect([...byLocale.get('hy')].sort()).toEqual(['/', '/org/1']);
@@ -141,12 +211,18 @@ describe('generate-web-seo', () => {
     expect(index).toContain('<lastmod>2026-01-02T03:04:05.000Z</lastmod>');
   });
 
-  it('renders robots.txt allowing public and disallowing internal routes', () => {
-    const txt = robotsTxt();
+  it('renders locale-aware robots.txt allowing public and disallowing internal routes', () => {
+    const txt = robotsTxt(['en', 'es']);
     expect(txt).toContain('User-agent: *');
     expect(txt).toContain('Allow: /');
     expect(txt).toContain('Disallow: /owner');
     expect(txt).toContain('Disallow: /admin');
+    expect(txt).toContain('Disallow: /en/owner');
+    expect(txt).toContain('Disallow: /es/verify');
+    expect(txt).toContain('Disallow: /en/queues/*/operator');
+    expect(txt).toContain('Disallow: /_sitemap');
+    expect(txt).toContain('Disallow: /+not-found');
+    expect(txt).toContain('Disallow: /app-shell');
     expect(txt).toContain(`Sitemap: ${SITE}/sitemap.xml`);
   });
 });
