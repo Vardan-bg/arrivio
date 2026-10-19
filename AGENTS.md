@@ -188,11 +188,21 @@ full shared schema to the user directly.
 
 The public web build is a **static export** (`expo export --platform web`) plus a
 post-export SEO step — **no SSR**. `npm run build:web` runs
-`node scripts/generate-web-seo.mjs --check && expo export -p web &&
-node scripts/generate-web-seo.mjs`. Output in `dist/`:
+`node scripts/switch-env.mjs check --client && node scripts/generate-web-seo.mjs --check &&
+node scripts/clean-web-dist.mjs && expo export -p web && node scripts/generate-web-seo.mjs`.
+The client check is intentionally separate from `env:check` (which also requires
+the Fastify/local backend plane): a static build uses only the client Supabase
+plane, and must never route through Fastify. Output in `dist/`:
 
 - per-locale HTML (`dist/<locale>/...`), prerendered with that locale's isolated
   i18n instance so the chrome is actually localized (not English fallback);
+- `dist/app-shell.html` (and the normalized `dist/index.html`) — a non-hydrating,
+  noindex client shell for routes with no prerendered HTML; it serializes the
+  **actual exported locale set** as `__seo_langs__`, sets document `lang`/`dir`
+  from the URL locale, and lets Expo Router resolve the actual path. Hosts must
+  serve static files first and send only requests with no matching static file
+  to the shell (200). Full deployment contract + Cloudflare/Netlify/Vercel
+  recipes: `docs/DEPLOYMENT.md`;
 - `dist/sitemaps/<code>.xml` — one per locale, with `xhtml:link` hreflang
   alternates for paths that exist in each locale;
 - `dist/sitemap.xml` (sitemap index) + `dist/robots.txt`.
@@ -214,6 +224,33 @@ Invariants (do not regress):
   feed and crash (`initialFeed.events.length`).
 - The export is **hosting-independent** and runs locally today. Weekly/manual
   regeneration is a future scheduling option — **no CI/deploy is configured**.
+- **Build env precedence is the same as Expo/backend:** `.env.local` overrides
+  `.env`; the postbuild SEO step must read that same client plane, or sitemap/
+  hreflang entities can come from a different database than the HTML. The build
+  starts with a clean `dist/` so disabled languages/removed entities cannot leave
+  stale indexable pages.
+- **Translations published ≠ SEO deployed.** Publishing writes the versioned
+  locale file + manifest to Storage and makes the UI locale live. SSG/sitemap/
+  hreflang/canonical/robots only update at the next `build:web`. Until then,
+  runtime-only languages are served by the noindex shell. The future CI/deploy
+  hook (documented in `docs/DEPLOYMENT.md`) is not configured; do not build
+  inside Fastify.
+- **Public pages are SSG; private/action pages use the shell.** Do not add
+  `generateStaticParams` to `(app)`, verify, book/watch, or operator routes just
+  to make direct links work; that creates stale, unbounded private artifacts.
+  Keep the route classes and host rules in sync with `docs/DEPLOYMENT.md`.
+- **Runtime vs build locale sets are distinct.** `LocaleProvider.runtimeLocales`
+  is bundled UI + the published Storage manifest, intersected with enabled DB
+  languages. `availableLocales()`/`__seo_langs__` is the actual exported `dist`
+  set. A runtime-only language may render through the shell but must stay
+  noindex until a rebuild exports it.
+- **Language lifecycle is admin-managed.** The Languages tab can enable/disable
+  a language and unpublish its resource. Enable/disable and unpublish call the
+  backend, refresh `manifest.json` from enabled published rows, and update the
+  manifest cache (other clients see it within the 60s cache TTL); they take
+  effect in the runtime switcher without a rebuild. SEO pages/hreflang/sitemap
+  still change only at the next `build:web`/deploy. `en` is always required by
+  the build export and is not toggleable.
 - **The site origin is guarded.** `EXPO_PUBLIC_SITE_URL` is baked into
   canonical/og:url/hreflang, the sitemaps and `robots.txt`, so `build:web` runs
   `generate-web-seo.mjs --check` **before** `expo export` and **fails** on a
@@ -245,8 +282,12 @@ publishes `language_resources` must snapshot/restore the rows
 dev `hy` draft, published a 2-key test file and dropped hy from the manifest
 (app fell back to English).
 
-**Future static hosting: Cloudflare Pages Free (preferred).** Not configured yet.
-Benefits: atomic deploys (each deploy replaces the previous, instant rollback),
+**Future static hosting: Cloudflare Pages Free (preferred).** Not configured yet;
+deployment architecture, fallback rules, static-file precedence, 404 behavior,
+Cloudflare/Netlify/Vercel setup, and the future publish→CI rebuild contract are
+documented in `docs/DEPLOYMENT.md`. Admin publishing must eventually call a CI/
+deploy hook, never run an SSG build inside Fastify. Benefits: atomic deploys (each
+deploy replaces the previous, instant rollback),
 global CDN, unlimited requests/bandwidth, free TLS + custom domains, static-only.
 Limitations to watch:
 - **20,000 files per deployment on Free** (100k on Pro). 40 locales × entities

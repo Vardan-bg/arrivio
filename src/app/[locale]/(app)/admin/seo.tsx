@@ -25,6 +25,8 @@ import {
   publishAllLanguageResources,
   requestLocaleTranslations,
   setIndexable,
+  setLanguageEnabled,
+  unpublishLanguageResource,
   type LanguageResourceMeta,
   type SeoCatalogItem,
   type SeoPageType,
@@ -38,7 +40,7 @@ export default function SeoAdminScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { profile, isLoading } = useAuth();
-  const { languages, refreshLanguages, locale: currentLocale } = useLocale();
+  const { allLanguages, refreshLanguages, locale: currentLocale } = useLocale();
 
   const [items, setItems] = useState<SeoCatalogItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -64,11 +66,12 @@ export default function SeoAdminScreen() {
   const [publishSelection, setPublishSelection] = useState<string[]>([]);
   const [publishing, setPublishing] = useState(false);
   const [publishMsg, setPublishMsg] = useState<string | null>(null);
+  const [savingLanguage, setSavingLanguage] = useState<string | null>(null);
 
-  const translatable = languages.filter((l) => l.code !== 'en');
+  const translatable = allLanguages.filter((l) => l.code !== 'en' && l.enabled !== false);
   const allSelected = translatable.length > 0 && selected.length === translatable.length;
 
-  const nameOf = (code: string) => languages.find((l) => l.code === code)?.nativeName ?? code;
+  const nameOf = (code: string) => allLanguages.find((l) => l.code === code)?.nativeName ?? code;
 
   /** Stored draft for a language code (undefined = never generated). */
   const resourceOf = (code: string) => resources.find((r) => r.code === code);
@@ -190,10 +193,43 @@ export default function SeoAdminScreen() {
       const codes = await publishAllLanguageResources(publishSelection);
       setPublishMsg(t('admin.publishedAll', { count: codes.length }));
       await loadResources();
+      await refreshLanguages();
     } catch {
       setPublishMsg(t('common.error'));
     } finally {
       setPublishing(false);
+    }
+  }
+
+  async function changeLanguageEnabled(code: string, enabled: boolean) {
+    setSavingLanguage(code);
+    setPublishMsg(null);
+    try {
+      await setLanguageEnabled(code, enabled);
+      await Promise.all([loadResources(), refreshLanguages()]);
+      setPublishMsg(
+        t(enabled ? 'admin.languageEnabled' : 'admin.languageDisabled', {
+          language: nameOf(code),
+        }),
+      );
+    } catch {
+      setPublishMsg(t('common.error'));
+    } finally {
+      setSavingLanguage(null);
+    }
+  }
+
+  async function unpublishResource(code: string) {
+    setSavingLanguage(code);
+    setPublishMsg(null);
+    try {
+      await unpublishLanguageResource(code);
+      await Promise.all([loadResources(), refreshLanguages()]);
+      setPublishMsg(t('admin.languageUnpublished', { language: nameOf(code) }));
+    } catch {
+      setPublishMsg(t('common.error'));
+    } finally {
+      setSavingLanguage(null);
     }
   }
 
@@ -376,6 +412,38 @@ export default function SeoAdminScreen() {
             </ThemedView>
 
             <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+              <ThemedText type="smallBold">
+                {t('admin.languageAvailability', 'Language availability')}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t(
+                  'admin.languageAvailabilityHint',
+                  'Disabling hides the language from the public app and removes it from the next SEO export. Published files stay stored so it can be re-enabled.',
+                )}
+              </ThemedText>
+              {allLanguages.map((language) => (
+                <View key={language.code} style={styles.langRow}>
+                  <View style={styles.rowText}>
+                    <ThemedText type="smallBold">
+                      {[language.flag, language.nativeName].filter(Boolean).join(' ')}
+                    </ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {language.code} ·{' '}
+                      {language.enabled === false
+                        ? t('admin.languageDisabledState', 'Disabled')
+                        : t('admin.languageEnabledState', 'Enabled')}
+                    </ThemedText>
+                  </View>
+                  <Switch
+                    value={language.enabled !== false}
+                    disabled={language.code === 'en' || savingLanguage === language.code}
+                    onValueChange={(value) => void changeLanguageEnabled(language.code, value)}
+                  />
+                </View>
+              ))}
+            </ThemedView>
+
+            <ThemedView style={[styles.card, { borderColor: theme.border }]}>
               <ThemedText type="smallBold">{t('admin.translateTitle', 'Translate UI')}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 {t(
@@ -497,6 +565,17 @@ export default function SeoAdminScreen() {
                         <Pressable onPress={() => void downloadResource(r.code)} hitSlop={8}>
                           <ThemedText type="small">⬇</ThemedText>
                         </Pressable>
+                        {published && r.code !== 'en' ? (
+                          <Pressable
+                            onPress={() => void unpublishResource(r.code)}
+                            hitSlop={8}
+                            disabled={savingLanguage === r.code}
+                          >
+                            <ThemedText type="small" style={{ color: theme.danger }}>
+                              {t('admin.unpublish', 'Unpublish')}
+                            </ThemedText>
+                          </Pressable>
+                        ) : null}
                       </Pressable>
                     );
                   })}

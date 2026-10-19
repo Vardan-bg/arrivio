@@ -49,9 +49,11 @@ type Manifest = {
  */
 async function buildManifest(): Promise<Manifest> {
   const rows = await sql<Pick<ResourceRow, 'code' | 'version'>[]>`
-    select code, version from language_resources
-    where published_version = version
-    order by code`;
+    select r.code, r.version
+    from language_resources r
+    join languages l on l.code = r.code
+    where r.published_version = r.version and l.enabled
+    order by r.code`;
   const languages: Manifest['languages'] = {};
   for (const r of rows) {
     languages[r.code] = { version: r.version, file: `${r.code}.${r.version}.json` };
@@ -81,8 +83,11 @@ async function uploadManifest(manifest: Manifest): Promise<void> {
 /** Publish one language's versioned file, then refresh the manifest. */
 export async function publishLanguage(code: string): Promise<void> {
   const [row] = await sql<ResourceRow[]>`
-    select code, data, version from language_resources where code = ${code}`;
-  if (!row) throw new Error(`no stored resources for ${code}`);
+    select r.code, r.data, r.version
+    from language_resources r
+    join languages l on l.code = r.code
+    where r.code = ${code} and l.enabled`;
+  if (!row) throw new Error(`no enabled stored resources for ${code}`);
   await uploadResource(row);
   // Mark first: the manifest is built from published rows only, so this row
   // must be marked before it can appear in it.
@@ -93,7 +98,11 @@ export async function publishLanguage(code: string): Promise<void> {
 /** Republish every stored language + the manifest (or just the given codes). */
 export async function publishAll(codes?: string[]): Promise<string[]> {
   const rows = await sql<ResourceRow[]>`
-    select code, data, version from language_resources order by code`;
+    select r.code, r.data, r.version
+    from language_resources r
+    join languages l on l.code = r.code
+    where l.enabled
+    order by r.code`;
   const targets = codes ? rows.filter((row) => codes.includes(row.code)) : rows;
   for (const row of targets) await uploadResource(row);
   await markPublished(targets.map((row) => row.code));
@@ -107,6 +116,17 @@ export async function publishAll(codes?: string[]): Promise<string[]> {
  * manifest points back at what the rows say is live.
  */
 export async function refreshManifest(): Promise<void> {
+  await uploadManifest(await buildManifest());
+}
+
+/** Remove a language from the live manifest; the versioned file stays stored. */
+export async function unpublishLanguage(code: string): Promise<void> {
+  const rows = await sql`
+    update language_resources
+    set published_version = null, published_at = null
+    where code = ${code}
+    returning code`;
+  if (!rows[0]) throw new Error(`no stored resources for ${code}`);
   await uploadManifest(await buildManifest());
 }
 

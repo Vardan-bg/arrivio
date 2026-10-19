@@ -2,7 +2,6 @@ import { createElement, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import Head from 'expo-router/head';
 
-import { availableLocales } from '@/lib/seo/available-locales';
 import { seoDataId } from '@/lib/seo/data-id';
 import type { SeoMeta } from '@/lib/seo/types';
 
@@ -11,11 +10,34 @@ import type { SeoMeta } from '@/lib/seo/types';
  * in the delivered HTML; on native the head is a no-op. Uses `createElement`
  * with string tags so DOM elements type-check in an RN project.
  */
+function isSpaShell(): boolean {
+  if (typeof document === 'undefined') return false;
+  return Boolean(
+    (globalThis as typeof globalThis & { __ARRIVIO_SPA_SHELL__?: boolean })
+      .__ARRIVIO_SPA_SHELL__,
+  );
+}
+
 export function SeoHead({ meta }: { meta: SeoMeta }) {
+  const inShell = isSpaShell();
+  const existingRobots =
+    typeof document !== 'undefined' && document.querySelector('meta[name="robots"]');
   const children: ReactNode[] = [
     createElement('title', { key: 'title' }, meta.title),
     createElement('meta', { key: 'desc', name: 'description', content: meta.description ?? '' }),
-    createElement('meta', { key: 'robots', name: 'robots', content: meta.robots }),
+  ];
+  // The shell already carries a static noindex meta. Do not stack an
+  // index,follow directive on top of it when a fallback route renders.
+  if (!inShell || !existingRobots) {
+    children.push(
+      createElement('meta', {
+        key: 'robots',
+        name: 'robots',
+        content: inShell ? 'noindex,follow' : meta.robots,
+      }),
+    );
+  }
+  children.push(
     createElement('link', { key: 'canonical', rel: 'canonical', href: meta.canonical }),
     createElement('meta', { key: 'oglocale', property: 'og:locale', content: meta.locale }),
     createElement('meta', { key: 'ogtitle', property: 'og:title', content: meta.og.title }),
@@ -38,7 +60,7 @@ export function SeoHead({ meta }: { meta: SeoMeta }) {
       name: 'twitter:description',
       content: meta.twitter.description ?? '',
     }),
-  ];
+  );
 
   for (const alternate of meta.alternates) {
     children.push(
@@ -85,16 +107,9 @@ export function SeoHead({ meta }: { meta: SeoMeta }) {
     );
   });
 
-  // The exported locale set, so the client derives identical hreflang/canonical
-  // (never referencing a page that was not exported).
-  children.push(
-    createElement(
-      'script',
-      { key: 'seo-langs', type: 'application/json', id: '__seo_langs__' },
-      JSON.stringify(availableLocales()),
-    ),
-  );
-
+  // `__seo_langs__` and `__seo_static_index__` are injected by the post-export
+  // SEO step into every document, outside React Head. Rendering them here would
+  // let Helmet replace a stable server value with an empty client fallback.
   return createElement(Head, null, ...children);
 }
 

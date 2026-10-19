@@ -25,17 +25,20 @@ function Flag({ code, flag, size = 20 }: { code: string; flag?: string; size?: n
 export function LocaleMenu() {
   const theme = useTheme();
   const pathname = usePathname();
-  const { locale, setLocale, languages } = useLocale();
+  const { locale, setLocale, languages, runtimeLocales } = useLocale();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
 
   const ordered = useMemo(() => {
-    const popular = POPULAR_LANGUAGES.map((c) => languages.find((l) => l.code === c)).filter(
+    // Only bundled/published languages are selectable; enabled-but-unpublished
+    // registry rows belong to the admin translation panel, not the public menu.
+    const selectable = languages.filter((l) => runtimeLocales.includes(l.code));
+    const popular = POPULAR_LANGUAGES.map((c) => selectable.find((l) => l.code === c)).filter(
       (l): l is Language => Boolean(l),
     );
-    const rest = languages.filter((l) => !POPULAR_LANGUAGES.includes(l.code));
+    const rest = selectable.filter((l) => !POPULAR_LANGUAGES.includes(l.code));
     return [...popular, ...rest];
-  }, [languages]);
+  }, [languages, runtimeLocales]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

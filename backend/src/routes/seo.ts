@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 
 import { sql } from '../db';
 import { isAdmin } from '../lib/orgs';
+import { refreshManifest } from '../lib/locales';
 
 type PageType = 'static' | 'organization' | 'queue' | 'event';
 const PAGE_TYPES: PageType[] = ['static', 'organization', 'queue', 'event'];
@@ -152,4 +153,37 @@ export async function seoRoutes(app: FastifyInstance) {
       returning code, english_name, native_name, flag, rtl, enabled, sort_order`;
     return { language: rows[0] };
   });
+
+  app.patch<{ Params: { code: string }; Body: { enabled?: unknown } }>(
+    '/api/admin/languages/:code',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!(await isAdmin(request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const enabled = request.body?.enabled;
+      if (typeof enabled !== 'boolean') {
+        return reply.code(400).send({ error: 'enabled_required' });
+      }
+      // The static export always requires the default locale; allowing it to be
+      // disabled would make the API state contradict `resolveBuildLanguages`.
+      if (request.params.code === 'en' && enabled === false) {
+        return reply.code(400).send({ error: 'cannot_disable_default_language' });
+      }
+      const rows = await sql`
+        update languages set enabled = ${enabled}
+        where code = ${request.params.code}
+        returning code, english_name, native_name, flag, rtl, enabled, sort_order`;
+      if (!rows[0]) return reply.code(404).send({ error: 'unknown_language' });
+      try {
+        // Enabled/published rows become live immediately in the manifest;
+        // disabled rows disappear from it. SEO HTML still needs a rebuild.
+        await refreshManifest();
+      } catch (err) {
+        request.log.error(err);
+        return reply.code(502).send({ error: 'manifest_refresh_failed' });
+      }
+      return { language: rows[0] };
+    },
+  );
 }

@@ -58,6 +58,21 @@ export async function addLanguage(input: {
   await apiFetch('/api/admin/languages', { method: 'POST', body: input });
 }
 
+/** Admin-only: enable or disable a language without deleting its draft. */
+export async function setLanguageEnabled(code: string, enabled: boolean): Promise<void> {
+  await apiFetch(`/api/admin/languages/${encodeURIComponent(code)}`, {
+    method: 'PATCH',
+    body: { enabled },
+  });
+}
+
+/** Admin-only: remove a language from the live manifest (versioned file remains). */
+export async function unpublishLanguageResource(code: string): Promise<void> {
+  await apiFetch(`/api/admin/language-resources/${encodeURIComponent(code)}/unpublish`, {
+    method: 'POST',
+  });
+}
+
 /** Admin-only: queue the English UI locale files for translation. `useAi` true
  *  (default) translates with the AI chain first, falling back to the dedicated
  *  text-translation APIs; false pins the job to the text APIs (no AI tokens). */

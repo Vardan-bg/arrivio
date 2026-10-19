@@ -522,10 +522,11 @@ Model/creation/monetization work is done (F1–F5, G1–G5, H1–H5; ticket mone
 the public SEO surface is done too (see §K/§L). Remaining is product work, hosting and hygiene.
 
 - **SEO / public site — biggest remaining chunk (§L):** pick hosting (Cloudflare Pages Free
-  is the documented choice), then Google Search Console verify + submit the sitemap; fill the
-  Apple Team ID + Play App Signing SHA-256 for deep links; add the `.well-known` Content-Type
-  header for the host; then `SearchAction`, `ImageObject` dimensions, `priceRange`/`sameAs`,
-  ShareRow on queue/org pages, native share sheet, event QR.
+  is the documented choice; deployment/SPA-fallback contract is in `docs/DEPLOYMENT.md`),
+  then Google Search Console verify + submit the sitemap; fill the Apple Team ID + Play App
+  Signing SHA-256 for deep links; add the `.well-known` Content-Type header for the host;
+  then `SearchAction`, `ImageObject` dimensions, `priceRange`/`sameAs`, ShareRow on
+  queue/org pages, native share sheet, event QR.
 - **Money model (blocked on the bank, I7):** ask Ameria about **sub-merchants / marketplace
   split payments** and **mass payouts / Visa Direct**. That single answer decides whether we
   ever re-enable ticket payments (split at sale, org refunds itself — recommended) or keep
@@ -663,7 +664,12 @@ fallback, runtime UI localization and social share row landed in the multilingua
   Results Test. **Prerequisite done:** `build:web` now refuses to export with a localhost/missing
   `EXPO_PUBLIC_SITE_URL` (it was baking `http://localhost:8081` into canonical/og:url/hreflang/
   sitemap/robots — 757 occurrences), so a production export must be built with the real origin
-  (`SEO_ALLOW_DEV_SITE_URL=1` is the local-preview opt-out). Still needs hosting + the live domain.
+  (`SEO_ALLOW_DEV_SITE_URL=1` is the local-preview opt-out). The SSG + app-shell deployment
+  contract is documented in `docs/DEPLOYMENT.md`; publishing and SEO deployment are
+  intentionally separate until the future CI/deploy hook is configured. Still needs hosting
+  + the live domain. Admin language enable/disable/unpublish now refresh the runtime manifest;
+  SEO still requires a rebuild/deploy. Automatic entity-triggered rebuilds and the publish→CI
+  hook remain future work.
 
 **Social sharing**
 - ~~**Preview cards for chat apps**~~ **Done.** Every page emits

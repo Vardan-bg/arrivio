@@ -15,8 +15,20 @@
 We shipped a **static export (SSG)** instead: Expo SDK 57 SSR was not stable enough
 and SSR/static cannot coexist in one project. Consequences: no server runtime, the
 export is hosting-independent, and `robots.txt` + sitemaps are written by a
-post-export script (`scripts/generate-web-seo.mjs`). Invariants live in AGENTS.md →
+post-export script (`scripts/generate-web-seo.mjs`). The export now also contains
+`dist/app-shell.html` (and a normalized `dist/index.html`) for direct loads of
+private/action routes that have no prerendered HTML; hosting still serves static
+files first. Deployment contract: `docs/DEPLOYMENT.md`. Invariants live in AGENTS.md →
 "Web SEO export, runtime UI localization & hosting".
+
+**Runtime UI languages and SEO languages are separate states.** A language is
+runtime-supported when it is enabled and has bundled or published UI resources
+(the Storage manifest); it is build-exported only when `dist/<locale>` exists.
+Publishing writes the versioned file + manifest and makes the UI locale live, but
+does not regenerate SSG pages, canonical/hreflang, sitemap, or robots. Until the
+next `build:web`/deploy, a runtime-only language uses the noindex shell and must
+not be advertised as an alternate. The future publish→CI deploy hook is documented
+in `docs/DEPLOYMENT.md`; no hosting/CI automation is configured.
 
 **Entity-content translation changed shape (2026-10).** The editor's AI generation is
 draft-only: it translates the current (unsaved) canonical fields and fills the target
@@ -33,7 +45,7 @@ AGENTS.md → "Editor AI is draft-only".
 | 3 Multilingual entity data | done — `*_translations` tables, `default_locale`, TranslationEditor, structured + translatable address block |
 | 4 Automatic SEO infrastructure | done — `src/lib/seo/*` (`generateSeo`), `<SeoHead>`, JSON-LD, canonical/hreflang, guarded `EXPO_PUBLIC_SITE_URL` |
 | 5 Indexing administration | done — `static_route_indexing` + admin indexing panel |
-| 6 Sitemap & rendering pipeline | done **as SSG** — per-locale sitemaps + index + `robots.txt`; **hosting/CI still not configured** |
+| 6 Sitemap & rendering pipeline | done **as SSG** — per-locale sitemaps + index + `robots.txt`, app shell, static-route robots; **hosting/CI and publish→rebuild automation still not configured** |
 | 7 Image optimization | **partial** — `ogImageUrl` (1200×630 OG via Supabase `render/image`) done; thumb/card variants and replaced-image cleanup not done |
 | 8 Translation automation | **done for UI locale files** (`en.json` → any language, published to Storage, K1); AI translation of *entity content* still open |
 
@@ -446,7 +458,7 @@ src/app/
 | Sitemap/robots | build-time files | live `+api.ts` |
 | Rebuild pipeline | required (CI + deploy hook + debounce) | not required |
 | Metadata API | `<Head>` | `generateMetadata` |
-| Hosting | any static host | Node host / EAS Hosting |
+| Hosting | any static host + SPA fallback for private/action routes (`docs/DEPLOYMENT.md`) | Node host / EAS Hosting |
 | Build cost at scale | grows with catalog size | constant |
 
 **Recommendation: target `web.output: "server"`** (deployed to EAS Hosting or a Node host) for

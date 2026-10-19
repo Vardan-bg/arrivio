@@ -179,8 +179,20 @@ function status() {
   }
 }
 
-function check() {
+function check({ clientOnly = false } = {}) {
   const { clientPlane, backendPlane } = planes();
+  if (clientOnly) {
+    // Static web builds only use the client/Supabase plane; the backend is
+    // deliberately not part of the export. Still require a resolvable client
+    // target so a build cannot silently run with no Supabase URL.
+    if (!clientPlane) {
+      console.error(
+        'env:check --client failed: EXPO_PUBLIC_SUPABASE_URL is unset; cannot build the static site.',
+      );
+      process.exit(1);
+    }
+    return;
+  }
   // A plane that cannot be determined (no env at all) is not an assertion,
   // only a known mismatch fails the boot.
   if (clientPlane && clientPlane !== backendPlane) {
@@ -204,6 +216,7 @@ if (!command || command === 'help' || command === '--help') {
       '  hosted         client -> .env fallback (hosted project), backend local off',
       '  status         print resolved values + plane-mismatch check',
       '  check          same check, silent unless mixed, exit 1 (used by pre-hooks)',
+      '  check --client validate only the client/Supabase plane (static build)',
     ].join('\n'),
   );
   process.exit(command ? 0 : 1);
@@ -244,7 +257,7 @@ if (command === 'local') {
 } else if (command === 'status') {
   status();
 } else if (command === 'check') {
-  check();
+  check({ clientOnly: rest.includes('--client') });
 } else {
   console.error(`Unknown command: ${command}`);
   process.exit(1);

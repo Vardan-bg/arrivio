@@ -92,7 +92,7 @@
     "preandroid": "node scripts/switch-env.mjs check",
     "preios": "node scripts/switch-env.mjs check",
     "preweb": "node scripts/switch-env.mjs check",
-    "build:web": "node scripts/generate-web-seo.mjs --check && expo export --platform web && node scripts/generate-web-seo.mjs",
+    "build:web": "node scripts/switch-env.mjs check --client && node scripts/generate-web-seo.mjs --check && node scripts/clean-web-dist.mjs && expo export --platform web && node scripts/generate-web-seo.mjs",
     "seo:postbuild": "node scripts/generate-web-seo.mjs",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",

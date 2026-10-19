@@ -28,6 +28,7 @@ import {
 import { join } from 'node:path';
 
 const DIST = 'dist';
+const APP_SHELL_FILE = 'app-shell.html';
 
 function loadEnv(file) {
   if (!existsSync(file)) return {};
@@ -42,7 +43,11 @@ function loadEnv(file) {
   return env;
 }
 
-const env = { ...loadEnv('.env'), ...process.env };
+// Match Expo/backend precedence: .env.local overrides .env. This postbuild
+// talks to the same Supabase project the export just rendered from; reading
+// only `.env` produced sitemap/hreflang data from a different database when a
+// developer was switched to the local plane.
+const env = { ...loadEnv('.env'), ...loadEnv('.env.local'), ...process.env };
 const SUPABASE_URL = env.EXPO_PUBLIC_SUPABASE_URL;
 const ANON = env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 const DEFAULT_SITE_URL = 'https://arrivio.app';
@@ -85,19 +90,24 @@ export function assertDeployableSiteUrl(envMap = env, site = SITE) {
 }
 
 // Internal routes that must never be indexed or crawled.
+const INTERNAL_AREAS = [
+  'user',
+  'owner',
+  'operator',
+  'monitor',
+  'admin',
+  'organizations',
+  'payment',
+  'verify',
+  'invitations',
+  'account',
+];
+
 const INTERNAL_DISALLOW = [
-  '/user',
-  '/owner',
-  '/operator',
-  '/monitor',
-  '/admin',
-  '/organizations',
-  '/payment',
-  '/verify',
-  '/invitations',
-  '/account',
-  '/(app)',
-  '/(auth)',
+  '/_sitemap',
+  '/+not-found',
+  '/app-shell',
+  ...INTERNAL_AREAS.map((area) => `/${area}`),
 ];
 
 async function rest(resource, params) {
@@ -153,6 +163,138 @@ export function pruneArtifacts(distDir) {
   }
   walk(distDir);
   return removed;
+}
+
+/**
+ * Build the client-only fallback shell used for routes that cannot be
+ * prerendered (private dynamic routes, action pages, and entities added after
+ * the export). It is cloned from the root HTML, not from a route-specific
+ * export: the root is an empty `<Redirect>` document, so serving it for any
+ * dynamic URL gives Expo Router a blank mount point and lets the client resolve
+ * the actual URL.
+ *
+ * The hydration flag MUST be removed: the shell was rendered for `/`, not for
+ * the requested route, so hydrating it would mismatch (React #418). A full
+ * client render is correct and intentional here.
+ *
+ * `languages` comes from the `languages` table and gives the shell an immediate
+ * `lang`/`dir` for `/es/...`, `/ar/...`, etc. before the bundle runs; the app
+ * keeps those attributes in sync on later client-side locale changes.
+ *
+ * @param {string} html root `index.html`
+ * @param {{ code: string, rtl: boolean }[]} languages
+ * @param {string[]} exportedLocales actual `dist/<locale>` set
+ * @returns {string}
+ */
+export function createAppShell(html, languages = [], exportedLocales = []) {
+  if (!/<div\b[^>]*\bid=["']root["']/i.test(html)) {
+    throw new Error(`[seo] cannot build ${APP_SHELL_FILE}: root HTML has no #root mount point`);
+  }
+
+  let shell = html.replace(
+    /<script\b[^>]*>\s*globalThis\.__EXPO_ROUTER_HYDRATE__\s*=\s*true;?\s*<\/script>/gi,
+    '',
+  );
+  if (/__EXPO_ROUTER_HYDRATE__\s*=\s*true/.test(shell)) {
+    throw new Error(
+      `[seo] cannot build ${APP_SHELL_FILE}: hydration flag has an unexpected shape; ` +
+        'update createAppShell() so fallback loads do a client render',
+    );
+  }
+
+  if (!/<title\b[^>]*>[\s\S]*?<\/title>/i.test(shell)) {
+    throw new Error(`[seo] cannot build ${APP_SHELL_FILE}: root HTML has no <title>`);
+  }
+  shell = shell.replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, '<title>Arrivio</title>');
+
+  if (!/<\/head>/i.test(shell)) {
+    throw new Error(`[seo] cannot build ${APP_SHELL_FILE}: root HTML has no </head>`);
+  }
+
+  // Keep the transform idempotent: `seo:postbuild` can be run again on an
+  // already-normalized dist without stacking robots tags or locale scripts.
+  shell = shell.replace(/<!--arrivio-app-shell-->[\s\S]*?<!--\/arrivio-app-shell-->/g, '');
+
+  const localeMap = Object.fromEntries(languages.map(({ code, rtl }) => [code, Boolean(rtl)]));
+  const localeBootstrap =
+    '<script>(function(){try{' +
+    'var code=(location.pathname.split("/")[1]||"");' +
+    `var rtl=${JSON.stringify(localeMap).replace(/</g, '\\u003c')};` +
+    'if(Object.prototype.hasOwnProperty.call(rtl,code)){' +
+    'document.documentElement.lang=code;' +
+    'document.documentElement.dir=rtl[code]?"rtl":"ltr";' +
+    '}}catch(e){}})();</script>';
+  // The SEO language set is the *exported* set, never the enabled DB list:
+  // fallback pages must not advertise languages that have no prerendered page.
+  const seoLangs = `<script type="application/json" id="__seo_langs__">${JSON.stringify(
+    exportedLocales,
+  ).replace(/</g, '\\u003c')}</script>`;
+  const shellFlag = '<script>globalThis.__ARRIVIO_SPA_SHELL__=true;</script>';
+  const head =
+    '<!--arrivio-app-shell--><meta name="robots" content="noindex,follow"/>' +
+    seoLangs +
+    shellFlag +
+    localeBootstrap +
+    '<!--/arrivio-app-shell-->';
+
+  return shell.replace(/<\/head>/i, `${head}</head>`);
+}
+
+/**
+ * Inject the actual exported locale set into every HTML document. The client
+ * reads this stable, non-Head-managed element; `SeoHead` must not render a
+ * competing `__seo_langs__` tag that React Helmet could replace with an empty
+ * value after hydration.
+ */
+export function injectSeoLangs(html, locales = []) {
+  const script = `<script type="application/json" id="__seo_langs__">${JSON.stringify(
+    locales,
+  ).replace(/</g, '\\u003c')}</script>`;
+  const existing = /<script\b[^>]*\bid=["']__seo_langs__["'][^>]*>[\s\S]*?<\/script>/i;
+  return existing.test(html) ? html.replace(existing, script) : html.replace(/<\/head>/i, `${script}</head>`);
+}
+
+/** Inject the build-time static-route robots map into every HTML document. */
+export function injectStaticIndexing(html, indexing = {}) {
+  if (Object.keys(indexing).length === 0) return html;
+  const script = `<script type="application/json" id="__seo_static_index__">${JSON.stringify(
+    indexing,
+  ).replace(/</g, '\\u003c')}</script>`;
+  const existing =
+    /<script\b[^>]*\bid=["']__seo_static_index__["'][^>]*>[\s\S]*?<\/script>/i;
+  return existing.test(html) ? html.replace(existing, script) : html.replace(/<\/head>/i, `${script}</head>`);
+}
+
+/**
+ * Fail the build if a sitemap entry points at a URL that was not actually
+ * exported (the symptom of an env/data-plane mismatch or a stale catalog).
+ */
+function hasExportedTarget(distDir, loc) {
+  const pathname = new URL(loc).pathname;
+  const [locale, ...rest] = pathname.replace(/^\/+/, '').split('/');
+  const relative = rest.join('/');
+  const candidates = relative
+    ? [join(distDir, locale, `${relative}.html`)]
+    : [join(distDir, locale, 'index.html'), join(distDir, `${locale}.html`)];
+  return candidates.some((file) => existsSync(file));
+}
+
+export function assertSitemapTargets(distDir, entries) {
+  for (const urls of entries.values()) {
+    for (const url of urls) {
+      if (!hasExportedTarget(distDir, url.loc)) {
+        throw new Error(`[seo] sitemap URL has no exported target: ${url.loc}`);
+      }
+      // hreflang must never advertise a locale page that was not exported.
+      for (const alternate of url.alternates ?? []) {
+        if (!hasExportedTarget(distDir, alternate.href)) {
+          throw new Error(
+            `[seo] hreflang target has no exported page: ${alternate.href} (from ${url.loc})`,
+          );
+        }
+      }
+    }
+  }
 }
 
 /**
@@ -227,8 +369,17 @@ export function sitemapIndexXml(locales, lastmod) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</sitemapindex>\n`;
 }
 
-export function robotsTxt() {
-  const disallow = INTERNAL_DISALLOW.map((p) => `Disallow: ${p}`).join('\n');
+export function robotsTxt(locales = []) {
+  const localizedAreas = locales.flatMap((locale) =>
+    INTERNAL_AREAS.map((area) => `/${locale}/${area}`),
+  );
+  const localizedActions = locales.flatMap((locale) => [
+    `/${locale}/queues/*/operator`,
+    `/${locale}/operations-preview`,
+  ]);
+  const disallow = [...INTERNAL_DISALLOW, ...localizedAreas, ...localizedActions]
+    .map((p) => `Disallow: ${p}`)
+    .join('\n');
   return `User-agent: *\nAllow: /\n${disallow}\n\nSitemap: ${SITE}/sitemap.xml\n`;
 }
 
@@ -334,8 +485,35 @@ async function main() {
   const byLocale = scanDist(DIST, knownLocales);
   if (byLocale.size === 0) throw new Error('[seo] no exported locale directories found in dist/');
 
+  // Actual exported directories are the source of truth for SEO alternates.
+  // `enabled`/published language metadata is for `lang`/`dir` bootstrap only.
+  const buildLocales = [...byLocale.keys()].sort();
+
+  const rootIndex = join(DIST, 'index.html');
+  const shell = createAppShell(readFileSync(rootIndex, 'utf8'), languages, buildLocales);
+  writeFileSync(join(DIST, APP_SHELL_FILE), shell);
+  // Also normalize the root entry. Hosts with default SPA behavior (e.g.
+  // Cloudflare Pages with no 404.html) serve it for unknown paths; without this
+  // rewrite those fallback loads would hydrate the wrong tree (React #418).
+  writeFileSync(rootIndex, shell);
+
+  const staticIndexRows = await rest('static_route_indexing', {
+    select: 'route_id,is_indexable',
+    limit: '1000',
+  });
+  const staticIndexing = Object.fromEntries(
+    staticIndexRows.map((row) => [row.route_id.replace(/^static:/, ''), row.is_indexable]),
+  );
+  for (const file of walk(DIST)) {
+    if (!file.endsWith('.html')) continue;
+    const html = readFileSync(file, 'utf8');
+    const next = injectStaticIndexing(injectSeoLangs(html, buildLocales), staticIndexing);
+    if (next !== html) writeFileSync(file, next);
+  }
+
   const indexable = await indexableMeta();
   const entries = buildLocaleEntries(byLocale, indexable, DEFAULT_LOCALE);
+  assertSitemapTargets(DIST, entries);
 
   const sitemapDir = join(DIST, 'sitemaps');
   mkdirSync(sitemapDir, { recursive: true });
@@ -348,11 +526,11 @@ async function main() {
     writeFileSync(join(sitemapDir, `${locale}.xml`), sitemapXml(urls));
   }
   writeFileSync(join(DIST, 'sitemap.xml'), sitemapIndexXml(locales, new Date().toISOString()));
-  writeFileSync(join(DIST, 'robots.txt'), robotsTxt());
+  writeFileSync(join(DIST, 'robots.txt'), robotsTxt(buildLocales));
 
   const rewritten = rewriteHtmlLang(languages);
   console.log(
-    `[seo] pruned ${pruned} artifacts; locales: ${locales.join(', ')}; ${urlCount} urls across ${locales.length} sitemaps; ${rewritten} html files localized; robots.txt written`,
+    `[seo] pruned ${pruned} artifacts; ${APP_SHELL_FILE} written; locales: ${locales.join(', ')}; ${urlCount} urls across ${locales.length} sitemaps; ${rewritten} html files localized; robots.txt written`,
   );
 }
 

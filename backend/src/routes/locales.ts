@@ -7,6 +7,7 @@ import {
   publishAll,
   publishLanguage,
   saveLanguageResource,
+  unpublishLanguage,
 } from '../lib/locales';
 import { isAdmin } from '../lib/orgs';
 
@@ -71,11 +72,32 @@ export async function localeRoutes(app: FastifyInstance) {
       if (!(await isAdmin(request.userId))) {
         return reply.code(403).send({ error: 'forbidden' });
       }
+      const [language] = await sql<{ enabled: boolean }[]>`
+        select enabled from languages where code = ${request.params.code}`;
+      if (!language) return reply.code(404).send({ error: 'unknown_language' });
+      if (!language.enabled) return reply.code(409).send({ error: 'language_disabled' });
       try {
         await publishLanguage(request.params.code);
       } catch (err) {
         request.log.error(err);
         return reply.code(502).send({ error: 'publish_failed' });
+      }
+      return { ok: true };
+    },
+  );
+
+  app.post<{ Params: { code: string } }>(
+    '/api/admin/language-resources/:code/unpublish',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!(await isAdmin(request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      try {
+        await unpublishLanguage(request.params.code);
+      } catch (err) {
+        request.log.error(err);
+        return reply.code(502).send({ error: 'unpublish_failed' });
       }
       return { ok: true };
     },

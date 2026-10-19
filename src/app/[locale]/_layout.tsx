@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
+import { Redirect, Stack, useLocalSearchParams, usePathname } from 'expo-router';
 import { Fragment, useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
@@ -12,8 +12,11 @@ import { Spacing } from '@/constants/theme';
 import { useLocale } from '@/contexts/locale';
 import { useAuth } from '@/contexts/auth';
 import { roleForPath } from '@/lib/role-dashboards';
+import { DEFAULT_LOCALE } from '@/lib/i18n/languages';
+import { normalizeLocale } from '@/lib/i18n/resolve-locale';
 import { getBuildInstance, resolveBuildLanguages } from '@/lib/i18n/build';
 import { primePublicDiscovery } from '@/lib/public/discovery';
+import { primeStaticRouteIndexing } from '@/lib/seo/route-indexability';
 
 /**
  * One static page per exportable language: the build-resolved set (enabled DB
@@ -23,7 +26,7 @@ import { primePublicDiscovery } from '@/lib/public/discovery';
  */
 export async function generateStaticParams() {
   const languages = await resolveBuildLanguages();
-  await primePublicDiscovery(languages);
+  await Promise.all([primePublicDiscovery(languages), primeStaticRouteIndexing()]);
   return languages.map((lang) => ({ locale: lang }));
 }
 
@@ -34,7 +37,7 @@ export async function generateStaticParams() {
  */
 export default function LocaleLayout() {
   const { locale } = useLocalSearchParams<{ locale: string }>();
-  const { setLocale } = useLocale();
+  const { setLocale, runtimeLocales, isLocaleReady } = useLocale();
   const pathname = usePathname();
   const { user, activeView, availableRoles, switchView } = useAuth();
   // Location control belongs to the main home only (it decides the feed).
@@ -55,6 +58,18 @@ export default function LocaleLayout() {
     const role = roleForPath(pathname);
     if (role !== activeView && availableRoles.includes(role)) switchView(role);
   }, [user, pathname, activeView, availableRoles, switchView]);
+
+  // The `[locale]` segment is a catch-all for one path segment. Reject/redirect
+  // URLs that are not a published runtime language (including case variants)
+  // instead of rendering the public home page at an arbitrary prefix.
+  if (isLocaleReady && locale) {
+    const normalized = normalizeLocale(locale, runtimeLocales);
+    if (normalized !== locale) {
+      const rest = pathname.split('/').slice(2).join('/');
+      const target = `/${normalized ?? DEFAULT_LOCALE}${rest ? `/${rest}` : ''}`;
+      return <Redirect href={target as never} />;
+    }
+  }
 
   const tree = (
     <Fragment>
