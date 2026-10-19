@@ -11,6 +11,94 @@ export function attendancePageMaxWidth(document: AttendancePageDocument): number
 }
 
 export type PositionedPageBlock = { block: PageBlock; width: number | '100%' };
+
+/** Intentional rows, before the renderer wraps them to fit the available space. */
+export function pageBlockGroups(blocks: PageBlock[]): PageBlock[][] {
+  const groups: PageBlock[][] = [];
+  for (const block of blocks) {
+    const last = groups[groups.length - 1];
+    const previous = last?.[last.length - 1];
+    if (
+      (block.width === 'shared' && !block.newLine && previous?.width === 'shared') ||
+      (block.width === 'half' && previous?.width === 'half' && last.length < 2)
+    )
+      last.push(block);
+    else groups.push([block]);
+  }
+  return groups;
+}
+
+function withPageBlockGroups(
+  document: AttendancePageDocument,
+  groups: PageBlock[][],
+): AttendancePageDocument {
+  const visible = groups.flatMap((row) =>
+    row.map((block, index) => ({
+      ...block,
+      width: row.length === 1 ? ('full' as const) : ('shared' as const),
+      newLine: row.length > 1 && index === 0,
+    })),
+  );
+  let index = 0;
+  return {
+    ...document,
+    // Hidden fields keep their saved slots and bindings; moving a visible field never
+    // accidentally reveals one. A row operation is one immutable, undoable change.
+    blocks: document.blocks.map((block) => (block.hidden ? block : visible[index++])),
+  };
+}
+
+export type PageBlockPlacement = 'before' | 'after' | 'row-before' | 'row-after';
+
+/** Drop beside a field to join its row, or between rows to make a standalone row. */
+export function placePageBlock(
+  document: AttendancePageDocument,
+  id: string,
+  targetId: string,
+  placement: PageBlockPlacement,
+): AttendancePageDocument {
+  const groups = pageBlockGroups(document.blocks.filter((block) => !block.hidden));
+  const block = groups.flat().find((item) => item.id === id);
+  if (!block || !groups.flat().some((item) => item.id === targetId)) return document;
+  const sourceRow = groups.findIndex((row) => row.some((item) => item.id === id));
+  if (id === targetId) {
+    if (placement === 'before' || placement === 'after' || groups[sourceRow].length === 1)
+      return document;
+    const remaining = groups[sourceRow].filter((item) => item.id !== id);
+    groups.splice(
+      sourceRow,
+      1,
+      ...(placement === 'row-before' ? [[block], remaining] : [remaining, [block]]),
+    );
+  } else {
+    const remaining = groups[sourceRow].filter((item) => item.id !== id);
+    groups.splice(sourceRow, 1, ...(remaining.length ? [remaining] : []));
+    const targetRow = groups.findIndex((row) => row.some((item) => item.id === targetId));
+    if (placement === 'row-before' || placement === 'row-after')
+      groups.splice(targetRow + (placement === 'row-after' ? 1 : 0), 0, [block]);
+    else {
+      const targetIndex = groups[targetRow].findIndex((item) => item.id === targetId);
+      groups[targetRow].splice(targetIndex + (placement === 'after' ? 1 : 0), 0, block);
+    }
+  }
+  const next = withPageBlockGroups(document, groups);
+  return JSON.stringify(next) === JSON.stringify(document) ? document : next;
+}
+
+export function movePageBlockRow(
+  document: AttendancePageDocument,
+  id: string,
+  offset: -1 | 1,
+): AttendancePageDocument {
+  const groups = pageBlockGroups(document.blocks.filter((block) => !block.hidden));
+  const index = groups.findIndex((row) => row.some((block) => block.id === id));
+  const to = index + offset;
+  if (index < 0 || to < 0 || to >= groups.length) return document;
+  const [row] = groups.splice(index, 1);
+  groups.splice(to, 0, row);
+  return withPageBlockGroups(document, groups);
+}
+
 const minimumWidth = (block: PageBlock) =>
   block.type === 'rsvp'
     ? 320
@@ -48,17 +136,7 @@ export function attendancePageRows(
   forceSingleColumn = false,
 ): PositionedPageBlock[][] {
   if (forceSingleColumn || width < 600) return blocks.map((block) => [{ block, width: '100%' }]);
-  const groups: PageBlock[][] = [];
-  for (const block of blocks) {
-    const last = groups[groups.length - 1];
-    const previous = last?.[last.length - 1];
-    if (
-      (block.width === 'shared' && !block.newLine && previous?.width === 'shared') ||
-      (block.width === 'half' && previous?.width === 'half' && last.length < 2)
-    )
-      last.push(block);
-    else groups.push([block]);
-  }
+  const groups = pageBlockGroups(blocks);
   const rows: PositionedPageBlock[][] = [];
   for (const group of groups) {
     // Preserve published v1 half-width layouts, including an unpaired half block.

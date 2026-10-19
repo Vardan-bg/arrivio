@@ -43,12 +43,21 @@ renderer/context. A nearby comment in Manage documents the same rule.
 
 ## Layout controls
 
-- Move blocks with web drag, keyboard/visible arrows, and the same visible controls on native.
-- A block can occupy a full line, start a shared line, or share the preceding line. Any number
+- A visual row map shows each field's icon, row membership and relative width. Select a
+  field for its settings; rows with many columns use compact icons with accessible names.
+- Web grip handles drag a field beside another to join its row, or into a highlighted row
+  gap for its own row. Drop indicators show the insertion side. Row gaps keep their size
+  during dragging so targets stay still. No drag dependency is added.
+- Left/right controls reorder within a row; up/down controls move the entire row. Own row
+  separates a field while keeping its neighbors together; Join above/below moves it into
+  an adjacent row. These actions also work with a keyboard and the native/touch controls.
+- A block can occupy a full line or share a line with any other existing fields. Any number
   of the existing blocks can belong to a logical line. Readable minimum widths make the line
   wrap as space shrinks. Reading/tab order follows stored order; no backfilling or overlaps.
 - Standard/wider/widest weights distribute spare width among a line's blocks. Compact/normal/
-  large controls padding, title emphasis and cover height. Text and forms grow to fit content.
+  large controls padding, title emphasis and cover height. Width controls include visual
+  indicators. Text and forms grow to fit content. Each row edit is one undoable draft change;
+  moving visible fields preserves hidden fields, their bindings and their content settings.
 - Each responsive row uses Flexbox `alignItems: 'stretch'`: neighbors share the tallest
   natural block height. No JavaScript height measurement or synchronization. Wrapped rows
   size independently; phone blocks keep their own natural heights.
@@ -107,10 +116,13 @@ blocks, width weights, max-width limits, equal-height stretch, phone stacking, a
 conflicts, cross-owner/private-data denial, atomic publishing and public-only export reads.
 Browser proof includes actual save/publish, desktop/tablet/phone layout and guest RSVP.
 
-Local checkpoint: 369 client tests and 516 backend tests pass. Browser verification confirms
+Local checkpoint: 378 client tests pass; the previous backend checkpoint is 516 passing tests.
+Browser verification confirms
 five existing fields on one equal-height row, the same block switching to a full line, width
 weights, a centered 1440 px public cap, tablet/phone wrapping and real guest RSVP. Optional
-empty fields are omitted. Save and publish succeed against the current preview API.
+empty fields are omitted. Save and publish succeed against the current preview API. The row
+map also has browser proof for real grip dragging, side joins, row-gap splits, keyboard and
+phone actions, whole-row moves, weights, undo/redo and autosave/reload.
 
 Native camera/device checks, touch dragging, large-font/RTL review and the first-owner pilot
 remain open. Web proof is not a native release sign-off. New forms, questions, custom public

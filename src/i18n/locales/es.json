@@ -1394,7 +1394,7 @@
       "class": "Clase"
     },
     "blocksTitle": "Tus bloques",
-    "moveHint": "Arrastra para reordenar en la web o usa las flechas. Las filas compartidas se ajustan a las pantallas pequeñas.",
+    "moveHint": "Arrastra un bloque junto a otro para compartir fila o a un espacio para crear su propia fila. Selecciona un bloque para moverlo o separarlo.",
     "editBlock": "Editar bloque",
     "moveUp": "Subir",
     "moveDown": "Bajar",
@@ -1473,7 +1473,21 @@
     "tablet": "Tableta",
     "when": "Fecha y hora",
     "location": "Ubicación",
-    "hidden": "Oculto"
+    "hidden": "Oculto",
+    "layout": {
+      "row": "Fila {{number}}",
+      "columns_one": "{{count}} columna",
+      "columns_other": "{{count}} columnas",
+      "dropRow": "Suelta aquí para crear una fila independiente",
+      "moveLeft": "Mover a la izquierda",
+      "moveRight": "Mover a la derecha",
+      "rowUp": "Subir fila",
+      "rowDown": "Bajar fila",
+      "ownRow": "Fila propia",
+      "joinAbove": "Unir arriba",
+      "joinBelow": "Unir abajo",
+      "hidden": "Bloques ocultos"
+    }
   },
   "attendanceAnnouncement": {
     "open": "Escribir una actualización del evento",

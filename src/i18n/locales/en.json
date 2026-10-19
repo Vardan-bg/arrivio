@@ -1394,7 +1394,7 @@
       "class": "Class"
     },
     "blocksTitle": "Your blocks",
-    "moveHint": "Drag to reorder on web, or use the arrow buttons. Shared lines wrap to fit smaller screens.",
+    "moveHint": "Drag a block beside another to share a row, or into a gap for its own row. Select a block for move and split controls.",
     "editBlock": "Edit block",
     "moveUp": "Move up",
     "moveDown": "Move down",
@@ -1473,7 +1473,21 @@
     "tablet": "Tablet",
     "when": "Date and time",
     "location": "Location",
-    "hidden": "Hidden"
+    "hidden": "Hidden",
+    "layout": {
+      "row": "Row {{number}}",
+      "columns_one": "{{count}} column",
+      "columns_other": "{{count}} columns",
+      "dropRow": "Drop here for a separate row",
+      "moveLeft": "Move left",
+      "moveRight": "Move right",
+      "rowUp": "Move row up",
+      "rowDown": "Move row down",
+      "ownRow": "Own row",
+      "joinAbove": "Join above",
+      "joinBelow": "Join below",
+      "hidden": "Hidden blocks"
+    }
   },
   "attendanceAnnouncement": {
     "open": "Write an event update",

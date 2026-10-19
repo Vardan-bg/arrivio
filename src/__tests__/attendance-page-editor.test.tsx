@@ -47,12 +47,12 @@ it('arranges existing fields without Add, Remove or text inputs, and publishes t
   );
   expect(view.queryByLabelText('attendancePage.heading')).toBeNull();
   expect(view.queryByText('common.remove')).toBeNull();
-  await act(async () => fireEvent.press(view.getByText('attendancePage.lines.start')));
-  await act(async () => fireEvent.press(view.getByText('attendancePage.weights.2')));
+  await act(async () => fireEvent.press(view.getByText('attendancePage.layout.joinBelow')));
+  await act(async () => fireEvent.press(view.getByLabelText('attendancePage.weights.2')));
   await act(async () => fireEvent.press(view.getByText('attendancePage.large')));
   await act(async () => fireEvent.press(view.getByText('1200 px')));
   await act(async () =>
-    fireEvent.press(view.getByLabelText('attendancePage.moveUp attendancePage.blocks.title')),
+    fireEvent.press(view.getByLabelText('attendancePage.layout.rowUp attendancePage.blocks.title')),
   );
   await act(async () => fireEvent.press(view.getByText('attendancePage.editEvent')));
   expect(onEditEvent).toHaveBeenCalledTimes(1);

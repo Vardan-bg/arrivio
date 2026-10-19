@@ -4,18 +4,14 @@ import { useTranslation } from 'react-i18next';
 import type { AttendancePageContext } from '@/components/attendance-page-renderer';
 import { AttendancePagePreview } from '@/components/attendance-page-preview';
 import { Button } from '@/components/button';
-import { PageBlockDrag } from '@/components/page-block-drag';
+import { AttendancePageLayoutEditor } from '@/components/attendance-page-layout-editor';
 import { PickerModal } from '@/components/picker-modal';
 import { DEFAULT_LANGUAGES, type Language } from '@/lib/i18n/languages';
 import { ThemedText } from '@/components/themed-text';
 import { useAttendancePageDraft } from '@/hooks/use-attendance-page-draft';
 import { useTheme } from '@/hooks/use-theme';
-import {
-  attendancePageMaxWidth,
-  PAGE_MAX_WIDTHS,
-  setPageBlockLine,
-} from '@/lib/attendance-page-layout';
-import { defaultAttendancePage, movePageBlock, type PageBlock } from '@/lib/attendance-page';
+import { attendancePageMaxWidth, PAGE_MAX_WIDTHS } from '@/lib/attendance-page-layout';
+import { defaultAttendancePage, type PageBlock } from '@/lib/attendance-page';
 
 export function AttendancePageEditor({
   queueId,
@@ -152,103 +148,16 @@ export function AttendancePageEditor({
               />
             ))}
           </View>
-          <ThemedText type="smallBold">{t('attendancePage.blocksTitle')}</ThemedText>
-          <ThemedText type="small">{t('attendancePage.moveHint')}</ThemedText>
-          {document.blocks.map((item, index) => (
-            <PageBlockDrag
-              key={item.id}
-              id={item.id}
-              index={index}
-              disabled={draft.busy}
-              onMove={(id, to) => draft.change(movePageBlock(document, id, to))}
-            >
-              <View
-                style={[
-                  styles.blockRow,
-                  {
-                    borderColor: theme.border,
-                    backgroundColor:
-                      item.id === selected ? theme.backgroundSelected : theme.background,
-                  },
-                ]}
-              >
-                <Button
-                  title={`${index + 1}. ${label(item.type)}${item.hidden ? ` · ${t('attendancePage.hidden')}` : ''}`}
-                  variant="ghost"
-                  textStyle={compactButton}
-                  style={styles.grow}
-                  onPress={() => setSelected(item.id)}
-                  accessibilityLabel={`${t('attendancePage.editBlock')} ${label(item.type)}`}
-                />
-                <Button
-                  title="↑"
-                  accessibilityLabel={`${t('attendancePage.moveUp')} ${label(item.type)}`}
-                  textStyle={compactButton}
-                  variant="secondary"
-                  disabled={index === 0 || draft.busy}
-                  onPress={() => draft.change(movePageBlock(document, item.id, index - 1))}
-                />
-                <Button
-                  title="↓"
-                  accessibilityLabel={`${t('attendancePage.moveDown')} ${label(item.type)}`}
-                  textStyle={compactButton}
-                  variant="secondary"
-                  disabled={index === document.blocks.length - 1 || draft.busy}
-                  onPress={() => draft.change(movePageBlock(document, item.id, index + 1))}
-                />
-              </View>
-            </PageBlockDrag>
-          ))}
+          <AttendancePageLayoutEditor
+            document={document}
+            selected={selected}
+            disabled={draft.busy}
+            onSelect={setSelected}
+            onChange={draft.change}
+          />
           {!!block && (
             <View testID="block-inspector" style={[styles.panel, { borderColor: theme.border }]}>
               <ThemedText style={styles.heading}>{label(block.type)}</ThemedText>
-              <ThemedText type="small">{t('attendancePage.lineLayout')}</ThemedText>
-              <View style={styles.row}>
-                {(['full', 'start', 'share'] as const).map((mode) => (
-                  <Button
-                    key={mode}
-                    title={t(`attendancePage.lines.${mode}`)}
-                    textStyle={compactButton}
-                    variant={
-                      (
-                        mode === 'full'
-                          ? block.width === 'full'
-                          : mode === 'start'
-                            ? block.width === 'shared' && block.newLine
-                            : block.width !== 'full' && !block.newLine
-                      )
-                        ? 'primary'
-                        : 'secondary'
-                    }
-                    disabled={
-                      draft.busy ||
-                      (mode === 'share' &&
-                        !document.blocks
-                          .slice(0, document.blocks.indexOf(block))
-                          .some((item) => !item.hidden))
-                    }
-                    onPress={() => draft.change(setPageBlockLine(document, block.id, mode))}
-                  />
-                ))}
-              </View>
-              {block.width !== 'full' && (
-                <>
-                  <ThemedText type="small">{t('attendancePage.widthShare')}</ThemedText>
-                  <View style={styles.row}>
-                    {[1, 2, 3].map((weight) => (
-                      <Button
-                        key={weight}
-                        title={t(`attendancePage.weights.${weight}`)}
-                        textStyle={compactButton}
-                        variant={(block.weight ?? 1) === weight ? 'primary' : 'secondary'}
-                        disabled={draft.busy}
-                        onPress={() => updateBlock({ width: 'shared', weight })}
-                      />
-                    ))}
-                  </View>
-                </>
-              )}
-              <ThemedText type="small">{t('attendancePage.responsiveHint')}</ThemedText>
               <ThemedText type="small">{t('attendancePage.size')}</ThemedText>
               <View style={styles.row}>
                 {(['compact', 'normal', 'large'] as const).map((size) => (
@@ -418,14 +327,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   panel: { gap: 8, padding: 12, borderWidth: 1, borderRadius: 12 },
-  blockRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    padding: 4,
-    borderWidth: 1,
-    borderRadius: 8,
-  },
   previewColumn: { flex: 1, minWidth: 280, maxWidth: '100%', gap: 12 },
   previewScroll: { flexGrow: 1 },
   preview: { padding: 16, borderWidth: 1, borderRadius: 20 },
