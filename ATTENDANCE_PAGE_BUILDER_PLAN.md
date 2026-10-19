@@ -55,7 +55,10 @@ renderer/context. A nearby comment in Manage documents the same rule.
 - Centered maximum content width: 720/960/1200/1440 px presets, default 960. Screen gutters
   remain outside the cap. Phones fill available space. Runtime, static pages and preview agree.
 - Desktop/tablet/phone previews use the shared public renderer. Locale selection changes the
-  preview only; Edit event opens the existing content editor.
+  preview only, including built-in labels, category names and registration copy. A local
+  translation scope shares bundled/published resources without changing the global language,
+  URL or saved preference; missing translations use the normal fallback. Edit event opens
+  the existing content editor.
 - Palette/spacing, three starting arrangements, undo/redo, autosave, save, explicit publish,
   revision history, conflict recovery and restore remain available.
 

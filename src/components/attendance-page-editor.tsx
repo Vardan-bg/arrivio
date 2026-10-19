@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import {
-  AttendancePageRenderer,
-  type AttendancePageContext,
-} from '@/components/attendance-page-renderer';
+import type { AttendancePageContext } from '@/components/attendance-page-renderer';
+import { AttendancePagePreview } from '@/components/attendance-page-preview';
 import { Button } from '@/components/button';
 import { PageBlockDrag } from '@/components/page-block-drag';
 import { PickerModal } from '@/components/picker-modal';
@@ -364,14 +362,16 @@ export function AttendancePageEditor({
               />
             ))}
           </View>
-          <PickerModal
-            value={editLocale}
-            options={languages.map((language) => ({
-              value: language.code,
-              label: language.nativeName,
-            }))}
-            onSelect={chooseLocale}
-          />
+          <View testID="attendance-preview-language">
+            <PickerModal
+              value={editLocale}
+              options={languages.map((language) => ({
+                value: language.code,
+                label: language.nativeName,
+              }))}
+              onSelect={chooseLocale}
+            />
+          </View>
           <ScrollView horizontal contentContainerStyle={styles.previewScroll}>
             <View
               style={[
@@ -388,18 +388,11 @@ export function AttendancePageEditor({
                 },
               ]}
             >
-              <AttendancePageRenderer
+              <AttendancePagePreview
                 document={document}
                 context={context}
                 locale={editLocale}
                 forceSingleColumn={preview === 'phone'}
-                rsvpSlot={
-                  <View style={styles.panel}>
-                    <ThemedText style={styles.heading}>{t('attendance.rsvpTitle')}</ThemedText>
-                    <ThemedText type="small">{t('attendancePage.registrationHint')}</ThemedText>
-                    <Button title={t('attendance.rsvpButton')} disabled />
-                  </View>
-                }
               />
             </View>
           </ScrollView>

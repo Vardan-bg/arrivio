@@ -8,7 +8,7 @@ jest.mock('@/hooks/use-theme', () => ({
 jest.mock('@/components/public-link', () => ({
   PublicLink: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock('@/components/queue-cover-picker', () => ({ QueueCoverPicker: () => null }));
+jest.mock('@/components/attendance-page-preview', () => ({ AttendancePagePreview: () => null }));
 jest.mock('@/lib/api/attendance-page', () => ({
   getPageDraft: jest.fn(),
   savePageDraft: jest.fn(),
