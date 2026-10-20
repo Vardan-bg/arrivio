@@ -29,6 +29,7 @@ import { runAiJobPass } from '../src/lib/aiJobs';
 import { resolveTextTranslators, translateTexts } from '../src/lib/textTranslate';
 import { readEnglishLocale } from '../src/lib/translate';
 import { sql } from '../src/db';
+import { config } from '../src/config';
 
 const mockedChat = vi.mocked(aiChat);
 const mockedConfigured = vi.mocked(aiConfigured);
@@ -146,6 +147,15 @@ describe('ui locale translation (K1, AI job queue)', () => {
     mockedChat.mockImplementation(async ({ purpose, input }) => {
       expect(purpose).toBe('translate.locales');
       const { entries, locale } = input as { entries: Record<string, string>; locale: string };
+      if (locale === 'fr') {
+        const [running] = await sql`select status, result from ai_jobs where id = ${jobId}`;
+        expect(running.status).toBe('running');
+        expect(running.result.progress.completed).toEqual(['hy']);
+        expect(running.result.progress.currentLocale).toBe('fr');
+        expect(running.result.files).toBeUndefined();
+        const [draft] = await sql`select data from language_resources where code = 'hy'`;
+        expect(draft.data).toEqual(toArmenian(readEnglishLocale()));
+      }
       return {
         json: fakeTranslateEntries(locale, entries),
         text: '{}',
@@ -167,6 +177,30 @@ describe('ui locale translation (K1, AI job queue)', () => {
     const [queued] = await sql<{ status: string }[]>`
       select status from ai_jobs where id = ${jobId}`;
     expect(queued.status).toBe('queued');
+
+    const duplicates = await Promise.all(
+      [1, 2].map(() =>
+        app.inject({
+          method: 'POST',
+          url: '/api/admin/translate-locales',
+          headers: auth(adminToken),
+          payload: { locales: ['de'] },
+        }),
+      ),
+    );
+    expect(duplicates.map((response) => response.json().jobId)).toEqual([jobId, jobId]);
+    const latest = await app.inject({
+      method: 'GET',
+      url: '/api/ai/jobs?purpose=translate.locales',
+      headers: auth(adminToken),
+    });
+    expect(latest.json().job.id).toBe(jobId);
+    const denied = await app.inject({
+      method: 'GET',
+      url: '/api/ai/jobs?purpose=translate.locales',
+      headers: auth(userToken),
+    });
+    expect(denied.statusCode).toBe(403);
 
     await runAiJobPass();
 
@@ -581,41 +615,163 @@ describe('ui locale translation (K1, AI job queue)', () => {
     expect(job.result.errors?.hy).toContain('untranslated Latin words');
   });
 
-  it('falls back to the text APIs when the AI chain fails', async () => {
+  it('resumes a durable partial locale with its source snapshot after worker restart', async () => {
     const app = await getApp();
-    mockedChat.mockImplementationOnce(async () => {
-      throw new Error('all ai providers failed: gemini: quota');
-    });
-    vi.mocked(translateTexts).mockImplementationOnce(async (texts) => ({
-      values: texts.map((text) => (text ? `${text}*` : text)),
-      provider: 'google',
-      model: 'translate-api',
-    }));
-
     const res = await app.inject({
       method: 'POST',
       url: '/api/admin/translate-locales',
       headers: auth(adminToken),
-      payload: { locales: ['hy'] },
+      payload: { locales: ['fr'], useAi: true },
+    });
+    const id = res.json().jobId as string;
+    await sql`update ai_jobs set max_attempts = 1,
+      input = input || ${sql.json({ localeCheckpoint: { source: { first: 'Hello', second: 'Next' }, locales: {} } })}
+      where id = ${id}`;
+    mockedChat
+      .mockResolvedValueOnce({
+        json: { first: 'Bonjour' },
+        text: '{}',
+        provider: 'gemini',
+        model: 'test',
+        usage: null,
+      })
+      .mockRejectedValue(new Error('network failure'));
+    await runAiJobPass();
+    const [stopped] = await sql`select status, input, result from ai_jobs where id = ${id}`;
+    expect(stopped.status).toBe('failed');
+    expect(stopped.input.localeCheckpoint.locales.fr.values['["first"]']).toBe('Bonjour');
+    expect(stopped.result.progress.stringsDone).toBe(1);
+    const visible = await app.inject({
+      method: 'GET',
+      url: `/api/ai/jobs/${id}`,
+      headers: auth(adminToken),
+    });
+    expect(visible.json().job.input).toBeUndefined();
+    expect(visible.json().job.result.files).toBeUndefined();
+    // Requeue the same persisted row, as startup recovery does after interruption.
+    await sql`update ai_jobs set status = 'queued', attempts = 0 where id = ${id}`;
+    mockedChat.mockClear().mockResolvedValue({
+      json: { second: 'Suivant' },
+      text: '{}',
+      provider: 'gemini',
+      model: 'test',
+      usage: null,
+    });
+    await runAiJobPass();
+    expect(mockedChat).toHaveBeenCalledTimes(1);
+    expect(mockedChat.mock.calls[0][0].input).toMatchObject({ entries: { second: 'Next' } });
+    const [draft] = await sql`select data from language_resources where code = 'fr'`;
+    expect(draft.data).toEqual({ first: 'Bonjour', second: 'Suivant' });
+  });
+
+  it('uses text APIs only after the AI chain and scoped repairs are exhausted', async () => {
+    const app = await getApp();
+    mockedChat.mockRejectedValue(new Error('all ai providers failed: gemini: quota'));
+    vi.mocked(translateTexts).mockClear();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/admin/translate-locales',
+      headers: auth(adminToken),
+      payload: { locales: ['hy'], useAi: true },
     });
     const { jobId } = res.json() as { jobId: string };
     await runAiJobPass();
-    const jobRes = await app.inject({
+    const status = await app.inject({
       method: 'GET',
       url: `/api/ai/jobs/${jobId}`,
       headers: auth(adminToken),
     });
-    const { job } = jobRes.json() as {
-      job: {
-        status: string;
-        provider: string;
-        result: { files: Record<string, Record<string, Record<string, unknown>>> };
-      };
-    };
-    expect(job.status).toBe('done');
-    expect(job.provider).toBe('google');
-    const en = readEnglishLocale();
-    const loading = (en.common as Record<string, unknown>).loading;
-    expect(job.result.files.hy.common.loading).toBe(`${loading}*`);
+    expect(status.json().job.status).toBe('failed');
+    expect(translateTexts).toHaveBeenCalled();
+  });
+
+  it('stops a queued locale job before any chunk is translated', async () => {
+    const app = await getApp();
+    await sql`update ai_jobs set status = 'done', finished_at = now()
+      where purpose = 'translate.locales' and scope = ${config.jobScope}
+        and status in ('queued', 'running')`;
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/admin/translate-locales',
+      headers: auth(adminToken),
+      payload: { locales: ['hy'], useAi: true },
+    });
+    expect(res.statusCode).toBe(200);
+    const id = (res.json() as { jobId: string }).jobId;
+    const stop = await app.inject({
+      method: 'POST',
+      url: `/api/admin/translate-locales/${id}/stop`,
+      headers: auth(adminToken),
+    });
+    expect(stop.statusCode).toBe(200);
+    expect(stop.json()).toEqual({ stopped: true });
+    mockedChat.mockClear();
+    await runAiJobPass();
+    expect(mockedChat).not.toHaveBeenCalled();
+    const [row] = await sql<
+      { status: string; error: string | null; cancel_requested: boolean }[]
+    >`select status, error, cancel_requested from ai_jobs where id = ${id}`;
+    expect(row.status).toBe('cancelled');
+    expect(row.error).toBe('cancelled by user');
+    expect(row.cancel_requested).toBe(false);
+    await sql`delete from ai_jobs where id = ${id}`;
+  });
+
+  it('resumes a stopped job without Ignore cache and starts fresh with it', async () => {
+    const app = await getApp();
+    await sql`update ai_jobs set status = 'done', finished_at = now()
+      where purpose = 'translate.locales' and scope = ${config.jobScope}
+        and status in ('queued', 'running')`;
+    const [cancelled] = await sql<{ id: string }[]>`
+      insert into ai_jobs (user_id, purpose, scope, status, input, attempts, max_attempts)
+      values (${adminId}, 'translate.locales', ${config.jobScope}, 'cancelled',
+        ${sql.json({
+          locales: ['hy'],
+          useAi: true,
+          force: false,
+          localeCheckpoint: {
+            source: readEnglishLocale(),
+            locales: { hy: { values: { '["first"]': 'Բարեւ' } } },
+          },
+        } as never)},
+        5, 3)
+      returning id`;
+    vi.mocked(resolveTextTranslators).mockReturnValueOnce([
+      { id: 'google', translate: vi.fn(async (texts: string[]) => texts) },
+    ]);
+    const resume = await app.inject({
+      method: 'POST',
+      url: '/api/admin/translate-locales',
+      headers: auth(adminToken),
+      payload: { locales: ['hy'], useAi: false, force: false },
+    });
+    expect(resume.statusCode).toBe(200);
+    expect((resume.json() as { jobId: string }).jobId).toBe(cancelled.id);
+    const [resumed] = await sql<
+      { status: string; attempts: number; input: { useAi: boolean; force: boolean } }[]
+    >`select status, attempts, input from ai_jobs where id = ${cancelled.id}`;
+    expect(resumed.status).toBe('queued');
+    expect(resumed.attempts).toBe(0);
+    expect(resumed.input.useAi).toBe(false);
+    expect(resumed.input.force).toBe(false);
+
+    // Ignore cache starts a fresh job and does not carry the old checkpoint.
+    await sql`update ai_jobs set status = 'cancelled' where id = ${cancelled.id}`;
+    const fresh = await app.inject({
+      method: 'POST',
+      url: '/api/admin/translate-locales',
+      headers: auth(adminToken),
+      payload: { locales: ['hy'], useAi: true, force: true },
+    });
+    expect(fresh.statusCode).toBe(200);
+    const freshId = (fresh.json() as { jobId: string }).jobId;
+    expect(freshId).not.toBe(cancelled.id);
+    const [freshRow] = await sql<
+      { input: { force: boolean; useAi: boolean; localeCheckpoint?: unknown } }[]
+    >`select input from ai_jobs where id = ${freshId}`;
+    expect(freshRow.input.force).toBe(true);
+    expect(freshRow.input.useAi).toBe(true);
+    expect(freshRow.input.localeCheckpoint).toBeUndefined();
+    await sql`delete from ai_jobs where id in ${sql([cancelled.id, freshId])}`;
   });
 });

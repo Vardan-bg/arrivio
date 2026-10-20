@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 
 import {
+  AI_LOCALES_PURPOSE,
+  getLatestLocaleJob,
   canTranslateEntity,
   getAiJob,
   getLatestEntityJob,
@@ -39,10 +41,15 @@ function clientJob(job: AiJob) {
  */
 export async function aiJobRoutes(app: FastifyInstance) {
   /** Newest entity-translation job for an org/queue (the "generating" marker). */
-  app.get<{ Querystring: { entity?: string; id?: string } }>(
+  app.get<{ Querystring: { entity?: string; id?: string; purpose?: string } }>(
     '/api/ai/jobs',
     { preHandler: app.requireAuth },
     async (request, reply) => {
+      if (request.query.purpose === AI_LOCALES_PURPOSE) {
+        if (!(await isAdmin(request.userId))) return reply.code(403).send({ error: 'forbidden' });
+        const job = await getLatestLocaleJob();
+        return { job: job ? clientJob(job) : null };
+      }
       const { entity, id } = request.query;
       if ((entity !== 'org' && entity !== 'queue') || typeof id !== 'string' || !UUID_RE.test(id)) {
         return reply.code(400).send({ error: 'invalid_query' });

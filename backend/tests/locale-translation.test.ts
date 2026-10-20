@@ -1,0 +1,435 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+vi.mock('../src/config', () => ({ config: { ai: { localeChunkMaxChars: 6000 } } }));
+vi.mock('../src/lib/ai', () => ({ aiChat: vi.fn() }));
+vi.mock('../src/lib/textTranslate', () => ({ translateTexts: vi.fn() }));
+import { config } from '../src/config';
+import { aiChat } from '../src/lib/ai';
+import { translateTexts } from '../src/lib/textTranslate';
+import {
+  LocaleTranslationCancelled,
+  translateLocaleFile,
+  type LocaleCheckpoint,
+} from '../src/lib/locale-translation';
+import { pathKey, readEnglishLocale } from '../src/lib/translate';
+const chat = vi.mocked(aiChat);
+/** The app config is `as const`; tests need to vary the chunk size. */
+const aiConfig = config.ai as { localeChunkMaxChars: number };
+const response = (json: unknown) => ({
+  json,
+  provider: 'test',
+  model: 'test',
+  usage: null,
+  text: '{}',
+});
+beforeEach(() => {
+  vi.resetAllMocks();
+  aiConfig.localeChunkMaxChars = 6000;
+});
+
+it('sends more than 3000 serialized characters together in a new locale batch', async () => {
+  const source = { first: 'a'.repeat(2000), second: 'b'.repeat(2000) };
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  chat.mockResolvedValue(response({ first: 'primero', second: 'segundo' }));
+  const result = await translateLocaleFile(source, 'es', 'Spanish', true, undefined, checkpoint);
+  expect(result.file).toEqual({ first: 'primero', second: 'segundo' });
+  expect(chat).toHaveBeenCalledTimes(1);
+  expect(Object.keys((chat.mock.calls[0][0].input as { entries: object }).entries)).toEqual([
+    'first',
+    'second',
+  ]);
+  expect(checkpoint.chunkMaxChars).toBe(6000);
+});
+
+it('reuses cached strings unless forceCache bypasses the cache', async () => {
+  const source = { greeting: 'Hello', farewell: 'Goodbye' };
+  const cache = {
+    load: vi.fn(async () => new Map([[pathKey(['greeting']), 'Hola']])),
+    save: vi.fn(async () => {}),
+  };
+  chat.mockResolvedValue(response({ farewell: 'Adiós' }));
+  const result = await translateLocaleFile(
+    source,
+    'es',
+    'Spanish',
+    true,
+    undefined,
+    { values: {} },
+    undefined,
+    { cache },
+  );
+  expect(result.file).toEqual({ greeting: 'Hola', farewell: 'Adiós' });
+  expect(chat).toHaveBeenCalledTimes(1);
+  expect((chat.mock.calls[0][0].input as { entries: object }).entries).toEqual({
+    farewell: 'Goodbye',
+  });
+  expect(cache.save).toHaveBeenCalledWith(
+    'es',
+    [{ key: 'farewell', source: 'Goodbye', translated: 'Adiós' }],
+    'test',
+    'test',
+  );
+
+  chat.mockClear();
+  chat.mockResolvedValue(response({ greeting: 'Hola', farewell: 'Adiós' }));
+  cache.load.mockClear();
+  await translateLocaleFile(source, 'es', 'Spanish', true, undefined, { values: {} }, undefined, {
+    cache,
+    forceCache: true,
+  });
+  expect(cache.load).not.toHaveBeenCalled();
+  expect((chat.mock.calls[0][0].input as { entries: object }).entries).toEqual({
+    greeting: 'Hello',
+    farewell: 'Goodbye',
+  });
+});
+
+it('stops between chunks and keeps accepted strings for a later resume', async () => {
+  const source = { first: 'a'.repeat(3000), second: 'b'.repeat(3000) };
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  chat.mockResolvedValue(response({ first: 'primero' }));
+  const shouldStop = vi.fn(async () => Object.keys(checkpoint.values).length > 0);
+
+  await expect(
+    translateLocaleFile(source, 'es', 'Spanish', true, undefined, checkpoint, undefined, {
+      shouldStop,
+    }),
+  ).rejects.toBeInstanceOf(LocaleTranslationCancelled);
+
+  expect(checkpoint.values[pathKey(['first'])]).toBe('primero');
+  expect(checkpoint.values[pathKey(['second'])]).toBeUndefined();
+  expect(chat).toHaveBeenCalledTimes(1);
+});
+
+it('retains legacy part numbers while skipping their previously accepted strings', async () => {
+  const source = { first: 'a'.repeat(2000), second: 'b'.repeat(2000), third: 'c'.repeat(2000) };
+  const checkpoint: LocaleCheckpoint = {
+    values: { [pathKey(['first'])]: 'primero' },
+    deferredChunks: [2],
+  };
+  chat.mockImplementation(async ({ input }) => {
+    const entries = (input as { entries: Record<string, string> }).entries;
+    return response(Object.fromEntries(Object.keys(entries).map((key) => [key, 'traducido'])));
+  });
+  const persist = vi.fn(async () => {});
+  await translateLocaleFile(source, 'es', 'Spanish', true, undefined, checkpoint, persist);
+  expect(checkpoint.chunkMaxChars).toBe(3000);
+  expect(chat).toHaveBeenCalledTimes(2);
+  expect(persist).toHaveBeenCalledWith(expect.objectContaining({ chunksTotal: 3 }));
+  expect(
+    chat.mock.calls.every(
+      ([request]) => !('first' in (request.input as { entries: Record<string, string> }).entries),
+    ),
+  ).toBe(true);
+});
+
+it.each(['zh-CN', 'hi'])(
+  'accepts the exact formerly blocking admin strings for %s',
+  async (locale) => {
+    const en = readEnglishLocale();
+    const admin = en.admin as Record<string, string>;
+    const source = {
+      admin: {
+        useAiHint: admin.useAiHint,
+        languageAvailabilityHint: admin.languageAvailabilityHint,
+      },
+    };
+    chat.mockResolvedValue(
+      response(
+        locale === 'zh-CN'
+          ? {
+              'admin.useAiHint':
+                '首先使用人工智能；仅在重试后仍失败时使用 Google/Azure。关闭时仅使用 Google/Azure。',
+              'admin.languageAvailabilityHint': '禁用后会隐藏该语言，并从下次 SEO 导出中移除。',
+            }
+          : {
+              'admin.useAiHint':
+                'पहले कृत्रिम बुद्धिमत्ता; विफल होने पर Google/Azure। बंद होने पर केवल Google/Azure।',
+              'admin.languageAvailabilityHint': 'बंद करने पर भाषा अगले SEO निर्यात से हट जाती है।',
+            },
+      ),
+    );
+    const result = await translateLocaleFile(source, locale, locale, true);
+    expect(Object.keys(result.file.admin as object)).toHaveLength(2);
+    expect(chat).toHaveBeenCalledTimes(1);
+    expect(translateTexts).not.toHaveBeenCalled();
+  },
+);
+
+it('keeps valid strings and requests only missing or corrupted strings on retry', async () => {
+  chat
+    .mockResolvedValueOnce(response({ title: 'Hola', count: '{{otro}} lugares' }))
+    .mockResolvedValueOnce(response({ count: '{{count}} lugares' }));
+  const progress = vi.fn(async () => {});
+  const file = await translateLocaleFile(
+    { title: 'Hello', count: '{{count}} places' },
+    'es',
+    'Spanish',
+    true,
+    undefined,
+    { values: {} },
+    progress,
+  );
+  expect(file.file).toEqual({ title: 'Hola', count: '{{count}} lugares' });
+  expect(chat.mock.calls[1][0].input).toMatchObject({ entries: { count: '{{count}} places' } });
+  expect(progress).toHaveBeenCalledWith(
+    expect.objectContaining({ stringsDone: 1, stringsTotal: 2 }),
+  );
+  expect(translateTexts).not.toHaveBeenCalled();
+});
+
+it('bounds repeated JSON/network failures before the last-resort text attempt', async () => {
+  chat.mockRejectedValue(new Error('malformed JSON'));
+  await expect(translateLocaleFile({ a: 'Hello' }, 'es', 'Spanish', true)).rejects.toThrow(
+    'malformed JSON',
+  );
+  expect(chat).toHaveBeenCalledTimes(4); // three immediate passes + one deferred pass
+  expect(translateTexts).toHaveBeenCalledTimes(2);
+  expect(chat).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 60_000 }));
+});
+
+it('resumes persisted chunks after a failure without requesting accepted strings again', async () => {
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  const source = { first: 'a'.repeat(3000), second: 'b'.repeat(3000) };
+  chat
+    .mockResolvedValueOnce(response({ first: 'primero' }))
+    .mockRejectedValue(new Error('timeout'));
+  let durable = checkpoint;
+  await expect(
+    translateLocaleFile(source, 'es', 'Spanish', true, undefined, checkpoint, async () => {
+      durable = structuredClone(checkpoint);
+    }),
+  ).rejects.toThrow('timeout');
+  expect(durable.values[pathKey(['first'])]).toBe('primero');
+  expect(durable.chunkMaxChars).toBe(6000);
+  aiConfig.localeChunkMaxChars = 12000;
+  chat.mockClear().mockResolvedValue(response({ second: 'segundo' }));
+  const result = await translateLocaleFile(source, 'es', 'Spanish', true, undefined, durable);
+  expect(result.file).toEqual({ first: 'primero', second: 'segundo' });
+  expect(chat).toHaveBeenCalledTimes(1);
+  expect(chat.mock.calls[0][0].input).toMatchObject({ entries: { second: source.second } });
+  expect(durable.chunkMaxChars).toBe(6000);
+});
+
+it('finishes later parts before retrying a failed part and completes the same language', async () => {
+  const source = { bad: 'a'.repeat(3000), good: 'b'.repeat(3000) };
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  const order: string[] = [];
+  let badAttempts = 0;
+  chat.mockImplementation(async ({ input }) => {
+    const entries = (input as { entries: Record<string, string> }).entries;
+    if ('bad' in entries) {
+      order.push('bad');
+      if (++badAttempts <= 3) throw new Error('temporarily unavailable');
+      return response({ bad: 'recuperado' });
+    }
+    order.push('good');
+    return response({ good: 'listo' });
+  });
+  vi.mocked(translateTexts).mockResolvedValue(null);
+  const states: { phase: string; parts: number[]; missing: number }[] = [];
+  const result = await translateLocaleFile(
+    source,
+    'es',
+    'Spanish',
+    true,
+    undefined,
+    checkpoint,
+    async (p) => {
+      states.push({ phase: p.phase, parts: [...p.deferredChunks], missing: p.deferredStrings });
+    },
+  );
+  expect(order).toEqual(['bad', 'bad', 'bad', 'good', 'bad']);
+  expect(result.file).toEqual({ bad: 'recuperado', good: 'listo' });
+  expect(states).toContainEqual({ phase: 'translating', parts: [1], missing: 1 });
+  expect(states.some((s) => s.phase === 'retrying')).toBe(true);
+  expect(checkpoint.deferredChunks).toEqual([]);
+});
+
+it('keeps later accepted parts durable but never returns an incomplete locale as publishable', async () => {
+  const source = { bad: 'a'.repeat(3000), good: 'b'.repeat(3000) };
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  chat.mockImplementation(async ({ input }) => {
+    const entries = (input as { entries: Record<string, string> }).entries;
+    if ('bad' in entries) throw new Error('untranslatable');
+    return response({ good: 'listo' });
+  });
+  vi.mocked(translateTexts).mockResolvedValue(null);
+  await expect(
+    translateLocaleFile(source, 'es', 'Spanish', true, undefined, checkpoint),
+  ).rejects.toThrow('locale incomplete: 1 strings in parts 1');
+  expect(checkpoint.values[pathKey(['good'])]).toBe('listo');
+  expect(checkpoint.deferredChunks).toEqual([1]);
+  chat.mockClear().mockResolvedValue(response({ bad: 'recuperado' }));
+  await translateLocaleFile(source, 'es', 'Spanish', true, undefined, checkpoint);
+  expect(chat).toHaveBeenCalledTimes(1);
+  expect(chat.mock.calls[0][0].input).toMatchObject({ entries: { bad: source.bad } });
+});
+
+it('repairs the second half even when the first half of the same part stays invalid', async () => {
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  const requests: string[][] = [];
+  chat.mockImplementation(async ({ input }) => {
+    const entries = (input as { entries: Record<string, string> }).entries;
+    requests.push(Object.keys(entries));
+    if ('bad' in entries) throw new Error('bad sentence');
+    return response({ good: 'listo' });
+  });
+  vi.mocked(translateTexts).mockResolvedValue(null);
+  await expect(
+    translateLocaleFile(
+      { bad: 'Bad sentence', good: 'Good sentence' },
+      'es',
+      'Spanish',
+      true,
+      undefined,
+      checkpoint,
+    ),
+  ).rejects.toThrow('locale incomplete: 1 strings in parts 1');
+  expect(requests).toEqual([['bad', 'good'], ['bad'], ['bad'], ['good'], ['bad']]);
+  expect(checkpoint.values[pathKey(['good'])]).toBe('listo');
+  expect(checkpoint.deferredChunks).toEqual([1]);
+});
+
+it('does not burn provider retries when checkpoint storage fails', async () => {
+  await expect(
+    translateLocaleFile(
+      { a: 'Hello' },
+      'es',
+      'Spanish',
+      true,
+      undefined,
+      { values: {} },
+      async () => {
+        throw new Error('database unavailable');
+      },
+    ),
+  ).rejects.toThrow('database unavailable');
+  expect(chat).not.toHaveBeenCalled();
+});
+
+it('accepts a language-code example but repairs a missing required value', async () => {
+  chat
+    .mockResolvedValueOnce(response({ 'admin.fieldCode': 'رمز، مثلاً hy' }))
+    .mockResolvedValueOnce(response({ 'role.ownerHint': 'أنشئ مؤسساتك' }));
+  const result = await translateLocaleFile(
+    { admin: { fieldCode: 'code, e.g. hy' }, role: { ownerHint: 'Create organizations' } },
+    'ar',
+    'Arabic',
+    true,
+  );
+  expect(result.file.admin).toEqual({ fieldCode: 'رمز، مثلاً hy' });
+  expect(chat.mock.calls[1][0].input).toMatchObject({
+    entries: { 'role.ownerHint': 'Create organizations' },
+  });
+});
+
+it('does not trust a corrupted saved checkpoint', async () => {
+  const saved = { values: { [pathKey(['count'])]: '{{wrong}}' } };
+  chat.mockResolvedValue(response({ count: '{{count}} lugares' }));
+  const result = await translateLocaleFile(
+    { count: '{{count}} places' },
+    'es',
+    'Spanish',
+    true,
+    undefined,
+    saved,
+  );
+  expect(result.file.count).toBe('{{count}} lugares');
+  expect(chat).toHaveBeenCalledTimes(1);
+});
+
+it('uses text only for a repeatedly failing string and starts the next chunk with AI', async () => {
+  const source = { first: 'a'.repeat(3000), bad: 'b'.repeat(3000), next: 'c'.repeat(3000) };
+  chat.mockImplementation(async ({ input }) => {
+    const entries = (input as { entries: Record<string, string> }).entries;
+    if ('bad' in entries) throw new Error('AI rejected this sentence');
+    return response(
+      Object.fromEntries(Object.keys(entries).map((key) => [key, `Traducido ${key}`])),
+    );
+  });
+  vi.mocked(translateTexts).mockImplementation(async (texts) => {
+    expect(chat).toHaveBeenCalledTimes(4); // first chunk + 3 attempts for the bad one
+    expect(texts).toEqual([source.bad]);
+    return { values: ['Reserva'], provider: 'google', model: 'translate-api' };
+  });
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  const result = await translateLocaleFile(source, 'es', 'Spanish', true, undefined, checkpoint);
+  expect(result.file).toEqual({ first: 'Traducido first', bad: 'Reserva', next: 'Traducido next' });
+  expect(chat).toHaveBeenCalledTimes(5);
+  expect(translateTexts).toHaveBeenCalledTimes(1);
+  expect(checkpoint.textFallback).toEqual({ '["bad"]': 'google' });
+});
+
+it('never invokes AI when the checkbox is off and both text providers fail', async () => {
+  vi.mocked(translateTexts).mockRejectedValue(new Error('google and azure unavailable'));
+  await expect(translateLocaleFile({ title: 'Hello' }, 'es', 'Spanish', false)).rejects.toThrow(
+    'google and azure unavailable',
+  );
+  expect(chat).not.toHaveBeenCalled();
+});
+
+it('reports the current provider separately from accepted translations and persists the last one', async () => {
+  let part = 0;
+  const states: { current: string | null; last: string | null; part: number | undefined }[] = [];
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  chat.mockImplementation(async (request) => {
+    const provider = ++part === 1 ? 'gemini' : 'groq';
+    await request.onProviderStart?.({ id: provider, model: `model-${provider}` });
+    const entries = (request.input as { entries: Record<string, string> }).entries;
+    return {
+      ...response(Object.fromEntries(Object.keys(entries).map((key) => [key, 'traducido']))),
+      provider,
+      model: `model-${provider}`,
+    };
+  });
+  await translateLocaleFile(
+    { first: 'a'.repeat(3000), second: 'b'.repeat(3000) },
+    'es',
+    'Spanish',
+    true,
+    undefined,
+    checkpoint,
+    async (progress) => {
+      states.push({
+        current: progress.currentTranslator?.provider ?? null,
+        last: progress.lastTranslator?.provider ?? null,
+        part: progress.lastTranslator?.chunk,
+      });
+    },
+  );
+  expect(states).toContainEqual({ current: 'gemini', last: null, part: undefined });
+  expect(states).toContainEqual({ current: 'groq', last: 'gemini', part: 1 });
+  expect(states.at(-1)).toEqual({ current: null, last: 'groq', part: 2 });
+  expect(checkpoint.lastTranslator).toMatchObject({
+    provider: 'groq',
+    model: 'model-groq',
+    locale: 'es',
+    chunk: 2,
+  });
+});
+
+it('reports fallback translator attempts without marking a failure as accepted', async () => {
+  chat.mockRejectedValue(new Error('AI unavailable'));
+  vi.mocked(translateTexts).mockImplementation(
+    async (_texts, _from, _to, _log, onProviderStart) => {
+      await onProviderStart?.('google');
+      await onProviderStart?.('azure');
+      return { values: ['hola'], provider: 'azure', model: 'translate-api' };
+    },
+  );
+  const states: string[] = [];
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  await translateLocaleFile(
+    { title: 'Hello' },
+    'es',
+    'Spanish',
+    true,
+    undefined,
+    checkpoint,
+    async (progress) => {
+      if (progress.currentTranslator) states.push(progress.currentTranslator.provider);
+    },
+  );
+  expect(states).toEqual(expect.arrayContaining(['google', 'azure']));
+  expect(checkpoint.lastTranslator?.provider).toBe('azure');
+});

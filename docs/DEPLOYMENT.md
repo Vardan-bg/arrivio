@@ -326,6 +326,56 @@ Locally, keep it manual: `npm run env:local` (or `env:lan`), publish against the
 local stack, then `npm run build:web`; no deploy hook is used. Enable hosted
 execution only after the CI build and atomic deploy are verified.
 
+### UI translation worker runtime
+
+Run the normal backend entry point (`npm run backend:dev` locally; build/start
+for deployment). It starts the AI scheduler as well as the HTTP API. A preview
+launcher that only calls `buildApp()` serves requests but leaves jobs queued.
+Keep a supervised backend alive and use the same database and `JOB_SCOPE` for
+enqueueing and processing. Do not run multiple development servers in one scope:
+development startup recovers abandoned running jobs.
+
+Each validated language is saved as an unpublished PG draft before its completed
+checkpoint. The admin panel restores the active job after reload, retains its
+spinner and disabled Generate action, and shows saved languages and errors as
+they arrive. Concurrent admin/tab submissions reuse the active locale job.
+Browser closure does not cancel work. A private checkpoint in `ai_jobs.input`
+stores the English source snapshot and validated strings; it is never included
+in the polling response. Restarts and retries reuse those strings. Polling returns
+part/string counts, ready languages and errors without returning partial files.
+With Use AI enabled, each part tries the AI provider chain with content validation
+inside the chain, followed by up to two repair passes on missing/invalid strings.
+New locales use 6,000-character serialized batches (keys + English values),
+configurable with `AI_LOCALE_CHUNK_MAX_CHARS` (1,000–12,000). The selected size
+is checkpointed per locale; existing 3,000-character checkpoints retain their
+layout so deferred part numbers and progress survive restarts unchanged.
+Larger requests receive up to 90–180 seconds, capped by `AI_TIMEOUT_MS`; small
+repair requests retain the 60-second deadline. Fewer requests do not guarantee
+a proportional reduction in elapsed time because larger responses take longer.
+Only strings still failing then use Google/Azure as a last resort. Subsequent
+parts start with AI again. A failed part is deferred while the remaining parts
+of that language finish; deferred gaps get one final provider-chain pass before
+the language is reported incomplete. Accepted strings remain durable, and a
+storage/checkpoint failure stops processing rather than consuming more providers.
+The panel reports deferred part numbers, pending string counts and the retry phase.
+With Use AI disabled, only Google/Azure are called.
+Provider validation failures remain errors, never publishable partial files.
+`AI_GROQ_TRANSLATE_MAX_TOKENS` defaults to 900 for locale responses to fit the
+observed 1,000 output-tokens/minute quota; adjust it to the deployed account's
+quota. Truncated responses still fail validation and try another provider.
+Publishing and the static SEO build/deploy remain separate actions.
+
+For the local plane, Docker Desktop and the existing Supabase containers must be
+running before starting the backend. Check `supabase status`; use `supabase start`
+if needed. A stopped local database is a runtime outage, not a reason to reset it.
+Keep saved volumes and job checkpoints when restoring the stack.
+
+Before changing providers, run the backend `ai`, `textTranslate`,
+`locale-translation`, `translate`, `translate-text` and `entity-ai-translate`
+test suites. An optional real-provider probe, run from `backend/`, is
+`node --import tsx scripts/probe-locale-translation.ts --live`; it uses configured
+keys on a bounded UI-string sample, creates no jobs and publishes nothing.
+
 ### Prerequisites for the deferred deployment work
 
 - Hosting project selected; production domain and TLS ready.

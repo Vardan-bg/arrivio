@@ -87,20 +87,30 @@ export const config = {
       .split(',')
       .map((value) => value.trim().toLowerCase())
       .filter(Boolean),
-    timeoutMs: Number(optional('AI_TIMEOUT_MS', '180000')),
+    // A stalled provider must fall through quickly; the fast models answer a
+    // 6KB translation chunk in 2-30s, so 60s is already generous.
+    timeoutMs: Number(optional('AI_TIMEOUT_MS', '60000')),
+    /** Serialized UI-text batch size; pinned per locale for stable resume/progress. */
+    localeChunkMaxChars: Number(optional('AI_LOCALE_CHUNK_MAX_CHARS', '6000')),
+    /** Reuse validated UI-string translations across jobs; tests turn it off. */
+    localeCache: optional('AI_LOCALE_CACHE', 'true') !== 'false',
+    /** Locale responses must fit the Groq account's output-token quota. */
+    groqTranslationMaxTokens: Number(optional('AI_GROQ_TRANSLATE_MAX_TOKENS', '2048')),
     providers: {
       gemini: {
         apiKey: optional('AI_GEMINI_API_KEY', ''),
-        // Flash-Lite: fast, non-reasoning by default (probed 2026-10).
-        model: optional('AI_GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        // 3.1 Flash-Lite measured ~2x faster than 3.5 Flash-Lite on the same
+        // 6KB chunk (2026-10-20) with the same translation quality.
+        model: optional('AI_GEMINI_MODEL', 'gemini-3.1-flash-lite'),
         chatModel: optional('AI_GEMINI_CHAT_MODEL', ''),
         baseUrl: optional('AI_GEMINI_BASE_URL', ''),
       },
       groq: {
         apiKey: optional('AI_GROQ_API_KEY', ''),
-        // Qwen disables reasoning via reasoning_effort=none (per-provider
-        // option in ai.ts). gpt-oss cannot disable it — only "low".
-        model: optional('AI_GROQ_MODEL', 'qwen/qwen3.8-27b'),
+        // gpt-oss-20b measured ~2x faster than qwen3.8-27b on a 6KB chunk
+        // (2026-10-20) and its "low" reasoning costs ~16 tokens. Qwen can
+        // disable reasoning with reasoning_effort=none; gpt-oss cannot.
+        model: optional('AI_GROQ_MODEL', 'openai/gpt-oss-20b'),
         chatModel: optional('AI_GROQ_CHAT_MODEL', ''),
         baseUrl: optional('AI_GROQ_BASE_URL', ''),
       },

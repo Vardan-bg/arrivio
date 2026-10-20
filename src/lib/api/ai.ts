@@ -1,6 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 
-export type AiJobStatus = 'queued' | 'running' | 'done' | 'failed';
+export type AiJobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 
 export type AiJob = {
   id: string;
@@ -53,6 +53,7 @@ export async function waitForAiJob(
     const job = await getAiJob(jobId);
     if (job.status === 'done') return job;
     if (job.status === 'failed') throw new Error(job.error ?? 'ai job failed');
+    if (job.status === 'cancelled') throw new Error(job.error ?? 'ai job cancelled');
     if (Date.now() - startedAt > timeoutMs) throw new Error('ai job timed out');
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }

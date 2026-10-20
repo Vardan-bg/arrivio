@@ -107,6 +107,7 @@ export const tenantContract = {
     'operations_close_ticket_interval',
     'operations_notify_change',
     'protect_org_review',
+    'protect_indexing_flags',
     'protect_orgs_financial_fields',
     'protect_profile_email',
     'protect_profiles_role_flags',

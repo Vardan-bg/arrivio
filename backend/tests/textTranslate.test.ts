@@ -97,11 +97,14 @@ describe('google translate api', () => {
     // the batch so the chain falls through instead of shipping broken text.
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
       const body = JSON.parse(init.body as string) as { q: string[] };
-      expect(body.q).toEqual(['{{x0}} draft(s) saved. Publish to make them live.']);
+      if (!body.q[0].includes('<span'))
+        expect(body.q).toEqual(['{{x0}} draft(s) saved. Publish to make them live.']);
       return jsonResponse({
         data: {
           translations: body.q.map((text) => ({
-            translatedText: text.replace(/\{\{x\d+\}\}/g, '0'),
+            translatedText: text
+              .replace(/\{\{x\d+\}\}/g, '0')
+              .replace(/<span\b[^>]*>[\s\S]*?<\/span>/g, '0'),
           })),
         },
       });
@@ -131,7 +134,9 @@ describe('google translate api', () => {
       return jsonResponse({
         data: {
           translations: body.q.map((text) => ({
-            translatedText: text.replace(/\{\{x\d+\}\}/g, ''),
+            translatedText: text
+              .replace(/\{\{x\d+\}\}/g, '')
+              .replace(/<span\b[^>]*>[\s\S]*?<\/span>/g, ''),
           })),
         },
       });
@@ -200,12 +205,63 @@ describe('azure translate api', () => {
       vi.fn(async () => jsonResponse([{ translations: [{ text: 'Abierto ({{x3}})' }] }])),
     );
     await expect(azure.translate(['Open ({{count}})'], 'en', 'es')).rejects.toThrow(
-      'azure: unexpected placeholder mask {{x3}}',
+      'azure: placeholder lost in translation: {{count}}',
     );
   });
 });
 
 describe('text translation chain', () => {
+  it.each(['google', 'azure'] as const)(
+    'repairs only damaged placeholders with protected HTML using %s',
+    async (provider) => {
+      const calls: { html: boolean; texts: string[] }[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init: RequestInit) => {
+          const google = provider === 'google';
+          const body = JSON.parse(init.body as string);
+          const html = google
+            ? body.format === 'html'
+            : new URL(url).searchParams.get('textType') === 'html';
+          const texts: string[] = google ? body.q : body.map((row: { Text: string }) => row.Text);
+          calls.push({ html, texts });
+          const values = html
+            ? texts.map((text) => text.replace('Step', 'Paso'))
+            : ['Hola', 'Paso'];
+          return jsonResponse(
+            google
+              ? { data: { translations: values.map((translatedText) => ({ translatedText })) } }
+              : values.map((text) => ({ translations: [{ text }] })),
+          );
+        }),
+      );
+      const translator =
+        provider === 'google' ? createGoogleTranslator('g') : createAzureTranslator('a', '');
+      expect(await translator.translate(['Hello', 'Step {{number}}'], 'en', 'es')).toEqual([
+        'Hola',
+        'Paso {{number}}',
+      ]);
+      expect(calls).toHaveLength(2);
+      expect(calls[1].texts).toHaveLength(1);
+      expect(calls[1].texts[0]).toContain('data-arrivio-placeholder="0"');
+      expect(calls[1].html).toBe(true);
+    },
+  );
+
+  it('rejects duplicate or missing protected placeholders instead of guessing', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(init.body as string);
+        const value = body.format === 'html' ? `${body.q[0]} ${body.q[0]}` : 'Paso';
+        return jsonResponse({ data: { translations: [{ translatedText: value }] } });
+      }),
+    );
+    await expect(
+      createGoogleTranslator('g').translate(['Step {{number}}'], 'en', 'es'),
+    ).rejects.toThrow('invalid protected placeholder');
+  });
+
   afterEach(() => {
     textTranslateConfig.googleApiKey = '';
     textTranslateConfig.azureKey = '';
