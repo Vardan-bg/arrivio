@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 
 import { Button } from '@/components/button';
+import { DiscoverabilityLink } from '@/components/discoverability-link';
 import { AttendanceMessages } from '@/components/attendance-messages';
 import { DateInput } from '@/components/date-input';
 import { OccurrenceDatesEditor } from '@/components/occurrence-dates-editor';
@@ -255,13 +256,7 @@ export function QueueOccurrencesSection({ queueId, capacity = null }: Props) {
             variant="ghost"
             onPress={() => router.push(lhref(`/events/${occurrence.id}`, locale) as never)}
           />
-          <Button
-            title={t('discoverability.title')}
-            variant="ghost"
-            onPress={() =>
-              router.push(lhref(`/discoverability/event/${occurrence.id}`, locale) as never)
-            }
-          />
+          <DiscoverabilityLink kind="event" id={occurrence.id} variant="ghost" />
         </View>
         <Button
           title={t('attendanceMessages.title')}

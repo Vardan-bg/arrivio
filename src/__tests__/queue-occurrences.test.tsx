@@ -1,5 +1,6 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { useAuth } from '@/contexts/auth';
 
 import { QueueOccurrencesSection } from '@/components/queue-occurrences';
 import type { AttendanceOccurrence } from '@/lib/api/attendance';
@@ -11,6 +12,7 @@ jest.mock('@react-native-community/datetimepicker', () => 'DateTimePicker');
 jest.mock('@/contexts/locale', () => ({
   useLocale: () => ({ locale: 'en', languages: [] }),
 }));
+jest.mock('@/contexts/auth', () => ({ useAuth: jest.fn(() => ({ profile: { is_admin: true } })) }));
 // `useFocusEffect` is an effect in the app; run its callback once on mount here.
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
@@ -77,6 +79,14 @@ describe('QueueOccurrencesSection', () => {
     expect(router.push).toHaveBeenLastCalledWith('/en/events/occ-1');
     await fireEvent.press(view.getByText('discoverability.title'));
     expect(router.push).toHaveBeenLastCalledWith('/en/discoverability/event/occ-1');
+  });
+
+  it('keeps the public event action but hides visibility audits from attendance owners', async () => {
+    jest.mocked(useAuth).mockReturnValueOnce({ profile: { is_admin: false } } as never);
+    attendanceApi.getQueueOccurrences.mockResolvedValue([occurrence({})]);
+    const view = await render(<QueueOccurrencesSection queueId="queue-1" />);
+    await view.findByText('common.open');
+    expect(view.queryByText('discoverability.title')).toBeNull();
   });
 
   it('pins past dates without actions and edits an upcoming one through the API', async () => {

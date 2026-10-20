@@ -97,14 +97,19 @@ describe('seo admin', () => {
       expect(oldPage.statusCode).toBe(404);
       const oldAudit = await app.inject({
         url: `/api/discoverability/queue/${series.id}?locale=en`,
-        headers: auth(ownerToken),
+        headers: auth(adminToken),
       });
       expect(oldAudit.statusCode).toBe(404);
       const eventAudit = await app.inject({
         url: `/api/discoverability/event/${occurrenceIds[0]}?locale=en`,
-        headers: auth(ownerToken),
+        headers: auth(adminToken),
       });
       expect(eventAudit.statusCode).toBe(200);
+      const ownerAudit = await app.inject({
+        url: `/api/discoverability/event/${occurrenceIds[0]}?locale=en`,
+        headers: auth(ownerToken),
+      });
+      expect(ownerAudit.statusCode).toBe(403);
       const invalidEvent = await app.inject({
         url: `/api/attendance/occurrences/${occurrenceIds[1]}?locale=en`,
       });

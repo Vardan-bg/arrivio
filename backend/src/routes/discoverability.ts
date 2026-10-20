@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
 import { config } from '../config';
 import { sql } from '../db';
 import { isAdmin } from '../lib/orgs';
@@ -40,9 +40,9 @@ type Run = {
 };
 
 export async function discoverabilityRoutes(app: FastifyInstance) {
-  const allowed = async (organizationId: string, userId: string) => {
-    const [org] = await sql`select owner_id from organizations where id=${organizationId}`;
-    return org?.owner_id === userId || (await isAdmin(userId));
+  // Internal pilot: ownership, reviewer role and subscriptions do not grant access.
+  const requireDiscoveryAdmin: preHandlerHookHandler = async (request, reply) => {
+    if (!(await isAdmin(request.userId))) return reply.code(403).send({ error: 'forbidden' });
   };
   const observations = async (run: Run) => {
     const rows =
@@ -91,7 +91,7 @@ export async function discoverabilityRoutes(app: FastifyInstance) {
 
   app.get<{ Params: { kind: string; id: string }; Querystring: { locale?: string } }>(
     '/api/discoverability/:kind/:id',
-    { preHandler: app.requireAuth },
+    { preHandler: [app.requireAuth, requireDiscoveryAdmin] },
     async (request, reply) => {
       const { kind, id } = request.params,
         locale = request.query.locale ?? 'en';
@@ -108,8 +108,6 @@ export async function discoverabilityRoutes(app: FastifyInstance) {
         config.discovery.siteUrl || config.appWebUrl,
       );
       if (!record) return reply.code(404).send({ error: 'not_found' });
-      if (record.ownerId !== request.userId && !(await isAdmin(request.userId)))
-        return reply.code(403).send({ error: 'forbidden' });
       const [latest] =
         await sql`select id,verified_at,manifest from discovery_publications where status='deployed' order by verified_at desc limit 1`;
       const published = latest?.manifest?.pages?.find(
@@ -180,7 +178,7 @@ export async function discoverabilityRoutes(app: FastifyInstance) {
     };
   }>(
     '/api/discoverability/:kind/:id/runs',
-    { preHandler: app.requireAuth },
+    { preHandler: [app.requireAuth, requireDiscoveryAdmin] },
     async (request, reply) => {
       const { kind, id } = request.params,
         body = request.body ?? {},
@@ -198,8 +196,6 @@ export async function discoverabilityRoutes(app: FastifyInstance) {
         config.discovery.siteUrl || config.appWebUrl,
       );
       if (!record || !record.organizationId) return reply.code(404).send({ error: 'not_found' });
-      if (record.ownerId !== request.userId && !(await isAdmin(request.userId)))
-        return reply.code(403).send({ error: 'forbidden' });
       if (!record.document.eligible) return reply.code(409).send({ error: 'page_not_ready' });
       const surfaces = body.surfaces ?? ['chatgpt-search', 'claude-search', 'perplexity'];
       const references = body.referenceDomains ?? [];
@@ -259,13 +255,11 @@ export async function discoverabilityRoutes(app: FastifyInstance) {
 
   app.get<{ Params: { id: string } }>(
     '/api/discoverability/runs/:id',
-    { preHandler: app.requireAuth },
+    { preHandler: [app.requireAuth, requireDiscoveryAdmin] },
     async (request, reply) => {
       if (!UUID.test(request.params.id)) return reply.code(400).send({ error: 'invalid_run' });
       const [run] = await sql<Run[]>`select * from discovery_runs where id=${request.params.id}`;
       if (!run) return reply.code(404).send({ error: 'not_found' });
-      if (!(await allowed(run.organization_id, request.userId)))
-        return reply.code(403).send({ error: 'forbidden' });
       return { run, ...(await observations(run)) };
     },
   );
@@ -285,13 +279,11 @@ export async function discoverabilityRoutes(app: FastifyInstance) {
     };
   }>(
     '/api/discoverability/runs/:id/observations',
-    { preHandler: app.requireAuth },
+    { preHandler: [app.requireAuth, requireDiscoveryAdmin] },
     async (request, reply) => {
       if (!UUID.test(request.params.id)) return reply.code(400).send({ error: 'invalid_run' });
       const [run] = await sql<Run[]>`select * from discovery_runs where id=${request.params.id}`;
       if (!run) return reply.code(404).send({ error: 'not_found' });
-      if (!(await allowed(run.organization_id, request.userId)))
-        return reply.code(403).send({ error: 'forbidden' });
       const body = request.body ?? {},
         outcome = body.outcome ?? 'answer';
       if (

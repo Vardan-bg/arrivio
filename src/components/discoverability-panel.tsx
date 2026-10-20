@@ -8,6 +8,7 @@ import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useLocale } from '@/contexts/locale';
+import { useAuth } from '@/contexts/auth';
 import { lhref } from '@/lib/i18n/href';
 import type { DiscoveryKind } from '@/lib/discoverability';
 import {
@@ -31,6 +32,8 @@ const surfaces: Record<string, string> = {
 
 export function DiscoverabilityPanel({ kind, id }: { kind: DiscoveryKind; id: string }) {
   const { locale } = useLocale();
+  const { profile, isLoading } = useAuth();
+  if (isLoading || !profile?.is_admin) return null;
   // A different page/locale gets fresh state; late responses belong to the unmounted panel.
   return <DiscoveryPanelState key={`${kind}:${id}:${locale}`} kind={kind} id={id} />;
 }

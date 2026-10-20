@@ -12,6 +12,7 @@ import { BarChart3, Pencil, Users } from 'lucide-react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { DiscoverabilityLink } from '@/components/discoverability-link';
 import { Segmented } from '@/components/segmented';
 import { StatCard } from '@/components/stat-card';
 import { emptyOrgForm, OrgForm, type OrgFormValue } from '@/components/org-form';
@@ -331,13 +332,7 @@ export default function OrgDetailScreen() {
                 </>
               )}
 
-              <Button
-                title={t('discoverability.title')}
-                variant="secondary"
-                onPress={() =>
-                  router.push(lhref(`/discoverability/organization/${org.id}`) as never)
-                }
-              />
+              <DiscoverabilityLink kind="organization" id={org.id} />
               <View style={styles.sectionHeader}>
                 <ThemedText type="smallBold" themeColor="textSecondary">
                   {t('org.queues')}

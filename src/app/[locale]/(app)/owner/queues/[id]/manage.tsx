@@ -23,6 +23,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useLocalizedEntityName } from '@/hooks/use-localized-entity-name';
 import { Button } from '@/components/button';
+import { DiscoverabilityLink } from '@/components/discoverability-link';
 import { SOUND_NAMES, playCallSound } from '@/lib/sound';
 
 import { PremiumButton } from '@/components/premium';
@@ -363,13 +364,7 @@ export default function QueueManageScreen() {
             title={t('queue.manage.sectionOperators')}
             onPress={() => router.push(`${lhref('')}/owner/queues/${id}/operators` as any)}
           />
-          {!modeCfg.occurrences && (
-            <Button
-              title={t('discoverability.title')}
-              variant="secondary"
-              onPress={() => router.push(lhref(`/discoverability/queue/${id}`) as never)}
-            />
-          )}
+          {!modeCfg.occurrences && <DiscoverabilityLink kind="queue" id={id} />}
           {modeCfg.operationsRoom && (
             <PremiumButton
               title={t('operations.room.title')}

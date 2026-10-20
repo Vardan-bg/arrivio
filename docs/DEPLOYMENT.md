@@ -1,5 +1,12 @@
 # Web deployment
 
+Search & AI visibility is currently an internal platform-admin-only pilot for
+organizations, services and attendance dates, including its report/audit APIs.
+Current subscriptions do not grant access. Automation and future organization
+subscriber access are tracked in [SEO-GEO-BACKLOG.md](SEO-GEO-BACKLOG.md);
+the local acceptance checklist is [SEO-GEO-CHECKLIST.md](SEO-GEO-CHECKLIST.md).
+Keep live configuration and rollout instructions in this deployment document.
+
 Status: the deployment **architecture is implemented and tested**, but **no host
 is configured and nothing is deployed**. This document defines the contract the
 chosen host must satisfy. An opt-in discovery workflow is now included, disabled

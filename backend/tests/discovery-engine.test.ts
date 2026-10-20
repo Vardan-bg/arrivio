@@ -23,6 +23,7 @@ const ids = { userIds: [] as string[], orgIds: [] as string[], queueIds: [] as s
 let orgId = '',
   queueId = '',
   ownerToken = '',
+  adminToken = '',
   otherToken = '',
   runId = '',
   publicationId = '';
@@ -34,6 +35,10 @@ beforeAll(async () => {
   const other = await createUser(`discovery-other-${Date.now()}@arrivio.test`);
   ids.userIds.push(other.id);
   otherToken = other.token;
+  const admin = await createUser(`discovery-admin-${Date.now()}@arrivio.test`);
+  ids.userIds.push(admin.id);
+  await sql`update profiles set is_admin=true where id=${admin.id}`;
+  adminToken = admin.token;
   orgId = await createOrg(ownerToken, 'Discovery engine org');
   ids.orgIds.push(orgId);
   await sql`update organizations set status='confirmed' where id=${orgId}`;
@@ -54,7 +59,7 @@ afterAll(async () => {
   await closeApp();
 });
 
-describe('owner reports and observations', () => {
+describe('platform admin reports and observations', () => {
   it('uses the same public contact fields in owner reports and publication facts', async () => {
     await sql`update organizations set contact_phone='+374 10 123456',contact_email='hello@example.test',website='https://example.test' where id=${orgId}`;
     try {
@@ -62,7 +67,7 @@ describe('owner reports and observations', () => {
         await getApp()
       ).inject({
         url: `/api/discoverability/organization/${orgId}?locale=en`,
-        headers: auth(ownerToken),
+        headers: auth(adminToken),
       });
       expect(response.statusCode).toBe(200);
       const document = response.json().document;
@@ -104,12 +109,13 @@ describe('owner reports and observations', () => {
       manifest,
     );
   });
-  it('enforces owner isolation and reports hosting as unconfigured', async () => {
+  it('requires platform admin even for the owner and reports hosting as unconfigured', async () => {
     const app = await getApp(),
       url = `/api/discoverability/queue/${queueId}?locale=en`;
     expect((await app.inject({ url })).statusCode).toBe(401);
     expect((await app.inject({ url, headers: auth(otherToken) })).statusCode).toBe(403);
-    const response = await app.inject({ url, headers: auth(ownerToken) });
+    expect((await app.inject({ url, headers: auth(ownerToken) })).statusCode).toBe(403);
+    const response = await app.inject({ url, headers: auth(adminToken) });
     expect(response.statusCode, response.body).toBe(200);
     expect(response.json()).toMatchObject({
       document: { eligible: true },
@@ -131,16 +137,42 @@ describe('owner reports and observations', () => {
     ).toBe(401);
   });
 
+  it.each(['organization', 'queue', 'event'])(
+    'denies %s reports and run creation before reading data',
+    async (kind) => {
+      const app = await getApp();
+      const id = kind === 'organization' ? orgId : queueId;
+      for (const [method, suffix] of [
+        ['GET', ''],
+        ['POST', '/runs'],
+      ] as const) {
+        const url = `/api/discoverability/${kind}/${id}${suffix}`;
+        expect((await app.inject({ method, url })).statusCode).toBe(401);
+        for (const token of [ownerToken, otherToken]) {
+          expect((await app.inject({ method, url, headers: auth(token) })).statusCode).toBe(403);
+        }
+      }
+    },
+  );
+
   it('freezes a query set and expected facts without inventing external metrics', async () => {
     const app = await getApp();
     const created = await app.inject({
       method: 'POST',
       url: `/api/discoverability/queue/${queueId}/runs`,
-      headers: auth(ownerToken),
+      headers: auth(adminToken),
       payload: { locale: 'en', surfaces: ['chatgpt-search'], discoveryTopic: 'computer classes' },
     });
     expect(created.statusCode, created.body).toBe(200);
     runId = created.json().run.id;
+    for (const [method, url] of [
+      ['GET', `/api/discoverability/runs/${runId}`],
+      ['POST', `/api/discoverability/runs/${runId}/observations`],
+    ] as const) {
+      expect((await app.inject({ method, url })).statusCode).toBe(401);
+      expect((await app.inject({ method, url, headers: auth(ownerToken) })).statusCode).toBe(403);
+      expect((await app.inject({ method, url, headers: auth(otherToken) })).statusCode).toBe(403);
+    }
     expect(created.json().source).toBe('unpublished-snapshot');
     expect(
       created.json().run.queries.find((query: { id: string }) => query.id === 'discovery-1').text,
@@ -149,7 +181,7 @@ describe('owner reports and observations', () => {
     const repeated = await app.inject({
       method: 'POST',
       url: `/api/discoverability/queue/${queueId}/runs`,
-      headers: auth(ownerToken),
+      headers: auth(adminToken),
       payload: {
         locale: 'en',
         surfaces: ['chatgpt-search'],
@@ -164,7 +196,7 @@ describe('owner reports and observations', () => {
     );
     const result = await app.inject({
       url: `/api/discoverability/runs/${runId}`,
-      headers: auth(ownerToken),
+      headers: auth(adminToken),
     });
     expect(result.json().metrics).toMatchObject({
       citationRate: null,
@@ -193,11 +225,11 @@ describe('owner reports and observations', () => {
     const unsafe = await app.inject({
       method: 'POST',
       url,
-      headers: auth(ownerToken),
+      headers: auth(adminToken),
       payload: { ...payload, citations: ['https://site.test/en/verify/queue/PRIVATE'] },
     });
     expect(unsafe.statusCode).toBe(400);
-    const answer = await app.inject({ method: 'POST', url, headers: auth(ownerToken), payload });
+    const answer = await app.inject({ method: 'POST', url, headers: auth(adminToken), payload });
     expect(answer.statusCode, answer.body).toBe(200);
     expect(answer.json().metrics).toMatchObject({
       answered: 1,
@@ -206,12 +238,12 @@ describe('owner reports and observations', () => {
       citationRate: 0,
     });
     expect(
-      (await app.inject({ method: 'POST', url, headers: auth(ownerToken), payload })).statusCode,
+      (await app.inject({ method: 'POST', url, headers: auth(adminToken), payload })).statusCode,
     ).toBe(409);
     const failed = await app.inject({
       method: 'POST',
       url,
-      headers: auth(ownerToken),
+      headers: auth(adminToken),
       payload: {
         queryId: 'branded-2',
         surface: 'chatgpt-search',
@@ -461,10 +493,10 @@ describe('durable publication and notification', () => {
         })
       ).statusCode,
     ).toBe(403);
-    await sql`update profiles set is_admin=true where id=${ids.userIds[0]}`;
+
     const before = await app.inject({
       url: '/api/admin/discoverability',
-      headers: auth(ownerToken),
+      headers: auth(adminToken),
     });
     expect(before.statusCode).toBe(200);
     expect(before.json().checks.length).toBeGreaterThan(0);
@@ -477,9 +509,8 @@ describe('durable publication and notification', () => {
     );
     const after = await app.inject({
       url: '/api/admin/discoverability',
-      headers: auth(ownerToken),
+      headers: auth(adminToken),
     });
     expect(after.json().checks).toEqual([]);
-    await sql`update profiles set is_admin=false where id=${ids.userIds[0]}`;
   });
 });

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { DiscoverabilityPanel } from '@/components/discoverability-panel';
+import { useAuth } from '@/contexts/auth';
 import {
   getDiscoveryReport,
   createDiscoveryRun,
@@ -12,6 +13,7 @@ jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
 }));
 jest.mock('@/contexts/locale', () => ({ useLocale: () => ({ locale: 'en' }) }));
+jest.mock('@/contexts/auth', () => ({ useAuth: jest.fn() }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/lib/api/discoverability', () => ({
@@ -40,7 +42,20 @@ const report: DiscoveryReport = {
   channels: [],
   runs: [],
 };
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(useAuth).mockReturnValue({ profile: { is_admin: true } } as never);
+});
+
+it.each(['organization', 'queue', 'event'] as const)(
+  'does not mount or fetch the %s audit for a non-admin',
+  async (kind) => {
+    jest.mocked(useAuth).mockReturnValue({ profile: { is_admin: false } } as never);
+    const screen = await render(<DiscoverabilityPanel kind={kind} id="private-audit" />);
+    expect(screen.toJSON()).toBeNull();
+    expect(getDiscoveryReport).not.toHaveBeenCalled();
+  },
+);
 
 it('shows unconfigured publication and unknown external metrics instead of fake zeroes', async () => {
   jest.mocked(getDiscoveryReport).mockResolvedValue(report);
