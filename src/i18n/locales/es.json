@@ -1514,7 +1514,8 @@
       "capacity": "Aforo",
       "category": "Categoría",
       "organizer": "Organizador",
-      "rsvp": "Inscripción"
+      "rsvp": "Inscripción",
+      "discovery-faq": "Información útil (FAQ)"
     },
     "fields": {
       "event": {
@@ -1522,7 +1523,8 @@
         "cover": "Portada del evento",
         "description": "Descripción del evento",
         "venue": "Ubicación del evento",
-        "category": "Categoría del evento"
+        "category": "Categoría del evento",
+        "faq": "Respuestas a partir de los detalles del evento"
       },
       "organizer": {
         "name": "Nombre del organizador"
@@ -1545,6 +1547,10 @@
     "editEvent": "Editar detalles del evento",
     "show": "Mostrar bloque",
     "hide": "Ocultar bloque",
+    "faq": {
+      "requiredHint": "Este bloque siempre está visible. Las respuestas se actualizan con los detalles del evento. Puedes moverlo y cambiar su estilo.",
+      "empty": "Añade una fecha, una ubicación o un organizador para completar esta sección."
+    },
     "palette": "Color de acento",
     "palettes": {
       "system": "Predeterminado",

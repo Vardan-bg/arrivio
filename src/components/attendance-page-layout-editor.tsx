@@ -19,6 +19,7 @@ import TextIcon from 'lucide-react-native/icons/text-align-start';
 import Ticket from 'lucide-react-native/icons/ticket';
 import Users from 'lucide-react-native/icons/users';
 import Building2 from 'lucide-react-native/icons/building';
+import CircleQuestionMark from 'lucide-react-native/icons/circle-question-mark';
 import { Button } from '@/components/button';
 import { PageBlockDrag, PageRowDrop } from '@/components/page-block-drag';
 import { ThemedText } from '@/components/themed-text';
@@ -44,6 +45,7 @@ const icons: Record<PageBlock['type'], LucideIcon> = {
   category: Tag,
   organizer: Building2,
   rsvp: Ticket,
+  'discovery-faq': CircleQuestionMark,
 };
 
 function MoveAction({

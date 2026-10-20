@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 import { AttendancePageRenderer, attendanceTimeRange } from '@/components/attendance-page-renderer';
 import { defaultAttendancePage } from '@/lib/attendance-page';
@@ -33,10 +33,37 @@ it('renders only original public fields and preserves plain text and the existin
     />,
   );
   expect(view.getByText('<script>Bound description</script>')).toBeTruthy();
-  expect(view.getByText('Main hall')).toBeTruthy();
+  expect(within(view.getByTestId('page-block-location-4')).getByText('Main hall')).toBeTruthy();
   expect(view.getByText('Existing RSVP')).toBeTruthy();
   expect(attendanceTimeRange(context, 'en')).toContain('Jan 2, 2026');
   expect(attendanceTimeRange(context, 'en')).toContain('Asia/Yerevan');
+});
+
+it('keeps the generated FAQ inside its movable frame, refreshes its facts and recovers an old layout', async () => {
+  const page = defaultAttendancePage();
+  const faq = page.blocks.find((block) => block.type === 'discovery-faq')!;
+  page.blocks = [faq, ...page.blocks.filter((block) => block !== faq)];
+  const screen = (venue: string, document = page) => (
+    <AttendancePageRenderer
+      document={document}
+      context={{ ...context, venue }}
+      locale="en"
+      rsvpSlot={<Text>Form</Text>}
+    />
+  );
+  const view = await render(screen('Original venue'));
+  const block = within(view.getByTestId('page-block-' + faq.id));
+  expect(block.getByTestId('discovery-questions')).toBeTruthy();
+  expect(block.getByText('Original venue')).toBeTruthy();
+  expect(view.getAllByTestId('discovery-questions')).toHaveLength(1);
+  await view.rerender(screen('Changed venue'));
+  expect(block.queryByText('Original venue')).toBeNull();
+  expect(block.getByText('Changed venue')).toBeTruthy();
+  const old = { ...page, blocks: page.blocks.filter((item) => item !== faq) };
+  await view.rerender(screen('Changed venue', old));
+  expect(
+    within(view.getByTestId('page-block-discovery-faq')).getByText('Changed venue'),
+  ).toBeTruthy();
 });
 it('stacks half-width blocks on phones, expands on desktop and omits hidden optional content', async () => {
   const document = defaultAttendancePage();

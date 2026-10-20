@@ -5,7 +5,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { Button } from '@/components/button';
-import { AttendancePageRenderer } from '@/components/attendance-page-renderer';
+import {
+  AttendancePageRenderer,
+  type AttendancePageContext,
+} from '@/components/attendance-page-renderer';
+import { attendancePageAnswers } from '@/lib/attendance-page-faq';
 import { defaultAttendancePage } from '@/lib/attendance-page';
 import { attendancePageMaxWidth } from '@/lib/attendance-page-layout';
 import { QRCodeDisplay } from '@/components/qr-code';
@@ -212,6 +216,32 @@ export default function AttendanceEventScreen() {
     const orgText = org
       ? localizeByName(org.organization_translations, locale, org.default_locale)
       : null;
+    const context: AttendancePageContext = {
+      queueId: publicEvent.queue_id,
+      title: name,
+      description: qText?.description,
+      category: q?.category,
+      coverImageUrl: q?.cover_image_url,
+      organizer: orgText?.name,
+      venue: [
+        venueText?.address,
+        venueText?.city,
+        venueText?.state_region,
+        venueText?.postcode,
+        venueText?.country,
+      ]
+        .filter(Boolean)
+        .join(', '),
+      startsAt: publicEvent.starts_at,
+      endsAt: publicEvent.ends_at,
+      timezone: publicEvent.timezone,
+      capacity: publicEvent.capacity,
+      goingCount: publicEvent.going_count ?? 0,
+      status: publicEvent.status,
+      isPaid: q?.is_paid,
+      ticketPrice: q?.ticket_price,
+      currency: q?.currency,
+    };
     return (
       <PublicShell
         title={name}
@@ -226,32 +256,15 @@ export default function AttendanceEventScreen() {
           document={publicEvent.page?.document ?? defaultAttendancePage()}
           showAvailability={false}
           locale={locale}
-          context={{
-            queueId: publicEvent.queue_id,
-            title: name,
-            description: qText?.description,
-            category: q?.category,
-            coverImageUrl: q?.cover_image_url,
-            organizer: orgText?.name,
-            venue: [
-              venueText?.address,
-              venueText?.city,
-              venueText?.state_region,
-              venueText?.postcode,
-              venueText?.country,
-            ]
-              .filter(Boolean)
-              .join(', '),
-            startsAt: publicEvent.starts_at,
-            endsAt: publicEvent.ends_at,
-            timezone: publicEvent.timezone,
-            capacity: publicEvent.capacity,
-            goingCount: publicEvent.going_count ?? 0,
-            status: publicEvent.status,
-          }}
+          context={context}
           rsvpSlot={<ThemedText>{t('attendance.rsvpTitle')}</ThemedText>}
         />
-        <EntitySeo kind="event" id={id} locale={locale} showAnswers />
+        <EntitySeo
+          kind="event"
+          id={id}
+          locale={locale}
+          answers={attendancePageAnswers(context, locale, t)}
+        />
       </PublicShell>
     );
   }
@@ -291,6 +304,24 @@ export default function AttendanceEventScreen() {
   ]
     .filter(Boolean)
     .join(', ');
+  const context: AttendancePageContext = {
+    queueId: occurrence.queueId,
+    title: occurrence.queueName,
+    description: occurrence.description,
+    category: occurrence.category,
+    coverImageUrl: occurrence.coverImageUrl,
+    organizer: occurrence.organizationName,
+    venue: location,
+    startsAt: occurrence.startsAt,
+    endsAt: occurrence.endsAt,
+    timezone: occurrence.timezone,
+    capacity: occurrence.capacity,
+    goingCount: occurrence.goingCount,
+    status: occurrence.status,
+    isPaid: occurrence.isPaid,
+    ticketPrice: occurrence.ticketPrice,
+    currency: occurrence.currency,
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
@@ -311,21 +342,7 @@ export default function AttendanceEventScreen() {
         <AttendancePageRenderer
           document={occurrence.page?.document ?? defaultAttendancePage()}
           locale={locale}
-          context={{
-            queueId: occurrence.queueId,
-            title: occurrence.queueName,
-            description: occurrence.description,
-            category: occurrence.category,
-            coverImageUrl: occurrence.coverImageUrl,
-            organizer: occurrence.organizationName,
-            venue: location,
-            startsAt: occurrence.startsAt,
-            endsAt: occurrence.endsAt,
-            timezone: occurrence.timezone,
-            capacity: occurrence.capacity,
-            goingCount: occurrence.goingCount,
-            status: occurrence.status,
-          }}
+          context={context}
           rsvpSlot={
             confirmation ? (
               <View style={{ gap: Spacing.two }}>
@@ -436,7 +453,12 @@ export default function AttendanceEventScreen() {
           title={occurrence.queueName}
           description={occurrence.description}
         />
-        <EntitySeo kind="event" id={id} locale={locale} showAnswers />
+        <EntitySeo
+          kind="event"
+          id={id}
+          locale={locale}
+          answers={attendancePageAnswers(context, locale, t)}
+        />
       </RefreshableScrollView>
     </SafeAreaView>
   );

@@ -62,6 +62,11 @@ for (const locale of ['en', 'es']) {
           await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', fixture!.url);
           const questions = page.getByTestId('discovery-questions');
           await expect(questions).toBeVisible();
+          await expect(questions).toHaveCount(1);
+          if (kind === 'event')
+            await expect(
+              page.getByTestId('attendance-page').getByTestId('discovery-questions'),
+            ).toBeVisible();
           const nodes = await page.locator('script[type="application/ld+json"]').allTextContents();
           const faqs = nodes
             .map((node) => JSON.parse(node))

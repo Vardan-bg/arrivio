@@ -290,7 +290,9 @@ export function discoveryLocales(
   ];
 }
 /** Replies consist only of public facts, never model-invented participation rules. */
-export function discoveryAnswers(document: DiscoveryDocument): DiscoveryAnswer[] {
+export function discoveryAnswers(
+  document: Pick<DiscoveryDocument, 'locale' | 'facts'>,
+): DiscoveryAnswer[] {
   const es = document.locale.split('-')[0] === 'es';
   const facts = new Map(document.facts.map((fact) => [fact.key, fact.value]));
   const answers: DiscoveryAnswer[] = [];

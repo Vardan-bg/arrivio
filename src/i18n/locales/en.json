@@ -1514,7 +1514,8 @@
       "capacity": "Capacity",
       "category": "Category",
       "organizer": "Organizer",
-      "rsvp": "Registration"
+      "rsvp": "Registration",
+      "discovery-faq": "Useful information (FAQ)"
     },
     "fields": {
       "event": {
@@ -1522,7 +1523,8 @@
         "cover": "Event cover",
         "description": "Event description",
         "venue": "Event location",
-        "category": "Event category"
+        "category": "Event category",
+        "faq": "Answers from event details"
       },
       "organizer": {
         "name": "Organizer name"
@@ -1545,6 +1547,10 @@
     "editEvent": "Edit event details",
     "show": "Show block",
     "hide": "Hide block",
+    "faq": {
+      "requiredHint": "This block stays visible. Answers update automatically from the event details. You can move and style it.",
+      "empty": "Add a date, location or organizer to complete this section."
+    },
     "palette": "Accent color",
     "palettes": {
       "system": "Default",

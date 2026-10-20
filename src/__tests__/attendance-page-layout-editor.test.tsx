@@ -45,7 +45,7 @@ it('offers touch and keyboard actions for joining, sizing, reordering and splitt
   await pressLabel('attendancePage.layout.rowUp attendancePage.blocks.title');
   expect(current.blocks[0].id).toBe(title);
   expect(current.blocks[0]).toMatchObject({ width: 'full', weight: 3 });
-  expect(current.blocks).toHaveLength(9);
+  expect(current.blocks).toHaveLength(10);
 });
 
 it('keeps hidden fields selectable without adding them to the row map or revealing them', async () => {
@@ -66,7 +66,7 @@ it('keeps hidden fields selectable without adding them to the row map or reveali
   );
   expect(onSelect).toHaveBeenCalledWith(document.blocks[3].id);
   expect(onChange).not.toHaveBeenCalled();
-  expect(view.getAllByTestId(/^layout-row-/)).toHaveLength(8);
+  expect(view.getAllByTestId(/^layout-row-/)).toHaveLength(document.blocks.length - 1);
 });
 
 it('disables structural changes while publishing', async () => {

@@ -13,6 +13,9 @@ export type AttendanceOccurrence = {
   description: string | null;
   category: string;
   coverImageUrl: string | null;
+  isPaid?: boolean;
+  ticketPrice?: number | null;
+  currency?: string | null;
   address: string | null;
   city: string | null;
   country: string | null;

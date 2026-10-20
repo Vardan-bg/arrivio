@@ -66,7 +66,7 @@ it('arranges existing fields without Add, Remove or text inputs, and publishes t
   await act(async () => fireEvent.press(view.getByText('attendancePage.publish')));
   await waitFor(() => expect(publishPage).toHaveBeenCalledWith('queue', 2));
   const document = jest.mocked(savePageDraft).mock.calls[0][1];
-  expect(document.blocks).toHaveLength(9);
+  expect(document.blocks).toHaveLength(10);
   expect(document.blocks[0]).toMatchObject({
     type: 'title',
     width: 'shared',
@@ -79,6 +79,42 @@ it('arranges existing fields without Add, Remove or text inputs, and publishes t
   });
   expect(document.theme.maxWidth).toBe(1200);
   expect(JSON.stringify(document)).not.toContain('content');
+});
+
+it('offers FAQ layout and appearance controls while keeping it visible through publish', async () => {
+  const view = await render(
+    <AttendancePageEditor
+      queueId="queue"
+      locale="en"
+      sourceLocale="en"
+      context={{ queueId: 'queue', title: 'Workshop' }}
+      onEditEvent={jest.fn()}
+    />,
+  );
+  await view.findByText('attendancePage.blocksTitle');
+  await fireEvent.press(
+    view.getByLabelText('attendancePage.editBlock attendancePage.blocks.discovery-faq'),
+  );
+  expect(view.getByText('attendancePage.faq.requiredHint')).toBeTruthy();
+  expect(view.queryByText('attendancePage.hide')).toBeNull();
+  expect(view.queryByText('common.remove')).toBeNull();
+  await fireEvent.press(view.getAllByText('attendancePage.compact')[0]);
+  await fireEvent(
+    view.getByLabelText('attendancePage.appearance.background'),
+    'valueChange',
+    false,
+  );
+  await fireEvent.press(
+    view.getByLabelText('attendancePage.layout.rowUp attendancePage.blocks.discovery-faq'),
+  );
+  await fireEvent.press(view.getByText('attendancePage.publish'));
+  await waitFor(() => expect(publishPage).toHaveBeenCalledWith('queue', 2));
+  const saved = jest.mocked(savePageDraft).mock.calls[0][1];
+  expect(saved.blocks.filter((block) => block.type === 'discovery-faq')).toEqual([
+    expect.objectContaining({ size: 'compact', appearance: { background: false } }),
+  ]);
+  expect(saved.blocks.at(-2)?.type).toBe('discovery-faq');
+  expect(saved.blocks.find((block) => block.type === 'discovery-faq')?.hidden).not.toBe(true);
 });
 
 it('keeps zoom and device-preview changes out of saved page data', async () => {

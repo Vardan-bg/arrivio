@@ -3,6 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { sql } from '../src/db';
 import { defaultAttendancePage } from '../src/shared/attendance-page';
 import {
+  createOccurrence,
+  getPublicOccurrence,
+  getNextOccurrenceForQueue,
+  listPublicQueueOccurrences,
+} from '../src/lib/attendance';
+import {
   auth,
   cleanupFixture,
   closeApp,
@@ -53,6 +59,68 @@ describe('attendance page publishing', () => {
   }
   const save = (expectedRevision = 0, document = defaultAttendancePage()) =>
     request('PUT', '/draft', { expectedRevision, document });
+
+  it('rejects hiding or deleting FAQ and upgrades saved layouts for read, publish and restore', async () => {
+    const document = defaultAttendancePage();
+    const old = {
+      ...document,
+      blocks: document.blocks.filter((block) => block.type !== 'discovery-faq'),
+    };
+    expect((await save(0, old)).statusCode).toBe(400);
+    const hidden = {
+      ...document,
+      blocks: document.blocks.map((block) =>
+        block.type === 'discovery-faq' ? { ...block, hidden: true } : block,
+      ),
+    };
+    expect((await save(0, hidden)).statusCode).toBe(400);
+    old.blocks.reverse();
+    old.theme.maxWidth = 1200;
+    await sql`insert into attendance_pages (queue_id, draft, draft_revision) values (${queueId}, ${sql.json(JSON.parse(JSON.stringify(old)))}, 1)`;
+    const upgraded = (await request('GET', '/draft')).json().document;
+    expect(upgraded.blocks.slice(0, -1)).toEqual(old.blocks);
+    expect(upgraded.blocks.at(-1)).toMatchObject({
+      type: 'discovery-faq',
+      bindings: { answers: 'event.faq' },
+    });
+    expect((await request('POST', '/publish', { expectedRevision: 1 })).statusCode).toBe(200);
+    expect((await request('GET', '', undefined, null)).json().page.document).toEqual(upgraded);
+    const [snapshot] =
+      await sql`insert into attendance_page_revisions (queue_id, revision, document, published_by)
+      values (${queueId}, 2, ${sql.json(JSON.parse(JSON.stringify(old)))}, ${owner.id}) returning id`;
+    const restored = await request('POST', '/restore', {
+      expectedRevision: 1,
+      revisionId: snapshot.id,
+    });
+    expect(restored.statusCode).toBe(200);
+    expect(restored.json().document).toEqual(upgraded);
+  });
+
+  it('returns current public registration fees on all occurrence reads used by the page and preview', async () => {
+    const date = await createOccurrence(queueId, owner.id, {
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      endsAt: new Date(Date.now() + 90_000_000).toISOString(),
+      timezone: 'UTC',
+    });
+    if (!date.ok) throw new Error(date.error);
+    await sql`update queues set is_paid = true, ticket_price = 2500, currency = 'AMD' where id = ${queueId}`;
+    const reads = await Promise.all([
+      getPublicOccurrence(date.occurrence.id),
+      getNextOccurrenceForQueue(queueId),
+      listPublicQueueOccurrences(queueId),
+    ]);
+    for (const result of reads) {
+      const occurrence = Array.isArray(result)
+        ? result.find((item) => item.id === date.occurrence.id)
+        : result;
+      expect(occurrence).toMatchObject({ isPaid: true, ticketPrice: 2500, currency: 'AMD' });
+    }
+    await sql`update queues set is_paid = false, ticket_price = null where id = ${queueId}`;
+    expect(await getPublicOccurrence(date.occurrence.id)).toMatchObject({
+      isPaid: false,
+      ticketPrice: null,
+    });
+  });
 
   it('keeps unwritten defaults and saved drafts private, and restricts all writes to attendance owners', async () => {
     expect((await request('GET', '/draft')).json().revision).toBe(0);

@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { PageCoverImage } from '@/components/page-cover-image';
 import { PublicLink } from '@/components/public-link';
 import { ThemedText } from '@/components/themed-text';
+import { DiscoveryAnswerList } from '@/components/public/discovery-questions';
+import { attendancePageAnswers } from '@/lib/attendance-page-faq';
 import { useTheme } from '@/hooks/use-theme';
 import { lhref } from '@/lib/i18n/href';
 import { attendancePageMaxWidth, attendancePageRows } from '@/lib/attendance-page-layout';
@@ -31,6 +33,9 @@ export type AttendancePageContext = {
   capacity?: number | null;
   goingCount?: number;
   status?: string;
+  isPaid?: boolean;
+  ticketPrice?: number | null;
+  currency?: string | null;
 };
 export function attendanceTimeRange(context: AttendancePageContext, locale: string): string | null {
   if (!context.startsAt || !context.endsAt) return null;
@@ -155,6 +160,8 @@ export function AttendancePageRenderer({
             <ThemedText type="smallBold">{context.organizer}</ThemedText>
           </>
         ) : null;
+      case 'discovery-faq':
+        return <DiscoveryAnswerList answers={attendancePageAnswers(context, locale, t)} />;
       case 'rsvp':
         return (
           <>

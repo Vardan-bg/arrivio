@@ -74,7 +74,7 @@ it('splits legacy cover/title and drops retired custom content while preserving 
   };
   const page = normalizeAttendancePage(legacy)!;
   expect(validateAttendancePage(page).ok).toBe(true);
-  expect(page.blocks).toHaveLength(9);
+  expect(page.blocks).toHaveLength(10);
   expect(page.blocks[0]).toMatchObject({ type: 'cover', size: 'large' });
   expect(page.blocks[1].type).toBe('title');
   expect(page.blocks.find((block) => block.type === 'about')).toMatchObject({
@@ -87,6 +87,37 @@ it('splits legacy cover/title and drops retired custom content while preserving 
   expect(page.theme).toEqual(legacy.theme);
   expect(normalizeAttendancePage(page)).toBe(page);
   expect(normalizeAttendancePage({ schemaVersion: 99 })).toBeNull();
+});
+it('requires one visible FAQ and upgrades old field-only layouts without losing their design', () => {
+  const page = defaultAttendancePage();
+  const faq = page.blocks.find((block) => block.type === 'discovery-faq')!;
+  expect(faq.bindings).toEqual({ answers: 'event.faq' });
+  expect(
+    validateAttendancePage({
+      ...page,
+      blocks: page.blocks.map((block) => (block === faq ? { ...block, hidden: true } : block)),
+    }).ok,
+  ).toBe(false);
+  const old = {
+    ...page,
+    theme: { ...page.theme, maxWidth: 1200 },
+    blocks: page.blocks
+      .filter((block) => block !== faq)
+      .reverse()
+      .map((block) => ({
+        ...block,
+        appearance: { background: false },
+      })),
+  };
+  old.blocks[0].id = 'discovery-faq';
+  expect(validateAttendancePage(old).ok).toBe(false);
+  const upgraded = normalizeAttendancePage(old)!;
+  expect(upgraded.theme).toEqual(old.theme);
+  expect(upgraded.blocks.slice(0, -1)).toEqual(old.blocks);
+  expect(upgraded.blocks.at(-1)).toMatchObject({ id: 'discovery-faq-1', type: 'discovery-faq' });
+  expect(validateAttendancePage(upgraded).ok).toBe(true);
+  expect(normalizeAttendancePage(upgraded)).toBe(upgraded);
+  expect(normalizeAttendancePage({ ...old, script: 'custom' })).toBeNull();
 });
 it('moves blocks without copying or changing their field sources', () => {
   const page = defaultAttendancePage();

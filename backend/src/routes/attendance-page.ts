@@ -43,7 +43,9 @@ export async function attendancePageRoutes(app: FastifyInstance) {
       const [published] =
         await sql`select revision from attendance_page_publications where queue_id = ${request.params.id}`;
       return {
-        document: page?.draft ?? defaultAttendancePage('workshop', queue.default_locale),
+        document: page
+          ? (normalizeAttendancePage(page.draft) ?? page.draft)
+          : defaultAttendancePage('workshop', queue.default_locale),
         revision: page?.draft_revision ?? 0,
         publishedRevision: published?.revision ?? null,
         revisions,
@@ -79,7 +81,7 @@ export async function attendancePageRoutes(app: FastifyInstance) {
             if ((page?.draft_revision ?? 0) !== expected) throw new PageError(409, 'page_conflict');
             if (action === 'publish') {
               if (!page) throw new PageError(400, 'save_before_publishing');
-              const document = checkedPage(page.draft);
+              const document = checkedPage(normalizeAttendancePage(page.draft) ?? page.draft);
               if (!document) throw new PageError(400, 'invalid_page');
               const [snapshot] = await tx<{ revision: number; published_at: Date }[]>`
                 insert into attendance_page_revisions (queue_id, revision, document, published_by)

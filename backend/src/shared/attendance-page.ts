@@ -9,6 +9,7 @@ export const PAGE_BLOCK_TYPES = [
   'category',
   'organizer',
   'rsvp',
+  'discovery-faq',
 ] as const;
 export type PageBlockType = (typeof PAGE_BLOCK_TYPES)[number];
 export const MAX_PAGE_BLOCKS = PAGE_BLOCK_TYPES.length;
@@ -88,7 +89,8 @@ export type PublishedAttendancePage = {
  * Values are edited in owner/queues/[id]/manage.tsx, its TranslationEditor and
  * QueueOccurrencesSection. When adding a public editable field there, register
  * its bound block here and wire its context/renderer; never create a second value
- * in layout JSON. No constructor-owned text, FAQ, uploads or arbitrary bindings.
+ * in layout JSON. The mandatory FAQ derives its answers from these public facts;
+ * no constructor-owned text, uploads or arbitrary bindings.
  * Private operational settings are not public blocks. RSVP reuses the existing action.
  */
 export const PAGE_BINDINGS: Record<PageBlockType, Record<string, readonly string[]>> = {
@@ -101,8 +103,14 @@ export const PAGE_BINDINGS: Record<PageBlockType, Record<string, readonly string
   category: { category: ['event.category'] },
   organizer: { name: ['organizer.name'] },
   rsvp: { action: ['registration.action'] },
+  'discovery-faq': { answers: ['event.faq'] },
 };
-const requiredTypes: PageBlockType[] = ['title', 'event-details', 'rsvp'];
+export const REQUIRED_PAGE_BLOCK_TYPES: readonly PageBlockType[] = [
+  'title',
+  'event-details',
+  'rsvp',
+  'discovery-faq',
+];
 const object = (v: unknown): v is Record<string, unknown> =>
   !!v &&
   typeof v === 'object' &&
@@ -136,6 +144,7 @@ export function defaultAttendancePage(
       'category',
       'organizer',
       'rsvp',
+      'discovery-faq',
     ],
     meetup: [
       'cover',
@@ -147,6 +156,7 @@ export function defaultAttendancePage(
       'category',
       'capacity',
       'rsvp',
+      'discovery-faq',
     ],
     class: [
       'cover',
@@ -158,6 +168,7 @@ export function defaultAttendancePage(
       'category',
       'organizer',
       'rsvp',
+      'discovery-faq',
     ],
   };
   return {
@@ -292,8 +303,8 @@ export function validateAttendancePage(
       return fail('Invalid block layout');
     if (block.hidden !== undefined && typeof block.hidden !== 'boolean')
       return fail('Invalid visibility');
-    if (requiredTypes.includes(type) && block.hidden)
-      return fail('Title, date and registration must stay visible');
+    if (REQUIRED_PAGE_BLOCK_TYPES.includes(type) && block.hidden)
+      return fail('Title, date, registration and useful information must stay visible');
     if (
       !object(block.bindings) ||
       Object.keys(block.bindings).length !== Object.keys(PAGE_BINDINGS[type]).length ||
@@ -313,6 +324,25 @@ export function validateAttendancePage(
 export function normalizeAttendancePage(value: unknown): AttendancePageDocument | null {
   const current = validateAttendancePage(value);
   if (current.ok) return current.document;
+  // Upgrade saved field-only layouts without changing their order, ids or styling.
+  // Writes still require the FAQ; this compatibility path only reads old documents.
+  if (
+    object(value) &&
+    value.schemaVersion === 2 &&
+    Array.isArray(value.blocks) &&
+    value.blocks.length === MAX_PAGE_BLOCKS - 1 &&
+    !value.blocks.some((block) => object(block) && block.type === 'discovery-faq')
+  ) {
+    const ids = new Set(value.blocks.map((block) => (object(block) ? block.id : null)));
+    let id = 'discovery-faq';
+    for (let suffix = 1; ids.has(id); suffix++) id = `discovery-faq-${suffix}`;
+    const upgraded = {
+      ...value,
+      blocks: [...value.blocks, createPageBlock('discovery-faq', id)],
+    };
+    const checked = validateAttendancePage(upgraded);
+    return checked.ok ? checked.document : null;
+  }
   if (
     !object(value) ||
     value.schemaVersion !== 1 ||
@@ -343,7 +373,7 @@ export function normalizeAttendancePage(value: unknown): AttendancePageDocument 
       if (typeof old.newLine === 'boolean') block.newLine = old.newLine;
       if (Number.isInteger(old.weight) && Number(old.weight) >= 1 && Number(old.weight) <= 12)
         block.weight = Number(old.weight);
-      if (typeof old.hidden === 'boolean' && !requiredTypes.includes(type))
+      if (typeof old.hidden === 'boolean' && !REQUIRED_PAGE_BLOCK_TYPES.includes(type))
         block.hidden = old.hidden;
     }
     blocks.push(block);

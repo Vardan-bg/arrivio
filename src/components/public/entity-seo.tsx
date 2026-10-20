@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { DiscoveryQuestions, publicDiscoveryContent } from './discovery-questions';
 import { faqJsonLd } from '@/lib/seo/jsonld';
+import type { DiscoveryAnswer } from '@/lib/discoverability';
 
 import { SeoData, SeoHead } from '@/components/seo-head';
 import {
@@ -40,11 +41,14 @@ export function EntitySeo({
   id,
   locale,
   showAnswers = false,
+  answers,
 }: {
   kind: Kind;
   id: string | undefined;
   locale: string;
   showAnswers?: boolean;
+  /** Answers already displayed by a page-builder block; emit only their metadata. */
+  answers?: DiscoveryAnswer[];
 }) {
   const { t } = useTranslation();
   const cacheKey = keyOf(kind, id ?? '');
@@ -89,23 +93,29 @@ export function EntitySeo({
         : { kind: 'organization', org: entity as PublicOrganization };
 
   const meta = generateSeo({ entity: seoEntity, locale, availableLocales: availableLocales() });
-  const content = showAnswers
-    ? publicDiscoveryContent(
-        kind === 'organization'
-          ? { kind, organization: entity as PublicOrganization }
-          : kind === 'queue'
-            ? { kind, queue: entity as PublicQueue }
-            : { kind, event: entity as PublicEvent },
-        locale,
-        t,
-      )
-    : null;
-  if (content?.answers.length) meta.jsonLd.push(faqJsonLd(content.answers, locale));
+  const content =
+    showAnswers || answers
+      ? publicDiscoveryContent(
+          kind === 'organization'
+            ? { kind, organization: entity as PublicOrganization }
+            : kind === 'queue'
+              ? { kind, queue: entity as PublicQueue }
+              : { kind, event: entity as PublicEvent },
+          locale,
+          t,
+        )
+      : null;
+  const faqAnswers = answers ?? content?.answers;
+  if (content?.document.eligible && faqAnswers?.length)
+    meta.jsonLd.push(faqJsonLd(faqAnswers, locale));
   return (
     <>
       <SeoHead meta={meta} />
       {id ? <SeoData cacheKey={keyOf(kind, id)} data={entity} /> : null}
-      {content ? <DiscoveryQuestions {...content} /> : null}
+      {showAnswers && content ? <DiscoveryQuestions {...content} /> : null}
+      {!showAnswers && content?.document.eligible ? (
+        <SeoData cacheKey={`discovery:${kind}:${id}`} data={content.document} />
+      ) : null}
     </>
   );
 }

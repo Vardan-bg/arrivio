@@ -27,6 +27,7 @@ import {
   defaultAttendancePage,
   pageBlockAppearance,
   REGISTRATION_DISPLAY_DEFAULTS,
+  REQUIRED_PAGE_BLOCK_TYPES,
   type PageBlock,
 } from '@/lib/attendance-page';
 
@@ -340,7 +341,10 @@ export function AttendancePageEditor({
                   />
                 </>
               )}
-              {!['title', 'event-details', 'rsvp'].includes(block.type) && (
+              {block.type === 'discovery-faq' && (
+                <ThemedText type="small">{t('attendancePage.faq.requiredHint')}</ThemedText>
+              )}
+              {!REQUIRED_PAGE_BLOCK_TYPES.includes(block.type) && (
                 <View style={styles.row}>
                   <Button
                     title={t(block.hidden ? 'attendancePage.show' : 'attendancePage.hide')}

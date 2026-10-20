@@ -61,6 +61,9 @@ export type AttendanceOccurrence = {
   description: string | null;
   category: string;
   coverImageUrl: string | null;
+  isPaid?: boolean;
+  ticketPrice?: number | null;
+  currency?: string | null;
   stateRegion?: string | null;
   postcode?: string | null;
   address: string | null;
@@ -142,6 +145,9 @@ type OccurrenceDbRow = OccurrenceTranslationColumns & {
   queue_id: string;
   category: string;
   cover_image_url: string | null;
+  is_paid?: boolean;
+  ticket_price?: number | string | null;
+  currency?: string | null;
   organization_id: string;
   starts_at: DateValue;
   ends_at: DateValue;
@@ -264,6 +270,9 @@ function mapOccurrence(row: OccurrenceDbRow, locale?: string | null): Attendance
     description: text.description,
     category: row.category,
     coverImageUrl: row.cover_image_url,
+    isPaid: row.is_paid,
+    ticketPrice: row.ticket_price == null ? null : Number(row.ticket_price),
+    currency: row.currency,
     stateRegion: text.stateRegion,
     postcode: text.postcode,
     address: text.address,
@@ -321,6 +330,7 @@ async function occurrenceRows(ids: string[]): Promise<OccurrenceDbRow[]> {
   if (ids.length === 0) return [];
   return sql<OccurrenceDbRow[]>`
     select ao.id, ao.queue_id, q.organization_id, q.category, q.cover_image_url,
+           q.is_paid, q.ticket_price, q.currency,
            q.translations, q.default_locale,
            q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,
@@ -558,6 +568,7 @@ export async function listQueueOccurrences(
 
   const rows = await sql<OccurrenceDbRow[]>`
     select ao.id, ao.queue_id, q.organization_id, q.category, q.cover_image_url,
+           q.is_paid, q.ticket_price, q.currency,
            q.translations, q.default_locale,
            q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,
@@ -737,6 +748,7 @@ export async function getNextOccurrenceForQueue(
   if (!isUuid(queueId)) return null;
   const rows = await sql<OccurrenceDbRow[]>`
     select ao.id, ao.queue_id, q.organization_id, q.category, q.cover_image_url,
+           q.is_paid, q.ticket_price, q.currency,
            q.translations, q.default_locale,
            q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,
@@ -766,6 +778,7 @@ export async function listPublicQueueOccurrences(
   if (!isUuid(queueId)) return [];
   const rows = await sql<OccurrenceDbRow[]>`
     select ao.id, ao.queue_id, q.organization_id, q.category, q.cover_image_url,
+           q.is_paid, q.ticket_price, q.currency,
            q.translations, q.default_locale,
            q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,

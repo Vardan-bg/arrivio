@@ -63,7 +63,13 @@ export default function AttendancePageEditorScreen() {
               category: queue.category,
               coverImageUrl: queue.cover_image_url,
               organizer: queue.organization_name,
-              venue: [queue.address, queue.city, queue.state_region, queue.postcode, queue.country]
+              venue: [
+                data?.occurrence?.address ?? queue.address,
+                data?.occurrence?.city ?? queue.city,
+                data?.occurrence?.stateRegion ?? queue.state_region,
+                data?.occurrence?.postcode ?? queue.postcode,
+                data?.occurrence?.country ?? queue.country,
+              ]
                 .filter(Boolean)
                 .join(', '),
               startsAt: data?.occurrence?.startsAt,
@@ -71,6 +77,10 @@ export default function AttendancePageEditorScreen() {
               timezone: data?.occurrence?.timezone,
               capacity: data?.occurrence?.capacity,
               goingCount: data?.occurrence?.goingCount,
+              status: data?.occurrence?.status,
+              isPaid: queue.is_paid,
+              ticketPrice: queue.ticket_price,
+              currency: queue.currency,
             }}
             onEditEvent={() => router.push(lhref(`/owner/queues/${id}/manage`, locale) as never)}
             onOpenPublic={
