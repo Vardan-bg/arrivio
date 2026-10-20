@@ -1,4 +1,16 @@
 {
+  "publicOrganization": {
+    "label": "Organización",
+    "offerings": "Servicios y series de eventos",
+    "chooseOffering": "Elige un servicio para reservar o una serie de eventos para ver sus fechas.",
+    "service": "Servicio",
+    "series": "Serie de eventos",
+    "viewService": "Ver servicio",
+    "viewDates": "Ver fechas",
+    "dates": "Elige una fecha del evento",
+    "seriesHint": "Cada fecha tiene su propia inscripción y detalles del evento.",
+    "empty": "Todavía no hay servicios ni series de eventos publicados."
+  },
   "discoverability": {
     "discoveryTopic": "Tema que buscarían las personas (opcional)",
     "discoveryTopicHint": "Por ejemplo, clases de cerámica. Omite tu nombre y dirección; la auditoría añade el lugar y las fechas de esta página. Si está vacío, usa una descripción breve. Repetir una auditoría conserva sus preguntas originales.",
@@ -43,7 +55,10 @@
       "endsAt": "Fin",
       "timezone": "Zona horaria",
       "price": "Precio de inscripción",
-      "status": "Estado del evento"
+      "status": "Estado del evento",
+      "phone": "Teléfono público",
+      "email": "Correo público",
+      "website": "Sitio web oficial"
     },
     "related": "Páginas relacionadas",
     "organizationPage": "Visibilidad de la organización",
@@ -64,7 +79,11 @@
       "organizer": "¿Quién lo organiza?",
       "price": "¿Cuánto cuesta la inscripción?",
       "dates": "¿Cuándo es?",
-      "status": "¿Se celebrará el evento?"
+      "status": "¿Se celebrará el evento?",
+      "description": "¿Qué ofrece esta organización?",
+      "phone": "¿Cómo puedo llamar?",
+      "email": "¿Cómo puedo contactar por correo?",
+      "website": "¿Cuál es el sitio web oficial?"
     },
     "readiness": "Preparación de la página",
     "publication": "Publicación",

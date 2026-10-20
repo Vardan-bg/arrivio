@@ -18,6 +18,21 @@ const types = {
 createServer((request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
+    // Mirror the committed _redirects rule before looking up static files.
+    const legacyOrganization = /^\/([^/]+)\/browse\/org\/([^/]+)\/?$/.exec(pathname);
+    if (
+      legacyOrganization &&
+      readFileSync(resolve(root, '_redirects'), 'utf8').includes(
+        '/:locale/browse/org/:id /:locale/org/:id 301',
+      )
+    ) {
+      response
+        .writeHead(301, {
+          Location: `/${encodeURIComponent(legacyOrganization[1])}/org/${encodeURIComponent(legacyOrganization[2])}`,
+        })
+        .end();
+      return;
+    }
     const path = resolve(root, `.${pathname}`);
     if (path !== root && !path.startsWith(root + sep)) {
       response.writeHead(403).end();

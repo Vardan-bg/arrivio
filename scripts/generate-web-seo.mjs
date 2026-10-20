@@ -184,6 +184,7 @@ export function pruneArtifacts(distDir) {
     for (const name of readdirSync(dir)) {
       const full = join(dir, name);
       if (
+        /^[^/]+\/browse\/org(?:\/|$)/.test(full.slice(distDir.length + 1).replace(/\\/g, '/')) ||
         name === '(app)' ||
         name === '(auth)' ||
         name === '_sitemap.html' ||
@@ -369,7 +370,7 @@ export function buildLocaleEntries(byLocale, indexable, defaultLocale) {
   for (const locale of locales) {
     const urls = [];
     for (const path of [...byLocale.get(locale)].sort()) {
-      if (!indexable.has(path)) continue;
+      if (!indexable.has(path) || /^\/browse\/org(?:\/|$)/.test(path)) continue;
       const meta = indexable.get(path) ?? {};
       const present = locales.filter((code) => byLocale.get(code).has(path));
       urls.push({
@@ -462,6 +463,7 @@ export async function indexableMeta(read = rest) {
     is_indexable: 'eq.true',
   });
   for (const r of routes) {
+    if (/^static:\/browse\/org(?:\/|$)/.test(r.route_id)) continue;
     meta.set(r.route_id.replace(/^static:/, ''), { lastmod: r.updated_at, images: [] });
   }
 

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { DiscoveryDocument } from '../backend/src/shared/discoverability';
@@ -16,6 +16,7 @@ test('manifest targets match actual exported bytes and robots retain private res
   request,
 }) => {
   for (const target of manifest.pages) {
+    expect(new URL(target.url).pathname).not.toContain('/browse/org/');
     const response = await request.get(new URL(target.url).pathname);
     expect(response.status(), target.url).toBe(200);
     expect(
@@ -31,6 +32,26 @@ test('manifest targets match actual exported bytes and robots retain private res
     expect(group).toContain('Disallow: /en/verify');
     expect(group).toContain('Disallow: /en/discoverability');
   }
+});
+
+test('organization aliases redirect and never become exported, alternate or notified pages', async ({
+  request,
+}) => {
+  const dist = process.env.QUEUE_CONTENT_EXPORT_DIR ?? 'dist';
+  for (const target of manifest.pages.filter((page) => page.document?.kind === 'organization')) {
+    const url = new URL(target.url);
+    const alias = url.pathname.replace('/org/', '/browse/org/');
+    expect(existsSync(resolve(dist, `${alias.slice(1)}.html`))).toBe(false);
+    const response = await request.get(alias, { maxRedirects: 0 });
+    expect(response.status()).toBe(301);
+    expect(response.headers().location).toBe(url.pathname);
+  }
+  for (const code of ['en', 'es']) {
+    const sitemap = await (await request.get(`/sitemaps/${code}.xml`)).text();
+    expect(sitemap).not.toContain('/browse/org/');
+    expect(sitemap).not.toMatch(/\/queues\/[^<]+\/(?:book|watch)/);
+  }
+  expect(await (await request.get('/llms.txt')).text()).not.toContain('/browse/org/');
 });
 
 for (const locale of ['en', 'es']) {
@@ -61,6 +82,8 @@ for (const locale of ['en', 'es']) {
           await expect(page.locator('html')).toHaveAttribute('lang', locale);
           await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', fixture!.url);
           const questions = page.getByTestId('discovery-questions');
+          if (kind === 'organization')
+            await expect(page.getByTestId('organization-profile')).toBeVisible();
           await expect(questions).toBeVisible();
           await expect(questions).toHaveCount(1);
           if (kind === 'event')
@@ -86,6 +109,17 @@ for (const locale of ['en', 'es']) {
           if (kind === 'event') {
             expect(nodes.join('')).not.toContain('remainingAttendeeCapacity');
             expect(nodes.join('')).not.toContain('https://schema.org/InStock');
+          }
+          if (kind === 'queue' && !javaScriptEnabled) {
+            const payload = await page
+              .locator(`script[id="__seo_data__:queue:${fixture!.document!.id}"]`)
+              .textContent();
+            const queue = JSON.parse(payload!);
+            if (queue.mode === 'attendance') {
+              await expect(page.getByTestId('series-dates')).toBeVisible();
+              for (const event of queue.events ?? [])
+                await expect(page.locator(`a[href="/${locale}/events/${event.id}"]`)).toBeVisible();
+            }
           }
           if (javaScriptEnabled) {
             // Wait for interactive client content, then recheck the same FAQ.

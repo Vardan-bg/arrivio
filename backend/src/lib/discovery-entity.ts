@@ -24,7 +24,7 @@ export async function readDiscoveryEntity(
   const org = async (orgId: string): Promise<DiscoveryOrganization | null> => {
     const [row] = await sql<
       DiscoveryOrganization[]
-    >`select o.id,o.status,o.is_indexable,o.default_locale,o.website,
+    >`select o.id,o.status,o.is_indexable,o.default_locale,o.website,o.contact_phone,o.contact_email,
       coalesce((select jsonb_agg(to_jsonb(t)) from organization_translations t where t.organization_id=o.id),'[]') as organization_translations
       from organizations o where o.id=${orgId}`;
     return row ?? null;

@@ -235,10 +235,7 @@ export default function CategoryOrgsScreen() {
             </ThemedView>
           }
           renderItem={({ item }) => (
-            <PublicLink
-              href={`${lhref('/browse/org/', locale)}${item.id}?category=${category}`}
-              label={item.name ?? ''}
-            >
+            <PublicLink href={`${lhref('/org/', locale)}${item.id}`} label={item.name ?? ''}>
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <View style={[styles.orgIcon, { backgroundColor: theme.backgroundElement }]}>
                   <Building2 size={24} color={theme.primary} />

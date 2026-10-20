@@ -56,6 +56,55 @@ afterAll(async () => {
 });
 
 describe('owner reports and observations', () => {
+  it('uses the same public contact fields in owner reports and publication facts', async () => {
+    await sql`update organizations set contact_phone='+374 10 123456',contact_email='hello@example.test',website='https://example.test' where id=${orgId}`;
+    try {
+      const response = await (
+        await getApp()
+      ).inject({
+        url: `/api/discoverability/organization/${orgId}?locale=en`,
+        headers: auth(ownerToken),
+      });
+      expect(response.statusCode).toBe(200);
+      const document = response.json().document;
+      expect(document.facts).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ key: 'phone', value: '+374 10 123456' }),
+          expect.objectContaining({ key: 'email', value: 'hello@example.test' }),
+          expect.objectContaining({ key: 'website', value: 'https://example.test/' }),
+        ]),
+      );
+      const origin = new URL(document.url).origin;
+      const manifest = {
+        schemaVersion: 1,
+        publicationId: 'contacts-test',
+        origin,
+        builtAt: new Date().toISOString(),
+        locales: ['en'],
+        pages: [{ url: document.url, hash: 'a'.repeat(64), document }],
+      };
+      expect(validateDiscoveryManifest(manifest, 'contacts-test', origin)).toEqual(manifest);
+    } finally {
+      await sql`update organizations set contact_phone=null,contact_email=null,website=null where id=${orgId}`;
+    }
+  });
+  it('rejects the retired organization catalog as a publication or IndexNow target', () => {
+    const manifest = {
+      schemaVersion: 1,
+      publicationId: 'alias-test',
+      origin: 'https://example.test',
+      builtAt: new Date().toISOString(),
+      locales: ['en'],
+      pages: [{ url: `https://example.test/en/browse/org/${orgId}`, hash: 'a'.repeat(64) }],
+    };
+    expect(() => validateDiscoveryManifest(manifest, 'alias-test', 'https://example.test')).toThrow(
+      'invalid_manifest_target',
+    );
+    manifest.pages[0].url = `https://example.test/en/org/${orgId}`;
+    expect(validateDiscoveryManifest(manifest, 'alias-test', 'https://example.test')).toEqual(
+      manifest,
+    );
+  });
   it('enforces owner isolation and reports hosting as unconfigured', async () => {
     const app = await getApp(),
       url = `/api/discoverability/queue/${queueId}?locale=en`;

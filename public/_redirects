@@ -1,0 +1,2 @@
+# The organization profile owns its public catalog. Do not serve a second SEO page.
+/:locale/browse/org/:id /:locale/org/:id 301

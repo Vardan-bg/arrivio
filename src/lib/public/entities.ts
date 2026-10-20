@@ -44,6 +44,7 @@ export type PublicService = {
 };
 
 export type PublicOrganization = {
+  queues?: PublicOrganizationOffering[];
   status: string | null;
   id: string;
   category: string | null;
@@ -59,7 +60,20 @@ export type PublicOrganization = {
   organization_translations: Translation[];
 };
 
+export type PublicOrganizationOffering = Pick<
+  PublicQueue,
+  | 'id'
+  | 'mode'
+  | 'status'
+  | 'visibility'
+  | 'category'
+  | 'cover_image_url'
+  | 'default_locale'
+  | 'queue_translations'
+>;
+
 export type PublicQueue = {
+  events?: Pick<PublicEvent, 'id' | 'starts_at' | 'ends_at' | 'timezone' | 'status'>[];
   status: string | null;
   visibility: string | null;
   id: string;
@@ -156,7 +170,8 @@ const ORG_REF_SELECT = `id,status,is_indexable,latitude,longitude,default_locale
 
 const ORG_SELECT =
   'id,status,category,latitude,longitude,contact_email,contact_phone,website,logo_svg,default_locale,is_indexable,updated_at,' +
-  `organization_translations(${TRANSLATION_FIELDS})`;
+  `organization_translations(${TRANSLATION_FIELDS}),` +
+  `queues(id,mode,status,visibility,category,cover_image_url,default_locale,queue_translations(${TRANSLATION_FIELDS}))`;
 
 const QUEUE_SELECT =
   'id,status,visibility,category,mode,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,working_hours,default_locale,is_indexable,updated_at,' +
@@ -176,6 +191,8 @@ export async function getPublicOrganization(id: string): Promise<PublicOrganizat
     select: ORG_SELECT,
     id: `eq.${id}`,
     status: 'eq.confirmed',
+    'queues.status': 'eq.active',
+    'queues.visibility': 'eq.listed',
     limit: '1',
   });
   return rows[0] ?? null;
@@ -293,6 +310,8 @@ export function primeOrganizationPages(): Promise<PageRef[]> {
     const rows = await restGetAll<PublicOrganization>('organizations', {
       select: ORG_SELECT,
       status: 'eq.confirmed',
+      'queues.status': 'eq.active',
+      'queues.visibility': 'eq.listed',
     });
     for (const o of rows) entityCache.set(`organization:${o.id}`, o);
     return rows.map((o) => ({
@@ -312,6 +331,25 @@ export function primeQueuePages(): Promise<PageRef[]> {
       visibility: 'eq.listed',
       organization_id: 'not.is.null',
     });
+    const events = (await primeEventPages()).map((page) =>
+      readCachedEntity<PublicEvent>(`event:${page.id}`)!,
+    );
+    const byQueue = new Map<string, NonNullable<PublicQueue['events']>>();
+    for (const event of events) {
+      const dates = byQueue.get(event.queue_id) ?? [];
+      dates.push({
+        id: event.id,
+        starts_at: event.starts_at,
+        ends_at: event.ends_at,
+        timezone: event.timezone,
+        status: event.status,
+      });
+      byQueue.set(event.queue_id, dates);
+    }
+    for (const queue of rows)
+      queue.events = (byQueue.get(queue.id) ?? []).sort((a, b) =>
+        a.starts_at.localeCompare(b.starts_at),
+      );
     for (const q of rows) entityCache.set(`queue:${q.id}`, q);
     return rows.map((q) => ({
       id: q.id,

@@ -3,7 +3,7 @@ import { discoveryAnswers, type DiscoveryDocument } from '@/lib/discoverability'
 
 /** One localization path for visible answers and their structured representation. */
 export function localizedDiscoveryAnswers(
-  document: Pick<DiscoveryDocument, 'locale' | 'facts'>,
+  document: Pick<DiscoveryDocument, 'locale' | 'facts'> & Partial<Pick<DiscoveryDocument, 'kind'>>,
   t: TFunction,
 ) {
   return discoveryAnswers(document).map((answer) => ({

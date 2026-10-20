@@ -1,4 +1,16 @@
 {
+  "publicOrganization": {
+    "label": "Organization",
+    "offerings": "Services & event series",
+    "chooseOffering": "Choose a service to book, or an event series to see its dates.",
+    "service": "Service",
+    "series": "Event series",
+    "viewService": "View service",
+    "viewDates": "View dates",
+    "dates": "Choose an event date",
+    "seriesHint": "Each date has its own registration and event details.",
+    "empty": "No services or event series are published yet."
+  },
   "discoverability": {
     "discoveryTopic": "Topic people would search for (optional)",
     "discoveryTopicHint": "For example, pottery classes. Leave out your name and address; the audit adds the location and dates from this page. If empty, it uses a short description. Repeating an audit keeps its original questions.",
@@ -43,7 +55,10 @@
       "endsAt": "Ends",
       "timezone": "Time zone",
       "price": "Registration fee",
-      "status": "Event status"
+      "status": "Event status",
+      "phone": "Public phone",
+      "email": "Public email",
+      "website": "Official website"
     },
     "related": "Related pages",
     "organizationPage": "Organization visibility",
@@ -64,7 +79,11 @@
       "organizer": "Who organizes it?",
       "price": "Is there a registration fee?",
       "dates": "When is it?",
-      "status": "Is the event taking place?"
+      "status": "Is the event taking place?",
+      "description": "What does this organization offer?",
+      "phone": "How can I call?",
+      "email": "How can I contact them by email?",
+      "website": "What is the official website?"
     },
     "readiness": "Page readiness",
     "publication": "Publication",

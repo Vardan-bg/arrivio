@@ -39,6 +39,7 @@ describe('sitemap entity eligibility', () => {
     const tables: Record<string, unknown[]> = {
       static_route_indexing: [
         { route_id: 'static:/features', is_indexable: true, updated_at: '2026-01-01' },
+        { route_id: 'static:/browse/org/retired', is_indexable: true, updated_at: '2026-01-01' },
       ],
       organizations,
       queues,
@@ -59,6 +60,7 @@ describe('sitemap entity eligibility', () => {
     expect(meta.get(`/queues/${queueId}`).images).toEqual(['https://img.example/cover.jpg']);
     const exported = new Set([
       '/features',
+      '/browse/org/retired',
       ...organizations.map((o) => `/org/${o.id}`),
       ...queues.map((q) => `/queues/${q.id}`),
       ...events.map((e) => `/events/${e.id}`),

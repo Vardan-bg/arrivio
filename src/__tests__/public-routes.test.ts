@@ -11,13 +11,7 @@ const LOCALE_DIR = join(process.cwd(), 'src', 'app', '[locale]');
 
 // Dynamic pages that must be crawlable. `book`/`watch` are user-action screens
 // (no static HTML, not indexed) and are intentionally excluded.
-const SEO_PAGES = [
-  'queues/[id].tsx',
-  'browse/[category].tsx',
-  'browse/org/[id].tsx',
-  'events/[id].tsx',
-  'org/[id].tsx',
-];
+const SEO_PAGES = ['queues/[id].tsx', 'browse/[category].tsx', 'events/[id].tsx', 'org/[id].tsx'];
 
 describe('public route SEO coverage', () => {
   it('every public dynamic route exports generateStaticParams', () => {
@@ -37,6 +31,16 @@ describe('public route SEO coverage', () => {
   it('the public home renders metadata', () => {
     const src = readFileSync(join(LOCALE_DIR, 'index.tsx'), 'utf8');
     expect(src).toMatch(/<SeoHead/);
+  });
+
+  it('keeps the retired organization catalog as a noindex redirect without a second export', () => {
+    const alias = readFileSync(join(LOCALE_DIR, 'browse', 'org', '[id].tsx'), 'utf8');
+    expect(alias).toContain('<Redirect');
+    expect(alias).toContain('<NoIndexHead />');
+    expect(alias).not.toMatch(/generateStaticParams|<EntitySeo|<SeoHead/);
+    expect(readFileSync(join(process.cwd(), 'public', '_redirects'), 'utf8')).toContain(
+      '/:locale/browse/org/:id /:locale/org/:id 301',
+    );
   });
 
   it('the locale layout pre-renders the build-resolved language set', () => {

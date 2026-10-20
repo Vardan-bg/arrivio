@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 
 import { PublicLink } from '@/components/public-link';
 import { PublicShell } from '@/components/public/public-shell';
+import { OrganizationProfile } from '@/components/public/organization-profile';
+import { NoIndexHead } from '@/components/no-index-head';
 import { SeoData, SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
 import { lhref } from '@/lib/i18n/href';
@@ -33,21 +35,40 @@ export async function generateStaticParams({ params }: { params: { locale: strin
 export default function PublicOrganizationPage() {
   const { locale = 'en', id } = useLocalSearchParams<{ locale: string; id: string }>();
   const { t } = useTranslation();
-  const [org, setOrg] = useState<PublicOrganization | null>(() =>
-    readInitial<PublicOrganization>(`organization:${id}`),
-  );
+  const [loaded, setLoaded] = useState<{ id: string; org: PublicOrganization | null } | null>(null);
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const org =
+    loaded?.id === id ? loaded.org : readInitial<PublicOrganization>(`organization:${id}`);
 
   useEffect(() => {
-    if (org || !id) return;
+    if (!id) return;
+    let active = true;
     void getPublicOrganization(id)
-      .then(setOrg)
-      .catch(() => setOrg(null));
-  }, [id, org]);
+      .then((org) => {
+        if (active) setLoaded({ id, org });
+      })
+      .catch(() => {
+        /* Keep the known public snapshot on a transport failure. */
+        if (active) setFailedId(id);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   if (!org) {
     return (
       <PublicShell title="Arrivio" description={null}>
-        <ThemedText>Not found</ThemedText>
+        <NoIndexHead />
+        <ThemedText>
+          {t(
+            failedId === id
+              ? 'common.error'
+              : loaded?.id === id
+                ? 'common.notFound'
+                : 'common.loading',
+          )}
+        </ThemedText>
       </PublicShell>
     );
   }
@@ -65,15 +86,9 @@ export default function PublicOrganizationPage() {
     <>
       <SeoHead meta={meta} />
       <SeoData cacheKey={`organization:${id}`} data={org} />
-      <PublicShell title={text.name} description={text.description}>
+      <PublicShell title={text.name} hideTitle>
+        <OrganizationProfile org={org} locale={locale} />
         <DiscoveryQuestions {...content} />
-        {text.city ? <ThemedText type="small">{text.city}</ThemedText> : null}
-        <PublicLink
-          href={`${lhref('/browse/org/', locale)}${org.id}`}
-          label={t('browse.queuesTitle')}
-        >
-          <ThemedText type="linkPrimary">{t('browse.queuesTitle')}</ThemedText>
-        </PublicLink>
         <PublicLink href={lhref('/browse', locale)} label={t('browse.title')}>
           <ThemedText type="linkPrimary">{t('browse.title')}</ThemedText>
         </PublicLink>

@@ -17,6 +17,8 @@ export type DiscoveryOrganization = {
   default_locale: string;
   organization_translations: DiscoveryTranslation[];
   website?: string | null;
+  contact_phone?: string | null;
+  contact_email?: string | null;
 };
 export type DiscoveryQueue = {
   id: string;
@@ -55,7 +57,10 @@ export type DiscoveryFact = {
     | 'endsAt'
     | 'timezone'
     | 'price'
-    | 'status';
+    | 'status'
+    | 'phone'
+    | 'email'
+    | 'website';
   value: string;
   source: 'organizer' | 'derived';
   sourceLocale: string | null;
@@ -233,6 +238,13 @@ export function discoveryDocument(
   }
   const official = publicHttpUrl(organization?.website);
   if (official) document.links.push({ relation: 'official', url: official });
+  if (input.kind === 'organization') {
+    const phone = organization?.contact_phone?.trim();
+    const email = organization?.contact_email?.trim();
+    if (phone && /^[+\d() .-]{3,80}$/.test(phone)) fact('phone', phone);
+    if (email && /^[^\s@?<>]+@[^\s@?<>]+\.[^\s@?<>]+$/.test(email)) fact('email', email);
+    if (official) fact('website', official);
+  }
   if (queue?.is_paid === false) fact('price', '0', true);
   else if (queue?.is_paid === true && queue.ticket_price != null) {
     const price = Number(queue.ticket_price);
@@ -291,7 +303,7 @@ export function discoveryLocales(
 }
 /** Replies consist only of public facts, never model-invented participation rules. */
 export function discoveryAnswers(
-  document: Pick<DiscoveryDocument, 'locale' | 'facts'>,
+  document: Pick<DiscoveryDocument, 'locale' | 'facts'> & { kind?: DiscoveryKind },
 ): DiscoveryAnswer[] {
   const es = document.locale.split('-')[0] === 'es';
   const facts = new Map(document.facts.map((fact) => [fact.key, fact.value]));
@@ -311,6 +323,11 @@ export function discoveryAnswers(
       });
   };
   add('location', 'Where is it?', '¿Dónde es?');
+  if (document.kind === 'organization')
+    add('description', 'What does this organization offer?', '¿Qué ofrece esta organización?');
+  add('phone', 'How can I call?', '¿Cómo puedo llamar?');
+  add('email', 'How can I contact them by email?', '¿Cómo puedo contactar por correo?');
+  add('website', 'What is the official website?', '¿Cuál es el sitio web oficial?');
   add('organizer', 'Who organizes it?', '¿Quién lo organiza?');
   // This field prices registration/tickets, not the organizer's underlying service.
   add('price', 'Is there a registration fee?', '¿Cuánto cuesta la inscripción?', (value) =>

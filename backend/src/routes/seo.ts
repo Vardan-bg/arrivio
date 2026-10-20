@@ -27,6 +27,7 @@ const PAGES_CTE = sql`
            replace(route_id, 'static:', '') as name, replace(route_id, 'static:', '') as path,
            is_indexable, updated_at, true as toggleable
     from static_route_indexing
+    where route_id !~ '^static:/browse/org(/|$)'
     union all
     select 'organization', o.id::text, coalesce(o.name, ''), '/org/' || o.id,
            o.is_indexable, o.updated_at, true
@@ -61,8 +62,7 @@ export async function seoRoutes(app: FastifyInstance) {
       const { pageType, q, indexable } = request.query;
       const type = pageType && PAGE_TYPES.includes(pageType as PageType) ? pageType : null;
       const search = q?.trim() ? q.trim() : null;
-      const indexFilter =
-        indexable === 'true' ? true : indexable === 'false' ? false : null;
+      const indexFilter = indexable === 'true' ? true : indexable === 'false' ? false : null;
       const limit = Math.min(Math.max(Number(request.query.limit) || 50, 1), 200);
       const offset = Math.max(Number(request.query.offset) || 0, 0);
       const like = search ? `%${search}%` : null;
@@ -104,6 +104,8 @@ export async function seoRoutes(app: FastifyInstance) {
       }
 
       if (pageType === 'static') {
+        if (/^static:\/browse\/org(?:\/|$)/.test(id))
+          return reply.code(400).send({ error: 'retired_page' });
         const rows = await sql`
           update static_route_indexing
           set is_indexable = ${isIndexable}, updated_at = now()
@@ -133,7 +135,13 @@ export async function seoRoutes(app: FastifyInstance) {
   );
 
   app.post<{
-    Body: { code?: string; englishName?: string; nativeName?: string; flag?: string; rtl?: boolean };
+    Body: {
+      code?: string;
+      englishName?: string;
+      nativeName?: string;
+      flag?: string;
+      rtl?: boolean;
+    };
   }>('/api/admin/languages', { preHandler: app.requireAuth }, async (request, reply) => {
     if (!(await isAdmin(request.userId))) {
       return reply.code(403).send({ error: 'forbidden' });

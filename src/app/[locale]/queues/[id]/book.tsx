@@ -8,6 +8,9 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { DiscoveryQuestionCard } from '@/components/public/discovery-questions';
+import { QueueContent } from '@/components/public/queue-content';
+import { queuePageAnswers } from '@/lib/queue-page-faq';
 import { PremiumButton } from '@/components/premium';
 import { SlotRangePicker, type SlotRange } from '@/components/slot-range-picker';
 import { Spacing, contentColumn } from '@/constants/theme';
@@ -698,6 +701,7 @@ export default function BookQueueScreen() {
     );
   }
 
+  const publicAnswers = queuePageAnswers(queue, locale ?? i18n.language, t);
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('book.title'), headerBackTitle: t('common.back') }} />
@@ -717,6 +721,12 @@ export default function BookQueueScreen() {
       </ThemedView>
 
       <ScrollView contentContainerStyle={styles.scroll}>
+        <ThemedView style={[styles.summaryCard, { borderColor: theme.border }]}>
+          <ThemedText accessibilityRole="header" type="subtitle">
+            {queue.name}
+          </ThemedText>
+          <QueueContent description={queue.description} workingHours={queue.working_hours} />
+        </ThemedView>
         {step === 1 && (
           <ThemedView style={[styles.stepBody, { borderColor: theme.border }]}>
             <ThemedText type="subtitle">{t('book.selectService')}</ThemedText>
@@ -918,6 +928,7 @@ export default function BookQueueScreen() {
             )}
           </ThemedView>
         )}
+        {publicAnswers.length > 0 && <DiscoveryQuestionCard answers={publicAnswers} />}
       </ScrollView>
 
       {alertSaved && (

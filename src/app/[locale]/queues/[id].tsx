@@ -221,6 +221,50 @@ export default function UserQueueScreen() {
     return (
       <PublicShell title={text.name}>
         <QueueContent description={text.description} workingHours={publicQueue.working_hours} />
+        {getQueueModeConfig(publicQueue.mode).occurrences ? (
+          <View style={styles.section} testID="series-dates">
+            <ThemedText accessibilityRole="header" type="subtitle">
+              {t('publicOrganization.dates')}
+            </ThemedText>
+            <ThemedText themeColor="textSecondary">{t('publicOrganization.seriesHint')}</ThemedText>
+            {(publicQueue.events ?? []).map((event) => (
+              <PublicLink
+                key={event.id}
+                href={`${lhref('/events/', locale)}${event.id}`}
+                label={formatDateTimeRange(
+                  event.starts_at,
+                  event.ends_at,
+                  locale,
+                  event.timezone || 'UTC',
+                )}
+              >
+                <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+                  <ThemedText type="smallBold">
+                    {formatDateTimeRange(
+                      event.starts_at,
+                      event.ends_at,
+                      locale,
+                      event.timezone || 'UTC',
+                    )}
+                  </ThemedText>
+                  {event.status === 'cancelled' ? (
+                    <ThemedText type="small">{t('attendance.dates.cancelledBadge')}</ThemedText>
+                  ) : (
+                    <ThemedText type="linkPrimary">{t('attendance.rsvpTitle')}</ThemedText>
+                  )}
+                </ThemedView>
+              </PublicLink>
+            ))}
+            {!publicQueue.events?.length && <ThemedText>{t('attendance.dates.empty')}</ThemedText>}
+          </View>
+        ) : (
+          <PublicLink
+            href={`${lhref('/queues/', locale)}${publicQueue.id}/book`}
+            label={t('queue.bookNow')}
+          >
+            <ThemedText type="linkPrimary">{t('queue.bookNow')}</ThemedText>
+          </PublicLink>
+        )}
         <EntitySeo kind="queue" id={id} locale={locale} showAnswers />
         {text.address ? <ThemedText type="small">{text.address}</ThemedText> : null}
         {orgText?.name && org ? (
@@ -286,6 +330,7 @@ export default function UserQueueScreen() {
             {address.length > 0 && <ThemedText type="small">{address}</ThemedText>}
             <QueueContent description={queue.description} workingHours={queue.working_hours} />
           </ThemedView>
+          <ThemedText themeColor="textSecondary">{t('publicOrganization.seriesHint')}</ThemedText>
 
           {!schedule ? (
             <ThemedView style={styles.center}>

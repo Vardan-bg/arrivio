@@ -40,9 +40,12 @@ describe('generate-web-seo', () => {
   });
 
   it('refuses to bake a dev origin into a deployable export', () => {
-    expect(assertDeployableSiteUrl({ EXPO_PUBLIC_SITE_URL: 'https://arrivio.app' }, 'https://arrivio.app')).toBe(
-      'https://arrivio.app',
-    );
+    expect(
+      assertDeployableSiteUrl(
+        { EXPO_PUBLIC_SITE_URL: 'https://arrivio.app' },
+        'https://arrivio.app',
+      ),
+    ).toBe('https://arrivio.app');
 
     // A local preview build opts out explicitly (and only with "1").
     expect(
@@ -140,6 +143,35 @@ describe('generate-web-seo', () => {
     ]);
   });
 
+  it('never advertises a retired organization alias even if stale flags and HTML still exist', () => {
+    const byLocale = new Map([
+      ['en', new Set(['/org/one', '/browse/org/one'])],
+      ['es', new Set(['/org/one', '/browse/org/one'])],
+    ]);
+    const entries = buildLocaleEntries(
+      byLocale,
+      new Map([
+        ['/org/one', {}],
+        ['/browse/org/one', {}],
+      ]),
+      'en',
+    );
+    for (const urls of entries.values()) {
+      expect(urls).toHaveLength(1);
+      expect(urls[0].loc).not.toContain('/browse/org/');
+      expect(
+        urls[0].alternates.every(
+          (alternate: { href: string }) => !alternate.href.includes('/browse/org/'),
+        ),
+      ).toBe(true);
+    }
+    const dir = fixture();
+    mkdirSync(join(dir, 'en', 'browse', 'org'), { recursive: true });
+    writeFileSync(join(dir, 'en', 'browse', 'org', 'one.html'), '<html>Retired copy</html>');
+    pruneArtifacts(dir);
+    expect(existsSync(join(dir, 'en', 'browse', 'org'))).toBe(false);
+  });
+
   it('scans the exported artifact per locale and ignores unknown locales', () => {
     const dir = fixture();
     writeFileSync(join(dir, 'app-shell.html'), '<html></html>');
@@ -154,12 +186,18 @@ describe('generate-web-seo', () => {
     const indexable = new Map([
       ['/', { lastmod: undefined, images: [] }],
       // /org/2 excluded
-      ['/org/1', { lastmod: '2026-01-02T03:04:05.000Z', images: ['https://img.example/cover.jpg'] }],
+      [
+        '/org/1',
+        { lastmod: '2026-01-02T03:04:05.000Z', images: ['https://img.example/cover.jpg'] },
+      ],
     ]);
     const entries = buildLocaleEntries(byLocale, indexable, 'en');
 
     const en = entries.get('en')!;
-    expect(en.map((u: { loc: string }) => u.loc).sort()).toEqual([`${SITE}/en`, `${SITE}/en/org/1`]);
+    expect(en.map((u: { loc: string }) => u.loc).sort()).toEqual([
+      `${SITE}/en`,
+      `${SITE}/en/org/1`,
+    ]);
     const org1 = en.find((u: { loc: string }) => u.loc.endsWith('/org/1'))!;
     expect(org1.lastmod).toBe('2026-01-02T03:04:05.000Z');
     expect(org1.images).toEqual(['https://img.example/cover.jpg']);
@@ -168,7 +206,10 @@ describe('generate-web-seo', () => {
 
     // The home exists in both locales; /org/1 alternates exist only where exported.
     const hy = entries.get('hy')!;
-    expect(hy.map((u: { loc: string }) => u.loc).sort()).toEqual([`${SITE}/hy`, `${SITE}/hy/org/1`]);
+    expect(hy.map((u: { loc: string }) => u.loc).sort()).toEqual([
+      `${SITE}/hy`,
+      `${SITE}/hy/org/1`,
+    ]);
   });
 
   it('prunes route-group duplicates and literal [param] artifacts', () => {

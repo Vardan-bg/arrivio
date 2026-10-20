@@ -11,7 +11,7 @@ The web build is a static export with two page classes:
 
 | Class                  | Examples                                                                                                                                                                                                                                                                                                                                                  | Output                                        |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Public SEO pages (SSG) | `/{locale}`, `/{locale}/browse`, `/{locale}/browse/{category}`, `/{locale}/browse/org/{id}`, `/{locale}/org/{id}`, `/{locale}/queues/{id}`, `/{locale}/events/{id}`, `/{locale}/features`, `/{locale}/features/{kind}`                                                                                                                                    | real HTML per locale, generated at build time |
+| Public SEO pages (SSG) | `/{locale}`, `/{locale}/browse`, `/{locale}/browse/{category}`, `/{locale}/org/{id}`, `/{locale}/queues/{id}`, `/{locale}/events/{id}`, `/{locale}/features`, `/{locale}/features/{kind}`                                                                                                                                                                 | real HTML per locale, generated at build time |
 | Client-only routes     | private `(app)` routes, `/{locale}/owner/queues/{id}/*`, `/{locale}/operator/queues/{id}/*`, `/{locale}/organizations/{id}/*`, `/{locale}/monitor/{id}/*`, `/{locale}/verify/{queueId}/{code}`, `/{locale}/queues/{id}/book`, `/{locale}/queues/{id}/watch`, `/{locale}/queues/{id}/operator/*`, `/{locale}/user/clients/{id}`, legacy `/attendance/{id}` | `dist/app-shell.html`, rendered client-side   |
 
 `dist/index.html` is also normalized to the same shell. It is the root
@@ -51,6 +51,35 @@ build set from `dist/` and injects it into every HTML document; it never falls
 back to the full default language registry.
 
 ## Build
+
+### One organization page
+
+`/{locale}/org/{id}` is the sole public organization profile, including its
+listed services, event series and FAQ. The retired
+`/{locale}/browse/org/{id}` route has no `generateStaticParams` and no entity
+SEO. Postbuild also prunes any stale alias HTML and excludes its path even if
+an old indexing flag survives in the database. The sitemap, hreflang,
+discovery manifest, `llms.txt` and IndexNow targets contain only canonical pages.
+The admin cannot enable indexing for this retired address.
+
+The committed `public/_redirects`, copied to `dist/_redirects`, supplies the
+permanent alias redirect for Cloudflare Pages and Netlify:
+
+```text
+/:locale/browse/org/:id /:locale/org/:id 301
+```
+
+Keep this rule before fallback rules. It uses named placeholders described in
+the [Cloudflare Pages redirect documentation](https://developers.cloudflare.com/pages/configuration/redirects/).
+Hosts must apply the redirect before serving the app shell. The client also
+redirects old bookmarks, with noindex on that route. Vercel needs the equivalent
+`redirects` entry shown below; it does not read `_redirects`.
+
+Series and dates remain distinct canonical entities: `/queues/{id}` lists the
+series dates, while `/events/{id}` is one occurrence with RSVP/confirmation.
+The series export contains real links to its dated pages. Booking's `/book`
+screen includes public service facts but remains a noindex action screen,
+without a separate static export or sitemap entry.
 
 From the repository root:
 
@@ -174,6 +203,7 @@ Use a broad rewrite and leave static precedence intact:
 `public/_redirects` (copied into `dist` by Expo) or `dist/_redirects`:
 
 ```text
+/:locale/browse/org/:id /:locale/org/:id 301
 /*    /app-shell.html    200
 ```
 
@@ -194,6 +224,9 @@ Vercel gives filesystem precedence to existing files before applying
   "outputDirectory": "dist",
   "framework": null,
   "cleanUrls": true,
+  "redirects": [
+    { "source": "/:locale/browse/org/:id", "destination": "/:locale/org/:id", "permanent": true }
+  ],
   "rewrites": [{ "source": "/(.*)", "destination": "/app-shell" }]
 }
 ```

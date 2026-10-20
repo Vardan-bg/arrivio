@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { sql } from '../src/db';
-import { auth, closeApp, createOrg, createQueue, createUser, getApp, fixtureToken } from './helpers';
+import {
+  auth,
+  closeApp,
+  createOrg,
+  createQueue,
+  createUser,
+  getApp,
+  fixtureToken,
+} from './helpers';
 
 const stamp = Date.now();
 const adminEmail = `seo-admin-${stamp}@arrivio.test`;
@@ -52,6 +60,20 @@ afterAll(async () => {
 });
 
 describe('seo admin', () => {
+  it('offers one organization address and refuses indexing the retired catalog copy', async () => {
+    const response = await catalog(adminToken, '?pageType=organization&q=SEO%20Org');
+    const items = response.json().items.filter((item: { id: string }) => item.id === orgId);
+    expect(items).toHaveLength(1);
+    expect(items[0].path).toBe(`/org/${orgId}`);
+    const enable = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/indexing',
+      headers: auth(adminToken),
+      payload: { pageType: 'static', id: `static:/browse/org/${orgId}`, isIndexable: true },
+    });
+    expect(enable.statusCode).toBe(400);
+    expect(enable.json().error).toBe('retired_page');
+  });
   it('rejects non-admins on all endpoints', async () => {
     expect((await catalog(userToken)).statusCode).toBe(403);
     const patch = await app.inject({

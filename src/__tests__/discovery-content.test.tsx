@@ -1,5 +1,10 @@
 import { render } from '@testing-library/react-native';
-import { DiscoveryQuestions } from '@/components/public/discovery-questions';
+import {
+  DiscoveryQuestions,
+  publicDiscoveryContent,
+} from '@/components/public/discovery-questions';
+import { createInstance } from 'i18next';
+import en from '@/i18n/locales/en.json';
 import { faqJsonLd } from '@/lib/seo/jsonld';
 import { serializePublicJson } from '@/components/seo-head';
 import type { DiscoveryDocument } from '@/lib/discoverability';
@@ -30,4 +35,48 @@ it('cannot close a JSON script element with organizer-provided text', () => {
   const serialized = serializePublicJson(value);
   expect(serialized).not.toContain('</script>');
   expect(JSON.parse(serialized)).toEqual(value);
+});
+
+it('adds only authored organization information and valid public contacts to the FAQ', async () => {
+  const i18n = createInstance();
+  await i18n.init({ lng: 'en', resources: { en: { translation: en } } });
+  const organization = {
+    id: 'org',
+    status: 'confirmed',
+    is_indexable: true,
+    default_locale: 'en',
+    organization_translations: [
+      { locale: 'en', name: 'Studio', description: 'Local craft workshops', city: 'Yerevan' },
+    ],
+    contact_phone: '+374 10 123456',
+    contact_email: 'hello@example.test',
+    website: 'https://example.test',
+  };
+  const content = publicDiscoveryContent({ kind: 'organization', organization }, 'en', i18n.t);
+  expect(content.answers.map((answer) => answer.key)).toEqual([
+    'location',
+    'description',
+    'phone',
+    'email',
+    'website',
+  ]);
+  const view = await render(<DiscoveryQuestions {...content} />);
+  expect(view.getByTestId('discovery-question-card')).toBeTruthy();
+  expect(view.getByText('hello@example.test')).toBeTruthy();
+  expect(view.getByText('https://example.test/')).toBeTruthy();
+  expect(faqJsonLd(content.answers, 'en').mainEntity).toHaveLength(5);
+  const invalid = publicDiscoveryContent(
+    {
+      kind: 'organization',
+      organization: {
+        ...organization,
+        contact_phone: '<script>',
+        contact_email: 'bad?subject=Injected',
+        website: 'javascript:alert(1)',
+      },
+    },
+    'en',
+    i18n.t,
+  );
+  expect(invalid.answers.map((answer) => answer.key)).toEqual(['location', 'description']);
 });

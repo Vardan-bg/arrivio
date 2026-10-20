@@ -91,6 +91,9 @@ export function validateDiscoveryManifest(
           'timezone',
           'price',
           'status',
+          'phone',
+          'email',
+          'website',
         ].includes(fact.key) ||
         typeof fact.value !== 'string' ||
         fact.value.length > 20_000 ||
