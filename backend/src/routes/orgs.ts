@@ -44,6 +44,7 @@ const PROTECTED = [
   'submitted_at',
   'reviewed_at',
   'review_note',
+  'is_indexable',
   'created_at',
   'updated_at',
   // The source language is fixed at creation: changing it would orphan the

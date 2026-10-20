@@ -414,11 +414,21 @@ Apply these migrations after the existing baseline/history is reconciled:
   publications, notification retries, immutable audit cohorts and observations.
 - `20261103000300_discovery_channel_checks.sql`: rollback state and simulated
   access checks.
+- `20261103000400_admin_indexing_flags.sql`: protect organization/service
+  indexing flags from direct owner writes, including custom values on insert.
 
 They have been applied to the local Docker database only. Follow the baseline
 migration repair procedure in AGENTS.md before any hosted migration operation.
 The new internal tables are backend-only with RLS and revoked anonymous/client
 grants. Public facts never contain RSVP identities, recovery links or credentials.
+
+Only the platform-admin endpoint (`PATCH /api/admin/indexing`) changes indexing
+flags. Owners can change listing/publication state; that also affects search
+eligibility, but does not grant access to the indexing switch. Events inherit
+their service/series flag. The database guard permits normal detail edits and
+backend-authorized admin changes; apply it before exposing PostgREST in production.
+Static pages and search-engine removals still depend on the verified rebuild/deploy
+and external recrawl process described below.
 
 Backend-only settings:
 

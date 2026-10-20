@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { TransactionSql } from 'postgres';
 
 import { sql } from '../src/db';
 import {
@@ -18,6 +20,8 @@ const userEmail = `seo-user-${stamp}@arrivio.test`;
 
 let app: Awaited<ReturnType<typeof getApp>>;
 let adminToken = '';
+let ownerToken = '';
+let ownerId = '';
 let userToken = '';
 let orgId = '';
 let queueId = '';
@@ -25,6 +29,14 @@ const userIds: string[] = [];
 
 async function catalog(token: string, query = '') {
   return app.inject({ method: 'GET', url: `/api/seo/catalog${query}`, headers: auth(token) });
+}
+
+async function asOwner<T>(work: (tx: TransactionSql) => Promise<T>): Promise<T> {
+  return sql.begin(async (tx) => {
+    await tx`set local role authenticated`;
+    await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: ownerId, role: 'authenticated' })}, true)`;
+    return work(tx);
+  }) as Promise<T>;
 }
 
 beforeAll(async () => {
@@ -37,7 +49,8 @@ beforeAll(async () => {
 
   const owner = await createUser(ownerEmail, { isOwner: true });
   userIds.push(owner.id);
-  const ownerToken = fixtureToken(ownerEmail);
+  ownerToken = fixtureToken(ownerEmail);
+  ownerId = owner.id;
   orgId = await createOrg(ownerToken, 'SEO Org');
   await sql`update organizations set status = 'confirmed' where id = ${orgId}`;
   const queue = await createQueue(orgId, owner.id, { name: 'SEO Queue' });
@@ -60,6 +73,97 @@ afterAll(async () => {
 });
 
 describe('seo admin', () => {
+  it.each(['organization', 'queue'] as const)(
+    'does not let the owner toggle %s indexing through the admin API',
+    async (pageType) => {
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/api/admin/indexing',
+        headers: auth(ownerToken),
+        payload: {
+          pageType,
+          id: pageType === 'organization' ? orgId : queueId,
+          isIndexable: false,
+        },
+      });
+      expect(response.statusCode).toBe(403);
+    },
+  );
+
+  it.each(['organizations', 'queues'] as const)(
+    'blocks direct owner writes to %s indexing in both directions',
+    async (table) => {
+      const id = table === 'organizations' ? orgId : queueId;
+      for (const initial of [true, false]) {
+        await sql`update ${sql(table)} set is_indexable=${initial} where id=${id}`;
+        await expect(
+          asOwner(
+            (tx) =>
+              tx`update ${tx(table)} set is_indexable=${!initial} where id=${id} returning id`,
+          ),
+        ).rejects.toMatchObject({ code: '42501' });
+        const [after] = await sql`select is_indexable from ${sql(table)} where id=${id}`;
+        expect(after.is_indexable).toBe(initial);
+      }
+      await sql`update ${sql(table)} set is_indexable=true where id=${id}`;
+    },
+  );
+
+  it('rejects an owner-supplied indexing flag on direct inserts', async () => {
+    await expect(
+      asOwner(
+        (tx) => tx`insert into organizations(owner_id,is_indexable) values(${ownerId},false)`,
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      asOwner(
+        (tx) => tx`insert into queues(owner_id,organization_id,mode,status,visibility,is_indexable)
+          values(${ownerId},${orgId},'queue','paused','unlisted',false)`,
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('rejects indexing changes on the normal owner organization endpoint', async () => {
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/api/orgs/${orgId}`,
+      headers: auth(ownerToken),
+      payload: { is_indexable: false },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({
+      error: 'field_not_editable',
+      fields: ['is_indexable'],
+    });
+  });
+
+  it('still lets owners edit public details without changing indexing', async () => {
+    const result = await asOwner(async (tx) => {
+      const orgs = await tx`update organizations set website='https://example.org',is_indexable=true
+        where id=${orgId} returning id`;
+      const queues = await tx`update queues set visibility='unlisted',is_indexable=true
+        where id=${queueId} returning id`;
+      return { orgs, queues };
+    });
+    expect(result.orgs.map((row) => row.id)).toEqual([orgId]);
+    expect(result.queues.map((row) => row.id)).toEqual([queueId]);
+    await sql`update queues set visibility='listed' where id=${queueId}`;
+  });
+
+  it('preserves the indexing default when an owner creates a service', async () => {
+    const id = randomUUID();
+    await asOwner(
+      (tx) => tx`insert into queues(id,owner_id,organization_id,mode,status,visibility)
+        values(${id},${ownerId},${orgId},'queue','paused','unlisted')`,
+    );
+    try {
+      const [created] = await sql`select is_indexable from queues where id=${id}`;
+      expect(created.is_indexable).toBe(true);
+    } finally {
+      await sql`delete from queues where id=${id}`;
+    }
+  });
+
   it('offers one organization address and refuses indexing the retired catalog copy', async () => {
     const response = await catalog(adminToken, '?pageType=organization&q=SEO%20Org');
     const items = response.json().items.filter((item: { id: string }) => item.id === orgId);
