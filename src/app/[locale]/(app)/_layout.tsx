@@ -1,4 +1,5 @@
 import { lhref, pathInArea } from '@/lib/i18n/href';
+import { signInHref } from '@/lib/auth-redirect';
 import { Redirect, Stack, useGlobalSearchParams, usePathname } from 'expo-router';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,7 +56,7 @@ export default function AppLayout() {
     return (
       <Fragment>
         <NoIndexHead />
-        <Redirect href={lhref('/sign-in') as any} />
+        <Redirect href={signInHref(pathname) as any} />
       </Fragment>
     );
   }

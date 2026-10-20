@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, Share, StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import * as Clipboard from 'expo-clipboard';
+import { copyText } from '@/lib/clipboard';
 
 import { Button } from '@/components/button';
 import { QRScanner } from '@/components/qr-scanner';
@@ -234,7 +234,7 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
                 Platform.OS === 'web' && typeof window !== 'undefined'
                   ? `${window.location.origin}${lhref('/events/')}${occurrence.id}`
                   : `arrivio://attendance/${occurrence.id}`;
-              Clipboard.setStringAsync(link);
+              void copyText(link);
             }}
           />
           <Button title={t('attendance.exportRoster')} variant="secondary" onPress={handleExport} />

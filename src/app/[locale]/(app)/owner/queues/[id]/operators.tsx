@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import * as Clipboard from 'expo-clipboard';
+import { copyText } from '@/lib/clipboard';
 import * as Linking from 'expo-linking';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
@@ -226,9 +226,9 @@ export default function QueueOperatorsScreen() {
               accessibilityRole="button"
               style={styles.textAction}
               onPress={() => {
-                void Clipboard.setStringAsync(operatorWorkspaceUrl).then(() =>
-                  setWorkspaceLinkCopied(true),
-                );
+                void copyText(operatorWorkspaceUrl).then((ok) => {
+                  if (ok) setWorkspaceLinkCopied(true);
+                });
               }}
             >
               <ThemedText style={[styles.navLink, { color: theme.primary, fontWeight: '600' }]}>
@@ -381,7 +381,7 @@ export default function QueueOperatorsScreen() {
                         <Pressable onPress={() => openShareLink(`https://wa.me/?text=${encodeURIComponent(url)}`)}>
                           <ThemedText style={[styles.navLink, { color: theme.primary }]}>WhatsApp</ThemedText>
                         </Pressable>
-                        <Pressable onPress={() => { Clipboard.setStringAsync(url); setShareOpen(null); }}>
+                        <Pressable onPress={() => { void copyText(url); setShareOpen(null); }}>
                           <ThemedText style={[styles.navLink, { color: theme.primary }]}>{t('common.copy')}</ThemedText>
                         </Pressable>
                       </>);

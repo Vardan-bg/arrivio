@@ -26,6 +26,11 @@ export default defineConfig({
       // turn the reminder test's `skipped` into a network attempt).
       EMAIL_PROVIDER: 'none',
       RESEND_API_KEY: '',
+      // backend/.env uses the unverified @resend.dev sandbox sender and sets
+      // EMAIL_OWNER_ADDRESS; without this, every test recipient would be
+      // redirected to the owner and the send-log assertions would look at the
+      // wrong address. The redirect has its own explicit test.
+      EMAIL_SANDBOX_FALLBACK: 'false',
     },
   },
 });

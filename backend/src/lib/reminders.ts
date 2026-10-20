@@ -129,7 +129,7 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
           ${c.user_id}, ${c.id}, 'booking_reminder',
           ${title},
           ${content},
-          ${channel}, ${dedupeKey}, ${JSON.stringify({ queueId: c.queue_id })}::jsonb
+          ${channel}, ${dedupeKey}, ${sql.json({ type: 'booking_reminder', queueId: c.queue_id })}
         )
         on conflict (dedupe_key) do nothing
         returning id`;

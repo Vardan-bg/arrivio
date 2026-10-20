@@ -222,6 +222,15 @@ async function claim(now: Date): Promise<Job | undefined> {
           or (status = 'sending' and claimed_at < ${new Date(now.getTime() - 300_000)}))
       order by scheduled_at, id for update skip locked limit 1
     ) returning n.*`;
+  // jsonb read through this client can arrive as a JSON string (double-encoded
+  // writes). Normalize before routing reads `data.announcementId` etc.
+  if (row && typeof row.data === 'string') {
+    try {
+      row.data = JSON.parse(row.data) as Record<string, unknown>;
+    } catch {
+      row.data = {};
+    }
+  }
   return row;
 }
 

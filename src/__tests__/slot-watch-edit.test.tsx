@@ -183,6 +183,38 @@ describe('slot watch screen', () => {
     await findByText('freedSlots.claim');
   });
 
+  it('claims the live offer and navigates to the queue', async () => {
+    mockParams = { id: 'q1', assignment: 'a1', mode: 'claim' };
+    const offer = {
+      id: 'o1',
+      queue_id: 'q1',
+      user_id: 'u1',
+      assignment_id: 'a1',
+      slot_start: at(day(1), 10).toISOString(),
+      slot_end: at(day(1), 11).toISOString(),
+      status: 'pending',
+      auto: false,
+      expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    };
+    api().getSlotWatch.mockResolvedValue({
+      watch: mockWatch,
+      offers: [offer],
+      quota: { used: 1, limit: 3 },
+    });
+    api().claimFreedSlot.mockResolvedValue(undefined);
+    const { router } = jest.requireMock('expo-router') as {
+      router: { replace: jest.Mock };
+    };
+    const { findByText } = await render(<SlotWatchScreen />);
+
+    await act(async () => {
+      fireEvent.press(await findByText('freedSlots.claim'));
+    });
+
+    expect(api().claimFreedSlot).toHaveBeenCalledWith('o1', undefined);
+    expect(router.replace).toHaveBeenCalledWith(expect.stringContaining('/queues/q1'));
+  });
+
   it('disables the re-alert switch while auto-claim is on', async () => {
     // The load mock captured this object reference, so mutate in place.
     mockWatch.auto_apply = true;

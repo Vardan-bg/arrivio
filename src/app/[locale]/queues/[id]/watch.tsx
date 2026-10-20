@@ -93,6 +93,14 @@ export default function SlotWatchScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initialized = useRef(false);
+  /** Once we navigate away, the outgoing screen must never set state again:
+   *  react-native-screens keeps its view tree mounted for the removal
+   *  transition, and a same-frame update lets Fabric re-parent a native view
+   *  while it is marked for removal -> Android crash
+   *  "addViewAt: ... child already has a parent" (react-native-screens #4677).
+   *  The claim itself emits a realtime ticket signal, so `refreshOffers` /
+   *  `refreshOccupancy` are the most likely late writers. */
+  const leavingRef = useRef(false);
 
   const hours = useMemo(() => (queue?.working_hours ?? {}) as Record<string, DayHours>, [queue]);
   const hasConfiguredHours = useMemo(() => Object.values(hours).some((h) => h?.enabled), [hours]);
@@ -254,7 +262,10 @@ export default function SlotWatchScreen() {
   const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => {
     if (offers.length === 0) return;
-    const timer = setInterval(() => setNowTick(Date.now()), 1000);
+    const timer = setInterval(() => {
+      if (leavingRef.current) return;
+      setNowTick(Date.now());
+    }, 1000);
     return () => clearInterval(timer);
   }, [offers.length]);
 
@@ -287,11 +298,12 @@ export default function SlotWatchScreen() {
     if (!queueId || allSlots.length === 0) return;
     try {
       const occ = await getSlotOccupancy(queueId, assignmentId, allSlots);
+      if (leavingRef.current) return;
       setTaken(new Set(occ.filter((o) => o.taken >= o.capacity).map((o) => o.slotStart)));
     } catch {
       // occupancy is best-effort
     } finally {
-      setOccupancyLoading(false);
+      if (!leavingRef.current) setOccupancyLoading(false);
     }
   }, [queueId, assignmentId, allSlots]);
 
@@ -299,6 +311,7 @@ export default function SlotWatchScreen() {
     if (!queueId) return;
     try {
       const res = await getSlotWatch(queueId, assignmentId);
+      if (leavingRef.current) return;
       setOffers(res.offers);
     } catch {
       // keep the offers we already have
@@ -306,6 +319,7 @@ export default function SlotWatchScreen() {
   }, [queueId, assignmentId]);
 
   useQueueRealtimeSignal(queueId, () => {
+    if (leavingRef.current) return;
     void refreshOccupancy();
     void refreshOffers();
   });
@@ -523,14 +537,20 @@ export default function SlotWatchScreen() {
 
   async function handleRemove() {
     setSaving(true);
+    // Removed → nothing left to show on this screen; return to the alerts list.
+    // Do not clear local state here: this screen is being removed, and a
+    // same-commit setState while react-native-screens runs the removal
+    // transition re-parents native views and crashes Android Fabric
+    // ("addViewAt: ... child already has a parent", react-native-screens #4677).
+    let leaving = false;
     try {
       await removeSlotWatch(queueId, assignmentId);
-      setWatch(null);
-      // Removed → nothing left to show on this screen; return to the alerts list.
+      leaving = true;
+      leavingRef.current = true;
       if (router.canGoBack()) router.back();
       else router.replace(`${lhref('')}/user/watches` as never);
     } finally {
-      setSaving(false);
+      if (!leaving) setSaving(false);
     }
   }
 
@@ -540,6 +560,14 @@ export default function SlotWatchScreen() {
     if (!queueId || !selectedCellObj) return;
     setSaving(true);
     setError(null);
+    // Once the claim/book succeeds we navigate away. Do NOT run another
+    // setState on this screen afterwards: react-native-screens keeps the
+    // outgoing subtree mounted for the removal transition, and a same-commit
+    // update makes Fabric re-parent a native view while it is marked for
+    // removal -> Android crash "addViewAt: ... child already has a parent"
+    // (react-native-screens #4677, RN Fabric). `finally` used to do exactly
+    // that with setSaving(false).
+    let leaving = false;
     try {
       if (offerLive && offers[0]) {
         // Lock active: spend the claim. If the user picked a slot other than the
@@ -556,7 +584,9 @@ export default function SlotWatchScreen() {
           slotEnd: selectedCellObj.end,
         });
       }
-      router.replace(`${lhref('/queues/')}${queueId}` as never);
+      leaving = true;
+      leavingRef.current = true;
+      router.replace(`${lhref('/queues/')}${queueId}?claimed=1` as never);
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : '';
       setError(
@@ -573,7 +603,7 @@ export default function SlotWatchScreen() {
       await refreshOffers();
       await refreshOccupancy();
     } finally {
-      setSaving(false);
+      if (!leaving) setSaving(false);
     }
   }
 
@@ -656,6 +686,13 @@ export default function SlotWatchScreen() {
               ? t('freedSlots.offerTitle')
               : t('freedSlots.pickSlotTitle'),
           headerBackTitle: t('common.back'),
+          // No transition on this screen. react-native-screens' removal
+          // transition marks the outgoing subtree and crashes Fabric/Android
+          // when any view is re-parented while marked (screens #4677). The
+          // whole screen is temporary (claim → queue), so an instant transition
+          // is the safe choice; the target queue page also renders with
+          // animation 'none' for the claim link.
+          animation: 'none',
         }}
       />
       <ScrollView contentContainerStyle={styles.scroll}>

@@ -11,12 +11,16 @@ import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { authErrorMessage } from '@/lib/auth-utils';
+import { safeRedirectPath } from '@/lib/auth-redirect';
 import { router, useLocalSearchParams } from 'expo-router';
 
 export default function SignInScreen() {
   const { t } = useTranslation();
   const { signIn } = useAuth();
-  const { error: urlError } = useLocalSearchParams<{ error?: string }>();
+  const { error: urlError, redirect } = useLocalSearchParams<{
+    error?: string;
+    redirect?: string;
+  }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +44,7 @@ export default function SignInScreen() {
     setError(null);
     const { error } = await signIn(email, password, 'user');
     if (error) setError(authErrorMessage(error, t));
-    else router.replace(lhref('/') as any);
+    else router.replace((safeRedirectPath(redirect) ?? lhref('/')) as any);
     setLoading(false);
   }
 
@@ -75,7 +79,13 @@ export default function SignInScreen() {
 
         <Button title={loading ? t('common.loading') : t('auth.signIn')} onPress={handleSignIn} loading={loading} />
 
-        <Pressable onPress={() => router.push(lhref('/sign-up') as any)}>
+        <Pressable
+          onPress={() =>
+            router.push(
+              `${lhref('/sign-up')}${redirect ? `?redirect=${encodeURIComponent(String(redirect))}` : ''}` as any,
+            )
+          }
+        >
           <ThemedText type="link">{t('auth.signUp')}</ThemedText>
         </Pressable>
 

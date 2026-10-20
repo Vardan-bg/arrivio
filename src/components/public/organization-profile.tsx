@@ -35,7 +35,7 @@ export function OrganizationProfile({ org, locale }: { org: PublicOrganization; 
       >
         <View style={styles.identity}>
           <View style={[styles.symbol, { backgroundColor: theme.backgroundSelected }]}>
-            <Building2 size={30} color={theme.primary} accessible={false} />
+            <Building2 size={30} color={theme.primary} />
           </View>
           <View style={styles.identityText}>
             <ThemedText type="small" themeColor="textSecondary">
@@ -97,7 +97,7 @@ export function OrganizationProfile({ org, locale }: { org: PublicOrganization; 
                           <ThemedText type="linkPrimary">
                             {t('publicOrganization.viewService')}
                           </ThemedText>
-                          <ArrowRight size={16} color={theme.primary} accessible={false} />
+                          <ArrowRight size={16} color={theme.primary} />
                         </View>
                       </View>
                     </View>

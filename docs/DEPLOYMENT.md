@@ -416,6 +416,68 @@ page (e.g. `/en/owner/queues/<id>`), refresh both, and switch locale. The
 client-only page must render the app without a React hydration error, and the
 prerendered page must still contain real content in the HTML source.
 
+## Native app deployment: push notifications
+
+Remote push is **native only**; the web build has no push (`src/lib/push.web.ts`
+is a no-op). The backend sends through the Expo Push API
+(`backend/src/lib/notify.ts`), gated by `PUSH_PROVIDER`:
+
+- `PUSH_PROVIDER=expo` — real sends through `https://exp.host/--/api/v2/push/send`.
+- `PUSH_PROVIDER=noop` (default) — records the attempt and sends nothing (dev/CI).
+
+The client registers an Expo push token on sign-in/app restore and posts it to
+`POST /api/device-tokens`; sign-out removes it. Android needs the `freed-slots`
+notification channel before the token request (created by `ensureAlarmChannel`),
+because Android 13 shows the permission prompt only after a channel exists.
+
+### Credentials (Android)
+
+Two **different** artifacts are required — do not confuse them:
+
+1. **`google-services.json`** — app build configuration. Gitignored; supplied to
+   EAS as a **file** env var named `GOOGLE_SERVICES_JSON`
+   (`eas env:set --type file`). `app.config.js` accepts either a path or the
+   contents. Do not put `${VAR}` in static `app.json`: it is not interpolated and
+   prebuild fails trying to open a literal path.
+2. **FCM V1 service-account key** — the server credential uploaded to Expo via
+   `eas credentials` → Android → **Google Service Account**. Expo's push service
+   will not relay to Android without it ("Unable to retrieve the FCM server
+   key"). This is not the same file as `google-services.json`.
+
+iOS push uses the APNs key/certificate in EAS credentials for the bundle id.
+
+### Expo Go vs development builds
+
+Remote push is **unavailable in Expo Go on Android from SDK 53** (SDK 57 here);
+use a development build (`npm run start:client`) or a preview/production build.
+Local notifications still work in Expo Go. Simulators/emulators cannot receive
+remote push; use a physical device.
+
+### Verification
+
+- Sign in once on a physical device and confirm a fresh `device_tokens` row.
+- Trigger a push; the outbox row in `notifications` must reach `status='sent'`
+  (failures keep `sent_error`, e.g. `DeviceNotRegistered`).
+- Test with the app backgrounded: delivery is handled by the OS, not the app.
+  Swiping the app away is fine; **Android Force stop** blocks notifications
+  until the app is opened again. Disable battery optimization / allow autostart
+  on aggressive OEM skins (Xiaomi, Huawei, Samsung, OnePlus).
+- Tap routing: `freed_slot` → queue watch (requires `assignmentId`),
+  `ticket_cancelled` → queue page, attendance types → event page.
+  `booking_reminder` rows currently carry only `queueId` (no `type`), so their
+  tap is a no-op — known gap.
+
+### Email links and app handoff
+
+Transactional emails build absolute links with `webUrl()` from `APP_WEB_URL`;
+never hardcode a host. Dev uses the Tailscale web origin
+(`http://pc.tail45dfdb.ts.net:8081`). Production must use the public HTTPS
+origin (`https://arrivio.app`) so iOS Universal Links / Android App Links open
+the installed app and fall back to the web page. That requires the `.well-known`
+files (Apple Team ID, Play SHA-256), the host's AASA `Content-Type` rule, and a
+native build with the domain associated. Do not use `arrivio://` in email —
+mail clients do not reliably link custom schemes. See `TASKS.md` → Deep links.
+
 ## Discovery engine: launch configuration and operations
 
 This section is the source of truth for all remaining live work. The implementation

@@ -12,6 +12,11 @@
  */
 
 export type EmailCopy = {
+  /** Shared email layout */
+  emailLinkFallback: string;
+  emailFooter: string;
+  attendanceWhen: string;
+  attendanceWhere: string;
   /** Attendance confirmation */
   attendanceSubject: (v: { event: string }) => string;
   attendanceHeading: string;
@@ -65,6 +70,10 @@ export type EmailCopy = {
 };
 
 const EN: EmailCopy = {
+  emailLinkFallback: "If the button doesn't work, open this link:",
+  emailFooter: 'Sent by Arrivio',
+  attendanceWhen: 'When:',
+  attendanceWhere: 'Where:',
   attendanceSubject: (v) => `Registration confirmed: ${v.event}`,
   attendanceHeading: 'Registration confirmed',
   attendanceCode: 'Check-in code:',
@@ -112,6 +121,10 @@ const EN: EmailCopy = {
 };
 
 const ES: EmailCopy = {
+  emailLinkFallback: 'Si el botón no funciona, abre este enlace:',
+  emailFooter: 'Enviado por Arrivio',
+  attendanceWhen: 'Cuándo:',
+  attendanceWhere: 'Dónde:',
   attendanceSubject: (v) => `Registro confirmado: ${v.event}`,
   attendanceHeading: 'Registro confirmado',
   attendanceCode: 'Código de check-in:',
@@ -160,6 +173,10 @@ const ES: EmailCopy = {
 };
 
 const RU: EmailCopy = {
+  emailLinkFallback: 'Если кнопка не работает, откройте ссылку:',
+  emailFooter: 'Отправлено через Arrivio',
+  attendanceWhen: 'Когда:',
+  attendanceWhere: 'Где:',
   attendanceSubject: (v) => `Регистрация подтверждена: ${v.event}`,
   attendanceHeading: 'Регистрация подтверждена',
   attendanceCode: 'Код для чекина:',
@@ -207,6 +224,10 @@ const RU: EmailCopy = {
 };
 
 const HY: EmailCopy = {
+  emailLinkFallback: 'Եթե կոճակը չի աշխատում, բացեք այս հղումը․',
+  emailFooter: 'Ուղարկված է Arrivio-ի միջոցով',
+  attendanceWhen: 'Երբ․',
+  attendanceWhere: 'Որտեղ․',
   attendanceSubject: (v) => `Գրանցումը հաստատված է․ ${v.event}`,
   attendanceHeading: 'Գրանցումը հաստատված է',
   attendanceCode: 'Մուտքի կոդ․',

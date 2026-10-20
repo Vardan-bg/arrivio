@@ -92,6 +92,22 @@ export async function sendSms(_to: string, _body: string): Promise<string | null
 
 export type DispatchResult = 'sent' | 'failed' | 'skipped';
 
+/** Outbox rows written as a JSON string (older rows, or a double-encoded jsonb
+ *  parameter) must not leak a string into the Expo `data` payload: spreading it
+ *  produces one key per character and breaks tap routing. */
+function notificationData(value: unknown): Record<string, unknown> {
+  if (!value) return {};
+  if (typeof value === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+  return typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+
 /**
  * Deliver one enqueued notification row and record the outcome. Push goes to
  * every device token the user has; a user with no token is `skipped` (not an
@@ -110,6 +126,7 @@ export async function dispatchNotification(row: {
 }): Promise<DispatchResult> {
   let error: string | null = null;
   let delivered = false;
+  const data = notificationData(row.data);
 
   if (row.channel === 'push') {
     const tokens = await sql<{ token: string }[]>`
@@ -121,7 +138,7 @@ export async function dispatchNotification(row: {
     const alarm = row.type === 'freed_slot';
     // One alert per offer: repeating pushes replace the displayed notification
     // instead of stacking a new one each time.
-    const offerId = typeof row.data?.offerId === 'string' ? row.data.offerId : null;
+    const offerId = typeof data.offerId === 'string' ? data.offerId : null;
     const collapse = alarm && offerId ? `freed:${offerId}` : undefined;
     for (const { token } of tokens) {
       const err = await sendPush({
@@ -129,7 +146,7 @@ export async function dispatchNotification(row: {
         title: row.title,
         body: row.content ?? '',
         data: {
-          ...(row.data ?? {}),
+          ...data,
           ...(row.ticket_id ? { ticketId: row.ticket_id } : {}),
         },
         // System default sound; the freed-slot channel is high-importance.
@@ -156,9 +173,9 @@ export async function dispatchNotification(row: {
       await mark(row.id, 'skipped', 'no email address');
       return 'skipped';
     }
-    const queueId = typeof row.data?.queueId === 'string' ? row.data.queueId : null;
+    const queueId = typeof data.queueId === 'string' ? data.queueId : null;
     let url = config.appWebUrl;
-    const occurrenceId = typeof row.data?.occurrenceId === 'string' ? row.data.occurrenceId : null;
+    const occurrenceId = typeof data.occurrenceId === 'string' ? data.occurrenceId : null;
     if (queueId) {
       const [queue] = await sql<{ default_locale: string | null }[]>`
         select default_locale from queues where id = ${queueId}`;

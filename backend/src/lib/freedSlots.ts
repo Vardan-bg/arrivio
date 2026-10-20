@@ -346,14 +346,52 @@ export async function deactivateWatch(
   userId: string,
   assignmentId: string | null,
 ): Promise<void> {
-  // Remove = the user is done with this alert. Clear `missed_at` too, otherwise a
-  // missed alert (active=false, missed_at set) stays listed forever (the list
-  // filter is "active OR missed_at is not null").
-  await sql`
-    update slot_watches set active = false, missed_at = null, updated_at = now()
-    where queue_id = ${queueId} and user_id = ${userId}
-      and assignment_id is not distinct from ${assignmentId}
-      and (active or missed_at is not null)`;
+  const now = new Date();
+  const notifies = await sql.begin<Notify[]>(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtextextended(${queueId}, 0))`;
+
+    // Remove = the user is done with this alert. Clear `missed_at` too, otherwise
+    // a missed alert (active=false, missed_at set) stays listed forever (the list
+    // filter is "active OR missed_at is not null").
+    const watches = await tx<{ id: string }[]>`
+      update slot_watches set active = false, missed_at = null, updated_at = now()
+      where queue_id = ${queueId} and user_id = ${userId}
+        and assignment_id is not distinct from ${assignmentId}
+        and (active or missed_at is not null)
+      returning id`;
+
+    const out: Notify[] = [];
+    for (const watch of watches) {
+      // A pending offer belongs to this alert: removing the alert withdraws it.
+      // Otherwise the slot stays locked to a user who stopped listening, and the
+      // repeating alarm keeps re-pushing "slot still open" until it expires.
+      const offers = await tx<SlotOffer[]>`
+        update slot_offers set status = 'declined', resolved_at = now()
+        where watch_id = ${watch.id} and status = 'pending'
+        returning *`;
+      for (const offer of offers) {
+        // Drop the queued alarm so no further push goes out for this offer.
+        await tx`
+          update notifications set status = 'cancelled'
+          where type = 'freed_slot' and dedupe_key = ${`freed:${offer.id}`}
+            and status = 'pending'`;
+        const promoted = await promoteNextLocked(
+          tx,
+          queueId,
+          offer.assignment_id,
+          offer.slot_start,
+          offer.slot_end,
+          now,
+        );
+        if (promoted?.notify) out.push(promoted.notify);
+      }
+    }
+    // A promoted watcher may auto-claim and free their old slot → drain it now.
+    out.push(...(await drainReleasesTx(tx, queueId, now)));
+    return out;
+  });
+
+  for (const notify of notifies) await dispatchNotification(notify);
 }
 
 /** Turn the repeating alarm on/off for one alert (its pending offer). Returns
@@ -432,7 +470,9 @@ async function promoteNextLocked(
       )
     order by w.armed_at asc, w.id asc`;
 
-  const queueRows = await tx<{ name: string; slot_duration: number | null; timezone: string | null }[]>`
+  const queueRows = await tx<
+    { name: string; slot_duration: number | null; timezone: string | null }[]
+  >`
     select name, slot_duration, timezone from queues_with_content where id = ${queueId}`;
   const queueName = queueRows[0]?.name ?? 'Queue';
   const windowMin = windowMinutes(queueRows[0]?.slot_duration ?? null);
@@ -448,10 +488,15 @@ async function promoteNextLocked(
     const localeRows = await tx<{ locale: string | null }[]>`
       select locale from profiles where id = ${watch.user_id}`;
     const copy = emailCopy(localeRows[0]?.locale);
-    const time = formatInZone(slotIso, queueRows[0]?.timezone ?? 'UTC', normalizeEmailLocale(localeRows[0]?.locale), {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const time = formatInZone(
+      slotIso,
+      queueRows[0]?.timezone ?? 'UTC',
+      normalizeEmailLocale(localeRows[0]?.locale),
+      {
+        hour: '2-digit',
+        minute: '2-digit',
+      },
+    );
 
     const auto = watch.auto_apply && ent.features.freed_slots_auto === true;
     const inserted = await tx<SlotOffer[]>`
@@ -478,7 +523,7 @@ async function promoteNextLocked(
     const notified = await tx<{ id: string }[]>`
       insert into notifications (user_id, type, title, content, channel, dedupe_key, data)
       values (${watch.user_id}, 'freed_slot', ${title}, ${content}, 'push', ${`freed:${offer.id}`},
-              ${JSON.stringify(routeData)}::jsonb)
+              ${sql.json(routeData)})
       on conflict (dedupe_key) do nothing
       returning id`;
     await tx`update slot_offers set last_notified_at = now() where id = ${offer.id}`;
@@ -755,7 +800,6 @@ export async function declineOffer(userId: string, offerId: string): Promise<Off
  * gives a woken/returning user more time without extending the hold globally.
  */
 
-
 /**
  * Offer the given candidate slots (client-computed for the watch range) to their
  * service's watchers, FIFO. Called when a watch is (re-)armed so an already-open
@@ -968,6 +1012,7 @@ async function repushOffers(now: Date): Promise<number> {
     join queues_with_content q on q.id = o.queue_id
     join slot_watches w on w.id = o.watch_id
     where o.status = 'pending'
+      and w.active
       and w.re_alert and not w.auto_apply
       and (o.last_notified_at is null or o.last_notified_at <= ${cutoff})
       and o.expires_at > ${now.toISOString()}
@@ -988,21 +1033,44 @@ async function repushOffers(now: Date): Promise<number> {
       assignmentId: offer.assignment_id,
       offerId: offer.id,
     };
-    // Re-queue the SAME notification row (one per offer) rather than inserting a
-    // new one each time; combined with the push collapse/tag, repeats replace the
-    // displayed alert instead of spamming the tray.
-    const inserted = await sql<{ id: string }[]>`
-      insert into notifications (user_id, type, title, content, channel, dedupe_key, data)
-      values (${offer.user_id}, 'freed_slot', ${title}, ${content}, 'push',
-              ${`freed:${offer.id}`}, ${JSON.stringify(routeData)}::jsonb)
-      on conflict (dedupe_key) do update set
-        status = 'pending', dispatched_at = null, sent_error = null,
-        title = excluded.title, content = excluded.content, data = excluded.data
-      returning id`;
-    await sql`update slot_offers set last_notified_at = now() where id = ${offer.id}`;
-    if (inserted[0]) {
+    // Re-check under the queue lock: removing the alert / declining the offer
+    // after the `due` read must not still produce a "slot still open" push.
+    const inserted = await sql.begin<{ id: string } | null>(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtextextended(${offer.queue_id}, 0))`;
+      const fresh = await tx<
+        { status: string; active: boolean; re_alert: boolean; expires_at: string }[]
+      >`
+        select o.status, w.active, w.re_alert, o.expires_at
+        from slot_offers o
+        join slot_watches w on w.id = o.watch_id
+        where o.id = ${offer.id} for update of o`;
+      const current = fresh[0];
+      if (
+        !current ||
+        current.status !== 'pending' ||
+        !current.active ||
+        !current.re_alert ||
+        new Date(current.expires_at) <= now
+      ) {
+        return null;
+      }
+      // Re-queue the SAME notification row (one per offer) rather than inserting
+      // a new one each time; combined with the push collapse/tag, repeats replace
+      // the displayed alert instead of spamming the tray.
+      const rows = await tx<{ id: string }[]>`
+        insert into notifications (user_id, type, title, content, channel, dedupe_key, data)
+        values (${offer.user_id}, 'freed_slot', ${title}, ${content}, 'push',
+                ${`freed:${offer.id}`}, ${sql.json(routeData)})
+        on conflict (dedupe_key) do update set
+          status = 'pending', dispatched_at = null, sent_error = null,
+          title = excluded.title, content = excluded.content, data = excluded.data
+        returning id`;
+      await tx`update slot_offers set last_notified_at = now() where id = ${offer.id}`;
+      return rows[0] ?? null;
+    });
+    if (inserted) {
       await dispatchNotification({
-        id: inserted[0].id,
+        id: inserted.id,
         user_id: offer.user_id,
         channel: 'push',
         type: 'freed_slot',

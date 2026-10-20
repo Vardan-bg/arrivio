@@ -58,12 +58,18 @@ async function saveWatch(
   from: Date,
   to: Date,
   autoApply = false,
+  reAlert = false,
 ): Promise<number> {
   const app = await getApp();
   const res = await app.inject({
     method: 'PUT',
     url: `/api/queues/${queueId}/slot-watch`,
-    payload: { rangeStart: from.toISOString(), rangeEnd: to.toISOString(), autoApply },
+    payload: {
+      rangeStart: from.toISOString(),
+      rangeEnd: to.toISOString(),
+      autoApply,
+      reAlert,
+    },
     headers: auth(token),
   });
   return res.statusCode;
@@ -201,8 +207,16 @@ describe('freed-slot alerts + range picker (J3)', () => {
     await runFreedSlotPass();
 
     // FIFO: only the older watcher is offered the slot.
-    const notices = await sql<{ content: string }[]>`select content from notifications where user_id = ${first.id} and type = 'freed_slot'`;
-    expect(notices[0].content).toContain(new Intl.DateTimeFormat('en', { timeZone: 'Pacific/Honolulu', hour: '2-digit', minute: '2-digit' }).format(at(2)));
+    const notices = await sql<
+      { content: string }[]
+    >`select content from notifications where user_id = ${first.id} and type = 'freed_slot'`;
+    expect(notices[0].content).toContain(
+      new Intl.DateTimeFormat('en', {
+        timeZone: 'Pacific/Honolulu',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(at(2)),
+    );
     const firstOffers = await myOffers(first.token);
     const secondOffers = await myOffers(second.token);
     expect(firstOffers.filter((o) => o.queue_id === queueId)).toHaveLength(1);
@@ -414,13 +428,79 @@ describe('freed-slot alerts + range picker (J3)', () => {
       headers: auth(watcher.token),
     });
     expect(del.statusCode, del.body).toBe(200);
-    expect((await listWatches(watcher.token)).filter((w) => w.queue_id === queueId)).toHaveLength(0);
+    expect((await listWatches(watcher.token)).filter((w) => w.queue_id === queueId)).toHaveLength(
+      0,
+    );
 
     const row = await sql<{ active: boolean; missed_at: string | null }[]>`
       select active, missed_at from slot_watches
       where queue_id = ${queueId} and user_id = ${watcher.id}`;
     expect(row[0]?.active).toBe(false);
     expect(row[0]?.missed_at).toBeNull();
+  }, 90000);
+
+  it('removing an alert withdraws its pending offer and stops the re-alert', async () => {
+    const queueId = await newQueue('freed-remove-offer');
+    const first = await premium(`ro-first-${Date.now()}@arrivio.test`);
+    const second = await premium(`ro-second-${Date.now()}@arrivio.test`);
+    const filler = await newCustomer(`ro-filler-${Date.now()}@arrivio.test`);
+
+    expect(await saveWatch(first.token, queueId, at(0), at(4), false, true)).toBe(200);
+    expect(await saveWatch(second.token, queueId, at(0), at(4))).toBe(200);
+
+    const b = await book(filler.token, queueId, at(1), at(1.5));
+    expect(b.statusCode, b.body).toBe(200);
+    await cancel(filler.token, (b.json() as { ticket: { id: string } }).ticket.id);
+    await runFreedSlotPass();
+
+    const offer = (await myOffers(first.token)).find((o) => o.queue_id === queueId);
+    expect(offer).toBeTruthy();
+
+    // Force the repeating alarm to be due, then remove the alert.
+    await sql`update slot_offers set last_notified_at = null where id = ${offer!.id}`;
+    const app = await getApp();
+    const del = await app.inject({
+      method: 'DELETE',
+      url: `/api/queues/${queueId}/slot-watch`,
+      headers: auth(first.token),
+    });
+    expect(del.statusCode, del.body).toBe(200);
+
+    // The offer is withdrawn, and the slot cascades to the next watcher at once
+    // (it must not stay locked to a user who stopped listening).
+    const offerRow = await sql<{ status: string; last_notified_at: string | null }[]>`
+      select status, last_notified_at from slot_offers where id = ${offer!.id}`;
+    expect(offerRow[0]?.status).toBe('declined');
+    expect((await myOffers(first.token)).filter((o) => o.queue_id === queueId)).toHaveLength(0);
+    expect((await myOffers(second.token)).filter((o) => o.queue_id === queueId)).toHaveLength(1);
+
+    // A pass must not send another "slot still open" for the removed alert.
+    await runFreedSlotPass();
+    const after = await sql<{ last_notified_at: string | null }[]>`
+      select last_notified_at from slot_offers where id = ${offer!.id}`;
+    expect(after[0]?.last_notified_at).toBeNull();
+  }, 90000);
+
+  it('never re-pushes a pending offer whose watch is inactive', async () => {
+    const queueId = await newQueue('freed-inactive-offer');
+    const watcher = await premium(`io-watch-${Date.now()}@arrivio.test`);
+    const filler = await newCustomer(`io-filler-${Date.now()}@arrivio.test`);
+
+    expect(await saveWatch(watcher.token, queueId, at(0), at(4), false, true)).toBe(200);
+    const b = await book(filler.token, queueId, at(1), at(1.5));
+    await cancel(filler.token, (b.json() as { ticket: { id: string } }).ticket.id);
+    await runFreedSlotPass();
+    const offer = (await myOffers(watcher.token)).find((o) => o.queue_id === queueId);
+    expect(offer).toBeTruthy();
+
+    // Legacy/stale state: the watch went inactive but the offer stayed pending.
+    await sql`update slot_watches set active = false where queue_id = ${queueId} and user_id = ${watcher.id}`;
+    await sql`update slot_offers set last_notified_at = null where id = ${offer!.id}`;
+    await runFreedSlotPass();
+
+    const row = await sql<{ last_notified_at: string | null }[]>`
+      select last_notified_at from slot_offers where id = ${offer!.id}`;
+    expect(row[0]?.last_notified_at).toBeNull();
   }, 90000);
 
   it('claim with an override books the chosen slot and still spends the claim', async () => {
@@ -659,7 +739,10 @@ describe('freed-slot alerts + range picker (J3)', () => {
     expect(await saveWatch(watcher.token, queueId, at(0), at(4))).toBe(200);
     const b = await book(filler.token, queueId, at(1), at(1.5));
     expect(b.statusCode, b.body).toBe(200);
-    const cancelled = await cancel(filler.token, (b.json() as { ticket: { id: string } }).ticket.id);
+    const cancelled = await cancel(
+      filler.token,
+      (b.json() as { ticket: { id: string } }).ticket.id,
+    );
     expect(cancelled.statusCode, cancelled.body).toBe(200);
 
     // No runFreedSlotPass(): the offer must already exist (same commit).

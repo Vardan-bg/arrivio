@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import * as Clipboard from 'expo-clipboard';
+import { copyText } from '@/lib/clipboard';
 import { Link2, Mail, MessageCircle, Send } from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -44,7 +44,8 @@ export function ShareRow({
   }
 
   async function copy() {
-    await Clipboard.setStringAsync(url);
+    const ok = await copyText(url);
+    if (!ok) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   }

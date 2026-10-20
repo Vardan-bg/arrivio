@@ -15,6 +15,9 @@ describe('notification tap destinations', () => {
     expect(routeFromNotification({ type: 'ticket_cancelled', queueId: 'queue-1' })).toBe(
       '/es/queues/queue-1',
     );
+    expect(routeFromNotification({ type: 'booking_reminder', queueId: 'queue-1' })).toBe(
+      '/es/queues/queue-1',
+    );
     expect(
       routeFromNotification({ type: 'freed_slot', queueId: 'queue-1', assignmentId: 'service-1' }),
     ).toBe('/es/queues/queue-1/watch?assignment=service-1');

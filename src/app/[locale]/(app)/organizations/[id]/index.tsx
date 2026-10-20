@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams, router } from 'expo-router';
-import * as Clipboard from 'expo-clipboard';
+import { copyText } from '@/lib/clipboard';
 import { BarChart3, Pencil, Users } from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -425,7 +425,7 @@ export default function OrgDetailScreen() {
                         typeof window !== 'undefined'
                           ? `${window.location.protocol}//${window.location.host}`
                           : '';
-                      await Clipboard.setStringAsync(
+                      await copyText(
                         `${base}${lhref('/queues/' + item.id + '/operator/sign-in')}`,
                       );
                     }}

@@ -11,7 +11,10 @@ export function routeFromNotification(
       typeof data.assignmentId === 'string' ? `?assignment=${data.assignmentId}` : '';
     return `${lhref('/queues/')}${data.queueId}/watch${assignment}`;
   }
-  if (data.type === 'ticket_cancelled' && typeof data.queueId === 'string') {
+  if (
+    (data.type === 'booking_reminder' || data.type === 'ticket_cancelled') &&
+    typeof data.queueId === 'string'
+  ) {
     return `${lhref('/queues/')}${data.queueId}`;
   }
   if (

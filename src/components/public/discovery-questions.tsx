@@ -98,7 +98,7 @@ export function DiscoveryAnswerList({ answers }: { answers: DiscoveryAnswer[] })
   return (
     <View testID="discovery-questions" style={{ gap: Spacing.two }}>
       <View style={styles.heading}>
-        <CircleQuestionMark size={22} color={theme.primary} accessible={false} />
+        <CircleQuestionMark size={22} color={theme.primary} />
         <ThemedText accessibilityRole="header" type="subtitle" style={{ flexShrink: 1 }}>
           {t('discoverability.publicQuestions')}
         </ThemedText>

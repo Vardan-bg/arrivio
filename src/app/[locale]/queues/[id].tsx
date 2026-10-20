@@ -46,7 +46,11 @@ export async function generateStaticParams({ params }: { params: { locale: strin
 export default function UserQueueScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { id, locale = 'en' } = useLocalSearchParams<{ id: string; locale: string }>();
+  const {
+    id,
+    locale = 'en',
+    claimed,
+  } = useLocalSearchParams<{ id: string; locale: string; claimed?: string }>();
   const { user } = useAuth();
 
   const publicQueue = readInitial<PublicQueue>(`queue:${id}`);
@@ -191,7 +195,17 @@ export default function UserQueueScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: queue.name ?? '' }} />
+      <Stack.Screen
+        options={{
+          title: queue.name ?? '',
+          // Reaching this page straight from a freed-slot claim: no transition.
+          // react-native-screens' removal transition crashes Fabric/Android if
+          // any view inside the outgoing screen is re-parented while marked
+          // (react-native-screens #4677); skipping the animation avoids the
+          // class entirely. The claim screen also freezes its state updates.
+          ...(claimed ? { animation: 'none' as const } : {}),
+        }}
+      />
       <RefreshableScrollView
         scrollRef={scrollRef}
         refreshing={refreshing}

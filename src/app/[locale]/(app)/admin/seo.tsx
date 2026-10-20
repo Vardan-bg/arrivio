@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, Stack, router } from 'expo-router';
 import { lhref } from '@/lib/i18n/href';
 import { useTranslation } from 'react-i18next';
-import * as Clipboard from 'expo-clipboard';
+import { copyText } from '@/lib/clipboard';
 
 import { Button } from '@/components/button';
 import { RefreshableScrollView } from '@/components/refreshable';
@@ -177,7 +177,7 @@ export default function SeoAdminScreen() {
         a.click();
         URL.revokeObjectURL(url);
       } else {
-        await Clipboard.setStringAsync(json);
+        await copyText(json);
         setPublishMsg(t('admin.translateCopied', { file: `${code}.json` }));
       }
     } catch {

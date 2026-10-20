@@ -697,6 +697,12 @@ fallback, runtime UI localization and social share row landed in the multilingua
   planned host) would serve it as `application/octet-stream` — add a `public/_headers` entry
   (`/.well-known/apple-app-site-association` → `Content-Type: application/json`) when hosting is
   chosen. Other hosts may need the equivalent.
+- **Email links:** transactional email URLs must use the public https origin
+  (`APP_WEB_URL=https://arrivio.app`) once hosting is live, so iOS Universal Links / Android App
+  Links open the installed app and fall back to the web page otherwise. Until then dev uses the
+  Tailscale web origin (`http://pc.tail45dfdb.ts.net:8081`). Do not put `arrivio://` in email —
+  mail clients do not reliably make custom schemes clickable. Every link must stay on the verified
+  host and point at a route the app handles.
 
 **Known limitations / deliberate calls**
 - `going_count` is trigger-maintained on `attendance_registrations`; the trigger recomputes only

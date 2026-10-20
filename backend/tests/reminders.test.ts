@@ -92,9 +92,10 @@ describe('booking reminders (J1)', () => {
     const enqueued = await enqueueDueReminders(new Date());
     expect(enqueued).toBeGreaterThanOrEqual(1);
 
-    const keys = await sql<{ dedupe_key: string }[]>`
-      select dedupe_key from notifications where ticket_id = ${ticketId}`;
+    const keys = await sql<{ dedupe_key: string; data: { type?: string; queueId?: string } }[]>`
+      select dedupe_key, data from notifications where ticket_id = ${ticketId}`;
     expect(keys.map((k) => k.dedupe_key).sort()).toEqual([`booking:${ticketId}:30`]);
+    expect(keys[0].data).toMatchObject({ type: 'booking_reminder', queueId });
 
     // Second pass inserts nothing (idempotent).
     const again = await enqueueDueReminders(new Date());

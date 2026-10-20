@@ -1,9 +1,10 @@
 import { lhref } from '@/lib/i18n/href';
+import { signInHref } from '@/lib/auth-redirect';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Redirect, Stack, useFocusEffect } from 'expo-router';
+import { Redirect, Stack, useFocusEffect, usePathname } from 'expo-router';
 
 import { BarChart } from '@/components/bar-chart';
 import { Button } from '@/components/button';
@@ -35,6 +36,7 @@ export default function AdminDashboardScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { profile, user, isLoading } = useAuth();
+  const pathname = usePathname();
 
   const [tab, setTab] = useState<Tab>('overview');
   const [dashboard, setDashboard] = useState<AdminDashboard | null>(null);
@@ -130,7 +132,7 @@ export default function AdminDashboardScreen() {
   );
 
   if (isLoading) return null;
-  if (!user) return <Redirect href={lhref('/sign-in') as any} />;
+  if (!user) return <Redirect href={signInHref(pathname) as any} />;
   if (!profile?.is_admin) return <Redirect href={lhref('/') as any} />;
 
   const seriesPoints = (dashboard?.series ?? []).map((p) => ({

@@ -1,6 +1,8 @@
 import { config } from '../config';
 import { sql } from '../db';
 import { emailCopy, normalizeEmailLocale } from './email-copy';
+import { EMAIL_LOGO_BASE64, EMAIL_LOGO_CID } from './email-logo';
+import { renderEmail } from './email-layout';
 import type { TransactionSql } from 'postgres';
 
 /**
@@ -27,10 +29,49 @@ export function emailConfigured(): boolean {
   return config.email.provider === 'resend' && config.email.resendApiKey.length > 0;
 }
 
+const SANDBOX_SENDER_DOMAIN = 'resend.dev';
+
+/** `"Arrivio <a@b>"` -> `"a@b"` (lowercased). */
+export function senderAddress(from: string): string {
+  const match = /<([^>]+)>/.exec(from);
+  return (match?.[1] ?? from).trim().toLowerCase();
+}
+
+/** Resend's unverified sandbox sender can only deliver to the project owner. */
+export function isSandboxSender(from: string = config.email.from): boolean {
+  return senderAddress(from).endsWith(`@${SANDBOX_SENDER_DOMAIN}`);
+}
+
+/**
+ * Sandbox delivery fallback. When `EMAIL_FROM` still uses `onboarding@resend.dev`
+ * (no verified domain), Resend 403s every recipient except the account owner.
+ * Redirect the message to `EMAIL_OWNER_ADDRESS` instead and keep the intended
+ * recipient in the subject, so dev/staging flows are testable. A real
+ * (verified-domain) sender and a missing owner address are never redirected.
+ */
+export function routeRecipient(
+  rawTo: string,
+): { to: string; redirectedFrom: string | null } {
+  const to = rawTo.trim().toLowerCase();
+  const owner = config.email.ownerAddress.trim().toLowerCase();
+  if (
+    !config.email.sandboxFallback ||
+    !isSandboxSender() ||
+    !to ||
+    !owner ||
+    to === owner
+  ) {
+    return { to, redirectedFrom: null };
+  }
+  return { to: owner, redirectedFrom: to };
+}
+
 export type Mail = {
   to: string | null;
   subject: string;
   html: string;
+  /** Optional for older frozen outbox payloads; new templates include both formats. */
+  text?: string;
   /** Send-log kind (rate limiting / diagnostics). */
   kind?: string;
   /** Stable for retries of one immutable outbox email (provider retains it 24h). */
@@ -42,9 +83,9 @@ export async function sendMail(mail: Mail): Promise<boolean> {
 }
 
 export type MailResult =
-  | { status: 'sent' }
+  | { status: 'sent'; redirectedTo?: string }
   | { status: 'suppressed'; reason: 'provider_not_configured' | 'quiet_hours' | 'daily_limit' }
-  | { status: 'failed'; reason: string };
+  | { status: 'failed'; reason: string; detail?: string };
 
 /** Outboxes need the suppression reason in order to retry safely and show it to owners. */
 export async function sendMailResult(
@@ -53,8 +94,12 @@ export async function sendMailResult(
 ): Promise<MailResult> {
   if (!emailConfigured()) return { status: 'suppressed', reason: 'provider_not_configured' };
   if (!mail.to) return { status: 'failed', reason: 'missing_recipient' };
-  const to = mail.to.trim().toLowerCase();
+  const { to, redirectedFrom } = routeRecipient(mail.to);
   if (!to) return { status: 'failed', reason: 'missing_recipient' };
+  const subject = redirectedFrom ? `[test → ${redirectedFrom}] ${mail.subject}` : mail.subject;
+  if (redirectedFrom) {
+    console.info(`Email redirected to the sandbox owner: ${mail.kind ?? 'mail'} (was ${redirectedFrom})`);
+  }
   if (quietHoursActive(new Date())) {
     console.warn(`Email suppressed (quiet hours): ${mail.kind ?? 'mail'}`);
     return { status: 'suppressed', reason: 'quiet_hours' };
@@ -66,6 +111,7 @@ export async function sendMailResult(
   }
   let sent = false;
   let reason = 'provider_unavailable';
+  let errorDetail: string | null = null;
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -78,34 +124,76 @@ export async function sendMailResult(
       body: JSON.stringify({
         from: config.email.from,
         to: [to],
-        subject: mail.subject,
+        subject,
         html: mail.html,
+        text: mail.text,
+        ...(mail.html.includes(`cid:${EMAIL_LOGO_CID}`)
+          ? {
+              attachments: [
+                {
+                  filename: 'arrivio-logo.png',
+                  content: EMAIL_LOGO_BASE64,
+                  content_type: 'image/png',
+                  content_id: EMAIL_LOGO_CID,
+                },
+              ],
+            }
+          : {}),
       }),
     });
     sent = response.ok;
     reason = `provider_http_${response.status}`;
     if (!response.ok) {
-      console.error(`Email send failed (HTTP ${response.status})`);
+      errorDetail = await providerErrorDetail(response);
+      console.error(
+        `Email send failed (HTTP ${response.status})${errorDetail ? `: ${errorDetail}` : ''}`,
+      );
     }
   } catch (error) {
+    errorDetail = error instanceof Error ? error.message : String(error);
     console.error('Email send failed', error);
   }
   // Best-effort: the limiter counts attempts (failures included) but a logging
   // problem must never block the send itself.
   try {
+    const error = sent ? null : (errorDetail ?? reason).slice(0, 500);
     if (attempt) {
       if (transaction) {
         await transaction.savepoint(
-          (tx) => tx`update email_log set sent = ${sent} where id = ${attempt}`,
+          (tx) => tx`update email_log set sent = ${sent}, error = ${error} where id = ${attempt}`,
         );
       } else {
-        await sql`update email_log set sent = ${sent} where id = ${attempt}`;
+        await sql`update email_log set sent = ${sent}, error = ${error} where id = ${attempt}`;
       }
     }
   } catch (error) {
-    console.warn('email_log write failed', error);
+    // A database that predates `email_log.error` must still record the attempt
+    // itself: retry with the oldest compatible shape, then give up quietly.
+    if (attempt) {
+      try {
+        const write = (tx: TransactionSql) =>
+          tx`update email_log set sent = ${sent} where id = ${attempt}`;
+        await (transaction ? transaction.savepoint(write) : sql.begin(write));
+      } catch (fallbackError) {
+        console.warn('email_log write failed', error, fallbackError);
+      }
+    }
   }
-  return sent ? { status: 'sent' } : { status: 'failed', reason };
+  return sent
+    ? { status: 'sent', ...(redirectedFrom ? { redirectedTo: to } : {}) }
+    : { status: 'failed', reason, ...(errorDetail ? { detail: errorDetail } : {}) };
+}
+
+/** Resend returns `{ message, name }`; tolerate stubs and non-JSON responses. */
+async function providerErrorDetail(response: Response): Promise<string | null> {
+  try {
+    const payload = (await response.json()) as { message?: unknown; name?: unknown };
+    if (typeof payload?.message === 'string' && payload.message) return payload.message;
+    if (typeof payload?.name === 'string' && payload.name) return payload.name;
+  } catch {
+    // No body (or not JSON): the HTTP status is all we have.
+  }
+  return null;
 }
 
 /**
@@ -153,24 +241,6 @@ async function reserveAttempt(
   }
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(
-    /[&<>'"]/g,
-    (character) =>
-      ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        "'": '&#39;',
-        '"': '&quot;',
-      })[character] ?? character,
-  );
-}
-
-function link(url: string, label: string): string {
-  return `<p><a href="${escapeHtml(url)}">${escapeHtml(label)}</a></p>`;
-}
-
 /** Format an instant in the entity's timezone (falls back to UTC), in the
  *  recipient's locale (falls back to en-US for anything Intl rejects). */
 export function formatInZone(
@@ -190,6 +260,21 @@ export function formatInZone(
     } catch {
       return new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(date);
     }
+  }
+}
+
+/** Keep the zone visible without combining Intl's incompatible style/field options. */
+function timeZoneLabel(iso: string, timeZone: string, locale?: string | null): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return (
+      new Intl.DateTimeFormat(normalizeEmailLocale(locale), { timeZone, timeZoneName: 'short' })
+        .formatToParts(date)
+        .find((part) => part.type === 'timeZoneName')?.value ?? ''
+    );
+  } catch {
+    return 'UTC';
   }
 }
 
@@ -217,17 +302,35 @@ export function attendanceConfirmationEmail(input: AttendanceConfirmationInput):
     hour: '2-digit',
     minute: '2-digit',
   });
-  const recoveryCode = input.recoveryCode ?? copy.attendanceNoCode;
+  // Include the end date too: an event may cross midnight or span several days.
+  const sameDay =
+    formatInZone(input.startsAt, input.timezone, 'en', { dateStyle: 'short' }) ===
+    formatInZone(input.endsAt, input.timezone, 'en', { dateStyle: 'short' });
+  const endLabel = sameDay
+    ? end
+    : formatInZone(input.endsAt, input.timezone, input.locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+  const zone = timeZoneLabel(input.startsAt, input.timezone, input.locale);
+  const when = `${date} – ${endLabel}${zone ? ` (${zone})` : ''}`;
+  const subject = copy.attendanceSubject({ event: input.eventName });
   return {
     to: input.to,
-    subject: copy.attendanceSubject({ event: input.eventName }),
-    html: `
-      <h2>${escapeHtml(copy.attendanceHeading)}</h2>
-      <p><strong>${escapeHtml(input.eventName)}</strong><br>${escapeHtml(input.organizationName)}</p>
-      <p>${escapeHtml(date)} – ${escapeHtml(end)}<br>${escapeHtml(input.location || copy.attendanceLocationFallback)}</p>
-      <p>${escapeHtml(copy.attendanceCode)} <strong>${escapeHtml(recoveryCode)}</strong></p>
-      ${link(input.eventUrl, copy.openEvent)}
-    `,
+    subject,
+    ...renderEmail({
+      locale: input.locale,
+      heading: copy.attendanceHeading,
+      preview: subject,
+      details: [
+        { value: input.eventName, secondary: input.organizationName },
+        { label: copy.attendanceWhen, value: when },
+        { label: copy.attendanceWhere, value: input.location || copy.attendanceLocationFallback },
+      ],
+      codes: input.recoveryCode ? [{ label: copy.attendanceCode, value: input.recoveryCode }] : [],
+      note: input.recoveryCode ? undefined : copy.attendanceNoCode,
+      action: { url: input.eventUrl, label: copy.openEvent },
+    }),
   };
 }
 
@@ -252,23 +355,32 @@ export type BookingConfirmationInput = {
 
 export function bookingConfirmationEmail(input: BookingConfirmationInput): Mail {
   const copy = emailCopy(input.locale);
-  const when = input.slotStart
+  const slot = input.slotStart
     ? formatInZone(input.slotStart, input.timezone, input.locale, {
         dateStyle: 'medium',
         timeStyle: 'short',
       })
     : copy.bookingNoSlot;
+  const zone = input.slotStart ? timeZoneLabel(input.slotStart, input.timezone, input.locale) : '';
+  const when = `${slot}${zone ? ` (${zone})` : ''}`;
+  const subject = copy.bookingSubject({ queue: input.queueName });
   return {
     to: input.to,
-    subject: copy.bookingSubject({ queue: input.queueName }),
-    html: `
-      <h2>${escapeHtml(copy.bookingHeading)}</h2>
-      <p><strong>${escapeHtml(input.queueName)}</strong>${input.organizationName ? `<br>${escapeHtml(input.organizationName)}` : ''}</p>
-      <p>${escapeHtml(copy.bookingWhen)} <strong>${escapeHtml(when)}</strong></p>
-      ${input.ticketNumber ? `<p>${escapeHtml(copy.bookingTicket)} <strong>${escapeHtml(input.ticketNumber)}</strong></p>` : ''}
-      ${input.confirmationCode ? `<p>${escapeHtml(copy.bookingCode)} <strong>${escapeHtml(input.confirmationCode)}</strong></p>` : ''}
-      ${link(input.queueUrl, copy.openBooking)}
-    `,
+    subject,
+    ...renderEmail({
+      locale: input.locale,
+      heading: copy.bookingHeading,
+      preview: subject,
+      details: [
+        { value: input.queueName, secondary: input.organizationName },
+        { label: copy.bookingWhen, value: when },
+        ...(input.ticketNumber ? [{ label: copy.bookingTicket, value: input.ticketNumber }] : []),
+      ],
+      codes: input.confirmationCode
+        ? [{ label: copy.bookingCode, value: input.confirmationCode }]
+        : [],
+      action: { url: input.queueUrl, label: copy.openBooking },
+    }),
   };
 }
 
@@ -284,15 +396,21 @@ export type OperatorInvitationInput = {
 
 export function operatorInvitationEmail(input: OperatorInvitationInput): Mail {
   const copy = emailCopy(input.locale);
+  const subject = copy.inviteSubject({ queue: input.queueName });
   return {
     to: input.to,
-    subject: copy.inviteSubject({ queue: input.queueName }),
-    html: `
-      <h2>${escapeHtml(copy.inviteHeading)}</h2>
-      <p>${input.invitedByName ? `${escapeHtml(copy.inviteInvitedBy({ name: input.invitedByName }))}` : escapeHtml(copy.inviteInvited)} ${escapeHtml(copy.inviteToJoin)} <strong>${escapeHtml(input.queueName)}</strong>${input.organizationName ? ` (${escapeHtml(input.organizationName)})` : ''}.</p>
-      ${link(input.inviteUrl, copy.openInvitation)}
-      <p>${escapeHtml(copy.inviteFooter)}</p>
-    `,
+    subject,
+    ...renderEmail({
+      locale: input.locale,
+      heading: copy.inviteHeading,
+      preview: subject,
+      paragraphs: [
+        `${input.invitedByName ? copy.inviteInvitedBy({ name: input.invitedByName }) : copy.inviteInvited} ${copy.inviteToJoin} ${input.queueName}${input.organizationName ? ` (${input.organizationName})` : ''}.`,
+      ],
+      details: [{ value: input.queueName, secondary: input.organizationName }],
+      action: { url: input.inviteUrl, label: copy.openInvitation },
+      note: copy.inviteFooter,
+    }),
   };
 }
 
@@ -308,15 +426,19 @@ export type MonitorCredentialsInput = {
 
 export function monitorCredentialsEmail(input: MonitorCredentialsInput): Mail {
   const copy = emailCopy(input.locale);
+  const subject = copy.monitorSubject({ queue: input.queueName });
   return {
     to: input.to,
-    subject: copy.monitorSubject({ queue: input.queueName }),
-    html: `
-      <h2>${escapeHtml(copy.monitorHeading)}</h2>
-      <p>${escapeHtml(copy.monitorSignInAt)} <strong>${escapeHtml(input.queueName)}</strong>:</p>
-      <p>${escapeHtml(copy.monitorEmailLabel)} <strong>${escapeHtml(input.monitorEmail)}</strong><br>${escapeHtml(copy.monitorPasswordLabel)} <strong>${escapeHtml(input.password)}</strong></p>
-      ${link(input.signInUrl, copy.openSignIn)}
-    `,
+    subject,
+    ...renderEmail({
+      locale: input.locale,
+      heading: copy.monitorHeading,
+      preview: subject,
+      paragraphs: [`${copy.monitorSignInAt} ${input.queueName}:`],
+      details: [{ label: copy.monitorEmailLabel, value: input.monitorEmail }],
+      codes: [{ label: copy.monitorPasswordLabel, value: input.password }],
+      action: { url: input.signInUrl, label: copy.openSignIn },
+    }),
   };
 }
 
@@ -335,10 +457,12 @@ export function notificationEmail(input: NotificationEmailInput): Mail {
   return {
     to: input.to,
     subject: input.title ?? 'Arrivio',
-    html: `
-      ${input.title ? `<h2>${escapeHtml(input.title)}</h2>` : ''}
-      <p>${escapeHtml(input.content).replace(/\r?\n/g, '<br>')}</p>
-      ${input.url ? link(input.url, copy.openArrivio) : ''}
-    `,
+    ...renderEmail({
+      locale: input.locale,
+      heading: input.title || 'Arrivio',
+      preview: input.title || 'Arrivio',
+      paragraphs: [input.content],
+      action: input.url ? { url: input.url, label: copy.openArrivio } : undefined,
+    }),
   };
 }

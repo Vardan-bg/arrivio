@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 
 import { config } from '../src/config';
 import { sql } from '../src/db';
-import { sendMail } from '../src/lib/email';
+import { routeRecipient, sendMail, sendMailResult } from '../src/lib/email';
 
 const originalEmail = { ...config.email };
 const recipient = `email-gate-${randomUUID()}@arrivio.test`;
@@ -76,5 +76,56 @@ describe('email sending gate', () => {
     expect(await sendMail(mail)).toBe(false);
     expect(fetch).not.toHaveBeenCalled();
     expect(await sql`select id from email_log where to_address = ${recipient}`).toHaveLength(0);
+  });
+
+  it('redirects sandbox recipients to the owner and keeps the intended address in the subject', async () => {
+    const owner = `email-owner-${randomUUID()}@arrivio.test`;
+    Object.assign(config.email, {
+      from: 'Arrivio <onboarding@resend.dev>',
+      ownerAddress: owner,
+      sandboxFallback: true,
+      dailyLimit: 0,
+    });
+    await sql`delete from email_log where to_address = ${owner}`;
+    try {
+      const result = await sendMailResult(mail);
+      expect(result).toEqual({ status: 'sent', redirectedTo: owner });
+      const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
+      expect(body.to).toEqual([owner]);
+      expect(body.from).toBe('Arrivio <onboarding@resend.dev>');
+      expect(body.subject).toBe(`[test → ${recipient}] Test`);
+      const rows = await sql`select to_address, sent from email_log where to_address = ${owner}`;
+      expect(rows).toHaveLength(1);
+      expect(rows[0].sent).toBe(true);
+    } finally {
+      await sql`delete from email_log where to_address = ${owner}`;
+    }
+  });
+
+  it('does not redirect with a verified-domain sender or without an owner address', async () => {
+    const owner = `email-owner-${randomUUID()}@arrivio.test`;
+    Object.assign(config.email, { from: 'Arrivio <noreply@arrivio.app>', ownerAddress: owner });
+    expect(routeRecipient(recipient)).toEqual({ to: recipient, redirectedFrom: null });
+
+    Object.assign(config.email, { from: 'Arrivio <onboarding@resend.dev>', ownerAddress: '' });
+    expect(routeRecipient(recipient)).toEqual({ to: recipient, redirectedFrom: null });
+
+    Object.assign(config.email, { ownerAddress: owner, sandboxFallback: false });
+    expect(routeRecipient(recipient)).toEqual({ to: recipient, redirectedFrom: null });
+  });
+
+  it('records the provider failure detail on the send log', async () => {
+    const detail = 'You can only send testing emails to your own email address.';
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      json: async () => ({ message: detail, name: 'validation_error' }),
+    } as Response);
+    const result = await sendMailResult(mail);
+    expect(result).toEqual({ status: 'failed', reason: 'provider_http_403', detail });
+    const rows = await sql`select sent, error from email_log where to_address = ${recipient}`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].sent).toBe(false);
+    expect(rows[0].error).toBe(detail);
   });
 });

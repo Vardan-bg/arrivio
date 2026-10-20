@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
@@ -11,11 +11,13 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
+import { safeRedirectPath } from '@/lib/auth-redirect';
 import { authErrorMessage } from '@/lib/auth-utils';
 
 export default function SignUpScreen() {
   const { t } = useTranslation();
   const { signUp } = useAuth();
+  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
@@ -29,7 +31,7 @@ export default function SignUpScreen() {
     setError(null);
     const { error } = await signUp(email, password, firstName, lastName);
     if (error) setError(authErrorMessage(error, t));
-    else router.replace(lhref('/') as any);
+    else router.replace((safeRedirectPath(redirect) ?? lhref('/')) as any);
     setLoading(false);
   }
 
@@ -66,7 +68,13 @@ export default function SignUpScreen() {
 
         <Button title={loading ? t('common.loading') : t('auth.signUp')} onPress={handleSignUp} loading={loading} />
 
-        <Pressable onPress={() => router.push(lhref('/sign-in') as any)}>
+        <Pressable
+          onPress={() =>
+            router.push(
+              `${lhref('/sign-in')}${redirect ? `?redirect=${encodeURIComponent(String(redirect))}` : ''}` as any,
+            )
+          }
+        >
           <ThemedText type="link">{t('auth.signIn')}</ThemedText>
         </Pressable>
 

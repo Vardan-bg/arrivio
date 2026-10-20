@@ -62,6 +62,12 @@ export const config = {
     /** Quiet hours in UTC — no mail is sent inside the window; "22-8" wraps
      *  midnight. Empty = off. */
     quietHours: optional('EMAIL_QUIET_HOURS', ''),
+    /** Account owner of the Resend project: the only address the unverified
+     *  sandbox sender (`@resend.dev`) can reach. */
+    ownerAddress: optional('EMAIL_OWNER_ADDRESS', ''),
+    /** Sandbox mode (`EMAIL_FROM` on resend.dev) redirects every recipient to
+     *  `ownerAddress` instead of failing with a provider 403. */
+    sandboxFallback: optional('EMAIL_SANDBOX_FALLBACK', 'true') === 'true',
   },
   /** Push reminders (J1). 'expo' sends via the Expo Push API (works in Expo Go);
    *  'noop' logs and marks sent (dev without a device). */

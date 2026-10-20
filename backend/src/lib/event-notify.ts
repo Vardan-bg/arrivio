@@ -33,7 +33,7 @@ export async function notifyUser(input: {
   userId: string;
   title: string;
   content: string;
-  data: Record<string, unknown>;
+  data: Record<string, string>;
   dedupeKey: string;
   ticketId?: string | null;
 }): Promise<void> {
@@ -50,7 +50,7 @@ export async function notifyUser(input: {
     values (
       ${input.userId}, ${input.ticketId ?? null}, ${input.type},
       ${input.title}, ${input.content}, ${channel}, ${input.dedupeKey},
-      ${JSON.stringify(input.data)}::jsonb
+      ${sql.json(input.data)}
     )
     on conflict (dedupe_key) do nothing
     returning id`;

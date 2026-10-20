@@ -175,13 +175,9 @@ full shared schema to the user directly.
   **Static `app.json` does NOT interpolate `${VAR}`** — putting one there made
   EAS try to open a literal `"${GOOGLE_SERVICES_JSON}"` path and the Android
   build failed in prebuild.
-- Android push (FCM) needs two *different* files:
-  1. `google-services.json` — app build config. Gitignored; supplied to EAS as a
-     **file** env var named `GOOGLE_SERVICES_JSON` (`eas env:set --type file`),
-     which `app.config.js` reads as either a path or contents.
-  2. the **FCM V1 service-account key** — uploaded to Expo via
-     `eas credentials` → Android → Google Service Account. Expo's push service
-     will not relay until this exists ("Unable to retrieve the FCM server key").
+- Android push credentials (`google-services.json` + the **FCM V1 service
+  account**), Expo Go vs development-build limits, and push verification steps:
+  see `docs/DEPLOYMENT.md` → "Native app deployment: push notifications".
 - `eas.json` and `app.config.js` are build-critical and must stay committed.
 
 ## Web SEO export, runtime UI localization & hosting
@@ -524,11 +520,17 @@ stored), and the **notification outbox `email` channel**: `dispatchNotification`
 (candidates query gains `has_push`), push stays primary. `backend/.env` has
 `EMAIL_PROVIDER=resend` + the key; `.env.example` documents it.
 **Deploy caveat:** no domain is verified in the Resend account, so `EMAIL_FROM` currently
-uses the sandbox `onboarding@resend.dev`, which only reaches the account owner — verify a
-domain (DNS) and switch to `noreply@arrivio.app` for real recipients. Tests pin
-`EMAIL_PROVIDER=none`/`RESEND_API_KEY=''` in `tests/vitest.config.ts` (a live key in
-`backend/.env` would otherwise make the reminder test attempt a real send); template tests in
-`backend/tests/email.test.ts`.
+uses the sandbox `onboarding@resend.dev`, which only reaches the account owner (`EMAIL_OWNER_ADDRESS`,
+`vartan.bg@gmail.com` in local `backend/.env`) — verify a domain (DNS) and switch to
+`noreply@arrivio.app` for real recipients. While the sender is a `@resend.dev` address,
+`sendMailResult` redirects every other recipient to the owner and prefixes the subject with
+`[test → <intended>]` instead of failing with Resend's 403 (`EMAIL_SANDBOX_FALLBACK=false`
+disables it). Tests pin `EMAIL_PROVIDER=none`/`RESEND_API_KEY=''`/`EMAIL_SANDBOX_FALLBACK='false'`
+in `tests/vitest.config.ts` (a live key in `backend/.env` would otherwise make the reminder
+test attempt a real send, and the redirect would move its log rows to the owner); template
+tests in `backend/tests/email.test.ts`. `email_log.error` stores the provider message for a
+failed attempt (migration `20261103000500_email_log_error.sql`, local-only like `email_log`
+itself), so the admin dashboard can show *why* a send failed instead of only counting it.
 
 **Legacy `categories` removed** (migration `20261030000000_drop_legacy_categories.sql`,
 applied live via MCP + local; version recorded in the local history table). Dropped

@@ -1,6 +1,6 @@
-import { lhref } from '@/lib/i18n/href';
+import { signInHref } from '@/lib/auth-redirect';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 
 import { LocaleMenu } from '@/components/locale-menu';
 import { HeaderRight } from '@/components/header-right';
@@ -14,6 +14,7 @@ import { useAuth } from '@/contexts/auth';
  */
 export function HeaderLocaleAuth() {
   const { user } = useAuth();
+  const pathname = usePathname();
   return (
     <View style={styles.row}>
       <LocaleMenu />
@@ -21,7 +22,7 @@ export function HeaderLocaleAuth() {
         <HeaderRight />
       ) : (
         <Pressable
-          onPress={() => router.push(lhref('/sign-in') as never)}
+          onPress={() => router.push(signInHref(pathname) as never)}
           style={styles.signIn}
           accessibilityRole="button"
         >

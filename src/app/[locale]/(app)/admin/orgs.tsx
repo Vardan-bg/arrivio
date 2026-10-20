@@ -1,9 +1,10 @@
 import { lhref } from '@/lib/i18n/href';
+import { signInHref } from '@/lib/auth-redirect';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Redirect, Stack, useFocusEffect } from 'expo-router';
+import { Redirect, Stack, useFocusEffect, usePathname } from 'expo-router';
 
 import { EntityCover } from '@/components/entity-cover';
 import { ThemedInput } from '@/components/themed-input';
@@ -47,6 +48,7 @@ export default function AdminOrgsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { profile, user, isLoading } = useAuth();
+  const pathname = usePathname();
 
   const [tab, setTab] = useState<ReviewTab>('pending');
   const [category, setCategory] = useState('');
@@ -152,7 +154,7 @@ export default function AdminOrgsScreen() {
   }
 
   if (isLoading) return null;
-  if (!user) return <Redirect href={lhref('/sign-in') as any} />;
+  if (!user) return <Redirect href={signInHref(pathname) as any} />;
   if (!profile?.is_admin && !profile?.is_reviewer) {
     return <Redirect href={lhref('/') as any} />;
   }
