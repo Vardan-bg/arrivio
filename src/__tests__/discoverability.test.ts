@@ -55,12 +55,34 @@ it('builds a connected, allowlisted document without copying personal or volatil
   );
   expect(document.eligible).toBe(true);
   expect(document.entityId).toBe('https://example.test/events/event-1#entity');
-  expect(document.links.map((link) => link.relation)).toEqual(['organization', 'series']);
+  expect(document.links.map((link) => link.relation)).toEqual(['organization']);
+  expect(document.links.some((link) => link.url.includes('/queues/'))).toBe(false);
   expect(JSON.stringify(document)).not.toMatch(/PRIVATE|going_count|registrations|remaining/i);
   expect(document.facts.find((fact) => fact.key === 'price')).toMatchObject({
     value: '0',
     source: 'derived',
   });
+});
+
+it('allows attendance only as events and booking only as service pages', () => {
+  const attendanceQueue = discoveryDocument({ kind: 'queue', queue }, 'en', 'https://example.test');
+  expect(attendanceQueue.eligible).toBe(false);
+  expect(attendanceQueue.issues).toContainEqual({
+    code: 'wrong_page_type',
+    field: 'mode',
+    severity: 'blocked',
+  });
+  const service = { ...queue, mode: 'booking' };
+  expect(
+    discoveryDocument({ kind: 'queue', queue: service }, 'en', 'https://example.test').eligible,
+  ).toBe(true);
+  expect(
+    discoveryDocument(
+      { kind: 'event', event: { ...event, queues: service } },
+      'en',
+      'https://example.test',
+    ).eligible,
+  ).toBe(false);
 });
 
 it.each(['unlisted', 'private'])(

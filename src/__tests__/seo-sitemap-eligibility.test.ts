@@ -16,6 +16,7 @@ describe('sitemap entity eligibility', () => {
         ['listed', 'unlisted'].flatMap((visibility) =>
           [true, false].map((is_indexable) => ({
             id: `${org.id}-${status}-${visibility}-${is_indexable}`,
+            mode: 'booking',
             status,
             visibility,
             is_indexable,
@@ -31,7 +32,7 @@ describe('sitemap entity eligibility', () => {
       ['active', 'cancelled'].map((status) => ({
         id: `${queue.id}-${status}`,
         status,
-        queues: queue,
+        queues: { ...queue, mode: 'attendance' },
         updated_at: '2026-01-01',
       })),
     );

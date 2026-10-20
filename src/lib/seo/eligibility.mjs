@@ -1,5 +1,5 @@
 /** @typedef {{status?: string | null, is_indexable?: boolean | null}} OrganizationEligibility */
-/** @typedef {{status?: string | null, visibility?: string | null, is_indexable?: boolean | null, organizations?: OrganizationEligibility | null}} QueueEligibility */
+/** @typedef {{mode?: string | null, status?: string | null, visibility?: string | null, is_indexable?: boolean | null, organizations?: OrganizationEligibility | null}} QueueEligibility */
 
 /**
  * Shared by the app's metadata and the Node sitemap writer. Keep this module
@@ -11,7 +11,7 @@ export function organizationIndexable(org) {
 }
 
 /** @param {QueueEligibility | null | undefined} queue */
-export function queueIndexable(queue) {
+function publicParentIndexable(queue) {
   // The database calls public visibility "listed". Flags are opt-outs only.
   return (
     queue?.status === 'active' &&
@@ -21,12 +21,19 @@ export function queueIndexable(queue) {
   );
 }
 
+/** A service page and an attendance occurrence are distinct public route types.
+ * @param {QueueEligibility | null | undefined} queue */
+export function queueIndexable(queue) {
+  return ['booking', 'queue'].includes(queue?.mode ?? '') && publicParentIndexable(queue);
+}
+
 /** @param {{status?: string | null, starts_at?: string, ends_at?: string, queues?: QueueEligibility | null} | null | undefined} event */
 export function eventIndexable(event, now = Date.now()) {
   if (
     !event ||
     !['active', 'closed', 'cancelled'].includes(event.status ?? '') ||
-    !queueIndexable(event.queues)
+    event.queues?.mode !== 'attendance' ||
+    !publicParentIndexable(event.queues)
   )
     return false;
   if (!event.ends_at) return true;

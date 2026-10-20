@@ -1,4 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
 
 import { QueueOccurrencesSection } from '@/components/queue-occurrences';
 import type { AttendanceOccurrence } from '@/lib/api/attendance';
@@ -12,6 +13,7 @@ jest.mock('@/contexts/locale', () => ({
 }));
 // `useFocusEffect` is an effect in the app; run its callback once on mount here.
 jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
   useFocusEffect: (callback: () => void) => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { useEffect } = require('react');
@@ -65,6 +67,16 @@ function occurrence(overrides: Partial<AttendanceOccurrence>): AttendanceOccurre
 describe('QueueOccurrencesSection', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('opens the real event and its date-specific visibility audit', async () => {
+    attendanceApi.getQueueOccurrences.mockResolvedValue([occurrence({})]);
+    const view = await render(<QueueOccurrencesSection queueId="queue-1" />);
+    await view.findByText('common.open');
+    await fireEvent.press(view.getByText('common.open'));
+    expect(router.push).toHaveBeenLastCalledWith('/en/events/occ-1');
+    await fireEvent.press(view.getByText('discoverability.title'));
+    expect(router.push).toHaveBeenLastCalledWith('/en/discoverability/event/occ-1');
   });
 
   it('pins past dates without actions and edits an upcoming one through the API', async () => {

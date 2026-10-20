@@ -12,14 +12,17 @@ import { lhref } from '@/lib/i18n/href';
 import { localizeByName, type PublicOrganization } from '@/lib/public/entities';
 import { getQueueModeConfig } from '@/lib/queue-modes';
 
-/** The organization's one public profile contains its published services and series. */
+/** Booking organizations contain only their public services; events use the flat feed. */
 export function OrganizationProfile({ org, locale }: { org: PublicOrganization; locale: string }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const text = localizeByName(org.organization_translations, locale, org.default_locale);
   const category = org.category ? getCategory(org.category) : null;
   const offerings = (org.queues ?? []).filter(
-    (queue) => queue.status === 'active' && queue.visibility === 'listed',
+    (queue) =>
+      queue.status === 'active' &&
+      queue.visibility === 'listed' &&
+      getQueueModeConfig(queue.mode).customerFlow === 'booking',
   );
   return (
     <View style={styles.profile}>
@@ -63,7 +66,6 @@ export function OrganizationProfile({ org, locale }: { org: PublicOrganization; 
                 locale,
                 queue.default_locale,
               );
-              const series = getQueueModeConfig(queue.mode).occurrences;
               return (
                 <View key={queue.id} style={styles.item}>
                   <PublicLink href={`${lhref('/queues/', locale)}${queue.id}`} label={content.name}>
@@ -81,7 +83,7 @@ export function OrganizationProfile({ org, locale }: { org: PublicOrganization; 
                       />
                       <View style={styles.offeringText}>
                         <ThemedText type="small" themeColor="textSecondary">
-                          {t(series ? 'publicOrganization.series' : 'publicOrganization.service')}
+                          {t('publicOrganization.service')}
                         </ThemedText>
                         <ThemedText accessibilityRole="header" type="smallBold">
                           {content.name}
@@ -93,11 +95,7 @@ export function OrganizationProfile({ org, locale }: { org: PublicOrganization; 
                         ) : null}
                         <View style={styles.action}>
                           <ThemedText type="linkPrimary">
-                            {t(
-                              series
-                                ? 'publicOrganization.viewDates'
-                                : 'publicOrganization.viewService',
-                            )}
+                            {t('publicOrganization.viewService')}
                           </ThemedText>
                           <ArrowRight size={16} color={theme.primary} accessible={false} />
                         </View>

@@ -21,6 +21,8 @@ import { useQueueRealtimeSignal } from '@/hooks/use-queue-realtime';
 import { useRangeWatchers, type WatcherRange } from '@/hooks/use-range-watchers';
 import { ApiError } from '@/lib/api-client';
 import { getQueueById } from '@/lib/api/queues';
+import { getQueueModeConfig } from '@/lib/queue-modes';
+import { AttendanceQueueRedirect } from '@/components/attendance-queue-redirect';
 import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { bookTicket } from '@/lib/api/tickets';
 import { formatDateTime } from '@/lib/datetime';
@@ -75,6 +77,7 @@ export default function SlotWatchScreen() {
   const assignmentId = assignment ?? null;
 
   const [queue, setQueue] = useState<QueueRow | null>(null);
+  const [attendanceId, setAttendanceId] = useState<string | null>(null);
   const [services, setServices] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [locked, setLocked] = useState(false);
@@ -393,11 +396,17 @@ export default function SlotWatchScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!queueId) return;
+      setAttendanceId(null);
       setLoading(true);
       setError(null);
       (async () => {
         try {
           const q = await getQueueById(queueId, locale);
+          if (q && getQueueModeConfig(q.mode).occurrences) {
+            setAttendanceId(q.id);
+            setLoading(false);
+            return;
+          }
           setQueue(q as QueueRow | null);
           const orgId = (q as QueueRow | null)?.organization_id ?? null;
           const [local, global] = await Promise.all([
@@ -589,6 +598,9 @@ export default function SlotWatchScreen() {
       </SafeAreaView>
     );
   }
+
+  if (attendanceId === queueId)
+    return <AttendanceQueueRedirect queueId={queueId} locale={locale ?? 'en'} />;
 
   if (!assignmentId) {
     return (

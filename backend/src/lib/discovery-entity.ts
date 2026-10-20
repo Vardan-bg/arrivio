@@ -49,20 +49,22 @@ export async function readDiscoveryEntity(
     input = { kind, organization };
   } else if (kind === 'queue') {
     const value = await queue(id);
-    if (!value) return null;
+    if (!value || !['booking', 'queue'].includes(value.mode ?? '')) return null;
     input = { kind, queue: value };
   } else {
     const [event] = await sql<
       (DiscoveryEvent & { queue_id: string })[]
     >`select id,queue_id,status,starts_at,ends_at,timezone,cancelled_at,cancelled_venue from attendance_occurrences where id=${id}`;
     if (!event) return null;
+    const parent = await queue(event.queue_id);
+    if (parent?.mode !== 'attendance') return null;
     input = {
       kind,
       event: {
         ...event,
         starts_at: new Date(event.starts_at).toISOString(),
         ends_at: new Date(event.ends_at).toISOString(),
-        queues: await queue(event.queue_id),
+        queues: parent,
       },
     };
   }

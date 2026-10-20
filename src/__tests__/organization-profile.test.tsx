@@ -19,7 +19,7 @@ const offering = (id: string, mode = 'booking', status = 'active', visibility = 
     queue_translations: [{ locale: 'en', name: id }],
   }) as PublicOrganizationOffering;
 
-it('shows the profile and both kinds of published offerings in one place with canonical locale links', async () => {
+it('shows only published booking services for a mixed organization with canonical locale links', async () => {
   const view = await render(
     <OrganizationProfile
       locale="es"
@@ -43,11 +43,10 @@ it('shows the profile and both kinds of published offerings in one place with ca
   );
   expect(view.getByText('Studio')).toBeTruthy();
   expect(view.getByText('service')).toBeTruthy();
-  expect(view.getByText('series')).toBeTruthy();
+  expect(view.queryByText('series')).toBeNull();
   expect(view.queryByText('private')).toBeNull();
   expect(view.queryByText('paused')).toBeNull();
   expect(jest.mocked(PublicLink).mock.calls.map(([props]) => props.href)).toEqual([
     '/es/queues/service',
-    '/es/queues/series',
   ]);
 });

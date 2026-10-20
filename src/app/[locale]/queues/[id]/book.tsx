@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { DiscoveryQuestionCard } from '@/components/public/discovery-questions';
 import { QueueContent } from '@/components/public/queue-content';
+import { AttendanceQueueRedirect } from '@/components/attendance-queue-redirect';
 import { queuePageAnswers } from '@/lib/queue-page-faq';
 import { PremiumButton } from '@/components/premium';
 import { SlotRangePicker, type SlotRange } from '@/components/slot-range-picker';
@@ -71,6 +72,7 @@ export default function BookQueueScreen() {
   const { user } = useAuth();
 
   const [queue, setQueue] = useState<QueueRow | null>(null);
+  const [attendanceId, setAttendanceId] = useState<string | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -132,14 +134,14 @@ export default function BookQueueScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!id) return;
+      setAttendanceId(null);
       setLoading(true);
       (async () => {
         try {
           const q = await getQueueById(id, locale);
-          // Attendance/RSVP queues have no bookable tickets; send deep links
-          // back to the queue page, which opens the event flow.
+          // Resolve attendance directly to a real event, without a queue view.
           if (q && getQueueModeConfig(q.mode).customerFlow === 'rsvp') {
-            router.replace(`${lhref('/queues/')}${id}` as any);
+            setAttendanceId(q.id);
             return;
           }
           setQueue(q as QueueRow | null);
@@ -680,6 +682,9 @@ export default function BookQueueScreen() {
               ),
           }
         : null;
+
+  if (attendanceId === id)
+    return <AttendanceQueueRedirect queueId={id} locale={locale ?? i18n.language} />;
 
   if (loading) {
     return (

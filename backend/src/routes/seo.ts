@@ -37,11 +37,12 @@ const PAGES_CTE = sql`
            q.is_indexable, q.updated_at, true
     from queues_with_content q
     where q.status = 'active' and q.visibility = 'listed' and q.organization_id is not null
+      and q.mode in ('booking', 'queue')
     union all
     select 'event', ao.id::text, coalesce(q.name, ''), '/events/' || ao.id,
            q.is_indexable, ao.updated_at, true
     from attendance_occurrences ao join queues_with_content q on q.id = ao.queue_id
-    where ao.status = 'active'
+    where ao.status = 'active' and q.mode = 'attendance'
     union all
     select 'static', 'noindex:' || v.path, v.path, v.path, false, now(), false
     from (values
@@ -119,14 +120,14 @@ export async function seoRoutes(app: FastifyInstance) {
       } else if (pageType === 'queue') {
         const rows = await sql`
           update queues set is_indexable = ${isIndexable}, updated_at = now()
-          where id = ${id} returning id`;
+          where id = ${id} and mode in ('booking', 'queue') returning id`;
         if (!rows[0]) return reply.code(404).send({ error: 'not_found' });
       } else {
         // event inherits its queue's flag.
         const rows = await sql`
           update queues q set is_indexable = ${isIndexable}, updated_at = now()
           from attendance_occurrences ao
-          where ao.id = ${id} and q.id = ao.queue_id
+          where ao.id = ${id} and q.id = ao.queue_id and q.mode = 'attendance'
           returning q.id`;
         if (!rows[0]) return reply.code(404).send({ error: 'not_found' });
       }

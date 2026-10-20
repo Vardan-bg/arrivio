@@ -88,7 +88,7 @@ function event(overrides: Partial<PublicEvent> = {}): PublicEvent {
     capacity: 10,
     going_count: 3,
     status: 'active',
-    queues: queue(),
+    queues: queue({ mode: 'attendance' }),
     ...overrides,
   };
 }

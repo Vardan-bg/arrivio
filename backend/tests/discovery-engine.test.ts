@@ -37,8 +37,7 @@ beforeAll(async () => {
   orgId = await createOrg(ownerToken, 'Discovery engine org');
   ids.orgIds.push(orgId);
   await sql`update organizations set status='confirmed' where id=${orgId}`;
-  queueId = (await createQueue(orgId, owner.id, { mode: 'attendance', name: 'Public workshop' }))
-    .id;
+  queueId = (await createQueue(orgId, owner.id, { mode: 'booking', name: 'Public workshop' })).id;
   ids.queueIds.push(queueId);
   await sql`update queues set visibility='listed',is_indexable=true where id=${queueId}`;
   await sql`update queue_translations set description='Practical programming workshop',city='Yerevan',address='12 Main Street' where queue_id=${queueId} and locale='en'`;

@@ -32,7 +32,6 @@ import {
 import { EntitySeo } from '@/components/public/entity-seo';
 import { PublicShell } from '@/components/public/public-shell';
 import { ShareRow } from '@/components/share-row';
-import { lhref } from '@/lib/i18n/href';
 import { localizedUrl } from '@/lib/seo/site';
 import {
   localizeByName,
@@ -250,7 +249,6 @@ export default function AttendanceEventScreen() {
           attendancePageMaxWidth(publicEvent.page?.document ?? defaultAttendancePage()) +
           Spacing.four * 2
         }
-        titleHref={`${lhref('/queues/', locale)}${publicEvent.queue_id}`}
       >
         <AttendancePageRenderer
           document={publicEvent.page?.document ?? defaultAttendancePage()}

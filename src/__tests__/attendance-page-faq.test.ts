@@ -44,6 +44,7 @@ it.each(['en', 'es'])(
           timezone: context.timezone,
           queues: {
             id: 'queue',
+            mode: 'attendance',
             status: 'active',
             visibility: 'listed',
             default_locale: 'en',

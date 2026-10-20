@@ -482,9 +482,10 @@ export async function indexableMeta(read = rest) {
   // Do not rely on RLS to enforce indexing: readable direct links may be unlisted.
   const queues = await read('queues', {
     select:
-      'id,status,visibility,is_indexable,updated_at,cover_image_url,organizations(status,is_indexable)',
+      'id,mode,status,visibility,is_indexable,updated_at,cover_image_url,organizations(status,is_indexable)',
     status: 'eq.active',
     visibility: 'eq.listed',
+    mode: 'in.(booking,queue)',
     organization_id: 'not.is.null',
     is_indexable: 'eq.true',
     limit: '5000',
@@ -499,9 +500,10 @@ export async function indexableMeta(read = rest) {
 
   const events = await read('attendance_occurrences', {
     select:
-      'id,status,starts_at,ends_at,cancelled_at,updated_at,queues!inner(status,visibility,is_indexable,cover_image_url,organizations(status,is_indexable))',
+      'id,status,starts_at,ends_at,cancelled_at,updated_at,queues!inner(mode,status,visibility,is_indexable,cover_image_url,organizations(status,is_indexable))',
     status: 'in.(active,closed,cancelled)',
     'queues.is_indexable': 'eq.true',
+    'queues.mode': 'eq.attendance',
     limit: '5000',
   });
   for (const e of events) {

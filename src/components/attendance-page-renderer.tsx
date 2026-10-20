@@ -3,12 +3,10 @@ import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { PageCoverImage } from '@/components/page-cover-image';
-import { PublicLink } from '@/components/public-link';
 import { ThemedText } from '@/components/themed-text';
 import { DiscoveryAnswerList } from '@/components/public/discovery-questions';
 import { attendancePageAnswers } from '@/lib/attendance-page-faq';
 import { useTheme } from '@/hooks/use-theme';
-import { lhref } from '@/lib/i18n/href';
 import { attendancePageMaxWidth, attendancePageRows } from '@/lib/attendance-page-layout';
 import {
   normalizeAttendancePage,
@@ -92,18 +90,10 @@ export function AttendancePageRenderer({
           />
         );
       case 'title':
-        if (onSelectBlock)
-          return (
-            <ThemedText accessibilityRole="header" style={[styles.title, titleSizes[block.size]]}>
-              {context.title}
-            </ThemedText>
-          );
         return (
-          <PublicLink href={lhref('/queues/', locale) + context.queueId} label={context.title}>
-            <ThemedText accessibilityRole="header" style={[styles.title, titleSizes[block.size]]}>
-              {context.title}
-            </ThemedText>
-          </PublicLink>
+          <ThemedText accessibilityRole="header" style={[styles.title, titleSizes[block.size]]}>
+            {context.title}
+          </ThemedText>
         );
       case 'event-details':
         return (

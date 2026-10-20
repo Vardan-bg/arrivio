@@ -37,7 +37,7 @@ it('cannot close a JSON script element with organizer-provided text', () => {
   expect(JSON.parse(serialized)).toEqual(value);
 });
 
-it('keeps readable public information visible when the owner disables search indexing', async () => {
+it('keeps readable public information visible when the admin disables search indexing', async () => {
   const i18n = createInstance();
   await i18n.init({ lng: 'en', resources: { en: { translation: en } } });
   const content = publicDiscoveryContent(

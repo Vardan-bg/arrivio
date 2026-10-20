@@ -34,6 +34,7 @@ it('describes the answers supplied by the page block without rendering a duplica
   const os = jest.replaceProperty(Platform, 'OS', 'web');
   const entity = {
     id: 'queue',
+    mode: 'booking',
     status: 'active',
     visibility: 'listed',
     default_locale: 'en',

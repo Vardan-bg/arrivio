@@ -55,7 +55,7 @@ jest.mock('@/lib/public/entities', () => ({
 }));
 
 describe('public queue content before and after live data loads', () => {
-  it.each(['queue', 'booking', 'attendance'] as const)(
+  it.each(['queue', 'booking'] as const)(
     'keeps content for anonymous and signed-in visitors in %s mode',
     async (mode) => {
       for (const signedIn of [false, true]) {
@@ -84,13 +84,22 @@ describe('public queue content before and after live data loads', () => {
         );
         expect(screen.getByText('Authored description')).toBeTruthy();
         expect(screen.getByText(/09:00.*17:00/)).toBeTruthy();
-        await screen.findByText(mode === 'attendance' ? 'attendance.dates.empty' : 'queue.bookNow');
-        if (mode !== 'attendance') {
-          await fireEvent.press(screen.getByText('queue.bookNow'));
-          expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('/queues/q1/book'));
-        } else expect(screen.queryByText('queue.bookNow')).toBeNull();
+        await screen.findByText('queue.bookNow');
+        await fireEvent.press(screen.getByText('queue.bookNow'));
+        expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('/queues/q1/book'));
         await screen.unmount();
       }
     },
   );
+  it('never shows attendance content or booking actions on the queue route', async () => {
+    jest
+      .mocked(getQueueById)
+      .mockResolvedValue({ id: 'q1', mode: 'attendance', name: 'Event' } as Queue);
+    const screen = await render(<QueueScreen />);
+    await screen.findByText('attendance.dates.empty');
+    expect(screen.queryByText('Authored description')).toBeNull();
+    expect(screen.queryByText('queue.bookNow')).toBeNull();
+    expect(screen.queryByText('Event')).toBeNull();
+    await screen.unmount();
+  });
 });

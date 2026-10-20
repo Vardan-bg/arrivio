@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 
 import { Button } from '@/components/button';
 import { AttendanceMessages } from '@/components/attendance-messages';
@@ -14,6 +14,7 @@ import { Spacing } from '@/constants/theme';
 import { useLocale } from '@/contexts/locale';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiError } from '@/lib/api-client';
+import { lhref } from '@/lib/i18n/href';
 import { formatDateTime } from '@/lib/datetime';
 import { buildOccurrenceInstant, toLocalDateAndTime } from '@/lib/occurrence-dates';
 import {
@@ -247,6 +248,20 @@ export function QueueOccurrencesSection({ queueId, capacity = null }: Props) {
               />
             </View>
           )}
+        </View>
+        <View style={styles.actionsRow}>
+          <Button
+            title={t('common.open')}
+            variant="ghost"
+            onPress={() => router.push(lhref(`/events/${occurrence.id}`, locale) as never)}
+          />
+          <Button
+            title={t('discoverability.title')}
+            variant="ghost"
+            onPress={() =>
+              router.push(lhref(`/discoverability/event/${occurrence.id}`, locale) as never)
+            }
+          />
         </View>
         <Button
           title={t('attendanceMessages.title')}

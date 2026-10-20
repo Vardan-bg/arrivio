@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { DiscoveryDocument } from '../backend/src/shared/discoverability';
+import type { PublicEvent, PublicOrganization, PublicQueue } from '../src/lib/public/entities';
 
 type Page = { url: string; hash: string; document?: DiscoveryDocument };
 const manifest = JSON.parse(
@@ -11,6 +12,115 @@ const manifest = JSON.parse(
     'utf8',
   ),
 ) as { pages: Page[] };
+
+function payload<T>(path: string, key: string): T {
+  const dist = process.env.QUEUE_CONTENT_EXPORT_DIR ?? 'dist';
+  const html = readFileSync(resolve(dist, `${path.replace(/^\//, '')}.html`), 'utf8');
+  const script = [...html.matchAll(/<script\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/script>/g)].find(
+    (match) => match[1] === `__seo_data__:${key}`,
+  );
+  if (!script) throw new Error(`Missing public payload: ${path}`);
+  return JSON.parse(script[2]) as T;
+}
+
+test('all exported services, events and organization offerings respect their public route type', () => {
+  const dist = process.env.QUEUE_CONTENT_EXPORT_DIR ?? 'dist';
+  for (const locale of ['en', 'es']) {
+    for (const kind of ['queue', 'event', 'organization'] as const) {
+      const segment = kind === 'queue' ? 'queues' : kind === 'event' ? 'events' : 'org';
+      for (const file of readdirSync(resolve(dist, locale, segment)).filter((name) =>
+        /^[\da-f-]{36}\.html$/.test(name),
+      )) {
+        const id = file.slice(0, -5);
+        const entity = payload<PublicQueue | PublicEvent | PublicOrganization>(
+          `/${locale}/${segment}/${id}`,
+          `${kind}:${id}`,
+        );
+        if (kind === 'queue') expect(['booking', 'queue']).toContain((entity as PublicQueue).mode);
+        if (kind === 'organization')
+          for (const queue of (entity as PublicOrganization).queues ?? [])
+            expect(['booking', 'queue']).toContain(queue.mode);
+        if (kind === 'event') {
+          const event = entity as PublicEvent;
+          expect(event.queues?.mode).toBe('attendance');
+          expect(existsSync(resolve(dist, locale, 'queues', `${event.queue_id}.html`))).toBe(false);
+          expect(
+            manifest.pages.some(
+              (page) => new URL(page.url).pathname === `/${locale}/queues/${event.queue_id}`,
+            ),
+          ).toBe(false);
+        }
+      }
+    }
+  }
+});
+
+test('legacy attendance queue, book and watch addresses open a real event without a second view', async ({
+  browser,
+  baseURL,
+  request,
+}) => {
+  const target = manifest.pages.find(
+    (page) => page.document?.locale === 'en' && page.document.kind === 'event',
+  )!;
+  const event = payload<PublicEvent>(new URL(target.url).pathname, `event:${target.document!.id}`);
+  for (const suffix of ['', '/book', '/watch']) {
+    const path = `/en/queues/${event.queue_id}${suffix}`;
+    const html = await (await request.get(path)).text();
+    expect(html).toMatch(/name="robots" content="noindex,follow"/);
+    const context = await browser.newContext({ baseURL });
+    const page = await context.newPage();
+    try {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/en\/events\/[\da-f-]{36}$/);
+      await expect(page.getByTestId('attendance-page')).toBeVisible();
+      await expect(page.getByTestId('series-dates')).toHaveCount(0);
+      await expect(page.locator(`a[href^="/en/queues/"]`)).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test('Booking browses organizations and their services while Events lists dates directly', async ({
+  page,
+}) => {
+  const categories = manifest.pages.filter((target) =>
+    /^\/en\/browse\/[a-z-]+$/.test(new URL(target.url).pathname),
+  );
+  const feeds = categories.flatMap((target) => {
+    const path = new URL(target.url).pathname;
+    const category = path.split('/').at(-1)!;
+    const html = readFileSync(
+      resolve(process.env.QUEUE_CONTENT_EXPORT_DIR ?? 'dist', `${path.slice(1)}.html`),
+      'utf8',
+    );
+    if (!html.includes(`id="__seo_data__:category:${category}:en"`)) return [];
+    return [
+      {
+        path,
+        feed: payload<{ orgs: { id: string }[]; events: { id: string }[] }>(
+          path,
+          `category:${category}:en`,
+        ),
+      },
+    ];
+  });
+  const booking = feeds.find(({ feed }) => feed.orgs.length)!;
+  const events = feeds.find(({ feed }) => feed.events.length)!;
+  expect(booking).toBeTruthy();
+  expect(events).toBeTruthy();
+  await page.goto(booking.path);
+  const organization = page.locator('a[href^="/en/org/"]').first();
+  await expect(organization).toBeVisible();
+  await organization.click();
+  await expect(page.getByTestId('organization-profile')).toBeVisible();
+  await expect(page.locator('a[href^="/en/events/"]')).toHaveCount(0);
+  await page.goto(events.path);
+  await page.getByRole('button', { name: 'Events', exact: true }).click();
+  await expect(page.locator('a[href^="/en/events/"]').first()).toBeVisible();
+  await expect(page.locator('a[href^="/en/org/"]')).toHaveCount(0);
+});
 
 test('manifest targets match actual exported bytes and robots retain private restrictions', async ({
   request,
@@ -107,6 +217,7 @@ for (const locale of ['en', 'es']) {
             .textContent();
           expect(JSON.parse(embedded!)).toEqual(fixture!.document);
           if (kind === 'event') {
+            await expect(page.locator(`a[href^="/${locale}/queues/"]`)).toHaveCount(0);
             expect(nodes.join('')).not.toContain('remainingAttendeeCapacity');
             expect(nodes.join('')).not.toContain('https://schema.org/InStock');
           }
@@ -115,11 +226,7 @@ for (const locale of ['en', 'es']) {
               .locator(`script[id="__seo_data__:queue:${fixture!.document!.id}"]`)
               .textContent();
             const queue = JSON.parse(payload!);
-            if (queue.mode === 'attendance') {
-              await expect(page.getByTestId('series-dates')).toBeVisible();
-              for (const event of queue.events ?? [])
-                await expect(page.locator(`a[href="/${locale}/events/${event.id}"]`)).toBeVisible();
-            }
+            expect(['booking', 'queue']).toContain(queue.mode);
           }
           if (javaScriptEnabled) {
             // Wait for interactive client content, then recheck the same FAQ.

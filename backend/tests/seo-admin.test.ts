@@ -73,6 +73,55 @@ afterAll(async () => {
 });
 
 describe('seo admin', () => {
+  it('lists attendance only as events and rejects an indexing toggle for its old queue page', async () => {
+    const series = await createQueue(orgId, ownerId, { mode: 'attendance', name: 'SEO Series' });
+    const occurrenceIds: string[] = [];
+    try {
+      for (const parentId of [series.id, queueId]) {
+        const [event] =
+          await sql`insert into attendance_occurrences(queue_id,starts_at,ends_at,timezone)
+          values(${parentId},now()+interval '1 day',now()+interval '1 day 1 hour','UTC') returning id`;
+        occurrenceIds.push(event.id);
+      }
+      const queueItems = (await catalog(adminToken, '?pageType=queue')).json().items;
+      expect(queueItems.some((item: { id: string }) => item.id === series.id)).toBe(false);
+      const eventItems = (await catalog(adminToken, '?pageType=event')).json().items;
+      expect(eventItems.some((item: { id: string }) => item.id === occurrenceIds[0])).toBe(true);
+      expect(eventItems.some((item: { id: string }) => item.id === occurrenceIds[1])).toBe(false);
+      const oldPage = await app.inject({
+        method: 'PATCH',
+        url: '/api/admin/indexing',
+        headers: auth(adminToken),
+        payload: { pageType: 'queue', id: series.id, isIndexable: false },
+      });
+      expect(oldPage.statusCode).toBe(404);
+      const oldAudit = await app.inject({
+        url: `/api/discoverability/queue/${series.id}?locale=en`,
+        headers: auth(ownerToken),
+      });
+      expect(oldAudit.statusCode).toBe(404);
+      const eventAudit = await app.inject({
+        url: `/api/discoverability/event/${occurrenceIds[0]}?locale=en`,
+        headers: auth(ownerToken),
+      });
+      expect(eventAudit.statusCode).toBe(200);
+      const invalidEvent = await app.inject({
+        url: `/api/attendance/occurrences/${occurrenceIds[1]}?locale=en`,
+      });
+      expect(invalidEvent.statusCode).toBe(404);
+      const eventToggle = await app.inject({
+        method: 'PATCH',
+        url: '/api/admin/indexing',
+        headers: auth(adminToken),
+        payload: { pageType: 'event', id: occurrenceIds[0], isIndexable: false },
+      });
+      expect(eventToggle.statusCode).toBe(200);
+    } finally {
+      if (occurrenceIds.length)
+        await sql`delete from attendance_occurrences where id in ${sql(occurrenceIds)}`;
+      await sql`delete from queues where id=${series.id}`;
+    }
+  });
   it.each(['organization', 'queue'] as const)(
     'does not let the owner toggle %s indexing through the admin API',
     async (pageType) => {

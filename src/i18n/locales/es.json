@@ -1,15 +1,15 @@
 {
   "publicOrganization": {
     "label": "Organización",
-    "offerings": "Servicios y series de eventos",
-    "chooseOffering": "Elige un servicio para reservar o una serie de eventos para ver sus fechas.",
+    "offerings": "Servicios",
+    "chooseOffering": "Elige un servicio para reservar.",
     "service": "Servicio",
     "series": "Serie de eventos",
     "viewService": "Ver servicio",
     "viewDates": "Ver fechas",
     "dates": "Elige una fecha del evento",
     "seriesHint": "Cada fecha tiene su propia inscripción y detalles del evento.",
-    "empty": "Todavía no hay servicios ni series de eventos publicados."
+    "empty": "Todavía no hay servicios de reserva publicados."
   },
   "discoverability": {
     "discoveryTopic": "Tema que buscarían las personas (opcional)",
@@ -93,6 +93,7 @@
     "eligible": "Lista para distribución pública",
     "blocked": "La distribución pública necesita atención",
     "issues": {
+      "wrong_page_type": "Usa una página de evento para asistencia y una de servicio para reservas.",
       "not_public": "Haz pública la página para distribuirla.",
       "indexing_disabled": "La indexación está desactivada.",
       "organization_unconfirmed": "Se requiere revisar la organización.",

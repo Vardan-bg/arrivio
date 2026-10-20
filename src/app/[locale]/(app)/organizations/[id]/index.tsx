@@ -1,4 +1,6 @@
 import { lhref } from '@/lib/i18n/href';
+import { attendancePublicHref } from '@/lib/attendance-public-route';
+import { getQueueModeConfig } from '@/lib/queue-modes';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -62,7 +64,7 @@ function ActionChip({
 }
 
 export default function OrgDetailScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [org, setOrg] = useState<Organization | null>(null);
@@ -413,7 +415,12 @@ export default function OrgDetailScreen() {
                   <Button
                     title={t('common.open')}
                     variant="secondary"
-                    onPress={() => router.push(`${lhref('/queues/')}${item.id}` as any)}
+                    onPress={async () => {
+                      const href = getQueueModeConfig(item.mode).occurrences
+                        ? await attendancePublicHref(item.id, i18n.language).catch(() => null)
+                        : `${lhref('/queues/')}${item.id}`;
+                      router.push((href ?? lhref(`/owner/queues/${item.id}/manage`)) as never);
+                    }}
                   />
                   <Button
                     title={t('common.copyLink')}

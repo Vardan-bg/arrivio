@@ -73,7 +73,6 @@ export type PublicOrganizationOffering = Pick<
 >;
 
 export type PublicQueue = {
-  events?: Pick<PublicEvent, 'id' | 'starts_at' | 'ends_at' | 'timezone' | 'status'>[];
   status: string | null;
   visibility: string | null;
   id: string;
@@ -193,6 +192,7 @@ export async function getPublicOrganization(id: string): Promise<PublicOrganizat
     status: 'eq.confirmed',
     'queues.status': 'eq.active',
     'queues.visibility': 'eq.listed',
+    'queues.mode': 'in.(booking,queue)',
     limit: '1',
   });
   return rows[0] ?? null;
@@ -204,6 +204,7 @@ export async function getPublicQueue(id: string): Promise<PublicQueue | null> {
     id: `eq.${id}`,
     status: 'eq.active',
     visibility: 'eq.listed',
+    mode: 'in.(booking,queue)',
     limit: '1',
   });
   return rows[0] ?? null;
@@ -214,6 +215,7 @@ export async function getPublicEvent(id: string): Promise<PublicEvent | null> {
     select: EVENT_SELECT,
     id: `eq.${id}`,
     status: 'in.(active,closed,cancelled)',
+    'queues.mode': 'eq.attendance',
     limit: '1',
   });
   if (rows[0]) await attachPublishedPages(rows);
@@ -312,6 +314,7 @@ export function primeOrganizationPages(): Promise<PageRef[]> {
       status: 'eq.confirmed',
       'queues.status': 'eq.active',
       'queues.visibility': 'eq.listed',
+      'queues.mode': 'in.(booking,queue)',
     });
     for (const o of rows) entityCache.set(`organization:${o.id}`, o);
     return rows.map((o) => ({
@@ -330,26 +333,8 @@ export function primeQueuePages(): Promise<PageRef[]> {
       status: 'eq.active',
       visibility: 'eq.listed',
       organization_id: 'not.is.null',
+      mode: 'in.(booking,queue)',
     });
-    const events = (await primeEventPages()).map((page) =>
-      readCachedEntity<PublicEvent>(`event:${page.id}`)!,
-    );
-    const byQueue = new Map<string, NonNullable<PublicQueue['events']>>();
-    for (const event of events) {
-      const dates = byQueue.get(event.queue_id) ?? [];
-      dates.push({
-        id: event.id,
-        starts_at: event.starts_at,
-        ends_at: event.ends_at,
-        timezone: event.timezone,
-        status: event.status,
-      });
-      byQueue.set(event.queue_id, dates);
-    }
-    for (const queue of rows)
-      queue.events = (byQueue.get(queue.id) ?? []).sort((a, b) =>
-        a.starts_at.localeCompare(b.starts_at),
-      );
     for (const q of rows) entityCache.set(`queue:${q.id}`, q);
     return rows.map((q) => ({
       id: q.id,
@@ -365,6 +350,7 @@ export function primeEventPages(): Promise<PageRef[]> {
     const fetched = await restGetAll<PublicEvent>('attendance_occurrences', {
       select: EVENT_SELECT,
       status: 'in.(active,closed,cancelled)',
+      'queues.mode': 'eq.attendance',
       starts_at: `lte.${new Date(Date.now() + 180 * 86_400_000).toISOString()}`,
     });
     const rows = fetched.filter((event) => eventInExportWindow(event));

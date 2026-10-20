@@ -363,11 +363,13 @@ export default function QueueManageScreen() {
             title={t('queue.manage.sectionOperators')}
             onPress={() => router.push(`${lhref('')}/owner/queues/${id}/operators` as any)}
           />
-          <Button
-            title={t('discoverability.title')}
-            variant="secondary"
-            onPress={() => router.push(lhref(`/discoverability/queue/${id}`) as never)}
-          />
+          {!modeCfg.occurrences && (
+            <Button
+              title={t('discoverability.title')}
+              variant="secondary"
+              onPress={() => router.push(lhref(`/discoverability/queue/${id}`) as never)}
+            />
+          )}
           {modeCfg.operationsRoom && (
             <PremiumButton
               title={t('operations.room.title')}

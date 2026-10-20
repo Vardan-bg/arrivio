@@ -1,9 +1,23 @@
 import { eventIndexable, organizationIndexable, queueIndexable } from '@/lib/seo/eligibility';
 
 const org = { status: 'confirmed', is_indexable: true };
-const queue = { status: 'active', visibility: 'listed', is_indexable: true, organizations: org };
+const queue = {
+  mode: 'booking',
+  status: 'active',
+  visibility: 'listed',
+  is_indexable: true,
+  organizations: org,
+};
 
 describe('effective search eligibility', () => {
+  it('never indexes attendance as a service or booking as an event', () => {
+    expect(queueIndexable({ ...queue, mode: 'attendance' })).toBe(false);
+    expect(queueIndexable({ ...queue, mode: 'queue' })).toBe(true);
+    expect(eventIndexable({ status: 'active', queues: queue })).toBe(false);
+    expect(eventIndexable({ status: 'active', queues: { ...queue, mode: 'attendance' } })).toBe(
+      true,
+    );
+  });
   it('keeps runtime event metadata within the same export horizon', () => {
     const now = Date.parse('2026-10-20T10:00:00Z');
     expect(
@@ -12,7 +26,7 @@ describe('effective search eligibility', () => {
           status: 'active',
           starts_at: '2027-10-20T10:00:00Z',
           ends_at: '2027-10-20T11:00:00Z',
-          queues: queue,
+          queues: { ...queue, mode: 'attendance' },
         },
         now,
       ),
@@ -23,7 +37,7 @@ describe('effective search eligibility', () => {
           status: 'closed',
           starts_at: '2026-11-01T10:00:00Z',
           ends_at: '2026-11-01T11:00:00Z',
-          queues: queue,
+          queues: { ...queue, mode: 'attendance' },
         },
         now,
       ),
@@ -46,7 +60,13 @@ describe('effective search eligibility', () => {
             for (const parentFlag of [true, false]) {
               const organizations = { status: parentStatus, is_indexable: parentFlag };
               expect(
-                queueIndexable({ status, visibility, is_indexable: flag, organizations }),
+                queueIndexable({
+                  mode: 'booking',
+                  status,
+                  visibility,
+                  is_indexable: flag,
+                  organizations,
+                }),
               ).toBe(
                 status === 'active' &&
                   visibility === 'listed' &&

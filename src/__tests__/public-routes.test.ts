@@ -78,7 +78,8 @@ describe('public route SEO coverage', () => {
         .split('\n')
         .map((line) => /(?:href|titleHref)=\{[^}]*lhref\(([^)]*)\)/.exec(line))
         .filter((m): m is RegExpExecArray => m !== null);
-      expect(rendered.length).toBeGreaterThan(0);
+      // Event links live in the shared page renderer; its title is plain text.
+      if (rel !== 'events/[id].tsx') expect(rendered.length).toBeGreaterThan(0);
       for (const m of rendered) {
         if (!m[1].includes('locale')) {
           throw new Error(`${rel}: rendered href without the URL locale → ${m[0].trim()}`);

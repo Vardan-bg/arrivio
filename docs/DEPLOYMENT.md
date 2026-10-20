@@ -55,7 +55,8 @@ back to the full default language registry.
 ### One organization page
 
 `/{locale}/org/{id}` is the sole public organization profile, including its
-listed services, event series and FAQ. The retired
+listed booking services and FAQ. Events are discovered as individual dates in
+the flat events feed, never as offerings in the booking organization catalog. The retired
 `/{locale}/browse/org/{id}` route has no `generateStaticParams` and no entity
 SEO. Postbuild also prunes any stale alias HTML and excludes its path even if
 an old indexing flag survives in the database. The sitemap, hreflang,
@@ -75,11 +76,21 @@ Hosts must apply the redirect before serving the app shell. The client also
 redirects old bookmarks, with noindex on that route. Vercel needs the equivalent
 `redirects` entry shown below; it does not read `_redirects`.
 
-Series and dates remain distinct canonical entities: `/queues/{id}` lists the
-series dates, while `/events/{id}` is one occurrence with RSVP/confirmation.
-The series export contains real links to its dated pages. Booking's `/book`
-screen includes public service facts but remains a noindex action screen,
-without a separate static export or sitemap entry.
+`/queues/{id}` is a service page for booking or retained walk-in queues only.
+Attendance has only `/events/{occurrenceId}` public pages with RSVP/confirmation;
+its series remains an internal scheduling entity. No attendance queue HTML,
+service schema, canonical/hreflang, sitemap or discovery-manifest entry is
+generated. The admin catalog lists attendance dates as events, and refuses a
+queue-page indexing action for their parent series. Owner GEO controls are on
+each date in the schedule panel.
+
+Old attendance `/queues/{id}` bookmarks, including `/book` and `/watch`, use the
+noindex client shell and resolve to the next active event or most recent
+historical event. This compatibility redirect requires JavaScript and is not
+a second public view. With no dates, it offers browse without inventing a target.
+Do not add a blanket host redirect for `/queues/*`: valid booking services use
+that path. Normal booking `/book` includes public service facts but remains a
+noindex action screen without its own static export or sitemap entry.
 
 From the repository root:
 

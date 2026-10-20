@@ -1,15 +1,15 @@
 {
   "publicOrganization": {
     "label": "Organization",
-    "offerings": "Services & event series",
-    "chooseOffering": "Choose a service to book, or an event series to see its dates.",
+    "offerings": "Services",
+    "chooseOffering": "Choose a service to book.",
     "service": "Service",
     "series": "Event series",
     "viewService": "View service",
     "viewDates": "View dates",
     "dates": "Choose an event date",
     "seriesHint": "Each date has its own registration and event details.",
-    "empty": "No services or event series are published yet."
+    "empty": "No booking services are published yet."
   },
   "discoverability": {
     "discoveryTopic": "Topic people would search for (optional)",
@@ -93,6 +93,7 @@
     "eligible": "Ready for public distribution",
     "blocked": "Public distribution needs attention",
     "issues": {
+      "wrong_page_type": "Use an event page for attendance and a service page for booking.",
       "not_public": "Make the page public to distribute it.",
       "indexing_disabled": "Search indexing is disabled.",
       "organization_unconfirmed": "Organization review is required.",

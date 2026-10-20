@@ -69,6 +69,7 @@ export type DiscoveryIssue = {
   code:
     | 'outside_export_window'
     | 'not_public'
+    | 'wrong_page_type'
     | 'indexing_disabled'
     | 'organization_unconfirmed'
     | 'missing_title'
@@ -217,6 +218,11 @@ export function discoveryDocument(
     issue('indexing_disabled', 'indexable', 'blocked');
   if (queue && (queue.visibility !== 'listed' || queue.status !== 'active'))
     issue('not_public', 'visibility', 'blocked');
+  if (
+    (input.kind === 'queue' && !['booking', 'queue'].includes(queue?.mode ?? '')) ||
+    (input.kind === 'event' && queue?.mode !== 'attendance')
+  )
+    issue('wrong_page_type', 'mode', 'blocked');
   if (!content.name) issue('missing_title', 'name', 'blocked');
   if (!content.description) issue('missing_description', 'description');
   if (!content.location) issue('missing_location', 'address');
@@ -274,11 +280,6 @@ export function discoveryDocument(
     }
     fact('timezone', event.timezone ?? 'UTC');
     fact('status', event.status);
-    if (queue)
-      document.links.push({
-        relation: 'series',
-        url: new URL(`/${locale}/queues/${encodeURIComponent(queue.id)}`, base).href,
-      });
   }
   document.eligible = !document.issues.some((item) => item.severity === 'blocked');
   return document;
