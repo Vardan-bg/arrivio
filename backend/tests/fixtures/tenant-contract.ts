@@ -18,6 +18,7 @@ export const tenantContract = {
     'discovery_runs',
     'email_log',
     'language_resources',
+    'locale_translation_cache',
     'operations_config',
     'operations_eligibility',
     'operations_history_epoch',
