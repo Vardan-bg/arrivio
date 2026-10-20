@@ -732,12 +732,18 @@ in `ai.ts`): groq qwen
 `thinking:{type:'disabled'}`, openrouter `reasoning:{enabled:false}`; Cloudflare's
 OpenAI-compat endpoint **ignores** thinking-off knobs for Qwen3 (probed — reasoning eats the
 whole budget, empty content), so its default is non-reasoning Llama 3.3 + `max_tokens: 8192`.
-Benchmark on a real 6KB chunk (253 strings, 2026-10): gemini-3.5-flash-lite ~5s · groq
-qwen3.8-27b (none) ~4s · gpt-oss-20b (low) ~2s · cf llama-3.3 ~8–60s · openrouter
-nemotron:free (reasoning off) ~35s · zai currently 429/timeout. Defaults: gemini-3.5-flash-lite
-→ groq qwen3.8-27b → cf llama-3.3-70b-fp8-fast → zai glm-4.7-flash → openrouter
-nemotron:free. Full en.json (715 strings, 4 chunks) translates end-to-end in ~15s (two locales
-~35s). Admin locale jobs are partial-safe: each locale retries once inside the job, finished
+Benchmark on a real 6KB chunk (92 strings, 2026-10-20): groq gpt-oss-20b (low)
+~1.7–1.9s · groq qwen3.8-27b (none) ~3.7s · gemini-3.1-flash-lite ~11–27s ·
+gemini-3.5-flash-lite ~25–40s · openrouter nemotron-lightning:free ~12–18s
+(occasionally misses a key) · cf qwen3-30b ~33s · cf llama-3.3 ~47s · zai
+glm-4.7-flash ~46s. Groq's free tier is 8k TPM (one 6KB chunk ≈ 2.8k tokens), so
+a full locale is rate-limited and Gemini takes over; parallel chunks did not beat
+TPM and made Gemini slower (3 in parallel: 47s vs 34s sequential).
+`reasoning_effort:'none'` is rejected by Gemini 3.5 (400) and gave no measurable
+gain on 3.1, so leave Gemini at its default. Defaults: groq gpt-oss-20b →
+gemini-3.1-flash-lite → openrouter tiers → cf llama-3.3-70b-fp8-fast → zai
+glm-4.7-flash. Full en.json (1505 strings, 17 × 6KB chunks) is ~4–8 min per locale
+on these free tiers. Admin locale jobs are partial-safe: each locale retries once inside the job, finished
 locales are returned even when others fail (`result: { files, errors }`), the admin screen
 marks failed languages and offers "Retry failed", and `MAX_LOCALES_PER_JOB = 50` covers
 "select all". Every AI attempt logs `ai call ok|failed` (purpose/provider/model/ms/err) via

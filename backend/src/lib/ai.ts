@@ -37,12 +37,23 @@ export type AiChatResult = {
  */
 export type AiPurposeGroup = 'translate' | 'chat';
 
+/** Reasoning weight of an OpenRouter free model. Ordered light → heavy. */
+export type AiReasoningTier = 'nonReasoning' | 'light' | 'heavy';
+
+const REASONING_TIER_ORDER: AiReasoningTier[] = ['nonReasoning', 'light', 'heavy'];
+
 type AiProviderEntry = {
   apiKey: string;
   model: string;
   chatModel: string;
   baseUrl: string;
   accountId?: string;
+  /**
+   * OpenRouter only: ordered free models grouped by reasoning weight. When any
+   * tier has models, `model`/`chatModel` are ignored and every model becomes
+   * its own chain entry, so a dead pin cannot disable the fallback.
+   */
+  tiers?: Partial<Record<AiReasoningTier, string[]>>;
 };
 
 /** The part of `config.ai` the provider chain depends on (also a test seam). */
@@ -82,7 +93,11 @@ const LABELS: Record<string, string> = {
  * if a knob is unsupported the provider 400s fast and the chain moves on.
  * Verified against real 6KB chunks (2026-10).
  */
-function providerOptions(id: string, model: string): Record<string, unknown> | undefined {
+function providerOptions(
+  id: string,
+  model: string,
+  tier?: AiReasoningTier,
+): Record<string, unknown> | undefined {
   switch (id) {
     case 'groq':
       // Qwen disables reasoning ("none"); gpt-oss cannot disable it, "low" is
@@ -96,12 +111,35 @@ function providerOptions(id: string, model: string): Record<string, unknown> | u
     case 'zai':
       return { thinking: { type: 'disabled' } };
     case 'openrouter':
-      // Unified reasoning param; honored by the pinned free model. Drop if a
-      // pinned model ever *mandates* reasoning (it would reject this).
-      return { reasoning: { enabled: false } };
+      // Free endpoints disagree about reasoning: several (openrouter/free,
+      // minimax, lfm) mandate it and 400 on `enabled: false`, so only the
+      // non-reasoning tier switches it off. Reasoning tiers keep it bounded
+      // with `effort: low` (accepted by every probed free model) instead of
+      // letting a chunk's output budget be eaten by thinking.
+      if (tier === 'nonReasoning') return { reasoning: { enabled: false } };
+      if (tier) return { reasoning: { effort: 'low' } };
+      // Legacy single pin: send no knob, the safest shape across models.
+      return undefined;
     default:
       return undefined;
   }
+}
+
+/** Ordered (tier, model) pairs for the OpenRouter fallback, deduplicated. */
+function openrouterTierModels(entry: AiProviderEntry): { model: string; tier: AiReasoningTier }[] {
+  const tiers = entry.tiers;
+  if (!tiers) return [];
+  const seen = new Set<string>();
+  const models: { model: string; tier: AiReasoningTier }[] = [];
+  for (const tier of REASONING_TIER_ORDER) {
+    for (const raw of tiers[tier] ?? []) {
+      const model = raw.trim();
+      if (!model || seen.has(model)) continue;
+      seen.add(model);
+      models.push({ model, tier });
+    }
+  }
+  return models;
 }
 
 /**
@@ -115,17 +153,32 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
       : ai.providerOrder.length > 0
         ? ai.providerOrder
         : [
-            'gemini',
+            // Fastest measured first (6KB chunk, 2026-10-20): Groq ~2-4s,
+            // Gemini Flash-Lite ~11-30s, OpenRouter free ~12-20s, Cloudflare
+            // ~30-90s, Z.ai ~45s. Providers without a key are skipped.
             'groq',
+            'gemini',
+            'openrouter',
             'cloudflare',
             'mistral',
             'cohere',
             'nvidia',
             'zai',
-            'openrouter',
             'custom',
           ];
   const providers: AiProvider[] = [];
+  const baseUrlFor = (id: string, entry: AiProviderEntry) => {
+    const defaultBase =
+      id === 'cloudflare'
+        ? entry.accountId
+          ? `https://api.cloudflare.com/client/v4/accounts/${entry.accountId}/ai/v1`
+          : ''
+        : (BASE_URLS[id] ?? '');
+    return (entry.baseUrl || defaultBase).replace(/\/$/, '');
+  };
+  const isFreeOpenrouterModel = (model: string) =>
+    model === 'openrouter/free' || model.endsWith(':free');
+
   for (const id of order) {
     if (id === 'custom') {
       const { apiKey, baseUrl, model } = ai.custom;
@@ -136,19 +189,36 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
     }
     const entry = ai.providers[id];
     if (!entry) continue;
+
+    // OpenRouter expands into one entry per free model, tier by tier, so a
+    // model that disappeared or 404s upstream cannot take out the fallback.
+    if (id === 'openrouter') {
+      const tiered = openrouterTierModels(entry);
+      if (tiered.length > 0) {
+        const baseUrl = baseUrlFor(id, entry);
+        if (!entry.apiKey || !baseUrl) continue;
+        for (const { model, tier } of tiered) {
+          if (!isFreeOpenrouterModel(model)) continue;
+          providers.push({
+            id,
+            label: LABELS[id],
+            baseUrl,
+            apiKey: entry.apiKey,
+            model,
+            options: providerOptions(id, model, tier),
+          });
+        }
+        continue;
+      }
+    }
+
     const model = group === 'chat' && entry.chatModel ? entry.chatModel : entry.model;
     // OpenRouter is configured as a fallback and must never spend money: only
     // the free router or a `:free` variant is allowed through (any group).
-    if (id === 'openrouter' && model !== 'openrouter/free' && !model.endsWith(':free')) {
+    if (id === 'openrouter' && !isFreeOpenrouterModel(model)) {
       continue;
     }
-    const defaultBase =
-      id === 'cloudflare'
-        ? entry.accountId
-          ? `https://api.cloudflare.com/client/v4/accounts/${entry.accountId}/ai/v1`
-          : ''
-        : (BASE_URLS[id] ?? '');
-    const baseUrl = (entry.baseUrl || defaultBase).replace(/\/$/, '');
+    const baseUrl = baseUrlFor(id, entry);
     if (entry.apiKey && baseUrl) {
       providers.push({
         id,

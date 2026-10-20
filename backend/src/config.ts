@@ -87,31 +87,63 @@ export const config = {
       .split(',')
       .map((value) => value.trim().toLowerCase())
       .filter(Boolean),
-    timeoutMs: Number(optional('AI_TIMEOUT_MS', '180000')),
+    // A stalled provider must fall through quickly; the fast models answer a
+    // 6KB translation chunk in 2-30s, so 60s is already generous.
+    timeoutMs: Number(optional('AI_TIMEOUT_MS', '60000')),
     providers: {
       gemini: {
         apiKey: optional('AI_GEMINI_API_KEY', ''),
-        // Flash-Lite: fast, non-reasoning by default (probed 2026-10).
-        model: optional('AI_GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        // 3.1 Flash-Lite measured ~2x faster than 3.5 Flash-Lite on the same
+        // 6KB chunk (2026-10-20) with the same translation quality.
+        model: optional('AI_GEMINI_MODEL', 'gemini-3.1-flash-lite'),
         chatModel: optional('AI_GEMINI_CHAT_MODEL', ''),
         baseUrl: optional('AI_GEMINI_BASE_URL', ''),
       },
       groq: {
         apiKey: optional('AI_GROQ_API_KEY', ''),
-        // Qwen disables reasoning via reasoning_effort=none (per-provider
-        // option in ai.ts). gpt-oss cannot disable it — only "low".
-        model: optional('AI_GROQ_MODEL', 'qwen/qwen3.8-27b'),
+        // gpt-oss-20b measured ~2x faster than qwen3.8-27b on a 6KB chunk
+        // (2026-10-20) and its "low" reasoning costs ~16 tokens. Qwen can
+        // disable reasoning with reasoning_effort=none; gpt-oss cannot.
+        model: optional('AI_GROQ_MODEL', 'openai/gpt-oss-20b'),
         chatModel: optional('AI_GROQ_CHAT_MODEL', ''),
         baseUrl: optional('AI_GROQ_BASE_URL', ''),
       },
       openrouter: {
         apiKey: optional('AI_OPENROUTER_API_KEY', ''),
-        // Free-only guard in ai.ts: must be "openrouter/free" or end ":free".
-        // A pinned :free model follows JSON instructions far better than the
-        // router (and the router is slow); it can change — pick another :free id.
-        model: optional('AI_OPENROUTER_MODEL', 'nvidia/nemotron-3-super-120b-a12b:free'),
+        // Legacy single pin, used only when every tier below is empty. Do not
+        // pin one model in production: free ids disappear or 404 upstream and
+        // one dead pin takes the whole fallback out. Tiers are the main path.
+        model: optional('AI_OPENROUTER_MODEL', ''),
         chatModel: optional('AI_OPENROUTER_CHAT_MODEL', ''),
         baseUrl: optional('AI_OPENROUTER_BASE_URL', ''),
+        // Ordered free models, tried tier by tier (non-reasoning first, then
+        // light reasoning, then heavy). Each model is its own chain entry, so
+        // a dead/rate-limited one just falls through to the next (probed
+        // 2026-10 against the live API). Free-only guard: "openrouter/free"
+        // or an id ending in ":free".
+        tiers: {
+          nonReasoning: optional(
+            'AI_OPENROUTER_NON_REASONING_MODELS',
+            'nvidia/nemotron-3.5-lightning:free,dots-studio/dots-3-note-preview:free',
+          )
+            .split(',')
+            .map((value) => value.trim())
+            .filter(Boolean),
+          light: optional(
+            'AI_OPENROUTER_LIGHT_REASONING_MODELS',
+            'liquid/lfm-2.5-2.6b:free,minimax/minimax-m3.1-flash:free',
+          )
+            .split(',')
+            .map((value) => value.trim())
+            .filter(Boolean),
+          heavy: optional(
+            'AI_OPENROUTER_HEAVY_REASONING_MODELS',
+            'nvidia/nemotron-3-ultra-550b-a55b:free,openrouter/free',
+          )
+            .split(',')
+            .map((value) => value.trim())
+            .filter(Boolean),
+        },
       },
       cloudflare: {
         apiKey: optional('AI_CLOUDFLARE_API_KEY', ''),

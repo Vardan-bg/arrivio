@@ -172,6 +172,36 @@ describe('providerChainForGroup', () => {
     ).toEqual(['groq:fast', 'gemini:flash']);
   });
 
+  it('defaults to the fastest-first chain when AI_PROVIDER_ORDER is empty', () => {
+    const fastestFirst: AiConfigShape = {
+      providerOrder: [],
+      chatProviderOrder: [],
+      providers: {
+        groq: { apiKey: 'k', model: 'openai/gpt-oss-20b', chatModel: '', baseUrl: '' },
+        gemini: { apiKey: 'k', model: 'gemini-3.1-flash-lite', chatModel: '', baseUrl: '' },
+        openrouter: { apiKey: 'k', model: 'free:free', chatModel: '', baseUrl: '' },
+        cloudflare: {
+          apiKey: 'k',
+          model: 'llama',
+          chatModel: '',
+          baseUrl: '',
+          accountId: 'acct',
+        },
+        zai: { apiKey: 'k', model: 'glm', chatModel: '', baseUrl: '' },
+      },
+      custom: { apiKey: '', baseUrl: '', model: '' },
+    };
+    expect(
+      providerChainForGroup(fastestFirst, 'translate').map((p) => `${p.id}:${p.model}`),
+    ).toEqual([
+      'groq:openai/gpt-oss-20b',
+      'gemini:gemini-3.1-flash-lite',
+      'openrouter:free:free',
+      'cloudflare:llama',
+      'zai:glm',
+    ]);
+  });
+
   it('falls back to the shared order but swaps chat models', () => {
     expect(providerChainForGroup(groupConfig, 'chat').map((p) => `${p.id}:${p.model}`)).toEqual([
       'groq:fast',
@@ -196,6 +226,65 @@ describe('providerChainForGroup', () => {
     };
     expect(providerChainForGroup(orConfig, 'translate')).toHaveLength(1);
     expect(providerChainForGroup(orConfig, 'chat')).toHaveLength(0);
+  });
+
+  it('expands OpenRouter tiers non-reasoning → light → heavy', () => {
+    const orConfig: AiConfigShape = {
+      ...groupConfig,
+      providerOrder: ['openrouter'],
+      providers: {
+        openrouter: {
+          apiKey: 'k',
+          model: 'ignored:free',
+          chatModel: '',
+          baseUrl: '',
+          tiers: {
+            nonReasoning: ['light:free'],
+            light: ['mandatory:free'],
+            heavy: ['big:free', 'openrouter/free'],
+          },
+        },
+      },
+    };
+    const chain = providerChainForGroup(orConfig, 'translate');
+    expect(chain.map((p) => p.model)).toEqual([
+      'light:free',
+      'mandatory:free',
+      'big:free',
+      'openrouter/free',
+    ]);
+    expect(chain[0].options).toEqual({ reasoning: { enabled: false } });
+    expect(chain[1].options).toEqual({ reasoning: { effort: 'low' } });
+    expect(chain[2].options).toEqual({ reasoning: { effort: 'low' } });
+  });
+
+  it('drops non-free and duplicate OpenRouter tier models', () => {
+    const orConfig: AiConfigShape = {
+      ...groupConfig,
+      providerOrder: ['openrouter'],
+      providers: {
+        openrouter: {
+          apiKey: 'k',
+          model: '',
+          chatModel: '',
+          baseUrl: '',
+          tiers: {
+            nonReasoning: ['a:free', 'a:free', 'paid/model'],
+            light: ['b:free'],
+            heavy: [],
+          },
+        },
+      },
+    };
+    expect(providerChainForGroup(orConfig, 'translate').map((p) => p.model)).toEqual([
+      'a:free',
+      'b:free',
+    ]);
+    // Tiers are free-only in every purpose group.
+    expect(providerChainForGroup(orConfig, 'chat').map((p) => p.model)).toEqual([
+      'a:free',
+      'b:free',
+    ]);
   });
 
   it('adds translation thinking-off options per provider/model', () => {
