@@ -41,7 +41,7 @@ export function OrganizationProfile({ org, locale }: { org: PublicOrganization; 
             <ThemedText type="small" themeColor="textSecondary">
               {t('publicOrganization.label')}
             </ThemedText>
-            <ThemedText accessibilityRole="header" type="title">
+            <ThemedText accessibilityRole="header" type="subtitle">
               {text.name}
             </ThemedText>
             {category && (

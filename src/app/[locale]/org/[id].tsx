@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { ScrollView, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PublicLink } from '@/components/public-link';
-import { PublicShell } from '@/components/public/public-shell';
 import { OrganizationProfile } from '@/components/public/organization-profile';
 import { NoIndexHead } from '@/components/no-index-head';
 import { SeoData, SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
+import { Spacing, MaxWideWidth, contentColumn } from '@/constants/theme';
 import { lhref } from '@/lib/i18n/href';
 import { availableLocales } from '@/lib/seo/available-locales';
 import {
@@ -58,18 +60,21 @@ export default function PublicOrganizationPage() {
 
   if (!org) {
     return (
-      <PublicShell title="Arrivio" description={null}>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+        <Stack.Screen options={{ headerShown: true, title: t('publicOrganization.label') }} />
         <NoIndexHead />
-        <ThemedText>
-          {t(
-            failedId === id
-              ? 'common.error'
-              : loaded?.id === id
-                ? 'common.notFound'
-                : 'common.loading',
-          )}
-        </ThemedText>
-      </PublicShell>
+        <ScrollView contentContainerStyle={styles.content}>
+          <ThemedText>
+            {t(
+              failedId === id
+                ? 'common.error'
+                : loaded?.id === id
+                  ? 'common.notFound'
+                  : 'common.loading',
+            )}
+          </ThemedText>
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
@@ -84,16 +89,22 @@ export default function PublicOrganizationPage() {
     meta.jsonLd.push(faqJsonLd(content.answers, locale));
 
   return (
-    <>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      <Stack.Screen options={{ headerShown: true, title: text.name }} />
       <SeoHead meta={meta} />
       <SeoData cacheKey={`organization:${id}`} data={org} />
-      <PublicShell title={text.name} hideTitle>
+      <ScrollView contentContainerStyle={styles.content}>
         <OrganizationProfile org={org} locale={locale} />
         <DiscoveryQuestions {...content} />
         <PublicLink href={lhref('/browse', locale)} label={t('browse.title')}>
           <ThemedText type="linkPrimary">{t('browse.title')}</ThemedText>
         </PublicLink>
-      </PublicShell>
-    </>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  content: { padding: Spacing.three, gap: Spacing.three, ...contentColumn(MaxWideWidth) },
+});

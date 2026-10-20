@@ -42,6 +42,7 @@ it('shows only published booking services for a mixed organization with canonica
     />,
   );
   expect(view.getByText('Studio')).toBeTruthy();
+  expect(view.getByText('Studio')).toHaveStyle({ fontSize: 32, lineHeight: 44 });
   expect(view.getByText('service')).toBeTruthy();
   expect(view.queryByText('series')).toBeNull();
   expect(view.queryByText('private')).toBeNull();

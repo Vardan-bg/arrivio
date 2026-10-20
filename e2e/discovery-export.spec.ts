@@ -192,8 +192,17 @@ for (const locale of ['en', 'es']) {
           await expect(page.locator('html')).toHaveAttribute('lang', locale);
           await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', fixture!.url);
           const questions = page.getByTestId('discovery-questions');
-          if (kind === 'organization')
+          if (kind === 'organization') {
             await expect(page.getByTestId('organization-profile')).toBeVisible();
+            const brand = page.getByText('Arrivio', { exact: true });
+            expect(
+              await brand.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize)),
+            ).toBe(17);
+            const name = page.getByTestId('organization-profile').getByRole('heading');
+            expect(
+              await name.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize)),
+            ).toBe(32);
+          }
           await expect(questions).toBeVisible();
           await expect(questions).toHaveCount(1);
           if (kind === 'event')
