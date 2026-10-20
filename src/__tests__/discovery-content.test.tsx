@@ -37,6 +37,30 @@ it('cannot close a JSON script element with organizer-provided text', () => {
   expect(JSON.parse(serialized)).toEqual(value);
 });
 
+it('keeps readable public information visible when the owner disables search indexing', async () => {
+  const i18n = createInstance();
+  await i18n.init({ lng: 'en', resources: { en: { translation: en } } });
+  const content = publicDiscoveryContent(
+    {
+      kind: 'organization',
+      organization: {
+        id: 'unindexed',
+        status: 'confirmed',
+        is_indexable: false,
+        default_locale: 'en',
+        organization_translations: [{ locale: 'en', name: 'Studio', address: '12 Main Street' }],
+        contact_email: 'hello@example.test',
+      },
+    },
+    'en',
+    i18n.t,
+  );
+  expect(content.document.eligible).toBe(false);
+  const view = await render(<DiscoveryQuestions {...content} />);
+  expect(view.getByText('12 Main Street')).toBeTruthy();
+  expect(view.getByText('hello@example.test')).toBeTruthy();
+});
+
 it('adds only authored organization information and valid public contacts to the FAQ', async () => {
   const i18n = createInstance();
   await i18n.init({ lng: 'en', resources: { en: { translation: en } } });

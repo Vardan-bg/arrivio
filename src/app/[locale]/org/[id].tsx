@@ -80,7 +80,8 @@ export default function PublicOrganizationPage() {
   });
   const text = localizeByName(org.organization_translations, locale, org.default_locale);
   const content = publicDiscoveryContent({ kind: 'organization', organization: org }, locale, t);
-  if (content.answers.length) meta.jsonLd.push(faqJsonLd(content.answers, locale));
+  if (content.document.eligible && content.answers.length)
+    meta.jsonLd.push(faqJsonLd(content.answers, locale));
 
   return (
     <>

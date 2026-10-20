@@ -19,7 +19,9 @@ import { useTheme } from '@/hooks/use-theme';
 
 export function publicDiscoveryContent(input: DiscoveryInput, locale: string, t: TFunction) {
   const document = discoveryDocument(input, locale, SITE_URL);
-  const answers = document.eligible ? localizedDiscoveryAnswers(document, t) : [];
+  // Public readers decide access. Disabling search indexing must not remove
+  // useful public information from the human-facing page.
+  const answers = localizedDiscoveryAnswers(document, t);
   return { document, answers };
 }
 
@@ -31,10 +33,11 @@ export function DiscoveryQuestions({
   document: DiscoveryDocument;
   answers: DiscoveryAnswer[];
 }) {
-  if (!document.eligible) return null;
   return (
     <>
-      <SeoData cacheKey={`discovery:${document.kind}:${document.id}`} data={document} />
+      {document.eligible && (
+        <SeoData cacheKey={`discovery:${document.kind}:${document.id}`} data={document} />
+      )}
       {answers.length > 0 && <DiscoveryQuestionCard answers={answers} />}
     </>
   );
