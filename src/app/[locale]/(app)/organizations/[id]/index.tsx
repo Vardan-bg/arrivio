@@ -115,30 +115,30 @@ export default function OrgDetailScreen() {
     if (!id) return Promise.resolve();
     return Promise.all([getOrganizationById(id), getOrganizationQueues(id)])
       .then(async ([orgData, queuesData]) => {
-          setOrg(orgData);
-          setQueues(queuesData);
-          if (orgData) {
-            setForm({
-              name: orgData.name ?? '',
-              description: orgData.description ?? '',
-              category: orgData.category ?? '',
-              country: orgData.country ?? '',
-              countryCode: orgData.country_code ?? '',
-              city: orgData.city ?? '',
-              stateRegion: orgData.state_region ?? '',
-              address: orgData.address ?? '',
-              postcode: orgData.postcode ?? '',
-              latitude: orgData.latitude,
-              longitude: orgData.longitude,
-              contactEmail: orgData.contact_email ?? '',
-              contactPhone: orgData.contact_phone ?? '',
-              website: orgData.website ?? '',
-              registrationId: orgData.registration_id ?? '',
-            });
-          }
-          if (queuesData.length > 0) {
-            setCounts(await getQueuesLiveCounts(queuesData.map((q) => q.id)));
-          }
+        setOrg(orgData);
+        setQueues(queuesData);
+        if (orgData) {
+          setForm({
+            name: orgData.name ?? '',
+            description: orgData.description ?? '',
+            category: orgData.category ?? '',
+            country: orgData.country ?? '',
+            countryCode: orgData.country_code ?? '',
+            city: orgData.city ?? '',
+            stateRegion: orgData.state_region ?? '',
+            address: orgData.address ?? '',
+            postcode: orgData.postcode ?? '',
+            latitude: orgData.latitude,
+            longitude: orgData.longitude,
+            contactEmail: orgData.contact_email ?? '',
+            contactPhone: orgData.contact_phone ?? '',
+            website: orgData.website ?? '',
+            registrationId: orgData.registration_id ?? '',
+          });
+        }
+        if (queuesData.length > 0) {
+          setCounts(await getQueuesLiveCounts(queuesData.map((q) => q.id)));
+        }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -329,6 +329,13 @@ export default function OrgDetailScreen() {
                 </>
               )}
 
+              <Button
+                title={t('discoverability.title')}
+                variant="secondary"
+                onPress={() =>
+                  router.push(lhref(`/discoverability/organization/${org.id}`) as never)
+                }
+              />
               <View style={styles.sectionHeader}>
                 <ThemedText type="smallBold" themeColor="textSecondary">
                   {t('org.queues')}

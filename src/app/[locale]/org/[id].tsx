@@ -16,6 +16,11 @@ import {
   type PublicOrganization,
 } from '@/lib/public/entities';
 import { generateSeo } from '@/lib/seo/generator';
+import { faqJsonLd } from '@/lib/seo/jsonld';
+import {
+  DiscoveryQuestions,
+  publicDiscoveryContent,
+} from '@/components/public/discovery-questions';
 
 // SDK 57 passes `{ params }` (ancestor segment params), not the params directly.
 export async function generateStaticParams({ params }: { params: { locale: string } }) {
@@ -53,14 +58,20 @@ export default function PublicOrganizationPage() {
     availableLocales: availableLocales(),
   });
   const text = localizeByName(org.organization_translations, locale, org.default_locale);
+  const content = publicDiscoveryContent({ kind: 'organization', organization: org }, locale, t);
+  if (content.answers.length) meta.jsonLd.push(faqJsonLd(content.answers, locale));
 
   return (
     <>
       <SeoHead meta={meta} />
       <SeoData cacheKey={`organization:${id}`} data={org} />
       <PublicShell title={text.name} description={text.description}>
+        <DiscoveryQuestions {...content} />
         {text.city ? <ThemedText type="small">{text.city}</ThemedText> : null}
-        <PublicLink href={`${lhref('/browse/org/', locale)}${org.id}`} label={t('browse.queuesTitle')}>
+        <PublicLink
+          href={`${lhref('/browse/org/', locale)}${org.id}`}
+          label={t('browse.queuesTitle')}
+        >
           <ThemedText type="linkPrimary">{t('browse.queuesTitle')}</ThemedText>
         </PublicLink>
         <PublicLink href={lhref('/browse', locale)} label={t('browse.title')}>

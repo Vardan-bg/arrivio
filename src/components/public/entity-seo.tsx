@@ -1,6 +1,9 @@
 import { NoIndexHead } from '@/components/no-index-head';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { DiscoveryQuestions, publicDiscoveryContent } from './discovery-questions';
+import { faqJsonLd } from '@/lib/seo/jsonld';
 
 import { SeoData, SeoHead } from '@/components/seo-head';
 import {
@@ -36,11 +39,14 @@ export function EntitySeo({
   kind,
   id,
   locale,
+  showAnswers = false,
 }: {
   kind: Kind;
   id: string | undefined;
   locale: string;
+  showAnswers?: boolean;
 }) {
+  const { t } = useTranslation();
   const cacheKey = keyOf(kind, id ?? '');
   const [loaded, setLoaded] = useState<{
     key: string;
@@ -83,10 +89,23 @@ export function EntitySeo({
         : { kind: 'organization', org: entity as PublicOrganization };
 
   const meta = generateSeo({ entity: seoEntity, locale, availableLocales: availableLocales() });
+  const content = showAnswers
+    ? publicDiscoveryContent(
+        kind === 'organization'
+          ? { kind, organization: entity as PublicOrganization }
+          : kind === 'queue'
+            ? { kind, queue: entity as PublicQueue }
+            : { kind, event: entity as PublicEvent },
+        locale,
+        t,
+      )
+    : null;
+  if (content?.answers.length) meta.jsonLd.push(faqJsonLd(content.answers, locale));
   return (
     <>
       <SeoHead meta={meta} />
       {id ? <SeoData cacheKey={keyOf(kind, id)} data={entity} /> : null}
+      {content ? <DiscoveryQuestions {...content} /> : null}
     </>
   );
 }

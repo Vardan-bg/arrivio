@@ -21,7 +21,27 @@ export function queueIndexable(queue) {
   );
 }
 
-/** @param {{status?: string | null, queues?: QueueEligibility | null} | null | undefined} event */
-export function eventIndexable(event) {
-  return event?.status === 'active' && queueIndexable(event.queues);
+/** @param {{status?: string | null, starts_at?: string, ends_at?: string, queues?: QueueEligibility | null} | null | undefined} event */
+export function eventIndexable(event, now = Date.now()) {
+  if (
+    !event ||
+    !['active', 'closed', 'cancelled'].includes(event.status ?? '') ||
+    !queueIndexable(event.queues)
+  )
+    return false;
+  if (!event.ends_at) return true;
+  if (event.status === 'cancelled') return eventInExportWindow(event, now);
+  return Date.parse(event.ends_at) > now && (!event.starts_at || eventInExportWindow(event, now));
+}
+
+/** Export policy is bounded, while known historical URLs may remain readable. */
+export function eventInExportWindow(event, now = Date.now()) {
+  const start = Date.parse(event.starts_at),
+    end = Date.parse(event.ends_at);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return false;
+  const day = 86_400_000;
+  if (start > now + 180 * day) return false;
+  const anchor =
+    event.status === 'cancelled' ? Math.max(end, Date.parse(event.cancelled_at ?? '') || end) : end;
+  return anchor >= now - 90 * day;
 }

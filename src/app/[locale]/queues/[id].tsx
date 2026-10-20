@@ -221,7 +221,7 @@ export default function UserQueueScreen() {
     return (
       <PublicShell title={text.name}>
         <QueueContent description={text.description} workingHours={publicQueue.working_hours} />
-        <EntitySeo kind="queue" id={id} locale={locale} />
+        <EntitySeo kind="queue" id={id} locale={locale} showAnswers />
         {text.address ? <ThemedText type="small">{text.address}</ThemedText> : null}
         {orgText?.name && org ? (
           <PublicLink href={`${lhref('/org/', locale)}${org.id}`} label={orgText.name}>
@@ -268,7 +268,6 @@ export default function UserQueueScreen() {
     return (
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: queue.name ?? '' }} />
-        <EntitySeo kind="queue" id={id} locale={locale} />
         <RefreshableScrollView
           refreshing={refreshing}
           onRefresh={onRefresh}
@@ -332,6 +331,7 @@ export default function UserQueueScreen() {
               )}
             </>
           )}
+          <EntitySeo kind="queue" id={id} locale={locale} showAnswers />
         </RefreshableScrollView>
       </SafeAreaView>
     );
@@ -343,7 +343,6 @@ export default function UserQueueScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: queue.name ?? '' }} />
-      <EntitySeo kind="queue" id={id} locale={locale} />
       <RefreshableScrollView
         scrollRef={scrollRef}
         refreshing={refreshing}
@@ -481,6 +480,7 @@ export default function UserQueueScreen() {
             />
           </View>
         )}
+        <EntitySeo kind="queue" id={id} locale={locale} showAnswers />
       </RefreshableScrollView>
     </SafeAreaView>
   );

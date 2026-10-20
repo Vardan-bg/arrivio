@@ -102,6 +102,24 @@ const HOURS = {
 };
 
 describe('generateSeo', () => {
+  it('preserves cancellation and reschedule history without static availability claims', () => {
+    const cancelled = generateSeo({
+      entity: { kind: 'event', event: event({ status: 'cancelled' }) },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    }).jsonLd[0];
+    expect(cancelled.eventStatus).toBe('https://schema.org/EventCancelled');
+    expect(cancelled.remainingAttendeeCapacity).toBeUndefined();
+    expect((cancelled.offers as Record<string, unknown>).availability).toBeUndefined();
+    expect((cancelled.offers as Record<string, unknown>).name).toBe('Registration');
+    const moved = generateSeo({
+      entity: { kind: 'event', event: event({ previous_starts_at: '2026-04-01T10:00:00Z' }) },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    }).jsonLd[0];
+    expect(moved.eventStatus).toBe('https://schema.org/EventRescheduled');
+    expect(moved.previousStartDate).toBe('2026-04-01T10:00:00Z');
+  });
   it('derives title, description, canonical and hreflang for an org', () => {
     const meta = generateSeo({
       entity: { kind: 'organization', org: org() },

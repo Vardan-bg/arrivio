@@ -6,7 +6,10 @@ import {
 } from '@/lib/public/entities';
 import { restGet } from '@/lib/public/rest';
 import { defaultAttendancePage } from '@/lib/attendance-page';
-jest.mock('@/lib/public/rest', () => ({ restGet: jest.fn() }));
+jest.mock('@/lib/public/rest', () => {
+  const read = jest.fn();
+  return { restGet: read, restGetAll: read };
+});
 const get = jest.mocked(restGet);
 beforeEach(() => jest.clearAllMocks());
 it('attaches the published design to the event SEO payload without reading drafts or history', async () => {
@@ -58,6 +61,8 @@ it('batches layout reads for a large event export while caching the matching pub
   const events = Array.from({ length: 201 }, (_, index) => ({
     id: `event-${index}`,
     queue_id: `queue-${index}`,
+    starts_at: new Date(Date.now() + 86_400_000).toISOString(),
+    ends_at: new Date(Date.now() + 90_000_000).toISOString(),
     queues: null,
   }));
   get

@@ -31,6 +31,7 @@ import { attendanceAnnouncementRoutes } from './routes/attendance-announcements'
 import { placeRoutes } from './routes/places';
 import { operationsRoutes } from './routes/operations';
 import { adminRoutes } from './routes/admin';
+import { discoverabilityRoutes } from './routes/discoverability';
 
 export async function buildApp(
   options: { logger?: boolean; logStream?: { write(message: string): void } } = {},
@@ -75,6 +76,7 @@ export async function buildApp(
   await app.register(placeRoutes);
   await app.register(operationsRoutes);
   await app.register(adminRoutes);
+  await app.register(discoverabilityRoutes);
   await app.register(realtime);
 
   return app;

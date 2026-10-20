@@ -2,16 +2,17 @@
 
 Status: the deployment **architecture is implemented and tested**, but **no host
 is configured and nothing is deployed**. This document defines the contract the
-chosen host must satisfy. It does not add a server or deploy config.
+chosen host must satisfy. An opt-in discovery workflow is now included, disabled
+until explicitly configured. No production domain, account, or CI secrets exist.
 
 ## Architecture
 
 The web build is a static export with two page classes:
 
-| Class | Examples | Output |
-|---|---|---|
-| Public SEO pages (SSG) | `/{locale}`, `/{locale}/browse`, `/{locale}/browse/{category}`, `/{locale}/browse/org/{id}`, `/{locale}/org/{id}`, `/{locale}/queues/{id}`, `/{locale}/events/{id}`, `/{locale}/features`, `/{locale}/features/{kind}` | real HTML per locale, generated at build time |
-| Client-only routes | private `(app)` routes, `/{locale}/owner/queues/{id}/*`, `/{locale}/operator/queues/{id}/*`, `/{locale}/organizations/{id}/*`, `/{locale}/monitor/{id}/*`, `/{locale}/verify/{queueId}/{code}`, `/{locale}/queues/{id}/book`, `/{locale}/queues/{id}/watch`, `/{locale}/queues/{id}/operator/*`, `/{locale}/user/clients/{id}`, legacy `/attendance/{id}` | `dist/app-shell.html`, rendered client-side |
+| Class                  | Examples                                                                                                                                                                                                                                                                                                                                                  | Output                                        |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Public SEO pages (SSG) | `/{locale}`, `/{locale}/browse`, `/{locale}/browse/{category}`, `/{locale}/browse/org/{id}`, `/{locale}/org/{id}`, `/{locale}/queues/{id}`, `/{locale}/events/{id}`, `/{locale}/features`, `/{locale}/features/{kind}`                                                                                                                                    | real HTML per locale, generated at build time |
+| Client-only routes     | private `(app)` routes, `/{locale}/owner/queues/{id}/*`, `/{locale}/operator/queues/{id}/*`, `/{locale}/organizations/{id}/*`, `/{locale}/monitor/{id}/*`, `/{locale}/verify/{queueId}/{code}`, `/{locale}/queues/{id}/book`, `/{locale}/queues/{id}/watch`, `/{locale}/queues/{id}/operator/*`, `/{locale}/user/clients/{id}`, legacy `/attendance/{id}` | `dist/app-shell.html`, rendered client-side   |
 
 `dist/index.html` is also normalized to the same shell. It is the root
 `<Redirect>` page, so it has no route content and is safe to use as a generic
@@ -34,10 +35,10 @@ HTML file. Do not use a forced rewrite that shadows static files.
 
 These are two different states:
 
-| State | Source | Immediate effect |
-|---|---|---|
-| **Translations published** | `language_resources.published_version = version` + versioned Storage file + `manifest.json` | Runtime UI can fetch/use the language |
-| **SEO deployed** | `npm run build:web` + deployment of `dist/` | Prerendered locale pages, canonical/hreflang, sitemap, robots, and shell `__seo_langs__` exist |
+| State                      | Source                                                                                      | Immediate effect                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Translations published** | `language_resources.published_version = version` + versioned Storage file + `manifest.json` | Runtime UI can fetch/use the language                                                          |
+| **SEO deployed**           | `npm run build:web` + deployment of `dist/`                                                 | Prerendered locale pages, canonical/hreflang, sitemap, robots, and shell `__seo_langs__` exist |
 
 A language must be **enabled and published** to be runtime-supported. A
 **build-exported** language is the subset present in `dist/` after `build:web`.
@@ -237,57 +238,49 @@ frontend route to work around it.
   `/app-shell`, and localized operations-preview/operator paths; the shell also
   carries `noindex,follow`.
 
-## Future publish → CI/CD rebuild
+## Publish → CI/CD rebuild
 
-Not configured yet. When hosting is chosen, the simplest flow is:
+The durable change queue and opt-in workflow are implemented locally. Live
+execution is disabled. After hosting and credentials are configured, the flow is:
 
 ```text
 Admin: Generate translation drafts
   -> Publish selected languages
   -> versioned Storage file + manifest updated
-  -> backend admin endpoint calls a deploy hook (or GitHub repository_dispatch)
+  -> database trigger records a durable change
+  -> the scheduled or manually dispatched CI worker claims a batch
   -> CI runs npm run build:web with the hosted client env
   -> CI deploys dist/ atomically
 ```
 
 Rules:
 
-- Fastify only validates/records the admin action and calls the hook; it must
+- Fastify only validates/records the admin action and serves worker endpoints; it must
   **not** run Expo/Metro or a full SSG build.
-- The hook URL/token are backend-only environment values (planned names:
-  `SEO_DEPLOY_HOOK_URL`, optional `SEO_DEPLOY_HOOK_TOKEN`); no client secret.
-- CI concurrency/debounce is preferable to a new job queue for the first version.
-- If no hook is configured, publishing still updates runtime UI and the admin
-  reports “SEO rebuild not configured”; a developer runs `npm run build:web`.
+- Worker authentication stays in backend/CI environment values; no client secret.
+- The database claim and CI concurrency coalesce changes and retain durable history.
+- Without live configuration, publishing still updates runtime UI and the GEO
+  panel reports “not configured”; a developer runs `npm run build:web` locally.
 - Publishing is eventually consistent: runtime UI may update first, while SEO
   remains on the noindex shell until the rebuild deploys.
 - A clean/atomic deployment is required so disabling a language or removing an
   entity removes its old static pages and hreflang links.
 
-Implementation steps for a future agent:
+Follow the discovery-engine configuration below before enabling the workflow.
+An optional future dispatch hook may reduce the wait after publishing; it must
+call this same pipeline rather than creating a second deployment path.
 
-1. Add a backend admin-only rebuild request (for example
-   `POST /api/admin/seo/rebuild`) that validates `is_admin` and POSTs
-   `SEO_DEPLOY_HOOK_URL`; do not spawn Expo/Metro.
-2. Call the same hook from successful language publish/enable/disable/unpublish
-   actions, after the manifest upload completes.
-3. Add a CI workflow (or host build hook) that checks out the repo, installs
-   dependencies, runs `npm run build:web` with hosted env, and deploys `dist/`.
-4. Configure CI concurrency/debounce; return `queued` or `not_configured` to the
-   admin. A build-status table is optional; add one only if operators need
-   durable history.
-5. Verify the launch checklist above before enabling the hook in production.
 - Admin enable/disable/unpublish is implemented in the Languages tab
   (`PATCH /api/admin/languages/:code`, `POST
-  /api/admin/language-resources/:code/unpublish`). These update the manifest
+/api/admin/language-resources/:code/unpublish`). These update the manifest
   immediately (the active admin session refreshes it fresh; other clients pick
   it up within the 60s manifest cache), so the runtime switcher changes without
   an SSG rebuild. Prerendered pages/hreflang/sitemap still require the next
   `build:web`/deploy.
 
 Locally, keep it manual: `npm run env:local` (or `env:lan`), publish against the
-local stack, then `npm run build:web`; no deploy hook is used. With hosted
-hosting, set the hook only after the CI build and atomic deploy are verified.
+local stack, then `npm run build:web`; no deploy hook is used. Enable hosted
+execution only after the CI build and atomic deploy are verified.
 
 ### Prerequisites for the deferred deployment work
 
@@ -298,8 +291,7 @@ hosting, set the hook only after the CI build and atomic deploy are verified.
 - The `locales` Storage bucket and backend service credentials work in the
   hosted project.
 - CI concurrency configured so repeated publishes coalesce.
-- Backend-only deploy hook secret (`SEO_DEPLOY_HOOK_URL`, optional token) is
-  stored outside the client bundle.
+- Backend-only `DISCOVERY_WORKER_TOKEN` is stored outside the client bundle.
 - Google Search Console access for domain verification and sitemap submission.
 
 ### Launch checklist
@@ -316,7 +308,7 @@ hosting, set the hook only after the CI build and atomic deploy are verified.
 - [ ] `robots.txt` blocks locale-prefixed private routes, `/_sitemap`, `/+not-found`, and `/app-shell`.
 - [ ] Admin indexability toggles are reflected in page robots and the next sitemap build.
 - [ ] Google Search Console verifies the domain and accepts the sitemap index.
-- [ ] Deploy hook (when implemented) reports queued/failed state to the admin; Fastify never runs the build.
+- [ ] Discovery worker reports pending/building/failed/deployed state to the admin; Fastify never runs the build.
 - [ ] Rollback uses the host’s atomic previous deployment; no partial deploy is left serving stale HTML.
 
 ## Maintaining this setup (for future humans and AI agents)
@@ -372,3 +364,191 @@ Then open both a prerendered page (e.g. `/en/queues/<id>`) and a client-only
 page (e.g. `/en/owner/queues/<id>`), refresh both, and switch locale. The
 client-only page must render the app without a React hydration error, and the
 prerendered page must still contain real content in the HTML source.
+
+## Discovery engine: launch configuration and operations
+
+This section is the source of truth for all remaining live work. The implementation
+has only been exercised locally. Do not infer hosting, production migrations, real
+search inclusion, provider visits, or external citation improvements from unit tests.
+
+### Database and service
+
+Apply these migrations after the existing baseline/history is reconciled:
+
+- `20261103000100_discoverability_lifecycle.sql`: reschedule/cancellation history
+  and a frozen public venue when a date is cancelled.
+- `20261103000200_discoverability_engine.sql`: transactional public-change queue,
+  publications, notification retries, immutable audit cohorts and observations.
+- `20261103000300_discovery_channel_checks.sql`: rollback state and simulated
+  access checks.
+
+They have been applied to the local Docker database only. Follow the baseline
+migration repair procedure in AGENTS.md before any hosted migration operation.
+The new internal tables are backend-only with RLS and revoked anonymous/client
+grants. Public facts never contain RSVP identities, recovery links or credentials.
+
+Backend-only settings:
+
+| Setting                         | Purpose                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `DISCOVERY_DEPLOY_ENABLED=true` | Enable worker endpoints and honest publication status after setup        |
+| `DISCOVERY_SITE_URL`            | Exact HTTPS origin of the deployed site; must match the build origin     |
+| `DISCOVERY_WORKER_TOKEN`        | Long random secret shared only with CI; rotate in both places            |
+| `INDEXNOW_KEY`                  | Optional 8–128 character proof-file key; same value at build and backend |
+
+The backend needs its normal hosted database/auth settings. Client and backend must
+use the same Supabase plane. Keep service keys, worker token, hosting token and
+AI-provider keys out of every `EXPO_PUBLIC_*` variable and static artifact.
+
+### Opt-in CI and hosting
+
+`.github/workflows/discoverability.yml` is disabled until the repository variable
+`DISCOVERY_DEPLOY_ENABLED` equals `true`. First create the domain/TLS and Cloudflare
+Pages project, prove the static-first shell rules above, and configure:
+
+- Repository variables: `DISCOVERY_API_URL` (backend origin),
+  `EXPO_PUBLIC_SITE_URL`, `EXPO_PUBLIC_API_URL`,
+  `EXPO_PUBLIC_SUPABASE_URL`, `CLOUDFLARE_PAGES_PROJECT`.
+- Repository secrets: `DISCOVERY_WORKER_TOKEN`,
+  `EXPO_PUBLIC_SUPABASE_ANON_KEY` (public client key, never service role),
+  `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, optionally `INDEXNOW_KEY`.
+- Backend settings from the table above, matching those CI values.
+
+The checked-in worker targets Cloudflare Pages. Select a currently supported
+Node release compatible with the installed Expo and testing dependencies before
+enabling CI; the current workflow uses Node 20 for export only. A different host
+needs a deliberate replacement of the deploy command, retaining the contract.
+No build runs inside Fastify.
+
+The workflow checks every 20 minutes, also on main pushes, manual runs and
+`repository_dispatch: discovery-publish`. It claims pending changes before
+installing dependencies, so an idle timer run does not build. Public changes
+coalesce; counters, private designs and unpublished locale drafts do not trigger
+exports. A timed reconciliation handles event end/horizon boundaries. New commits
+and manual triggers force a publication even without a data change.
+
+Only one publication is building at once, enforced by the DB and workflow
+concurrency. A claim leases for 30 minutes; a failed/expired claim releases its
+specific change IDs. Changes arriving during a build remain pending. CI must
+finish within that lease (current job timeout: 25 minutes). Never enable a second
+independent deploy pipeline for the same origin.
+
+The timer is best-effort, not an urgent withdrawal SLA: GitHub scheduling can be
+late. Cancellation and delisting changes have priority in the queue but still
+require a full build/deploy. Manually dispatch for urgent corrections. If a
+business requires immediate removal, use an edge deny/purge or reconsider SSR.
+Estimate monthly usage from actual changed builds, main pushes and retries;
+20-minute checks can run 2,160 times/month but idle checks do not deploy. Cloudflare
+build quotas and the account's CI-minute budget must be checked before launch.
+
+### Published artifact contract
+
+After export the same sitemap-derived URL set produces:
+
+- HTML with locale-appropriate visible facts and matching JSON-LD/FAQ.
+- Sitemap index and locale sitemaps containing only eligible exported pages.
+- `robots.txt`, a small experimental `llms.txt`, optional IndexNow proof file.
+- `/.well-known/arrivio-discovery.json`, with publication ID, locale set, public
+  fact snapshots and SHA-256 hashes of the actual HTML.
+
+The worker checks audit errors, 20,000 total files and 25 MiB per file before
+deploying. The manifest itself also has a 25 MiB acceptance limit. Serve the
+sidecar and proof file as static files, not shell rewrites. Disable HTML
+minification/rewriting features which alter bytes after export; hash verification
+will reject them. Use CDN caching that revalidates the sidecar and HTML on deploy.
+
+A build/deploy command returning success is insufficient: the completion endpoint
+fetches the sidecar from the configured site origin and verifies a bounded sample
+of actual HTML hashes. Only then are the claimed changes acknowledged and URL
+deltas queued for IndexNow. Full site crawling is not claimed by this sample.
+The admin displays pending/building/failed/deployed separately from external
+search indexing. A manual local build with a generated ID is not a publication.
+
+Scheduled notification retries survive restarts. IndexNow verifies the public
+key proof, submits only changed/removed public URLs in bounded batches and backs
+off failures. HTTP 200/202 means accepted submission, never proven indexing or
+AI citation. Test this with the selected domain before switching it on.
+
+### Search, training and WAF
+
+The versioned crawler registry is `backend/src/shared/discovery-crawlers.json`.
+Recheck its linked first-party documentation before launch and periodically
+afterwards; tokens and provider rules evolve. No hardcoded UA version or IP list
+is used.
+
+`DISCOVERY_TRAINING_POLICY` is a build setting: `inherit` (default, no new
+training opt-out) or `deny`. Choose it deliberately before launch. Search/fetch
+agents keep the same private-route restrictions as the wildcard group: a specific
+allow rule must not silently open action paths. Robots rules guide cooperative
+crawlers; authentication/RLS enforce privacy.
+
+Some controls combine training with other usage. In particular Google-Extended
+also controls specified Gemini/Vertex grounding uses; rejecting it is not a
+pure training-only change. Applebot-Extended is likewise a product token rather
+than a separate HTTP crawler. User-triggered fetches have provider-specific
+robots behavior. Do not promise that a blanket deny preserves every AI surface.
+This project's policy does not bypass consent, paywalls or access controls.
+
+Configure WAF/CDN from each provider's current official IP or verification
+instructions. A user-agent string is spoofable: never turn a UA-only match into
+a firewall allowlist or label it a verified provider visit. The admin probe sends
+an explicitly simulated UA from our backend; its result means only that sample
+requests returned the expected bytes. Real crawler visits require trusted edge
+logs plus official IP/rDNS validation. Edge log ingestion and a verified-visit
+metric are not configured in this MVP.
+
+Verify domain ownership in Google Search Console and Bing Webmaster Tools, submit
+the sitemap index, inspect representative en/es entity URLs, confirm robots/WAF
+access with the providers' tools and record actual coverage/crawl evidence.
+There is no universal sitemap submission endpoint for every AI product.
+`llms.txt` is experimental and conveys no ranking/citation guarantee.
+
+### Failure, retry and rollback
+
+Keep the previous atomic deployment on build/check failure. The queue remains
+pending or returns to retry, and the admin shows failure. If deploy succeeded but
+verification failed, inspect origin/cache/rules and retry completion while its
+claim remains active; otherwise publish a fresh build. Do not acknowledge an
+unverified artifact manually in SQL.
+
+For rollback:
+
+1. Disable/stop the workflow and wait for any in-flight publication to finish or
+   fail; a rollback callback refuses a concurrent build.
+2. Restore the previous complete Cloudflare deployment atomically, including
+   its original sidecar and proof file. Confirm the site origin serves that ID.
+3. A trusted backend/CI operator sends an authenticated
+   `POST /api/internal/discoverability/rollback` with `{"id":"RESTORED_PUBLICATION_UUID"}`.
+   The normal complete endpoint is idempotent and does not perform rollback.
+4. The rollback endpoint re-fetches and verifies the restored artifact, records
+   it as current, resets changed/removed URL notifications and queues reconciliation.
+5. Correct the code/data that caused the failure before re-enabling the workflow;
+   otherwise the next build can immediately reintroduce the bad version.
+
+Keep sufficient publication manifests/CI logs for the pilot and rollback window.
+Establish a retention job and storage budget before sustained production use:
+there is no automatic retention deletion yet. Store answer observations only for
+authorized owners/admins; do not paste private customer data into manual audits.
+
+### Public GEO pilot
+
+Choose representative organizations and events/locales, including a cancellation,
+and complete one baseline plus a follow-up after a concrete content improvement.
+Use the owner panel's frozen question cohort across the same selected products.
+Record the actual product/version, date, answer, source links, and explicit fact
+checks; record unavailable/error outcomes too. Repeating reuses the original
+queries, even if page facts change. A new topic requires a new cohort.
+
+The default topic is a description excerpt, not automatic keyword research.
+Enter a natural, neutral subject without the brand for meaningful discovery
+tests. Evaluate branded, discovery and direct-URL extraction separately; the
+headline citation rate uses discovery queries only. Compare exact-entity and
+site citations; missing checks stay unknown, and competitor share needs a declared
+reference set. No local synthetic test demonstrates a real citation lift.
+Use analytics to verify referral attribution independently of answer observations.
+
+Before launch prove: origin/plane guards; migrations/RLS; private direct-link
+noindex shell; static-file precedence; actual export/hash verification;
+language disable/delist removal; concurrent changes; failed build/retry; IndexNow
+proof/acceptance; rollback; simulated-vs-verified crawl labeling; and the live
+baseline/follow-up. Native owner-screen device review remains required separately.

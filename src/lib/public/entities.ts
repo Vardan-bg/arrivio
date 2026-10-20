@@ -1,5 +1,7 @@
 import { seoDataId } from '@/lib/seo/data-id';
-import { restGet } from '@/lib/public/rest';
+import { restGet, restGetAll } from '@/lib/public/rest';
+import { eventInExportWindow } from '@/lib/seo/eligibility';
+import { discoveryLocales } from '@/lib/discoverability';
 import {
   normalizeAttendancePage,
   defaultAttendancePage,
@@ -21,6 +23,7 @@ export type Translation = {
 };
 
 export type PublicOrgRef = {
+  website?: string | null;
   id: string;
   status: string | null;
   is_indexable: boolean;
@@ -80,6 +83,13 @@ export type PublicQueue = {
 };
 
 export type PublicEvent = {
+  previous_starts_at?: string | null;
+  cancelled_at?: string | null;
+  cancelled_venue?: {
+    latitude: number | null;
+    longitude: number | null;
+    translations: Translation[];
+  } | null;
   page?: PublishedAttendancePage | null;
   id: string;
   queue_id: string;
@@ -87,7 +97,7 @@ export type PublicEvent = {
   ends_at: string;
   timezone: string | null;
   capacity: number | null;
-  going_count: number | null;
+  going_count?: number | null;
   status: string;
   queues: PublicQueue | null;
 };
@@ -142,7 +152,7 @@ export function localizeByName(
 const TRANSLATION_FIELDS =
   'locale,name,description,address,city,state_region,postcode,country,country_code';
 
-const ORG_REF_SELECT = `id,status,is_indexable,latitude,longitude,default_locale,organization_translations(${TRANSLATION_FIELDS})`;
+const ORG_REF_SELECT = `id,status,is_indexable,latitude,longitude,default_locale,website,organization_translations(${TRANSLATION_FIELDS})`;
 
 const ORG_SELECT =
   'id,status,category,latitude,longitude,contact_email,contact_phone,website,logo_svg,default_locale,is_indexable,updated_at,' +
@@ -155,7 +165,7 @@ const QUEUE_SELECT =
   'queue_assignments(id,name,description,parent_id,sort_order,scope,queue_assignment_translations(locale,name,description))';
 
 const EVENT_SELECT =
-  'id,queue_id,starts_at,ends_at,timezone,capacity,going_count,status,' +
+  'id,queue_id,starts_at,ends_at,timezone,capacity,status,previous_starts_at,cancelled_at,cancelled_venue,' +
   'queues!inner(id,status,visibility,category,mode,latitude,longitude,is_paid,ticket_price,currency,cover_image_url,organization_id,working_hours,default_locale,is_indexable,updated_at,' +
   `organizations(${ORG_REF_SELECT}),` +
   `queue_translations(${TRANSLATION_FIELDS}),` +
@@ -186,11 +196,21 @@ export async function getPublicEvent(id: string): Promise<PublicEvent | null> {
   const rows = await restGet<PublicEvent[]>('attendance_occurrences', {
     select: EVENT_SELECT,
     id: `eq.${id}`,
-    status: 'eq.active',
+    status: 'in.(active,closed,cancelled)',
     limit: '1',
   });
   if (rows[0]) await attachPublishedPages(rows);
   return rows[0] ?? null;
+}
+
+export function eventVenueText(event: PublicEvent, locale: string): LocalizedText | null {
+  const queue = event.queues;
+  if (!queue) return null;
+  const rows =
+    event.status === 'cancelled' && event.cancelled_venue
+      ? event.cancelled_venue.translations
+      : queue.queue_translations;
+  return localizeByName(rows, locale, queue.default_locale);
 }
 
 /** Public-only table; drafts and historical snapshots cannot enter SEO payloads. */
@@ -261,11 +281,7 @@ export function readInitial<T>(cacheKey: string): T | null {
 }
 
 function translationLocales(defaultLocale: string, translations: Translation[]): string[] {
-  const set = new Set<string>([defaultLocale]);
-  for (const t of translations) {
-    if (t.name || t.description) set.add(t.locale);
-  }
-  return [...set];
+  return discoveryLocales(defaultLocale, translations);
 }
 
 export type PageRef = { id: string; locales: string[] };
@@ -274,10 +290,9 @@ let orgPagesPromise: Promise<PageRef[]> | null = null;
 /** Fetch + cache all public organizations once; returns ids with their locales. */
 export function primeOrganizationPages(): Promise<PageRef[]> {
   orgPagesPromise ??= (async () => {
-    const rows = await restGet<PublicOrganization[]>('organizations', {
+    const rows = await restGetAll<PublicOrganization>('organizations', {
       select: ORG_SELECT,
       status: 'eq.confirmed',
-      limit: '5000',
     });
     for (const o of rows) entityCache.set(`organization:${o.id}`, o);
     return rows.map((o) => ({
@@ -291,12 +306,11 @@ export function primeOrganizationPages(): Promise<PageRef[]> {
 let queuePagesPromise: Promise<PageRef[]> | null = null;
 export function primeQueuePages(): Promise<PageRef[]> {
   queuePagesPromise ??= (async () => {
-    const rows = await restGet<PublicQueue[]>('queues', {
+    const rows = await restGetAll<PublicQueue>('queues', {
       select: QUEUE_SELECT,
       status: 'eq.active',
       visibility: 'eq.listed',
       organization_id: 'not.is.null',
-      limit: '5000',
     });
     for (const q of rows) entityCache.set(`queue:${q.id}`, q);
     return rows.map((q) => ({
@@ -310,12 +324,12 @@ export function primeQueuePages(): Promise<PageRef[]> {
 let eventPagesPromise: Promise<PageRef[]> | null = null;
 export function primeEventPages(): Promise<PageRef[]> {
   eventPagesPromise ??= (async () => {
-    const rows = await restGet<PublicEvent[]>('attendance_occurrences', {
+    const fetched = await restGetAll<PublicEvent>('attendance_occurrences', {
       select: EVENT_SELECT,
-      status: 'eq.active',
-      ends_at: `gt.${new Date().toISOString()}`,
-      limit: '5000',
+      status: 'in.(active,closed,cancelled)',
+      starts_at: `lte.${new Date(Date.now() + 180 * 86_400_000).toISOString()}`,
     });
+    const rows = fetched.filter((event) => eventInExportWindow(event));
     await attachPublishedPages(rows);
     for (const e of rows) entityCache.set(`event:${e.id}`, e);
     return rows.map((e) => ({

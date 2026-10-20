@@ -6,6 +6,7 @@ import type {
   PublicQueue,
 } from '@/lib/public/entities';
 import { SITE_URL, localizedUrl } from '@/lib/seo/site';
+import { publicHttpUrl } from '@/lib/discoverability';
 
 const SITE_NAME = 'Arrivio';
 
@@ -44,13 +45,13 @@ function areaServed(source: { city?: string | null; country?: string | null }): 
   return { '@type': source.city ? 'City' : 'Country', name };
 }
 
-function offers(queue: PublicQueue, url: string): JsonLd | undefined {
-  if (!queue.is_paid || queue.ticket_price == null) return undefined;
+function offers(queue: PublicQueue, url: string, locale: string): JsonLd | undefined {
+  if (queue.is_paid && (queue.ticket_price == null || !queue.currency)) return undefined;
   return {
     '@type': 'Offer',
-    price: queue.ticket_price,
-    priceCurrency: queue.currency ?? 'USD',
-    availability: 'https://schema.org/InStock',
+    name: locale.startsWith('es') ? 'Inscripción' : 'Registration',
+    price: queue.is_paid ? queue.ticket_price : 0,
+    ...(queue.currency ? { priceCurrency: queue.currency } : {}),
     url,
   };
 }
@@ -100,10 +101,7 @@ export function openingHours(workingHours: unknown): JsonLd[] | undefined {
  * FAQPage node. The questions/answers must also be **visible** on the page —
  * Google ignores (and can penalise) markup whose content is not on the page.
  */
-export function faqJsonLd(
-  items: { question: string; answer: string }[],
-  locale: string,
-): JsonLd {
+export function faqJsonLd(items: { question: string; answer: string }[], locale: string): JsonLd {
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -137,6 +135,7 @@ export function organizationJsonLd(
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
+    '@id': `${SITE_URL}/org/${org.id}#entity`,
     name,
     ...(description ? { description } : {}),
     url,
@@ -146,9 +145,8 @@ export function organizationJsonLd(
     ...(areaServed(text) ? { areaServed: areaServed(text) } : {}),
     ...(org.contact_phone ? { telephone: org.contact_phone } : {}),
     ...(org.contact_email ? { email: org.contact_email } : {}),
-    ...(org.website ? { sameAs: [org.website] } : {}),
+    ...(publicHttpUrl(org.website) ? { sameAs: [publicHttpUrl(org.website)] } : {}),
     ...(contactPoint ? { contactPoint } : {}),
-    knowsLanguage: [locale],
     inLanguage: locale,
   };
 }
@@ -169,6 +167,7 @@ export function queueJsonLd(
       ? {
           '@type': 'Organization',
           name: orgText.name,
+          ...(org.id ? { '@id': `${SITE_URL}/org/${org.id}#entity` } : {}),
           ...(org.id ? { url: localizedUrl(locale, `/org/${org.id}`) } : {}),
           ...(postalAddress(orgText) ? { address: postalAddress(orgText) } : {}),
         }
@@ -176,14 +175,17 @@ export function queueJsonLd(
   return {
     '@context': 'https://schema.org',
     '@type': 'Service',
+    '@id': `${SITE_URL}/queues/${queue.id}#entity`,
     name,
     ...(description ? { description } : {}),
     url,
     ...(provider ? { provider } : {}),
     ...(areaServed(text) ? { areaServed: areaServed(text) } : {}),
     ...(hours ? { hoursAvailable: hours } : {}),
-    ...(imageObject(queue.cover_image_url, name) ? { image: imageObject(queue.cover_image_url, name) } : {}),
-    ...(offers(queue, url) ? { offers: offers(queue, url) } : {}),
+    ...(imageObject(queue.cover_image_url, name)
+      ? { image: imageObject(queue.cover_image_url, name) }
+      : {}),
+    ...(offers(queue, url, locale) ? { offers: offers(queue, url, locale) } : {}),
     inLanguage: locale,
   };
 }
@@ -198,36 +200,56 @@ export function eventJsonLd(
   locale: string,
 ): JsonLd {
   const q = event.queues;
+  const snapshot = event.status === 'cancelled' ? event.cancelled_venue : null;
+  const historic =
+    snapshot?.translations.find((row) => row.locale === locale) ??
+    snapshot?.translations.find((row) => row.locale === q?.default_locale);
+  const venueText = historic ? { ...queueText, ...historic } : queueText;
   const hours = q ? openingHours(q.working_hours) : undefined;
   const place: JsonLd | undefined = q
     ? {
         '@type': 'Place',
-        ...(queueText?.name ? { name: queueText.name } : {}),
-        ...(queueText && postalAddress(queueText) ? { address: postalAddress(queueText) } : {}),
-        ...(geo(q) ? { geo: geo(q) } : {}),
+        '@id': `${SITE_URL}/queues/${q.id}#place`,
+        ...(venueText?.name ? { name: venueText.name } : {}),
+        ...(venueText && postalAddress(venueText) ? { address: postalAddress(venueText) } : {}),
+        ...(geo(snapshot ?? q) ? { geo: geo(snapshot ?? q) } : {}),
         ...(hours ? { openingHoursSpecification: hours } : {}),
       }
     : undefined;
-  const offer = q ? offers(q, localizedUrl(locale, `/events/${event.id}`)) : undefined;
+  const offer = q ? offers(q, localizedUrl(locale, `/events/${event.id}`), locale) : undefined;
   return {
     '@context': 'https://schema.org',
     '@type': 'Event',
+    '@id': `${SITE_URL}/events/${event.id}#entity`,
     name,
     ...(description ? { description } : {}),
     startDate: event.starts_at,
     endDate: event.ends_at,
-    eventStatus: 'https://schema.org/EventScheduled',
+    eventStatus: `https://schema.org/${event.status === 'cancelled' ? 'EventCancelled' : event.previous_starts_at ? 'EventRescheduled' : 'EventScheduled'}`,
+    ...(event.previous_starts_at ? { previousStartDate: event.previous_starts_at } : {}),
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     url: localizedUrl(locale, `/events/${event.id}`),
-    ...(imageObject(q?.cover_image_url, name) ? { image: imageObject(q?.cover_image_url, name) } : {}),
+    ...(imageObject(q?.cover_image_url, name)
+      ? { image: imageObject(q?.cover_image_url, name) }
+      : {}),
     ...(place ? { location: place } : {}),
-    ...(orgText?.name ? { organizer: { '@type': 'Organization', name: orgText.name } } : {}),
+    ...(orgText?.name
+      ? {
+          organizer: {
+            '@type': 'Organization',
+            name: orgText.name,
+            ...(q?.organizations
+              ? {
+                  '@id': `${SITE_URL}/org/${q.organizations.id}#entity`,
+                  url: localizedUrl(locale, `/org/${q.organizations.id}`),
+                }
+              : {}),
+          },
+        }
+      : {}),
     ...(event.capacity != null
       ? {
           maximumAttendeeCapacity: event.capacity,
-          ...(event.going_count != null
-            ? { remainingAttendeeCapacity: Math.max(0, event.capacity - event.going_count) }
-            : {}),
         }
       : {}),
     isAccessibleForFree: !(q?.is_paid ?? false),
@@ -236,10 +258,7 @@ export function eventJsonLd(
   };
 }
 
-export function breadcrumbJsonLd(
-  items: { name: string; path: string }[],
-  locale: string,
-): JsonLd {
+export function breadcrumbJsonLd(items: { name: string; path: string }[], locale: string): JsonLd {
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',

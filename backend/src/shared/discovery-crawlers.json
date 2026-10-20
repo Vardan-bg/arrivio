@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "checkedAt": "2026-10-20",
+  "providers": [
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "source": "https://developers.openai.com/api/docs/bots",
+      "agents": [
+        { "token": "OAI-SearchBot", "roles": ["search"] },
+        { "token": "ChatGPT-User", "roles": ["fetch"], "robots": "may_not_apply" },
+        { "token": "GPTBot", "roles": ["training"] }
+      ]
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "source": "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
+      "agents": [
+        { "token": "Claude-SearchBot", "roles": ["search"] },
+        { "token": "Claude-User", "roles": ["fetch"], "robots": "respected" },
+        { "token": "ClaudeBot", "roles": ["training"] }
+      ]
+    },
+    {
+      "id": "google",
+      "name": "Google",
+      "source": "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers",
+      "agents": [
+        { "token": "Googlebot", "roles": ["search"] },
+        { "token": "Google-Extended", "roles": ["training", "grounding"], "productToken": true }
+      ]
+    },
+    {
+      "id": "microsoft",
+      "name": "Microsoft Bing",
+      "source": "https://www.bing.com/webmasters/help/how-to-verify-bingbot-3905dc26",
+      "agents": [{ "token": "bingbot", "roles": ["search"] }]
+    },
+    {
+      "id": "perplexity",
+      "name": "Perplexity",
+      "source": "https://docs.perplexity.ai/docs/resources/perplexity-crawlers",
+      "agents": [
+        { "token": "PerplexityBot", "roles": ["search"] },
+        { "token": "Perplexity-User", "roles": ["fetch"], "robots": "may_not_apply" }
+      ]
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral",
+      "source": "https://docs.mistral.ai/robots",
+      "agents": [
+        { "token": "MistralAI-Index", "roles": ["search"] },
+        { "token": "MistralAI-User", "roles": ["fetch"] },
+        { "token": "MistralAI-Training", "roles": ["training"] }
+      ]
+    },
+    {
+      "id": "apple",
+      "name": "Apple",
+      "source": "https://support.apple.com/en-gb/119829",
+      "agents": [
+        { "token": "Applebot", "roles": ["search"] },
+        { "token": "Applebot-Extended", "roles": ["training"], "productToken": true }
+      ]
+    },
+    {
+      "id": "duckduckgo",
+      "name": "DuckDuckGo",
+      "source": "https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot",
+      "agents": [{ "token": "DuckAssistBot", "roles": ["search"] }]
+    },
+    {
+      "id": "commoncrawl",
+      "name": "Common Crawl",
+      "source": "https://blog.commoncrawl.org/ccbot",
+      "agents": [{ "token": "CCBot", "roles": ["dataset"] }]
+    }
+  ]
+}

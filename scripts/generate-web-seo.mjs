@@ -1,4 +1,9 @@
-import { organizationIndexable, queueIndexable, eventIndexable } from '../src/lib/seo/eligibility.mjs';
+import {
+  organizationIndexable,
+  queueIndexable,
+  eventIndexable,
+  eventInExportWindow,
+} from '../src/lib/seo/eligibility.mjs';
 // Post-export SEO build step for the static site.
 //
 // After `expo export` produces `dist/`, this:
@@ -26,6 +31,10 @@ import {
   rmSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { discoveryRobots, writeDiscoveryArtifacts } from './discovery-artifacts.mjs';
+const crawlerRegistry = JSON.parse(
+  readFileSync('backend/src/shared/discovery-crawlers.json', 'utf8'),
+);
 
 const DIST = 'dist';
 const APP_SHELL_FILE = 'app-shell.html';
@@ -101,6 +110,7 @@ const INTERNAL_AREAS = [
   'verify',
   'invitations',
   'account',
+  'discoverability',
 ];
 
 const INTERNAL_DISALLOW = [
@@ -110,7 +120,7 @@ const INTERNAL_DISALLOW = [
   ...INTERNAL_AREAS.map((area) => `/${area}`),
 ];
 
-async function rest(resource, params) {
+async function restPage(resource, params) {
   const query = Object.entries(params)
     .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
     .join('&');
@@ -119,6 +129,26 @@ async function rest(resource, params) {
   });
   if (!res.ok) throw new Error(`REST ${resource} -> ${res.status}`);
   return res.json();
+}
+
+async function rest(resource, params) {
+  if (!['organizations', 'queues', 'attendance_occurrences'].includes(resource))
+    return restPage(resource, params);
+  const rows = [];
+  let cursor = '';
+  for (;;) {
+    const page = await restPage(resource, {
+      ...params,
+      order: 'id.asc',
+      limit: '500',
+      ...(cursor ? { id: `gt.${cursor}` } : {}),
+    });
+    if (!page.length) return rows;
+    const next = page[page.length - 1].id;
+    if (!next || next <= cursor) throw new Error(`REST ${resource}: pagination did not advance`);
+    rows.push(...page);
+    cursor = next;
+  }
 }
 
 export function localized(locale, path) {
@@ -153,7 +183,12 @@ export function pruneArtifacts(distDir) {
   function walk(dir) {
     for (const name of readdirSync(dir)) {
       const full = join(dir, name);
-      if (name === '(app)' || name === '(auth)' || /\[[^\]]+\]/.test(name)) {
+      if (
+        name === '(app)' ||
+        name === '(auth)' ||
+        name === '_sitemap.html' ||
+        /\[[^\]]+\]/.test(name)
+      ) {
         rmSync(full, { recursive: true, force: true });
         removed++;
         continue;
@@ -251,7 +286,9 @@ export function injectSeoLangs(html, locales = []) {
     locales,
   ).replace(/</g, '\\u003c')}</script>`;
   const existing = /<script\b[^>]*\bid=["']__seo_langs__["'][^>]*>[\s\S]*?<\/script>/i;
-  return existing.test(html) ? html.replace(existing, script) : html.replace(/<\/head>/i, `${script}</head>`);
+  return existing.test(html)
+    ? html.replace(existing, script)
+    : html.replace(/<\/head>/i, `${script}</head>`);
 }
 
 /** Inject the build-time static-route robots map into every HTML document. */
@@ -260,9 +297,10 @@ export function injectStaticIndexing(html, indexing = {}) {
   const script = `<script type="application/json" id="__seo_static_index__">${JSON.stringify(
     indexing,
   ).replace(/</g, '\\u003c')}</script>`;
-  const existing =
-    /<script\b[^>]*\bid=["']__seo_static_index__["'][^>]*>[\s\S]*?<\/script>/i;
-  return existing.test(html) ? html.replace(existing, script) : html.replace(/<\/head>/i, `${script}</head>`);
+  const existing = /<script\b[^>]*\bid=["']__seo_static_index__["'][^>]*>[\s\S]*?<\/script>/i;
+  return existing.test(html)
+    ? html.replace(existing, script)
+    : html.replace(/<\/head>/i, `${script}</head>`);
 }
 
 /**
@@ -352,7 +390,9 @@ export function sitemapXml(urls) {
       const alts = u.alternates
         .map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${a.href}"/>`)
         .join('\n');
-      const lastmod = u.lastmod ? `\n    <lastmod>${new Date(u.lastmod).toISOString()}</lastmod>` : '';
+      const lastmod = u.lastmod
+        ? `\n    <lastmod>${new Date(u.lastmod).toISOString()}</lastmod>`
+        : '';
       const images = (u.images ?? [])
         .map((src) => `    <image:image>\n      <image:loc>${src}</image:loc>\n    </image:image>`)
         .join('\n');
@@ -364,7 +404,10 @@ export function sitemapXml(urls) {
 
 export function sitemapIndexXml(locales, lastmod) {
   const body = locales
-    .map((code) => `  <sitemap>\n    <loc>${SITE}/sitemaps/${code}.xml</loc>\n    <lastmod>${lastmod}</lastmod>\n  </sitemap>`)
+    .map(
+      (code) =>
+        `  <sitemap>\n    <loc>${SITE}/sitemaps/${code}.xml</loc>\n    <lastmod>${lastmod}</lastmod>\n  </sitemap>`,
+    )
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</sitemapindex>\n`;
 }
@@ -380,7 +423,7 @@ export function robotsTxt(locales = []) {
   const disallow = [...INTERNAL_DISALLOW, ...localizedAreas, ...localizedActions]
     .map((p) => `Disallow: ${p}`)
     .join('\n');
-  return `User-agent: *\nAllow: /\n${disallow}\n\nSitemap: ${SITE}/sitemap.xml\n`;
+  return `User-agent: *\nAllow: /\n${disallow}\n\n${discoveryRobots(crawlerRegistry, disallow, env.DISCOVERY_TRAINING_POLICY ?? 'inherit')}\nSitemap: ${SITE}/sitemap.xml\n`;
 }
 
 function rewriteHtmlLang(languages) {
@@ -436,7 +479,8 @@ export async function indexableMeta(read = rest) {
   // Filters reduce the payload; shared predicates also validate parent policy.
   // Do not rely on RLS to enforce indexing: readable direct links may be unlisted.
   const queues = await read('queues', {
-    select: 'id,status,visibility,is_indexable,updated_at,cover_image_url,organizations(status,is_indexable)',
+    select:
+      'id,status,visibility,is_indexable,updated_at,cover_image_url,organizations(status,is_indexable)',
     status: 'eq.active',
     visibility: 'eq.listed',
     organization_id: 'not.is.null',
@@ -452,13 +496,14 @@ export async function indexableMeta(read = rest) {
   }
 
   const events = await read('attendance_occurrences', {
-    select: 'id,status,updated_at,queues!inner(status,visibility,is_indexable,cover_image_url,organizations(status,is_indexable))',
-    status: 'eq.active',
+    select:
+      'id,status,starts_at,ends_at,cancelled_at,updated_at,queues!inner(status,visibility,is_indexable,cover_image_url,organizations(status,is_indexable))',
+    status: 'in.(active,closed,cancelled)',
     'queues.is_indexable': 'eq.true',
     limit: '5000',
   });
   for (const e of events) {
-    if (!eventIndexable(e)) continue;
+    if (!eventIndexable(e) || (e.starts_at && !eventInExportWindow(e))) continue;
     meta.set(`/events/${e.id}`, {
       lastmod: e.updated_at,
       images: e.queues?.cover_image_url ? [e.queues.cover_image_url] : [],
@@ -470,8 +515,10 @@ export async function indexableMeta(read = rest) {
 
 async function main() {
   assertDeployableSiteUrl();
-  if (!existsSync(DIST)) throw new Error('dist/ not found — run `expo export --platform web` first');
-  if (!SUPABASE_URL || !ANON) throw new Error('Missing EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY');
+  if (!existsSync(DIST))
+    throw new Error('dist/ not found — run `expo export --platform web` first');
+  if (!SUPABASE_URL || !ANON)
+    throw new Error('Missing EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY');
 
   const pruned = pruneArtifacts(DIST);
 
@@ -529,6 +576,10 @@ async function main() {
   writeFileSync(join(DIST, 'robots.txt'), robotsTxt(buildLocales));
 
   const rewritten = rewriteHtmlLang(languages);
+  writeDiscoveryArtifacts(DIST, entries, SITE, {
+    publicationId: env.DISCOVERY_PUBLICATION_ID,
+    indexNowKey: env.INDEXNOW_KEY,
+  });
   console.log(
     `[seo] pruned ${pruned} artifacts; ${APP_SHELL_FILE} written; locales: ${locales.join(', ')}; ${urlCount} urls across ${locales.length} sitemaps; ${rewritten} html files localized; robots.txt written`,
   );

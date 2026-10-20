@@ -53,6 +53,7 @@ describe('sitemap entity eligibility', () => {
       `/org/${orgId}`,
       `/queues/${queueId}`,
       `/events/${queueId}-active`,
+      `/events/${queueId}-cancelled`,
     ];
     expect([...meta.keys()].sort()).toEqual(expected.sort());
     expect(meta.get(`/queues/${queueId}`).images).toEqual(['https://img.example/cover.jpg']);
@@ -72,7 +73,7 @@ describe('sitemap entity eligibility', () => {
     );
     for (const locale of ['en', 'es']) {
       const urls = entries.get(locale)!;
-      expect(urls).toHaveLength(4);
+      expect(urls).toHaveLength(5);
       expect(
         urls.every((u: { loc: string }) =>
           expected.some((path) => u.loc.endsWith(`/${locale}${path}`)),

@@ -34,6 +34,7 @@ import {
   localizeByName,
   primeEventPages,
   readInitial,
+  eventVenueText,
   type PublicEvent,
 } from '@/lib/public/entities';
 
@@ -205,6 +206,7 @@ export default function AttendanceEventScreen() {
   if (!occurrence && publicEvent) {
     const q = publicEvent.queues;
     const qText = q ? localizeByName(q.queue_translations, locale, q.default_locale) : null;
+    const venueText = eventVenueText(publicEvent, locale);
     const name = qText?.name || t('common.appName');
     const org = q?.organizations;
     const orgText = org
@@ -220,7 +222,6 @@ export default function AttendanceEventScreen() {
         }
         titleHref={`${lhref('/queues/', locale)}${publicEvent.queue_id}`}
       >
-        <EntitySeo kind="event" id={id} locale={locale} />
         <AttendancePageRenderer
           document={publicEvent.page?.document ?? defaultAttendancePage()}
           showAvailability={false}
@@ -233,11 +234,11 @@ export default function AttendanceEventScreen() {
             coverImageUrl: q?.cover_image_url,
             organizer: orgText?.name,
             venue: [
-              qText?.address,
-              qText?.city,
-              qText?.state_region,
-              qText?.postcode,
-              qText?.country,
+              venueText?.address,
+              venueText?.city,
+              venueText?.state_region,
+              venueText?.postcode,
+              venueText?.country,
             ]
               .filter(Boolean)
               .join(', '),
@@ -250,6 +251,7 @@ export default function AttendanceEventScreen() {
           }}
           rsvpSlot={<ThemedText>{t('attendance.rsvpTitle')}</ThemedText>}
         />
+        <EntitySeo kind="event" id={id} locale={locale} showAnswers />
       </PublicShell>
     );
   }
@@ -293,7 +295,7 @@ export default function AttendanceEventScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: occurrence.queueName }} />
-      <EntitySeo kind="event" id={id} locale={locale} />
+
       <RefreshableScrollView
         refreshing={refreshing}
         onRefresh={onRefresh}
@@ -434,6 +436,7 @@ export default function AttendanceEventScreen() {
           title={occurrence.queueName}
           description={occurrence.description}
         />
+        <EntitySeo kind="event" id={id} locale={locale} showAnswers />
       </RefreshableScrollView>
     </SafeAreaView>
   );

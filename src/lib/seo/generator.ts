@@ -20,6 +20,7 @@ import {
 import { localizedPath, localizedUrl } from '@/lib/seo/site';
 import { staticRouteIndexable } from '@/lib/seo/route-indexability';
 import type { JsonLd, SeoMeta } from '@/lib/seo/types';
+import { discoveryLocales } from '@/lib/discoverability';
 
 const SITE_NAME = 'Arrivio';
 const DEFAULT_LOCALE = 'en';
@@ -88,11 +89,7 @@ function entityLocales(
   translations: { locale: string; name: string | null; description: string | null }[],
   available: string[],
 ): string[] {
-  const set = new Set<string>([defaultLocale]);
-  for (const t of translations) {
-    if (t.name || t.description) set.add(t.locale);
-  }
-  return [...set].filter((code) => available.includes(code));
+  return discoveryLocales(defaultLocale, translations).filter((code) => available.includes(code));
 }
 
 /** Prefer the requested locale, then the entity default, then any exported one. */
@@ -150,7 +147,7 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
       );
       canonical = localizedUrl(canonicalLocale(locales, locale, entity.org.default_locale), path);
       alternates = buildAlternates(locales, path, entity.org.default_locale);
-      indexable = organizationIndexable(entity.org);
+      indexable = organizationIndexable(entity.org) && locales.includes(locale);
       jsonLd.push(organizationJsonLd(entity.org, t, locale));
       jsonLd.push(
         breadcrumbJsonLd(
@@ -181,7 +178,7 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
       );
       canonical = localizedUrl(canonicalLocale(locales, locale, entity.queue.default_locale), path);
       alternates = buildAlternates(locales, path, entity.queue.default_locale);
-      indexable = queueIndexable(entity.queue);
+      indexable = queueIndexable(entity.queue) && locales.includes(locale);
       const org = entity.queue.organizations;
       const orgText = org
         ? localizeByName(org.organization_translations, locale, org.default_locale)
@@ -211,7 +208,7 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
         : siteLocales;
       canonical = localizedUrl(canonicalLocale(locales, locale, defaultLocale), path);
       alternates = buildAlternates(locales, path, defaultLocale);
-      indexable = eventIndexable(entity.event);
+      indexable = eventIndexable(entity.event) && locales.includes(locale);
       const org = q?.organizations;
       const orgText = org
         ? localizeByName(org.organization_translations, locale, org.default_locale)

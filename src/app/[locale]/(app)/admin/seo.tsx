@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Redirect, Stack } from 'expo-router';
+import { Redirect, Stack, router } from 'expo-router';
+import { lhref } from '@/lib/i18n/href';
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
 
@@ -282,7 +283,11 @@ export default function SeoAdminScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('admin.seoTitle', 'Search indexing') }} />
-      <RefreshableScrollView contentContainerStyle={styles.scroll} refreshing={refreshing} onRefresh={onRefresh}>
+      <RefreshableScrollView
+        contentContainerStyle={styles.scroll}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+      >
         <Segmented
           options={[
             { value: 'indexing', label: t('admin.tabIndexing', 'Indexing') },
@@ -290,6 +295,11 @@ export default function SeoAdminScreen() {
           ]}
           value={tab}
           onChange={setTab}
+        />
+        <Button
+          title={t('discoverability.title')}
+          variant="secondary"
+          onPress={() => router.push(lhref('/admin/discoverability') as never)}
         />
 
         {tab === 'indexing' ? (

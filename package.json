@@ -71,6 +71,8 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "discovery:audit": "node scripts/audit-discoverability.mjs",
+    "discovery:publish": "node scripts/discovery-worker.mjs",
     "start": "expo start --go",
     "start:client": "expo start --dev-client",
     "prestart": "node scripts/switch-env.mjs check",
@@ -114,7 +116,6 @@
     "roots": [
       "<rootDir>/src"
     ],
-
     "setupFiles": [
       "<rootDir>/jest.setup.js"
     ],

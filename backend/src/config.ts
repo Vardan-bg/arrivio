@@ -30,6 +30,12 @@ export const config = {
 
   appWebUrl: optional('APP_WEB_URL', 'http://localhost:8081').replace(/\/$/, ''),
   appDeepLinkScheme: optional('APP_DEEP_LINK_SCHEME', 'arrivio'),
+  discovery: {
+    enabled: optional('DISCOVERY_DEPLOY_ENABLED', 'false') === 'true',
+    siteUrl: optional('DISCOVERY_SITE_URL', '').replace(/\/$/, ''),
+    workerToken: optional('DISCOVERY_WORKER_TOKEN', ''),
+    indexNowKey: optional('INDEXNOW_KEY', ''),
+  },
 
   databaseUrl: required('DATABASE_URL'),
   /** HS256 fallback for legacy tokens; primary verification is ES256 via JWKS. */

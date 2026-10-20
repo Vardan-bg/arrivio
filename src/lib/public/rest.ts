@@ -33,3 +33,25 @@ export async function restGet<T>(
   }
   return (await res.json()) as T;
 }
+
+/** Keyset pagination does not assume the server honours a requested page size. */
+export async function restGetAll<T extends { id: string }>(
+  resource: string,
+  params: Record<string, string | undefined> = {},
+): Promise<T[]> {
+  const rows: T[] = [];
+  let cursor = '';
+  for (;;) {
+    const page = await restGet<T[]>(resource, {
+      ...params,
+      order: 'id.asc',
+      limit: '500',
+      ...(cursor ? { id: `gt.${cursor}` } : {}),
+    });
+    if (!page.length) return rows;
+    const next = page[page.length - 1].id;
+    if (!next || next <= cursor) throw new Error(`REST ${resource}: pagination did not advance`);
+    rows.push(...page);
+    cursor = next;
+  }
+}

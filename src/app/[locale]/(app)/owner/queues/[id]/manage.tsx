@@ -154,59 +154,59 @@ export default function QueueManageScreen() {
   const load = useCallback(async () => {
     if (!id || !user) return;
     getMyOrganization()
-        .then((o) => setMyOrg(o))
-        .catch(() => setMyOrg(null));
-      getQueueById(id).then(async (q) => {
-        if (q) {
-          setName(q.name ?? '');
-          setCoverUrl(q.cover_image_url ?? null);
-          setOrganizationId(q.organization_id ?? null);
-          setVisibility(q.visibility ?? 'listed');
-          setCapacity(q.capacity ? String(q.capacity) : '');
-          setStatus(q.status as 'active' | 'paused' | 'closed');
-          setCategory(q.category ?? 'other');
-          setSlotDuration(String(q.slot_duration ?? DEFAULT_SLOT_DURATION));
-          setCalendarHorizon((q.calendar_horizon as CalendarHorizon) ?? 'month');
-          setMode(q.mode);
-          setMonitorTheme((q as any).monitor_theme ?? 'auto');
-          setMonitorSound((q as any).monitor_sound ?? 'notification-announcement');
+      .then((o) => setMyOrg(o))
+      .catch(() => setMyOrg(null));
+    getQueueById(id).then(async (q) => {
+      if (q) {
+        setName(q.name ?? '');
+        setCoverUrl(q.cover_image_url ?? null);
+        setOrganizationId(q.organization_id ?? null);
+        setVisibility(q.visibility ?? 'listed');
+        setCapacity(q.capacity ? String(q.capacity) : '');
+        setStatus(q.status as 'active' | 'paused' | 'closed');
+        setCategory(q.category ?? 'other');
+        setSlotDuration(String(q.slot_duration ?? DEFAULT_SLOT_DURATION));
+        setCalendarHorizon((q.calendar_horizon as CalendarHorizon) ?? 'month');
+        setMode(q.mode);
+        setMonitorTheme((q as any).monitor_theme ?? 'auto');
+        setMonitorSound((q as any).monitor_sound ?? 'notification-announcement');
 
-          const [local, global] = await Promise.all([
-            getQueueAssignments(id!).catch(() => []),
-            q.organization_id
-              ? getOrgAssignments(q.organization_id).catch(() => [])
-              : Promise.resolve([]),
-          ]);
-          setHasStaffedService([...global, ...local].some((a) => (a.operator_count ?? 0) > 0));
+        const [local, global] = await Promise.all([
+          getQueueAssignments(id!).catch(() => []),
+          q.organization_id
+            ? getOrgAssignments(q.organization_id).catch(() => [])
+            : Promise.resolve([]),
+        ]);
+        setHasStaffedService([...global, ...local].some((a) => (a.operator_count ?? 0) > 0));
 
-          if (
-            q.working_hours &&
-            typeof q.working_hours === 'object' &&
-            !Array.isArray(q.working_hours)
-          ) {
-            const wh = q.working_hours as Record<
-              string,
-              { enabled: boolean; start: string; end: string }
-            >;
-            setWorkingHours((prev) => {
-              const next = { ...prev };
-              for (const d of DAYS) {
-                if (wh[d.key]) next[d.key] = { ...next[d.key], ...wh[d.key] };
-              }
-              return next;
-            });
-          }
+        if (
+          q.working_hours &&
+          typeof q.working_hours === 'object' &&
+          !Array.isArray(q.working_hours)
+        ) {
+          const wh = q.working_hours as Record<
+            string,
+            { enabled: boolean; start: string; end: string }
+          >;
+          setWorkingHours((prev) => {
+            const next = { ...prev };
+            for (const d of DAYS) {
+              if (wh[d.key]) next[d.key] = { ...next[d.key], ...wh[d.key] };
+            }
+            return next;
+          });
         }
-        setLoading(false);
-      });
-      getQueueMonitorCredentials(id!)
-        .then((creds) => {
-          if (creds) {
-            setMonitorEmail(creds.email);
-            setMonitorPassword(creds.password ?? '');
-          }
-        })
-        .catch(() => {});
+      }
+      setLoading(false);
+    });
+    getQueueMonitorCredentials(id!)
+      .then((creds) => {
+        if (creds) {
+          setMonitorEmail(creds.email);
+          setMonitorPassword(creds.password ?? '');
+        }
+      })
+      .catch(() => {});
   }, [id, user]);
 
   useFocusEffect(
@@ -362,6 +362,11 @@ export default function QueueManageScreen() {
           <Button
             title={t('queue.manage.sectionOperators')}
             onPress={() => router.push(`${lhref('')}/owner/queues/${id}/operators` as any)}
+          />
+          <Button
+            title={t('discoverability.title')}
+            variant="secondary"
+            onPress={() => router.push(lhref(`/discoverability/queue/${id}`) as never)}
           />
           {modeCfg.operationsRoom && (
             <PremiumButton
@@ -534,11 +539,12 @@ export default function QueueManageScreen() {
 
       {modeCfg.slots && (
         <CollapsibleSection title={t('queue.slotConfig')}>
-
           {modeCfg.slots && (
             <>
               <ThemedText type="small">{t('queue.horizon.label')}</ThemedText>
-              <ThemedView style={[styles.controlGroup, { backgroundColor: theme.backgroundSelected }]}>
+              <ThemedView
+                style={[styles.controlGroup, { backgroundColor: theme.backgroundSelected }]}
+              >
                 {CALENDAR_HORIZONS.map((h) => (
                   <Pressable
                     key={h.value}

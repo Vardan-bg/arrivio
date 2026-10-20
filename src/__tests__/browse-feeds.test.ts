@@ -7,7 +7,10 @@ import {
 } from '@/lib/public/discovery';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
-jest.mock('@/lib/public/rest', () => ({ restGet: jest.fn() }));
+jest.mock('@/lib/public/rest', () => {
+  const read = jest.fn();
+  return { restGet: read, restGetAll: read };
+});
 const from = jest.requireMock('@/lib/supabase').supabase.from as jest.Mock;
 const restGet = jest.requireMock('@/lib/public/rest').restGet as jest.Mock;
 

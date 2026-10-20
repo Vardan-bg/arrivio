@@ -4,6 +4,12 @@ import Head from 'expo-router/head';
 
 import { seoDataId } from '@/lib/seo/data-id';
 import type { SeoMeta } from '@/lib/seo/types';
+export function serializePublicJson(data: unknown): string {
+  return (JSON.stringify(data) ?? 'null')
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
+}
 
 /**
  * Render a generated `SeoMeta` into the document head. Static export embeds it
@@ -13,8 +19,7 @@ import type { SeoMeta } from '@/lib/seo/types';
 function isSpaShell(): boolean {
   if (typeof document === 'undefined') return false;
   return Boolean(
-    (globalThis as typeof globalThis & { __ARRIVIO_SPA_SHELL__?: boolean })
-      .__ARRIVIO_SPA_SHELL__,
+    (globalThis as typeof globalThis & { __ARRIVIO_SPA_SHELL__?: boolean }).__ARRIVIO_SPA_SHELL__,
   );
 }
 
@@ -102,7 +107,7 @@ export function SeoHead({ meta }: { meta: SeoMeta }) {
           key: `ld-${index}`,
           type: 'application/ld+json',
         },
-        JSON.stringify(node),
+        serializePublicJson(node),
       ),
     );
   });
@@ -128,6 +133,6 @@ export function SeoData({ cacheKey, data }: { cacheKey: string; data: unknown })
   return createElement(
     'script',
     { type: 'application/json', id: seoDataId(cacheKey) },
-    JSON.stringify(data),
+    serializePublicJson(data),
   );
 }

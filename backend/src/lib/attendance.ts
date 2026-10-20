@@ -128,6 +128,16 @@ export type RsvpInput = {
 type DateValue = string | Date;
 
 type OccurrenceDbRow = OccurrenceTranslationColumns & {
+  cancelled_venue?: {
+    translations: {
+      locale: string;
+      address?: string | null;
+      city?: string | null;
+      state_region?: string | null;
+      postcode?: string | null;
+      country?: string | null;
+    }[];
+  } | null;
   id: string;
   queue_id: string;
   category: string;
@@ -237,6 +247,16 @@ function normalizedText(value: string | undefined, maxLength: number): string | 
 
 function mapOccurrence(row: OccurrenceDbRow, locale?: string | null): AttendanceOccurrence {
   const text = localizedOccurrenceText(row, locale);
+  if (row.status === 'cancelled' && row.cancelled_venue) {
+    const historic =
+      row.cancelled_venue.translations.find((item) => item.locale === locale) ??
+      row.cancelled_venue.translations.find((item) => item.locale === row.default_locale);
+    text.address = historic?.address ?? null;
+    text.city = historic?.city ?? null;
+    text.country = historic?.country ?? null;
+    text.stateRegion = historic?.state_region ?? null;
+    text.postcode = historic?.postcode ?? null;
+  }
   return {
     id: row.id,
     queueId: row.queue_id,
@@ -305,7 +325,7 @@ async function occurrenceRows(ids: string[]): Promise<OccurrenceDbRow[]> {
            q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,
            ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
-           ao.status, ao.created_at, ao.updated_at
+           ao.cancelled_venue, ao.status, ao.created_at, ao.updated_at
     from attendance_occurrences ao
     join queues_with_content q on q.id = ao.queue_id
     where ao.id in ${sql(ids)} and q.mode = 'attendance'`;
@@ -542,7 +562,7 @@ export async function listQueueOccurrences(
            q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,
            ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
-           ao.status, ao.created_at, ao.updated_at
+           ao.cancelled_venue, ao.status, ao.created_at, ao.updated_at
     from attendance_occurrences ao
     join queues_with_content q on q.id = ao.queue_id
     where ao.queue_id = ${queueId} and q.mode = 'attendance'
@@ -721,7 +741,7 @@ export async function getNextOccurrenceForQueue(
            q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,
            ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
-           ao.status, ao.created_at, ao.updated_at
+           ao.cancelled_venue, ao.status, ao.created_at, ao.updated_at
     from attendance_occurrences ao
     join queues_with_content q on q.id = ao.queue_id
     where ao.queue_id = ${queueId}
@@ -750,7 +770,7 @@ export async function listPublicQueueOccurrences(
            q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone,
            ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
-           ao.status, ao.created_at, ao.updated_at
+           ao.cancelled_venue, ao.status, ao.created_at, ao.updated_at
     from attendance_occurrences ao
     join queues_with_content q on q.id = ao.queue_id
     where ao.queue_id = ${queueId} and q.mode = 'attendance'
@@ -1121,7 +1141,7 @@ export async function rsvp(
                q.organization_translations, q.organization_default_locale,
                ao.starts_at, ao.ends_at, ao.timezone,
                ao.capacity, ao.going_count, ao.registration_open_at, ao.registration_close_at,
-               ao.status, ao.created_at, ao.updated_at
+               ao.cancelled_venue, ao.status, ao.created_at, ao.updated_at
         from attendance_occurrences ao
         join queues_with_content q on q.id = ao.queue_id
         where ao.id = ${occurrenceId} and q.mode = 'attendance'
