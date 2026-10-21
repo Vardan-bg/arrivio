@@ -30,7 +30,9 @@ export async function getMyTickets(
   return ((data ?? []) as unknown as Row[]).map(({ queue, ...ticket }) => ({
     ...ticket,
     queue: {
-      name: queue ? localizedEntityContent(queue.translations, queue.default_locale, locale).name : null,
+      name: queue
+        ? localizedEntityContent(queue.translations, queue.default_locale, locale).name
+        : null,
     },
   }));
 }
@@ -144,12 +146,12 @@ export async function setTicketClientPaid(ticketId: string, paid: boolean): Prom
  */
 export async function registerWalkin(
   queueId: string,
-  userId: string,
+  userId?: string | null,
   assignmentId?: string | null,
 ): Promise<Ticket | null> {
   const res = await apiFetch<{ ticket: Ticket }>('/api/tickets/walkin', {
     method: 'POST',
-    body: { queueId, userId, assignmentId: assignmentId ?? null },
+    body: { queueId, userId: userId ?? null, assignmentId: assignmentId ?? null },
   });
   return res.ticket;
 }

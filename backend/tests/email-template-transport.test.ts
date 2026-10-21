@@ -65,6 +65,20 @@ describe('code-defined email transport', () => {
     expect(pool.begin).toHaveBeenCalledOnce();
   });
 
+  it('embeds a small inline logo matching the displayed 38x37 box', () => {
+    const png = Buffer.from(EMAIL_LOGO_BASE64, 'base64');
+    expect(png.subarray(0, 8)).toEqual(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    );
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    expect(width).toBeLessThanOrEqual(200);
+    expect(height).toBeLessThanOrEqual(200);
+    // email-layout.ts renders it at 38x37; a very different ratio would squash the mark.
+    expect(Math.abs(width / height - 38 / 37)).toBeLessThan(0.03);
+    expect(png.length).toBeLessThan(32 * 1024);
+  });
+
   it('preserves an older frozen outbox payload without adding or regenerating content', async () => {
     configure();
     const frozen = {

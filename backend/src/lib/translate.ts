@@ -143,13 +143,16 @@ const ALLOWED_LATIN_WORDS = new Set([
   'csv',
   'email',
   'fifo',
+  'faq',
   'gps',
   'hh',
   'id',
+  'km',
   'mb',
   'mm',
   'qr',
   'rsvp',
+  'seo',
   'ui',
   'url',
   'dd',
@@ -159,14 +162,30 @@ const ALLOWED_LATIN_WORDS = new Set([
 const LATIN_WORD_RE = /\p{Script=Latin}[\p{Script=Latin}\p{M}'’]*/gu;
 
 /** Latin words in a non-Latin translation, ignoring tokens that may stay. */
-function latinLeakWords(value: string): string[] {
+function latinLeakWords(value: string, source = ''): string[] {
+  // A language-code example is data, not an untranslated word ("code, e.g. hy").
+  // Require explicit source context rather than allowing every short Latin word.
+  const codes = new Set(
+    [...source.matchAll(/\be\.g\.\s*([a-z]{2,3}(?:-[A-Za-z]{2,4})?)\b/g)].flatMap((match) =>
+      match[1].toLowerCase().split('-'),
+    ),
+  );
+  // Provider names in the English source are product names, not translation
+  // failures. Do not allow arbitrary Latin words just because they occur there.
+  for (const match of source.matchAll(/\b(?:Google|Azure|Pro|Premium|Business|Personal)\b/g))
+    codes.add(match[0].toLowerCase());
+  // "What-if" is the name of the comparison mode, not untranslated prose.
+  if (/\bWhat-if\b/i.test(source)) {
+    codes.add('what');
+    codes.add('if');
+  }
   const stripped = value
     .replace(PLACEHOLDER_RE, ' ')
     .replace(/https?:\/\/\S+/gi, ' ')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, ' ');
   return (stripped.match(LATIN_WORD_RE) ?? [])
     .map((word) => word.toLowerCase())
-    .filter((word) => word.length >= 2 && !ALLOWED_LATIN_WORDS.has(word));
+    .filter((word) => word.length >= 2 && !ALLOWED_LATIN_WORDS.has(word) && !codes.has(word));
 }
 
 /**
@@ -176,7 +195,7 @@ function latinLeakWords(value: string): string[] {
  * locales pass. Mirrors `placeholdersMatch`: a mixed-script value or an
  * untranslated English word fails the locale instead of shipping.
  */
-export function scriptIssue(value: string, locale: string): string | null {
+export function scriptIssue(value: string, locale: string, source = ''): string | null {
   const scripts = LOCALE_SCRIPTS[locale];
   if (!scripts) return null;
   const allowedChar = new RegExp(
@@ -188,7 +207,7 @@ export function scriptIssue(value: string, locale: string): string | null {
   for (const char of value) {
     if (!allowedChar.test(char)) return `unexpected script character "${char}"`;
   }
-  const leaked = latinLeakWords(value);
+  const leaked = latinLeakWords(value, source);
   if (leaked.length > 0) {
     return `untranslated Latin words: ${leaked.slice(0, 3).join(', ')}`;
   }

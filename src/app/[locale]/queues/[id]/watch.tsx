@@ -255,7 +255,7 @@ export default function SlotWatchScreen() {
   );
 
   const selectedTaken = selectedStart ? taken.has(selectedStart) : false;
-  const canAccept = !!selectedCellObj && (!!selectedOffer || !selectedTaken);
+  const canAccept = !occupancyLoading && !!selectedCellObj && (!!selectedOffer || !selectedTaken);
 
   // Ticking countdown to when the reservation lapses (the slot opens to
   // everyone) — the soonest expiry across the pending offers.
@@ -399,6 +399,15 @@ export default function SlotWatchScreen() {
     return out;
   }, [selection, columns.length, rows.length, slotAt]);
 
+  const isRange =
+    !!selection &&
+    (selection.start.col !== selection.end.col || selection.start.row !== selection.end.row);
+  const busySelection =
+    !occupancyLoading &&
+    selectedSlots.length > 0 &&
+    selectedSlots.every((slot) => taken.has(slot.toISOString()));
+  const canSaveAlert = busySelection && !saving;
+
   // Watcher count for the range being edited ("N watching this range").
   const editRange = useMemo<WatcherRange | null>(() => {
     if (selectedSlots.length === 0) return null;
@@ -504,7 +513,7 @@ export default function SlotWatchScreen() {
   }, [editing, offerMode, selectedCellObj, taken, firstFree]);
 
   async function handleSave() {
-    if (selectedSlots.length === 0) return;
+    if (!canSaveAlert) return;
     const first = selectedSlots[0];
     const last = selectedSlots[selectedSlots.length - 1];
     setSaving(true);
@@ -557,7 +566,7 @@ export default function SlotWatchScreen() {
   // Accept the selection: claim the offer if one is selected, otherwise book the
   // free slot. Stop just leaves the screen (offers stay pending until expiry).
   async function handleAccept() {
-    if (!queueId || !selectedCellObj) return;
+    if (!queueId || !selectedCellObj || isRange || !canAccept || saving) return;
     setSaving(true);
     setError(null);
     // Once the claim/book succeeds we navigate away. Do NOT run another
@@ -786,6 +795,7 @@ export default function SlotWatchScreen() {
                   value={selection}
                   onChange={setSelection}
                   showClosed
+                  busyRangesOnly
                 />
               )}
               <ThemedText type="small" themeColor="textSecondary">
@@ -900,11 +910,17 @@ export default function SlotWatchScreen() {
               />
             )}
             <Button
-              title={
-                saving ? t('common.loading') : watch ? t('freedSlots.update') : t('common.save')
-              }
+              title={t('freedSlots.chooseSlot')}
+              accessibilityRole="button"
               fullWidth
-              disabled={saving || selectedSlots.length === 0}
+              disabled={saving || occupancyLoading || isRange || !canAccept}
+              onPress={() => void handleAccept()}
+            />
+            <PremiumButton
+              title={t('freedSlots.saveFreedAlert')}
+              fullWidth
+              loading={saving}
+              disabled={!canSaveAlert}
               onPress={() => void handleSave()}
             />
           </>
@@ -926,6 +942,6 @@ const styles = StyleSheet.create({
   scroll: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   card: { gap: Spacing.two, padding: Spacing.three, borderWidth: 1, borderRadius: Spacing.three },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  footer: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.four },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, padding: Spacing.four },
   accept: { flex: 1 },
 });

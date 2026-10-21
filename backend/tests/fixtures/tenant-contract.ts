@@ -30,6 +30,8 @@ export const tenantContract = {
     'slot_offers',
     'slot_releases',
     'slot_watches',
+    'subscription_promotion_campaigns',
+    'subscription_promotions',
   ],
   publicMetadata: [
     'attendance_occurrences',

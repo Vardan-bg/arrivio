@@ -1,11 +1,13 @@
 import { lhref } from '@/lib/i18n/href';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, Share, StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { copyText } from '@/lib/clipboard';
 
 import { Button } from '@/components/button';
+import { QueuePrintingSettings } from '@/components/queue-printing-settings';
+import { useReceiptPrinter } from '@/hooks/use-receipt-printer';
 import { QRScanner } from '@/components/qr-scanner';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
@@ -28,8 +30,14 @@ import {
   type AttendanceRosterEntry,
 } from '@/lib/api/attendance';
 
-export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
-  const { t } = useTranslation();
+export function AttendanceStaffConsole({
+  queueId,
+  monitor = false,
+}: {
+  queueId: string;
+  monitor?: boolean;
+}) {
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const [occurrence, setOccurrence] = useState<AttendanceOccurrence | null>(null);
   const [roster, setRoster] = useState<AttendanceRoster | null>(null);
@@ -45,6 +53,29 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState<string | null>(null);
+  const [showPrinting, setShowPrinting] = useState(false);
+  const checkingIn = useRef(false);
+  const { print, printing, printError, lastDocument } = useReceiptPrinter(queueId);
+
+  async function printBadge(
+    entry?: Pick<AttendanceRosterEntry, 'guestName' | 'firstName' | 'lastName'>,
+    automatic = false,
+  ) {
+    if (!occurrence) return;
+    const name = entry?.guestName || [entry?.firstName, entry?.lastName].filter(Boolean).join(' ');
+    await print(
+      {
+        queueName: occurrence.queueName,
+        number: '',
+        kind: 'badge',
+        attendeeName: name,
+        issuedAt: new Date().toISOString(),
+        locale: i18n.language || 'en',
+        heading: t('queue.printing.badgeHeading'),
+      },
+      automatic,
+    );
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -93,7 +124,8 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
     recoveryCode?: string;
     registrationId?: string;
   }) {
-    if (!occurrence) return;
+    if (!occurrence || checkingIn.current) return;
+    checkingIn.current = true;
     setResult(null);
     try {
       const response = await checkInAttendance(occurrence.id, input);
@@ -104,12 +136,23 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
           : t('attendance.checkInSuccess'),
       });
       setRecoveryCode('');
+      if (!response.duplicate) {
+        const entry = roster?.registrations.find(
+          (candidate) => candidate.id === response.registration.id,
+        );
+        await printBadge(
+          entry ?? { guestName: response.registration.guestName, firstName: null, lastName: null },
+          true,
+        );
+      }
       await load();
     } catch (e) {
       setResult({
         ok: false,
         message: e instanceof Error ? e.message : t('attendance.checkInFailed'),
       });
+    } finally {
+      checkingIn.current = false;
     }
   }
 
@@ -238,6 +281,24 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
             }}
           />
           <Button title={t('attendance.exportRoster')} variant="secondary" onPress={handleExport} />
+          {!monitor && (
+            <Button
+              title={t('queue.printing.title')}
+              variant="secondary"
+              accessibilityState={{ expanded: showPrinting }}
+              aria-expanded={showPrinting}
+              onPress={() => setShowPrinting(!showPrinting)}
+            />
+          )}
+          {!monitor && showPrinting && (
+            <QueuePrintingSettings queueId={queueId} queueName={occurrence.queueName} badges />
+          )}
+          <Button
+            title={t('queue.printing.blankBadge')}
+            variant="secondary"
+            disabled={printing}
+            onPress={() => printBadge()}
+          />
         </ThemedView>
 
         <ThemedView style={styles.actions}>
@@ -289,6 +350,21 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
             {result.message}
           </ThemedText>
         )}
+        {printError && (
+          <ThemedView style={styles.actions}>
+            <ThemedText accessibilityRole="alert" style={{ color: theme.danger }}>
+              {printError}
+            </ThemedText>
+            {lastDocument && (
+              <Button
+                title={t('queue.printing.retry')}
+                variant="secondary"
+                loading={printing}
+                onPress={() => print(lastDocument)}
+              />
+            )}
+          </ThemedView>
+        )}
 
         <ThemedInput
           value={query}
@@ -315,6 +391,15 @@ export function AttendanceStaffConsole({ queueId }: { queueId: string }) {
                 {t(`attendance.status.${entry.attendanceStatus}`)}
               </ThemedText>
               <ThemedView style={styles.entryActions}>
+                {canCheckIn && (
+                  <Button
+                    title={t('queue.printing.printBadge')}
+                    accessibilityLabel={t('queue.printing.printBadgeFor', { name: displayName })}
+                    variant="secondary"
+                    disabled={printing}
+                    onPress={() => printBadge(entry)}
+                  />
+                )}
                 {canCheckIn && entry.attendanceStatus === 'not_checked_in' && (
                   <Pressable
                     disabled={workingId === entry.id}

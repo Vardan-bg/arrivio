@@ -23,7 +23,7 @@ export type TicketRow = {
 
 export type BookTicketInput = {
   queueId: string;
-  userId: string;
+  userId: string | null;
   assignmentId?: string | null;
   slotStart?: Date | null;
   slotEnd?: Date | null;
@@ -75,18 +75,21 @@ export async function bookTicketTx(tx: TransactionSql, input: BookTicketInput): 
     return {
       ok: false,
       code: 'wrong_mode',
-      error: 'This queue only accepts RSVP registrations',
+      error: 'This queue only accepts registrations',
     };
   }
 
   // Double-booking prevention. Scoped per (user, client): a Pro may hold one
   // active ticket per client in a queue, plus one for themselves (client null).
-  const active = await tx`select count(*)::int as c from tickets
-               where queue_id = ${queueId} and user_id = ${userId}
-                 and client_id is not distinct from ${clientId}
-                 and status in ('waiting', 'called', 'in_progress')`;
-  if ((active[0]?.c ?? 0) > 0) {
-    return { ok: false, code: 'active_ticket', error: 'You already have an active ticket' };
+  // Anonymous walk-ins have no account and are not rate-limited this way.
+  if (userId) {
+    const active = await tx`select count(*)::int as c from tickets
+                 where queue_id = ${queueId} and user_id = ${userId}
+                   and client_id is not distinct from ${clientId}
+                   and status in ('waiting', 'called', 'in_progress')`;
+    if ((active[0]?.c ?? 0) > 0) {
+      return { ok: false, code: 'active_ticket', error: 'You already have an active ticket' };
+    }
   }
 
   // Capacity is per service: one operator serves one slot for one slot

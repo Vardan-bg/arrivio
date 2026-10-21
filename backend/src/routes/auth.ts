@@ -1,10 +1,11 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 
 import { config } from '../config';
 import { sql } from '../db';
 import { passwordHashRounds } from '../lib/password';
+import { syncSubscriptionPromotions } from '../lib/subscription-promo';
 
 const AUTH_AUD = 'authenticated';
 const AUTH_ROLE = 'authenticated';
@@ -71,6 +72,7 @@ export const authRoutes = async (app: FastifyInstance) => {
       }
       await sql`update auth.users set last_sign_in_at = now() where id = ${row.id}`;
       const profile = await getProfile(row.id);
+      await syncPromo(request, row.id, profile);
       return { token: signToken(app, row.id), user: { id: row.id, email: row.email }, profile };
     },
   );
@@ -119,6 +121,7 @@ export const authRoutes = async (app: FastifyInstance) => {
           where id = ${userId}`;
       }
       const profile = await getProfile(userId);
+      await syncPromo(request, userId, profile);
       return {
         token: signToken(app, userId),
         user: { id: userId, email },
@@ -132,6 +135,7 @@ export const authRoutes = async (app: FastifyInstance) => {
     if (!profile) {
       return reply.code(404).send({ error: 'profile_not_found' });
     }
+    await syncPromo(request, request.userId, profile);
     return { user: { id: request.userId, email: profile.email }, profile };
   });
 
@@ -145,6 +149,23 @@ export const authRoutes = async (app: FastifyInstance) => {
     return { exists: rows.length > 0 };
   });
 };
+
+/**
+ * Start/advance the delayed welcome gift on every app-entry path (login,
+ * signup, session restore). Never fails authentication: the gift is a
+ * convenience, and a transient error must not lock the account out.
+ */
+async function syncPromo(
+  request: FastifyRequest,
+  userId: string,
+  profile: Profile | null,
+): Promise<void> {
+  try {
+    await syncSubscriptionPromotions(userId, profile?.is_queue_owner ?? false);
+  } catch (err) {
+    request.log.warn({ err }, 'subscription promo sync failed');
+  }
+}
 
 async function getProfile(userId: string): Promise<Profile | null> {
   const rows = await sql<Profile[]>`

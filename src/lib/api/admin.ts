@@ -110,3 +110,69 @@ export async function getAdminQueues(query: AdminQueueQuery = {}): Promise<{
   const qs = params.length ? `?${params.join('&')}` : '';
   return apiFetch<{ queues: AdminQueueRow[]; total: number }>(`/api/admin/queues${qs}`);
 }
+
+export type AdminPromoCampaign = {
+  id: string;
+  label: string;
+  kind: 'owner' | 'consumer';
+  plan_id: string;
+  plan_name: string;
+  delay_days: number;
+  duration_days: number;
+  title: string | null;
+  body: string | null;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+  granted_count: number;
+  pending_count: number;
+};
+
+/** Write responses return the row only; counts/name come from the list call. */
+export type AdminPromoCampaignBase = Omit<
+  AdminPromoCampaign,
+  'plan_name' | 'granted_count' | 'pending_count'
+>;
+
+export type AdminPromoInput = {
+  label: string;
+  kind: 'owner' | 'consumer';
+  planId: string;
+  delayDays: number;
+  durationDays: number;
+  title?: string | null;
+  body?: string | null;
+  enabled?: boolean;
+};
+
+export async function getAdminPromotions(): Promise<AdminPromoCampaign[]> {
+  const { campaigns } = await apiFetch<{ campaigns: AdminPromoCampaign[] }>(
+    '/api/admin/promotions',
+  );
+  return campaigns;
+}
+
+export async function createAdminPromotion(
+  input: AdminPromoInput,
+): Promise<AdminPromoCampaignBase> {
+  const { campaign } = await apiFetch<{ campaign: AdminPromoCampaignBase }>(
+    '/api/admin/promotions',
+    { method: 'POST', body: input },
+  );
+  return campaign;
+}
+
+export async function updateAdminPromotion(
+  id: string,
+  input: Partial<AdminPromoInput>,
+): Promise<AdminPromoCampaignBase> {
+  const { campaign } = await apiFetch<{ campaign: AdminPromoCampaignBase }>(
+    `/api/admin/promotions/${id}`,
+    { method: 'PATCH', body: input },
+  );
+  return campaign;
+}
+
+export async function deleteAdminPromotion(id: string): Promise<void> {
+  await apiFetch<{ success: boolean }>(`/api/admin/promotions/${id}`, { method: 'DELETE' });
+}

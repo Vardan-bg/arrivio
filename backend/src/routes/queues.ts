@@ -7,6 +7,7 @@ import {
   type OccurrenceScheduleInput,
 } from '../lib/attendance';
 import { getOrgRole, isAdmin } from '../lib/orgs';
+import { getStaffRole } from '../lib/tickets';
 import { TRANSLATION_FIELDS } from '../lib/translations';
 import { cloneAttendancePage, type AttendancePageDocument } from '../shared/attendance-page';
 
@@ -22,6 +23,7 @@ const QUEUE_FIELDS = [
   'working_hours',
   'monitor_theme',
   'monitor_sound',
+  'monitor_auto_print',
   'slot_duration',
   'is_paid',
   'ticket_price',
@@ -52,6 +54,8 @@ export async function queueRoutes(app: FastifyInstance) {
       if (typeof body.mode !== 'string' || !body.mode) {
         return reply.code(400).send({ error: 'mode_required' });
       }
+      if (body.monitor_auto_print !== undefined && typeof body.monitor_auto_print !== 'boolean')
+        return reply.code(400).send({ error: 'invalid_monitor_auto_print' });
       if (!(await isAdmin(request.userId))) {
         const [profile] = await sql<{ is_queue_owner: boolean }[]>`
           select is_queue_owner from profiles where id = ${request.userId}`;
@@ -203,4 +207,23 @@ export async function queueRoutes(app: FastifyInstance) {
       return { queue };
     },
   );
+
+  /** Entrance-monitor staff may change the monitor's own display theme. */
+  app.patch<{
+    Params: { id: string };
+    Body: { monitorTheme?: string };
+  }>('/api/queues/:id/monitor-theme', { preHandler: app.requireAuth }, async (request, reply) => {
+    const theme = request.body?.monitorTheme;
+    if (theme !== 'auto' && theme !== 'light' && theme !== 'dark') {
+      return reply.code(400).send({ error: 'invalid_monitor_theme' });
+    }
+    if (!(await getStaffRole(request.params.id, request.userId))) {
+      return reply.code(403).send({ error: 'forbidden' });
+    }
+    const [row] = await sql<{ monitor_theme: string }[]>`
+      update queues set monitor_theme = ${theme} where id = ${request.params.id}
+      returning monitor_theme`;
+    if (!row) return reply.code(404).send({ error: 'not_found' });
+    return { monitor_theme: row.monitor_theme };
+  });
 }

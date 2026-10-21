@@ -1,12 +1,23 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, fixtureToken, auth } from './helpers';
+import {
+  cleanupFixture,
+  closeApp,
+  createOrg,
+  createQueue,
+  createUser,
+  getApp,
+  fixtureToken,
+  auth,
+} from './helpers';
 import { sql } from '../src/db';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
 async function freshUser(prefix: string): Promise<{ id: string; token: string }> {
-  const u = await createUser(`${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@arrivio.test`);
+  const u = await createUser(
+    `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@arrivio.test`,
+  );
   ids.userIds.push(u.id);
   return { id: u.id, token: fixtureToken(u.email) };
 }
@@ -29,8 +40,18 @@ describe('tickets', () => {
     const orgId = await createOrg(ownerToken, `org-t-${Date.now()}`);
     ids.orgIds.push(orgId);
     const free = await createQueue(orgId, owner.id, { mode: 'queue', name: 't-free' });
-    const paid = await createQueue(orgId, owner.id, { mode: 'booking', name: 't-paid', isPaid: true, price: 25, currency: 'USD' });
-    const closed = await createQueue(orgId, owner.id, { mode: 'queue', name: 't-closed', status: 'closed' });
+    const paid = await createQueue(orgId, owner.id, {
+      mode: 'booking',
+      name: 't-paid',
+      isPaid: true,
+      price: 25,
+      currency: 'USD',
+    });
+    const closed = await createQueue(orgId, owner.id, {
+      mode: 'queue',
+      name: 't-closed',
+      status: 'closed',
+    });
     const rsvp = await createQueue(orgId, owner.id, { mode: 'attendance', name: 't-rsvp' });
     freeQueueId = free.id;
     paidQueueId = paid.id;
@@ -110,7 +131,9 @@ describe('tickets', () => {
       headers: auth(strangerToken),
     });
     expect(res.statusCode).toBe(200);
-    const body = res.json() as { ticket: { id: string; status: string; position: number; ticket_number: string } };
+    const body = res.json() as {
+      ticket: { id: string; status: string; position: number; ticket_number: string };
+    };
     expect(body.ticket.status).toBe('waiting');
     expect(body.ticket.position).toBeGreaterThanOrEqual(1);
     expect(body.ticket.ticket_number).toMatch(/^TKT-/);
@@ -224,6 +247,37 @@ describe('tickets', () => {
     expect((ok.json() as { ticket: { id: string } }).ticket.id).toBe(ticket.id);
   });
 
+  it('queue staff can change the monitor theme; outsiders and invalid values are refused', async () => {
+    const app = await getApp();
+    const ok = await app.inject({
+      method: 'PATCH',
+      url: `/api/queues/${freeQueueId}/monitor-theme`,
+      payload: { monitorTheme: 'dark' },
+      headers: auth(ownerToken),
+    });
+    expect(ok.statusCode).toBe(200);
+    expect((ok.json() as { monitor_theme: string }).monitor_theme).toBe('dark');
+    const [row] = await sql<{ monitor_theme: string }[]>`
+      select monitor_theme from queues where id = ${freeQueueId}`;
+    expect(row.monitor_theme).toBe('dark');
+
+    const invalid = await app.inject({
+      method: 'PATCH',
+      url: `/api/queues/${freeQueueId}/monitor-theme`,
+      payload: { monitorTheme: 'sepia' },
+      headers: auth(ownerToken),
+    });
+    expect(invalid.statusCode).toBe(400);
+
+    const forbidden = await app.inject({
+      method: 'PATCH',
+      url: `/api/queues/${freeQueueId}/monitor-theme`,
+      payload: { monitorTheme: 'light' },
+      headers: auth(strangerToken),
+    });
+    expect(forbidden.statusCode).toBe(403);
+  });
+
   it('walkin requires staff', async () => {
     const app = await getApp();
     const walkee = await freshUser('walkee');
@@ -234,6 +288,28 @@ describe('tickets', () => {
       headers: auth(strangerToken),
     });
     expect(res.statusCode).toBe(403);
+  });
+
+  it('walkin without a customer account works repeatedly for the same staff', async () => {
+    const app = await getApp();
+    const first = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/walkin',
+      payload: { queueId: freeQueueId, assignmentId: null },
+      headers: auth(ownerToken),
+    });
+    expect(first.statusCode).toBe(200);
+    expect((first.json() as { ticket: { user_id: string | null } }).ticket.user_id).toBeNull();
+
+    // The same staff member must be able to issue the next walk-in ticket too.
+    const second = await app.inject({
+      method: 'POST',
+      url: '/api/tickets/walkin',
+      payload: { queueId: freeQueueId, assignmentId: null },
+      headers: auth(ownerToken),
+    });
+    expect(second.statusCode).toBe(200);
+    expect((second.json() as { ticket: { user_id: string | null } }).ticket.user_id).toBeNull();
   });
 
   it('extend deadline: bad minutes 400, owner ok, ticket owner ok', async () => {

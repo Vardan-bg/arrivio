@@ -1126,7 +1126,7 @@ export async function rsvp(
     return { ok: false, code: 'invalid', error: 'Invalid user id' };
   const requested = input.rsvpStatus ?? 'going';
   if (!['going', 'maybe', 'declined'].includes(requested)) {
-    return { ok: false, code: 'invalid', error: 'Invalid RSVP status' };
+    return { ok: false, code: 'invalid', error: 'Invalid registration status' };
   }
 
   const guestName = input.userId

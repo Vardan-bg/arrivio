@@ -33,6 +33,7 @@ export type CreateQueueInput = EntityContent &
     | 'latitude'
     | 'longitude'
     | 'working_hours'
+    | 'monitor_auto_print'
     | 'default_locale'
   > & {
     /** Attendance mode only: the whole date schedule lands with the queue. */
@@ -96,12 +97,27 @@ export async function updateQueue(
   id: string,
   updates: Partial<TablesUpdate<'queues'>>,
 ): Promise<Queue | null> {
-  const { data, error } = await supabase.from('queues').update(updates).eq('id', id).select().single();
+  const { data, error } = await supabase
+    .from('queues')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single();
   if (error) throw error;
   // The update returns base-row columns only; re-read through the view so the
   // caller keeps the resolved content fields.
   if (!data) return null;
   return getQueueById(id);
+}
+
+export type MonitorTheme = 'auto' | 'light' | 'dark';
+
+/** Queue staff (including the entrance monitor) can set the monitor display theme. */
+export async function saveMonitorTheme(queueId: string, theme: MonitorTheme): Promise<void> {
+  await apiFetch<{ monitor_theme: string }>(`/api/queues/${queueId}/monitor-theme`, {
+    method: 'PATCH',
+    body: { monitorTheme: theme },
+  });
 }
 
 export async function getActiveQueues(locale?: string): Promise<Queue[]> {
@@ -128,7 +144,9 @@ export type QueueLiveCounts = {
   inProgress: number;
 };
 
-export async function getQueuesLiveCounts(queueIds: string[]): Promise<Record<string, QueueLiveCounts>> {
+export async function getQueuesLiveCounts(
+  queueIds: string[],
+): Promise<Record<string, QueueLiveCounts>> {
   if (queueIds.length === 0) return {};
   const { data } = await supabase
     .from('tickets')
@@ -137,7 +155,8 @@ export async function getQueuesLiveCounts(queueIds: string[]): Promise<Record<st
     .in('status', ['waiting', 'called', 'in_progress']);
   const counts: Record<string, QueueLiveCounts> = {};
   for (const row of data ?? []) {
-    const entry = counts[row.queue_id] ?? (counts[row.queue_id] = { waiting: 0, called: 0, inProgress: 0 });
+    const entry =
+      counts[row.queue_id] ?? (counts[row.queue_id] = { waiting: 0, called: 0, inProgress: 0 });
     if (row.status === 'waiting') entry.waiting += 1;
     else if (row.status === 'called') entry.called += 1;
     else if (row.status === 'in_progress') entry.inProgress += 1;

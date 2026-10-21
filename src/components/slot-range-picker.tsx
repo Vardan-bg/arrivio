@@ -1,14 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  PanResponder,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -24,15 +15,7 @@ import { useTheme } from '@/hooks/use-theme';
  *   - 'row': rows are chronological (weeks down), columns are the weekdays —
  *     the calendar-style day step.
  *
- * Interaction:
- *   - press a cell → it highlights; drag → both corners collapse onto the
- *     pointer (a single cell follows the finger); double-tap/double-click →
- *     collapse the range to that cell; single click/tap → move the active
- *     handle (end by default; tapping a corner handle makes it active).
- *   - On web a transparent layer owns the mouse gesture; on native the cells'
- *     long-press arms the drag so a plain swipe still scrolls.
- * Corner handles can also be dragged directly. Cells that are full are still
- * selectable (that is what the watch is for) but drawn greyed.
+ * Click/tap selects one cell. Drag a corner handle to select a range.
  */
 
 export type SlotCell = { start: Date; end: Date } | null;
@@ -52,9 +35,6 @@ const HANDLE = 21;
  *  zero-size view, which native hit-testing barely registers). */
 const HANDLE_TOUCH = 44;
 const HANDLE_PAD = HANDLE_TOUCH - HANDLE;
-const DOUBLE_TAP_MS = 300;
-const LONG_PRESS_MS = 150;
-
 function cellLeft(col: number): number {
   return LABEL_W + col * (CELL_W + GAP);
 }
@@ -65,15 +45,6 @@ function cellTop(row: number): number {
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
-
-/** Wrapped so the React Compiler purity lint does not flag the event handler. */
-function nowMs(): number {
-  return Date.now();
-}
-
-// RN's CursorValue type only allows 'auto' | 'pointer'; react-native-web passes
-// any CSS cursor through, so the drag cursor is cast.
-const DRAG_CURSOR = { cursor: 'grabbing' } as unknown as ViewStyle;
 
 type CellProps = {
   col: number;
@@ -92,9 +63,6 @@ type CellProps = {
   accent: string;
   activeBg: string;
   onPress: (col: number, row: number) => void;
-  onPressIn: (col: number, row: number) => void;
-  onLongPress: (col: number, row: number) => void;
-  onPressOut: (col: number, row: number) => void;
 };
 
 /**
@@ -119,17 +87,10 @@ const Cell = memo(function Cell({
   accent,
   activeBg,
   onPress,
-  onPressIn,
-  onLongPress,
-  onPressOut,
 }: CellProps) {
   return (
     <Pressable
       testID={`cell-${col}-${row}`}
-      delayLongPress={LONG_PRESS_MS}
-      onPressIn={() => onPressIn(col, row)}
-      onLongPress={() => onLongPress(col, row)}
-      onPressOut={() => onPressOut(col, row)}
       onPress={() => onPress(col, row)}
       style={[
         styles.cell,
@@ -149,7 +110,10 @@ const Cell = memo(function Cell({
     >
       {label ? <ThemedText style={styles.cellLabel}>{label}</ThemedText> : null}
       {dot ? (
-        <View testID={`cell-dot-${col}-${row}`} style={[styles.cellDot, { backgroundColor: dot }]} />
+        <View
+          testID={`cell-dot-${col}-${row}`}
+          style={[styles.cellDot, { backgroundColor: dot }]}
+        />
       ) : null}
     </Pressable>
   );
@@ -179,6 +143,8 @@ type Props = {
   /** Only one cell may be selected at a time (no handles, no range drag). Used
    *  by the watch view to pick a single offered slot. */
   singleCell?: boolean;
+  /** Only occupied slots may form a range; open slots allow a single pick. */
+  busyRangesOnly?: boolean;
   /** ISO starts of "active" cells (e.g. slots with a pending freed-slot offer):
    *  drawn with a primary border so they stand out from the plain grid. */
   activeCells?: Set<string>;
@@ -206,6 +172,7 @@ export function SlotRangePicker({
   watermarks,
   showClosed = false,
   singleCell = false,
+  busyRangesOnly = false,
   activeCells,
   loading = false,
   accent,
@@ -214,120 +181,63 @@ export function SlotRangePicker({
   const theme = useTheme();
   const accentColor = accent ?? theme.primary;
   const activeTint = activeBg ?? theme.premiumSoft;
-  // Which handle the next single click moves; the end handle is active by
-  // default so the first click extends the range.
+  // Highlight the handle currently being dragged.
   const [active, setActive] = useState<'start' | 'end'>('end');
-  const [pressed, setPressed] = useState<GridPos | null>(null);
 
   // Latest values read from stable callbacks/responders.
   const valueRef = useRef<SlotRange | null>(value);
   useEffect(() => {
     valueRef.current = value;
   });
-  const activeRef = useRef(active);
-  useEffect(() => {
-    activeRef.current = active;
-  });
-  const orderRef = useRef(order);
-  useEffect(() => {
-    orderRef.current = order;
-  });
   const onChangeRef = useRef(onChange);
   useEffect(() => {
     onChangeRef.current = onChange;
   });
 
-  // Render-time comparison uses the prop directly (reading a ref during render
-  // is disallowed); the stable callbacks read `orderRef` instead.
+  // Compare cells in chronological grid order.
   const cmp = (a: GridPos, b: GridPos): number =>
     order === 'row' ? a.row - b.row || a.col - b.col : a.col - b.col || a.row - b.row;
 
-  // Stable: reads order/onChange through refs, so the memoised cells and the
-  // responders never capture a stale closure.
+  // Keep responders stable while the parent updates the selection.
+  const configRef = useRef({ order, loading, slotAt, busyRangesOnly, columns, rows, taken });
+  useEffect(() => {
+    configRef.current = { order, loading, slotAt, busyRangesOnly, columns, rows, taken };
+  });
   const emit = useCallback((next: SlotRange) => {
-    const c = (a: GridPos, b: GridPos) =>
-      orderRef.current === 'row' ? a.row - b.row || a.col - b.col : a.col - b.col || a.row - b.row;
+    const { order, loading, slotAt, busyRangesOnly, columns, rows, taken } = configRef.current;
+    const compare = (a: GridPos, b: GridPos) =>
+      order === 'row' ? a.row - b.row || a.col - b.col : a.col - b.col || a.row - b.row;
     const ordered =
-      c(next.start, next.end) <= 0
+      compare(next.start, next.end) <= 0
         ? { start: next.start, end: next.end }
         : { start: next.end, end: next.start };
+    if (
+      loading ||
+      !slotAt(ordered.start.col, ordered.start.row) ||
+      !slotAt(ordered.end.col, ordered.end.row)
+    )
+      return;
+    if (busyRangesOnly && compare(ordered.start, ordered.end) !== 0) {
+      for (let col = 0; col < columns.length; col++) {
+        for (let row = 0; row < rows.length; row++) {
+          const pos = { col, row };
+          if (compare(ordered.start, pos) > 0 || compare(pos, ordered.end) > 0) continue;
+          const slot = slotAt(col, row);
+          if (slot && !taken?.has(slot.start.toISOString())) return;
+        }
+      }
+    }
     valueRef.current = ordered;
     onChangeRef.current(ordered);
   }, []);
 
   const dragOrigin = useRef<GridPos>({ col: 0, row: 0 });
-  const cellDrag = useRef<{ start: GridPos; moved: boolean } | null>(null);
-  const layerOrigin = useRef({ x: 0, y: 0 });
-  const lastTap = useRef(0);
-  const lastTapCell = useRef<GridPos | null>(null);
-  // Native touch: a long-press arms the drag (so a plain swipe still scrolls).
-  const holdCell = useRef<GridPos | null>(null);
-  const longPressed = useRef(false);
-
-  const cellFromPoint = useCallback(
-    (x: number, y: number): GridPos | null => {
-      const col = Math.floor((x - LABEL_W) / (CELL_W + GAP));
-      const row = Math.floor((y - HEADER_H) / (CELL_H + GAP));
-      if (col < 0 || row < 0 || col >= columns.length || row >= rows.length) return null;
-      return { col, row };
-    },
-    [columns.length, rows.length],
-  );
-
-  // Stable cell handlers (used by the memoised cells).
   const onCellPress = useCallback(
     (col: number, row: number) => {
-      if (longPressed.current) {
-        longPressed.current = false;
-        return;
-      }
-      if (singleCell) {
-        emit({ start: { col, row }, end: { col, row } });
-        return;
-      }
-      const now = nowMs();
-      const isDouble =
-        now - lastTap.current < DOUBLE_TAP_MS &&
-        lastTapCell.current?.col === col &&
-        lastTapCell.current?.row === row;
-      if (isDouble) {
-        lastTap.current = 0;
-        lastTapCell.current = null;
-        emit({ start: { col, row }, end: { col, row } });
-        return;
-      }
-      lastTap.current = now;
-      lastTapCell.current = { col, row };
-      const current = valueRef.current;
-      if (!current) {
-        emit({ start: { col, row }, end: { col, row } });
-      } else if (activeRef.current === 'start') {
-        emit({ start: { col, row }, end: current.end });
-      } else {
-        emit({ start: current.start, end: { col, row } });
-      }
+      emit({ start: { col, row }, end: { col, row } });
     },
-    [emit, singleCell],
+    [emit],
   );
-
-  const onCellPressIn = useCallback(() => {
-    longPressed.current = false;
-    holdCell.current = null;
-  }, []);
-
-  const onCellLongPress = useCallback((col: number, row: number) => {
-    // Arm the touch drag; the grid responder takes over on the next move.
-    longPressed.current = true;
-    holdCell.current = { col, row };
-    setPressed({ col, row });
-  }, []);
-
-  const onCellPressOut = useCallback(() => {
-    setPressed(null);
-    // Keep holdCell when a long-press armed the drag so the grid can still
-    // claim the gesture (cleared on the next touch start / on release).
-    if (!longPressed.current) holdCell.current = null;
-  }, []);
 
   const startResponder = useMemo(
     () =>
@@ -389,118 +299,6 @@ export function SlotRangePicker({
     [columns.length, rows.length, emit],
   );
 
-  // Web-only interaction layer: press highlight, drag-select, double-click.
-  // It is a sibling above the cells but below the handles, so the corner
-  // handles still receive their own touches.
-  const layerResponder = useMemo(
-    () =>
-      // eslint-disable-next-line react-hooks/refs
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (evt) => {
-          const ne = evt.nativeEvent;
-          layerOrigin.current = { x: ne.pageX - ne.locationX, y: ne.pageY - ne.locationY };
-          const pos = cellFromPoint(ne.locationX, ne.locationY);
-          cellDrag.current = pos ? { start: pos, moved: false } : null;
-          setPressed(pos);
-        },
-        onPanResponderMove: (_evt, g) => {
-          const drag = cellDrag.current;
-          if (!drag) return;
-          const pos = cellFromPoint(g.moveX - layerOrigin.current.x, g.moveY - layerOrigin.current.y);
-          if (!pos) return;
-          if (!drag.moved && pos.col === drag.start.col && pos.row === drag.start.row) return;
-          // Both corners follow the pointer: the selection is a single cell that
-          // moves with the mouse (ranges are set with the corner handles).
-          drag.moved = true;
-          setPressed(pos);
-          emit({ start: pos, end: pos });
-        },
-        onPanResponderRelease: () => {
-          setPressed(null);
-          const drag = cellDrag.current;
-          cellDrag.current = null;
-          if (!drag || drag.moved) return;
-          // Single-cell mode: a click is a pick, never a range (the cells'
-          // own onPress is unreachable on web — the layer sits above them).
-          if (singleCell) {
-            emit({ start: drag.start, end: drag.start });
-            return;
-          }
-          const now = nowMs();
-          const isDouble =
-            now - lastTap.current < DOUBLE_TAP_MS &&
-            lastTapCell.current?.col === drag.start.col &&
-            lastTapCell.current?.row === drag.start.row;
-          if (isDouble) {
-            lastTap.current = 0;
-            lastTapCell.current = null;
-            emit({ start: drag.start, end: drag.start });
-            return;
-          }
-          lastTap.current = now;
-          lastTapCell.current = drag.start;
-          const current = valueRef.current;
-          if (!current) {
-            emit({ start: drag.start, end: drag.start });
-          } else if (activeRef.current === 'start') {
-            emit({ start: drag.start, end: current.end });
-          } else {
-            emit({ start: current.start, end: drag.start });
-          }
-        },
-      }),
-    [cellFromPoint, emit, singleCell],
-  );
-
-  // Native touch drag: only claims the gesture once a long-press has armed it
-  // (`holdCell`), so a normal swipe on the grid still scrolls the page.
-  const gridTouch = useMemo(
-    () =>
-      // eslint-disable-next-line react-hooks/refs
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onStartShouldSetPanResponderCapture: () => false,
-        onMoveShouldSetPanResponder: () => holdCell.current != null,
-        onMoveShouldSetPanResponderCapture: () => holdCell.current != null,
-        onPanResponderTerminationRequest: () => false,
-        onShouldBlockNativeResponder: () => true,
-        onPanResponderGrant: () => {
-          const start = holdCell.current;
-          if (!start) return;
-          cellDrag.current = { start, moved: false };
-          setPressed(start);
-        },
-        onPanResponderMove: (_evt, g) => {
-          const drag = cellDrag.current;
-          if (!drag) return;
-          // Cell pitch is fixed, so the hovered cell is the armed cell plus the
-          // gesture delta in cells — no measuring needed (works under scroll).
-          const pos = {
-            col: clamp(drag.start.col + Math.round(g.dx / (CELL_W + GAP)), 0, columns.length - 1),
-            row: clamp(drag.start.row + Math.round(g.dy / (CELL_H + GAP)), 0, rows.length - 1),
-          };
-          if (!drag.moved && pos.col === drag.start.col && pos.row === drag.start.row) return;
-          drag.moved = true;
-          setPressed(pos);
-          emit({ start: pos, end: pos });
-        },
-        onPanResponderRelease: () => {
-          cellDrag.current = null;
-          holdCell.current = null;
-          setPressed(null);
-        },
-        onPanResponderTerminate: () => {
-          cellDrag.current = null;
-          holdCell.current = null;
-          setPressed(null);
-        },
-      }),
-    [columns.length, rows.length, emit],
-  );
-
   const inRange = (pos: GridPos): boolean => {
     if (!value) return false;
     return cmp(value.start, pos) <= 0 && cmp(pos, value.end) <= 0;
@@ -518,7 +316,7 @@ export function SlotRangePicker({
         showsHorizontalScrollIndicator
         contentContainerStyle={styles.scrollContent}
       >
-        <View style={gridSize} {...gridTouch.panHandlers}>
+        <View style={gridSize}>
           {columns.map((c, col) => (
             <View key={c.key} style={[styles.headerCell, { left: cellLeft(col) }]}>
               <ThemedText type="smallBold" numberOfLines={1}>
@@ -559,7 +357,7 @@ export function SlotRangePicker({
                   left={cellLeft(col)}
                   top={cellTop(row)}
                   selected={inRange({ col, row })}
-                  pressed={pressed?.col === col && pressed?.row === row}
+                  pressed={false}
                   full={loading || (taken?.has(slot.start.toISOString()) ?? false)}
                   active={activeCells?.has(slot.start.toISOString()) ?? false}
                   label={cellLabel?.(col, row) ?? null}
@@ -570,9 +368,6 @@ export function SlotRangePicker({
                   accent={accentColor}
                   activeBg={activeTint}
                   onPress={onCellPress}
-                  onPressIn={onCellPressIn}
-                  onLongPress={onCellLongPress}
-                  onPressOut={onCellPressOut}
                 />
               );
             }),
@@ -599,19 +394,13 @@ export function SlotRangePicker({
             );
           })}
 
-          {Platform.OS === 'web' && (
-            <View
-              style={[styles.interactionLayer, pressed ? DRAG_CURSOR : null]}
-              {...layerResponder.panHandlers}
-            />
-          )}
-
           {/* Right-triangle handles: legs = HANDLE, the 90° vertex sits exactly
               on the start cell's top-left / end cell's bottom-right corner, so
               the two hypotenuses face each other across the selected range. */}
           {!singleCell && value && (
             <>
               <View
+                testID="range-start-handle"
                 {...startResponder.panHandlers}
                 style={[
                   styles.handleTouch,
@@ -632,12 +421,13 @@ export function SlotRangePicker({
                       borderRightWidth: HANDLE,
                       borderRightColor: 'transparent',
                       // While a cell drag is in progress both corners are passive.
-                      opacity: pressed ? 0.4 : active === 'start' ? 1 : 0.4,
+                      opacity: active === 'start' ? 1 : 0.4,
                     },
                   ]}
                 />
               </View>
               <View
+                testID="range-end-handle"
                 {...endResponder.panHandlers}
                 style={[
                   styles.handleTouch,
@@ -662,7 +452,7 @@ export function SlotRangePicker({
                       borderLeftWidth: HANDLE,
                       borderLeftColor: 'transparent',
                       // While a cell drag is in progress both corners are passive.
-                      opacity: pressed ? 0.4 : active === 'end' ? 1 : 0.4,
+                      opacity: active === 'end' ? 1 : 0.4,
                     },
                   ]}
                 />
@@ -717,7 +507,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   watermarkText: { fontSize: 34, fontWeight: '700', opacity: 0.1, letterSpacing: 1 },
-  interactionLayer: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 1 },
   handleTouch: {
     position: 'absolute',
     width: HANDLE_TOUCH,

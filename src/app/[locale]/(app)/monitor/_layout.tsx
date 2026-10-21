@@ -24,8 +24,7 @@ export default function MonitorLayout() {
     return <Redirect href={lhref('/sign-in') as any} />;
   }
 
-  const isMonitor =
-    activeView === 'monitor' && !!queueId && monitorQueueId === queueId;
+  const isMonitor = activeView === 'monitor' && !!queueId && monitorQueueId === queueId;
 
   if (!isMonitor) {
     return <Redirect href={lhref('/') as any} />;
@@ -35,6 +34,7 @@ export default function MonitorLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="[id]/sign-out" />
       <Stack.Screen name="[id]/index" />
+      <Stack.Screen name="[id]/printer" />
       <Stack.Screen name="[id]/queue-monitor" />
     </Stack>
   );

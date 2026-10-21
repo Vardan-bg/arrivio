@@ -1697,6 +1697,7 @@ account_subscriptions: {
           latitude: number | null
           longitude: number | null
           mode: Database["public"]["Enums"]["queue_mode"]
+          monitor_auto_print: boolean
           monitor_sound: string
           monitor_theme: string
           organization_id: string | null
@@ -1725,6 +1726,7 @@ account_subscriptions: {
           latitude?: number | null
           longitude?: number | null
           mode: Database["public"]["Enums"]["queue_mode"]
+          monitor_auto_print?: boolean
           monitor_sound?: string
           monitor_theme?: string
           organization_id?: string | null
@@ -1753,6 +1755,7 @@ account_subscriptions: {
           latitude?: number | null
           longitude?: number | null
           mode?: Database["public"]["Enums"]["queue_mode"]
+          monitor_auto_print?: boolean
           monitor_sound?: string
           monitor_theme?: string
           organization_id?: string | null
@@ -2285,6 +2288,7 @@ account_subscriptions: {
           latitude: number | null
           longitude: number | null
           mode: Database["public"]["Enums"]["queue_mode"] | null
+          monitor_auto_print: boolean | null
           monitor_sound: string | null
           monitor_theme: string | null
           name: string | null

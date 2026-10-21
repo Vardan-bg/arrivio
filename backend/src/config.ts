@@ -96,6 +96,10 @@ export const config = {
     // A stalled provider must fall through quickly; the fast models answer a
     // 6KB translation chunk in 2-30s, so 60s is already generous.
     timeoutMs: Number(optional('AI_TIMEOUT_MS', '60000')),
+    /** Serialized UI-text batch size; pinned in each saved checkpoint. */
+    localeChunkMaxChars: Number(optional('AI_LOCALE_CHUNK_MAX_CHARS', '6000')),
+    localeCache: optional('AI_LOCALE_CACHE', 'true') !== 'false',
+    groqTranslationMaxTokens: Number(optional('AI_GROQ_TRANSLATE_MAX_TOKENS', '2048')),
     providers: {
       gemini: {
         apiKey: optional('AI_GEMINI_API_KEY', ''),

@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 
 import { config } from '../config';
+import { placeholdersMatch } from './translate';
 
 /**
  * Dedicated text-translation APIs (Google Cloud Translation v2, Azure
@@ -122,11 +123,52 @@ function restorePlaceholders(text: string, tokens: string[]): string {
 /** Mask placeholders before `run` sees the strings; restore and verify after. */
 async function translatePreservingPlaceholders(
   subset: string[],
-  run: (masked: string[]) => Promise<string[]>,
+  run: (masked: string[], html?: boolean) => Promise<string[]>,
 ): Promise<string[]> {
   const masks = subset.map(maskPlaceholders);
   const out = await run(masks.map((mask) => mask.masked));
-  return out.map((value, index) => restorePlaceholders(value, masks[index].tokens));
+  if (out.length !== subset.length)
+    throw new Error(`expected ${subset.length} translations, got ${out.length}`);
+  const result: string[] = [];
+  for (let index = 0; index < out.length; index += 1) {
+    try {
+      result.push(restorePlaceholders(out[index], masks[index].tokens));
+    } catch {
+      // Repair only the damaged string. HTML attributes carry stable IDs even if
+      // the engine naturalizes {{x0}}; protected spans can move with word order.
+      const escape = (value: string) =>
+        value
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      let tokenIndex = 0;
+      const html = escape(subset[index]).replace(/\{\{[^{}]*\}\}/g, () => {
+        const id = tokenIndex++;
+        return `<span translate="no" class="notranslate" data-arrivio-placeholder="${id}">x${id}</span>`;
+      });
+      const repaired = await run([html], true);
+      if (repaired.length !== 1) throw new Error('placeholder repair count mismatch');
+      const seen = new Set<number>();
+      const restored = repaired[0].replace(
+        /<span\b([^>]*)>[\s\S]*?<\/span\s*>/gi,
+        (_span, attributes: string) => {
+          const match = /\bdata-arrivio-placeholder\s*=\s*["'](\d+)["']/i.exec(attributes);
+          const id = match ? Number(match[1]) : -1;
+          if (id < 0 || id >= masks[index].tokens.length || seen.has(id))
+            throw new Error('invalid protected placeholder');
+          seen.add(id);
+          return masks[index].tokens[id];
+        },
+      );
+      if (seen.size !== masks[index].tokens.length || /<\/?[a-z][^>]*>/i.test(restored))
+        throw new Error(`placeholder lost in translation: ${masks[index].tokens.join(', ')}`);
+      result.push(decodeEntities(restored));
+    }
+  }
+  if (result.some((value, index) => !placeholdersMatch(subset[index], value)))
+    throw new Error('translation changed placeholders');
+  return result;
 }
 
 /** Run `translate` per batch over the non-empty strings, keep order. */
@@ -155,7 +197,7 @@ export const createGoogleTranslator = (apiKey: string): TextTranslator => ({
   async translate(texts, from, to) {
     try {
       return await translateAll(texts, (subset) =>
-        translatePreservingPlaceholders(subset, async (masked) => {
+        translatePreservingPlaceholders(subset, async (masked, html) => {
           const res = await fetch(
             `https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(apiKey)}`,
             {
@@ -165,7 +207,7 @@ export const createGoogleTranslator = (apiKey: string): TextTranslator => ({
                 q: masked,
                 source: providerCode(GOOGLE_CODES, from),
                 target: providerCode(GOOGLE_CODES, to),
-                format: 'text',
+                format: html ? 'html' : 'text',
               }),
               signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
             },
@@ -178,7 +220,7 @@ export const createGoogleTranslator = (apiKey: string): TextTranslator => ({
             data?: { translations?: { translatedText?: string }[] };
           };
           return (data.data?.translations ?? []).map((row) =>
-            decodeEntities(row.translatedText ?? ''),
+            html ? (row.translatedText ?? '') : decodeEntities(row.translatedText ?? ''),
           );
         }),
       );
@@ -194,11 +236,12 @@ export const createAzureTranslator = (apiKey: string, region: string): TextTrans
   async translate(texts, from, to) {
     try {
       return await translateAll(texts, (subset) =>
-        translatePreservingPlaceholders(subset, async (masked) => {
+        translatePreservingPlaceholders(subset, async (masked, html) => {
           const params = new URLSearchParams({
             'api-version': '3.0',
             from: providerCode(AZURE_CODES, from),
             to: providerCode(AZURE_CODES, to),
+            ...(html ? { textType: 'html' } : {}),
           });
           const res = await fetch(
             `https://api.cognitive.microsofttranslator.com/translate?${params.toString()}`,
@@ -247,18 +290,21 @@ export type TextTranslationResult = {
 /**
  * Try every configured text-translation API in order; the first success wins.
  * Returns null when none is configured. Throws — with every provider's error —
- * when all configured providers fail, so the caller falls back to the AI chain.
+ * when all configured providers fail; the caller's selected policy decides what
+ * to do next (UI locales with Use AI disabled must never invoke AI implicitly).
  */
 export async function translateTexts(
   texts: string[],
   from: string,
   to: string,
   log?: FastifyBaseLogger,
+  onProviderStart?: (provider: TextTranslatorId) => void | Promise<void>,
 ): Promise<TextTranslationResult | null> {
   const translators = resolveTextTranslators();
   if (translators.length === 0) return null;
   const failures: string[] = [];
   for (const translator of translators) {
+    await onProviderStart?.(translator.id);
     try {
       const values = await translator.translate(texts, from, to);
       return { values, provider: translator.id, model: 'translate-api' };

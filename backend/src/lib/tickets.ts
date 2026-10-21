@@ -322,17 +322,34 @@ export async function verifyTicket(
 
 export type WalkinResult =
   | { ok: true; ticket: TicketRow }
-  | { ok: false; code: 'forbidden' | 'not_found' | 'failed'; error: string };
+  | {
+      ok: false;
+      code:
+        | 'forbidden'
+        | 'not_found'
+        | 'past_slot'
+        | 'active_ticket'
+        | 'slot_full'
+        | 'slot_reserved'
+        | 'unstaffed'
+        | 'wrong_mode'
+        | 'failed';
+      error: string;
+    };
 
 /**
  * Register a walk-in: staff checks the customer in immediately, assigning
  * the first slot today with spare operator capacity (port of the client
  * registerWalkin). Serialized per queue with an advisory lock, same as
  * bookTicketTx, so the slot-capacity scan cannot race.
+ *
+ * `userId` is the customer's account when one is known. A walk-in at the
+ * door usually has none: the ticket is anonymous (null user) so staff can
+ * issue one ticket per visitor instead of colliding on their own account.
  */
 export async function registerWalkin(
   queueId: string,
-  userId: string,
+  userId: string | null,
   assignmentId: string | null,
   staffUserId: string,
 ): Promise<WalkinResult> {
@@ -421,7 +438,7 @@ export async function registerWalkin(
         slotEnd: null,
       });
       if (!booked.ok) {
-        return { ok: false, code: 'failed', error: booked.error };
+        return { ok: false, code: booked.code, error: booked.error };
       }
 
       const updated = await tx<TicketRow[]>`

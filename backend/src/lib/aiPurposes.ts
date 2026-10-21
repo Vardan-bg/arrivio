@@ -35,7 +35,7 @@ export const aiPurposes = {
   'translate.locales': {
     group: 'translate',
     json: true,
-    temperature: 0.3,
+    temperature: 0,
     messages: (input: LocaleTranslateInput) => [
       {
         role: 'system',

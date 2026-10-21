@@ -49,7 +49,11 @@ export default function AppLayout() {
       return (
         <Fragment>
           <NoIndexHead />
-          <Redirect href={lhref(`/monitor/${queueId}/sign-in`) as any} />
+          <Redirect
+            href={
+              lhref(`/monitor/${queueId}/sign-in${/\/printer\/?$/.test(pathname) ? '?printer=1' : ''}`) as any
+            }
+          />
         </Fragment>
       );
     }

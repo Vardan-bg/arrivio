@@ -31,6 +31,28 @@ export type SubscriptionPlan = {
 
 export type Entitlements = Record<string, boolean>;
 
+/**
+ * Delayed welcome gift: created on the first app entry, activated on the first
+ * entry three days later, and active for 50 days. `plan_name` is resolved by
+ * the backend so the client never maps raw plan ids.
+ */
+export type SubscriptionPromotion = {
+  owner_id: string;
+  kind: SubscriptionKind;
+  plan_id: string;
+  plan_name: string;
+  campaign_id: string | null;
+  campaign_label: string | null;
+  /** Admin-authored banner copy (optional; `{{plan}}`/`{{count}}` interpolate). */
+  custom_title: string | null;
+  custom_body: string | null;
+  duration_days: number | null;
+  grant_at: string;
+  granted_at: string | null;
+  expires_at: string | null;
+  cancelled_at: string | null;
+};
+
 export async function getAccountSubscription(
   kind: SubscriptionKind = 'owner',
 ): Promise<{ subscription: AccountSubscription | null; features: Entitlements }> {
@@ -43,6 +65,14 @@ export async function getAccountSubscription(
 export async function getAccountPlans(kind: SubscriptionKind = 'owner'): Promise<SubscriptionPlan[]> {
   const { plans } = await apiFetch<{ plans: SubscriptionPlan[] }>(`/api/account/plans?kind=${kind}`);
   return plans;
+}
+
+/** Current welcome-gift state for the account (one row per product kind). */
+export async function getSubscriptionPromotions(): Promise<SubscriptionPromotion[]> {
+  const { promotions } = await apiFetch<{ promotions: SubscriptionPromotion[] }>(
+    '/api/account/promo',
+  );
+  return promotions ?? [];
 }
 
 /** Switch to a free plan (paid plans require a checkout). */

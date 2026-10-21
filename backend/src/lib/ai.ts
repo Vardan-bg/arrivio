@@ -260,7 +260,13 @@ export function parseAiJson(text: string): unknown {
 
 export async function chatWithProvider(
   provider: AiProvider,
-  request: { messages: AiChatMessage[]; json: boolean; timeoutMs: number; temperature?: number },
+  request: {
+    messages: AiChatMessage[];
+    json: boolean;
+    timeoutMs: number;
+    temperature?: number;
+    maxTokens?: number;
+  },
 ): Promise<AiChatResult> {
   try {
     const res = await fetch(`${provider.baseUrl}/chat/completions`, {
@@ -274,6 +280,7 @@ export async function chatWithProvider(
         ...(request.json ? { response_format: { type: 'json_object' } } : {}),
         ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
         ...(provider.options ?? {}),
+        ...(request.maxTokens !== undefined ? { max_tokens: request.maxTokens } : {}),
         messages: request.messages,
       }),
       signal: AbortSignal.timeout(request.timeoutMs),
@@ -283,10 +290,12 @@ export async function chatWithProvider(
       throw new Error(`HTTP ${res.status} ${body.slice(0, 300)}`);
     }
     const data = (await res.json()) as {
-      choices?: { message?: { content?: string } }[];
+      choices?: { message?: { content?: string }; finish_reason?: string }[];
       usage?: unknown;
     };
     const content = data.choices?.[0]?.message?.content;
+    if (data.choices?.[0]?.finish_reason === 'length')
+      throw new Error('response truncated by output limit');
     if (!content) throw new Error('empty response');
     return {
       json: request.json ? parseAiJson(content) : content,
@@ -307,23 +316,39 @@ export async function chatWithProvider(
 export async function aiChat(request: {
   purpose: string;
   input: unknown;
+  /** Repair only strings still missing after an earlier provider's partial response. */
+  inputForAttempt?: () => unknown;
   log?: FastifyBaseLogger;
+  /** Domain validation belongs inside the fallback chain, before accepting a provider. */
+  validate?: (result: AiChatResult) => void | Promise<void>;
+  timeoutMs?: number;
+  /** Public identifiers only: never pass provider credentials into job progress. */
+  onProviderStart?: (provider: { id: string; model: string }) => void | Promise<void>;
+  /** Storage/control-plane failures must not be treated as bad model output. */
+  shouldFallback?: (error: unknown) => boolean;
 }): Promise<AiChatResult> {
   const purpose = aiPurposes[request.purpose as keyof typeof aiPurposes];
   if (!purpose) throw new Error(`unknown ai purpose: ${request.purpose}`);
   const providers = resolveAiProviders(purpose.group);
   if (providers.length === 0) throw new Error('ai_not_configured');
-  const messages = purpose.messages(request.input as never);
   const failures: string[] = [];
   for (const provider of providers) {
     const startedAt = Date.now();
     try {
+      await request.onProviderStart?.({ id: provider.id, model: provider.model });
       const result = await chatWithProvider(provider, {
-        messages,
+        messages: purpose.messages((request.inputForAttempt?.() ?? request.input) as never),
         json: purpose.json,
-        timeoutMs: config.ai.timeoutMs,
+        timeoutMs: Math.min(request.timeoutMs ?? config.ai.timeoutMs, config.ai.timeoutMs),
         temperature: purpose.temperature,
+        // Without a cap Groq may reject even a one-string repair before it runs
+        // (observed: expected 1289 output tokens against a 1000 OTPM limit).
+        maxTokens:
+          request.purpose === 'translate.locales' && provider.id === 'groq'
+            ? config.ai.groqTranslationMaxTokens || 900
+            : undefined,
       });
+      await request.validate?.(result);
       request.log?.info(
         {
           purpose: request.purpose,
@@ -335,8 +360,9 @@ export async function aiChat(request: {
       );
       return result;
     } catch (err) {
+      if (request.shouldFallback?.(err) === false) throw err;
       const message = err instanceof Error ? err.message : String(err);
-      failures.push(message);
+      failures.push(message.startsWith(`${provider.id}:`) ? message : `${provider.id}: ${message}`);
       request.log?.warn(
         {
           purpose: request.purpose,

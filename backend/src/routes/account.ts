@@ -5,6 +5,7 @@ import { sql } from '../db';
 import { config } from '../config';
 import { initPayment } from '../lib/ameria';
 import { getEntitlements, type SubscriptionKind } from '../lib/entitlements';
+import { syncSubscriptionPromotions } from '../lib/subscription-promo';
 
 type PlanRow = {
   id: string;
@@ -74,6 +75,21 @@ export async function accountRoutes(app: FastifyInstance) {
       return { plans };
     },
   );
+
+  /**
+   * The delayed welcome gift for this account. Also a sync point: opening the
+   * app on the due day activates the gift even if the client never called
+   * `/api/auth/me` this session.
+   */
+  app.get('/api/account/promo', { preHandler: app.requireAuth }, async (request) => {
+    const profiles = await sql<{ is_queue_owner: boolean }[]>`
+      select is_queue_owner from profiles where id = ${request.userId}`;
+    const promotions = await syncSubscriptionPromotions(
+      request.userId,
+      profiles[0]?.is_queue_owner ?? false,
+    );
+    return { promotions };
+  });
 
   app.get<{ Querystring: { kind?: string } }>(
     '/api/account/subscription',

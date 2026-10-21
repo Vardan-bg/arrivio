@@ -3,6 +3,15 @@ import { StyleSheet } from 'react-native';
 
 import { SlotRangePicker } from '@/components/slot-range-picker';
 
+// Expose gesture callbacks to test movement without RN touch history internals.
+jest.mock('react-native', () => {
+  const rn = jest.requireActual('react-native');
+  jest.spyOn(rn.PanResponder, 'create').mockImplementation((config: any) => ({
+    panHandlers: { onTestGrant: config.onPanResponderGrant, onTestMove: config.onPanResponderMove },
+  }));
+  return rn;
+});
+
 // The picker only needs the palette; skip the theme provider.
 jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
@@ -48,13 +57,60 @@ describe('SlotRangePicker', () => {
     expect(onChange).toHaveBeenCalledWith({ start: { col: 0, row: 0 }, end: { col: 0, row: 0 } });
   });
 
-  it('range mode still builds a range from two presses', async () => {
+  it('clicking another cell replaces the selection instead of moving a corner', async () => {
     const { onChange, getByTestId } = await renderPicker();
     await fireEvent.press(getByTestId('cell-0-0'));
     await fireEvent.press(getByTestId('cell-0-1'));
     const last = onChange.mock.calls.at(-1)?.[0];
-    expect(last.start).toEqual({ col: 0, row: 0 });
+    expect(last.start).toEqual({ col: 0, row: 1 });
     expect(last.end).toEqual({ col: 0, row: 1 });
+  });
+
+  it('single-cell mode hides both range handles', async () => {
+    const { queryByTestId } = await renderPicker({
+      singleCell: true,
+      value: { start: { col: 0, row: 0 }, end: { col: 0, row: 0 } },
+    });
+    expect(queryByTestId('range-start-handle')).toBeNull();
+    expect(queryByTestId('range-end-handle')).toBeNull();
+  });
+
+  it('dragging a corner extends a range of busy slots', async () => {
+    const { getByTestId, onChange } = await renderPicker({
+      busyRangesOnly: true,
+      taken: new Set([at(0).toISOString(), at(20).toISOString()]),
+      value: { start: { col: 0, row: 0 }, end: { col: 0, row: 0 } },
+    });
+    await fireEvent(getByTestId('range-end-handle'), 'testGrant', { nativeEvent: {} }, {});
+    await fireEvent(
+      getByTestId('range-end-handle'),
+      'testMove',
+      {
+        nativeEvent: { touches: [], changedTouches: [] },
+      },
+      { dx: 0, dy: 31 },
+    );
+    expect(onChange).toHaveBeenLastCalledWith({
+      start: { col: 0, row: 0 },
+      end: { col: 0, row: 1 },
+    });
+  });
+
+  it('rejects a dragged range containing an open slot', async () => {
+    const { getByTestId, onChange } = await renderPicker({
+      busyRangesOnly: true,
+      taken: new Set([at(0).toISOString()]),
+      value: { start: { col: 0, row: 0 }, end: { col: 0, row: 0 } },
+    });
+    await fireEvent(getByTestId('range-end-handle'), 'testGrant', {}, {});
+    await fireEvent(getByTestId('range-end-handle'), 'testMove', {}, { dx: 0, dy: 31 });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not select cells before availability is loaded', async () => {
+    const { getByTestId, onChange } = await renderPicker({ loading: true });
+    await fireEvent.press(getByTestId('cell-0-0'));
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('renders a per-cell dot only where the indicator provides one', async () => {

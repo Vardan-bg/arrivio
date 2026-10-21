@@ -11,6 +11,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { StatCard } from '@/components/stat-card';
+import { SubscriptionPromoBanner } from '@/components/subscription-promo-banner';
 import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
@@ -247,6 +248,8 @@ export default function OwnerDashboard() {
           refreshing={refreshing}
           onRefresh={onRefresh}
         >
+        <SubscriptionPromoBanner kind="owner" />
+
         <View style={styles.headerRow}>
           <View style={styles.greetingBlock}>
             <ThemedText type="small" themeColor="textSecondary">{t('home.welcome')}</ThemedText>

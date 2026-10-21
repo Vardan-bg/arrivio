@@ -60,6 +60,9 @@ export default function SignInScreen() {
           onChangeText={setEmail}
           autoCapitalize="none"
           keyboardType="email-address"
+          autoComplete="username"
+          textContentType="username"
+          autoCorrect={false}
           returnKeyType="next"
           submitBehavior="submit"
           onSubmitEditing={() => passwordRef.current?.focus()}
@@ -71,6 +74,8 @@ export default function SignInScreen() {
           value={password}
           onChangeText={setPassword}
           secureTextEntry
+          autoComplete="current-password"
+          textContentType="password"
           returnKeyType="go"
           onSubmitEditing={() => void handleSignIn()}
         />

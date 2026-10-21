@@ -6,7 +6,7 @@ const copy = {
   en: {
     test: 'Test',
     testHint:
-      'This is a preview sent only to the event owner. It is not an RSVP or an admission pass.',
+      'This is a preview sent only to the event owner. It is not a registration or an admission pass.',
     reminder: 'Event reminder',
     changed: 'Event details changed',
     previous: 'Previously',

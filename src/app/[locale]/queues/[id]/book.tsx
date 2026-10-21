@@ -648,7 +648,7 @@ export default function BookQueueScreen() {
           premium: false,
           run: () => chooseDay(freeDays[0]),
         }
-      : selectedDays.length > 0
+      : freedUnlocked && selectedDays.length > 0
         ? {
             label: t('freedSlots.save'),
             premium: true,
@@ -671,7 +671,7 @@ export default function BookQueueScreen() {
           premium: false,
           run: () => void handleConfirm(freeSlots[0]),
         }
-      : selectedSlots.length > 0
+      : freedUnlocked && selectedSlots.length > 0
         ? {
             label: t('freedSlots.save'),
             premium: true,
@@ -791,6 +791,7 @@ export default function BookQueueScreen() {
                 loading={availabilityLoading}
                 value={dayValue}
                 onChange={setDaySelection}
+                singleCell={!freedUnlocked}
               />
             )}
             {selectedDays.length > 0 && (
@@ -805,18 +806,6 @@ export default function BookQueueScreen() {
               <ThemedText type="small" themeColor="textSecondary">
                 {t('freedSlots.density', { count: dayWatchers })}
               </ThemedText>
-            )}
-            {selectedLeaf && (
-              <PremiumButton
-                title={t('freedSlots.cta')}
-                fullWidth
-                locked={!freedUnlocked}
-                onPress={() =>
-                  router.push(
-                    `${lhref('/queues/')}${queue.id}/watch?assignment=${selectedLeaf.id}` as any,
-                  )
-                }
-              />
             )}
           </ThemedView>
         )}
@@ -899,6 +888,7 @@ export default function BookQueueScreen() {
                 loading={availabilityLoading}
                 value={timeValue}
                 onChange={setTimeSelection}
+                singleCell={!freedUnlocked}
                 cellDot={
                   delayBySlot
                     ? (_col, row) => {
@@ -972,6 +962,17 @@ export default function BookQueueScreen() {
           ) : (
             <Button title={dayCta.label} fullWidth disabled={submitting} onPress={dayCta.run} />
           ))}
+        {step === 2 && freedUnlocked && selectedLeaf && (
+          <PremiumButton
+            title={t('freedSlots.cta')}
+            disabled={submitting || availabilityLoading || selectedDays.length < 2}
+            onPress={() =>
+              router.push(
+                `${lhref('/queues/')}${queue.id}/watch?assignment=${selectedLeaf.id}` as any,
+              )
+            }
+          />
+        )}
         {step === 3 &&
           timeCta &&
           (timeCta.premium ? (
@@ -1052,5 +1053,5 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
   },
-  footer: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.four },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, padding: Spacing.four },
 });

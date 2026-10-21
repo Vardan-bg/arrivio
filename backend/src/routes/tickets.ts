@@ -110,16 +110,30 @@ export async function ticketRoutes(app: FastifyInstance) {
 
   /** Staff registers a walk-in customer (checked in immediately). */
   app.post<{
-    Body: { queueId?: string; userId?: string; assignmentId?: string | null };
+    Body: { queueId?: string; userId?: string | null; assignmentId?: string | null };
   }>('/api/tickets/walkin', { preHandler: app.requireAuth }, async (request, reply) => {
     const { queueId, userId, assignmentId } = request.body ?? {};
-    if (!queueId || !userId) {
-      return reply.code(400).send({ error: 'queueId and userId are required' });
+    if (!queueId) {
+      return reply.code(400).send({ error: 'queueId is required' });
     }
-    const result = await registerWalkin(queueId, userId, assignmentId ?? null, request.userId);
+    const result = await registerWalkin(
+      queueId,
+      userId ?? null,
+      assignmentId ?? null,
+      request.userId,
+    );
     if (!result.ok) {
-      const code = result.code === 'forbidden' ? 403 : result.code === 'not_found' ? 404 : 500;
-      return reply.code(code).send({ error: result.error });
+      const code =
+        result.code === 'forbidden'
+          ? 403
+          : result.code === 'not_found'
+            ? 404
+            : result.code === 'past_slot'
+              ? 400
+              : result.code === 'failed'
+                ? 500
+                : 409;
+      return reply.code(code).send({ error: result.error, code: result.code });
     }
     return { ticket: result.ticket };
   });

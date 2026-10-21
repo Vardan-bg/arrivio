@@ -3,7 +3,7 @@ import { attendancePageAnswers } from '@/lib/attendance-page-faq';
 import { discoveryDocument } from '@/lib/discoverability';
 import { localizedDiscoveryAnswers } from '@/lib/discovery-answers';
 import en from '@/i18n/locales/en.json';
-import es from '@/i18n/locales/es.json';
+import es from '@/__tests__/fixtures/published-spanish.json';
 
 const startsAt = new Date(Date.now() + 86_400_000).toISOString();
 const endsAt = new Date(Date.now() + 90_000_000).toISOString();

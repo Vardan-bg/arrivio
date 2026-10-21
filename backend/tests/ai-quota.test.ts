@@ -128,6 +128,9 @@ describe('entity AI translation quota', () => {
         payload: { locales: ['hy'] },
       });
       expect(first.statusCode).toBe(200);
+      // Locale jobs are global and intentionally serialized; finish the first
+      // job before requesting a different locale set.
+      await runAiJobPass();
       const second = await app.inject({
         method: 'POST',
         url: '/api/admin/translate-locales',

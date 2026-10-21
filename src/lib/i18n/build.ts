@@ -1,7 +1,6 @@
 import { createInstance, type i18n as I18n } from 'i18next';
 
 import en from '@/i18n/locales/en.json';
-import es from '@/i18n/locales/es.json';
 import { listLanguages } from '@/lib/public/entities';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -9,7 +8,6 @@ const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 /** Locales shipped in the JS bundle; always available offline. */
 const BUNDLED: Record<string, Record<string, unknown>> = {
   en: en as Record<string, unknown>,
-  es: es as Record<string, unknown>,
 };
 
 type Manifest = { languages: Record<string, { version: string; file: string }> };
@@ -52,7 +50,7 @@ async function createLocaleInstance(
 ): Promise<I18n> {
   const instance = createInstance();
   await instance.init({
-    resources: { [locale]: { translation: resources } },
+    resources: { en: { translation: en }, [locale]: { translation: resources } },
     lng: locale,
     fallbackLng: 'en',
     interpolation: { escapeValue: false },
@@ -86,7 +84,8 @@ export async function resolveBuildLanguages(): Promise<string[]> {
   try {
     manifest = await fetchManifest();
   } catch (err) {
-    if (!allowFallback()) throw new Error(`SEO build: could not load locale manifest — ${String(err)}`);
+    if (!allowFallback())
+      throw new Error(`SEO build: could not load locale manifest — ${String(err)}`);
   }
   const published = manifest?.languages ?? {};
   const available = new Set([...Object.keys(BUNDLED), ...Object.keys(published)]);

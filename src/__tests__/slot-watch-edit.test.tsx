@@ -114,7 +114,15 @@ describe('slot watch screen', () => {
       offers: [],
       quota: { used: 1, limit: 3 },
     });
-    api().getSlotOccupancy.mockResolvedValue([]);
+    api().getSlotOccupancy.mockResolvedValue(
+      [1, 2, 3].flatMap((n) =>
+        Array.from({ length: 8 }, (_, i) => ({
+          slotStart: at(day(n), 9 + i).toISOString(),
+          taken: 1,
+          capacity: 1,
+        })),
+      ),
+    );
     api().saveSlotWatch.mockResolvedValue(mockWatch);
     api().searchSlots.mockResolvedValue(0);
     api().removeSlotWatch.mockResolvedValue(undefined);
@@ -125,10 +133,10 @@ describe('slot watch screen', () => {
     const { findByText, getByText } = await render(<SlotWatchScreen />);
 
     // Range editor (not the claim view): the CTA updates the existing alert.
-    await findByText('freedSlots.update');
+    await findByText('freedSlots.saveFreedAlert');
 
     await act(async () => {
-      fireEvent.press(getByText('freedSlots.update'));
+      fireEvent.press(getByText('freedSlots.saveFreedAlert'));
     });
 
     expect(api().saveSlotWatch).toHaveBeenCalledTimes(1);
@@ -141,7 +149,20 @@ describe('slot watch screen', () => {
     expect(new Date(range.end).getTime()).toBe(at(day(3), 17).getTime());
   });
 
+  it('disables booking a range and does not save an alert containing open slots', async () => {
+    api().getSlotOccupancy.mockResolvedValue([]);
+    const ui = await render(<SlotWatchScreen />);
+    await ui.findByText('freedSlots.saveFreedAlert');
+    expect(ui.getByRole('button', { name: 'freedSlots.chooseSlot' })).toBeDisabled();
+    expect(ui.getByRole('button', { name: 'freedSlots.saveFreedAlert' })).toBeDisabled();
+    await fireEvent.press(ui.getByText('freedSlots.chooseSlot'));
+    await fireEvent.press(ui.getByText('freedSlots.saveFreedAlert'));
+    expect(api().saveSlotWatch).not.toHaveBeenCalled();
+    expect(jest.requireMock('@/lib/api/tickets').bookTicket).not.toHaveBeenCalled();
+  });
+
   it('claim state shows Remove / Edit and a Book CTA when nothing is locked; Edit switches to Update', async () => {
+    api().getSlotOccupancy.mockResolvedValue([]);
     mockParams = { id: 'q1', assignment: 'a1', mode: 'claim' };
     const { findByText, getByText, queryByText } = await render(<SlotWatchScreen />);
 
@@ -156,7 +177,7 @@ describe('slot watch screen', () => {
       fireEvent.press(getByText('common.edit'));
     });
 
-    expect(await findByText('freedSlots.update')).toBeTruthy();
+    expect(await findByText('freedSlots.saveFreedAlert')).toBeTruthy();
     expect(queryByText('freedSlots.bookAt')).toBeNull();
   });
 
@@ -221,7 +242,7 @@ describe('slot watch screen', () => {
     mockWatch.re_alert = true;
     const { findByText, getByTestId } = await render(<SlotWatchScreen />);
 
-    await findByText('freedSlots.update');
+    await findByText('freedSlots.saveFreedAlert');
     expect(getByTestId('re-alert-switch').props.disabled).toBe(true);
   });
 
@@ -230,7 +251,7 @@ describe('slot watch screen', () => {
     mockWatch.re_alert = false;
     const { findByText, getByTestId } = await render(<SlotWatchScreen />);
 
-    await findByText('freedSlots.update');
+    await findByText('freedSlots.saveFreedAlert');
     expect(getByTestId('re-alert-switch').props.disabled).toBe(false);
   });
 });

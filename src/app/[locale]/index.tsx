@@ -18,6 +18,7 @@ import { RefreshableScrollView } from '@/components/refreshable';
 import { RecordGrid } from '@/components/record-grid';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ServiceCard } from '@/components/service-card';
+import { SubscriptionPromoBanner } from '@/components/subscription-promo-banner';
 import { ViewModeToggle } from '@/components/view-mode-toggle';
 import { Spacing, contentColumn, MaxWideWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -183,6 +184,8 @@ export default function UserDashboard() {
           refreshing={refreshing}
           onRefresh={handleRefresh}
         >
+          {user && <SubscriptionPromoBanner kind="consumer" />}
+
           <View style={styles.catBlock}>
             {/* Web has no familiar horizontal-scroll gesture, so show the
                 wrapped grid there; phones keep the compact scrollable row. */}

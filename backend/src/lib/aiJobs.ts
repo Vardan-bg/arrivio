@@ -2,24 +2,19 @@ import type { FastifyBaseLogger } from 'fastify';
 
 import { config } from '../config';
 import { sql } from '../db';
-import { aiChat, type AiChatResult } from './ai';
+import { aiChat } from './ai';
+import {
+  translateLocaleFile,
+  type LocaleCheckpoint,
+  type LocaleChunkProgress,
+  type LocaleTranslator,
+} from './locale-translation';
 import { saveLanguageResource } from './locales';
 import { getOrgRole, isAdmin } from './orgs';
 import { getStaffRole } from './tickets';
+import { loadLocaleTranslationCache, saveLocaleTranslationCache } from './translationCache';
 import { translateTexts } from './textTranslate';
-import {
-  chunkLocaleLeaves,
-  flattenLocale,
-  localeChunkEntries,
-  pathKey,
-  pathString,
-  placeholdersMatch,
-  readEnglishLocale,
-  rehydrateLocale,
-  scriptIssue,
-  type LocaleJson,
-  type LocaleLeaf,
-} from './translate';
+import { readEnglishLocale, type LocaleJson } from './translate';
 import {
   applyAiTranslation,
   contentFromAi,
@@ -94,6 +89,21 @@ export function parseLocaleList(raw: unknown): string[] {
   ];
 }
 
+/** JSON with sorted object keys, for comparing JSONB source snapshots. */
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value as Record<string, unknown>)
+      .sort()
+      .map(
+        (key) =>
+          `${JSON.stringify(key)}:${stableStringify((value as Record<string, unknown>)[key])}`,
+      )
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
 /**
  * Weekly AI-translation quota per account. Only the entity purpose is metered;
  * enforcement is off outside production (dev/test = no restrictions) and
@@ -136,6 +146,86 @@ export async function enqueueAiJob(input: {
   return job;
 }
 
+export type LocaleJobInput = {
+  locales: unknown;
+  useAi?: unknown;
+  force?: unknown;
+};
+
+/** Locale drafts are global: serialize requests across admins and tabs. */
+export async function enqueueLocaleJob(userId: string, input: LocaleJobInput): Promise<AiJob> {
+  return sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext('arrivio:translate.locales'), hashtext(${config.jobScope}))`;
+    const [active] = await tx<AiJob[]>`select * from ai_jobs
+      where purpose = ${AI_LOCALES_PURPOSE} and scope = ${config.jobScope}
+      and status in ('queued', 'running') order by created_at desc limit 1`;
+    if (active) {
+      const previous = active.input as LocaleJobInput;
+      const requested = new Set(parseLocaleList(input.locales));
+      const running = parseLocaleList(previous.locales);
+      if (
+        running.length === requested.size &&
+        running.every((code) => requested.has(code)) &&
+        (previous.useAi !== false) === (input.useAi !== false) &&
+        (previous.force === true) === (input.force === true)
+      )
+        return active;
+      throw new Error('locale_translation_in_progress');
+    }
+    // Without "Force regenerate", reuse the newest failed job for the same
+    // locale set and source snapshot: its checkpoint, completed locales and
+    // deferred chunks are the most precise cache. With "Force regenerate" we skip
+    // all of that and insert a fresh job that starts the selected locales from
+    // zero (the per-string translation cache is bypassed by `forceCache`).
+    if (input.force !== true) {
+      const failed = await tx<AiJob[]>`select * from ai_jobs
+        where purpose = ${AI_LOCALES_PURPOSE} and scope = ${config.jobScope}
+          and status = 'failed'
+        order by created_at desc limit 20`;
+      const requested = new Set(parseLocaleList(input.locales));
+      const currentSource = stableStringify(readEnglishLocale());
+      const match = failed.find((job) => {
+        const previous = (job.input ?? {}) as {
+          locales?: unknown;
+          localeCheckpoint?: { source?: unknown };
+        };
+        const codes = parseLocaleList(previous.locales);
+        return (
+          codes.length === requested.size &&
+          codes.every((code) => requested.has(code)) &&
+          previous.localeCheckpoint?.source !== undefined &&
+          stableStringify(previous.localeCheckpoint.source) === currentSource
+        );
+      });
+      if (match) {
+        const nextInput = {
+          ...(match.input as Record<string, unknown>),
+          useAi: input.useAi !== false,
+          force: false,
+        };
+        const [job] = await tx<AiJob[]>`
+          update ai_jobs set status = 'queued', input = ${sql.json(nextInput as never)},
+            attempts = 0, started_at = null, finished_at = null,
+            error = null
+          where id = ${match.id} returning *`;
+        await tx`select pg_notify('arrivio_ai_job', ${config.jobScope})`;
+        return job;
+      }
+    }
+    const [job] = await tx<AiJob[]>`insert into ai_jobs (user_id, purpose, scope, input)
+      values (${userId}, ${AI_LOCALES_PURPOSE}, ${config.jobScope}, ${sql.json(input as never)}) returning *`;
+    await tx`select pg_notify('arrivio_ai_job', ${config.jobScope})`;
+    return job;
+  });
+}
+
+export async function getLatestLocaleJob(): Promise<AiJob | null> {
+  const [job] = await sql<AiJob[]>`select * from ai_jobs
+    where purpose = ${AI_LOCALES_PURPOSE} and scope = ${config.jobScope}
+    order by (status in ('queued', 'running')) desc, created_at desc limit 1`;
+  return job ?? null;
+}
+
 /** One job by id; callers are responsible for the access check. */
 export async function getAiJob(id: string): Promise<AiJob | null> {
   const [job] = await sql<AiJob[]>`select * from ai_jobs where id = ${id}`;
@@ -172,195 +262,113 @@ async function languageNames(codes: string[]): Promise<Map<string, string>> {
   return new Map(rows.map((row) => [row.code, row.english_name]));
 }
 
-/** Run every leaf chunk through the AI chain, rehydrating by path. */
-async function translateLeavesWithAi(
-  leaves: LocaleLeaf[],
-  locale: string,
-  languageName: string,
-  log?: FastifyBaseLogger,
-): Promise<{
-  translations: Map<string, string>;
-  provider: string | null;
-  model: string | null;
-  usage: unknown;
-}> {
-  const translations = new Map<string, string>();
-  let last: AiChatResult | null = null;
-  for (const chunk of chunkLocaleLeaves(leaves)) {
-    last = await aiChat({
-      purpose: AI_LOCALES_PURPOSE,
-      input: { entries: localeChunkEntries(chunk), locale, languageName },
-      log,
-    });
-    const json = last.json;
-    if (!json || typeof json !== 'object' || Array.isArray(json)) {
-      throw new Error('response is not a JSON object keyed by locale path');
-    }
-    const entries = json as Record<string, unknown>;
-    chunk.forEach((leaf) => {
-      const key = pathString(leaf.path);
-      const value = entries[key];
-      if (typeof value !== 'string') throw new Error(`missing translation for "${key}"`);
-      // The prompt requires verbatim placeholders; a model that renames,
-      // duplicates or drops one fails the locale into the error list instead
-      // of writing a draft with broken interpolation.
-      if (!placeholdersMatch(leaf.value, value)) {
-        throw new Error(`"${key}" changed placeholders: ${leaf.value}`);
-      }
-      // Same guard for scripts: mixed scripts and untranslated English words
-      // fail the locale instead of shipping.
-      const issue = scriptIssue(value, locale);
-      if (issue) throw new Error(`"${key}": ${issue}`);
-      translations.set(pathKey(leaf.path), value);
-    });
-  }
-  return {
-    translations,
-    provider: last?.provider ?? null,
-    model: last?.model ?? null,
-    usage: last?.usage ?? null,
-  };
-}
-
-/**
- * Translate one locale file. With `useAi` (the admin "Use AI" checkbox on,
- * the default) the AI chain runs first — the dedicated text-translation APIs
- * (Google, then Azure; character-based free tiers) are the fallback when the
- * AI chain fails. With `useAi` false the job is pinned to the text APIs: no
- * AI tokens, and the locale fails when they are unavailable. Values are
- * rehydrated by path.
- */
-async function translateLocaleFile(
-  source: LocaleJson,
-  locale: string,
-  languageName: string,
-  useAi: boolean,
-  log?: FastifyBaseLogger,
-): Promise<{ file: LocaleJson; provider: string | null; model: string | null; usage: unknown }> {
-  const leaves = flattenLocale(source);
-  let aiFailure: string | null = null;
-
-  if (useAi) {
-    try {
-      const translated = await translateLeavesWithAi(leaves, locale, languageName, log);
-      log?.info(
-        {
-          purpose: AI_LOCALES_PURPOSE,
-          provider: translated.provider,
-          locale,
-          strings: leaves.length,
-        },
-        'ai translate ok',
-      );
-      return {
-        file: rehydrateLocale(source, translated.translations),
-        provider: translated.provider,
-        model: translated.model,
-        usage: translated.usage,
-      };
-    } catch (err) {
-      aiFailure = err instanceof Error ? err.message : String(err);
-      log?.warn(
-        { purpose: AI_LOCALES_PURPOSE, locale, err: aiFailure },
-        'ai failed; falling back to text translate',
-      );
-    }
-  }
-
-  try {
-    const translated = await translateTexts(
-      leaves.map((leaf) => leaf.value),
-      'en',
-      locale,
-      log,
-    );
-    if (!translated) throw new Error('no text translation provider configured');
-    if (translated.values.length !== leaves.length) {
-      throw new Error(`expected ${leaves.length} translations, got ${translated.values.length}`);
-    }
-    const translations = new Map<string, string>();
-    leaves.forEach((leaf, index) => translations.set(pathKey(leaf.path), translated.values[index]));
-    log?.info(
-      {
-        purpose: AI_LOCALES_PURPOSE,
-        provider: translated.provider,
-        locale,
-        strings: leaves.length,
-      },
-      'text translate ok',
-    );
-    return {
-      file: rehydrateLocale(source, translations),
-      provider: translated.provider,
-      model: translated.model,
-      usage: null,
-    };
-  } catch (err) {
-    const textFailure = err instanceof Error ? err.message : String(err);
-    if (!useAi) {
-      log?.warn(
-        { purpose: AI_LOCALES_PURPOSE, locale, err: textFailure },
-        'text translate failed; ai disabled',
-      );
-      throw new Error(textFailure);
-    }
-    throw new Error(`ai failed: ${aiFailure}; text translate failed: ${textFailure}`);
-  }
-}
-
 /**
  * Translate the English locale file into every requested locale. Partial-safe:
  * finished locales are saved as PG drafts and returned even when others fail
  * (reported in `result.errors`), with one retry pass over the failures.
  */
 async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Promise<JobOutcome> {
-  const input = (job.input ?? {}) as { locales?: unknown; useAi?: unknown };
+  const input = (job.input ?? {}) as { locales?: unknown; useAi?: unknown; force?: unknown };
   const useAi = input.useAi !== false;
+  const forceCache = input.force === true;
+  const cache = config.ai.localeCache
+    ? { load: loadLocaleTranslationCache, save: saveLocaleTranslationCache }
+    : undefined;
   const locales = parseLocaleList(input.locales);
   if (locales.length === 0) throw new Error('locales_required');
   if (locales.length > MAX_LOCALES_PER_JOB) throw new Error('too_many_locales');
-  const source = readEnglishLocale();
+  const stored = input as typeof input & {
+    localeCheckpoint?: { source: LocaleJson; locales: Record<string, LocaleCheckpoint> };
+  };
+  const privateState = stored.localeCheckpoint ?? { source: readEnglishLocale(), locales: {} };
+  const source = privateState.source;
   const names = await languageNames(locales);
   const files: Record<string, unknown> = {};
-  const errors: Record<string, string> = {};
+  const previousProgress = (job.result as { progress?: { errors?: Record<string, string> } } | null)
+    ?.progress;
+  const errors: Record<string, string> = { ...previousProgress?.errors };
   // Holder object: TS cannot track closure assignments on a plain `let`.
   const last: {
     meta: { provider: string | null; model: string | null; usage: unknown } | null;
   } = { meta: null };
 
+  // Small checkpoints survive worker restarts without retranslating saved languages.
+  const previous = job.result as { progress?: { completed?: string[] } } | null;
+  const completed = parseLocaleList(previous?.progress?.completed).filter((code) =>
+    locales.includes(code),
+  );
+  if (completed.length) {
+    const drafts = await sql<
+      { code: string; data: unknown }[]
+    >`select code, data from language_resources where code in ${sql(completed)}`;
+    for (const draft of drafts) files[draft.code] = draft.data;
+  }
+  let chunkProgress: LocaleChunkProgress | null = null;
+  let lastTranslator =
+    (job.result as { progress?: { lastTranslator?: LocaleTranslator } } | null)?.progress
+      ?.lastTranslator ?? null;
+  const checkpoint = async (currentLocale: string | null) => {
+    if (chunkProgress?.lastTranslator) lastTranslator = chunkProgress.lastTranslator;
+    const result = {
+      progress: {
+        completed: Object.keys(files),
+        errors,
+        currentLocale,
+        total: locales.length,
+        ...chunkProgress,
+        lastTranslator,
+        currentTranslator: currentLocale ? (chunkProgress?.currentTranslator ?? null) : null,
+      },
+    };
+    await sql`update ai_jobs set result = ${sql.json(result)},
+      input = jsonb_set(input, '{localeCheckpoint}', ${sql.json(privateState as never)})
+      where id = ${job.id}`;
+  };
   const translateOne = async (locale: string) => {
+    chunkProgress = null;
+    await checkpoint(locale);
     try {
+      const localeCheckpoint = (privateState.locales[locale] ??= { values: {} });
       const translated = await translateLocaleFile(
         source,
         locale,
         names.get(locale) ?? locale,
         useAi,
         log,
+        localeCheckpoint,
+        async (progress) => {
+          chunkProgress = progress;
+          await checkpoint(locale);
+        },
+        {
+          forceCache,
+          cache,
+        },
       );
+      await saveLanguageResource(locale, translated.file, job.user_id);
       files[locale] = translated.file;
+      delete privateState.locales[locale];
       last.meta = translated;
       delete errors[locale];
     } catch (err) {
       errors[locale] = err instanceof Error ? err.message : String(err);
     }
+    await checkpoint(null);
   };
 
-  for (const locale of locales) await translateOne(locale);
+  for (const locale of locales) {
+    if (locale in files) continue;
+    await translateOne(locale);
+  }
 
   // One retry pass over the failures: with several free tiers in the chain a
   // failure is usually a transient rate limit, and per-locale retries keep a
   // long "select all" run from dropping a language.
   const failed = Object.keys(errors);
   if (failed.length > 0 && Object.keys(files).length > 0) {
-    for (const locale of failed) await translateOne(locale);
-  }
-
-  // Persist every finished locale as a PG draft before the job is marked done:
-  // the job itself is the record of completion, so the admin screen may close
-  // or refresh at any point without losing the generated work. Publishing
-  // remains a separate explicit step.
-  for (const [locale, file] of Object.entries(files)) {
-    await saveLanguageResource(locale, file, job.user_id);
+    for (const locale of failed) {
+      await translateOne(locale);
+    }
   }
 
   if (Object.keys(files).length === 0) {
@@ -369,7 +377,18 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
   // Partial outcome is a success: the finished locales are publishable and the
   // failed ones are reported so the admin can retry just those.
   return {
-    result: { files, ...(Object.keys(errors).length > 0 ? { errors } : {}) },
+    result: {
+      files,
+      progress: {
+        completed: Object.keys(files),
+        errors,
+        currentLocale: null,
+        total: locales.length,
+        lastTranslator,
+        currentTranslator: null,
+      },
+      ...(Object.keys(errors).length > 0 ? { errors } : {}),
+    },
     provider: last.meta?.provider ?? null,
     model: last.meta?.model ?? null,
     usage: last.meta?.usage ?? null,
@@ -733,8 +752,11 @@ async function finishJob(job: AiJob, log?: FastifyBaseLogger): Promise<void> {
  */
 async function requeueStaleRunningJobs(atStartup = false): Promise<void> {
   if (atStartup && config.jobScope !== 'default') {
+    // A dev restart is not a failed attempt: requeue and give the job its full
+    // retry budget back, or a long locale run could die after repeated restarts
+    // even though its checkpoint is still resumable.
     await sql`
-      update ai_jobs set status = 'queued', started_at = null
+      update ai_jobs set status = 'queued', started_at = null, attempts = 0
       where status = 'running' and scope = ${config.jobScope}`;
     return;
   }

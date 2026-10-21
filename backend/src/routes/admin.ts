@@ -12,6 +12,30 @@ import { isAdmin } from '../lib/orgs';
  */
 
 const QUEUE_STATUSES = ['active', 'paused', 'closed'] as const;
+const PROMO_KINDS = ['owner', 'consumer'] as const;
+const PROMO_MAX_DAYS = 3650;
+
+type PromoKind = (typeof PROMO_KINDS)[number];
+
+type PromoCampaignRow = {
+  id: string;
+  label: string;
+  kind: PromoKind;
+  plan_id: string;
+  delay_days: number;
+  duration_days: number;
+  title: string | null;
+  body: string | null;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+function promoText(value: unknown): string | null {
+  if (value == null) return null;
+  const text = String(value).trim();
+  return text || null;
+}
 
 type SeriesRow = {
   date: string;
@@ -242,4 +266,191 @@ export async function adminRoutes(app: FastifyInstance) {
     const total = (rows[0] as { total_count?: number } | undefined)?.total_count ?? 0;
     return { queues: rows, total };
   });
+
+  /**
+   * Welcome-gift campaigns. Admin-managed definitions for the delayed promo:
+   * plan, delay, duration, optional message, enabled. One campaign can be
+   * enabled per kind; enabling one disables the previous one atomically.
+   */
+  app.get('/api/admin/promotions', { preHandler: app.requireAuth }, async (request, reply) => {
+    const denied = await denyNonAdmin(request, reply);
+    if (denied) return denied;
+    const campaigns = await sql<PromoCampaignRow[]>`
+      select c.*, plan.name as plan_name,
+        (select count(*)::int from subscription_promotions p
+          where p.campaign_id = c.id and p.granted_at is not null) as granted_count,
+        (select count(*)::int from subscription_promotions p
+          where p.campaign_id = c.id and p.granted_at is null and p.cancelled_at is null) as pending_count
+      from subscription_promotion_campaigns c
+      join subscription_plans plan on plan.id = c.plan_id
+      order by c.enabled desc, c.created_at desc`;
+    return { campaigns };
+  });
+
+  app.post<{ Body: Record<string, unknown> }>(
+    '/api/admin/promotions',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const denied = await denyNonAdmin(request, reply);
+      if (denied) return denied;
+      const body = request.body ?? {};
+      const label = promoText(body.label);
+      if (!label || label.length > 120) return reply.code(400).send({ error: 'invalid_label' });
+      const kind = body.kind;
+      if (!PROMO_KINDS.includes(kind as PromoKind)) {
+        return reply.code(400).send({ error: 'invalid_kind' });
+      }
+      const planId = promoText(body.planId);
+      if (!planId) return reply.code(400).send({ error: 'invalid_plan' });
+      const plans = await sql<{ id: string; kind: string }[]>`
+        select id, kind from subscription_plans where id = ${planId}`;
+      if (!plans[0] || plans[0].kind !== kind) {
+        return reply.code(400).send({ error: 'invalid_plan' });
+      }
+      const delayDays = Number(body.delayDays ?? 3);
+      if (!Number.isInteger(delayDays) || delayDays < 0 || delayDays > 365) {
+        return reply.code(400).send({ error: 'invalid_delay' });
+      }
+      const durationDays = Number(body.durationDays ?? 50);
+      if (
+        !Number.isInteger(durationDays) ||
+        durationDays < 1 ||
+        durationDays > PROMO_MAX_DAYS
+      ) {
+        return reply.code(400).send({ error: 'invalid_duration' });
+      }
+      const title = promoText(body.title);
+      if ((title?.length ?? 0) > 200) return reply.code(400).send({ error: 'invalid_title' });
+      const message = promoText(body.body);
+      if ((message?.length ?? 0) > 1000) {
+        return reply.code(400).send({ error: 'invalid_body' });
+      }
+      // Accept only a real boolean; a stray "false" string must not enable it.
+      const enabled = body.enabled === undefined ? true : body.enabled === true;
+
+      try {
+        const campaign = await sql.begin(async (tx) => {
+          if (enabled) {
+            await tx`
+              update subscription_promotion_campaigns set enabled = false, updated_at = now()
+              where kind = ${kind as PromoKind} and enabled`;
+          }
+          const rows = await tx<PromoCampaignRow[]>`
+            insert into subscription_promotion_campaigns
+              (label, kind, plan_id, delay_days, duration_days, title, body, enabled)
+            values
+              (${label}, ${kind as PromoKind}, ${planId}, ${delayDays}, ${durationDays},
+               ${title}, ${message}, ${enabled})
+            returning *`;
+          return rows[0];
+        });
+        return reply.code(201).send({ campaign });
+      } catch (e) {
+        if ((e as { code?: string }).code === '23505') {
+          return reply.code(409).send({ error: 'promotion_active_exists' });
+        }
+        throw e;
+      }
+    },
+  );
+
+  app.patch<{ Params: { id: string }; Body: Record<string, unknown> }>(
+    '/api/admin/promotions/:id',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const denied = await denyNonAdmin(request, reply);
+      if (denied) return denied;
+      const existingRows = await sql<PromoCampaignRow[]>`
+        select * from subscription_promotion_campaigns where id = ${request.params.id}`;
+      const existing = existingRows[0];
+      if (!existing) return reply.code(404).send({ error: 'not_found' });
+
+      const body = request.body ?? {};
+      const label = body.label === undefined ? existing.label : promoText(body.label);
+      if (!label || label.length > 120) return reply.code(400).send({ error: 'invalid_label' });
+      const kind = body.kind === undefined ? existing.kind : body.kind;
+      if (!PROMO_KINDS.includes(kind as PromoKind)) {
+        return reply.code(400).send({ error: 'invalid_kind' });
+      }
+      const planId = body.planId === undefined ? existing.plan_id : promoText(body.planId);
+      if (!planId) return reply.code(400).send({ error: 'invalid_plan' });
+      const plans = await sql<{ id: string; kind: string }[]>`
+        select id, kind from subscription_plans where id = ${planId}`;
+      if (!plans[0] || plans[0].kind !== kind) {
+        return reply.code(400).send({ error: 'invalid_plan' });
+      }
+      const delayDays = body.delayDays === undefined ? existing.delay_days : Number(body.delayDays);
+      if (!Number.isInteger(delayDays) || delayDays < 0 || delayDays > 365) {
+        return reply.code(400).send({ error: 'invalid_delay' });
+      }
+      const durationDays =
+        body.durationDays === undefined ? existing.duration_days : Number(body.durationDays);
+      if (
+        !Number.isInteger(durationDays) ||
+        durationDays < 1 ||
+        durationDays > PROMO_MAX_DAYS
+      ) {
+        return reply.code(400).send({ error: 'invalid_duration' });
+      }
+      const title = body.title === undefined ? existing.title : promoText(body.title);
+      if ((title?.length ?? 0) > 200) return reply.code(400).send({ error: 'invalid_title' });
+      const message = body.body === undefined ? existing.body : promoText(body.body);
+      if ((message?.length ?? 0) > 1000) {
+        return reply.code(400).send({ error: 'invalid_body' });
+      }
+      const enabled = body.enabled === undefined ? existing.enabled : body.enabled === true;
+
+      try {
+        const campaign = await sql.begin(async (tx) => {
+          if (enabled) {
+            await tx`
+              update subscription_promotion_campaigns set enabled = false, updated_at = now()
+              where kind = ${kind as PromoKind} and enabled and id <> ${request.params.id}`;
+          }
+          // A campaign that moves to the other product must not grant the old
+          // kind's pending gift; granted gifts still run to their expiry.
+          if (kind !== existing.kind) {
+            await tx`
+              update subscription_promotions set cancelled_at = now(), updated_at = now()
+              where campaign_id = ${request.params.id}
+                and granted_at is null and cancelled_at is null`;
+          }
+          const rows = await tx<PromoCampaignRow[]>`
+            update subscription_promotion_campaigns set
+              label = ${label},
+              kind = ${kind as PromoKind},
+              plan_id = ${planId},
+              delay_days = ${delayDays},
+              duration_days = ${durationDays},
+              title = ${title},
+              body = ${message},
+              enabled = ${enabled},
+              updated_at = now()
+            where id = ${request.params.id}
+            returning *`;
+          return rows[0];
+        });
+        return { campaign };
+      } catch (e) {
+        if ((e as { code?: string }).code === '23505') {
+          return reply.code(409).send({ error: 'promotion_active_exists' });
+        }
+        throw e;
+      }
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    '/api/admin/promotions/:id',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const denied = await denyNonAdmin(request, reply);
+      if (denied) return denied;
+      const deleted = await sql`
+        delete from subscription_promotion_campaigns where id = ${request.params.id}
+        returning id`;
+      if (!deleted[0]) return reply.code(404).send({ error: 'not_found' });
+      return { success: true };
+    },
+  );
 }

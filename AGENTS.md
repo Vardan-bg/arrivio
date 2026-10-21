@@ -15,9 +15,9 @@ Router: iOS + Android + Web + installable PWA). International from day one
   Functions). Local structure under `supabase/` (migrations, functions).
   Client wrapper: `src/lib/supabase.ts`. Env vars: `EXPO_PUBLIC_SUPABASE_URL`,
   `EXPO_PUBLIC_SUPABASE_ANON_KEY` (copy `.env.example` -> `.env`).
-- **i18n**: i18next + react-i18next + expo-localization. Locale files:
-  `src/i18n/locales/*.json`. Add a new language by adding a JSON file and
-  registering it in `src/i18n/index.ts`'s `resources`.
+- **i18n**: i18next + react-i18next + expo-localization. Only English is bundled
+  (`src/i18n/locales/en.json`). Other UI languages, including Spanish, use the
+  admin-managed PG drafts and published Storage resources; do not bundle them.
 - **Testing**: Jest + jest-expo + @testing-library/react-native for
   unit/component tests (`npm test`). Playwright for web e2e (`npm run
   test:e2e`), config in `playwright.config.ts`, specs in `e2e/`.
@@ -205,7 +205,7 @@ plane, and must never route through Fastify. Output in `dist/`:
 
 Invariants (do not regress):
 - **Export locales are build-resolved, not hardcoded**: enabled DB languages ∩
-  (bundled `en`/`es` ∪ published UI locales) — `resolveBuildLanguages()` in
+  (bundled `en` ∪ published UI locales) — `resolveBuildLanguages()` in
   `src/lib/i18n/build.ts`. The build **fails** if the language list or a required
   locale resource cannot be loaded; `SEO_ALLOW_FALLBACK=1` is the only opt-out
   (offline local builds).
@@ -265,7 +265,7 @@ locale as a PG draft **before marking the job done** — a closed or refreshed
 admin screen loses nothing; the panel only marks failed languages and publishes
 the checked selection. The app
 loads them at runtime (`src/lib/i18n/runtime.ts`, AsyncStorage-cached, bundled
-`en`/`es` fallback); the static export fetches the same files at build time. A
+`en` fallback); the static export fetches the same files at build time. A
 language can be published for the app before its SEO pages are regenerated.
 **Manifest invariant:** the manifest lists only rows with
 `published_version = version` — a generated draft has no uploaded file, so

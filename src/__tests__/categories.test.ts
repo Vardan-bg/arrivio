@@ -1,5 +1,5 @@
 import en from '@/i18n/locales/en.json';
-import es from '@/i18n/locales/es.json';
+import es from '@/__tests__/fixtures/published-spanish.json';
 import { QUEUE_CATEGORIES, getCategory } from '@/lib/constants/categories';
 
 function lookup(locale: unknown, path: string): unknown {
@@ -15,9 +15,7 @@ describe('queue categories', () => {
   it('has unique values and covers the 4 event additions', () => {
     const values = QUEUE_CATEGORIES.map((c) => c.value);
     expect(new Set(values).size).toBe(values.length);
-    expect(values).toEqual(
-      expect.arrayContaining(['sports', 'hobbies', 'business', 'community']),
-    );
+    expect(values).toEqual(expect.arrayContaining(['sports', 'hobbies', 'business', 'community']));
   });
 
   it('resolves every labelKey in both locales', () => {

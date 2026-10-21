@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  aiChat,
   chatWithProvider,
   parseAiJson,
   providerChainForGroup,
@@ -17,7 +18,100 @@ import {
   scriptIssue,
 } from '../src/lib/translate';
 
-vi.mock('../src/config', () => ({ config: { ai: { timeoutMs: 1000 } } }));
+vi.mock('../src/config', () => ({
+  config: {
+    ai: {
+      timeoutMs: 1000,
+      providerOrder: ['gemini', 'groq'],
+      chatProviderOrder: [],
+      providers: {
+        gemini: { apiKey: 'g', model: 'g', chatModel: '', baseUrl: 'https://gemini.test' },
+        groq: { apiKey: 'g', model: 'g', chatModel: '', baseUrl: 'https://groq.test' },
+      },
+      custom: { apiKey: '', baseUrl: '', model: '' },
+    },
+  },
+}));
+
+describe('AI provider fallback validates content', () => {
+  it('propagates checkpoint errors instead of trying another provider', async () => {
+    const fetchMock = vi.fn(async () => chatResponse('{"title":"Hola"}'));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(
+      aiChat({
+        purpose: 'translate.locales',
+        input: { entries: { title: 'Hello' }, locale: 'es', languageName: 'Spanish' },
+        validate: () => {
+          throw new Error('checkpoint unavailable');
+        },
+        shouldFallback: () => false,
+      }),
+    ).rejects.toThrow('checkpoint unavailable');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it('does not resend accepted strings to the next provider', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(chatResponse('{"good":"Hola"}'))
+      .mockResolvedValueOnce(chatResponse('{"bad":"Mundo"}'));
+    vi.stubGlobal('fetch', fetchMock);
+    const remaining: Record<string, string> = { good: 'Hello', bad: 'World' };
+    const attempts = vi.fn(async (_provider: { id: string; model: string }) => {});
+    await aiChat({
+      purpose: 'translate.locales',
+      input: {},
+      onProviderStart: attempts,
+      inputForAttempt: () => ({ entries: { ...remaining }, locale: 'es', languageName: 'Spanish' }),
+      validate: (result) => {
+        const json = result.json as Record<string, string>;
+        for (const key of Object.keys(remaining)) if (json[key]) delete remaining[key];
+        if (Object.keys(remaining).length) throw new Error('missing strings');
+      },
+    });
+    const second = JSON.parse(
+      (fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(second.messages[1].content).toContain('"bad":"World"');
+    expect(second.messages[1].content).not.toContain('"good"');
+    expect(second.max_tokens).toBe(900);
+    expect(attempts.mock.calls.map(([provider]) => provider.id)).toEqual(['gemini', 'groq']);
+    expect(Object.keys(attempts.mock.calls[0][0]).sort()).toEqual(['id', 'model']);
+  });
+  it('tries the next AI provider after a parseable but incomplete translation', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(chatResponse('{"wrong":"Hola"}'))
+      .mockResolvedValueOnce(chatResponse('{"title":"Hola"}'));
+    vi.stubGlobal('fetch', fetchMock);
+    const validate = vi.fn((result) => {
+      if (!result.json.title) throw new Error('missing title');
+    });
+    const result = await aiChat({
+      purpose: 'translate.locales',
+      input: { entries: { title: 'Hello' }, locale: 'es', languageName: 'Spanish' },
+      validate,
+    });
+    expect(result.provider).toBe('groq');
+    expect(validate).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+  it.each(['malformed', 'timeout'])(
+    'falls back after %s without accepting damaged output',
+    async (failure) => {
+      const fetchMock = vi.fn();
+      if (failure === 'timeout')
+        fetchMock.mockRejectedValueOnce(new Error('operation aborted due to timeout'));
+      else fetchMock.mockResolvedValueOnce(chatResponse('{"title":}'));
+      fetchMock.mockResolvedValueOnce(chatResponse('{"title":"Hola"}'));
+      vi.stubGlobal('fetch', fetchMock);
+      const result = await aiChat({
+        purpose: 'translate.locales',
+        input: { entries: { title: 'Hello' }, locale: 'es', languageName: 'Spanish' },
+      });
+      expect(result.provider).toBe('groq');
+    },
+  );
+});
 
 const provider: AiProvider = {
   id: 'test',
@@ -60,6 +154,20 @@ describe('parseAiJson', () => {
 });
 
 describe('chatWithProvider', () => {
+  it('rejects output-limit truncation even if the returned prefix is valid JSON', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ choices: [{ message: { content: '{}' }, finish_reason: 'length' }] }),
+          ),
+      ),
+    );
+    await expect(
+      chatWithProvider(provider, { messages: [], json: true, timeoutMs: 1000 }),
+    ).rejects.toThrow('response truncated by output limit');
+  });
   it('sends an OpenAI-compatible request and parses the reply', async () => {
     const fetchMock = vi.fn(async () => chatResponse('{"a":1}'));
     vi.stubGlobal('fetch', fetchMock);
@@ -360,6 +468,47 @@ describe('locale flatten/chunk/rehydrate', () => {
 });
 
 describe('translation script guard', () => {
+  it('allows explicit source language-code examples without allowing arbitrary English', () => {
+    expect(scriptIssue('رمز، مثلاً hy', 'ar', 'code, e.g. hy')).toBeNull();
+    expect(scriptIssue('رمز hy', 'ar', 'Language code')).toContain('untranslated Latin words');
+    expect(scriptIssue('رمز indexing', 'ar', 'Search indexing is disabled.')).toContain(
+      'untranslated Latin words',
+    );
+  });
+  it('accepts technical acronyms and source provider names without accepting untranslated prose', () => {
+    expect(scriptIssue('下次 SEO 导出', 'zh-CN', 'the next SEO export')).toBeNull();
+    expect(scriptIssue('FAQ देखें', 'hi', 'View FAQ')).toBeNull();
+    expect(scriptIssue('Google/Azure 翻译', 'zh-CN', 'Google/Azure translation')).toBeNull();
+    expect(scriptIssue('Google/Azure अनुवाद', 'hi', 'Google/Azure translation')).toBeNull();
+    expect(scriptIssue('Pro 套餐', 'zh-CN', 'Pro plan')).toBeNull();
+    expect(scriptIssue('Premium में अपग्रेड करें', 'hi', 'Upgrade to Premium')).toBeNull();
+    expect(
+      scriptIssue(
+        'Arrivio Business: безлимитные очереди и аналитика',
+        'ru',
+        'Arrivio Business: unlimited queues and analytics',
+      ),
+    ).toBeNull();
+    expect(
+      scriptIssue(
+        'Arrivio Personal: напоминания и освободившиеся слоты',
+        'ru',
+        'Arrivio Personal: reminders and freed slots',
+      ),
+    ).toBeNull();
+    expect(
+      scriptIssue(
+        'В режиме What-if строка остаётся фактической',
+        'ru',
+        'In What-if this line stays factual',
+      ),
+    ).toBeNull();
+    expect(scriptIssue('what if', 'ru', 'No named mode here')).toContain(
+      'untranslated Latin words',
+    );
+    expect(scriptIssue('Google अनुवाद', 'hi', 'Translation')).toContain('untranslated Latin words');
+    expect(scriptIssue('SEO export देखें', 'hi', 'View SEO export')).toContain('export');
+  });
   it('accepts native script, Latin brand tokens and placeholders', () => {
     expect(scriptIssue('लोड हो रहा है…', 'hi')).toBeNull();
     expect(scriptIssue('Arrivio में आपका स्वागत है', 'hi')).toBeNull();
@@ -377,6 +526,11 @@ describe('translation script guard', () => {
     // term — the guard must not fail the locale over it.
     expect(scriptIssue('Ваш email подтверждён', 'ru')).toBeNull();
     expect(scriptIssue('لطفاً email خود را وارد کنید', 'fa')).toBeNull();
+  });
+
+  it('accepts a distance unit kept as km', () => {
+    expect(scriptIssue('{{distance}} km', 'ru', '{{distance}} km')).toBeNull();
+    expect(scriptIssue('{{distance}} км', 'ru', '{{distance}} km')).toBeNull();
   });
 
   it('is a no-op for Latin-script and unknown locales', () => {

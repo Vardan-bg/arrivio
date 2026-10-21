@@ -79,6 +79,7 @@ export function Button({
 
   return (
     <Pressable
+      accessibilityRole="button"
       disabled={disabled || loading}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}

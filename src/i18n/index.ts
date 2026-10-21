@@ -3,11 +3,9 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import en from '@/i18n/locales/en.json';
-import es from '@/i18n/locales/es.json';
 
 export const resources = {
   en: { translation: en },
-  es: { translation: es },
 } as const;
 
 // UI locales we actually ship strings for. Content locales (the 40-language

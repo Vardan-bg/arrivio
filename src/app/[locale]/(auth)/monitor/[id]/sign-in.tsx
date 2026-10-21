@@ -17,7 +17,8 @@ import type { Queue as QueueRow } from '@/types/entities';
 
 export default function MonitorSignInScreen() {
   const { t } = useTranslation();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, printer } = useLocalSearchParams<{ id: string; printer?: string }>();
+  const destination = lhref(`/monitor/${id}${printer === '1' ? '/printer' : ''}`);
   const { activeView, monitorQueueId, signIn, refreshProfile } = useAuth();
 
   const [queue, setQueue] = useState<QueueRow | null>(null);
@@ -41,7 +42,7 @@ export default function MonitorSignInScreen() {
 
   // Already signed in as monitor for this queue → go straight to console
   if (activeView === 'monitor' && monitorQueueId === id) {
-    return <Redirect href={`${lhref('')}/monitor/${id}` as any} />;
+    return <Redirect href={destination as any} />;
   }
 
   async function handleSignIn() {
@@ -58,7 +59,7 @@ export default function MonitorSignInScreen() {
     if (signInErr) { setError(authErrorMessage(signInErr, t)); setLoading(false); return; }
     await refreshProfile();
     setLoading(false);
-    router.replace(`${lhref('')}/monitor/${id}` as any);
+    router.replace(destination as any);
   }
 
   if (pageLoading) {
@@ -84,6 +85,7 @@ export default function MonitorSignInScreen() {
 
         <ThemedInput
           label={t('auth.email')}
+          accessibilityLabel={t('auth.email')}
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
@@ -95,6 +97,7 @@ export default function MonitorSignInScreen() {
         <ThemedInput
           ref={passwordRef}
           label={t('auth.password')}
+          accessibilityLabel={t('auth.password')}
           value={password}
           onChangeText={setPassword}
           secureTextEntry

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +7,8 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
+import { useReceiptPrinter } from '@/hooks/use-receipt-printer';
+import type { PrintableTicket } from '@/lib/ticket-printing';
 import { QRScanner } from '@/components/qr-scanner';
 import { AttendanceStaffConsole } from '@/components/attendance-staff-console';
 import { RefreshableScrollView } from '@/components/refreshable';
@@ -14,7 +16,6 @@ import { getQueueModeConfig } from '@/lib/queue-modes';
 import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
-import { useAuth } from '@/contexts/auth';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
 import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
@@ -28,7 +29,6 @@ export default function MonitorConsoleScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user } = useAuth();
 
   const [queue, setQueue] = useState<QueueRow | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -105,7 +105,7 @@ export default function MonitorConsoleScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ title: `${queue.name ?? ''} — ${t('attendance.staffTitle')}` }} />
-        <AttendanceStaffConsole queueId={id!} />
+        <AttendanceStaffConsole queueId={id!} monitor />
       </SafeAreaView>
     );
   }
@@ -120,9 +120,9 @@ export default function MonitorConsoleScreen() {
       />
       <ThemedView style={styles.header}>
         <ThemedText type="title">{queue.name}</ThemedText>
-        {queue.organization_name && (
+        {queue.organization_name ? (
           <ThemedText type="small">{queue.organization_name}</ThemedText>
-        )}
+        ) : null}
         <ThemedText type="small">{t('queue.waiting', { count: waitingCount })}</ThemedText>
       </ThemedView>
 
@@ -148,13 +148,15 @@ export default function MonitorConsoleScreen() {
         refreshing={refreshing}
         onRefresh={onRefresh}
       >
-        {tab === 'verify' && <VerifyTab queueId={id!} assignments={assignments} />}
+        {tab === 'verify' && (
+          <VerifyTab queueId={id!} queueName={queue.name ?? ''} assignments={assignments} />
+        )}
         {tab === 'walkin' && (
           <WalkinTab
             key={walkinKey}
             queueId={id!}
+            queueName={queue.name ?? ''}
             assignments={assignments}
-            userId={user?.id}
             waitingCount={waitingCount}
             onHome={() => setTab('verify')}
           />
@@ -176,8 +178,16 @@ function assignmentPath(id: string, items: Assignment[]): string {
   return parts.join(' → ');
 }
 
-function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Assignment[] }) {
-  const { t } = useTranslation();
+function VerifyTab({
+  queueId,
+  queueName,
+  assignments,
+}: {
+  queueId: string;
+  queueName: string;
+  assignments: Assignment[];
+}) {
+  const { t, i18n } = useTranslation();
   const [code, setCode] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [result, setResult] = useState<{
@@ -186,6 +196,50 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
     ticket?: Tables<'tickets'>;
   } | null>(null);
   const [showScanner, setShowScanner] = useState(false);
+  const verifyingRef = useRef(false);
+  const printed = useRef(new Set<string>());
+  const { print, printing, printError, lastDocument } = useReceiptPrinter(queueId);
+
+  async function confirmTicket(value: string) {
+    if (verifyingRef.current) return;
+    verifyingRef.current = true;
+    setVerifying(true);
+    setResult(null);
+    try {
+      const res = await verifyTicket(queueId, value);
+      if (!res.valid || !res.ticket) {
+        setResult({
+          ok: false,
+          msg: res.message === 'Expired' ? t('queue.ticketExpired') : t('queue.verifyFail'),
+        });
+        return;
+      }
+      const ticket = res.ticket;
+      setResult({ ok: true, msg: t('queue.verifySuccess'), ticket });
+      setCode('');
+      if (!printed.current.has(ticket.id)) {
+        printed.current.add(ticket.id);
+        await print(
+          {
+            queueName,
+            number: ticket.ticket_number ?? `#${ticket.position}`,
+            service: ticket.assignment_id
+              ? assignmentPath(ticket.assignment_id, assignments)
+              : undefined,
+            issuedAt: ticket.created_at || new Date().toISOString(),
+            locale: i18n.language || 'en',
+            heading: t('queue.printing.ticketHeading'),
+          },
+          true,
+        );
+      }
+    } catch {
+      setResult({ ok: false, msg: t('queue.verifyFail') });
+    } finally {
+      verifyingRef.current = false;
+      setVerifying(false);
+    }
+  }
 
   function pressKey(k: string) {
     if (code.length >= 4) return;
@@ -197,23 +251,8 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
   }
 
   async function handleVerify() {
-    if (code.length < 4 || verifying) return;
-    setVerifying(true);
-    setResult(null);
-
-    const res = await verifyTicket(queueId, code);
-    if (!res.valid || !res.ticket) {
-      setResult({
-        ok: false,
-        msg: res.message === 'Expired' ? t('queue.ticketExpired') : t('queue.verifyFail'),
-        ticket: undefined,
-      });
-      setVerifying(false);
-      return;
-    }
-    setResult({ ok: true, msg: t('queue.verifySuccess'), ticket: res.ticket });
-    setVerifying(false);
-    setCode('');
+    if (code.length < 4) return;
+    await confirmTicket(code);
   }
 
   async function handleScanResult(data: string) {
@@ -223,16 +262,7 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
       setResult({ ok: false, msg: t('queue.verifyFail') });
       return;
     }
-    const scanCode = match[2];
-    setVerifying(true);
-    setResult(null);
-    const res = await verifyTicket(queueId, scanCode);
-    setResult(
-      res.valid && res.ticket
-        ? { ok: true, msg: t('queue.verifySuccess'), ticket: res.ticket }
-        : { ok: false, msg: t('queue.verifyFail') },
-    );
-    setVerifying(false);
+    await confirmTicket(match[2]);
   }
 
   return (
@@ -285,6 +315,20 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
         />
       </ThemedView>
 
+      {printError && (
+        <ThemedView>
+          <ThemedText accessibilityRole="alert">{printError}</ThemedText>
+          {lastDocument && (
+            <Button
+              title={t('queue.printing.retry')}
+              variant="secondary"
+              loading={printing}
+              onPress={() => print(lastDocument)}
+            />
+          )}
+        </ThemedView>
+      )}
+
       {result && (
         <ThemedView
           style={[styles.resultBanner, { backgroundColor: result.ok ? '#d4edda' : '#f8d7da' }]}
@@ -317,22 +361,25 @@ function VerifyTab({ queueId, assignments }: { queueId: string; assignments: Ass
 
 function WalkinTab({
   queueId,
+  queueName,
   assignments,
-  userId,
   waitingCount,
   onHome,
 }: {
   queueId: string;
+  queueName: string;
   assignments: Assignment[];
-  userId?: string;
   waitingCount: number;
   onHome: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [selectedLeaf, setSelectedLeaf] = useState<Assignment | null>(null);
   const [path, setPath] = useState<Assignment[]>([]);
   const [joining, setJoining] = useState(false);
-  const [done, setDone] = useState<{ ticketNumber: string } | null>(null);
+  const [done, setDone] = useState<PrintableTicket | null>(null);
+  const joiningRef = useRef(false);
+  const [joinError, setJoinError] = useState(false);
+  const { print, printing, printError } = useReceiptPrinter(queueId);
 
   const currentParent = path.length > 0 ? path[path.length - 1] : null;
   const levelItems = assignments
@@ -355,14 +402,33 @@ function WalkinTab({
   }
 
   async function handleJoin() {
-    if (!userId || (assignments.length > 0 && !selectedLeaf)) return;
+    if (joiningRef.current || (assignments.length > 0 && !selectedLeaf)) return;
+    joiningRef.current = true;
     setJoining(true);
-    const ticket = await registerWalkin(queueId, userId, selectedLeaf?.id);
-    setJoining(false);
-    if (ticket) {
-      setDone({ ticketNumber: ticket.ticket_number ?? `#${ticket.position}` });
+    setJoinError(false);
+    try {
+      const ticket = await registerWalkin(queueId, null, selectedLeaf?.id);
+      if (!ticket) {
+        setJoinError(true);
+        return;
+      }
+      const receipt: PrintableTicket = {
+        queueName,
+        number: ticket.ticket_number ?? `#${ticket.position}`,
+        service: selectedLeaf ? assignmentPath(selectedLeaf.id, assignments) : undefined,
+        issuedAt: ticket.created_at || new Date().toISOString(),
+        locale: i18n.language || 'en',
+        heading: t('queue.printing.ticketHeading'),
+      };
+      setDone(receipt);
       setPath([]);
       setSelectedLeaf(null);
+      await print(receipt, true);
+    } catch {
+      setJoinError(true);
+    } finally {
+      joiningRef.current = false;
+      setJoining(false);
     }
   }
 
@@ -373,11 +439,20 @@ function WalkinTab({
           {t('monitor.joined')}
         </ThemedText>
         <ThemedText type="title" style={{ textAlign: 'center' }}>
-          {done.ticketNumber}
+          {done.number}
         </ThemedText>
         <ThemedText type="small" style={{ textAlign: 'center' }}>
           {t('monitor.checkedInNow')}
         </ThemedText>
+        {printError && <ThemedText accessibilityRole="alert">{printError}</ThemedText>}
+        {printError && (
+          <Button
+            title={t('queue.printing.retry')}
+            variant="secondary"
+            loading={printing}
+            onPress={() => print(done)}
+          />
+        )}
         <Button title="⌂ Home" onPress={onHome} />
       </ThemedView>
     );
@@ -385,6 +460,7 @@ function WalkinTab({
 
   return (
     <ThemedView style={styles.tabBody}>
+      {joinError && <ThemedText accessibilityRole="alert">{t('common.error')}</ThemedText>}
       <ThemedView style={styles.statsRow}>
         <ThemedText type="small">{t('queue.waiting', { count: waitingCount })}</ThemedText>
         <ThemedText type="small">{t('monitor.estWait', { min: waitingCount * 5 })}</ThemedText>

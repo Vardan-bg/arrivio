@@ -1,0 +1,94 @@
+import { useState } from 'react';
+import { Platform, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { Button } from './button';
+import { ThemedText } from './themed-text';
+import { Spacing } from '@/constants/theme';
+import { kioskLauncher, type KioskPlatform, type LauncherKind } from '@/lib/kiosk-launcher';
+import { lhref } from '@/lib/i18n/href';
+import type { ReceiptPaper } from '@/lib/ticket-printing';
+
+export function KioskLauncherDownloads({
+  queueId,
+  paper,
+}: {
+  queueId: string;
+  paper?: ReceiptPaper;
+}) {
+  const { t } = useTranslation();
+  const [error, setError] = useState(false);
+  if (Platform.OS !== 'web') return null;
+  function download(platform: KioskPlatform, kind: LauncherKind) {
+    setError(false);
+    try {
+      const url = new URL(lhref(`/monitor/${encodeURIComponent(queueId)}`), window.location.origin)
+        .href;
+      const file = kioskLauncher(platform, url, paper, kind);
+      const objectUrl = URL.createObjectURL(
+        new Blob([file.content], { type: 'application/octet-stream' }),
+      );
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = file.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
+    } catch {
+      setError(true);
+    }
+  }
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="smallBold">{t('queue.printing.launcherTitle')}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {t('queue.printing.launcherHint')}
+      </ThemedText>
+      {paper ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('queue.printing.launcherPaper', {
+            width: paper.widthMm,
+            height: paper.heightMm,
+          })}
+        </ThemedText>
+      ) : null}
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">{t('queue.printing.launcherSetupFile')}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('queue.printing.launcherSetup')}
+        </ThemedText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
+          <Button
+            title={t('queue.printing.launcherWindows')}
+            variant="secondary"
+            onPress={() => download('windows', 'setup')}
+          />
+          <Button
+            title={t('queue.printing.launcherLinux')}
+            variant="secondary"
+            onPress={() => download('linux', 'setup')}
+          />
+        </View>
+      </View>
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">{t('queue.printing.launcherMonitorFile')}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('queue.printing.launcherRun')}
+        </ThemedText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
+          <Button
+            title={t('queue.printing.launcherWindows')}
+            variant="secondary"
+            onPress={() => download('windows', 'monitor')}
+          />
+          <Button
+            title={t('queue.printing.launcherLinux')}
+            variant="secondary"
+            onPress={() => download('linux', 'monitor')}
+          />
+        </View>
+      </View>
+      {error && <ThemedText accessibilityRole="alert">{t('common.error')}</ThemedText>}
+    </View>
+  );
+}

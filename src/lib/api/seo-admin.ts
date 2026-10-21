@@ -75,14 +75,17 @@ export async function unpublishLanguageResource(code: string): Promise<void> {
 
 /** Admin-only: queue the English UI locale files for translation. `useAi` true
  *  (default) translates with the AI chain first, falling back to the dedicated
- *  text-translation APIs; false pins the job to the text APIs (no AI tokens). */
+ *  text-translation APIs; false pins the job to the text APIs (no AI tokens).
+ *  `force` ignores the translation cache and saved checkpoints and starts the
+ *  selected languages from scratch; without it a failed job is resumed. */
 export async function requestLocaleTranslations(
   locales: string[],
   useAi: boolean,
+  force = false,
 ): Promise<string> {
   const { jobId } = await apiFetch<{ jobId: string }>('/api/admin/translate-locales', {
     method: 'POST',
-    body: { locales, useAi },
+    body: { locales, useAi, force },
   });
   return jobId;
 }

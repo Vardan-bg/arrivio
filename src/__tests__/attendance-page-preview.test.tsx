@@ -6,7 +6,7 @@ import { AttendancePagePreview } from '@/components/attendance-page-preview';
 import { defaultAttendancePage } from '@/lib/attendance-page';
 import { ensureLocaleResources } from '@/lib/i18n/runtime';
 import en from '@/i18n/locales/en.json';
-import es from '@/i18n/locales/es.json';
+import es from '@/__tests__/fixtures/published-spanish.json';
 
 jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,

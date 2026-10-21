@@ -53,9 +53,28 @@ Runtime-only languages use the noindex shell until the next export; they must
 never be advertised in canonical, hreflang, or the sitemap.
 
 `resolveBuildLanguages()` is the synchronization seam: enabled DB languages ∩
-(bundled `en`/`es` ∪ published UI locales). The SEO postbuild derives the actual
+(bundled `en` ∪ published UI locales). The SEO postbuild derives the actual
 build set from `dist/` and injects it into every HTML document; it never falls
 back to the full default language registry.
+
+### UI translation generation
+
+The admin Languages toolbar exposes **Force regenerate** for row, bulk and retry
+actions. Leave it unchecked to reuse validated translations and resume a failed
+job with the same English source and language set. Check it to create a fresh job
+and bypass cached translations. This creates drafts; publishing stays explicit.
+
+Accepted strings and the English source snapshot are checkpointed in `ai_jobs`.
+The optional `locale_translation_cache` table (migration
+`20261104000200_locale_translation_cache.sql`) reuses validated strings across
+jobs, keyed by locale, translation path and English source hash. Cache reads and
+writes are best-effort: without that migration generation still runs, but only
+job checkpoints are reusable. `AI_LOCALE_CACHE=false` disables this cache.
+
+Google/Azure translation repairs damaged interpolation placeholders with a
+bounded HTML request for the affected string, then checks every placeholder.
+Provider quotas still apply; Force does not bypass rate limits. With Use AI off,
+failed text providers never trigger AI requests.
 
 ## Build
 

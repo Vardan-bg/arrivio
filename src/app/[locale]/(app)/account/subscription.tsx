@@ -20,12 +20,16 @@ import {
   applyAccountSubscription,
   getAccountSubscription,
   getAccountPlans,
+  getSubscriptionPromotions,
   type AccountSubscription,
   type SubscriptionKind,
+  type SubscriptionPromotion,
 } from '@/lib/api/account';
 import { startSubscriptionRedirect, mockPaySubscription } from '@/lib/api/payment';
 import { getPaymentProviderName } from '@/lib/payment';
 import { openPaymentUrl } from '@/lib/payment/redirect';
+import { formatDateTime } from '@/lib/datetime';
+import { daysUntil, promoPhase } from '@/lib/subscription-promo';
 
 type Plan = Awaited<ReturnType<typeof getAccountPlans>>[number];
 
@@ -48,16 +52,30 @@ export default function AccountSubscriptionScreen() {
         : 'consumer';
   const [subscription, setSubscription] = useState<AccountSubscription | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [promotions, setPromotions] = useState<SubscriptionPromotion[]>([]);
+  // Captured at load time: React Compiler purity forbids Date.now() in render,
+  // and "days left" must be consistent with the data just fetched.
+  const [loadedAt, setLoadedAt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [upgrading, setUpgrading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    return Promise.all([getAccountSubscription(kind), getAccountPlans(kind)])
-      .then(([account, plansData]) => {
-        setSubscription(account.subscription);
-        setPlans(plansData);
-      })
+    // Promo first: that endpoint syncs a due gift into the subscription row, so
+    // reading the subscription afterwards avoids showing a stale free plan.
+    // A failure there must never block the plan page (old backend / transient).
+    return getSubscriptionPromotions()
+      .catch(() => [] as SubscriptionPromotion[])
+      .then((promoRows) =>
+        Promise.all([getAccountSubscription(kind), getAccountPlans(kind)]).then(
+          ([account, plansData]) => {
+            setSubscription(account.subscription);
+            setPlans(plansData);
+            setPromotions(promoRows);
+            setLoadedAt(Date.now());
+          },
+        ),
+      )
       .catch(() => {});
   }, [kind]);
 
@@ -86,6 +104,8 @@ export default function AccountSubscriptionScreen() {
           const res = await mockPaySubscription({ planId });
           if (!res.success) throw new Error(res.error ?? 'Payment failed');
           if (res.subscription) setSubscription(res.subscription);
+          // A paid plan supersedes a pending gift; refresh both in one pass.
+          await load();
         } else {
           const res = await startSubscriptionRedirect({ planId });
           if (!res.success) throw new Error(res.error ?? 'Payment failed');
@@ -94,6 +114,7 @@ export default function AccountSubscriptionScreen() {
       } else {
         const updated = await applyAccountSubscription(planId);
         if (updated) setSubscription(updated);
+        await load();
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -109,10 +130,18 @@ export default function AccountSubscriptionScreen() {
     new Set(plans.flatMap((p) => p.feature_list ?? [])),
   );
   // Show the plan's display name, never its raw id (`consumer_free`).
-  const currentPlanName =
-    plans.find((p) => p.id === subscription?.plan_id)?.name ??
-    subscription?.plan_id ??
-    '';
+  const currentPlan = plans.find((p) => p.id === subscription?.plan_id);
+  const currentPlanName = currentPlan?.name ?? subscription?.plan_id ?? '';
+  const isPaidPlan = Number(currentPlan?.price_monthly ?? 0) > 0;
+  const promo = promotions.find((p) => p.kind === kind) ?? null;
+  const promoState = promo ? promoPhase(promo, loadedAt) : null;
+  const planEndsAt = subscription?.expires_at ?? null;
+  const planEnded =
+    loadedAt > 0 && planEndsAt != null && new Date(planEndsAt).getTime() <= loadedAt;
+  const planDaysLeft = planEndsAt ? daysUntil(planEndsAt, loadedAt) : 0;
+  const promoDaysLeft = promo?.expires_at ? daysUntil(promo.expires_at, loadedAt) : 0;
+  const promoGrantIn = promo?.grant_at ? daysUntil(promo.grant_at, loadedAt) : 0;
+  const showPromoBilling = promoState === 'pending' || promoState === 'active';
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
@@ -133,6 +162,67 @@ export default function AccountSubscriptionScreen() {
             <ThemedText type="small" style={{ marginBottom: Spacing.two }}>
               {t('org.currentPlan', { plan: currentPlanName })}
             </ThemedText>
+
+            <ThemedView
+              style={[
+                styles.billingCard,
+                { borderColor: showPromoBilling ? theme.premium : theme.border },
+              ]}
+            >
+              <ThemedText type="smallBold">{t('account.billing.title')}</ThemedText>
+              {loadedAt > 0 && promoState === 'pending' && promo ? (
+                <ThemedText type="small" style={{ color: theme.premium }}>
+                  {t('account.billing.promoPending', {
+                    plan: promo.plan_name,
+                    count: promoGrantIn,
+                  })}
+                </ThemedText>
+              ) : null}
+              {loadedAt > 0 && promoState === 'active' && promo ? (
+                <ThemedText type="small" style={{ color: theme.premium }}>
+                  {t('account.billing.promoActive', {
+                    plan: promo.plan_name,
+                    count: promoDaysLeft,
+                    date: promo.expires_at ? formatDateTime(promo.expires_at) : '',
+                  })}
+                </ThemedText>
+              ) : null}
+              {loadedAt > 0 && promoState === 'ended' && promo ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('account.billing.promoEnded', {
+                    plan: promo.plan_name,
+                    date: promo.expires_at ? formatDateTime(promo.expires_at) : '',
+                  })}
+                </ThemedText>
+              ) : null}
+              {isPaidPlan && promoState !== 'active' ? (
+                planEnded ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('account.billing.ended', {
+                      date: planEndsAt ? formatDateTime(planEndsAt) : '',
+                    })}
+                  </ThemedText>
+                ) : planEndsAt ? (
+                  <ThemedText type="small">
+                    {t('account.billing.paid', {
+                      count: planDaysLeft,
+                      date: formatDateTime(planEndsAt),
+                    })}
+                  </ThemedText>
+                ) : null
+              ) : null}
+              {!isPaidPlan && !showPromoBilling && promoState !== 'ended' ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('account.billing.free')}
+                </ThemedText>
+              ) : null}
+              {isPaidPlan || showPromoBilling || promoState === 'ended' ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('account.billing.autoRenewOff')} · {t('account.billing.autoRenewHint')}
+                </ThemedText>
+              ) : null}
+            </ThemedView>
+
             {error ? (
               <ThemedText type="small" style={{ color: theme.danger, marginBottom: Spacing.two }}>
                 {error}
@@ -250,6 +340,13 @@ const styles = StyleSheet.create({
   scroll: { padding: Spacing.four, gap: Spacing.two, ...contentColumn() },
   // Plans flow side by side when each has room, and stack when the text/screen
   // gets tight (flexBasis is the minimum comfortable card width).
+  billingCard: {
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+    padding: Spacing.three,
+    gap: Spacing.one,
+    marginBottom: Spacing.two,
+  },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   planCard: {
     flexGrow: 1,

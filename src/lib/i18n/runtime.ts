@@ -31,10 +31,16 @@ async function fetchManifest(fresh = false): Promise<Manifest | null> {
     }
   }
   try {
-    const res = await fetch(`${base}/manifest.json`);
+    // Admin lifecycle changes replace this object in place. Skipping only our
+    // device cache still lets the browser/CDN return the disabled-language
+    // manifest (cached for 60s), even after enabling completed successfully.
+    const url = `${base}/manifest.json${fresh ? `?refresh=${Date.now()}` : ''}`;
+    const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) return null;
     const manifest = (await res.json()) as Manifest;
-    void storage.set(MANIFEST_KEY, JSON.stringify({ at: Date.now(), manifest }));
+    // Resource loading immediately after the refresh must see this manifest,
+    // rather than racing an outstanding write of the previous disabled state.
+    await storage.set(MANIFEST_KEY, JSON.stringify({ at: Date.now(), manifest }));
     return manifest;
   } catch {
     return null;
@@ -55,7 +61,7 @@ export async function getPublishedLocaleCodes(options?: {
 /**
  * Load a published UI locale from Supabase Storage and register it with
  * i18next. Cached in AsyncStorage keyed by the manifest version; bundled
- * locales (en/es) never hit the network. Returns true when resources were
+ * English never hits the network. Returns true when resources were
  * added (the caller should re-render the current language).
  */
 export async function ensureLocaleResources(code: string): Promise<boolean> {

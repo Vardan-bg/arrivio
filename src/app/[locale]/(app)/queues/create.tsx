@@ -3,13 +3,15 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Building2, Link2 } from 'lucide-react-native';
 
 import { DateInput } from '@/components/date-input';
 import { LocationPicker } from '@/components/location-picker';
 import { OccurrenceDatesEditor } from '@/components/occurrence-dates-editor';
 import { PickerModal } from '@/components/picker-modal';
+import { QueueAutoPrintingSetting } from '@/components/queue-auto-printing-setting';
+import { validCapacity, validClock } from '@/lib/queue-form';
 import { QueueCoverPicker } from '@/components/queue-cover-picker';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
@@ -80,10 +82,7 @@ const DEFAULT_WH: Record<DayKey, DayHours> = {
 function SectionCard({ title, children }: { title?: string; children: ReactNode }) {
   const theme = useTheme();
   return (
-    <ThemedView
-      type="backgroundSelected"
-      style={[styles.sectionCard, { borderColor: theme.border }]}
-    >
+    <ThemedView type="background" style={[styles.sectionCard, { borderColor: theme.border }]}>
       {title ? (
         <ThemedText type="smallBold" style={styles.sectionCardTitle}>
           {title}
@@ -105,16 +104,18 @@ export default function CreateQueueScreen() {
   const knownLocale = languages.some((lang) => lang.code === locale) ? locale : undefined;
 
   // Step
-  const [step, setStep] = useState(orgId ? 2 : 1);
+  const [step, setStep] = useState(1);
 
   // Step 1: scope — attach to the account's organization, or direct-link only.
   const [org, setOrg] = useState<Organization | null>(null);
   const [loadingOrg, setLoadingOrg] = useState(true);
-  const [scope, setScope] = useState<QueueScope>(orgId ? 'org' : 'org');
+  const [scope, setScope] = useState<QueueScope>(orgId ? 'org' : 'direct');
 
   // Step 2: mode
   const [mode, setMode] = useState<QueueMode>('booking');
   const modeCfg = getQueueModeConfig(mode);
+
+  const [autoPrint, setAutoPrint] = useState(false);
 
   // Paid queue
   const [isPaid, setIsPaid] = useState(false);
@@ -268,10 +269,14 @@ export default function CreateQueueScreen() {
   }
 
   async function handleCreate() {
-    const stepErr = validateStep(step);
-    if (stepErr) {
-      setError(stepErr);
-      return;
+    if (loading) return;
+    for (let current = 1; current <= 4; current++) {
+      const stepErr = validateStep(current);
+      if (stepErr) {
+        setStep(current);
+        setError(stepErr);
+        return;
+      }
     }
     if (!user) return;
     if (scope === 'org' && !org) {
@@ -318,7 +323,7 @@ export default function CreateQueueScreen() {
         // has an operator (enforced in the DB).
         status: modeCfg.initialStatus,
         category: category || 'other',
-        capacity: capacity ? parseInt(capacity, 10) : null,
+        capacity: capacity.trim() ? Number(capacity) : null,
         is_paid: modeCfg.paidTickets ? isPaid : false,
         ticket_price:
           modeCfg.paidTickets && isPaid && parsedPrice && parsedPrice > 0 ? parsedPrice : null,
@@ -335,6 +340,7 @@ export default function CreateQueueScreen() {
         longitude: parseFloat(longitude),
         working_hours: buildWorkingHoursJson() as any,
         default_locale: knownLocale,
+        monitor_auto_print: autoPrint,
         ...(occurrences.length > 0 ? { occurrences } : {}),
       });
     } catch (e) {
@@ -359,10 +365,8 @@ export default function CreateQueueScreen() {
   function validateStep(s: number): string | null {
     switch (s) {
       case 1:
-        return scope === 'org' ? (org ? null : t('queue.errNoOrg')) : null;
-      case 2:
         return mode ? null : t('queue.errNoMode');
-      case 3:
+      case 2:
         if (!name.trim()) return t('queue.errNoName');
         if (!category) return t('queue.errRequired', { field: t('queue.categoryLabel') });
         if (!address.trim()) return t('queue.errRequired', { field: t('queue.address') });
@@ -371,30 +375,37 @@ export default function CreateQueueScreen() {
           return t('queue.errRequired', { field: t('queue.latitude') });
         if (!longitude.trim() || !/^-?\d+(\.\d+)?$/.test(longitude.trim()))
           return t('queue.errRequired', { field: t('queue.longitude') });
-        for (const d of DAYS) {
+        if (!validCapacity(capacity)) return t('queue.errCapacity');
+        if (
+          modeCfg.paidTickets &&
+          isPaid &&
+          (!Number.isFinite(Number(ticketPrice)) || Number(ticketPrice) <= 0)
+        )
+          return t('queue.form.invalidPrice');
+        if (Math.abs(Number(latitude)) > 90 || Math.abs(Number(longitude)) > 180)
+          return t('queue.form.invalidLocation');
+        return null;
+      case 3:
+        for (const d of modeCfg.workingHours ? DAYS : []) {
           const wh = workingHours[d.key];
           if (wh.enabled) {
-            if (!/^\d{2}:\d{2}$/.test(wh.start) || !/^\d{2}:\d{2}$/.test(wh.end))
+            if (!validClock(wh.start) || !validClock(wh.end, true))
               return t('queue.errTimeFormat', { day: t(d.labelKey) });
           }
         }
-        for (const o of dateOverrides) {
+        for (const o of modeCfg.workingHours ? dateOverrides : []) {
           if (o.date && !/^\d{4}-\d{2}-\d{2}$/.test(o.date)) return t('queue.errDateFormat');
           if (!o.closed && o.date) {
-            if (!/^\d{2}:\d{2}$/.test(o.start) || !/^\d{2}:\d{2}$/.test(o.end))
+            if (!validClock(o.start) || !validClock(o.end, true))
               return t('queue.errTimeFormat', { day: o.date });
           }
         }
         if (modeCfg.slots) {
           if (!validSlotDuration(slotDuration)) return t('queue.errSlotDuration');
         }
-        if (capacity) {
-          const cap = parseInt(capacity, 10);
-          if (!Number.isInteger(cap) || cap <= 0) return t('queue.errCapacity');
-        }
         if (modeCfg.occurrences) {
           if (attendanceDates.length === 0) return t('attendance.dates.required');
-          if (!/^\d{2}:\d{2}$/.test(attendanceStart) || !/^\d{2}:\d{2}$/.test(attendanceEnd)) {
+          if (!validClock(attendanceStart) || !validClock(attendanceEnd)) {
             return t('queue.errTimeFormat', { day: attendanceDates[0] });
           }
           if (attendanceEnd <= attendanceStart) return t('attendance.dates.endAfterStart');
@@ -443,76 +454,6 @@ export default function CreateQueueScreen() {
       case 1:
         return (
           <ThemedView style={styles.step}>
-            <ThemedText type="title">{t('queue.pickScope')}</ThemedText>
-            {loadingOrg ? (
-              <ThemedText>{t('common.loading')}</ThemedText>
-            ) : (
-              <>
-                <Pressable
-                  style={[
-                    styles.card,
-                    scope === 'org' && {
-                      borderColor: theme.primary,
-                      backgroundColor: theme.backgroundSelected,
-                    },
-                    !org && styles.cardDisabled,
-                  ]}
-                  onPress={() => {
-                    if (!org) return;
-                    setScope('org');
-                    setError(null);
-                    setStep(2);
-                  }}
-                >
-                  <View style={styles.scopeHeader}>
-                    <Building2 size={18} color={theme.text} />
-                    <ThemedText type="subtitle">{t('queue.scopeOrg')}</ThemedText>
-                  </View>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {org?.status === 'confirmed'
-                      ? t('queue.scopeOrgDesc')
-                      : t('queue.scopeOrgPending')}
-                  </ThemedText>
-                  {org && <ThemedText type="small">{org.name}</ThemedText>}
-                  {!org && (
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {t('queue.scopeNoOrg')}
-                    </ThemedText>
-                  )}
-                </Pressable>
-
-                <Pressable
-                  style={[
-                    styles.card,
-                    scope === 'direct' && {
-                      borderColor: theme.primary,
-                      backgroundColor: theme.backgroundSelected,
-                    },
-                  ]}
-                  onPress={() => {
-                    setScope('direct');
-                    setError(null);
-                    setStep(2);
-                  }}
-                >
-                  <View style={styles.scopeHeader}>
-                    <Link2 size={18} color={theme.text} />
-                    <ThemedText type="subtitle">{t('queue.scopeDirect')}</ThemedText>
-                  </View>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {t('queue.scopeDirectDesc')}
-                  </ThemedText>
-                </Pressable>
-
-                {error && <ThemedText style={{ color: theme.danger }}>{error}</ThemedText>}
-              </>
-            )}
-          </ThemedView>
-        );
-
-      case 2:
-        return (
-          <ThemedView style={styles.step}>
             <ThemedText type="title">{t('queue.pickMode')}</ThemedText>
             {MODES.map((m) =>
               m.disabled ? (
@@ -529,17 +470,20 @@ export default function CreateQueueScreen() {
                 </ThemedView>
               ) : (
                 <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: mode === m.value }}
+                  aria-checked={mode === m.value}
                   key={m.value}
                   style={[
                     styles.card,
                     mode === m.value && {
-                      borderColor: theme.border,
+                      borderColor: theme.primary,
                       backgroundColor: theme.backgroundSelected,
                     },
                   ]}
                   onPress={() => {
                     setMode(m.value);
-                    setStep(3);
+                    setStep(2);
                   }}
                 >
                   <ThemedText type="subtitle">{t(m.labelKey)}</ThemedText>
@@ -547,13 +491,10 @@ export default function CreateQueueScreen() {
                 </Pressable>
               ),
             )}
-            <ThemedView style={styles.navRow}>
-              <Button title={t('common.back')} variant="secondary" onPress={() => setStep(1)} />
-            </ThemedView>
           </ThemedView>
         );
 
-      case 3:
+      case 2:
         return (
           <ScrollView
             style={styles.step}
@@ -569,49 +510,36 @@ export default function CreateQueueScreen() {
 
             <SectionCard>
               <ThemedText type="small">{t('queue.name')}</ThemedText>
-              <ThemedInput value={name} onChangeText={setName} />
+              <ThemedInput
+                accessibilityLabel={t('queue.name')}
+                value={name}
+                onChangeText={setName}
+              />
               <ThemedText type="small">{t('queue.description')}</ThemedText>
               <ThemedInput value={description} onChangeText={setDescription} multiline />
 
               <QueueCoverPicker value={coverUrl} onChange={setCoverUrl} />
 
               <ThemedText type="smallBold">{t('queue.categoryLabel')}</ThemedText>
-              <View style={styles.chipWrap}>
-                {QUEUE_CATEGORIES.map((cat) => (
-                  <Pressable
-                    key={cat.value}
-                    style={[
-                      styles.categoryChip,
-                      { borderColor: cat.color },
-                      category === cat.value && { backgroundColor: cat.color },
-                    ]}
-                    onPress={() => setCategory(cat.value)}
-                  >
-                    <ThemedText style={category === cat.value ? { color: '#fff' } : {}}>
-                      {t(cat.labelKey)}
-                    </ThemedText>
-                  </Pressable>
-                ))}
-              </View>
+              <PickerModal
+                value={category}
+                options={QUEUE_CATEGORIES.map((cat) => ({
+                  value: cat.value,
+                  label: t(cat.labelKey),
+                }))}
+                onSelect={setCategory}
+                placeholder={t('queue.categoryLabel')}
+              />
 
               <ThemedText type="small">{t('queue.capacity')}</ThemedText>
-              <ThemedInput value={capacity} onChangeText={setCapacity} keyboardType="number-pad" />
+              <ThemedInput
+                accessibilityLabel={t('queue.capacity')}
+                placeholder={t('queue.form.unlimited')}
+                value={capacity}
+                onChangeText={setCapacity}
+                keyboardType="number-pad"
+              />
             </SectionCard>
-
-            {modeCfg.occurrences && (
-              <SectionCard title={t('attendance.eventTime')}>
-                <OccurrenceDatesEditor
-                  dates={attendanceDates}
-                  onChange={setAttendanceDates}
-                  disabled={loading}
-                />
-                <View style={styles.timeRange}>
-                  <TimeInput value={attendanceStart} onChange={setAttendanceStart} />
-                  <ThemedText>–</ThemedText>
-                  <TimeInput value={attendanceEnd} onChange={setAttendanceEnd} />
-                </View>
-              </SectionCard>
-            )}
 
             {modeCfg.paidTickets && (
               <SectionCard>
@@ -656,7 +584,11 @@ export default function CreateQueueScreen() {
 
             <SectionCard title={t('queue.location')}>
               <ThemedText type="small">{t('queue.address')}</ThemedText>
-              <ThemedInput value={address} onChangeText={setAddress} />
+              <ThemedInput
+                accessibilityLabel={t('queue.address')}
+                value={address}
+                onChangeText={setAddress}
+              />
               <View style={styles.row}>
                 <View style={styles.half}>
                   <ThemedText type="small">{t('queue.country')}</ThemedText>
@@ -695,6 +627,47 @@ export default function CreateQueueScreen() {
               <LocationPicker onLocationSelect={handleLocationSelect} />
             </SectionCard>
 
+            {error && (
+              <ThemedText accessibilityRole="alert" style={{ color: theme.danger }}>
+                {error}
+              </ThemedText>
+            )}
+            <View style={styles.navRow}>
+              <Button title={t('common.back')} variant="secondary" onPress={() => setStep(1)} />
+              <Button title={t('common.next')} onPress={handleNext} />
+            </View>
+          </ScrollView>
+        );
+
+      case 3:
+        return (
+          <ScrollView
+            style={styles.step}
+            contentContainerStyle={{ gap: Spacing.three, paddingBottom: 40 }}
+          >
+            <ThemedText type="title">{t('queue.form.schedule')}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t(
+                modeCfg.occurrences
+                  ? 'queue.form.eventScheduleHint'
+                  : 'queue.form.bookingScheduleHint',
+              )}
+            </ThemedText>
+            {modeCfg.occurrences && (
+              <SectionCard title={t('attendance.eventTime')}>
+                <OccurrenceDatesEditor
+                  dates={attendanceDates}
+                  onChange={setAttendanceDates}
+                  disabled={loading}
+                />
+                <View style={styles.timeRange}>
+                  <TimeInput value={attendanceStart} onChange={setAttendanceStart} />
+                  <ThemedText>–</ThemedText>
+                  <TimeInput value={attendanceEnd} onChange={setAttendanceEnd} />
+                </View>
+              </SectionCard>
+            )}
+
             {modeCfg.workingHours && (
               <>
                 <SectionCard title={t('queue.workingHours')}>
@@ -704,6 +677,10 @@ export default function CreateQueueScreen() {
                   {DAYS.map((d) => (
                     <View key={d.key} style={styles.dayRow}>
                       <Pressable
+                        accessibilityRole="checkbox"
+                        accessibilityLabel={t(d.labelKey)}
+                        accessibilityState={{ checked: workingHours[d.key].enabled }}
+                        aria-checked={workingHours[d.key].enabled}
                         style={[
                           styles.dayToggle,
                           styles.dayToggleFixed,
@@ -784,7 +761,6 @@ export default function CreateQueueScreen() {
 
             {modeCfg.slots && (
               <SectionCard title={t('queue.slotConfig')}>
-
                 {modeCfg.slots && (
                   <>
                     <ThemedText type="small">{t('queue.horizon.label')}</ThemedText>
@@ -815,6 +791,13 @@ export default function CreateQueueScreen() {
               </SectionCard>
             )}
 
+            <SectionCard title={t('queue.monitor')}>
+              <QueueAutoPrintingSetting
+                enabled={autoPrint}
+                onChange={setAutoPrint}
+                disabled={loading}
+              />
+            </SectionCard>
             {error && <ThemedText style={{ color: theme.danger }}>{error}</ThemedText>}
             <View style={styles.navRow}>
               <Button title={t('common.back')} variant="secondary" onPress={() => setStep(2)} />
@@ -830,6 +813,74 @@ export default function CreateQueueScreen() {
             contentContainerStyle={{ gap: Spacing.three, paddingBottom: 40 }}
           >
             <ThemedText type="title">{t('queue.confirm')}</ThemedText>
+            <SectionCard title={t('queue.form.sharing')}>
+              {loadingOrg ? (
+                <ThemedText>{t('common.loading')}</ThemedText>
+              ) : (
+                <>
+                  <Pressable
+                    style={[
+                      styles.card,
+                      scope === 'org' && {
+                        borderColor: theme.primary,
+                        backgroundColor: theme.backgroundSelected,
+                      },
+                      !org && styles.cardDisabled,
+                    ]}
+                    onPress={() => {
+                      if (!org || loading) return;
+                      setScope('org');
+                      setError(null);
+                    }}
+                  >
+                    <View style={styles.scopeHeader}>
+                      <Building2 size={18} color={theme.text} />
+                      <ThemedText type="subtitle">{t('queue.scopeOrg')}</ThemedText>
+                    </View>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {org?.status === 'confirmed'
+                        ? t('queue.scopeOrgDesc')
+                        : t('queue.scopeOrgPending')}
+                    </ThemedText>
+                    {org && <ThemedText type="small">{org.name}</ThemedText>}
+                    {!org && (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {t('queue.scopeNoOrg')}
+                      </ThemedText>
+                    )}
+                  </Pressable>
+
+                  <Pressable
+                    style={[
+                      styles.card,
+                      scope === 'direct' && {
+                        borderColor: theme.primary,
+                        backgroundColor: theme.backgroundSelected,
+                      },
+                    ]}
+                    onPress={() => {
+                      setScope('direct');
+                      setError(null);
+                    }}
+                  >
+                    <View style={styles.scopeHeader}>
+                      <Link2 size={18} color={theme.text} />
+                      <ThemedText type="subtitle">{t('queue.scopeDirect')}</ThemedText>
+                    </View>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {t('queue.scopeDirectDesc')}
+                    </ThemedText>
+                  </Pressable>
+
+                  {error && <ThemedText style={{ color: theme.danger }}>{error}</ThemedText>}
+                </>
+              )}
+            </SectionCard>
+            {modeCfg.requiresStaffedServiceToActivate && (
+              <SectionCard>
+                <ThemedText type="small">{t('queue.activationHint')}</ThemedText>
+              </SectionCard>
+            )}
 
             <SectionCard>
               <View style={styles.reviewRow}>
@@ -887,18 +938,20 @@ export default function CreateQueueScreen() {
                   <ThemedText>{[address, city, country].filter(Boolean).join(', ')}</ThemedText>
                 </View>
               ) : null}
-              {Object.keys(buildWorkingHoursJson()).filter((k) => k !== 'overrides').length > 0 && (
-                <View style={styles.reviewRow}>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {t('queue.workingHours')}
-                  </ThemedText>
-                  <ThemedText>
-                    {Object.keys(buildWorkingHoursJson()).filter((k) => k !== 'overrides').length}{' '}
-                    {t('days.active')}
-                  </ThemedText>
-                </View>
-              )}
-              {dateOverrides.filter((o) => o.date.trim()).length > 0 && (
+              {modeCfg.workingHours &&
+                Object.keys(buildWorkingHoursJson()).filter((k) => k !== 'overrides').length >
+                  0 && (
+                  <View style={styles.reviewRow}>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {t('queue.workingHours')}
+                    </ThemedText>
+                    <ThemedText>
+                      {Object.keys(buildWorkingHoursJson()).filter((k) => k !== 'overrides').length}{' '}
+                      {t('days.active')}
+                    </ThemedText>
+                  </View>
+                )}
+              {modeCfg.workingHours && dateOverrides.filter((o) => o.date.trim()).length > 0 && (
                 <View style={styles.reviewRow}>
                   <ThemedText type="small" themeColor="textSecondary">
                     {t('queue.dateOverrides')}
@@ -930,6 +983,17 @@ export default function CreateQueueScreen() {
   return (
     <RequireRole role="owner">
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+        <Stack.Screen
+          options={{
+            title: t(
+              step === 1
+                ? 'queue.form.createTitle'
+                : modeCfg.occurrences
+                  ? 'queue.form.createEvent'
+                  : 'queue.form.createBooking',
+            ),
+          }}
+        />
         <ThemedView style={styles.progress}>
           {[1, 2, 3, 4].map((s) => {
             const done = s <= step;
@@ -945,12 +1009,13 @@ export default function CreateQueueScreen() {
                 onPress={() => goToStep(s)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: s === step }}
-                accessibilityLabel={t('queue.stepLabel', { number: s })}
+                accessibilityLabel={t(`queue.form.step${s}`)}
+                disabled={loading}
               >
                 <ThemedText
                   style={[styles.stepCircleText, { color: done ? '#fff' : theme.textSecondary }]}
                 >
-                  {s}
+                  {t(`queue.form.step${s}`)}
                 </ThemedText>
               </Pressable>
             );
@@ -974,18 +1039,20 @@ const styles = StyleSheet.create({
   progress: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: Spacing.two,
+    gap: Spacing.one,
+    paddingHorizontal: Spacing.two,
+    flexWrap: 'wrap',
     paddingVertical: Spacing.three,
   },
   stepCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    minHeight: 40,
+    paddingHorizontal: Spacing.two,
+    borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepCircleActive: { transform: [{ scale: 1.15 }] },
+  stepCircleActive: { borderWidth: 2 },
   stepCircleText: { fontSize: 15, fontWeight: '600' },
   step: { flex: 1, paddingHorizontal: Spacing.four, gap: Spacing.two, ...contentColumn() },
   card: {

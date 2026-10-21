@@ -7,6 +7,18 @@ import { useTheme } from '@/hooks/use-theme';
 
 jest.mock('@/hooks/use-theme', () => ({ useTheme: jest.fn() }));
 
+it('exposes button semantics and preserves an explicit choice role', async () => {
+  jest.mocked(useTheme).mockReturnValue(Colors.light);
+  const ui = await render(
+    <>
+      <Button title="Print" />
+      <Button title="Blank badge" accessibilityRole="radio" aria-checked />
+    </>,
+  );
+  expect(ui.getByRole('button', { name: 'Print' })).toBeTruthy();
+  expect(ui.getByRole('radio', { name: 'Blank badge', checked: true })).toBeTruthy();
+});
+
 it('pairs an optional decorative action icon with its label and variant foreground', async () => {
   jest.mocked(useTheme).mockReturnValue(Colors.dark);
   const renderIcon = jest.fn((_props: { color: string; accessible: boolean }) => null);
