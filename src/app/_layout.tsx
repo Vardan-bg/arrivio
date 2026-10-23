@@ -1,14 +1,11 @@
-import {
-  DarkTheme,
-  DefaultTheme,
-  Slot,
-  ThemeProvider as NavThemeProvider,
-} from 'expo-router';
+import { DarkTheme, DefaultTheme, Slot, ThemeProvider as NavThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { Platform } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AuthProvider } from '@/contexts/auth';
+import { SupportProvider } from '@/contexts/support';
+import { SupportBubble } from '@/components/support-bubble';
 import { LocaleProvider } from '@/contexts/locale';
 import { LoadingBar } from '@/components/loading-bar';
 import { LocationProvider } from '@/contexts/location';
@@ -58,11 +55,14 @@ export default function RootLayout() {
     <ThemeProvider>
       <AuthProvider>
         <LocaleProvider>
-          <LocationProvider>
-            <AnimatedSplashOverlay />
-            <RootLayoutInner />
-            <LoadingBar />
-          </LocationProvider>
+          <SupportProvider>
+            <LocationProvider>
+              <AnimatedSplashOverlay />
+              <RootLayoutInner />
+              <LoadingBar />
+              <SupportBubble />
+            </LocationProvider>
+          </SupportProvider>
         </LocaleProvider>
       </AuthProvider>
     </ThemeProvider>

@@ -1,4 +1,9 @@
 {
+  "support": {
+    "contact": "Contact support",
+    "close": "Close",
+    "unavailable": "Chat could not open. Check your connection and try again. Mobile chat requires an updated development or release build."
+  },
   "publicOrganization": {
     "label": "Organization",
     "offerings": "Services",
