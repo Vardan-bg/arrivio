@@ -1,4 +1,5 @@
 import { APP_SCHEME } from '../shared/brand';
+import { ATTENDANCE_CODE_ALPHABET, ATTENDANCE_CODE_LENGTH } from '../shared/attendance-code';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type postgres from 'postgres';
 import type { TransactionSql } from 'postgres';
@@ -206,7 +207,13 @@ type RegistrationWithOccurrenceDbRow = RegistrationDbRow &
   };
 
 type OperationResult =
-  | { ok: true; registration: AttendanceRegistration; duplicate: boolean; operationId: string }
+  | {
+      ok: true;
+      registration: AttendanceRegistration;
+      duplicate: boolean;
+      operationId: string;
+      attendeeName: string | null;
+    }
   | {
       ok: false;
       code: 'not_found' | 'forbidden' | 'invalid' | 'invalid_state' | 'conflict';
@@ -214,7 +221,6 @@ type OperationResult =
     };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
@@ -234,7 +240,8 @@ function randomSecret(bytes = 32): string {
 
 function randomRecoveryCode(): string {
   let code = '';
-  for (let i = 0; i < 8; i += 1) code += RECOVERY_ALPHABET[randomInt(RECOVERY_ALPHABET.length)];
+  for (let i = 0; i < ATTENDANCE_CODE_LENGTH; i += 1)
+    code += ATTENDANCE_CODE_ALPHABET[randomInt(ATTENDANCE_CODE_ALPHABET.length)];
   return code;
 }
 
@@ -1456,6 +1463,14 @@ export async function checkIn(
 
   return sql
     .begin(async (tx): Promise<OperationResult> => {
+      // The terminal receives the admitted person's name without fetching the roster.
+      const attendeeName = async (row: RegistrationDbRow): Promise<string | null> => {
+        if (row.guest_name?.trim()) return row.guest_name.trim();
+        if (!row.user_id) return null;
+        const [profile] = await tx<{ first_name: string | null; last_name: string | null }[]>`
+          select first_name, last_name from profiles where id = ${row.user_id}`;
+        return [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim() || null;
+      };
       await tx`select pg_advisory_xact_lock(hashtextextended(${occurrenceId}, 0))`;
       // Keep cancellation and admission ordered on the occurrence row. The
       // public read above can become stale while this transaction waits.
@@ -1486,6 +1501,7 @@ export async function checkIn(
               registration: mapRegistration(priorRows[0]),
               duplicate: true,
               operationId: opId,
+              attendeeName: await attendeeName(priorRows[0]),
             }
           : { ok: false, code: 'not_found', error: 'Registration not found' };
       }
@@ -1521,7 +1537,13 @@ export async function checkIn(
       const row = rows[0];
       if (!row) return { ok: false, code: 'not_found', error: 'Registration not found' };
       if (row.attendance_status === 'checked_in') {
-        return { ok: true, registration: mapRegistration(row), duplicate: true, operationId: opId };
+        return {
+          ok: true,
+          registration: mapRegistration(row),
+          duplicate: true,
+          operationId: opId,
+          attendeeName: await attendeeName(row),
+        };
       }
       if (row.rsvp_status !== 'going' || row.attendance_status === 'no_show') {
         return { ok: false, code: 'invalid_state', error: 'Registration cannot be checked in' };
@@ -1546,6 +1568,7 @@ export async function checkIn(
         registration: mapRegistration(registration),
         duplicate: false,
         operationId: opId,
+        attendeeName: await attendeeName(registration),
       };
     })
     .catch((error: unknown) => {

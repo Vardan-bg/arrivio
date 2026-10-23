@@ -83,6 +83,7 @@ describe('attendance entrance monitor access', () => {
       });
       expect(checkedIn.statusCode, checkedIn.body).toBe(200);
       expect(checkedIn.json()).toMatchObject({
+        attendeeName: 'Alice Morgan',
         duplicate: false,
         registration: {
           id: pass.registration.id,
@@ -111,6 +112,35 @@ describe('attendance entrance monitor access', () => {
       );
     },
   );
+
+  it('returns an account holder name on admission without needing a roster lookup', async () => {
+    const attendee = await createUser(`monitor-account-${Date.now()}@attndio.test`);
+    ids.userIds.push(attendee.id);
+    await sql`update profiles set first_name='Robin', last_name='Taylor' where id=${attendee.id}`;
+    const app = await getApp();
+    const pass = await app.inject({
+      method: 'POST',
+      url: `/api/attendance/occurrences/${occurrenceId}/rsvp`,
+      headers: auth(attendee.token),
+      payload: { rsvpStatus: 'going' },
+    });
+    expect(pass.statusCode, pass.body).toBe(200);
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/attendance/occurrences/${occurrenceId}/check-in`,
+      headers: auth(monitor.token),
+      payload: { recoveryCode: pass.json().recoveryCode },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toMatchObject({ attendeeName: 'Robin Taylor', duplicate: false });
+    const repeated = await app.inject({
+      method: 'POST',
+      url: `/api/attendance/occurrences/${occurrenceId}/check-in`,
+      headers: auth(monitor.token),
+      payload: { recoveryCode: pass.json().recoveryCode, operationId: response.json().operationId },
+    });
+    expect(repeated.json()).toMatchObject({ attendeeName: 'Robin Taylor', duplicate: true });
+  });
 
   it('refuses roster and admission access from another event monitor', async () => {
     const app = await getApp();

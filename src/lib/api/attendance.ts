@@ -396,7 +396,12 @@ export async function checkInAttendance(
     registrationId?: string;
     operationId?: string;
   },
-): Promise<{ registration: AttendanceRegistration; duplicate: boolean; operationId: string }> {
+): Promise<{
+  registration: AttendanceRegistration;
+  duplicate: boolean;
+  operationId: string;
+  attendeeName: string | null;
+}> {
   return apiFetch(`/api/attendance/occurrences/${occurrenceId}/check-in`, {
     method: 'POST',
     body: input,

@@ -21,8 +21,12 @@ on that machine. They never set the queue's automatic-print policy.
 - Booking / legacy queue: print automatically after successful walk-in issue or
   ticket confirmation (keypad or QR). Repeat confirmations in the current tab
   do not print again. Print failures offer a retry without repeating admission.
-- Attendance: a new successful check-in can print a badge automatically. Duplicate
-  or failed check-ins do not print. Each Going attendee has **Print badge**, and
+- Attendance: the entrance terminal has a touch code keypad and QR scan, without
+  the staff roster or registration/export tools. A successful check-in shows only
+  that attendee's name and can print a badge automatically. It clears after 30
+  idle seconds or **Next attendee**. Duplicate or failed check-ins do not print
+  automatically; an explicit badge print/reprint and print-only retry are available.
+  In the operator console, each Going attendee has **Print badge**, and
   **Print a blank badge** is available without a registration. Badge names can be
   the attendee's name or an empty writing line. Missing names produce a writing
   line, never an email address. Badges contain no pass or recovery credentials.
