@@ -62,8 +62,8 @@ beforeEach(() => {
   jest.mocked(printReceipt).mockResolvedValue();
 });
 
-async function checkIn() {
-  const ui = await render(<AttendanceStaffConsole queueId="q1" />);
+async function checkIn(monitor = false) {
+  const ui = await render(<AttendanceStaffConsole queueId="q1" monitor={monitor} />);
   await ui.findByText('Alice Morgan');
   await fireEvent.press(ui.getAllByText('attendance.checkIn').at(-1)!);
   return ui;
@@ -92,28 +92,34 @@ it('hides device setup from the monitor roster', async () => {
   expect(ui.queryByText('queue.printing.test')).toBeNull();
 });
 
-it('does not print another badge for a duplicate check-in or a failed check-in', async () => {
-  jest
-    .mocked(checkInAttendance)
-    .mockResolvedValueOnce({ registration: entry, duplicate: true } as never);
-  const ui = await checkIn();
-  await ui.findByText('attendance.duplicateCheckIn');
-  expect(printReceipt).not.toHaveBeenCalled();
-  jest.mocked(checkInAttendance).mockRejectedValueOnce(new Error('Capacity reached'));
-  await fireEvent.press(ui.getAllByText('attendance.checkIn').at(-1)!);
-  await ui.findByText('Capacity reached');
-  expect(printReceipt).not.toHaveBeenCalled();
-});
+it.each([false, true])(
+  'does not print for duplicate or failed check-in (monitor=%s)',
+  async (monitor) => {
+    jest
+      .mocked(checkInAttendance)
+      .mockResolvedValueOnce({ registration: entry, duplicate: true } as never);
+    const ui = await checkIn(monitor);
+    await ui.findByText('attendance.duplicateCheckIn');
+    expect(printReceipt).not.toHaveBeenCalled();
+    jest.mocked(checkInAttendance).mockRejectedValueOnce(new Error('Capacity reached'));
+    await fireEvent.press(ui.getAllByText('attendance.checkIn').at(-1)!);
+    await ui.findByText('Capacity reached');
+    expect(printReceipt).not.toHaveBeenCalled();
+  },
+);
 
-it('offers a blank badge and keeps a successful check-in after a printing failure', async () => {
-  jest.mocked(printReceipt).mockRejectedValueOnce(new Error('Printer offline'));
-  const ui = await checkIn();
-  await ui.findByText('queue.printing.printError');
-  expect(ui.getByText('attendance.checkInSuccess')).toBeTruthy();
-  await fireEvent.press(ui.getByText('queue.printing.retry'));
-  await waitFor(() => expect(printReceipt).toHaveBeenCalledTimes(2));
-  expect(checkInAttendance).toHaveBeenCalledTimes(1);
-  await fireEvent.press(ui.getByText('queue.printing.blankBadge'));
-  await waitFor(() => expect(printReceipt).toHaveBeenCalledTimes(3));
-  expect(jest.mocked(printReceipt).mock.calls[2][0].attendeeName).toBe('');
-});
+it.each([false, true])(
+  'keeps check-in intact and offers badge retry (monitor=%s)',
+  async (monitor) => {
+    jest.mocked(printReceipt).mockRejectedValueOnce(new Error('Printer offline'));
+    const ui = await checkIn(monitor);
+    await ui.findByText('queue.printing.printError');
+    expect(ui.getByText('attendance.checkInSuccess')).toBeTruthy();
+    await fireEvent.press(ui.getByText('queue.printing.retry'));
+    await waitFor(() => expect(printReceipt).toHaveBeenCalledTimes(2));
+    expect(checkInAttendance).toHaveBeenCalledTimes(1);
+    await fireEvent.press(ui.getByText('queue.printing.blankBadge'));
+    await waitFor(() => expect(printReceipt).toHaveBeenCalledTimes(3));
+    expect(jest.mocked(printReceipt).mock.calls[2][0].attendeeName).toBe('');
+  },
+);

@@ -37,7 +37,9 @@ export default function MonitorConsoleScreen() {
   const [tab, setTab] = useState<'verify' | 'walkin'>('verify');
   const [walkinKey, setWalkinKey] = useState(0);
 
-  const { tickets } = useQueueTicketsRealtime(id ?? '');
+  const { tickets } = useQueueTicketsRealtime(
+    queue && getQueueModeConfig(queue.mode).staffConsole === 'tickets' ? (id ?? '') : '',
+  );
 
   const waitingCount = useMemo(() => {
     const today = new Date();
@@ -65,6 +67,10 @@ export default function MonitorConsoleScreen() {
     if (!id) return;
     const q = await getQueueById(id);
     setQueue(q as QueueRow | null);
+    if (!q || !getQueueModeConfig(q.mode).assignments) {
+      setAssignments([]);
+      return;
+    }
     const orgId = (q as any)?.organization_id;
     const [queueAsgns, orgAsgns] = await Promise.all([
       getQueueAssignments(id),

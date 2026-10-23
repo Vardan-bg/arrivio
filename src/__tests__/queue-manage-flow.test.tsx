@@ -81,6 +81,7 @@ beforeEach(() => {
 it('saves collapsed content drafts, preserves holidays and leaves omitted weekdays closed', async () => {
   const ui = await render(<QueueManageScreen />);
   await ui.findByLabelText('Edit name');
+  expect(ui.queryByLabelText('queue.capacity')).toBeNull();
   await fireEvent.changeText(ui.getByLabelText('Edit name'), 'Updated clinic');
   await fireEvent.press(ui.getByText('queue.form.details'));
   await fireEvent.press(ui.getByText('common.save'));
@@ -90,9 +91,11 @@ it('saves collapsed content drafts, preserves holidays and leaves omitted weekda
     'q1',
     expect.objectContaining({ working_hours: queue.working_hours }),
   );
+  expect(jest.mocked(updateQueue).mock.calls[0][1]).not.toHaveProperty('capacity');
 });
 
 it('rejects a partially parsed capacity before changing the queue', async () => {
+  jest.mocked(getQueueById).mockResolvedValue({ ...queue, mode: 'attendance' } as never);
   const ui = await render(<QueueManageScreen />);
   await ui.findByLabelText('queue.capacity');
   await fireEvent.changeText(ui.getByLabelText('queue.capacity'), '4people');

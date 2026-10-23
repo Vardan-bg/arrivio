@@ -94,6 +94,7 @@ it('switches booking payment and schedule fields to attendance fields when the t
   const ui = await render(<CreateQueueScreen />);
   await fireEvent.press(ui.getByText('queue.modeBooking'));
   expect(ui.getByText('queue.paidQueue')).toBeTruthy();
+  expect(ui.queryByLabelText('queue.capacity')).toBeNull();
   await fireEvent.changeText(ui.getByLabelText('queue.name'), 'Community day');
   await fireEvent.press(ui.getByText('Pick location'));
   await waitFor(() => expect(ui.getByLabelText('queue.address').props.value).toBe('1 Main Street'));
@@ -104,6 +105,7 @@ it('switches booking payment and schedule fields to attendance fields when the t
   await fireEvent.press(ui.getByLabelText('queue.form.step1'));
   expect(ui.getByRole('radio', { name: /queue.modeBooking/, checked: true })).toBeTruthy();
   await fireEvent.press(ui.getByText('queue.modeAttendance'));
+  expect(ui.getByLabelText('queue.capacity')).toBeTruthy();
   expect(ui.getByLabelText('queue.name').props.value).toBe('Community day');
   expect(ui.queryByText('queue.paidQueue')).toBeNull();
   await fireEvent.press(ui.getByText('common.next'));
@@ -112,9 +114,30 @@ it('switches booking payment and schedule fields to attendance fields when the t
   expect(ui.queryByText('queue.slotConfig')).toBeNull();
 });
 
+it('does not carry attendance capacity into a booking when the owner changes type', async () => {
+  const ui = await render(<CreateQueueScreen />);
+  await fireEvent.press(ui.getByText('queue.modeAttendance'));
+  await fireEvent.changeText(ui.getByLabelText('queue.capacity'), '25');
+  await fireEvent.changeText(ui.getByLabelText('queue.name'), 'Clinic');
+  await fireEvent.press(ui.getByText('Pick location'));
+  await waitFor(() => expect(ui.getByLabelText('queue.address').props.value).toBe('1 Main Street'));
+  await fireEvent.press(ui.getByLabelText('queue.form.step1'));
+  await fireEvent.press(ui.getByText('queue.modeBooking'));
+  await fireEvent.press(ui.getByText('common.next'));
+  await fireEvent.press(ui.getByText('common.next'));
+  expect(ui.queryByText('queue.capacity')).toBeNull();
+  await fireEvent.press(ui.getByText('queue.create'));
+  await waitFor(() =>
+    expect(createQueue).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: 'booking', capacity: null }),
+    ),
+  );
+});
+
 it('creates attendance dates with queue-wide automatic printing and no printer setup', async () => {
   const ui = await render(<CreateQueueScreen />);
   await fireEvent.press(ui.getByText('queue.modeAttendance'));
+  await fireEvent.changeText(ui.getByLabelText('queue.capacity'), '25');
   await fireEvent.changeText(ui.getByLabelText('queue.name'), 'Community day');
   await fireEvent.press(ui.getByText('Pick location'));
   await waitFor(() => expect(ui.getByLabelText('queue.address').props.value).toBe('1 Main Street'));
@@ -135,8 +158,13 @@ it('creates attendance dates with queue-wide automatic printing and no printer s
         status: 'active',
         visibility: 'unlisted',
         name: 'Community day',
+        capacity: 25,
         occurrences: expect.arrayContaining([
-          expect.objectContaining({ startsAt: expect.any(String), endsAt: expect.any(String) }),
+          expect.objectContaining({
+            startsAt: expect.any(String),
+            endsAt: expect.any(String),
+            capacity: 25,
+          }),
         ]),
       }),
     ),

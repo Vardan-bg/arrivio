@@ -54,6 +54,20 @@ it('makes setup available only while automatic printing is enabled for the queue
   expect(ui.getByText('queue.printing.setupCloseHint')).toBeTruthy();
 });
 
+it('uses badge controls for an attendance terminal printer', async () => {
+  jest.mocked(getQueueById).mockResolvedValue({
+    name: 'Conference',
+    mode: 'attendance',
+    monitor_auto_print: true,
+  } as never);
+  const ui = await render(<MonitorPrinterScreen />);
+  await ui.findByText('Device printer controls');
+  expect(QueuePrintingSettings).toHaveBeenCalledWith(
+    expect.objectContaining({ queueId: 'q1', queueName: 'Conference', badges: true }),
+    undefined,
+  );
+});
+
 it('changes the queue monitor theme from printer setup', async () => {
   jest.mocked(getQueueById).mockResolvedValue({
     name: 'Clinic',

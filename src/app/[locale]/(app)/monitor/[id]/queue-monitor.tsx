@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Redirect, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { getQueueById } from '@/lib/api/queues';
+import { getQueueModeConfig } from '@/lib/queue-modes';
+import { lhref } from '@/lib/i18n/href';
 import { supabase } from '@/lib/supabase';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -92,6 +94,7 @@ export default function QueueMonitorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const systemScheme = useColorScheme();
   const [queueName, setQueueName] = useState('');
+  const [queueMode, setQueueMode] = useState<string>();
   const [monitorTheme, setMonitorTheme] = useState('auto');
   const monitorSoundRef = useRef('notification-announcement');
   const [loading, setLoading] = useState(true);
@@ -101,13 +104,15 @@ export default function QueueMonitorScreen() {
   const lastCallTime = useRef<Map<string, string>>(new Map());
   const synced = useRef(false);
 
-  const { tickets } = useQueueTicketsRealtime(id ?? '');
+  const ticketFlow = queueMode !== undefined && getQueueModeConfig(queueMode).staffConsole === 'tickets';
+  const { tickets } = useQueueTicketsRealtime(ticketFlow ? (id ?? '') : '');
 
   useFocusEffect(
     useCallback(() => {
       if (!id) return;
       getQueueById(id).then((q) => {
         if (q) {
+          setQueueMode(q.mode ?? 'booking');
           setQueueName((q as Record<string, unknown>).name as string);
           setMonitorTheme((q as Record<string, unknown>).monitor_theme as string ?? 'auto');
           monitorSoundRef.current = (q as Record<string, unknown>).monitor_sound as string ?? 'notification-announcement';
@@ -143,7 +148,7 @@ export default function QueueMonitorScreen() {
 
   // Realtime subscription for new calls (sound + flash)
   useEffect(() => {
-    if (!id) return;
+    if (!id || !ticketFlow) return;
 
     const channel = supabase
       .channel(`calls:${id}`)
@@ -175,7 +180,7 @@ export default function QueueMonitorScreen() {
       supabase.removeChannel(channel);
       if (flashTimer.current) clearTimeout(flashTimer.current);
     };
-  }, [id]);
+  }, [id, ticketFlow]);
 
   const theme = resolveTheme(monitorTheme, systemScheme);
   const T = THEMES[theme];
@@ -210,6 +215,10 @@ export default function QueueMonitorScreen() {
     },
     [tickets],
   );
+
+  if (queueMode !== undefined && getQueueModeConfig(queueMode).staffConsole === 'attendance') {
+    return <Redirect href={lhref(`/monitor/${id}`) as any} />;
+  }
 
   if (loading) {
     return (

@@ -323,7 +323,7 @@ export default function CreateQueueScreen() {
         // has an operator (enforced in the DB).
         status: modeCfg.initialStatus,
         category: category || 'other',
-        capacity: capacity.trim() ? Number(capacity) : null,
+        capacity: modeCfg.occurrences && capacity.trim() ? Number(capacity) : null,
         is_paid: modeCfg.paidTickets ? isPaid : false,
         ticket_price:
           modeCfg.paidTickets && isPaid && parsedPrice && parsedPrice > 0 ? parsedPrice : null,
@@ -375,7 +375,7 @@ export default function CreateQueueScreen() {
           return t('queue.errRequired', { field: t('queue.latitude') });
         if (!longitude.trim() || !/^-?\d+(\.\d+)?$/.test(longitude.trim()))
           return t('queue.errRequired', { field: t('queue.longitude') });
-        if (!validCapacity(capacity)) return t('queue.errCapacity');
+        if (modeCfg.occurrences && !validCapacity(capacity)) return t('queue.errCapacity');
         if (
           modeCfg.paidTickets &&
           isPaid &&
@@ -537,14 +537,18 @@ export default function CreateQueueScreen() {
                 placeholder={t('queue.categoryLabel')}
               />
 
-              <ThemedText type="small">{t('queue.capacity')}</ThemedText>
-              <ThemedInput
-                accessibilityLabel={t('queue.capacity')}
-                placeholder={t('queue.form.unlimited')}
-                value={capacity}
-                onChangeText={setCapacity}
-                keyboardType="number-pad"
-              />
+              {modeCfg.occurrences && (
+                <>
+                  <ThemedText type="small">{t('queue.capacity')}</ThemedText>
+                  <ThemedInput
+                    accessibilityLabel={t('queue.capacity')}
+                    placeholder={t('queue.form.unlimited')}
+                    value={capacity}
+                    onChangeText={setCapacity}
+                    keyboardType="number-pad"
+                  />
+                </>
+              )}
             </SectionCard>
 
             {modeCfg.paidTickets && (
@@ -917,7 +921,7 @@ export default function CreateQueueScreen() {
                   <ThemedText>{description}</ThemedText>
                 </View>
               ) : null}
-              {capacity ? (
+              {modeCfg.occurrences && capacity ? (
                 <View style={styles.reviewRow}>
                   <ThemedText type="small" themeColor="textSecondary">
                     {t('queue.capacity')}

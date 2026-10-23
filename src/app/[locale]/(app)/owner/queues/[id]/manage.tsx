@@ -313,7 +313,7 @@ export default function QueueManageScreen() {
       setError(t('queue.errSlotDuration'));
       return;
     }
-    if (!validCapacity(capacity)) {
+    if (modeCfg.occurrences && !validCapacity(capacity)) {
       setError(t('queue.errCapacity'));
       return;
     }
@@ -342,7 +342,7 @@ export default function QueueManageScreen() {
       // columns included); this form saves the non-text settings only.
       const queue = await updateQueue(id, {
         cover_image_url: coverUrl,
-        capacity: capacity.trim() ? Number(capacity) : null,
+        ...(modeCfg.occurrences ? { capacity: capacity.trim() ? Number(capacity) : null } : {}),
         ...(modeCfg.paidTickets
           ? { is_paid: isPaid, ticket_price: isPaid ? Number(ticketPrice) : null, currency }
           : {}),
@@ -450,14 +450,18 @@ export default function QueueManageScreen() {
 
       <CollapsibleSection title={t('queue.form.availability')} defaultOpen>
         {/* Name & description are edited in the "Content language" section. */}
-        <ThemedText type="small">{t('queue.capacity')}</ThemedText>
-        <ThemedInput
-          accessibilityLabel={t('queue.capacity')}
-          value={capacity}
-          placeholder={t('queue.form.unlimited')}
-          onChangeText={setCapacity}
-          keyboardType="number-pad"
-        />
+        {modeCfg.occurrences && (
+          <>
+            <ThemedText type="small">{t('queue.capacity')}</ThemedText>
+            <ThemedInput
+              accessibilityLabel={t('queue.capacity')}
+              value={capacity}
+              placeholder={t('queue.form.unlimited')}
+              onChangeText={setCapacity}
+              keyboardType="number-pad"
+            />
+          </>
+        )}
         {modeCfg.paidTickets && (
           <>
             <Button
