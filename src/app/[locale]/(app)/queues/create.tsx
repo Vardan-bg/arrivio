@@ -111,8 +111,8 @@ export default function CreateQueueScreen() {
   const [loadingOrg, setLoadingOrg] = useState(true);
   const [scope, setScope] = useState<QueueScope>(orgId ? 'org' : 'direct');
 
-  // Step 2: mode
-  const [mode, setMode] = useState<QueueMode>('booking');
+  // Require an explicit choice before the stepper can advance.
+  const [mode, setMode] = useState<QueueMode | null>(null);
   const modeCfg = getQueueModeConfig(mode);
 
   const [autoPrint, setAutoPrint] = useState(false);
@@ -483,6 +483,7 @@ export default function CreateQueueScreen() {
                   ]}
                   onPress={() => {
                     setMode(m.value);
+                    setError(null);
                     setStep(2);
                   }}
                 >
@@ -490,6 +491,11 @@ export default function CreateQueueScreen() {
                   <ThemedText>{t(m.descKey)}</ThemedText>
                 </Pressable>
               ),
+            )}
+            {error && (
+              <ThemedText accessibilityRole="alert" style={{ color: theme.danger }}>
+                {error}
+              </ThemedText>
             )}
           </ThemedView>
         );

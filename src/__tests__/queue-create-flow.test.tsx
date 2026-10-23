@@ -67,13 +67,49 @@ beforeEach(async () => {
   jest.mocked(createQueue).mockResolvedValue({ id: 'created' } as never);
 });
 
-it('starts with the mode and prevents skipping required details', async () => {
+it.each([2, 3, 4])('requires an explicit type before jumping to step %i', async (step) => {
   const ui = await render(<CreateQueueScreen />);
   expect(ui.getByText('queue.pickMode')).toBeTruthy();
+  expect(ui.getAllByRole('radio', { checked: false })).toHaveLength(2);
   expect(ui.queryByText('queue.scopeOrg')).toBeNull();
+  await fireEvent.press(ui.getByLabelText(`queue.form.step${step}`));
+  expect(ui.getByText('queue.pickMode')).toBeTruthy();
+  expect(ui.getByText('queue.errNoMode')).toBeTruthy();
+  expect(ui.queryByLabelText('queue.name')).toBeNull();
+  expect(createQueue).not.toHaveBeenCalled();
+});
+
+it('clears the type error on selection and still prevents skipping required details', async () => {
+  const ui = await render(<CreateQueueScreen />);
+  await fireEvent.press(ui.getByLabelText('queue.form.step2'));
+  await fireEvent.press(ui.getByText('queue.modeBooking'));
+  expect(ui.queryByText('queue.errNoMode')).toBeNull();
+  expect(ui.getByLabelText('queue.name')).toBeTruthy();
   await fireEvent.press(ui.getByLabelText('queue.form.step4'));
   expect(ui.getByText('queue.errNoName')).toBeTruthy();
   expect(createQueue).not.toHaveBeenCalled();
+});
+
+it('switches booking payment and schedule fields to attendance fields when the type changes', async () => {
+  const ui = await render(<CreateQueueScreen />);
+  await fireEvent.press(ui.getByText('queue.modeBooking'));
+  expect(ui.getByText('queue.paidQueue')).toBeTruthy();
+  await fireEvent.changeText(ui.getByLabelText('queue.name'), 'Community day');
+  await fireEvent.press(ui.getByText('Pick location'));
+  await waitFor(() => expect(ui.getByLabelText('queue.address').props.value).toBe('1 Main Street'));
+  await fireEvent.press(ui.getByText('common.next'));
+  expect(ui.getByText('queue.workingHours')).toBeTruthy();
+  expect(ui.getByText('queue.slotConfig')).toBeTruthy();
+  expect(ui.queryByText('attendance.eventTime')).toBeNull();
+  await fireEvent.press(ui.getByLabelText('queue.form.step1'));
+  expect(ui.getByRole('radio', { name: /queue.modeBooking/, checked: true })).toBeTruthy();
+  await fireEvent.press(ui.getByText('queue.modeAttendance'));
+  expect(ui.getByLabelText('queue.name').props.value).toBe('Community day');
+  expect(ui.queryByText('queue.paidQueue')).toBeNull();
+  await fireEvent.press(ui.getByText('common.next'));
+  expect(ui.getByText('attendance.eventTime')).toBeTruthy();
+  expect(ui.queryByText('queue.workingHours')).toBeNull();
+  expect(ui.queryByText('queue.slotConfig')).toBeNull();
 });
 
 it('creates attendance dates with queue-wide automatic printing and no printer setup', async () => {
