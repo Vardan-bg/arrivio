@@ -145,7 +145,7 @@ async function translatePreservingPlaceholders(
       let tokenIndex = 0;
       const html = escape(subset[index]).replace(/\{\{[^{}]*\}\}/g, () => {
         const id = tokenIndex++;
-        return `<span translate="no" class="notranslate" data-arrivio-placeholder="${id}">x${id}</span>`;
+        return `<span translate="no" class="notranslate" data-attndio-placeholder="${id}">x${id}</span>`;
       });
       const repaired = await run([html], true);
       if (repaired.length !== 1) throw new Error('placeholder repair count mismatch');
@@ -153,7 +153,7 @@ async function translatePreservingPlaceholders(
       const restored = repaired[0].replace(
         /<span\b([^>]*)>[\s\S]*?<\/span\s*>/gi,
         (_span, attributes: string) => {
-          const match = /\bdata-arrivio-placeholder\s*=\s*["'](\d+)["']/i.exec(attributes);
+          const match = /\bdata-attndio-placeholder\s*=\s*["'](\d+)["']/i.exec(attributes);
           const id = match ? Number(match[1]) : -1;
           if (id < 0 || id >= masks[index].tokens.length || seen.has(id))
             throw new Error('invalid protected placeholder');

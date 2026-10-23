@@ -81,7 +81,7 @@ async function book(token: string, queueId: string, start: Date, end: Date, clie
 describe('pro workspace — clients + book-for-client (J4)', () => {
   beforeAll(async () => {
     await getApp();
-    const owner = await createUser(`owner-pro-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`owner-pro-${Date.now()}@attndio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
     ownerToken = fixtureToken(owner.email);
@@ -95,7 +95,7 @@ describe('pro workspace — clients + book-for-client (J4)', () => {
   });
 
   it('gates the client list behind the Pro plan', async () => {
-    const u = await free(`pro-free-${Date.now()}@arrivio.test`);
+    const u = await free(`pro-free-${Date.now()}@attndio.test`);
     const app = await getApp();
     const res = await app.inject({ method: 'GET', url: '/api/clients', headers: auth(u.token) });
     expect(res.statusCode, res.body).toBe(403);
@@ -103,7 +103,7 @@ describe('pro workspace — clients + book-for-client (J4)', () => {
   });
 
   it('creates, lists, updates and deletes a client', async () => {
-    const u = await pro(`pro-crud-${Date.now()}@arrivio.test`);
+    const u = await pro(`pro-crud-${Date.now()}@attndio.test`);
     const app = await getApp();
 
     const clientId = await createClient(u.token, 'Alice Driver');
@@ -140,7 +140,7 @@ describe('pro workspace — clients + book-for-client (J4)', () => {
   });
 
   it('refuses booking for a client without the Pro plan', async () => {
-    const u = await free(`pro-book-gate-${Date.now()}@arrivio.test`);
+    const u = await free(`pro-book-gate-${Date.now()}@attndio.test`);
     const queueId = await newQueue('pro-gate');
     const res = await book(u.token, queueId, at(0), at(0.5), '00000000-0000-0000-0000-000000000000');
     expect(res.statusCode, res.body).toBe(403);
@@ -149,7 +149,7 @@ describe('pro workspace — clients + book-for-client (J4)', () => {
 
   it('books one active ticket per client and allows several clients at once', async () => {
     const queueId = await newQueue('pro-book');
-    const u = await pro(`pro-book-${Date.now()}@arrivio.test`);
+    const u = await pro(`pro-book-${Date.now()}@attndio.test`);
     const a = await createClient(u.token, 'Client A');
     const b = await createClient(u.token, 'Client B');
 
@@ -168,8 +168,8 @@ describe('pro workspace — clients + book-for-client (J4)', () => {
 
   it('rejects a client that belongs to another account', async () => {
     const queueId = await newQueue('pro-foreign');
-    const a = await pro(`pro-foreign-a-${Date.now()}@arrivio.test`);
-    const b = await pro(`pro-foreign-b-${Date.now()}@arrivio.test`);
+    const a = await pro(`pro-foreign-a-${Date.now()}@attndio.test`);
+    const b = await pro(`pro-foreign-b-${Date.now()}@attndio.test`);
     const bClient = await createClient(b.token, 'Not Yours');
 
     const res = await book(a.token, queueId, at(0), at(0.5), bClient);
@@ -179,7 +179,7 @@ describe('pro workspace — clients + book-for-client (J4)', () => {
 
   it('toggles the off-platform paid note on the ticket owner only', async () => {
     const queueId = await newQueue('pro-paid');
-    const u = await pro(`pro-paid-${Date.now()}@arrivio.test`);
+    const u = await pro(`pro-paid-${Date.now()}@attndio.test`);
     const clientId = await createClient(u.token, 'Paying Client');
     const booked = await book(u.token, queueId, at(0), at(0.5), clientId);
     expect(booked.statusCode, booked.body).toBe(200);
@@ -199,7 +199,7 @@ describe('pro workspace — clients + book-for-client (J4)', () => {
     expect(rows[0].client_paid).toBe(true);
 
     // Someone else cannot touch the note.
-    const other = await free(`pro-paid-other-${Date.now()}@arrivio.test`);
+    const other = await free(`pro-paid-other-${Date.now()}@attndio.test`);
     const denied = await app.inject({
       method: 'POST',
       url: `/api/tickets/${ticketId}/client-paid`,
@@ -211,7 +211,7 @@ describe('pro workspace — clients + book-for-client (J4)', () => {
 
   it('returns a client with their bookings and exports them as CSV', async () => {
     const queueId = await newQueue('pro-export');
-    const u = await pro(`pro-export-${Date.now()}@arrivio.test`);
+    const u = await pro(`pro-export-${Date.now()}@attndio.test`);
     const clientId = await createClient(u.token, 'Export Client');
     expect((await book(u.token, queueId, at(0), at(0.5), clientId)).statusCode).toBe(200);
 
@@ -240,7 +240,7 @@ describe('pro workspace — clients + book-for-client (J4)', () => {
     expect(csv.body).toContain('Export Client');
     expect(csv.body).toContain("'=HYPERLINK");
 
-    const denied = await free(`pro-export-free-${Date.now()}@arrivio.test`);
+    const denied = await free(`pro-export-free-${Date.now()}@attndio.test`);
     const gated = await app.inject({
       method: 'GET',
       url: '/api/clients/export',

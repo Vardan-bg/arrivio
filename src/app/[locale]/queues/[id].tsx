@@ -285,7 +285,7 @@ export default function UserQueueScreen() {
             {myTicket.confirmation_code && (
               <ThemedView style={{ alignItems: 'center', gap: Spacing.one }}>
                 <QRCodeDisplay
-                  data={`arrivio://${locale}/verify/${myTicket.queue_id}/${myTicket.confirmation_code}`}
+                  data={`attndio://${locale}/verify/${myTicket.queue_id}/${myTicket.confirmation_code}`}
                   size={180}
                 />
                 <ThemedText type="small" style={{ opacity: 0.5 }}>

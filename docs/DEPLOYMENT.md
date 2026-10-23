@@ -1,4 +1,4 @@
-# Web deployment
+# Deployment
 
 Search & AI visibility is currently an internal platform-admin-only pilot for
 organizations, services and attendance dates, including its report/audit APIs.
@@ -10,7 +10,301 @@ Keep live configuration and rollout instructions in this deployment document.
 Status: the deployment **architecture is implemented and tested**, but **no host
 is configured and nothing is deployed**. This document defines the contract the
 chosen host must satisfy. An opt-in discovery workflow is now included, disabled
-until explicitly configured. No production domain, account, or CI secrets exist.
+until explicitly configured. Native EAS credentials are tracked separately below;
+their presence does not mean web hosting or production delivery has been verified.
+
+## Production credentials and service configuration
+
+This inventory covers services wired into this repository, plus conditional store,
+CI and authentication credentials. It records variable names and public identifiers,
+never actual passwords, API key values, private keys or service-account JSON.
+Use `.env.example`, `backend/.env.example`, `app.config.js`,
+`backend/src/config.ts` and `.github/workflows/discoverability.yml` as the code
+references when adding a provider. Add its production setup here in the same change.
+
+### Storage, visibility and environments
+
+| Destination | What belongs there | What must stay out |
+| --- | --- | --- |
+| Web build / Expo JS bundle | `EXPO_PUBLIC_*` URLs, public Supabase client key, payment mode | Database passwords, service-role keys, mail/payment/AI credentials |
+| EAS project environment | Public app settings; `GOOGLE_SERVICES_JSON` as a secret **file**; `GOOGLE_MAPS_API_KEY` as a sensitive string | Backend credentials the native build does not use |
+| EAS credentials | Android keystore, FCM V1 service account, Apple signing/APNs and optional store submission credentials | These are not ordinary environment variables |
+| Backend host secret store | Database, JWT/encryption, Resend, payment, translation/AI and discovery worker secrets | Never copy these into the static site or app bundle |
+| GitHub Actions secrets | CI worker and Cloudflare tokens; optional build proof key | Native/backend secrets unrelated to web publication |
+| Provider dashboards / DNS | API restrictions, sender verification, OAuth callbacks, store signing identities | Do not assume a local variable changes dashboard settings |
+
+`EXPO_PUBLIC_*` values are public even if stored with secret visibility in CI.
+Maps keys and Firebase app configuration are extractable from a native app too;
+their protection comes from provider restrictions. EAS visibility controls access
+to the build input, not secrecy after installation. A Firebase service-account
+JSON **does** contain a private key and must never be bundled.
+
+Configure `development`, `preview` and `production` explicitly. A newly created EAS
+project does not inherit the old project's variables or credential associations.
+Local `.env` is not a substitute for EAS/host configuration. Remove development
+`.env.local` overrides from production build/runtime machines; the backend loads
+its `.env.local` with override enabled. EAS environments do not configure the
+backend host, and GitHub web-build variables do not configure EAS.
+
+### Current attnd.io identity and native setup
+
+Recorded during setup on 2026-10-22; verify against EAS and Play before release:
+
+| Item | Expected value / status |
+| --- | --- |
+| Public origin / app name | `https://attnd.io` / `attnd.io` |
+| EAS project / slug | `@tanches/attndio` / `attndio` |
+| `extra.eas.projectId` | `df0a99cb-dcc5-4a7a-9ac9-04b16ed5249c` |
+| Android package / iOS bundle ID | `com.tanches.attndio` |
+| Custom URL scheme | `attndio` |
+| Firebase / Google Cloud project | `arrivio-2beb4` (retained resource ID, not a user-facing brand) |
+| Android EAS keystore configuration | `Eizb3mVFJH` (Default) |
+| EAS certificate SHA-1 | `24:DA:4E:D2:FC:ED:44:66:95:7B:BF:4C:D3:CF:91:4A:40:9F:86:4C` |
+| EAS certificate SHA-256 | `D8:F7:7E:DE:0D:55:E8:2E:D2:9B:2E:F4:02:6A:33:A8:D2:1E:33:01:3F:11:44:21:89:D0:06:57:96:80:1E:6C` |
+| Firebase app configuration | New Android client registered; `GOOGLE_SERVICES_JSON` uploaded to all three EAS environments (operator reported) |
+| FCM V1 | Existing Firebase service account assigned to the new EAS project/application |
+| Maps key | Updated locally; `GOOGLE_MAPS_API_KEY` created in all three EAS environments (operator reported); dashboard restrictions and installed-app behavior still need verification |
+
+Keep `app.json` and the effective dynamic `app.config.js` aligned with that
+identity. Firebase project IDs/storage bucket names do not need a branding rename.
+Android Firebase package names cannot be edited: register the new app, download
+its configuration, then replace the local file and EAS file variable. Do not
+manually rewrite its app ID or project number. Old-brand QR compatibility is not
+required. The `google-services.json` download and FCM account must reference the
+same Firebase project; the file must contain a matching `com.tanches.attndio` client.
+
+For each required environment, run from this project (CLI prompts for values
+when `--value` is omitted; avoid pasting private values into shell history):
+
+```sh
+npx eas-cli@latest env:set --environment production --name GOOGLE_SERVICES_JSON --type file --visibility secret --value ./google-services.json
+npx eas-cli@latest env:set --environment production --name GOOGLE_MAPS_API_KEY --type string --visibility sensitive
+npx eas-cli@latest credentials -p android
+```
+
+Repeat environment setup for `development` and `preview` as needed. In credentials,
+select each intended build profile and confirm the application ID, keystore and
+FCM V1 assignment. Use **Google Service Account → Select an existing Google Service
+Account Key for Push Notifications (FCM V1)** when reusing the existing account.
+The account needs the Firebase Cloud Messaging API Admin role on the sending
+project and the FCM API enabled. Legacy FCM credentials are not needed. A Play
+submission service account is a separate permission/use case, not the FCM key.
+
+Back up the Android JKS, alias and passwords in an encrypted credential store;
+do not generate another keystore casually for an already distributed app.
+With Play App Signing, the EAS key normally signs uploads, while Google Play's
+**app signing certificate** signs installed store builds. Obtain its SHA-1 and
+SHA-256 from Play Console → App integrity and register those fingerprints too.
+Use EAS fingerprints for directly installed EAS APKs. A production AAB is uploaded
+to Play; use the preview APK when testing a directly installable release build.
+
+### Google Maps, Firebase API keys and app links
+
+Create a dedicated Android Maps key in Google Cloud Credentials. Enable only
+**Maps SDK for Android** for this usage; do not enable all Maps APIs. Set:
+
+- Application restriction: **Android apps**, package `com.tanches.attndio` plus
+  each actual signing certificate's SHA-1 (EAS APK and Play distribution as above).
+- API restriction: **Maps SDK for Android** only.
+- Billing/quota monitoring for that project; billing alerts do not themselves
+  impose a hard spending cap.
+
+`GOOGLE_MAPS_API_KEY` is read by `app.config.js` and baked into native config.
+Changing it requires a new native build/install; restarting Metro or publishing
+an OTA JS update cannot replace the installed native key. The current iOS picker
+uses Apple Maps and the web picker uses MapLibre, so neither needs this Android
+Maps key. If switching iOS to the Google provider, first add a separate iOS key
+restricted by bundle ID and Maps SDK for iOS, and split the current shared config
+input; one Android-restricted key cannot serve iOS. Google Translation and Gemini
+need separate backend keys, not this Maps key.
+
+Firebase's auto-created Android/browser keys are app configuration keys, separate
+from the FCM service account. Review their permitted APIs against the Firebase
+features actually used before changing restrictions; copying Maps-only restrictions
+onto a Firebase key can break Firebase services. See
+[Maps security guidance](https://developers.google.com/maps/api-security-best-practices)
+and [Firebase Android setup](https://firebase.google.com/docs/android/setup).
+
+App-link proof files are public, not secrets. Before domain launch:
+
+- `public/.well-known/assetlinks.json` now contains the new EAS keystore SHA-256
+  for direct APKs. Add the Play app-signing SHA-256 before distributing through
+  Play; it is a separate certificate. The Android package must match.
+- Replace `REPLACE_WITH_APPLE_TEAM_ID` in
+  `public/.well-known/apple-app-site-association` with the actual Apple Team ID.
+- Serve both files over HTTPS from `attnd.io/.well-known/` as JSON, without
+  authentication or SPA fallback; verify installed-app links after deployment.
+
+### Apple and store credentials (when distributing iOS / publishing to stores)
+
+EAS needs the Apple Developer team, signing certificate and provisioning profile
+for `com.tanches.attndio`; remote push additionally needs an APNs auth key (`.p8`,
+key ID, team ID) or supported push certificate. A simulator build does not prove
+physical-device signing or push. Configure a device build before testing iOS delivery.
+Store APNs private material in EAS credentials / an encrypted backup, not app env.
+
+For automated submissions, configure a Google Play service account with access to
+the intended Play application, or an App Store Connect API key with the necessary
+app submission permissions. These credentials are optional until submission is used.
+If EAS is later invoked from CI, use an `EXPO_TOKEN` secret in that CI environment;
+the current web discovery workflow does not require it.
+
+See [Expo managed credentials](https://docs.expo.dev/app-signing/managed-credentials/)
+and [FCM V1 setup](https://docs.expo.dev/push-notifications/fcm-credentials/).
+
+### Backend data, authentication and encryption
+
+| Variable / setting | Production requirement |
+| --- | --- |
+| `DATABASE_URL` | Hosted Postgres connection and password, backend only; confirm TLS and pooler mode supported by the database client |
+| `SUPABASE_URL` | Same hosted project as the client, not the local Docker URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Backend admin/Storage credential; never use it as the public client key |
+| `SUPABASE_JWT_SECRET` | Required by current backend config; legacy HS256 verification/signing compatibility |
+| `SUPABASE_JWKS_URL` | Public JWKS endpoint for ES256 verification when those Supabase tokens are used |
+| `AUTH_JWT_SECRET` | App-issued token signing secret; currently falls back to `SUPABASE_JWT_SECRET` |
+| `ATTENDANCE_ENCRYPTION_KEY` | Stable encryption input for stored attendance/recovery and delivery secrets; currently falls back to auth/Supabase secret |
+| `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Public hosted client configuration, also required by web CI/SSG; RLS remains essential |
+
+This app issues its own JWTs and also accesses Supabase PostgREST. Do not randomly
+change `AUTH_JWT_SECRET` independently: verification in Fastify and acceptance by
+PostgREST must both be tested. Do not disable the Data API: the app/SSG use it.
+Supabase now also offers publishable/secret API keys, but migrating key formats or
+JWT signing is separate work; prove the custom auth, admin API, Storage and public
+REST paths before replacing existing values. See
+[Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys) and
+[JWT signing keys](https://supabase.com/docs/guides/auth/signing-keys).
+
+Generate encryption secrets with a cryptographically secure random generator and
+keep encrypted backups. Changing the effective `ATTENDANCE_ENCRYPTION_KEY` makes
+existing ciphertext unreadable: there is no multi-key rotation/re-encryption path
+in the current implementation. If currently using the fallback, preserve its exact
+effective value as the dedicated key before rotating the auth secret. Database
+backups must be recoverable together with their encryption keys.
+
+Supabase Auth dashboard URLs/redirect allowlists, custom SMTP credentials and OAuth
+provider client IDs/secrets are separate from API keys. If those features are used,
+configure the production HTTPS origin and actual callback/deep-link URLs, then test
+confirmation, password reset and sign-in on web/device. Do not invent a Google OAuth
+client merely for Maps, FCM or Translation; these integrations do not require one.
+
+### Transactional email and push runtime
+
+Resend needs `RESEND_API_KEY` in the backend host and `EMAIL_PROVIDER=resend`.
+Verify the sending domain in Resend using its exact DNS records (SPF/DKIM), then
+set `EMAIL_FROM=attnd.io <noreply@attnd.io>` (or a verified sending subdomain).
+Use a sending-only API key scoped to that domain where possible. Set
+`EMAIL_SANDBOX_FALLBACK=false` for production and choose `EMAIL_DAILY_LIMIT` and
+`EMAIL_QUIET_HOURS` deliberately; avoid the sandbox sender/recipient redirect.
+`EMAIL_OWNER_ADDRESS` is a sandbox fallback address, not a production delivery key.
+Auth emails sent by Supabase require its own SMTP setup if used; setting the
+backend Resend key does not configure Supabase SMTP. See
+[Resend domains](https://resend.com/docs/dashboard/domains/introduction) and
+[API key permissions](https://resend.com/changelog/new-api-key-permissions).
+
+Set `PUSH_PROVIDER=expo` on the backend only after FCM/APNs credentials are assigned
+and real device delivery is proven. `noop` is intentionally inert and can return
+success without delivery. The current sender does **not** read `EXPO_ACCESS_TOKEN`
+or attach an Expo bearer token. Do not enable Expo enhanced push security until
+backend token/header support is implemented and verified; adding an env var alone
+will not enable that support. See
+[Expo push security](https://docs.expo.dev/push-notifications/sending-notifications/).
+`SMS_PROVIDER`/WhatsApp are stubs: no production provider or credential integration
+exists, so setting a non-noop value does not implement SMS delivery.
+
+### Payments: Ameriabank vPOS
+
+Store `AMERIA_VPOS_CLIENT_ID`, `AMERIA_VPOS_USERNAME` and
+`AMERIA_VPOS_PASSWORD` only on the backend. Obtain live merchant credentials and
+the approved callback/domain configuration from Ameriabank; sandbox credentials
+are not production credentials. Configure both `AMERIA_VPOS_BASE_URL` and
+`AMERIA_VPOS_PAY_PAGE_BASE_URL` for the live service, and set
+`AMERIA_TEST_OVERRIDE=false`, backend `PAYMENT_PROVIDER=ameria` and client
+`EXPO_PUBLIC_PAYMENT_PROVIDER=vpos-live`. Check current merchant onboarding
+instructions before activation; do not validate production by making an
+unapproved real charge.
+
+`PUBLIC_API_URL` must be the public HTTPS backend callback origin;
+`APP_WEB_URL=https://attnd.io`, `APP_DEEP_LINK_SCHEME=attndio`, and
+`EXPO_PUBLIC_API_URL` must point at that same intended backend. Set `CORS_ORIGIN`
+to the permitted web origins rather than copying the development `*` default.
+The current backend requires the three merchant variables at startup even when
+payments are not exercised; do not copy test credentials into a live deployment
+just to satisfy that check.
+
+### Translation and AI providers
+
+All these inputs belong **only on the backend host**. Configure only providers
+actually enabled for production; an absent key skips a provider.
+
+| Service | Credential variables | Production setup |
+| --- | --- | --- |
+| Google Cloud Translation v2 | `GOOGLE_TRANSLATE_API_KEY` | Enable Cloud Translation API and required billing; restrict the key to that API, and server egress IPs when fixed |
+| Azure Translator | `AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION` | Key and region must refer to the intended Azure Translator resource |
+| Gemini / AI Studio | `AI_GEMINI_API_KEY` | Dedicated Gemini credential, separate from Maps/Translation |
+| Groq | `AI_GROQ_API_KEY` | Production provider account and quota |
+| OpenRouter | `AI_OPENROUTER_API_KEY` | Current code permits only free-model routes; a funded key does not remove that guard |
+| Cloudflare Workers AI | `AI_CLOUDFLARE_API_KEY`, `AI_CLOUDFLARE_ACCOUNT_ID` | Account-scoped token granting Workers AI access; separate from the Pages deploy token |
+| Mistral | `AI_MISTRAL_API_KEY` | Production provider account and quota |
+| Cohere | `AI_COHERE_API_KEY` | Check production entitlement; do not assume a trial key is production-ready |
+| NVIDIA NIM | `AI_NVIDIA_API_KEY` | Production provider account and quota |
+| Z.ai | `AI_ZAI_API_KEY` | Key must match the configured regional endpoint |
+| Custom OpenAI-compatible service | `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` | Trusted HTTPS endpoint and compatible model |
+
+`AI_PROVIDER_ORDER`, optional `AI_CHAT_PROVIDER_ORDER`, `AI_<PROVIDER>_MODEL`,
+`AI_<PROVIDER>_CHAT_MODEL` and `AI_<PROVIDER>_BASE_URL` select the actual requests.
+Check the configured model is available before launch; do not assume documented
+free quotas/model names remain current. Set provider budgets/quotas and
+`AI_ENFORCE_LIMITS=true`; review application limits and worker scope. Do not disable
+Google key restrictions globally to repair an unrelated service. The maps/geocoding
+paths also use MapLibre/OpenStreetMap/Nominatim without a configured Google key;
+changing Maps credentials does not change those providers or their usage policies.
+
+### Hosting, CI and discovery
+
+The exact repository variable/secret mapping is in
+[Opt-in CI and hosting](#opt-in-ci-and-hosting). `DISCOVERY_WORKER_TOKEN` is a
+backend/CI shared secret; generate a long random value and update both sides.
+`CLOUDFLARE_API_TOKEN` should grant **Account → Cloudflare Pages → Edit** on
+the deployment account, not unrestricted account access. `CLOUDFLARE_ACCOUNT_ID`
+is an identifier; the workflow stores it as a secret by convention. The
+`AI_CLOUDFLARE_API_KEY` is a different token for a different service. See
+[Cloudflare CI upload](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).
+
+`INDEXNOW_KEY` is a public ownership proof served with the static artifact; it is
+not the worker authorization secret. Keep build/backend values aligned. Search
+Console/Bing ownership uses the chosen DNS/HTML verification; no Google Search
+Console service-account credential is currently consumed by this app. Domain/DNS
+and TLS setup are required separately. Registrar credentials stay in the operator's
+credential store, not the app. For alternative hosts, configure their deploy token
+only when a deployment integration is implemented; the checked-in worker targets
+Cloudflare. `SUPABASE_ACCESS_TOKEN` is an operator/CLI/MCP management credential
+when used, not a runtime app key and not a public build input.
+
+### Release verification, backup and rotation
+
+Before enabling production traffic, verify the effective environment and service
+account permissions rather than only the existence of variable names:
+
+1. Confirm hosted client/backend plane, HTTPS origins, JWT/PostgREST compatibility,
+   RLS and required production migrations; no localhost, Tailscale or Docker endpoints.
+2. Check native package, EAS project, Firebase client, FCM project and distribution
+   certificate. Install a build and test Maps, notification permission/background
+   delivery and app-link handoff; repeat through Play internal testing for Play signing.
+3. Test mail to a real authorized recipient from the verified domain, payment
+   sandbox/live transition with the bank's procedure, and configured translation
+   fallbacks. Confirm no sandbox redirect, mock payment or noop push is active.
+4. Verify a web artifact and private-route fallback before enabling discovery CI.
+   Native builds do not deploy the backend/site; web deploys do not update native keys.
+5. Keep a credential inventory in the password manager: provider/project, owner,
+   purpose, restrictions, storage location, expiry and rotation date. Never put values
+   in this document, screenshots, logs, tickets or committed credential files.
+
+For ordinary provider keys, create a replacement, apply restrictions, update the
+appropriate host/EAS/CI store, rebuild or restart the affected consumer, verify,
+then revoke the old key. For a confirmed leak, revoke promptly and recover delivery.
+Do not treat JWT/encryption or signing-key changes as ordinary API-key replacement:
+they can invalidate sessions, strand ciphertext or prevent application updates.
+Coordinate those migrations and preserve recovery material before revocation.
 
 ## Architecture
 
@@ -491,10 +785,10 @@ remote push; use a physical device.
 Transactional emails build absolute links with `webUrl()` from `APP_WEB_URL`;
 never hardcode a host. Dev uses the Tailscale web origin
 (`http://pc.tail45dfdb.ts.net:8081`). Production must use the public HTTPS
-origin (`https://arrivio.app`) so iOS Universal Links / Android App Links open
+origin (`https://attnd.io`) so iOS Universal Links / Android App Links open
 the installed app and fall back to the web page. That requires the `.well-known`
 files (Apple Team ID, Play SHA-256), the host's AASA `Content-Type` rule, and a
-native build with the domain associated. Do not use `arrivio://` in email —
+native build with the domain associated. Do not use `attndio://` in email —
 mail clients do not reliably link custom schemes. See `TASKS.md` → Deep links.
 
 ## Discovery engine: launch configuration and operations
@@ -590,7 +884,7 @@ After export the same sitemap-derived URL set produces:
 - HTML with locale-appropriate visible facts and matching JSON-LD/FAQ.
 - Sitemap index and locale sitemaps containing only eligible exported pages.
 - `robots.txt`, a small experimental `llms.txt`, optional IndexNow proof file.
-- `/.well-known/arrivio-discovery.json`, with publication ID, locale set, public
+- `/.well-known/attndio-discovery.json`, with publication ID, locale set, public
   fact snapshots and SHA-256 hashes of the actual HTML.
 
 The worker checks audit errors, 20,000 total files and 25 MiB per file before

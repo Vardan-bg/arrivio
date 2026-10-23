@@ -30,13 +30,13 @@ describe('email templates', () => {
       timezone: 'Asia/Yerevan',
       location: 'Main hall',
       recoveryCode: '481516',
-      eventUrl: 'https://arrivio.app/attendance/abc',
+      eventUrl: 'https://attnd.io/attendance/abc',
     });
     expect(mail.to).toBe('guest@example.com');
     expect(mail.subject).toContain('Yoga <Class>');
     expect(mail.html).toContain('481516');
     expect(mail.html).toContain('Yoga &lt;Class&gt;');
-    expect(mail.html).toContain('https://arrivio.app/attendance/abc');
+    expect(mail.html).toContain('https://attnd.io/attendance/abc');
     // 18:00Z is 22:00 in Yerevan (UTC+4) — the timezone argument is honoured.
     expect(mail.html).toContain('10:00 PM');
   });
@@ -50,7 +50,7 @@ describe('email templates', () => {
       ticketNumber: 'TKT-007',
       confirmationCode: '1234',
       timezone: 'UTC',
-      queueUrl: 'https://arrivio.app/queues/q1',
+      queueUrl: 'https://attnd.io/queues/q1',
     });
     expect(mail.subject).toContain('Clinic');
     expect(mail.html).toContain('TKT-007');
@@ -67,7 +67,7 @@ describe('email templates', () => {
       ticketNumber: null,
       confirmationCode: null,
       timezone: 'UTC',
-      queueUrl: 'https://arrivio.app/queues/q1',
+      queueUrl: 'https://attnd.io/queues/q1',
     });
     expect(mail.html).toContain('no fixed time');
   });
@@ -78,21 +78,21 @@ describe('email templates', () => {
       queueName: 'Clinic',
       organizationName: null,
       invitedByName: 'Anna',
-      inviteUrl: 'https://arrivio.app/invitations',
+      inviteUrl: 'https://attnd.io/invitations',
     });
     expect(invite.subject).toContain('Clinic');
     expect(invite.html).toContain('Anna');
-    expect(invite.html).toContain('https://arrivio.app/invitations');
+    expect(invite.html).toContain('https://attnd.io/invitations');
 
     const creds = monitorCredentialsEmail({
       to: 'owner@example.com',
       queueName: 'Clinic',
-      monitorEmail: 'qm-1@arrivio.app',
+      monitorEmail: 'qm-1@attnd.io',
       password: 'secret123',
-      signInUrl: 'https://arrivio.app/monitor/q1/sign-in',
+      signInUrl: 'https://attnd.io/monitor/q1/sign-in',
     });
     expect(creds.to).toBe('owner@example.com');
-    expect(creds.html).toContain('qm-1@arrivio.app');
+    expect(creds.html).toContain('qm-1@attnd.io');
     expect(creds.html).toContain('secret123');
   });
 
@@ -101,7 +101,7 @@ describe('email templates', () => {
       to: 'user@example.com',
       title: '<b>Heads up</b>',
       content: 'Time <script>alert(1)</script>',
-      url: 'https://arrivio.app/queues/q1',
+      url: 'https://attnd.io/queues/q1',
     });
     expect(mail.html).not.toContain('<script>');
     expect(mail.html).toContain('&lt;script&gt;');
@@ -133,7 +133,7 @@ describe('email copy', () => {
       endsAt: '2026-10-17T19:00:00.000Z',
       timezone: 'Asia/Yerevan',
       location: '',
-      eventUrl: 'https://arrivio.app/attendance/abc',
+      eventUrl: 'https://attnd.io/attendance/abc',
     });
     expect(ru.subject).toContain('Регистрация подтверждена');
     // Untranslated location falls back to the localized label.
@@ -148,7 +148,7 @@ describe('email copy', () => {
       ticketNumber: null,
       confirmationCode: null,
       timezone: 'UTC',
-      queueUrl: 'https://arrivio.app/queues/q1',
+      queueUrl: 'https://attnd.io/queues/q1',
     });
     expect(es.subject).toContain('Reserva confirmada');
 
@@ -160,7 +160,7 @@ describe('email copy', () => {
       ticketNumber: null,
       confirmationCode: null,
       timezone: 'UTC',
-      queueUrl: 'https://arrivio.app/queues/q1',
+      queueUrl: 'https://attnd.io/queues/q1',
     });
     expect(en.subject).toContain('Booking confirmed');
     expect(en.html).toContain('no fixed time');
@@ -172,9 +172,9 @@ describe('email copy', () => {
       locale: 'hy',
       title: 'Տոմս',
       content: 'Պարունակություն',
-      url: 'https://arrivio.app',
+      url: 'https://attnd.io',
     });
-    expect(mail.html).toContain('Բացել Arrivio-ը');
+    expect(mail.html).toContain('Բացել attnd.io-ը');
   });
 });
 

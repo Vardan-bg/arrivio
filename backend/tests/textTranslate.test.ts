@@ -274,7 +274,7 @@ describe('text translation chain', () => {
       ]);
       expect(calls).toHaveLength(2);
       expect(calls[1].texts).toHaveLength(1);
-      expect(calls[1].texts[0]).toContain('data-arrivio-placeholder="0"');
+      expect(calls[1].texts[0]).toContain('data-attndio-placeholder="0"');
       expect(calls[1].html).toBe(true);
     },
   );

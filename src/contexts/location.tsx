@@ -26,7 +26,7 @@ const DEFAULT_LOCATION: UserLocation = {
   source: 'default',
 };
 
-const STORAGE_KEY = '@arrivio/manual_location';
+const STORAGE_KEY = '@attndio/manual_location';
 
 type LocationContextValue = {
   location: UserLocation;

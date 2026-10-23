@@ -62,11 +62,11 @@ describe('PublicLink', () => {
   it('replaces history when replace is set (header logo → home)', async () => {
     Platform.OS = 'ios';
     const tree = await render(
-      <PublicLink href="/en" label="Arrivio" replace>
-        <Text>Arrivio</Text>
+      <PublicLink href="/en" label="attnd.io" replace>
+        <Text>attnd.io</Text>
       </PublicLink>,
     );
-    fireEvent.press(tree.getByLabelText('Arrivio'));
+    fireEvent.press(tree.getByLabelText('attnd.io'));
     expect(replace).toHaveBeenCalledWith('/en');
     expect(push).not.toHaveBeenCalled();
   });
@@ -74,8 +74,8 @@ describe('PublicLink', () => {
   it('still renders the real <a href> when replace is set', async () => {
     Platform.OS = 'web';
     const tree = await render(
-      <PublicLink href="/en" label="Arrivio" replace>
-        <Text>Arrivio</Text>
+      <PublicLink href="/en" label="attnd.io" replace>
+        <Text>attnd.io</Text>
       </PublicLink>,
     );
     const json = tree.toJSON() as unknown as AnchorJson;

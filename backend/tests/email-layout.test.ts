@@ -16,7 +16,7 @@ const booking = {
   ticketNumber: 'TKT-007',
   confirmationCode: '123456',
   timezone: 'Asia/Yerevan',
-  queueUrl: 'https://arrivio.app/en/queues/q1?booking=1&source=email',
+  queueUrl: 'https://attnd.io/en/queues/q1?booking=1&source=email',
 };
 const attendance = {
   to: 'guest@example.com',
@@ -27,7 +27,7 @@ const attendance = {
   timezone: 'Asia/Yerevan',
   location: 'Main hall\nFloor 2',
   recoveryCode: '481516',
-  eventUrl: 'https://arrivio.app/en/events/e1?manageToken=private&source=email',
+  eventUrl: 'https://attnd.io/en/events/e1?manageToken=private&source=email',
 };
 const variants = (locale: string) => [
   attendanceConfirmationEmail({ ...attendance, locale }),
@@ -38,7 +38,7 @@ const variants = (locale: string) => [
     queueName: booking.queueName,
     organizationName: booking.organizationName,
     invitedByName: 'Anna & Bob',
-    inviteUrl: 'https://arrivio.app/en/invitations',
+    inviteUrl: 'https://attnd.io/en/invitations',
   }),
   monitorCredentialsEmail({
     to: 'owner@example.com',
@@ -46,7 +46,7 @@ const variants = (locale: string) => [
     queueName: booking.queueName,
     monitorEmail: 'monitor@example.com',
     password: 'one-time<&"password',
-    signInUrl: 'https://arrivio.app/en/monitor/q1/sign-in',
+    signInUrl: 'https://attnd.io/en/monitor/q1/sign-in',
   }),
   notificationEmail({
     to: 'guest@example.com',
@@ -86,7 +86,7 @@ describe('styled transactional emails', () => {
         expect(mail.html).toContain('bgcolor="#2563eb"');
         expect(mail.html).toContain('role="presentation"');
         expect(mail.html).not.toMatch(/<script\b|undefined|\{\{\{/);
-        expect(mail.html).toContain('cid:arrivio-logo');
+        expect(mail.html).toContain('cid:attndio-logo');
         expect(mail.text).not.toContain('<!doctype');
       }
       expect(attendanceMail.text).toContain(attendance.recoveryCode);
@@ -154,7 +154,7 @@ describe('styled transactional emails', () => {
       title: null,
       content: 'Just a message.\nSecond line.',
     });
-    expect(mail.subject).toBe('Arrivio');
+    expect(mail.subject).toBe('attnd.io');
     expect(mail.html).toContain('Just a message.<br>Second line.');
     expect(mail.html).not.toContain('<a ');
     expect(mail.text).toContain('Just a message.\nSecond line.');
@@ -164,7 +164,7 @@ describe('styled transactional emails', () => {
     'javascript:alert(1)',
     'data:text/html,test',
     '//evil.example',
-    'https://arrivio.app/" onclick="alert(1)',
+    'https://attnd.io/" onclick="alert(1)',
   ])('does not turn untrusted destinations into injected markup (%s)', (url) => {
     const mail = notificationEmail({
       to: 'guest@example.com',

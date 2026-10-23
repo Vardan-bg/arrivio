@@ -25,7 +25,7 @@ describe('GoTrue monitor password update', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('looks up one Auth user by email in PostgreSQL, then updates by id', async () => {
-    await expect(gotrueUpdateUserPassword('qm-queue@arrivio.app', 'new-secret')).resolves.toBe(true);
+    await expect(gotrueUpdateUserPassword('qm-queue@attnd.io', 'new-secret')).resolves.toBe(true);
 
     expect(sqlMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -41,7 +41,7 @@ describe('GoTrue monitor password update', () => {
   it('returns false and skips GoTrue when no Auth user matches', async () => {
     sqlMock.mockResolvedValue([]);
 
-    await expect(gotrueUpdateUserPassword('missing@arrivio.app', 'new-secret')).resolves.toBe(false);
+    await expect(gotrueUpdateUserPassword('missing@attnd.io', 'new-secret')).resolves.toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

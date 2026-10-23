@@ -34,9 +34,9 @@ describe('Operations Room foundation', () => {
   ) => (await getApp()).inject({ method, url: path, headers: auth(token), payload });
   beforeAll(async () => {
     const suffix = Date.now();
-    const owner = await createUser(`operations-owner-${suffix}@arrivio.test`, { isOwner: true });
-    const op = await createUser(`operations-op-${suffix}@arrivio.test`, { isOperator: true });
-    const customer = await createUser(`operations-customer-${suffix}@arrivio.test`);
+    const owner = await createUser(`operations-owner-${suffix}@attndio.test`, { isOwner: true });
+    const op = await createUser(`operations-op-${suffix}@attndio.test`, { isOperator: true });
+    const customer = await createUser(`operations-customer-${suffix}@attndio.test`);
     ownerId = owner.id;
     opId = op.id;
     customerId = customer.id;
@@ -74,7 +74,7 @@ describe('Operations Room foundation', () => {
   it('rejects a queueId that belongs to another organization', async () => {
     // Authz regression guard: the org-scoped timeline must not read another
     // organization's queue through a hand-picked queueId.
-    const other = await createUser(`operations-other-${Date.now()}@arrivio.test`, {
+    const other = await createUser(`operations-other-${Date.now()}@attndio.test`, {
       isOwner: true,
     });
     ids.userIds.push(other.id);
@@ -270,7 +270,7 @@ describe('Operations Room foundation', () => {
     await sql`insert into operator_assignments(queue_id,operator_id,assignment_id) values(${queueId},${opId},${assignmentId})`;
   });
   it('loads membership-only operators as scenario candidates without inventing actual assignment links', async () => {
-    const candidate = await createUser(`operations-unallocated-${Date.now()}@arrivio.test`, {
+    const candidate = await createUser(`operations-unallocated-${Date.now()}@attndio.test`, {
       isOperator: true,
     });
     ids.userIds.push(candidate.id);

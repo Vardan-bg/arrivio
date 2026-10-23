@@ -1,21 +1,22 @@
 {
   "expo": {
-    "name": "arrivio",
-    "slug": "arrivio",
+    "name": "attnd.io",
+    "slug": "attndio",
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/images/arrivio-icon.png",
-    "scheme": "arrivio",
+    "icon": "./assets/images/attndio-icon.png",
+    "scheme": "attndio",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/arrivio-icon.png",
-      "associatedDomains": ["applinks:arrivio.app"]
+      "icon": "./assets/images/attndio-icon.png",
+      "associatedDomains": ["applinks:attnd.io"],
+      "bundleIdentifier": "com.tanches.attndio"
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#272528",
-        "foregroundImage": "./assets/images/arrivio-icon-foreground.png",
-        "monochromeImage": "./assets/images/arrivio-icon-monochrome.png"
+        "foregroundImage": "./assets/images/attndio-icon-foreground.png",
+        "monochromeImage": "./assets/images/attndio-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -23,19 +24,24 @@
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.CAMERA"
       ],
-      "package": "com.tanches.arrivio",
+      "package": "com.tanches.attndio",
       "intentFilters": [
         {
           "action": "VIEW",
           "autoVerify": true,
-          "data": [{ "scheme": "https", "host": "arrivio.app" }],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "attnd.io"
+            }
+          ],
           "category": ["BROWSABLE", "DEFAULT"]
         }
       ]
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/arrivio-favicon.png"
+      "favicon": "./assets/images/attndio-favicon.png"
     },
     "plugins": [
       "expo-router",
@@ -44,7 +50,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#272528",
-          "image": "./assets/images/arrivio-splash.png",
+          "image": "./assets/images/attndio-splash.png",
           "imageWidth": 200
         }
       ],
@@ -52,7 +58,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/arrivio-notification-96.png",
+          "icon": "./assets/images/attndio-notification-96.png",
           "color": "#D97706"
         }
       ],
@@ -60,13 +66,13 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Arrivio to choose a cover image for your queue or event."
+          "photosPermission": "Allow attnd.io to choose a cover image for your queue or event."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Arrivio to use your camera to scan QR codes."
+          "cameraPermission": "Allow attnd.io to use your camera to scan QR codes."
         }
       ],
       "expo-audio"
@@ -78,7 +84,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "64e462e2-4a61-4354-85eb-f8d202706ca5"
+        "projectId": "df0a99cb-dcc5-4a7a-9ac9-04b16ed5249c"
       }
     },
     "owner": "tanches"

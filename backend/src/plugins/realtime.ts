@@ -234,6 +234,6 @@ async function realtimePlugin(app: FastifyInstance) {
   });
 }
 
-export const realtime = fastifyPlugin(realtimePlugin, { name: 'arrivio-realtime' });
+export const realtime = fastifyPlugin(realtimePlugin, { name: 'attndio-realtime' });
 
 export const _internal = { queueSockets, broadcast };

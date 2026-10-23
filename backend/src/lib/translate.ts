@@ -136,7 +136,6 @@ const LOCALE_SCRIPTS: Record<string, string[]> = {
 
 /** Technical tokens that stay Latin in every locale (see the prompt). */
 const ALLOWED_LATIN_WORDS = new Set([
-  'arrivio',
   'ai',
   'api',
   'apis',
@@ -180,6 +179,7 @@ function latinLeakWords(value: string, source = ''): string[] {
     codes.add('if');
   }
   const stripped = value
+    .replace(/\battnd\.io\b/gi, ' ')
     .replace(PLACEHOLDER_RE, ' ')
     .replace(/https?:\/\/\S+/gi, ' ')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, ' ');

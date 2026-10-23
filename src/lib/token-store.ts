@@ -1,6 +1,6 @@
 import { storage } from '@/lib/storage';
 
-const TOKEN_KEY = 'arrivio.auth-token';
+const TOKEN_KEY = 'attndio.auth-token';
 
 export async function getToken(): Promise<string | null> {
   return storage.get(TOKEN_KEY);

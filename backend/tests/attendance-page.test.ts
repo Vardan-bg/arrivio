@@ -25,8 +25,8 @@ describe('attendance page publishing', () => {
   let queueId: string;
   let otherMode: string;
   beforeAll(async () => {
-    owner = await createUser(`page-${randomUUID()}@arrivio.test`, { isOwner: true });
-    stranger = await createUser(`page-other-${randomUUID()}@arrivio.test`);
+    owner = await createUser(`page-${randomUUID()}@attndio.test`, { isOwner: true });
+    stranger = await createUser(`page-other-${randomUUID()}@attndio.test`);
     ids.userIds.push(owner.id, stranger.id);
     const org = await createOrg(owner.token, 'Page studio');
     ids.orgIds.push(org);

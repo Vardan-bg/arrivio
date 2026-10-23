@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
-import { ArrivioLogo } from '@/components/arrivio-logo';
+import { AttndioLogo } from '@/components/attndio-logo';
 import { PublicLink } from '@/components/public-link';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
@@ -47,7 +47,7 @@ export default function FeaturesHubScreen() {
       <SeoHead meta={meta} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
-          <ArrivioLogo size={72} gradient />
+          <AttndioLogo size={72} gradient />
           <ThemedText type="title">{t('features.title')}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
             {t('features.subtitle')}
@@ -62,7 +62,7 @@ export default function FeaturesHubScreen() {
           >
             <ThemedView style={[styles.card, { borderColor: theme.premium }]}>
               <View style={styles.cardHeader}>
-                <ArrivioLogo size={20} color={theme.premium} />
+                <AttndioLogo size={20} color={theme.premium} />
                 <ThemedText type="subtitle" style={{ color: theme.premium }}>
                   {t(`features.${kind}.title`)}
                 </ThemedText>

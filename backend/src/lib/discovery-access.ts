@@ -32,7 +32,7 @@ export async function probeDiscoveryAccess(origin: string, fetcher: typeof fetch
                 redirect: 'error',
                 signal: AbortSignal.timeout(8_000),
                 headers: {
-                  'user-agent': `Arrivio-Discovery-Probe ${agent.token}`,
+                  'user-agent': `attnd.io-Discovery-Probe ${agent.token}`,
                   'cache-control': 'no-cache',
                 },
               });

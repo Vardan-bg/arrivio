@@ -14,7 +14,7 @@ describe('POST /api/translate/text', () => {
 
   beforeAll(async () => {
     await getApp();
-    const user = await createUser(`txt-${Date.now()}@arrivio.test`);
+    const user = await createUser(`txt-${Date.now()}@attndio.test`);
     ids.userIds.push(user.id);
     token = fixtureToken(user.email);
   });

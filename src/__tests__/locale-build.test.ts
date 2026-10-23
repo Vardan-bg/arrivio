@@ -10,7 +10,7 @@ let listLanguages: jest.Mock;
 
 beforeEach(() => {
   jest.resetModules();
-  process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://locales.arrivio.test';
+  process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://locales.attndio.test';
   delete process.env.SEO_ALLOW_FALLBACK;
   listLanguages = jest.requireMock('@/lib/public/entities').listLanguages;
   listLanguages.mockResolvedValue([
@@ -40,14 +40,15 @@ it('exports Spanish from its existing published file with English fallback for n
               es: { version: 'published-before-removal', file: 'es.published-before-removal.json' },
             },
           }
-        : { common: { save: 'Guardar publicado' } },
+        : { common: { save: 'Guardar publicado', appName: 'Arrivio' } },
   }));
   const build = jest.requireActual<typeof import('@/lib/i18n/build')>('@/lib/i18n/build');
   expect(await build.resolveBuildLanguages()).toEqual(['en', 'es']);
   expect(fetchMock).toHaveBeenCalledWith(
-    'https://locales.arrivio.test/storage/v1/object/public/locales/es.published-before-removal.json',
+    'https://locales.attndio.test/storage/v1/object/public/locales/es.published-before-removal.json',
   );
   expect(build.getBuildInstance('es')?.t('common.save')).toBe('Guardar publicado');
+  expect(build.getBuildInstance('es')?.t('common.appName')).toBe('attnd.io');
   expect(build.getBuildInstance('es')?.t('common.cancel')).toBe(en.common.cancel);
 });
 

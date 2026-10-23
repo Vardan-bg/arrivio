@@ -17,7 +17,7 @@ let client: SupabaseClient<Database> | null = null;
  * an eager Realtime client that requires a global `WebSocket` (absent before
  * Node 22) and where AsyncStorage/auth are unavailable. Deferring construction
  * keeps server rendering import-safe; the client is only ever realised in the
- * browser/app. Auth is owned by the Arrivio backend: the backend token is
+ * browser/app. Auth is owned by the attnd.io backend: the backend token is
  * injected into every supabase-js request at the fetch layer (GoTrue rejects
  * backend-signed JWTs, so `auth.setSession` must not be used).
  */

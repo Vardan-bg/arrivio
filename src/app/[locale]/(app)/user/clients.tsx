@@ -110,7 +110,7 @@ export default function ClientsScreen() {
     setError(null);
     try {
       const csv = await exportClientsCsv();
-      await shareCsv('arrivio-bookings.csv', csv, t('clients.exportTitle'));
+      await shareCsv('attndio-bookings.csv', csv, t('clients.exportTitle'));
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) setUpsell(true);
       else setError(e instanceof Error ? e.message : t('common.error'));

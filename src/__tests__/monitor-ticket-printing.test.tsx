@@ -25,7 +25,7 @@ jest.mock('@/hooks/use-queue-tickets-realtime', () => ({
 jest.mock('@/components/qr-scanner', () => ({
   QRScanner: ({ onScan }: { onScan: (value: string) => void }) => {
     const { Button } = jest.requireActual('react-native');
-    return <Button title="Scan ticket" onPress={() => onScan('arrivio://verify/q1/1234')} />;
+    return <Button title="Scan ticket" onPress={() => onScan('attndio://verify/q1/1234')} />;
   },
 }));
 jest.mock('@/components/attendance-staff-console', () => ({ AttendanceStaffConsole: () => null }));

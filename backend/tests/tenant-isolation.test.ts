@@ -48,16 +48,16 @@ describe('tenant isolation: two organizations and personal resources', () => {
   let ticketB = '';
   let occurrence = '';
   let guest: { registration: { id: string }; manageToken: string; qrData: string };
-  const guestEmail = `tenant-guest-${randomUUID()}@arrivio.test`;
+  const guestEmail = `tenant-guest-${randomUUID()}@attndio.test`;
 
   beforeAll(async () => {
     // This audit mutates only disposable fixtures on the local Docker plane.
     expect(['127.0.0.1', 'localhost', '[::1]']).toContain(new URL(config.databaseUrl).hostname);
     app = await getApp();
-    a = await createUser(`tenant-a-${randomUUID()}@arrivio.test`, { isOwner: true });
-    b = await createUser(`tenant-b-${randomUUID()}@arrivio.test`, { isOwner: true });
-    customer = await createUser(`tenant-customer-${randomUUID()}@arrivio.test`);
-    operator = await createUser(`tenant-operator-${randomUUID()}@arrivio.test`, {
+    a = await createUser(`tenant-a-${randomUUID()}@attndio.test`, { isOwner: true });
+    b = await createUser(`tenant-b-${randomUUID()}@attndio.test`, { isOwner: true });
+    customer = await createUser(`tenant-customer-${randomUUID()}@attndio.test`);
+    operator = await createUser(`tenant-operator-${randomUUID()}@attndio.test`, {
       isOperator: true,
     });
     ids.userIds.push(a.id, b.id, customer.id, operator.id);

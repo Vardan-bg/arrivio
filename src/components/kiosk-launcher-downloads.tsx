@@ -4,7 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { Button } from './button';
 import { ThemedText } from './themed-text';
 import { Spacing } from '@/constants/theme';
-import { kioskLauncher, type KioskPlatform, type LauncherKind } from '@/lib/kiosk-launcher';
+import {
+  kioskLauncher,
+  type KioskPlatform,
+  type LauncherBrowser,
+  type LauncherKind,
+} from '@/lib/kiosk-launcher';
 import { lhref } from '@/lib/i18n/href';
 import type { ReceiptPaper } from '@/lib/ticket-printing';
 
@@ -18,12 +23,12 @@ export function KioskLauncherDownloads({
   const { t } = useTranslation();
   const [error, setError] = useState(false);
   if (Platform.OS !== 'web') return null;
-  function download(platform: KioskPlatform, kind: LauncherKind) {
+  function download(platform: KioskPlatform, kind: LauncherKind, browser: LauncherBrowser) {
     setError(false);
     try {
       const url = new URL(lhref(`/monitor/${encodeURIComponent(queueId)}`), window.location.origin)
         .href;
-      const file = kioskLauncher(platform, url, paper, kind);
+      const file = kioskLauncher(platform, url, paper, kind, browser);
       const objectUrl = URL.createObjectURL(
         new Blob([file.content], { type: 'application/octet-stream' }),
       );
@@ -44,6 +49,9 @@ export function KioskLauncherDownloads({
       <ThemedText type="small" themeColor="textSecondary">
         {t('queue.printing.launcherHint')}
       </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {t('queue.printing.launcherFirefoxNote')}
+      </ThemedText>
       {paper ? (
         <ThemedText type="small" themeColor="textSecondary">
           {t('queue.printing.launcherPaper', {
@@ -59,14 +67,24 @@ export function KioskLauncherDownloads({
         </ThemedText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
           <Button
-            title={t('queue.printing.launcherWindows')}
+            title={t('queue.printing.launcherWindowsFirefox')}
             variant="secondary"
-            onPress={() => download('windows', 'setup')}
+            onPress={() => download('windows', 'setup', 'firefox')}
           />
           <Button
-            title={t('queue.printing.launcherLinux')}
+            title={t('queue.printing.launcherLinuxFirefox')}
             variant="secondary"
-            onPress={() => download('linux', 'setup')}
+            onPress={() => download('linux', 'setup', 'firefox')}
+          />
+          <Button
+            title={t('queue.printing.launcherWindowsChrome')}
+            variant="secondary"
+            onPress={() => download('windows', 'setup', 'chrome')}
+          />
+          <Button
+            title={t('queue.printing.launcherLinuxChrome')}
+            variant="secondary"
+            onPress={() => download('linux', 'setup', 'chrome')}
           />
         </View>
       </View>
@@ -77,14 +95,24 @@ export function KioskLauncherDownloads({
         </ThemedText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
           <Button
-            title={t('queue.printing.launcherWindows')}
+            title={t('queue.printing.launcherWindowsFirefox')}
             variant="secondary"
-            onPress={() => download('windows', 'monitor')}
+            onPress={() => download('windows', 'monitor', 'firefox')}
           />
           <Button
-            title={t('queue.printing.launcherLinux')}
+            title={t('queue.printing.launcherLinuxFirefox')}
             variant="secondary"
-            onPress={() => download('linux', 'monitor')}
+            onPress={() => download('linux', 'monitor', 'firefox')}
+          />
+          <Button
+            title={t('queue.printing.launcherWindowsChrome')}
+            variant="secondary"
+            onPress={() => download('windows', 'monitor', 'chrome')}
+          />
+          <Button
+            title={t('queue.printing.launcherLinuxChrome')}
+            variant="secondary"
+            onPress={() => download('linux', 'monitor', 'chrome')}
           />
         </View>
       </View>

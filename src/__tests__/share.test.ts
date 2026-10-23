@@ -1,6 +1,6 @@
 import { shareTargets } from '@/lib/share';
 
-const URL_ = 'https://arrivio.app/en/events/e-1';
+const URL_ = 'https://attnd.io/en/events/e-1';
 const TITLE = 'Yoga in the park';
 const DESCRIPTION = 'Morning flow for all levels.';
 

@@ -18,8 +18,8 @@ describe('attendance admission capacity and audit', () => {
   let occurrenceId: string;
 
   beforeAll(async () => {
-    owner = await createUser(`admission-owner-${Date.now()}@arrivio.test`, { isOwner: true });
-    attendee = await createUser(`admission-guest-${Date.now()}@arrivio.test`);
+    owner = await createUser(`admission-owner-${Date.now()}@attndio.test`, { isOwner: true });
+    attendee = await createUser(`admission-guest-${Date.now()}@attndio.test`);
     ids.userIds.push(owner.id, attendee.id);
     const orgId = await createOrg(owner.token, 'Admission regression');
     ids.orgIds.push(orgId);

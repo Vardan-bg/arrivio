@@ -16,7 +16,7 @@ export async function reverseGeocode(
 ): Promise<GeoAddress | null> {
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1${lang ? `&accept-language=${lang}` : ''}`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'Arrivio/1.0' } });
+    const res = await fetch(url, { headers: { 'User-Agent': 'attnd.io/1.0' } });
     if (!res.ok) return null;
     const data = await res.json();
     const addr = data.address ?? {};

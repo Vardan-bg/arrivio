@@ -1,3 +1,4 @@
+import { parseAppQr } from '@/lib/brand';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -199,12 +200,12 @@ export default function OperatorQueueScreen() {
   async function handleScan(data: string) {
     setShowScanner(false);
     setScanMsg(null);
-    const match = data.match(/^arrivio:\/\/verify\/([^/]+)\/(.+)$/);
-    if (!match || match[1] !== id) {
+    const match = parseAppQr(data, 'verify');
+    if (!match || match.id !== id) {
       setScanMsg(t('queue.verifyFail'));
       return;
     }
-    const code = match[2];
+    const code = match.credential;
     const { data: ticket } = await supabase
       .from('tickets')
       .select('id')

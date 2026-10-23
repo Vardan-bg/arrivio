@@ -27,14 +27,14 @@ describe('platform admin console', () => {
 
   beforeAll(async () => {
     const app = await getApp();
-    const admin = await createUser(`admin-${Date.now()}@arrivio.test`);
+    const admin = await createUser(`admin-${Date.now()}@attndio.test`);
     adminId = admin.id;
     adminEmail = admin.email;
     ids.userIds.push(admin.id);
     await sql`update profiles set is_admin = true where id = ${admin.id}`;
     adminToken = fixtureToken(admin.email);
 
-    const owner = await createUser(`admin-owner-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`admin-owner-${Date.now()}@attndio.test`, { isOwner: true });
     ids.userIds.push(owner.id);
     ownerToken = fixtureToken(owner.email);
     const meRes = await app.inject({ method: 'GET', url: '/api/orgs', headers: auth(ownerToken) });
@@ -52,7 +52,7 @@ describe('platform admin console', () => {
 
   it('refuses non-admin accounts on every console endpoint', async () => {
     const app = await getApp();
-    const plain = await createUser(`plain-admin-${Date.now()}@arrivio.test`, {});
+    const plain = await createUser(`plain-admin-${Date.now()}@attndio.test`, {});
     ids.userIds.push(plain.id);
     const token = fixtureToken(plain.email);
 
@@ -194,7 +194,7 @@ describe('platform admin console', () => {
 
   it('searches users by email with pagination', async () => {
     const app = await getApp();
-    const needle = `findme-admin-${Date.now()}@arrivio.test`;
+    const needle = `findme-admin-${Date.now()}@attndio.test`;
     const user = await createUser(needle);
     ids.userIds.push(user.id);
 

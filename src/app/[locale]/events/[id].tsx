@@ -65,9 +65,9 @@ function buildCalendarText(occurrence: AttendanceOccurrence): string {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Arrivio//Attendance//EN',
+    'PRODID:-//attnd.io//Attendance//EN',
     'BEGIN:VEVENT',
-    `UID:${occurrence.id}@arrivio`,
+    `UID:${occurrence.id}@attnd.io`,
     `DTSTAMP:${stamp(new Date().toISOString())}`,
     `DTSTART:${stamp(occurrence.startsAt)}`,
     `DTEND:${stamp(occurrence.endsAt)}`,

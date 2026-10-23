@@ -119,7 +119,7 @@
     "unknownMetrics": "External visibility is unknown until observations are recorded."
   },
   "common": {
-    "appName": "Arrivio",
+    "appName": "attnd.io",
     "loading": "Loading…",
     "settings": "Settings",
     "retry": "Retry",
@@ -578,7 +578,7 @@
       "test": "Print a test",
       "chooseAndTest": "Choose printer & test",
       "reset": "Use system dialog",
-      "sampleQueue": "Arrivio reception",
+      "sampleQueue": "attnd.io reception",
       "sampleName": "Alex Morgan",
       "testHeading": "Test print",
       "iosHint": "Choose an AirPrint printer, or use the system dialog when printing.",
@@ -627,13 +627,16 @@
       "setupCloseHint": "Close this window when finished.",
       "launcherTitle": "Entrance Monitor",
       "launcherHint": "Download both files on the entrance computer and run them in order.",
+      "launcherFirefoxNote": "Firefox prints without the print-preview flash. Chrome and Edge may flash briefly.",
       "launcherSetupFile": "1. Setup",
       "launcherMonitorFile": "2. Monitor",
-      "launcherWindows": "Windows",
-      "launcherLinux": "Linux",
+      "launcherWindowsFirefox": "Windows — Firefox",
+      "launcherLinuxFirefox": "Linux — Firefox",
+      "launcherWindowsChrome": "Windows — Chrome",
+      "launcherLinuxChrome": "Linux — Chrome",
       "launcherSetup": "Run this first. It opens the monitor sign-in in a normal window. Sign in, choose the printer and paper, print a test, then close the window.",
       "launcherRun": "Run this after Setup. It opens the entrance console fullscreen; automatic printing uses the configured printer.",
-      "launcherPaper": "Launcher page size: {{width}} × {{height}} mm, headers and footers off. Use the driver's named paper (for example Business Card 2x 3 5) if Chrome ignores it."
+      "launcherPaper": "Chrome launchers embed this page size and hide headers/footers. Firefox uses the printer and paper chosen once in Setup."
     }
   },
   "locationPicker": {
@@ -689,26 +692,26 @@
   },
   "features": {
     "title": "Subscription features",
-    "subtitle": "What the Arrivio Personal and Business plans include.",
-    "seoDescription": "Arrivio subscription plans: smart reminders, freed-slot alerts, analytics, lower fees and team tools.",
+    "subtitle": "What the attnd.io Personal and Business plans include.",
+    "seoDescription": "attnd.io subscription plans: smart reminders, freed-slot alerts, analytics, lower fees and team tools.",
     "learnMore": "What's included",
     "readDetails": "Read details about what's inside",
     "cta": "See plans",
     "faq": {
       "title": "Frequently asked questions",
-      "q1": "What is Arrivio?",
-      "a1": "Arrivio is a booking and queue app for local services: pick a time slot at a clinic, salon or office, or reserve a spot at an event — while organizers manage everyone in one place.",
-      "q2": "Is Arrivio free?",
+      "q1": "What is attnd.io?",
+      "a1": "attnd.io is a booking and queue app for local services: pick a time slot at a clinic, salon or office, or reserve a spot at an event — while organizers manage everyone in one place.",
+      "q2": "Is attnd.io free?",
       "a2": "Yes. Browsing, booking a slot and creating a queue are free. The Personal and Business plans are optional and unlock extra features.",
       "q3": "What do the Personal and Business plans include?",
       "a3": "Personal adds a time forecast for your visit, booking reminders and freed-slot alerts. Business adds unlimited queues, analytics, team tools and lower commission rates.",
-      "q4": "Do I pay for tickets through Arrivio?",
-      "a4": "No. If a queue is paid, you pay the organizer at the venue. Arrivio does not process ticket payments."
+      "q4": "Do I pay for tickets through attnd.io?",
+      "a4": "No. If a queue is paid, you pay the organizer at the venue. attnd.io does not process ticket payments."
     },
     "consumer": {
       "title": "Personal",
       "intro": "For you as a customer, everywhere on the platform.",
-      "seoDescription": "Arrivio Personal: see how far behind a queue is, get 'time to leave' reminders, and claim a freed slot before anyone else.",
+      "seoDescription": "attnd.io Personal: see how far behind a queue is, get 'time to leave' reminders, and claim a freed slot before anyone else.",
       "forecast": {
         "title": "Personal forecast",
         "desc": "See how much a queue is likely to run behind your slot."
@@ -733,7 +736,7 @@
     "owner": {
       "title": "Business",
       "intro": "For organizations that run queues.",
-      "seoDescription": "Arrivio Business: unlimited queues, analytics, team and operator tools, and lower per-ticket fees.",
+      "seoDescription": "attnd.io Business: unlimited queues, analytics, team and operator tools, and lower per-ticket fees.",
       "unlimitedQueues": {
         "title": "Unlimited queues",
         "desc": "Run as many queues and services as you need."
@@ -765,8 +768,8 @@
   },
   "promo": {
     "pendingTitle": "A free gift is on the way",
-    "pendingBody": "In {{count}} days, open Arrivio and get {{plan}} free for {{duration}} days.",
-    "pendingBody_one": "Tomorrow, open Arrivio and get {{plan}} free for {{duration}} days.",
+    "pendingBody": "In {{count}} days, open attnd.io and get {{plan}} free for {{duration}} days.",
+    "pendingBody_one": "Tomorrow, open attnd.io and get {{plan}} free for {{duration}} days.",
     "pendingFootnote": "The countdown starts on your first app entry. No payment details needed, and nothing renews.",
     "activeTitle": "{{plan}} is active",
     "activeBody": "{{count}} days left. Every {{plan}} feature is unlocked — no payment was taken.",
@@ -1122,8 +1125,8 @@
     "queuesTitle": "Queues",
     "noQueues": "No active queues here yet.",
     "seoTitle": "Browse local services & events",
-    "seoDescription": "Browse local services and events by category on Arrivio — book a slot or reserve a spot in seconds.",
-    "categorySeoDescription": "Browse {{category}} services and events on Arrivio — book a slot, join a live queue or reserve a spot in seconds."
+    "seoDescription": "Browse local services and events by category on attnd.io — book a slot or reserve a spot in seconds.",
+    "categorySeoDescription": "Browse {{category}} services and events on attnd.io — book a slot, join a live queue or reserve a spot in seconds."
   },
   "share": {
     "title": "Share",
@@ -1192,7 +1195,7 @@
     "delete": "Delete client",
     "confirmDelete": "Delete this client? Their bookings stay but lose the client link.",
     "errPaid": "Could not update the payment note.",
-    "exportTitle": "Arrivio bookings",
+    "exportTitle": "attnd.io bookings",
     "locked": "Clients are part of the Pro plan",
     "lockedHint": "Book on behalf of others, track who has paid, and export your bookings.",
     "lockedCta": "See plans"

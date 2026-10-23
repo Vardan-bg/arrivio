@@ -140,7 +140,7 @@ async function myOffers(token: string) {
 describe('session fixes (per-service slots, realtime, guards)', () => {
   beforeAll(async () => {
     await getApp();
-    const owner = await createUser(`owner-fix-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`owner-fix-${Date.now()}@attndio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
     ownerToken = owner.token;
@@ -160,7 +160,7 @@ describe('session fixes (per-service slots, realtime, guards)', () => {
     const url = `ws://127.0.0.1:${port}/ws`;
 
     const queueId = await newQueue('fix-ws');
-    const watcher = await premium(`ws-watcher-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`ws-watcher-${Date.now()}@attndio.test`);
     expect(await saveWatch(watcher.token, queueId, at(0), at(4))).toBe(200);
 
     // Valid watcher (no ticket, not staff) → subscribed.
@@ -179,7 +179,7 @@ describe('session fixes (per-service slots, realtime, guards)', () => {
 
     // A signed-in stranger may subscribe to a public (listed + active) queue —
     // the booking/browse flow needs live updates without a ticket or watch.
-    const stranger = await newCustomer(`ws-stranger-${Date.now()}@arrivio.test`);
+    const stranger = await newCustomer(`ws-stranger-${Date.now()}@attndio.test`);
     const c = new WebSocket(url);
     await opened(c);
     c.send(JSON.stringify({ type: 'subscribe', queueId, token: stranger.token }));
@@ -198,9 +198,9 @@ describe('session fixes (per-service slots, realtime, guards)', () => {
   it('locks a freed slot for exactly the slot duration', async () => {
     const queueId = await newQueue('fix-window');
     await sql`update queues set slot_duration = 25 where id = ${queueId}`;
-    const watcher = await premium(`window-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`window-${Date.now()}@attndio.test`);
     expect(await saveWatch(watcher.token, queueId, at(0), at(4))).toBe(200);
-    const filler = await newCustomer(`window-filler-${Date.now()}@arrivio.test`);
+    const filler = await newCustomer(`window-filler-${Date.now()}@attndio.test`);
 
     const booked = await book(filler.token, queueId, at(2), at(2.5));
     expect(booked.statusCode, booked.body).toBe(200);
@@ -222,7 +222,7 @@ describe('session fixes (per-service slots, realtime, guards)', () => {
       insert into queue_assignments (queue_id, name, scope, sort_order)
       select ${queueId}, 'S' || g, 'queue', g from generate_series(1, 4) g
       returning id`;
-    const watcher = await premium(`quota-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`quota-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(watcher.token, queueId, at(0), at(4), services[0].id)).toBe(200);
     expect(await saveWatch(watcher.token, queueId, at(0), at(4), services[1].id)).toBe(200);
@@ -237,10 +237,10 @@ describe('session fixes (per-service slots, realtime, guards)', () => {
     const queueId = await newQueue('fix-offerscope');
     const staffed = (await sql<{ id: string }[]>`
       select id from queue_assignments where queue_id = ${queueId} and name = 'Default'`)[0];
-    const watcher = await premium(`scope-watcher-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`scope-watcher-${Date.now()}@attndio.test`);
     expect(await saveWatch(watcher.token, queueId, at(0), at(4), staffed.id)).toBe(200);
-    const filler = await newCustomer(`scope-filler-${Date.now()}@arrivio.test`);
-    const other = await newCustomer(`scope-other-${Date.now()}@arrivio.test`);
+    const filler = await newCustomer(`scope-filler-${Date.now()}@attndio.test`);
+    const other = await newCustomer(`scope-other-${Date.now()}@attndio.test`);
 
     const booked = await book(filler.token, queueId, at(2), at(2.5), staffed.id);
     const ticketId = (booked.json() as { ticket: { id: string } }).ticket.id;
@@ -268,10 +268,10 @@ describe('session fixes (per-service slots, realtime, guards)', () => {
     const queueId = await newQueue('fix-reserved');
     const staffed = (await sql<{ id: string }[]>`
       select id from queue_assignments where queue_id = ${queueId} and name = 'Default'`)[0];
-    const watcher = await premium(`res-watcher-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`res-watcher-${Date.now()}@attndio.test`);
     expect(await saveWatch(watcher.token, queueId, at(0), at(4), staffed.id)).toBe(200);
-    const filler = await newCustomer(`res-filler-${Date.now()}@arrivio.test`);
-    const other = await newCustomer(`res-other-${Date.now()}@arrivio.test`);
+    const filler = await newCustomer(`res-filler-${Date.now()}@attndio.test`);
+    const other = await newCustomer(`res-other-${Date.now()}@attndio.test`);
 
     const booked = await book(filler.token, queueId, at(2), at(2.5), staffed.id);
     const ticketId = (booked.json() as { ticket: { id: string } }).ticket.id;
@@ -299,9 +299,9 @@ describe('session fixes (per-service slots, realtime, guards)', () => {
     const queueId = await newQueue('fix-notify');
     const staffed = (await sql<{ id: string }[]>`
       select id from queue_assignments where queue_id = ${queueId} and name = 'Default'`)[0];
-    const watcher = await premium(`notify-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`notify-${Date.now()}@attndio.test`);
     expect(await saveWatch(watcher.token, queueId, at(0), at(4), staffed.id)).toBe(200);
-    const filler = await newCustomer(`notify-filler-${Date.now()}@arrivio.test`);
+    const filler = await newCustomer(`notify-filler-${Date.now()}@attndio.test`);
 
     // Book against the service so the release (and the push) carry its id.
     const booked = await book(filler.token, queueId, at(2), at(2.5), staffed.id);
@@ -338,9 +338,9 @@ describe('session fixes (per-service slots, realtime, guards)', () => {
       insert into queue_assignments (queue_id, name, scope, sort_order)
       values (${queueId}, 'Empty', 'queue', 1) returning id`)[0];
 
-    const a = await newCustomer(`cap-a-${Date.now()}@arrivio.test`);
-    const b = await newCustomer(`cap-b-${Date.now()}@arrivio.test`);
-    const c = await newCustomer(`cap-c-${Date.now()}@arrivio.test`);
+    const a = await newCustomer(`cap-a-${Date.now()}@attndio.test`);
+    const b = await newCustomer(`cap-b-${Date.now()}@attndio.test`);
+    const c = await newCustomer(`cap-c-${Date.now()}@attndio.test`);
 
     const first = await book(a.token, queueId, at(1), at(1.5), staffed.id);
     expect(first.statusCode, first.body).toBe(200);

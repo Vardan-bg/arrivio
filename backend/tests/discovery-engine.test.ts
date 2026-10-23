@@ -29,13 +29,13 @@ let orgId = '',
   publicationId = '';
 const publicationIds: string[] = [];
 beforeAll(async () => {
-  const owner = await createUser(`discovery-owner-${Date.now()}@arrivio.test`, { isOwner: true });
+  const owner = await createUser(`discovery-owner-${Date.now()}@attndio.test`, { isOwner: true });
   ids.userIds.push(owner.id);
   ownerToken = owner.token;
-  const other = await createUser(`discovery-other-${Date.now()}@arrivio.test`);
+  const other = await createUser(`discovery-other-${Date.now()}@attndio.test`);
   ids.userIds.push(other.id);
   otherToken = other.token;
-  const admin = await createUser(`discovery-admin-${Date.now()}@arrivio.test`);
+  const admin = await createUser(`discovery-admin-${Date.now()}@attndio.test`);
   ids.userIds.push(admin.id);
   await sql`update profiles set is_admin=true where id=${admin.id}`;
   adminToken = admin.token;
@@ -449,7 +449,7 @@ describe('durable publication and notification', () => {
     expect(
       fetcher.mock.calls.every(([, options]) =>
         String((options?.headers as Record<string, string>)?.['user-agent']).startsWith(
-          'Arrivio-Discovery-Probe ',
+          'attnd.io-Discovery-Probe ',
         ),
       ),
     ).toBe(true);

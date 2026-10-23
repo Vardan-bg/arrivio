@@ -16,7 +16,7 @@ const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as s
 
 async function freshUser(prefix: string): Promise<{ id: string; token: string }> {
   const u = await createUser(
-    `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@arrivio.test`,
+    `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@attndio.test`,
   );
   ids.userIds.push(u.id);
   return { id: u.id, token: fixtureToken(u.email) };
@@ -32,8 +32,8 @@ describe('tickets', () => {
 
   beforeAll(async () => {
     await getApp();
-    const owner = await createUser(`owner-t-${Date.now()}@arrivio.test`, { isOwner: true });
-    const stranger = await createUser(`stranger-t-${Date.now()}@arrivio.test`);
+    const owner = await createUser(`owner-t-${Date.now()}@attndio.test`, { isOwner: true });
+    const stranger = await createUser(`stranger-t-${Date.now()}@attndio.test`);
     ids.userIds.push(owner.id, stranger.id);
     ownerToken = fixtureToken(owner.email);
     strangerToken = fixtureToken(stranger.email);

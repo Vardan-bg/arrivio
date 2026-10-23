@@ -19,7 +19,7 @@ import { ensureLocaleResources, getPublishedLocaleCodes } from '@/lib/i18n/runti
 import { listLanguages } from '@/lib/public/entities';
 import { storage } from '@/lib/storage';
 
-const STORAGE_KEY = 'arrivio.uiLocale';
+const STORAGE_KEY = 'attndio.uiLocale';
 
 function deviceLanguage(): string | null {
   try {

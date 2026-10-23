@@ -29,10 +29,10 @@ describe('attendance schedule (multi-date batches, history, cancel)', () => {
   let bookingQueueId = '';
 
   beforeAll(async () => {
-    const owner = await createUser(`as-owner-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`as-owner-${Date.now()}@attndio.test`, { isOwner: true });
     ids.userIds.push(owner.id);
     ownerToken = fixtureToken(owner.email);
-    const outsider = await createUser(`as-outsider-${Date.now()}@arrivio.test`, {});
+    const outsider = await createUser(`as-outsider-${Date.now()}@attndio.test`, {});
     ids.userIds.push(outsider.id);
     outsiderToken = fixtureToken(outsider.email);
     const orgId = await createOrg(ownerToken, 'Attendance Schedule Org');

@@ -171,7 +171,7 @@ export async function completeDiscoveryPublication(
     !(action === 'rollback' && existing?.status === 'deployed')
   )
     throw new Error('publication_not_building');
-  const response = await fetcher(`${origin}/.well-known/arrivio-discovery.json`, {
+  const response = await fetcher(`${origin}/.well-known/attndio-discovery.json`, {
     redirect: 'error',
     signal: AbortSignal.timeout(15_000),
     headers: { 'cache-control': 'no-cache' },

@@ -16,7 +16,7 @@ it('retains private exclusions in every specific search/fetch group independentl
 });
 
 it('derives the manifest and llms index from published targets only', () => {
-  const root = mkdtempSync(join(tmpdir(), 'arrivio-discovery-'));
+  const root = mkdtempSync(join(tmpdir(), 'attndio-discovery-'));
   mkdirSync(join(root, 'en/org'), { recursive: true });
   writeFileSync(join(root, 'en/org/one.html'), '<html>Public organization</html>');
   writeFileSync(join(root, 'en/index.html'), '<html>Home</html>');
@@ -33,7 +33,7 @@ it('derives the manifest and llms index from published targets only', () => {
   expect(readFileSync(join(root, 'llms.txt'), 'utf8')).not.toContain('/browse');
   expect(readFileSync(join(root, 'llms.txt'), 'utf8')).toContain('[/en](https://example.test/en)');
   expect(
-    JSON.parse(readFileSync(join(root, '.well-known/arrivio-discovery.json'), 'utf8'))
+    JSON.parse(readFileSync(join(root, '.well-known/attndio-discovery.json'), 'utf8'))
       .publicationId,
   ).toBe('build-one');
 });

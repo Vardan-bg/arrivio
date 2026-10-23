@@ -57,7 +57,7 @@ export const aiPurposes = {
           '- Keep interpolation placeholders such as {{count}} or {{name}} exactly as written, ' +
           'braces included: never translate, rename, duplicate or drop them. Their position may ' +
           'change to fit the grammar.\n' +
-          '- Do not translate: the brand name "Arrivio", and technical tokens (RSVP, QR, AI, UI, ' +
+          '- Do not translate: the brand name "attnd.io", and technical tokens (RSVP, QR, AI, UI, ' +
           'URL, email addresses, codes like YYYY-MM-DD or HH:MM).\n' +
           '- Keep empty strings empty. Return only the JSON object.',
       },

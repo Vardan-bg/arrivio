@@ -18,7 +18,7 @@ const start = new Date(Date.now() + 7 * 86_400_000).toISOString();
 const moved = new Date(Date.now() + 8 * 86_400_000).toISOString();
 
 beforeAll(async () => {
-  const owner = await createUser(`geo-lifecycle-${Date.now()}@arrivio.test`, { isOwner: true });
+  const owner = await createUser(`geo-lifecycle-${Date.now()}@attndio.test`, { isOwner: true });
   ids.userIds.push(owner.id);
   ownerToken = owner.token;
   const org = await createOrg(ownerToken, 'Discoverability lifecycle');

@@ -34,7 +34,7 @@ describe('day schedule', () => {
 
   beforeAll(async () => {
     await getApp();
-    const owner = await createUser(`owner-schedule-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`owner-schedule-${Date.now()}@attndio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
     ownerToken = fixtureToken(owner.email);
@@ -105,7 +105,7 @@ describe('day schedule', () => {
       'status',
     ]);
     expect(res.body).not.toContain(ownerId);
-    expect(res.body).not.toContain('@arrivio.test');
+    expect(res.body).not.toContain('@attndio.test');
   });
 
   it('returns the service-less pool when no assignment is given', async () => {

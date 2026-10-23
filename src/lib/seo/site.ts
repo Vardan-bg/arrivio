@@ -1,6 +1,6 @@
 /** Public site origin used for canonical/og:url/sitemap. Set per environment. */
 export const SITE_URL = (
-  process.env.EXPO_PUBLIC_SITE_URL ?? 'https://arrivio.app'
+  process.env.EXPO_PUBLIC_SITE_URL ?? 'https://attnd.io'
 ).replace(/\/$/, '');
 
 /** Build an absolute URL from a site-relative path. */

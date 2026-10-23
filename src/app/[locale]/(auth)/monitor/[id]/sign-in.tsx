@@ -37,7 +37,7 @@ export default function MonitorSignInScreen() {
         setQueue(q);
         setPageLoading(false);
       });
-    }, [id])
+    }, [id]),
   );
 
   // Already signed in as monitor for this queue → go straight to console
@@ -47,16 +47,24 @@ export default function MonitorSignInScreen() {
 
   async function handleSignIn() {
     if (loading) return;
-    if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
-    const expectedEmail = `qm-${id.slice(0, 8)}@arrivio.app`;
-    if (email.trim().toLowerCase() !== expectedEmail.toLowerCase()) {
+    if (!email.trim() || !password.trim()) {
+      setError(t('auth.errRequired'));
+      return;
+    }
+    const prefix = `qm-${id.slice(0, 8)}`;
+    const acceptedEmails = [`${prefix}@attnd.io`, `${prefix}@arrivio.app`];
+    if (!acceptedEmails.includes(email.trim().toLowerCase())) {
       setError(t('monitor.queueAccountOnly'));
       return;
     }
     setLoading(true);
     setError(null);
     const { error: signInErr } = await signIn(email.trim(), password.trim());
-    if (signInErr) { setError(authErrorMessage(signInErr, t)); setLoading(false); return; }
+    if (signInErr) {
+      setError(authErrorMessage(signInErr, t));
+      setLoading(false);
+      return;
+    }
     await refreshProfile();
     setLoading(false);
     router.replace(destination as any);
@@ -65,7 +73,9 @@ export default function MonitorSignInScreen() {
   if (pageLoading) {
     return (
       <SafeAreaView style={styles.container}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
@@ -105,9 +115,18 @@ export default function MonitorSignInScreen() {
           onSubmitEditing={() => void handleSignIn()}
         />
 
-        {error && <ThemedText type="small" style={{ color: 'red' }}>{error}</ThemedText>}
+        {error && (
+          <ThemedText type="small" style={{ color: 'red' }}>
+            {error}
+          </ThemedText>
+        )}
 
-        <Button title={loading ? t('common.loading') : t('auth.signIn')} onPress={handleSignIn} loading={loading} disabled={!email.trim() || !password.trim()} />
+        <Button
+          title={loading ? t('common.loading') : t('auth.signIn')}
+          onPress={handleSignIn}
+          loading={loading}
+          disabled={!email.trim() || !password.trim()}
+        />
       </ThemedView>
     </SafeAreaView>
   );
@@ -115,7 +134,13 @@ export default function MonitorSignInScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.four,
+  },
   form: {
     width: '100%',
     maxWidth: 460,

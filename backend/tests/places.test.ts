@@ -121,7 +121,7 @@ async function places(token: string): Promise<Place[]> {
 describe('my places (J5)', () => {
   beforeAll(async () => {
     await getApp();
-    const owner = await createUser(`owner-places-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`owner-places-${Date.now()}@attndio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
     ownerToken = fixtureToken(owner.email);
@@ -150,7 +150,7 @@ describe('my places (J5)', () => {
   });
 
   it('aggregates bookings, events and watches as separate entries', async () => {
-    const customer = await premium(`places-cust-${Date.now()}@arrivio.test`);
+    const customer = await premium(`places-cust-${Date.now()}@attndio.test`);
 
     // Archived booking (cancelled; terminal status → archived) …
     const past = await book(customer.token, bookingQueueId, at(6), at(6.5));
@@ -212,8 +212,8 @@ describe('my places (J5)', () => {
     ids.queueIds.push(queue.id);
     const queueId = queue.id;
 
-    const watcher = await premium(`places-watch-${Date.now()}@arrivio.test`);
-    const filler = await newCustomer(`places-filler-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`places-watch-${Date.now()}@attndio.test`);
+    const filler = await newCustomer(`places-filler-${Date.now()}@attndio.test`);
 
     await saveWatch(watcher.token, queueId, at(0), at(4));
     // The watcher also holds a regular booking, so the offer must outrank it.

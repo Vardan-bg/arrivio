@@ -25,7 +25,7 @@ afterAll(async () => {
 describe('transactional outbox email transport', () => {
   it('reserves and records mail on the supplied connection without acquiring another pool connection', async () => {
     const original = { ...config.email };
-    const to = `outbox-connection-${Date.now()}@arrivio.test`;
+    const to = `outbox-connection-${Date.now()}@attndio.test`;
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
     vi.stubGlobal('fetch', fetchMock);
     Object.assign(config.email, {

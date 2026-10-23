@@ -22,8 +22,8 @@ describe('operational attendance announcements', () => {
   let owner: Awaited<ReturnType<typeof createUser>>, other: Awaited<ReturnType<typeof createUser>>;
   let queue: string, occurrence: string;
   beforeAll(async () => {
-    owner = await createUser(`announcement-${randomUUID()}@arrivio.test`, { isOwner: true });
-    other = await createUser(`announcement-other-${randomUUID()}@arrivio.test`);
+    owner = await createUser(`announcement-${randomUUID()}@attndio.test`, { isOwner: true });
+    other = await createUser(`announcement-other-${randomUUID()}@attndio.test`);
     ids.userIds.push(owner.id, other.id);
     const org = await createOrg(owner.token, 'Announcements');
     ids.orgIds.push(org);
@@ -66,7 +66,7 @@ describe('operational attendance announcements', () => {
       url: `/api/attendance/occurrences/${occurrence}/rsvp`,
       payload: {
         firstName: 'Guest',
-        email: `${randomUUID()}@arrivio.test`,
+        email: `${randomUUID()}@attndio.test`,
         locale: 'es',
         rsvpStatus: status,
       },

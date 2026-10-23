@@ -2,7 +2,7 @@ import { apiFetch, apiFetchText } from '@/lib/api-client';
 
 /**
  * J4 — Pro workspace. A consumer "Pro" subscriber keeps a private address book
- * of people they book for (no Arrivio account) and books slots on their behalf.
+ * of people they book for (no attnd.io account) and books slots on their behalf.
  * All access is backend-only (the `clients` table has no RLS policies), so every
  * call is gated on the Pro entitlement server-side.
  */

@@ -52,7 +52,7 @@ describe('entity AI translation', () => {
 
   beforeAll(async () => {
     const app = await getApp();
-    const owner = await createUser(`ent-owner-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`ent-owner-${Date.now()}@attndio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
     ownerToken = fixtureToken(owner.email);
@@ -62,7 +62,7 @@ describe('entity AI translation', () => {
     queueId = queue.id;
     ids.queueIds.push(queueId);
 
-    const other = await createUser(`ent-other-${Date.now()}@arrivio.test`);
+    const other = await createUser(`ent-other-${Date.now()}@attndio.test`);
     ids.userIds.push(other.id);
     otherToken = fixtureToken(other.email);
 

@@ -8,7 +8,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 const DURATION = 600;
 
 /**
- * Branded splash overlay shown while the app boots: the Arrivio mark on the
+ * Branded splash overlay shown while the app boots: the attnd.io mark on the
  * brand dark background, fading out once the first screen is laid out.
  */
 export function AnimatedSplashOverlay() {
@@ -37,7 +37,7 @@ export function AnimatedSplashOverlay() {
   });
 
   const image = (
-    <Image style={styles.image} source={require('@/assets/images/arrivio-logo-1024-transparent.png')} />
+    <Image style={styles.image} source={require('@/assets/images/attndio-logo-1024-transparent.png')} />
   );
 
   return animate ? (

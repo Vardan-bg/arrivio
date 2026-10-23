@@ -27,7 +27,7 @@ it('detects volatile claims and malformed structured data', () => {
 });
 
 it('detects sitemap entries without indexable HTML and produces a repeatable artifact hash', () => {
-  const root = mkdtempSync(join(tmpdir(), 'arrivio-geo-'));
+  const root = mkdtempSync(join(tmpdir(), 'attndio-geo-'));
   mkdirSync(join(root, 'es/events'), { recursive: true });
   mkdirSync(join(root, 'sitemaps'));
   writeFileSync(join(root, 'es/events/1.html'), html('noindex'));

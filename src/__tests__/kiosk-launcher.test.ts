@@ -38,6 +38,38 @@ it.each(['windows', 'linux'] as const)(
 );
 
 it.each(['windows', 'linux'] as const)(
+  'builds Firefox setup and monitor launchers without a preview flash for %s',
+  (platform) => {
+    const ext = platform === 'windows' ? 'cmd' : 'sh';
+    const profile = platform === 'windows' ? 'AttndioFirefox' : 'attndio-firefox';
+    const monitor = kioskLauncher(platform, url, undefined, 'monitor', 'firefox');
+    expect(monitor.filename).toBe(`Entrance Monitor (Firefox).${ext}`);
+    expect(monitor.content).toContain(url);
+    expect(monitor.content).toContain('print.always_print_silent');
+    expect(monitor.content).toContain(profile);
+    expect(monitor.content).toContain('ATTNDIO_FIREFOX');
+    expect(monitor.content).toContain(
+      platform === 'windows' ? "$silentValue = 'true'" : "silent_value='true'",
+    );
+    expect(monitor.content).toContain(
+      platform === 'windows' ? "$firefoxArgs += '-kiosk'" : 'args+=(-kiosk)',
+    );
+    expect(monitor.content).not.toContain('PrintingPaperSizeDefault');
+    expect(monitor.content).not.toContain('PrintHeaderFooter');
+
+    const setup = kioskLauncher(platform, url, undefined, 'setup', 'firefox');
+    expect(setup.filename).toBe(`Entrance Monitor Setup (Firefox).${ext}`);
+    expect(setup.content).toContain('sign-in?printer=1');
+    expect(setup.content).toContain(
+      platform === 'windows' ? "$silentValue = 'false'" : "silent_value='false'",
+    );
+    expect(setup.content).not.toContain(
+      platform === 'windows' ? "$firefoxArgs += '-kiosk'" : 'args+=(-kiosk)',
+    );
+  },
+);
+
+it.each(['windows', 'linux'] as const)(
   'does not change print defaults without a saved size: %s',
   (platform) => {
     const { content } = kioskLauncher(platform, url);
@@ -55,6 +87,8 @@ it.each(['windows', 'linux'] as const)(
       expect(content).toContain('50800');
       expect(content).toContain('88900');
       expect(content).toContain('PrintHeaderFooter');
+      expect(content).not.toMatch(/arrivio/i);
+      expect(content).toContain(platform === 'windows' ? 'AttndioKiosk' : 'attndio-kiosk');
       if (platform === 'windows') {
         expect(content).toContain('HKCU:\\Software\\Policies\\Google\\Chrome');
         expect(content).toContain("'PrintingPaperSizeDefault'");
@@ -62,7 +96,7 @@ it.each(['windows', 'linux'] as const)(
         expect(content).toContain('print_preview_sticky_settings');
         expect(content).toContain('mediaSize');
       } else {
-        expect(content).toContain('arrivio-printing.json');
+        expect(content).toContain('attndio-printing.json');
         expect(content).toContain('"PrintHeaderFooter":false');
       }
     }
@@ -72,6 +106,9 @@ it.each(['windows', 'linux'] as const)(
 it('ignores unusable paper dimensions in the launcher', () => {
   const { content } = kioskLauncher('windows', url, { widthMm: 0, heightMm: 100 });
   expect(content).not.toContain('PrintingPaperSizeDefault');
+  expect(
+    kioskLauncher('windows', url, { widthMm: 50.8, heightMm: 88.9 }, 'monitor', 'firefox').content,
+  ).not.toContain('PrintingPaperSizeDefault');
 });
 
 it('detects Chrome from standard Windows installations, registry and PATH', () => {
@@ -120,11 +157,19 @@ it.each(['windows', 'linux'] as const)(
   (platform) => {
     const ext = platform === 'windows' ? 'cmd' : 'sh';
     for (const kind of ['monitor', 'setup'] as const) {
-      const prefix = kind === 'setup' ? 'entrance-monitor-setup' : 'entrance-monitor';
-      const file = path.join(process.cwd(), 'public', 'launchers', `${prefix}-${platform}.${ext}`);
-      expect(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')).toBe(
-        kioskLauncher(platform, '', undefined, kind).content.replace(/\r\n/g, '\n'),
-      );
+      for (const browser of ['firefox', 'chrome'] as const) {
+        const prefix = kind === 'setup' ? 'entrance-monitor-setup' : 'entrance-monitor';
+        const browserPart = browser === 'firefox' ? '-firefox' : '';
+        const file = path.join(
+          process.cwd(),
+          'public',
+          'launchers',
+          `${prefix}${browserPart}-${platform}.${ext}`,
+        );
+        expect(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')).toBe(
+          kioskLauncher(platform, '', undefined, kind, browser).content.replace(/\r\n/g, '\n'),
+        );
+      }
     }
   },
 );

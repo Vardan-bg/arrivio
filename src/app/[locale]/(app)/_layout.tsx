@@ -5,7 +5,7 @@ import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { ArrivioLogo } from '@/components/arrivio-logo';
+import { AttndioLogo } from '@/components/attndio-logo';
 import { HeaderLeft } from '@/components/header-left';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
 import { LocationChip } from '@/components/location-chip';
@@ -36,7 +36,7 @@ export default function AppLayout() {
       <Fragment>
         <NoIndexHead />
         <ThemedView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
-          <ArrivioLogo size={72} gradient />
+          <AttndioLogo size={72} gradient />
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
       </Fragment>

@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 
-import { ArrivioLogo } from '@/components/arrivio-logo';
+import { AttndioLogo } from '@/components/attndio-logo';
 import { Button } from '@/components/button';
 import { PublicLink } from '@/components/public-link';
 import { SeoHead } from '@/components/seo-head';
@@ -25,7 +25,7 @@ export function generateStaticParams({ params }: { params: { locale: string } })
 
 /**
  * What each subscription includes. Public + indexable; reached from the hub
- * (`/features`), the Arrivio mark on any premium button/label, and the
+ * (`/features`), the attnd.io mark on any premium button/label, and the
  * subscription page.
  */
 export default function FeaturesKindScreen() {
@@ -52,7 +52,7 @@ export default function FeaturesKindScreen() {
       <SeoHead meta={meta} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
-          <ArrivioLogo size={72} gradient />
+          <AttndioLogo size={72} gradient />
           <ThemedText type="title">{t(`features.${k}.title`)}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
             {t(`features.${k}.intro`)}
@@ -61,7 +61,7 @@ export default function FeaturesKindScreen() {
 
         <ThemedView style={[styles.card, { borderColor: theme.premium }]}>
           <View style={styles.cardHeader}>
-            <ArrivioLogo size={20} color={theme.premium} />
+            <AttndioLogo size={20} color={theme.premium} />
             <ThemedText type="subtitle" style={{ color: theme.premium }}>
               {t('features.title')}
             </ThemedText>

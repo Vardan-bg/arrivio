@@ -59,7 +59,7 @@ function loadEnv(file) {
 const env = { ...loadEnv('.env'), ...loadEnv('.env.local'), ...process.env };
 const SUPABASE_URL = env.EXPO_PUBLIC_SUPABASE_URL;
 const ANON = env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-const DEFAULT_SITE_URL = 'https://arrivio.app';
+const DEFAULT_SITE_URL = 'https://attnd.io';
 export const SITE = (env.EXPO_PUBLIC_SITE_URL ?? DEFAULT_SITE_URL).replace(/\/$/, '');
 export const DEFAULT_LOCALE = 'en';
 
@@ -241,7 +241,7 @@ export function createAppShell(html, languages = [], exportedLocales = []) {
   if (!/<title\b[^>]*>[\s\S]*?<\/title>/i.test(shell)) {
     throw new Error(`[seo] cannot build ${APP_SHELL_FILE}: root HTML has no <title>`);
   }
-  shell = shell.replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, '<title>Arrivio</title>');
+  shell = shell.replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, '<title>attnd.io</title>');
 
   if (!/<\/head>/i.test(shell)) {
     throw new Error(`[seo] cannot build ${APP_SHELL_FILE}: root HTML has no </head>`);
@@ -249,7 +249,7 @@ export function createAppShell(html, languages = [], exportedLocales = []) {
 
   // Keep the transform idempotent: `seo:postbuild` can be run again on an
   // already-normalized dist without stacking robots tags or locale scripts.
-  shell = shell.replace(/<!--arrivio-app-shell-->[\s\S]*?<!--\/arrivio-app-shell-->/g, '');
+  shell = shell.replace(/<!--attndio-app-shell-->[\s\S]*?<!--\/attndio-app-shell-->/g, '');
 
   const localeMap = Object.fromEntries(languages.map(({ code, rtl }) => [code, Boolean(rtl)]));
   const localeBootstrap =
@@ -265,13 +265,13 @@ export function createAppShell(html, languages = [], exportedLocales = []) {
   const seoLangs = `<script type="application/json" id="__seo_langs__">${JSON.stringify(
     exportedLocales,
   ).replace(/</g, '\\u003c')}</script>`;
-  const shellFlag = '<script>globalThis.__ARRIVIO_SPA_SHELL__=true;</script>';
+  const shellFlag = '<script>globalThis.__ATTNDIO_SPA_SHELL__=true;</script>';
   const head =
-    '<!--arrivio-app-shell--><meta name="robots" content="noindex,follow"/>' +
+    '<!--attndio-app-shell--><meta name="robots" content="noindex,follow"/>' +
     seoLangs +
     shellFlag +
     localeBootstrap +
-    '<!--/arrivio-app-shell-->';
+    '<!--/attndio-app-shell-->';
 
   return shell.replace(/<\/head>/i, `${head}</head>`);
 }

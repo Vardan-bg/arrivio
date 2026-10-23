@@ -21,7 +21,7 @@ describe('account deletion keeps financial history (I11)', () => {
 
   beforeAll(async () => {
     await getApp();
-    const owner = await createUser(`owner-i11-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`owner-i11-${Date.now()}@attndio.test`, { isOwner: true });
     ids.userIds.push(owner.id);
     ownerToken = fixtureToken(owner.email);
     const orgId = await createOrg(ownerToken, `org-i11-${Date.now()}`);
@@ -38,7 +38,7 @@ describe('account deletion keeps financial history (I11)', () => {
 
   it('keeps paid tickets and payment intents with a null user', async () => {
     const app = await getApp();
-    const customer = await createUser(`customer-i11-${Date.now()}@arrivio.test`);
+    const customer = await createUser(`customer-i11-${Date.now()}@attndio.test`);
     ids.userIds.push(customer.id);
     const token = fixtureToken(customer.email);
 
@@ -74,7 +74,7 @@ describe('account deletion keeps financial history (I11)', () => {
   });
 
   it('skips reminders for a ticket whose account was deleted', async () => {
-    const customer = await createUser(`reminder-i11-${Date.now()}@arrivio.test`);
+    const customer = await createUser(`reminder-i11-${Date.now()}@attndio.test`);
     ids.userIds.push(customer.id);
 
     const slot = new Date(Date.now() + 30 * 60_000);

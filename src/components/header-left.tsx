@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 
-import { ArrivioLogo } from '@/components/arrivio-logo';
+import { AttndioLogo } from '@/components/attndio-logo';
+import { ThemedText } from '@/components/themed-text';
 import { PublicLink } from '@/components/public-link';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -33,9 +34,10 @@ export function HeaderLeft() {
           <ChevronLeft size={24} color={theme.text} />
         </Pressable>
       )}
-      <PublicLink href={homeForPath(pathname, locale)} label="Arrivio" replace>
-        <View style={styles.btn}>
-          <ArrivioLogo size={24} gradient />
+      <PublicLink href={homeForPath(pathname, locale)} label="attnd.io" replace>
+        <View style={[styles.btn, styles.brand]}>
+          <AttndioLogo size={24} gradient />
+          <ThemedText style={styles.wordmark}>attnd.io</ThemedText>
         </View>
       </PublicLink>
     </View>
@@ -46,5 +48,7 @@ const styles = StyleSheet.create({
   // Left inset is applied by the header container so it stays put when the
   // location chip sits to the left of the mark.
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingRight: Spacing.two },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  wordmark: { fontSize: 18, fontWeight: '700', letterSpacing: -0.5 },
   btn: { padding: Spacing.one },
 });

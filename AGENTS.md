@@ -1,4 +1,4 @@
-# Arrivio
+# attnd.io
 
 Cross-platform queue / event-booking / attendance app. One codebase (Expo
 Router: iOS + Android + Web + installable PWA). International from day one
@@ -291,7 +291,7 @@ Limitations to watch:
   languages (per-locale HTML multiplies fast).
 - 25 MiB max file size, ~500 builds/month, no server runtime.
 - Deployment (when chosen): `npx wrangler pages deploy dist --project-name
-  arrivio` (or the Git integration). Regeneration = `npm run build:web` then
+  attndio` (or the Git integration). Regeneration = `npm run build:web` then
   deploy; weekly cron / manual trigger is the intended cadence.
 Alternatives: Netlify or Vercel (static). Do **not** host the site on Supabase
 Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
@@ -522,7 +522,7 @@ stored), and the **notification outbox `email` channel**: `dispatchNotification`
 **Deploy caveat:** no domain is verified in the Resend account, so `EMAIL_FROM` currently
 uses the sandbox `onboarding@resend.dev`, which only reaches the account owner (`EMAIL_OWNER_ADDRESS`,
 `vartan.bg@gmail.com` in local `backend/.env`) — verify a domain (DNS) and switch to
-`noreply@arrivio.app` for real recipients. While the sender is a `@resend.dev` address,
+`noreply@attnd.io` for real recipients. While the sender is a `@resend.dev` address,
 `sendMailResult` redirects every other recipient to the owner and prefixes the subject with
 `[test → <intended>]` instead of failing with Resend's 403 (`EMAIL_SANDBOX_FALLBACK=false`
 disables it). Tests pin `EMAIL_PROVIDER=none`/`RESEND_API_KEY=''`/`EMAIL_SANDBOX_FALLBACK='false'`
@@ -692,7 +692,7 @@ via `AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`; free tiers gemini/groq/openrouter/clo
 mistral/cohere/nvidia/zai), `aiPurposes.ts` (per-goal instruction registry: `translate.locales`,
 `translate.entity`; chat later), `aiJobs.ts` (shared `ai_jobs` queue: routes enqueue, backend
 worker claims serially with `for update skip locked`, attempts/requeue, 30-min stale-running
-requeue, instant `pg_notify('arrivio_ai_job')` + 5s interval safety net). Poll
+requeue, instant `pg_notify('attndio_ai_job')` + 5s interval safety net). Poll
 `GET /api/ai/jobs/:id` (owner or admin).
 
 Entity translation — `POST /api/orgs|queues/:id/translations/ai`
@@ -727,7 +727,7 @@ dot-joined path (`{"book.title":"Book"}` chunks, ~6000 chars; keys give the mode
 disambiguation context — a quality fix, not a token optimization), `temperature: 0.3`,
 rehydrated by path. The system prompt sets the product context (booking/queue app), demands
 native-speaker naturalness, translation of every word, single-script output, and lists the
-tokens that stay Latin (Arrivio, RSVP, QR, AI, UI, URL, YYYY-MM-DD…). Entity content stays a
+tokens that stay Latin (attnd.io, RSVP, QR, AI, UI, URL, YYYY-MM-DD…). Entity content stays a
 small JSON object (temperature 0). Reasoning is explicitly off per provider (`providerOptions`
 in `ai.ts`): groq qwen
 `reasoning_effort:'none'` (true off) / gpt-oss `'low'` (cannot disable), zai
@@ -942,7 +942,7 @@ catalog; `DISCOVERY_PLAN.md` is the implementation plan.
 **Important transport fix:** supabase-js auth session seeding was silently broken — GoTrue
 returns 500 on `/auth/v1/user` for backend-signed JWTs, `auth.setSession` discards the session,
 and every PostgREST write ran as anon (owner saves failed with 406). `src/lib/supabase.ts` now
-wraps `global.fetch` and injects `arrivio.auth-token` as the Authorization header on every
+wraps `global.fetch` and injects `attndio.auth-token` as the Authorization header on every
 supabase-js request; `seedSupabaseSession` was removed from `contexts/auth.tsx`. Do not
 reintroduce `supabase.auth.setSession` for auth.
 
@@ -987,11 +987,11 @@ cascades its `operator_assignments` away, by design.
 
 ### Premium branding — logo, amber accent, features page (previous session)
 
-- **Logo**: the Arrivio mark is now a vector component `src/components/arrivio-logo.tsx`
-  (`ArrivioLogo`, `gradient` = brand teal→green for the home icon, `color` = tinted glyph). The
+- **Logo**: the attnd.io mark is now a vector component `src/components/attndio-logo.tsx`
+  (`AttndioLogo`, `gradient` = brand teal→green for the home icon, `color` = tinted glyph). The
   header home icon (`header-left.tsx`) is this gradient logo. Source assets copied to
-  `assets/images/arrivio-logo.svg` (+ `-color.jpg`/`-black.jpg` raster references). App/brand raster
-  set generated from the colored logo (`arrivio-icon.png` 1024, `-icon-foreground.png`,
+  `assets/images/attndio-logo.svg` (+ `-color.jpg`/`-black.jpg` raster references). App/brand raster
+  set generated from the colored logo (`attndio-icon.png` 1024, `-icon-foreground.png`,
   `-icon-monochrome.png`, `-splash.png`, transparent `-favicon.png` 196 + `-favicon-48/32.png` +
   `-favicon.ico` (16/32/48, PNG-in-ICO), `-apple-touch-180.png`, `-pwa-192/512.png`,
   `-pwa-maskable-512.png`, `-android-legacy-512.png`, `-notification-96.png`) and wired into
@@ -999,8 +999,8 @@ cascades its `operator_assignments` away, by design.
   default icon/branding asset was removed (`assets/expo.icon`, `icon.png`, `android-icon-*`,
   `expo-logo/badge`, `react-logo`, `tabIcons`, `ico/*`) along with the dead `app-tabs`,
   `web-badge`, `explore` screen; the native splash overlay (`animated-icon.tsx`) now shows the
-  Arrivio mark on `#272528`. Regeneration is scripted with System.Drawing (crop → 60% + 20% margins
-  → alpha matte; source rasters in `assets/images/arrivio-logo-*`).
+  attnd.io mark on `#272528`. Regeneration is scripted with System.Drawing (crop → 60% + 20% margins
+  → alpha matte; source rasters in `assets/images/attndio-logo-*`).
 - **Premium accent**: `theme.premium` (amber — light `#D97706`, dark `#FBBF24`) + `theme.premiumSoft`
   in `src/constants/theme.ts`. Everything a paid plan unlocks wears it.
 - **Primitives** `src/components/premium.tsx`: `PremiumButton` (amber-outlined, carries the mark;
@@ -1230,7 +1230,7 @@ payments move to `backend/`.
     (pending→processing claim), GetPaymentDetails verify, amount check,
     finalize in one tx (fees + bookTicketTx + payment cols + intent), auto
     compensating refund on booking failure; 302 → app (web URL or
-    `arrivio://` deep link) with status/orderId/queueId/error.
+    `attndio://` deep link) with status/orderId/queueId/error.
   - `GET /api/payments/status/:orderId` (auth, owner-only).
   - `POST /api/payments/refund` (auth): server-side org/queue-owner check.
 - `src/lib/tickets.ts` — server-side ticket ops: `getStaffRole` (port of RLS

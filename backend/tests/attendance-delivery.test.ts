@@ -23,7 +23,7 @@ describe('durable attendance delivery', () => {
   let owner: Awaited<ReturnType<typeof createUser>>;
   let queueId: string;
   beforeAll(async () => {
-    owner = await createUser(`delivery-owner-${Date.now()}@arrivio.test`, { isOwner: true });
+    owner = await createUser(`delivery-owner-${Date.now()}@attndio.test`, { isOwner: true });
     ids.userIds.push(owner.id);
     const orgId = await createOrg(owner.token, 'Delivery');
     ids.orgIds.push(orgId);
@@ -58,7 +58,7 @@ describe('durable attendance delivery', () => {
     expect(res.statusCode, res.body).toBe(200);
     return res.json().occurrence.id as string;
   }
-  async function guest(id: string, email = 'guest@arrivio.test', status = 'going') {
+  async function guest(id: string, email = 'guest@attndio.test', status = 'going') {
     const app = await getApp();
     const res = await app.inject({
       method: 'POST',
@@ -174,10 +174,10 @@ describe('durable attendance delivery', () => {
 
   it('does not call a waitlisted place confirmed and durably notifies its later promotion', async () => {
     const id = await occurrence(1);
-    const first = await guest(id, 'first@arrivio.test');
-    await guest(id, 'waitlisted@arrivio.test');
+    const first = await guest(id, 'first@attndio.test');
+    await guest(id, 'waitlisted@attndio.test');
     await dispatchAttendancePending();
-    const waitlisted = send.mock.calls.find(([mail]) => mail.to === 'waitlisted@arrivio.test')![0];
+    const waitlisted = send.mock.calls.find(([mail]) => mail.to === 'waitlisted@attndio.test')![0];
     expect(waitlisted.subject).toContain('lista de espera');
     expect(waitlisted.subject).not.toContain('Registro confirmado');
     send.mockClear();
@@ -189,7 +189,7 @@ describe('durable attendance delivery', () => {
     });
     expect((await dispatchAttendancePending()).sent).toBe(1);
     expect(send.mock.calls[0][0].subject).toContain('Conseguiste un lugar');
-    expect(send.mock.calls[0][0].to).toBe('waitlisted@arrivio.test');
+    expect(send.mock.calls[0][0].to).toBe('waitlisted@attndio.test');
   });
 
   it('rolls delivery intent back together with the occurrence mutation', async () => {
@@ -210,7 +210,7 @@ describe('durable attendance delivery', () => {
   it('authorizes owner diagnostics/settings/retry and invalidates only old reminders when settings change', async () => {
     const id = await occurrence();
     await guest(id);
-    const outsider = await createUser(`delivery-outsider-${Date.now()}@arrivio.test`);
+    const outsider = await createUser(`delivery-outsider-${Date.now()}@attndio.test`);
     ids.userIds.push(outsider.id);
     const app = await getApp();
     const path = `/api/attendance/occurrences/${id}`;
@@ -283,7 +283,7 @@ describe('durable attendance delivery', () => {
   it('sends only due reminders, and never reminders for maybe registrations', async () => {
     const id = await occurrence();
     await guest(id);
-    await guest(id, 'maybe@arrivio.test', 'maybe');
+    await guest(id, 'maybe@attndio.test', 'maybe');
     await dispatchAttendancePending();
     send.mockClear();
     const jobs = await sql`select attendance_registration_id, scheduled_at from notifications
@@ -292,7 +292,7 @@ describe('durable attendance delivery', () => {
     const due = new Date(new Date(jobs[0].scheduled_at).getTime() + 1_000);
     expect((await dispatchAttendancePending(due)).sent).toBe(1);
     expect(send.mock.calls[0][0].subject).toContain('Recordatorio del evento');
-    expect(send.mock.calls[0][0].to).toBe('guest@arrivio.test');
+    expect(send.mock.calls[0][0].to).toBe('guest@attndio.test');
     expect((await dispatchAttendancePending(due)).sent).toBe(0);
   });
 

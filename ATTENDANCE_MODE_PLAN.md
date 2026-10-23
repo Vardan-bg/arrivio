@@ -1,4 +1,4 @@
-# Arrivio Attendance Mode Plan
+# attnd.io Attendance Mode Plan
 
 Status: MVP implemented; release hardening and competitive roadmap below remain open
 Last updated: 2026-10-19
@@ -505,7 +505,7 @@ to observe retention. Measure a baseline before promising improvements. Targets 
 first page published in ≤5 minutes; no designer help; online scan confirmation p95 ≤2 seconds
 on the agreed device/network test profile; no lost admissions during tested reconnect/retry flows.
 Track registration completion, show-up rate, recovered places, delivery failures, time spent at
-the door and whether owners run their next event on Arrivio. Report sample sizes; a before/after
+the door and whether owners run their next event on attnd.io. Report sample sizes; a before/after
 change is not by itself causal proof.
 
 ## Competitive evidence and implications
@@ -513,7 +513,7 @@ change is not by itself causal proof.
 Official product/help pages checked 2026-10-18. This is a focused benchmark, not an exhaustive
 internet survey or a hands-on quality comparison. Feature/plan availability may change.
 
-| Product | Documented capability | Implication for Arrivio |
+| Product | Documented capability | Implication for attnd.io |
 | --- | --- | --- |
 | [Luma check-in](https://help.luma.com/p/check-in) | QR/manual entry, standard/express scan modes, wallet passes, check-in staff | Scanning alone is baseline; make our full arrival flow easy and reliable |
 | [Luma registration](https://help.luma.com/p/event-registration-process) | Guest signup, registration emails, event reminders | No-account RSVP already matches the expected flow; attendance reminders are a real gap |

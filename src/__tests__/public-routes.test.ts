@@ -14,6 +14,14 @@ const LOCALE_DIR = join(process.cwd(), 'src', 'app', '[locale]');
 const SEO_PAGES = ['queues/[id].tsx', 'browse/[category].tsx', 'events/[id].tsx', 'org/[id].tsx'];
 
 describe('public route SEO coverage', () => {
+  it('renders the header brand once inside the shared home link', () => {
+    const header = readFileSync(join(process.cwd(), 'src/components/header-left.tsx'), 'utf8');
+    const layout = readFileSync(join(LOCALE_DIR, '_layout.tsx'), 'utf8');
+    expect(header.match(/>attnd\.io</g)).toHaveLength(1);
+    expect(layout).toContain('<HeaderLeft />');
+    expect(layout).not.toMatch(/>attnd\.io</);
+  });
+
   it('every public dynamic route exports generateStaticParams', () => {
     for (const rel of SEO_PAGES) {
       const src = readFileSync(join(LOCALE_DIR, ...rel.split('/')), 'utf8');

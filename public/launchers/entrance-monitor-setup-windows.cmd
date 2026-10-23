@@ -1,17 +1,17 @@
 @echo off
 setlocal
-rem Arrivio Entrance Monitor setup. Opens the printer page in a normal window.
+rem attnd.io Entrance Monitor setup. Opens the printer page in a normal window.
 rem Chrome is detected automatically. No administrator access is required.
-set "ARRIVIO_LAUNCHER_FILE=%~f0"
-powershell.exe -NoLogo -NoProfile -Command "$text=[IO.File]::ReadAllText($env:ARRIVIO_LAUNCHER_FILE); $body=[regex]::Split($text,'(?m)^# ARRIVIO_POWERSHELL\r?$')[1]; & ([scriptblock]::Create($body))"
-set "ARRIVIO_EXIT=%ERRORLEVEL%"
-if not "%ARRIVIO_EXIT%"=="0" pause
-exit /b %ARRIVIO_EXIT%
-# ARRIVIO_POWERSHELL
+set "ATTNDIO_LAUNCHER_FILE=%~f0"
+powershell.exe -NoLogo -NoProfile -Command "$text=[IO.File]::ReadAllText($env:ATTNDIO_LAUNCHER_FILE); $body=[regex]::Split($text,'(?m)^# ATTNDIO_POWERSHELL\r?$')[1]; & ([scriptblock]::Create($body))"
+set "ATTNDIO_EXIT=%ERRORLEVEL%"
+if not "%ATTNDIO_EXIT%"=="0" pause
+exit /b %ATTNDIO_EXIT%
+# ATTNDIO_POWERSHELL
 $ErrorActionPreference = 'Stop'
 try {
   $monitorUrl = ''
-  if (-not $monitorUrl) { $monitorUrl = Read-Host 'Paste the Arrivio monitor URL (http or https)' }
+  if (-not $monitorUrl) { $monitorUrl = Read-Host 'Paste the attnd.io monitor URL (http or https)' }
   $uri = $null
   if (-not [Uri]::TryCreate($monitorUrl, [UriKind]::Absolute, [ref]$uri) -or
       $uri.Scheme -notin @('http','https') -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or
@@ -19,7 +19,7 @@ try {
     throw 'Use the monitor page address, without passwords, query parameters or /printer.'
   }
   $candidates = @(
-    $env:ARRIVIO_CHROME,
+    $env:ATTNDIO_CHROME,
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
     "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
     "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
@@ -33,8 +33,8 @@ try {
   $command = Get-Command chrome.exe -CommandType Application -ErrorAction SilentlyContinue
   if ($command) { $candidates += $command.Source }
   $chrome = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
-  if (-not $chrome) { throw 'Google Chrome was not found. Install Chrome, or set ARRIVIO_CHROME to chrome.exe.' }
-  $profile = Join-Path $env:LOCALAPPDATA 'ArrivioKiosk\Chrome'
+  if (-not $chrome) { throw 'Google Chrome was not found. Install Chrome, or set ATTNDIO_CHROME to chrome.exe.' }
+  $profile = Join-Path $env:LOCALAPPDATA 'AttndioKiosk\Chrome'
   $arguments = @('--no-first-run','--no-default-browser-check', ('--user-data-dir="{0}"' -f $profile))
   $target = $uri.AbsoluteUri.TrimEnd('/')
   $target += '/sign-in?printer=1'

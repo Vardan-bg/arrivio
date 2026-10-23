@@ -14,9 +14,9 @@ import {
 } from './helpers';
 
 const stamp = Date.now();
-const adminEmail = `seo-admin-${stamp}@arrivio.test`;
-const ownerEmail = `seo-owner-${stamp}@arrivio.test`;
-const userEmail = `seo-user-${stamp}@arrivio.test`;
+const adminEmail = `seo-admin-${stamp}@attndio.test`;
+const ownerEmail = `seo-owner-${stamp}@attndio.test`;
+const userEmail = `seo-user-${stamp}@attndio.test`;
 
 let app: Awaited<ReturnType<typeof getApp>>;
 let adminToken = '';

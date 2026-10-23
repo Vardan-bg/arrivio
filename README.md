@@ -1,4 +1,4 @@
-# Arrivio
+# attnd.io
 
 Cross-platform queue / event-booking / attendance app. One codebase (Expo Router:
 iOS + Android + Web + installable PWA). International from day one (i18n, multi-region).
@@ -35,7 +35,7 @@ assets/         images, sounds
 e2e/            Playwright web e2e specs
 backend/        Fastify API (src/, tests/, Dockerfile)
 supabase/       SQL migrations
-app.json        Expo config (scheme: arrivio, EAS projectId)
+app.json        Expo config (scheme: attndio, EAS projectId)
 eas.json        EAS build profiles (development / preview / production)
 ```
 
@@ -180,8 +180,8 @@ Health check: `GET http://localhost:3000/health`.
 ### Docker
 
 ```bash
-docker build -t arrivio-backend backend
-docker run --env-file backend/.env -p 3000:3000 arrivio-backend
+docker build -t attndio-backend backend
+docker run --env-file backend/.env -p 3000:3000 attndio-backend
 ```
 
 ---
@@ -205,7 +205,7 @@ npx eas-cli build --profile development --platform android   # dev client, APK
 
 - First run offers to generate an Android keystore → accept (stored on Expo's servers).
 - When done, EAS gives a URL/QR. Open it on the phone, download the **APK**, allow "install unknown apps", install.
-- Then run `npm run start:client` and open the installed **arrivio** app.
+- Then run `npm run start:client` and open the installed **attnd.io** app.
 
 Other profiles:
 
@@ -301,3 +301,5 @@ database, provider configuration, and external HTTP dependencies where relevant.
   `@emnapi/runtime` are pinned in `devDependencies` to prevent this.
 - **Timezone:** per-queue timezone for analytics/aggregation is tracked as task **I12**
   (`queues.timezone`); aggregation is currently UTC.
+
+Brand/domain and native build setup: [docs/REBRAND.md](docs/REBRAND.md).

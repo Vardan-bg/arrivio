@@ -22,7 +22,7 @@ describe('booking reminders (J1)', () => {
 
   beforeAll(async () => {
     await getApp();
-    const user = await createUser(`user-reminder-${Date.now()}@arrivio.test`, { isOwner: true });
+    const user = await createUser(`user-reminder-${Date.now()}@attndio.test`, { isOwner: true });
     userId = user.id;
     ids.userIds.push(user.id);
     userToken = fixtureToken(user.email);

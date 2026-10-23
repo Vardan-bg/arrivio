@@ -1,4 +1,4 @@
-# Arrivio — Task Tracker
+# attnd.io — Task Tracker
 
 > Canonical actionable backlog. Phased narrative lives in `DEVELOPMENT_PLAN.md`;
 > detailed attendance scope in `ATTENDANCE_MODE_PLAN.md`; calendar proposal (backlog,
@@ -186,7 +186,7 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
     booking confirmations, operator invitations, monitor credentials and the notification
     outbox all send through `backend/src/lib/email.ts`. **Deploy step left: verify a domain in
     Resend (DNS)** — until then the sandbox sender `onboarding@resend.dev` only reaches the
-    account owner; then switch `EMAIL_FROM` to `noreply@arrivio.app`.
+    account owner; then switch `EMAIL_FROM` to `noreply@attnd.io`.
   - ✅ Legacy direct client writes removed; atomic queue+initial dates, explicit multi-date
     repeat helper, individual date edits/cancellation and occurrence-timezone email formatting
     are implemented. Full series edit scopes remain backlog.
@@ -446,10 +446,10 @@ _Order: J2 done → J1 done → J3 done → J4 done → J5 done._
 
 ## Branding & premium surface (done)
 
-- [x] **K1 — Arrivio logo + app/brand assets**
-  - Vector `ArrivioLogo` (gradient header mark); icon / splash / favicon / PWA / Apple-touch /
+- [x] **K1 — attnd.io logo + app/brand assets**
+  - Vector `AttndioLogo` (gradient header mark); icon / splash / favicon / PWA / Apple-touch /
     notification set regenerated from the logo and wired into `app.json`; every Expo default
-    branding asset removed (native splash overlay now shows the Arrivio mark).
+    branding asset removed (native splash overlay now shows the attnd.io mark).
 - [x] **K2 — Premium accent + primitives**
   - `theme.premium` (amber, light/dark) + `theme.premiumSoft`; `PremiumButton` / `PremiumLabel`
     in `src/components/premium.tsx`, applied to the subscription page, the freed-slot entry/CTA
@@ -498,7 +498,7 @@ exclusion and org-less end-to-end (`discovery.test.ts` now 6).
 **Root-cause fix found during live verification:** supabase-js never held a GoTrue session —
 GoTrue 500s `/auth/v1/user` for backend-signed JWTs, so `auth.setSession` discards the session
 and every PostgREST write silently ran as anon (owner saves failed with 406). `src/lib/supabase.ts`
-now injects `arrivio.auth-token` via a `global.fetch` wrapper; `seedSupabaseSession` removed from
+now injects `attndio.auth-token` via a `global.fetch` wrapper; `seedSupabaseSession` removed from
 `contexts/auth.tsx`. Do not reintroduce `supabase.auth.setSession` for auth.
 
 **Also fixed:** stale `session-fixes` activation-guard test (pauses the queue first — the
@@ -534,7 +534,7 @@ the public SEO surface is done too (see §K/§L). Remaining is product work, hos
 - **Product (B2C monetization):** J1–J5 done ("My places" panel shipped).
 - **Calendar (backlog, not started):** proposal in `CALENDAR_PLAN.md`, tasks in §M.
   Order: native `/calendar` page (M1) → add-to-calendar (M2) → ICS feeds (M3) → optional
-  Google OAuth sync (M4). Arrivio stays the source of truth; external calendars are mirrors.
+  Google OAuth sync (M4). attnd.io stays the source of truth; external calendars are mirrors.
 - **Attendance (§N):** release proof → durable guest/account notices and attendance reminders;
   then waitlist claim windows, the small owner page builder, custom questions, fuller series
   management and native offline entry. The builder can follow release proof independently of
@@ -685,8 +685,8 @@ fallback, runtime UI localization and social share row landed in the multilingua
 - **Event QR** ("Show QR", `QRCodeDisplay` exists) for offline/at-venue sharing.
 
 **Deep links (started)**
-- `app.json` has iOS `associatedDomains` (`applinks:arrivio.app`) and Android `intentFilters`
-  (autoVerify, host `arrivio.app`); the verification files live in `public/.well-known/`
+- `app.json` has iOS `associatedDomains` (`applinks:attnd.io`) and Android `intentFilters`
+  (autoVerify, host `attnd.io`); the verification files live in `public/.well-known/`
   (`assetlinks.json`, `apple-app-site-association`) and are copied into `dist/` on export.
 - **Fill in before it works**: the Apple **Team ID** in `apple-app-site-association`, and the
   **Play App Signing** SHA-256 in `assetlinks.json` (currently the EAS *development* keystore's
@@ -698,9 +698,9 @@ fallback, runtime UI localization and social share row landed in the multilingua
   (`/.well-known/apple-app-site-association` → `Content-Type: application/json`) when hosting is
   chosen. Other hosts may need the equivalent.
 - **Email links:** transactional email URLs must use the public https origin
-  (`APP_WEB_URL=https://arrivio.app`) once hosting is live, so iOS Universal Links / Android App
+  (`APP_WEB_URL=https://attnd.io`) once hosting is live, so iOS Universal Links / Android App
   Links open the installed app and fall back to the web page otherwise. Until then dev uses the
-  Tailscale web origin (`http://pc.tail45dfdb.ts.net:8081`). Do not put `arrivio://` in email —
+  Tailscale web origin (`http://pc.tail45dfdb.ts.net:8081`). Do not put `attndio://` in email —
   mail clients do not reliably make custom schemes clickable. Every link must stay on the verified
   host and point at a route the app handles.
 
@@ -715,10 +715,10 @@ fallback, runtime UI localization and social share row landed in the multilingua
 
 ---
 
-## M — Arrivio Calendar (backlog — plan: `CALENDAR_PLAN.md`)
+## M — attnd.io Calendar (backlog — plan: `CALENDAR_PLAN.md`)
 
 Proposal doc holds the vision, architecture findings, data model, external tiers, risks and
-open decisions. **Nothing started: no code, no migrations, no dependencies.** Arrivio owns
+open decisions. **Nothing started: no code, no migrations, no dependencies.** attnd.io owns
 the calendar and stays the source of truth; external calendars are optional mirrors.
 
 - [ ] **M1 — Native calendar MVP (C1)** — plan §5, §8.
@@ -753,7 +753,7 @@ the calendar and stays the source of truth; external calendars are optional mirr
   - Requires OAuth verification (sensitive scopes; 100 test-user cap + 7-day refresh tokens
     until verified), encrypted refresh-token storage, revoke on disconnect/account deletion,
     reconciliation sweep, sync-failure states.
-  - **Never two-way:** external edits/deletions never cancel bookings; Arrivio wins.
+  - **Never two-way:** external edits/deletions never cancel bookings; attnd.io wins.
   - Gated on open decision 16.
 - [ ] **M5 — Later engagement (C5)** — plan §11: organization follow/subscribe (needs privacy
   decision), week view, owner operational calendar, availability overlay, digest email,

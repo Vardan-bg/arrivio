@@ -124,7 +124,7 @@ async function listWatches(token: string) {
 describe('freed-slot alerts + range picker (J3)', () => {
   beforeAll(async () => {
     await getApp();
-    const owner = await createUser(`owner-freed-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`owner-freed-${Date.now()}@attndio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
     ownerToken = owner.token;
@@ -138,7 +138,7 @@ describe('freed-slot alerts + range picker (J3)', () => {
   });
 
   it('rejects a watch for a free consumer', async () => {
-    const free = await newCustomer(`free-freed-${Date.now()}@arrivio.test`);
+    const free = await newCustomer(`free-freed-${Date.now()}@attndio.test`);
     const queueId = await newQueue('freed-gate');
     const status = await saveWatch(free.token, queueId, at(0), at(3));
     expect(status).toBe(403);
@@ -146,8 +146,8 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('stores a watch and reports density = users applied / selected slots', async () => {
     const queueId = await newQueue('freed-density');
-    const a = await premium(`dens-a-${Date.now()}@arrivio.test`);
-    const b = await premium(`dens-b-${Date.now()}@arrivio.test`);
+    const a = await premium(`dens-a-${Date.now()}@attndio.test`);
+    const b = await premium(`dens-b-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(a.token, queueId, at(0), at(3))).toBe(200);
     const app = await getApp();
@@ -179,9 +179,9 @@ describe('freed-slot alerts + range picker (J3)', () => {
   it('reports occupancy and cascades offers FIFO, then unlocks', async () => {
     const queueId = await newQueue('freed-fifo');
     await sql`update queues set timezone = 'Pacific/Honolulu' where id = ${queueId}`;
-    const first = await premium(`fifo-first-${Date.now()}@arrivio.test`);
-    const second = await premium(`fifo-second-${Date.now()}@arrivio.test`);
-    const filler = await newCustomer(`fifo-filler-${Date.now()}@arrivio.test`);
+    const first = await premium(`fifo-first-${Date.now()}@attndio.test`);
+    const second = await premium(`fifo-second-${Date.now()}@attndio.test`);
+    const filler = await newCustomer(`fifo-filler-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(first.token, queueId, at(0), at(4))).toBe(200);
     expect(await saveWatch(second.token, queueId, at(0), at(4))).toBe(200);
@@ -260,9 +260,9 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('claims a freed slot by swapping the existing booking', async () => {
     const queueId = await newQueue('freed-swap');
-    const a = await premium(`swap-a-${Date.now()}@arrivio.test`);
-    const b = await premium(`swap-b-${Date.now()}@arrivio.test`);
-    const filler = await newCustomer(`swap-filler-${Date.now()}@arrivio.test`);
+    const a = await premium(`swap-a-${Date.now()}@attndio.test`);
+    const b = await premium(`swap-b-${Date.now()}@attndio.test`);
+    const filler = await newCustomer(`swap-filler-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(a.token, queueId, at(0), at(8))).toBe(200);
     expect(await saveWatch(b.token, queueId, at(0), at(8))).toBe(200);
@@ -308,8 +308,8 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('auto-applies for a hands-off subscriber', async () => {
     const queueId = await newQueue('freed-auto');
-    const auto = await premium(`auto-${Date.now()}@arrivio.test`);
-    const filler = await newCustomer(`auto-filler-${Date.now()}@arrivio.test`);
+    const auto = await premium(`auto-${Date.now()}@attndio.test`);
+    const filler = await newCustomer(`auto-filler-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(auto.token, queueId, at(0), at(4), true)).toBe(200);
     const booked = await book(filler.token, queueId, at(2), at(2.5));
@@ -329,10 +329,10 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('spreads two freed slots across two watchers (one live offer each)', async () => {
     const queueId = await newQueue('freed-spread');
-    const first = await premium(`spread-first-${Date.now()}@arrivio.test`);
-    const second = await premium(`spread-second-${Date.now()}@arrivio.test`);
-    const f1 = await newCustomer(`spread-f1-${Date.now()}@arrivio.test`);
-    const f2 = await newCustomer(`spread-f2-${Date.now()}@arrivio.test`);
+    const first = await premium(`spread-first-${Date.now()}@attndio.test`);
+    const second = await premium(`spread-second-${Date.now()}@attndio.test`);
+    const f1 = await newCustomer(`spread-f1-${Date.now()}@attndio.test`);
+    const f2 = await newCustomer(`spread-f2-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(first.token, queueId, at(0), at(4))).toBe(200);
     expect(await saveWatch(second.token, queueId, at(0), at(4))).toBe(200);
@@ -364,9 +364,9 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('ends the watch on a missed offer and lets a re-arm bring it back', async () => {
     const queueId = await newQueue('freed-missed');
-    const first = await premium(`miss-first-${Date.now()}@arrivio.test`);
-    const second = await premium(`miss-second-${Date.now()}@arrivio.test`);
-    const f = await newCustomer(`miss-f-${Date.now()}@arrivio.test`);
+    const first = await premium(`miss-first-${Date.now()}@attndio.test`);
+    const second = await premium(`miss-second-${Date.now()}@attndio.test`);
+    const f = await newCustomer(`miss-f-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(first.token, queueId, at(0), at(4))).toBe(200);
     expect(await saveWatch(second.token, queueId, at(0), at(4))).toBe(200);
@@ -403,8 +403,8 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('removes a missed alert from the list (Remove clears the missed flag)', async () => {
     const queueId = await newQueue('freed-remove');
-    const watcher = await premium(`rm-${Date.now()}@arrivio.test`);
-    const filler = await newCustomer(`rm-f-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`rm-${Date.now()}@attndio.test`);
+    const filler = await newCustomer(`rm-f-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(watcher.token, queueId, at(0), at(4))).toBe(200);
     const b = await book(filler.token, queueId, at(1), at(1.5));
@@ -441,9 +441,9 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('removing an alert withdraws its pending offer and stops the re-alert', async () => {
     const queueId = await newQueue('freed-remove-offer');
-    const first = await premium(`ro-first-${Date.now()}@arrivio.test`);
-    const second = await premium(`ro-second-${Date.now()}@arrivio.test`);
-    const filler = await newCustomer(`ro-filler-${Date.now()}@arrivio.test`);
+    const first = await premium(`ro-first-${Date.now()}@attndio.test`);
+    const second = await premium(`ro-second-${Date.now()}@attndio.test`);
+    const filler = await newCustomer(`ro-filler-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(first.token, queueId, at(0), at(4), false, true)).toBe(200);
     expect(await saveWatch(second.token, queueId, at(0), at(4))).toBe(200);
@@ -483,8 +483,8 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('never re-pushes a pending offer whose watch is inactive', async () => {
     const queueId = await newQueue('freed-inactive-offer');
-    const watcher = await premium(`io-watch-${Date.now()}@arrivio.test`);
-    const filler = await newCustomer(`io-filler-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`io-watch-${Date.now()}@attndio.test`);
+    const filler = await newCustomer(`io-filler-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(watcher.token, queueId, at(0), at(4), false, true)).toBe(200);
     const b = await book(filler.token, queueId, at(1), at(1.5));
@@ -505,8 +505,8 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('claim with an override books the chosen slot and still spends the claim', async () => {
     const queueId = await newQueue('freed-override');
-    const watcher = await premium(`ovr-${Date.now()}@arrivio.test`);
-    const filler = await newCustomer(`ovr-fill-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`ovr-${Date.now()}@attndio.test`);
+    const filler = await newCustomer(`ovr-fill-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(watcher.token, queueId, at(0), at(4))).toBe(200);
     const b = await book(filler.token, queueId, at(1), at(1.5));
@@ -547,10 +547,10 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('refuses a claim override on a full or reserved slot', async () => {
     const queueId = await newQueue('freed-ovr-guard');
-    const first = await premium(`og-first-${Date.now()}@arrivio.test`);
-    const second = await premium(`og-second-${Date.now()}@arrivio.test`);
-    const free = await newCustomer(`og-free-${Date.now()}@arrivio.test`);
-    const holder = await newCustomer(`og-holder-${Date.now()}@arrivio.test`);
+    const first = await premium(`og-first-${Date.now()}@attndio.test`);
+    const second = await premium(`og-second-${Date.now()}@attndio.test`);
+    const free = await newCustomer(`og-free-${Date.now()}@attndio.test`);
+    const holder = await newCustomer(`og-holder-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(first.token, queueId, at(0), at(4))).toBe(200);
     expect(await saveWatch(second.token, queueId, at(0), at(4))).toBe(200);
@@ -598,7 +598,7 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('reports per-day occupancy for the day-granularity picker', async () => {
     const queueId = await newQueue('freed-dayocc');
-    const customer = await newCustomer(`dayocc-${Date.now()}@arrivio.test`);
+    const customer = await newCustomer(`dayocc-${Date.now()}@attndio.test`);
     const booked = await book(customer.token, queueId, at(2), at(2.5));
     expect(booked.statusCode, booked.body).toBe(200);
 
@@ -619,7 +619,7 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('hides and expires watches whose range has passed (old alerts)', async () => {
     const queueId = await newQueue('freed-old');
-    const watcher = await premium(`old-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`old-${Date.now()}@attndio.test`);
     const past = Date.now() - 3 * 3600_000;
     expect(await saveWatch(watcher.token, queueId, new Date(past), new Date(past + 3600_000))).toBe(
       200,
@@ -659,9 +659,9 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('does not re-alert unless opted in, and repeats while the toggle is on', async () => {
     const queueId = await newQueue('freed-realert');
-    const watcher = await premium(`realert-${Date.now()}@arrivio.test`);
-    const other = await premium(`realert-other-${Date.now()}@arrivio.test`);
-    const filler = await newCustomer(`realert-filler-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`realert-${Date.now()}@attndio.test`);
+    const other = await premium(`realert-other-${Date.now()}@attndio.test`);
+    const filler = await newCustomer(`realert-filler-${Date.now()}@attndio.test`);
 
     // Default is opted out.
     expect(await saveWatch(watcher.token, queueId, at(0), at(4))).toBe(200);
@@ -733,8 +733,8 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('offers a freed slot in the same transaction as the cancel (no async pass)', async () => {
     const queueId = await newQueue('freed-atomic');
-    const watcher = await premium(`atomic-${Date.now()}@arrivio.test`);
-    const filler = await newCustomer(`atomic-f-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`atomic-${Date.now()}@attndio.test`);
+    const filler = await newCustomer(`atomic-f-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(watcher.token, queueId, at(0), at(4))).toBe(200);
     const b = await book(filler.token, queueId, at(1), at(1.5));
@@ -759,8 +759,8 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('offers a slot freed by a no-show in the same transaction', async () => {
     const queueId = await newQueue('freed-noshow');
-    const watcher = await premium(`noshow-${Date.now()}@arrivio.test`);
-    const filler = await newCustomer(`noshow-f-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`noshow-${Date.now()}@attndio.test`);
+    const filler = await newCustomer(`noshow-f-${Date.now()}@attndio.test`);
 
     expect(await saveWatch(watcher.token, queueId, at(0), at(4))).toBe(200);
     const b = await book(filler.token, queueId, at(1), at(1.5));
@@ -782,9 +782,9 @@ describe('freed-slot alerts + range picker (J3)', () => {
 
   it('offers the old slot in the same transaction when a claim swaps a ticket', async () => {
     const queueId = await newQueue('freed-swap-atomic');
-    const watcher = await premium(`swapa-${Date.now()}@arrivio.test`);
-    const other = await premium(`swapb-${Date.now()}@arrivio.test`);
-    const filler = await newCustomer(`swapf-${Date.now()}@arrivio.test`);
+    const watcher = await premium(`swapa-${Date.now()}@attndio.test`);
+    const other = await premium(`swapb-${Date.now()}@attndio.test`);
+    const filler = await newCustomer(`swapf-${Date.now()}@attndio.test`);
 
     // watcher already holds at(0); both watch the range (watcher armed first).
     const held = await book(watcher.token, queueId, at(0), at(0.5));

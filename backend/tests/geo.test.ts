@@ -17,7 +17,7 @@ describe('geocoder proxy (Nominatim)', () => {
 
   beforeAll(async () => {
     await getApp();
-    const user = await createUser(`geo-${Date.now()}@arrivio.test`, {});
+    const user = await createUser(`geo-${Date.now()}@attndio.test`, {});
     ids.userIds.push(user.id);
     token = fixtureToken(user.email);
   });

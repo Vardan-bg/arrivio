@@ -3,7 +3,7 @@ import { Stack, usePathname } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { ArrivioLogo } from '@/components/arrivio-logo';
+import { AttndioLogo } from '@/components/attndio-logo';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
 import { PublicLink } from '@/components/public-link';
 import { Spacing, contentColumn, MaxWideWidth } from '@/constants/theme';
@@ -43,10 +43,10 @@ export function PublicShell({
       <View style={styles.header}>
         {/* Brand → home is a real <a href> on web: a crawlable internal link
             from every public page back to the index. */}
-        <PublicLink href={lhref('/', locale)} label="Arrivio">
+        <PublicLink href={lhref('/', locale)} label="attnd.io">
           <View style={styles.brand}>
-            <ArrivioLogo size={28} gradient />
-            <ThemedText type="subtitle">Arrivio</ThemedText>
+            <AttndioLogo size={28} gradient />
+            <ThemedText type="subtitle">attnd.io</ThemedText>
           </View>
         </PublicLink>
         <HeaderLocaleAuth />

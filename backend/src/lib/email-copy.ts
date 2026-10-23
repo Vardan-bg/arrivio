@@ -48,7 +48,7 @@ export type EmailCopy = {
   monitorPasswordLabel: string;
   openSignIn: string;
   /** Notification-outbox email wrapper */
-  openArrivio: string;
+  openApp: string;
   /** Booking cancelled by the organizer (staff cancel) */
   ticketCancelledTitle: (v: { queue: string }) => string;
   ticketCancelledContent: (v: { queue: string; when: string | null }) => string;
@@ -71,7 +71,7 @@ export type EmailCopy = {
 
 const EN: EmailCopy = {
   emailLinkFallback: "If the button doesn't work, open this link:",
-  emailFooter: 'Sent by Arrivio',
+  emailFooter: 'Sent by attnd.io',
   attendanceWhen: 'When:',
   attendanceWhere: 'Where:',
   attendanceSubject: (v) => `Registration confirmed: ${v.event}`,
@@ -87,7 +87,7 @@ const EN: EmailCopy = {
   bookingTicket: 'Ticket:',
   bookingCode: 'Check-in code:',
   openBooking: 'Open your booking',
-  inviteSubject: (v) => `You're invited to join ${v.queue} on Arrivio`,
+  inviteSubject: (v) => `You're invited to join ${v.queue} on attnd.io`,
   inviteHeading: 'Operator invitation',
   inviteInvitedBy: (v) => `${v.name} invited you`,
   inviteInvited: 'You were invited',
@@ -100,7 +100,7 @@ const EN: EmailCopy = {
   monitorEmailLabel: 'Email:',
   monitorPasswordLabel: 'Password:',
   openSignIn: 'Open the sign-in page',
-  openArrivio: 'Open Arrivio',
+  openApp: 'Open attnd.io',
   ticketCancelledTitle: (v) => `Booking cancelled: ${v.queue}`,
   ticketCancelledContent: (v) =>
     `Your booking at ${v.queue}${v.when ? ` for ${v.when}` : ''} was cancelled by the organizer.`,
@@ -122,7 +122,7 @@ const EN: EmailCopy = {
 
 const ES: EmailCopy = {
   emailLinkFallback: 'Si el botón no funciona, abre este enlace:',
-  emailFooter: 'Enviado por Arrivio',
+  emailFooter: 'Enviado por attnd.io',
   attendanceWhen: 'Cuándo:',
   attendanceWhere: 'Dónde:',
   attendanceSubject: (v) => `Registro confirmado: ${v.event}`,
@@ -138,7 +138,7 @@ const ES: EmailCopy = {
   bookingTicket: 'Ticket:',
   bookingCode: 'Código de check-in:',
   openBooking: 'Abrir tu reserva',
-  inviteSubject: (v) => `Te invitaron a unirte a ${v.queue} en Arrivio`,
+  inviteSubject: (v) => `Te invitaron a unirte a ${v.queue} en attnd.io`,
   inviteHeading: 'Invitación de operador',
   inviteInvitedBy: (v) => `${v.name} te invitó`,
   inviteInvited: 'Te invitaron',
@@ -151,7 +151,7 @@ const ES: EmailCopy = {
   monitorEmailLabel: 'Correo:',
   monitorPasswordLabel: 'Contraseña:',
   openSignIn: 'Abrir la página de inicio de sesión',
-  openArrivio: 'Abrir Arrivio',
+  openApp: 'Abrir attnd.io',
   ticketCancelledTitle: (v) => `Reserva cancelada: ${v.queue}`,
   ticketCancelledContent: (v) =>
     `El organizador canceló tu reserva en ${v.queue}${v.when ? ` para el ${v.when}` : ''}.`,
@@ -174,7 +174,7 @@ const ES: EmailCopy = {
 
 const RU: EmailCopy = {
   emailLinkFallback: 'Если кнопка не работает, откройте ссылку:',
-  emailFooter: 'Отправлено через Arrivio',
+  emailFooter: 'Отправлено через attnd.io',
   attendanceWhen: 'Когда:',
   attendanceWhere: 'Где:',
   attendanceSubject: (v) => `Регистрация подтверждена: ${v.event}`,
@@ -190,7 +190,7 @@ const RU: EmailCopy = {
   bookingTicket: 'Талон:',
   bookingCode: 'Код для чекина:',
   openBooking: 'Открыть бронирование',
-  inviteSubject: (v) => `Вас пригласили в ${v.queue} на Arrivio`,
+  inviteSubject: (v) => `Вас пригласили в ${v.queue} на attnd.io`,
   inviteHeading: 'Приглашение оператора',
   inviteInvitedBy: (v) => `${v.name} пригласил(а) вас`,
   inviteInvited: 'Вас пригласили',
@@ -203,7 +203,7 @@ const RU: EmailCopy = {
   monitorEmailLabel: 'Email:',
   monitorPasswordLabel: 'Пароль:',
   openSignIn: 'Открыть страницу входа',
-  openArrivio: 'Открыть Arrivio',
+  openApp: 'Открыть attnd.io',
   ticketCancelledTitle: (v) => `Бронирование отменено: ${v.queue}`,
   ticketCancelledContent: (v) =>
     `Организатор отменил ваше бронирование в ${v.queue}${v.when ? ` на ${v.when}` : ''}.`,
@@ -225,7 +225,7 @@ const RU: EmailCopy = {
 
 const HY: EmailCopy = {
   emailLinkFallback: 'Եթե կոճակը չի աշխատում, բացեք այս հղումը․',
-  emailFooter: 'Ուղարկված է Arrivio-ի միջոցով',
+  emailFooter: 'Ուղարկված է attnd.io-ի միջոցով',
   attendanceWhen: 'Երբ․',
   attendanceWhere: 'Որտեղ․',
   attendanceSubject: (v) => `Գրանցումը հաստատված է․ ${v.event}`,
@@ -241,7 +241,7 @@ const HY: EmailCopy = {
   bookingTicket: 'Տոմս․',
   bookingCode: 'Մուտքի կոդ․',
   openBooking: 'Բացել ամրագրումը',
-  inviteSubject: (v) => `Հրավեր եք ստացել ${v.queue}՝ Arrivio-ում`,
+  inviteSubject: (v) => `Հրավեր եք ստացել ${v.queue}՝ attnd.io-ում`,
   inviteHeading: 'Օպերատորի հրավեր',
   inviteInvitedBy: (v) => `${v.name}-ը հրավիրեց ձեզ`,
   inviteInvited: 'Դուք հրավիրված եք',
@@ -254,7 +254,7 @@ const HY: EmailCopy = {
   monitorEmailLabel: 'Էլ․ հասցե․',
   monitorPasswordLabel: 'Գաղտնաբառ․',
   openSignIn: 'Բացել մուտքի էջը',
-  openArrivio: 'Բացել Arrivio-ը',
+  openApp: 'Բացել attnd.io-ը',
   ticketCancelledTitle: (v) => `Ամրագրումը չեղարկված է․ ${v.queue}`,
   ticketCancelledContent: (v) =>
     `Կազմակերպիչը չեղարկեց ձեր ամրագրումը ${v.queue}${v.when ? `՝ ${v.when}-ի համար` : ''}։`,

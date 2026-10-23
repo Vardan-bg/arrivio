@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Check } from 'lucide-react-native';
 
-import { ArrivioLogo } from '@/components/arrivio-logo';
+import { AttndioLogo } from '@/components/attndio-logo';
 import { PremiumButton } from '@/components/premium';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -249,7 +249,7 @@ export default function AccountSubscriptionScreen() {
                 >
                   <ThemedView style={styles.planHeader}>
                     <ThemedView style={styles.planName}>
-                      {isPaid && <ArrivioLogo size={20} color={theme.premium} />}
+                      {isPaid && <AttndioLogo size={20} color={theme.premium} />}
                       <ThemedText type="subtitle">{plan.name}</ThemedText>
                     </ThemedView>
                     <ThemedText type={isPaid ? 'subtitle' : 'smallBold'}>

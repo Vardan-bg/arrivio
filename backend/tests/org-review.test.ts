@@ -12,7 +12,7 @@ describe('organization review gate', () => {
 
   beforeAll(async () => {
     const app = await getApp();
-    const owner = await createUser(`owner-rev-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`owner-rev-${Date.now()}@attndio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
     ownerToken = fixtureToken(owner.email);
@@ -29,7 +29,7 @@ describe('organization review gate', () => {
 
   it('stores default_locale on create and rejects an unknown locale', async () => {
     const app = await getApp();
-    const user = await createUser(`org-locale-${Date.now()}@arrivio.test`);
+    const user = await createUser(`org-locale-${Date.now()}@attndio.test`);
     ids.userIds.push(user.id);
     const token = fixtureToken(user.email);
 
@@ -109,7 +109,7 @@ describe('organization review gate', () => {
 
   it('forbids a non-reviewer and allows a reviewer into the review queue', async () => {
     const app = await getApp();
-    const plain = await createUser(`plain-${Date.now()}@arrivio.test`, {});
+    const plain = await createUser(`plain-${Date.now()}@attndio.test`, {});
     ids.userIds.push(plain.id);
     const plainToken = fixtureToken(plain.email);
 
@@ -146,7 +146,7 @@ describe('organization review gate', () => {
     const app = await getApp();
     await sql`update organizations set latitude = 40.1811, longitude = 44.5136 where id = ${orgId}`;
 
-    const other = await createUser(`near-${Date.now()}@arrivio.test`, { isOwner: true });
+    const other = await createUser(`near-${Date.now()}@attndio.test`, { isOwner: true });
     ids.userIds.push(other.id);
     const otherRows = await sql<{ id: string }[]>`
       select id from organizations where owner_id = ${other.id}`;
@@ -154,7 +154,7 @@ describe('organization review gate', () => {
     ids.orgIds.push(otherOrgId);
     await sql`update organizations set latitude = 40.1815, longitude = 44.5141 where id = ${otherOrgId}`;
 
-    const rev = await createUser(`rev-near-${Date.now()}@arrivio.test`, {});
+    const rev = await createUser(`rev-near-${Date.now()}@attndio.test`, {});
     ids.userIds.push(rev.id);
     await sql`update profiles set is_reviewer = true where id = ${rev.id}`;
     const revToken = fixtureToken(rev.email);
@@ -173,7 +173,7 @@ describe('organization review gate', () => {
 
   it('filters and paginates the review list', async () => {
     const app = await getApp();
-    const rev = await createUser(`rev-list-${Date.now()}@arrivio.test`, {});
+    const rev = await createUser(`rev-list-${Date.now()}@attndio.test`, {});
     ids.userIds.push(rev.id);
     await sql`update profiles set is_reviewer = true where id = ${rev.id}`;
     const revToken = fixtureToken(rev.email);
@@ -216,7 +216,7 @@ describe('organization review gate', () => {
 
   it('confirms the org via a reviewer', async () => {
     const app = await getApp();
-    const rev = await createUser(`rev-${Date.now()}@arrivio.test`, {});
+    const rev = await createUser(`rev-${Date.now()}@attndio.test`, {});
     ids.userIds.push(rev.id);
     await sql`update profiles set is_reviewer = true where id = ${rev.id}`;
     const revToken = fixtureToken(rev.email);

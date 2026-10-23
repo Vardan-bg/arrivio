@@ -29,7 +29,7 @@ export const config = {
   corsOrigin: optional('CORS_ORIGIN', '*'),
 
   appWebUrl: optional('APP_WEB_URL', 'http://localhost:8081').replace(/\/$/, ''),
-  appDeepLinkScheme: optional('APP_DEEP_LINK_SCHEME', 'arrivio'),
+  appDeepLinkScheme: optional('APP_DEEP_LINK_SCHEME', 'attndio'),
   discovery: {
     enabled: optional('DISCOVERY_DEPLOY_ENABLED', 'false') === 'true',
     siteUrl: optional('DISCOVERY_SITE_URL', '').replace(/\/$/, ''),
@@ -53,7 +53,7 @@ export const config = {
   email: {
     provider: optional('EMAIL_PROVIDER', 'none'),
     resendApiKey: optional('RESEND_API_KEY', ''),
-    from: optional('EMAIL_FROM', 'Arrivio <noreply@arrivio.app>'),
+    from: optional('EMAIL_FROM', 'attnd.io <noreply@attnd.io>'),
     /** Max transactional emails per recipient per rolling 24h (0 = off).
      *  Every attempt (success or provider failure) is recorded in `email_log`
      *  and counts — a guard against erroneous loops and bulk fan-out, not a

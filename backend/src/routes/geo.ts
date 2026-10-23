@@ -8,7 +8,7 @@ import { config } from '../config';
  * Nominatim must never be called from the client, only through this proxy.
  */
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
-const USER_AGENT = `Arrivio/1.0 (${config.corsOrigin === '*' ? 'dev' : config.corsOrigin})`;
+const USER_AGENT = `attnd.io/1.0 (${config.corsOrigin === '*' ? 'dev' : config.corsOrigin})`;
 
 type NominatimResult = {
   lat: string;

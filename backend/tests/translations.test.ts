@@ -4,8 +4,8 @@ import { sql } from '../src/db';
 import { auth, closeApp, createOrg, createQueue, createUser, getApp, fixtureToken } from './helpers';
 
 const stamp = Date.now();
-const ownerEmail = `tr-owner-${stamp}@arrivio.test`;
-const otherEmail = `tr-other-${stamp}@arrivio.test`;
+const ownerEmail = `tr-owner-${stamp}@attndio.test`;
+const otherEmail = `tr-other-${stamp}@attndio.test`;
 
 let app: Awaited<ReturnType<typeof getApp>>;
 let ownerToken = '';

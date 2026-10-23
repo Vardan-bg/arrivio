@@ -163,7 +163,7 @@ export async function clientRoutes(app: FastifyInstance) {
       ),
     ];
     reply.header('Content-Type', 'text/csv; charset=utf-8');
-    reply.header('Content-Disposition', 'attachment; filename="arrivio-bookings.csv"');
+    reply.header('Content-Disposition', 'attachment; filename="attndio-bookings.csv"');
     return lines.join('\n');
   });
 }

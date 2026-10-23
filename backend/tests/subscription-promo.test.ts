@@ -6,7 +6,7 @@ import { sql } from '../src/db';
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
 function uniqueEmail(label: string): string {
-  return `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@arrivio.test`;
+  return `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@attndio.test`;
 }
 
 async function forceDue(userId: string, kind = 'consumer'): Promise<void> {

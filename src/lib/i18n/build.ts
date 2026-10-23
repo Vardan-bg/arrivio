@@ -1,3 +1,4 @@
+import { rebrandUiResources } from '@/lib/brand';
 import { createInstance, type i18n as I18n } from 'i18next';
 
 import en from '@/i18n/locales/en.json';
@@ -50,7 +51,10 @@ async function createLocaleInstance(
 ): Promise<I18n> {
   const instance = createInstance();
   await instance.init({
-    resources: { en: { translation: en }, [locale]: { translation: resources } },
+    resources: {
+      en: { translation: en },
+      [locale]: { translation: rebrandUiResources(resources) },
+    },
     lng: locale,
     fallbackLng: 'en',
     interpolation: { escapeValue: false },

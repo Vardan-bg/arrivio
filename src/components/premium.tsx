@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { ArrivioLogo } from '@/components/arrivio-logo';
+import { AttndioLogo } from '@/components/attndio-logo';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -14,7 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
  * Subscription / premium UI language.
  *
  * Everything a paid plan unlocks is marked with the amber `premium` accent and
- * the Arrivio mark (a lock once the feature is locked for the current account).
+ * the attnd.io mark (a lock once the feature is locked for the current account).
  * Tapping the mark — or a locked control — always explains itself on the
  * features info page.
  *
@@ -66,7 +66,7 @@ function LockGlyph({ size, color }: { size: number; color: string }) {
 export function PremiumMark({ locked, size = 18 }: LockedProps & { size?: number }) {
   const theme = useTheme();
   if (locked) return <LockGlyph size={Math.max(size - 3, 12)} color={theme.premium} />;
-  return <ArrivioLogo size={size} color={theme.premium} />;
+  return <AttndioLogo size={size} color={theme.premium} />;
 }
 
 function PremiumTooltip({ visible }: { visible: boolean }) {
@@ -90,7 +90,7 @@ function PremiumTooltip({ visible }: { visible: boolean }) {
 }
 
 /**
- * Amber-outlined button with the Arrivio mark.
+ * Amber-outlined button with the attnd.io mark.
  *
  * With `locked`, the button is not actionable: it dims, hints on hover/long-press
  * and any press opens the features page instead of running `onPress`.

@@ -8,8 +8,14 @@ fs.mkdirSync(directory, { recursive: true });
 for (const platform of ['windows', 'linux'] as const) {
   const extension = platform === 'windows' ? 'cmd' : 'sh';
   for (const kind of ['setup', 'monitor'] as const) {
-    const file = kioskLauncher(platform, '', undefined, kind);
-    const prefix = kind === 'setup' ? 'entrance-monitor-setup' : 'entrance-monitor';
-    fs.writeFileSync(path.join(directory, `${prefix}-${platform}.${extension}`), file.content);
+    for (const browser of ['firefox', 'chrome'] as const) {
+      const file = kioskLauncher(platform, '', undefined, kind, browser);
+      const prefix = kind === 'setup' ? 'entrance-monitor-setup' : 'entrance-monitor';
+      const browserPart = browser === 'firefox' ? '-firefox' : '';
+      fs.writeFileSync(
+        path.join(directory, `${prefix}${browserPart}-${platform}.${extension}`),
+        file.content,
+      );
+    }
   }
 }

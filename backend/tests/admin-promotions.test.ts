@@ -8,7 +8,7 @@ const createdCampaignIds: string[] = [];
 let originalCampaigns: { id: string; enabled: boolean }[] = [];
 
 function uniqueEmail(label: string): string {
-  return `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@arrivio.test`;
+  return `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@attndio.test`;
 }
 
 async function createCampaign(payload: Record<string, unknown>) {

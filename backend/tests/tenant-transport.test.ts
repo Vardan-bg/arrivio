@@ -79,9 +79,9 @@ describe.skipIf(!transport)('tenant isolation over PostgREST, Storage and WebSoc
       expect(JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString()).role).toBe('anon');
     else expect(key).toMatch(/^sb_publishable_/);
     app = await getApp();
-    a = await createUser(`transport-a-${randomUUID()}@arrivio.test`, { isOwner: true });
-    b = await createUser(`transport-b-${randomUUID()}@arrivio.test`, { isOwner: true });
-    operator = await createUser(`transport-op-${randomUUID()}@arrivio.test`, { isOperator: true });
+    a = await createUser(`transport-a-${randomUUID()}@attndio.test`, { isOwner: true });
+    b = await createUser(`transport-b-${randomUUID()}@attndio.test`, { isOwner: true });
+    operator = await createUser(`transport-op-${randomUUID()}@attndio.test`, { isOperator: true });
     ids.userIds.push(a.id, b.id, operator.id);
     orgA = await createOrg(a.token, 'Transport A');
     orgB = await createOrg(b.token, 'Transport B');

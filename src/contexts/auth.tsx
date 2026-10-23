@@ -56,7 +56,16 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function toProfile(p: { id: string; email: string | null; first_name: string | null; last_name: string | null; is_queue_owner: boolean; is_operator: boolean; is_admin?: boolean; is_reviewer?: boolean }): Profile {
+function toProfile(p: {
+  id: string;
+  email: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  is_queue_owner: boolean;
+  is_operator: boolean;
+  is_admin?: boolean;
+  is_reviewer?: boolean;
+}): Profile {
   return {
     id: p.id,
     email: p.email,
@@ -117,7 +126,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   async function detectMonitor(email: string | null) {
     const normalizedEmail = email?.trim().toLowerCase();
-    if (!normalizedEmail?.endsWith('@arrivio.app')) {
+    if (!normalizedEmail || !/^qm-[^@]+@(attnd\.io|arrivio\.app)$/.test(normalizedEmail)) {
       setMonitorQueueId(null);
       return;
     }

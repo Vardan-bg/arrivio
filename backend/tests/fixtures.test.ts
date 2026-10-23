@@ -26,13 +26,13 @@ describe('integration user fixtures', () => {
     const hash = vi.spyOn(bcrypt, 'hash');
     const compare = vi.spyOn(bcrypt, 'compare');
     const inject = vi.spyOn(app, 'inject');
-    const email = `fixture-${Date.now()}@arrivio.test`;
+    const email = `fixture-${Date.now()}@attndio.test`;
     const owner = await createUser(`  ${email.toUpperCase()}  `, {
       isOwner: true,
       isOperator: true,
     });
     ids.userIds.push(owner.id);
-    const customer = await createUser(`fixture-customer-${Date.now()}@arrivio.test`);
+    const customer = await createUser(`fixture-customer-${Date.now()}@attndio.test`);
     ids.userIds.push(customer.id);
 
     expect(hash).not.toHaveBeenCalled();
@@ -70,6 +70,6 @@ describe('integration user fixtures', () => {
   });
 
   it('rejects an unknown fixture instead of silently creating or logging in a user', () => {
-    expect(() => fixtureToken('missing@arrivio.test')).toThrow('No fixture created');
+    expect(() => fixtureToken('missing@attndio.test')).toThrow('No fixture created');
   });
 });

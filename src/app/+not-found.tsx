@@ -16,7 +16,7 @@ export default function NotFoundScreen() {
           <ThemedText type="title">404</ThemedText>
           <ThemedText themeColor="textSecondary">Page not found</ThemedText>
           <Link href="/en" style={styles.link}>
-            <ThemedText type="linkPrimary">Arrivio</ThemedText>
+            <ThemedText type="linkPrimary">attnd.io</ThemedText>
           </Link>
         </View>
       </ThemedView>

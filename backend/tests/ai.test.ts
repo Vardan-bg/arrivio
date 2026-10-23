@@ -484,16 +484,16 @@ describe('translation script guard', () => {
     expect(scriptIssue('Premium में अपग्रेड करें', 'hi', 'Upgrade to Premium')).toBeNull();
     expect(
       scriptIssue(
-        'Arrivio Business: безлимитные очереди и аналитика',
+        'attnd.io Business: безлимитные очереди и аналитика',
         'ru',
-        'Arrivio Business: unlimited queues and analytics',
+        'attnd.io Business: unlimited queues and analytics',
       ),
     ).toBeNull();
     expect(
       scriptIssue(
-        'Arrivio Personal: напоминания и освободившиеся слоты',
+        'attnd.io Personal: напоминания и освободившиеся слоты',
         'ru',
-        'Arrivio Personal: reminders and freed slots',
+        'attnd.io Personal: reminders and freed slots',
       ),
     ).toBeNull();
     expect(
@@ -511,7 +511,7 @@ describe('translation script guard', () => {
   });
   it('accepts native script, Latin brand tokens and placeholders', () => {
     expect(scriptIssue('लोड हो रहा है…', 'hi')).toBeNull();
-    expect(scriptIssue('Arrivio में आपका स्वागत है', 'hi')).toBeNull();
+    expect(scriptIssue('attnd.io में आपका स्वागत है', 'hi')).toBeNull();
     expect(scriptIssue('{{count}} प्रतीक्षा कर रहे हैं', 'hi')).toBeNull();
   });
 

@@ -6,7 +6,7 @@ import { sql } from '../src/db';
 import { routeRecipient, sendMail, sendMailResult } from '../src/lib/email';
 
 const originalEmail = { ...config.email };
-const recipient = `email-gate-${randomUUID()}@arrivio.test`;
+const recipient = `email-gate-${randomUUID()}@attndio.test`;
 const mail = { to: recipient, subject: 'Test', html: '<p>Test</p>', kind: 'test_gate' };
 
 describe('email sending gate', () => {
@@ -79,9 +79,9 @@ describe('email sending gate', () => {
   });
 
   it('redirects sandbox recipients to the owner and keeps the intended address in the subject', async () => {
-    const owner = `email-owner-${randomUUID()}@arrivio.test`;
+    const owner = `email-owner-${randomUUID()}@attndio.test`;
     Object.assign(config.email, {
-      from: 'Arrivio <onboarding@resend.dev>',
+      from: 'attnd.io <onboarding@resend.dev>',
       ownerAddress: owner,
       sandboxFallback: true,
       dailyLimit: 0,
@@ -92,7 +92,7 @@ describe('email sending gate', () => {
       expect(result).toEqual({ status: 'sent', redirectedTo: owner });
       const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
       expect(body.to).toEqual([owner]);
-      expect(body.from).toBe('Arrivio <onboarding@resend.dev>');
+      expect(body.from).toBe('attnd.io <onboarding@resend.dev>');
       expect(body.subject).toBe(`[test → ${recipient}] Test`);
       const rows = await sql`select to_address, sent from email_log where to_address = ${owner}`;
       expect(rows).toHaveLength(1);
@@ -103,11 +103,11 @@ describe('email sending gate', () => {
   });
 
   it('does not redirect with a verified-domain sender or without an owner address', async () => {
-    const owner = `email-owner-${randomUUID()}@arrivio.test`;
-    Object.assign(config.email, { from: 'Arrivio <noreply@arrivio.app>', ownerAddress: owner });
+    const owner = `email-owner-${randomUUID()}@attndio.test`;
+    Object.assign(config.email, { from: 'attnd.io <noreply@attnd.io>', ownerAddress: owner });
     expect(routeRecipient(recipient)).toEqual({ to: recipient, redirectedFrom: null });
 
-    Object.assign(config.email, { from: 'Arrivio <onboarding@resend.dev>', ownerAddress: '' });
+    Object.assign(config.email, { from: 'attnd.io <onboarding@resend.dev>', ownerAddress: '' });
     expect(routeRecipient(recipient)).toEqual({ to: recipient, redirectedFrom: null });
 
     Object.assign(config.email, { ownerAddress: owner, sandboxFallback: false });

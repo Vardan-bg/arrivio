@@ -21,7 +21,7 @@ describe('code-defined email transport', () => {
     Object.assign(config.email, {
       provider: 'resend',
       resendApiKey: 'fake-key',
-      from: 'Arrivio <mail@example.com>',
+      from: 'attnd.io <mail@example.com>',
       quietHours: '',
       dailyLimit: 0,
       sandboxFallback: false,
@@ -39,7 +39,7 @@ describe('code-defined email transport', () => {
       ticketNumber: 'T-7',
       confirmationCode: '123456',
       timezone: 'UTC',
-      queueUrl: 'https://arrivio.app/en/queues/q1',
+      queueUrl: 'https://attnd.io/en/queues/q1',
     });
     expect(await sendMailResult({ ...mail, idempotencyKey: 'booking/test-1' })).toEqual({
       status: 'sent',
@@ -47,14 +47,14 @@ describe('code-defined email transport', () => {
     const request = vi.mocked(fetch).mock.calls[0][1]!;
     expect(request.headers).toMatchObject({ 'Idempotency-Key': 'booking/test-1' });
     expect(JSON.parse(String(request.body))).toEqual({
-      from: 'Arrivio <mail@example.com>',
+      from: 'attnd.io <mail@example.com>',
       to: [mail.to],
       subject: mail.subject,
       html: mail.html,
       text: mail.text,
       attachments: [
         {
-          filename: 'arrivio-logo.png',
+          filename: 'attndio-logo.png',
           content: EMAIL_LOGO_BASE64,
           content_type: 'image/png',
           content_id: EMAIL_LOGO_CID,

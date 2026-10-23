@@ -37,9 +37,9 @@ describe('Apply a reviewed Operations Room category configuration', () => {
   beforeAll(async () => {
     const stamp = Date.now();
     const users = await Promise.all([
-      createUser(`apply-owner-${stamp}@arrivio.test`, { isOwner: true }),
-      createUser(`apply-op-${stamp}@arrivio.test`, { isOperator: true }),
-      createUser(`apply-spare-${stamp}@arrivio.test`, { isOperator: true }),
+      createUser(`apply-owner-${stamp}@attndio.test`, { isOwner: true }),
+      createUser(`apply-op-${stamp}@attndio.test`, { isOperator: true }),
+      createUser(`apply-spare-${stamp}@attndio.test`, { isOperator: true }),
     ]);
     [owner, op, spare] = users.map((u) => u.id);
     ids.userIds.push(owner, op, spare);

@@ -18,7 +18,7 @@ async function freshUser(
   prefix: string,
   isOwner = false,
 ): Promise<{ id: string; token: string; email: string }> {
-  const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@arrivio.test`;
+  const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@attndio.test`;
   const user = await createUser(email, { isOwner });
   ids.userIds.push(user.id);
   return { id: user.id, token: fixtureToken(email), email };
@@ -99,7 +99,7 @@ describe.skipIf(!runIntegration)('attendance integration', () => {
       qrData?: string;
       recoveryCode?: string;
     };
-    expect(restoredAuthenticatedBody.qrData).toContain(`arrivio://attendance/${occurrenceId}/`);
+    expect(restoredAuthenticatedBody.qrData).toContain(`attndio://attendance/${occurrenceId}/`);
     expect(restoredAuthenticatedBody.recoveryCode).toMatch(/^[A-Z2-9]{8}$/);
 
     const second = await app.inject({
@@ -107,7 +107,7 @@ describe.skipIf(!runIntegration)('attendance integration', () => {
       url: `/api/attendance/occurrences/${occurrenceId}/rsvp`,
       payload: {
         firstName: 'Guest',
-        email: `guest-${Date.now()}@arrivio.test`,
+        email: `guest-${Date.now()}@attndio.test`,
         rsvpStatus: 'going',
       },
     });
@@ -124,7 +124,7 @@ describe.skipIf(!runIntegration)('attendance integration', () => {
     });
     expect(restoredGuest.statusCode).toBe(200);
     const restoredGuestBody = restoredGuest.json() as { qrData?: string; recoveryCode?: string };
-    expect(restoredGuestBody.qrData).toContain(`arrivio://attendance/${occurrenceId}/`);
+    expect(restoredGuestBody.qrData).toContain(`attndio://attendance/${occurrenceId}/`);
     expect(restoredGuestBody.recoveryCode).toMatch(/^[A-Z2-9]{8}$/);
   });
 

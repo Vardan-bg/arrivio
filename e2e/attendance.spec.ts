@@ -16,7 +16,7 @@ test.describe('attendance MVP', () => {
     await page.goto(`/attendance/${occurrenceId}`);
     await expect(page.getByText('Reserve your place')).toBeVisible();
     await page.getByPlaceholder('First name').fill('E2E Guest');
-    await page.getByPlaceholder('Email').fill(`attendance-e2e-${Date.now()}@arrivio.test`);
+    await page.getByPlaceholder('Email').fill(`attendance-e2e-${Date.now()}@attndio.test`);
     await page.getByText('RSVP', { exact: true }).click();
 
     await expect(page.getByText('Registration confirmed')).toBeVisible();
@@ -30,7 +30,7 @@ test.describe('attendance MVP', () => {
       {
         data: {
           firstName: 'Recovery E2E Guest',
-          email: `attendance-recovery-e2e-${Date.now()}@arrivio.test`,
+          email: `attendance-recovery-e2e-${Date.now()}@attndio.test`,
           rsvpStatus: 'going',
         },
       },
@@ -63,7 +63,7 @@ test.describe('attendance MVP', () => {
     );
     expect(occurrenceResponse.ok()).toBeTruthy();
     const occurrence = (await occurrenceResponse.json()).occurrence as { queueId: string };
-    const guestEmail = `attendance-staff-e2e-${Date.now()}@arrivio.test`;
+    const guestEmail = `attendance-staff-e2e-${Date.now()}@attndio.test`;
     const rsvpResponse = await request.post(
       `${apiUrl}/api/attendance/occurrences/${occurrenceId}/rsvp`,
       {

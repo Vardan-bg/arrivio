@@ -12,8 +12,8 @@ describe('operator queue list', () => {
 
   beforeAll(async () => {
     app = await getApp();
-    const owner = await createUser(`owner-operator-queues-${Date.now()}@arrivio.test`, { isOwner: true });
-    const operator = await createUser(`operator-queues-${Date.now()}@arrivio.test`, { isOperator: true });
+    const owner = await createUser(`owner-operator-queues-${Date.now()}@attndio.test`, { isOwner: true });
+    const operator = await createUser(`operator-queues-${Date.now()}@attndio.test`, { isOperator: true });
     ids.userIds.push(owner.id, operator.id);
     operatorToken = fixtureToken(operator.email);
 

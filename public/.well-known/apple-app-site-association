@@ -2,7 +2,7 @@
   "applinks": {
     "details": [
       {
-        "appIDs": ["REPLACE_WITH_APPLE_TEAM_ID.com.tanches.arrivio"],
+        "appIDs": ["REPLACE_WITH_APPLE_TEAM_ID.com.tanches.attndio"],
         "components": [{ "/": "*" }]
       }
     ]

@@ -23,7 +23,7 @@ const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as s
 const createdIntentIds: string[] = [];
 
 async function freshUser(prefix: string): Promise<{ id: string; token: string }> {
-  const u = await createUser(`${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@arrivio.test`);
+  const u = await createUser(`${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@attndio.test`);
   ids.userIds.push(u.id);
   return { id: u.id, token: fixtureToken(u.email) };
 }
@@ -41,7 +41,7 @@ describe('payments', () => {
 
   beforeAll(async () => {
     await getApp();
-    const owner = await createUser(`owner-p-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`owner-p-${Date.now()}@attndio.test`, { isOwner: true });
     ids.userIds.push(owner.id);
     ownerToken = fixtureToken(owner.email);
     const orgId = await createOrg(ownerToken, `org-p-${Date.now()}`);

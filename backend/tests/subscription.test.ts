@@ -24,7 +24,7 @@ describe('account subscription (H1-H3)', () => {
 
   beforeAll(async () => {
     await getApp();
-    const owner = await createUser(`owner-sub-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`owner-sub-${Date.now()}@attndio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
     ownerToken = fixtureToken(owner.email);

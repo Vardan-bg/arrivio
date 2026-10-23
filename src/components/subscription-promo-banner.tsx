@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 
-import { ArrivioLogo } from '@/components/arrivio-logo';
+import { AttndioLogo } from '@/components/attndio-logo';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -68,7 +68,7 @@ export function SubscriptionPromoBanner({
       ]}
     >
       <View style={styles.head}>
-        <ArrivioLogo size={20} color={theme.premium} />
+        <AttndioLogo size={20} color={theme.premium} />
         <ThemedText type="smallBold" style={{ color: theme.premium, flexShrink: 1 }}>
           {copy.title}
         </ThemedText>

@@ -32,7 +32,7 @@ beforeEach(() => {
   });
   jest
     .mocked(testAttendanceAnnouncement)
-    .mockResolvedValue({ queued: true, testRecipient: 'owner@arrivio.test' });
+    .mockResolvedValue({ queued: true, testRecipient: 'owner@attndio.test' });
   jest
     .mocked(sendAttendanceAnnouncement)
     .mockResolvedValue({ recipientCount: 2, duplicate: false });

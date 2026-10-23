@@ -41,17 +41,15 @@ beforeEach(() => {
     value: jest.fn(() => 'blob:launcher'),
   });
   Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: jest.fn() });
-  jest.mocked(kioskLauncher).mockImplementation((platform, _url, _paper, kind) => ({
-    filename:
-      kind === 'setup'
-        ? platform === 'windows'
-          ? 'Entrance Monitor Setup.cmd'
-          : 'Entrance Monitor Setup.sh'
-        : platform === 'windows'
-          ? 'Entrance Monitor.cmd'
-          : 'Entrance Monitor.sh',
-    content: 'launcher',
-  }));
+  jest.mocked(kioskLauncher).mockImplementation((platform, _url, _paper, kind, browser) => {
+    const browserPart = browser === 'firefox' ? ' (Firefox)' : '';
+    const base =
+      kind === 'setup' ? `Entrance Monitor Setup${browserPart}` : `Entrance Monitor${browserPart}`;
+    return {
+      filename: `${base}.${platform === 'windows' ? 'cmd' : 'sh'}`,
+      content: 'launcher',
+    };
+  });
 });
 afterEach(() => {
   jest.restoreAllMocks();
@@ -69,22 +67,29 @@ afterEach(() => {
 it('embeds the saved paper size when downloaded from the printer page', async () => {
   const paper = { widthMm: 50.8, heightMm: 88.9, marginMm: 3 };
   const ui = await render(<KioskLauncherDownloads queueId="queue-123" paper={paper} />);
-  await fireEvent.press(ui.getAllByText('queue.printing.launcherWindows')[0]);
+  await fireEvent.press(ui.getAllByText('queue.printing.launcherWindowsFirefox')[0]);
   expect(kioskLauncher).toHaveBeenCalledWith(
     'windows',
     'https://entrance.example:8092/en/monitor/queue-123',
     paper,
     'setup',
+    'firefox',
   );
+  expect(ui.getByText(/queue.printing.launcherFirefoxNote/)).toBeTruthy();
   expect(ui.getByText(/queue.printing.launcherPaper/)).toBeTruthy();
 });
 
-it.each(['windows', 'linux'] as const)(
-  'downloads setup and monitor files with the exact queue URL for %s',
-  async (platform) => {
+it.each([
+  ['windows', 'firefox', 'queue.printing.launcherWindowsFirefox'],
+  ['linux', 'firefox', 'queue.printing.launcherLinuxFirefox'],
+  ['windows', 'chrome', 'queue.printing.launcherWindowsChrome'],
+  ['linux', 'chrome', 'queue.printing.launcherLinuxChrome'],
+] as const)(
+  'downloads setup and monitor files with the exact queue URL for %s/%s',
+  async (platform, browser, label) => {
+    const ext = platform === 'windows' ? 'cmd' : 'sh';
+    const browserPart = browser === 'firefox' ? ' (Firefox)' : '';
     const ui = await render(<KioskLauncherDownloads queueId="queue-123" />);
-    const label =
-      platform === 'windows' ? 'queue.printing.launcherWindows' : 'queue.printing.launcherLinux';
     const buttons = ui.getAllByText(label);
 
     await fireEvent.press(buttons[0]);
@@ -93,10 +98,9 @@ it.each(['windows', 'linux'] as const)(
       'https://entrance.example:8092/en/monitor/queue-123',
       undefined,
       'setup',
+      browser,
     );
-    expect(link.download).toBe(
-      platform === 'windows' ? 'Entrance Monitor Setup.cmd' : 'Entrance Monitor Setup.sh',
-    );
+    expect(link.download).toBe(`Entrance Monitor Setup${browserPart}.${ext}`);
 
     await fireEvent.press(buttons[1]);
     expect(kioskLauncher).toHaveBeenLastCalledWith(
@@ -104,10 +108,9 @@ it.each(['windows', 'linux'] as const)(
       'https://entrance.example:8092/en/monitor/queue-123',
       undefined,
       'monitor',
+      browser,
     );
-    expect(link.download).toBe(
-      platform === 'windows' ? 'Entrance Monitor.cmd' : 'Entrance Monitor.sh',
-    );
+    expect(link.download).toBe(`Entrance Monitor${browserPart}.${ext}`);
     expect(link.click).toHaveBeenCalledTimes(2);
   },
 );

@@ -126,7 +126,7 @@ describe('generateSeo', () => {
       locale: 'en',
       availableLocales: AVAILABLE,
     });
-    expect(meta.title).toBe('Bella Dental · Arrivio');
+    expect(meta.title).toBe('Bella Dental · attnd.io');
     expect(meta.description).toBe('A friendly clinic');
     expect(meta.canonical).toBe(`${SITE_URL}/en/org/org-1`);
     expect(meta.robots).toBe('index,follow');
@@ -145,7 +145,7 @@ describe('generateSeo', () => {
       locale: 'hy',
       availableLocales: AVAILABLE,
     });
-    expect(meta.title).toBe('Բելլա · Arrivio');
+    expect(meta.title).toBe('Բելլա · attnd.io');
     expect(meta.canonical).toBe(`${SITE_URL}/hy/org/org-1`);
     expect(meta.alternates.map((a) => a.hreflang).sort()).toEqual(['en', 'hy', 'x-default']);
   });
@@ -253,7 +253,7 @@ describe('generateSeo', () => {
         path: '/features',
         name: 'Subscription features',
         description: 'Desc',
-        faq: [{ question: 'Is Arrivio free?', answer: 'Yes.' }],
+        faq: [{ question: 'Is attnd.io free?', answer: 'Yes.' }],
       },
       locale: 'en',
       availableLocales: AVAILABLE,
@@ -262,7 +262,7 @@ describe('generateSeo', () => {
     expect(faq).toBeDefined();
     expect((faq?.mainEntity as { name: string; acceptedAnswer: { text: string } }[])[0]).toEqual({
       '@type': 'Question',
-      name: 'Is Arrivio free?',
+      name: 'Is attnd.io free?',
       acceptedAnswer: { '@type': 'Answer', text: 'Yes.' },
     });
 
@@ -325,7 +325,7 @@ describe('lifecycle restrictions preserve localized SEO metadata', () => {
       ]) {
         const meta = generateSeo({ entity, locale: 'en', availableLocales: AVAILABLE });
         expect(meta.robots).toBe('noindex,follow');
-        expect(meta.title).toContain('Arrivio');
+        expect(meta.title).toContain('attnd.io');
         expect(meta.jsonLd.length).toBeGreaterThan(0);
         expect(meta.canonical).toContain('/en/');
       }

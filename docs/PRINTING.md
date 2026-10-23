@@ -6,15 +6,17 @@ all entrance machines. The hint shows the printer setup address to open on the
 monitor machine, signed in with that queue's monitor account.
 
 The main monitor view has no printer setup button, selection or test controls.
-Two launcher files are provided: **Entrance Monitor Setup** opens the monitor
-sign-in with the `printer=1` destination, which continues to **Printer setup**
-at `/{locale}/monitor/{queueId}/printer` in a normal browser window, so the
-system print dialog (and its paper choice) is available. **Entrance Monitor**
-opens the entrance console in fullscreen kiosk mode. The setup file has no link
-to the monitor page: close it after configuring, then run the monitor file. The
-monitor role/queue guard protects the setup route; disabled printing redirects
-back to the console. Printer and badge-name preferences save immediately for
-that queue on that machine. They never set the queue's automatic-print policy.
+Two launcher files are provided per browser. **Firefox** prints without the
+print-preview flash; Chrome and Edge may flash the preview briefly.
+**Entrance Monitor Setup** opens the monitor sign-in with the `printer=1`
+destination, which continues to **Printer setup** at
+`/{locale}/monitor/{queueId}/printer` in a normal browser window, so the system
+print dialog (and its paper choice) is available. **Entrance Monitor** opens
+the entrance console in fullscreen kiosk mode. The setup file has no link to the
+monitor page: close it after configuring, then run the monitor file. The monitor
+role/queue guard protects the setup route; disabled printing redirects back to
+the console. Printer and badge-name preferences save immediately for that queue
+on that machine. They never set the queue's automatic-print policy.
 
 - Booking / legacy queue: print automatically after successful walk-in issue or
   ticket confirmation (keypad or QR). Repeat confirmations in the current tab
@@ -60,7 +62,7 @@ launcher additionally locks `PrintHeaderFooter` off for the kiosk profile.
 paper size, so a test print from the **Setup** launcher (a normal window) is the
 reliable way to check the receipt layout. The **Monitor** launcher uses
 `--kiosk-printing`, which bypasses that dialog and reuses the profile's saved
-print media; the saved Arrivio paper size only shapes the document and does not
+print media; the saved attnd.io paper size only shapes the document and does not
 change the printer default. If kiosk prints come out on A4, set the receipt
 paper (for example 80 × 100 mm) as the default media for that printer in the
 operating system/driver. Browsers cannot change printer defaults from a page.
@@ -71,17 +73,19 @@ Chrome and Edge desktop 144+ support the `SilentPrintingEnabled` browser policy.
 With it enabled, print preview closes automatically and the browser prints to
 its default printer with default settings. Configure the actual ticket printer
 and matching paper size as defaults first; a default Save as PDF destination
-saves files instead of producing tickets. Arrivio's **Print automatically**
+saves files instead of producing tickets. attnd.io's **Print automatically**
 controls when to issue a print job; it cannot enable browser policies itself.
 No silent-printing policy is installed. A paper-aware launcher writes only the
-per-user default-page-size value described below.
+per-user default-page-size value described below. Firefox uses its own silent
+mode and does not show the print-preview flash (see below).
 
 ### Entrance Monitor launchers
 
-Download **Entrance Monitor Setup** and **Entrance Monitor** (Windows `.cmd` or
-Linux `.sh`) from **Entrance monitor** in queue settings, or from the monitor's
-Printer setup page. Both embed that queue's public monitor URL and use a
-separate `ArrivioKiosk` browser profile. No login credentials are embedded.
+Download the **Firefox** pair or the **Chrome/Edge** pair, each with **Entrance
+Monitor Setup** and **Entrance Monitor** (Windows `.cmd` or Linux `.sh`), from
+**Entrance monitor** in queue settings or from the monitor's Printer setup page.
+Firefox is listed first. Both pairs embed that queue's public monitor URL and use
+a separate dedicated browser profile. No login credentials are embedded.
 
 - **Setup** opens the monitor sign-in and continues to the printer page in a
   normal window. It has no link to the monitor page. Sign in as the monitor,
@@ -96,7 +100,7 @@ dialog and for `--kiosk-printing`, provided the selected printer advertises
 that media; otherwise Chrome ignores the policy and the driver default wins.
 The same launcher sets `PrintHeaderFooter` to false, removing the browser's
 page number and page URL (the setting is then locked for that Windows user).
-It also updates the `ArrivioKiosk` profile's last-used print state
+It also updates the `AttndioKiosk` profile's last-used print state
 (`print_preview_sticky_settings`) to the matching driver media. That matters
 because `--kiosk-printing` reuses the profile's saved print settings: if the
 last test printed A4, silent jobs keep using A4 even when the document asks
@@ -117,12 +121,26 @@ do not set any policy; re-download from the printer page after choosing the
 size. Use a LAN/Tailscale/hosted URL reachable from the entrance computer; a
 localhost URL only works on the application host.
 
+### Firefox launchers (no preview flash)
+
+The Firefox pair uses a separate `AttndioFirefox` profile. Setup writes
+`print.always_print_silent=false` once so the printer and paper can be chosen;
+Monitor writes it true, adds `-kiosk`, and sets
+`print.show_print_progress=false`. The launcher also blanks browser
+headers/footers and page margins and disables first-run/update prompts. Firefox
+stores per-printer paper settings in that profile: choose the printer and paper
+once in Setup, then Monitor prints silently with them. No Chrome policy or
+`Preferences` editing is involved. Firefox rendering can differ from Chrome;
+verify the receipt and test the physical printer.
+
 Windows discovers Chrome in its standard per-user/Program Files locations,
-registered App Paths, then PATH. Linux tries `google-chrome`,
-`google-chrome-stable`, `chromium` and `chromium-browser` on PATH. Set
-`ARRIVIO_CHROME` to a full executable path for nonstandard installations.
-The launchers do not install a browser or close any existing browser windows.
-Downloads from the printer page write only the per-user values described above.
+registered App Paths, then PATH. Firefox uses the standard Mozilla installation
+locations and PATH. Linux tries `google-chrome`, `google-chrome-stable`,
+`chromium` and `chromium-browser`, and Firefox/Firefox ESR on PATH. Set
+`ATTNDIO_CHROME` or `ATTNDIO_FIREFOX` to a full executable path for nonstandard
+installations. The launchers do not install a browser or close any existing
+browser windows. Downloads from the printer page write only the per-user values
+described above.
 
 First run **Entrance Monitor Setup** from the dedicated profile. Sign in as the
 monitor, configure and test the physical default printer and paper, then close
@@ -130,27 +148,31 @@ the window. Test prints there use the system print dialog, so choose the
 receipt paper in it. Silent printing in **Entrance Monitor** does not read that
 dialog choice: it reuses the profile's saved media, so set the receipt paper as
 the printer/OS default before relying on automatic printing. Browser login and
-device-local preferences from your regular profile are not inherited. Close
-the Setup window before starting Monitor so Chrome starts with the kiosk flags.
-Both files share the same profile; Alt+F4 exits kiosk mode. After the first
-manual sign-in, Arrivio restores the saved monitor session on later launches
-while its token is valid (currently 7 days from sign-in). Expiry, signing out or
-clearing the profile requires another sign-in. The files never store a password
-or bypass authentication.
+device-local preferences from your regular profile are not inherited. Close the
+Setup window before starting Monitor so the browser starts with its kiosk/silent
+settings. Both files of a browser pair share that browser's profile; Alt+F4
+exits kiosk mode. After the first manual sign-in, attnd.io restores the saved
+monitor session on later launches while its token is valid (currently 7 days
+from sign-in). Expiry, signing out or clearing the profile requires another
+sign-in. The files never store a password or bypass authentication.
 
 ```powershell
+& '.\Entrance Monitor Setup (Firefox).cmd'
+& '.\Entrance Monitor (Firefox).cmd'
 & '.\Entrance Monitor Setup.cmd'
 & '.\Entrance Monitor.cmd'
 ```
 
 ```sh
+bash 'Entrance Monitor Setup (Firefox).sh'
+bash 'Entrance Monitor (Firefox).sh'
 bash 'Entrance Monitor Setup.sh'
 bash 'Entrance Monitor.sh'
 ```
 
 Generic versions are included under `public/launchers/` (setup and monitor for
-each platform); they ask for the monitor URL when run. Page-generated downloads
-already contain it. Flatpak or other
+each platform and browser; Firefox files first); they ask for the monitor URL
+when run. Page-generated downloads already contain it. Flatpak or other
 restricted Linux packages may need a permitted profile path or a standard
 Chrome installation. Actual browser and physical-printer checks remain necessary.
 After changing the generator, regenerate these generic files with the backend's

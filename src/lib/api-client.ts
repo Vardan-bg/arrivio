@@ -2,7 +2,7 @@ import { beginRequest, endRequest } from '@/lib/net-activity';
 import { getToken } from '@/lib/token-store';
 
 /**
- * HTTP client for the Arrivio backend (Fastify). Sends the Supabase Auth
+ * HTTP client for the attnd.io backend (Fastify). Sends the Supabase Auth
  * access token as a Bearer token; the backend verifies it server-side.
  * Business-critical operations (payments, booking writes) go through here,
  * not through PostgREST.

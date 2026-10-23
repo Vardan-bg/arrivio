@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { PageBlockDragProps, PageRowDropProps } from './page-block-drag';
 
-const mime = 'application/x-arrivio-page-block';
+const mime = 'application/x-attndio-page-block';
 
 export function PageBlockDrag({
   id,

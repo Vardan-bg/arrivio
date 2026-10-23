@@ -11,7 +11,7 @@ describe('queue creation (translations-only content)', () => {
   let orgId = '';
 
   beforeAll(async () => {
-    const owner = await createUser(`qc-owner-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`qc-owner-${Date.now()}@attndio.test`, { isOwner: true });
     ownerId = owner.id;
     ids.userIds.push(owner.id);
     ownerToken = fixtureToken(owner.email);
@@ -56,7 +56,7 @@ describe('queue creation (translations-only content)', () => {
 
   it('refuses a caller who is not a queue owner', async () => {
     const app = await getApp();
-    const plain = await createUser(`qc-plain-${Date.now()}@arrivio.test`, {});
+    const plain = await createUser(`qc-plain-${Date.now()}@attndio.test`, {});
     ids.userIds.push(plain.id);
     const token = fixtureToken(plain.email);
     const res = await app.inject({
@@ -70,7 +70,7 @@ describe('queue creation (translations-only content)', () => {
 
   it('refuses attaching a queue to an organization the caller does not own', async () => {
     const app = await getApp();
-    const other = await createUser(`qc-other-${Date.now()}@arrivio.test`, { isOwner: true });
+    const other = await createUser(`qc-other-${Date.now()}@attndio.test`, { isOwner: true });
     ids.userIds.push(other.id);
     const otherToken = fixtureToken(other.email);
     const otherOrgId = await createOrg(otherToken, 'Other Org');
@@ -269,7 +269,7 @@ describe('queue creation (translations-only content)', () => {
       select count(*)::int as count from attendance_occurrences where queue_id = ${clone.id}`;
     expect(Number(cloneOccurrences[0].count)).toBe(0);
 
-    const outsider = await createUser(`qc-dupe-${Date.now()}@arrivio.test`, {});
+    const outsider = await createUser(`qc-dupe-${Date.now()}@attndio.test`, {});
     ids.userIds.push(outsider.id);
     const forbidden = await app.inject({
       method: 'POST',

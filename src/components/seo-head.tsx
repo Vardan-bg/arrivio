@@ -19,7 +19,7 @@ export function serializePublicJson(data: unknown): string {
 function isSpaShell(): boolean {
   if (typeof document === 'undefined') return false;
   return Boolean(
-    (globalThis as typeof globalThis & { __ARRIVIO_SPA_SHELL__?: boolean }).__ARRIVIO_SPA_SHELL__,
+    (globalThis as typeof globalThis & { __ATTNDIO_SPA_SHELL__?: boolean }).__ATTNDIO_SPA_SHELL__,
   );
 }
 

@@ -28,7 +28,7 @@ describe('rls narrowing', () => {
 
   beforeAll(async () => {
     await getApp();
-    const owner = await createUser(`owner-rls-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`owner-rls-${Date.now()}@attndio.test`, { isOwner: true });
     userId = owner.id;
     ids.userIds.push(owner.id);
     const token = fixtureToken(owner.email);

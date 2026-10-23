@@ -1,4 +1,4 @@
-# Arrivio — Development Plan
+# attnd.io — Development Plan
 
 > Derived from q-master (TASKS.md, ARCHITECTURE.md, data-model.puml) parity analysis, adapted to
 > Expo + Supabase stack. Written 2026-07-21.

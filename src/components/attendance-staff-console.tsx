@@ -1,3 +1,4 @@
+import { parseAppQr } from '@/lib/brand';
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -158,12 +159,12 @@ export function AttendanceStaffConsole({
 
   async function handleScan(data: string) {
     setShowScanner(false);
-    const match = data.match(/^arrivio:\/\/attendance\/([^/]+)\/(.+)$/);
-    if (!match || match[1] !== occurrence?.id) {
+    const match = parseAppQr(data, 'attendance');
+    if (!match || match.id !== occurrence?.id) {
       setResult({ ok: false, message: t('attendance.invalidQr') });
       return;
     }
-    await runCheckIn({ qrSecret: match[2] });
+    await runCheckIn({ qrSecret: match.credential });
   }
 
   async function handleRowAction(
@@ -276,7 +277,7 @@ export function AttendanceStaffConsole({
               const link =
                 Platform.OS === 'web' && typeof window !== 'undefined'
                   ? `${window.location.origin}${lhref('/events/')}${occurrence.id}`
-                  : `arrivio://attendance/${occurrence.id}`;
+                  : `attndio://attendance/${occurrence.id}`;
               void copyText(link);
             }}
           />

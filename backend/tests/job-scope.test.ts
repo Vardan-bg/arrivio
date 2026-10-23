@@ -33,7 +33,7 @@ describe('ai job scope isolation', () => {
     await getApp();
     // The processed job saves a (mock) draft for hy; capture the real row.
     draftsBefore = await snapshotLanguageResources(['hy']);
-    const user = await createUser(`scope-${Date.now()}@arrivio.test`);
+    const user = await createUser(`scope-${Date.now()}@attndio.test`);
     userId = user.id;
     ids.userIds.push(user.id);
     mockedChat.mockImplementation(async ({ input }) => {

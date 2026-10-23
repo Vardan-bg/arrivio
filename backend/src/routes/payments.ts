@@ -136,7 +136,7 @@ export async function paymentRoutes(app: FastifyInstance) {
       amount: intent.amount,
       currency: intent.currency,
       orderId,
-      description: 'Arrivio booking',
+      description: 'attnd.io booking',
       backUrl: `${config.publicApiUrl}/api/payments/ameria/callback`,
       opaque: intent.id,
     });

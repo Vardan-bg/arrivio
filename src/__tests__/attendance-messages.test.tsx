@@ -32,7 +32,7 @@ beforeEach(() => {
         nextAttemptAt: null,
         sentAt: null,
         recipientName: 'Guest',
-        recipientEmail: 'guest@arrivio.test',
+        recipientEmail: 'guest@attndio.test',
       },
     ],
   });

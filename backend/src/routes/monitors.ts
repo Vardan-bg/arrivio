@@ -6,7 +6,7 @@ import { webUrl } from '../lib/urls';
 import { getStaffRole } from '../lib/tickets';
 import { gotrueCreateUser, gotrueDeleteUser, gotrueUpdateUserPassword } from '../lib/gotrue';
 
-const MONITOR_DOMAIN = '@arrivio.app';
+const MONITOR_DOMAIN = '@attnd.io';
 
 function monitorEmail(queueId: string): string {
   return `qm-${queueId.slice(0, 8)}${MONITOR_DOMAIN}`;

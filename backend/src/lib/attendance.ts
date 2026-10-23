@@ -1,3 +1,4 @@
+import { APP_SCHEME } from '../shared/brand';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type postgres from 'postgres';
 import type { TransactionSql } from 'postgres';
@@ -1103,7 +1104,7 @@ export async function getRegistration(
     ok: true,
     occurrence,
     registration: mapRegistration(row),
-    qrData: qrSecret ? `arrivio://attendance/${row.occurrence_id}/${qrSecret}` : undefined,
+    qrData: qrSecret ? `${APP_SCHEME}://attendance/${row.occurrence_id}/${qrSecret}` : undefined,
     recoveryCode: recoveryCode ?? undefined,
   };
 }
@@ -1269,7 +1270,7 @@ export async function rsvp(
         occurrence,
         payload: {
           registration: mapRegistration(registration),
-          qrData: `arrivio://attendance/${occurrenceId}/${qrSecret}`,
+          qrData: `${APP_SCHEME}://attendance/${occurrenceId}/${qrSecret}`,
           recoveryCode,
           ...(input.userId ? {} : { manageToken }),
         },

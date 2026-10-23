@@ -12,7 +12,7 @@ jest.mock('@/lib/storage', () => ({
 
 const originalFetch = global.fetch;
 const originalUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const manifestKey = 'arrivio.i18n.manifest';
+const manifestKey = 'attndio.i18n.manifest';
 let values: Map<string, string>;
 let fetchMock: jest.Mock;
 let storage: typeof import('@/lib/storage').storage;
@@ -31,7 +31,7 @@ beforeEach(() => {
   jest.resetModules();
   jest.clearAllMocks();
   storage = jest.requireMock('@/lib/storage').storage;
-  process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://locales.arrivio.test';
+  process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://locales.attndio.test';
   values = new Map();
   jest.mocked(storage.get).mockImplementation(async (key) => values.get(key) ?? null);
   jest.mocked(storage.set).mockImplementation(async (key, value) => {
@@ -130,7 +130,7 @@ it('loads the existing published Spanish resource instead of a bundled copy', as
   const runtime = jest.requireActual<typeof import('@/lib/i18n/runtime')>('@/lib/i18n/runtime');
   expect(await runtime.ensureLocaleResources('es')).toBe(true);
   expect(fetchMock).toHaveBeenCalledWith(
-    'https://locales.arrivio.test/storage/v1/object/public/locales/es.v1.json',
+    'https://locales.attndio.test/storage/v1/object/public/locales/es.v1.json',
   );
   expect(jest.requireMock('@/i18n').default.addResourceBundle).toHaveBeenCalledWith(
     'es',
@@ -147,4 +147,21 @@ it('does not load Spanish when it is absent from the published manifest', async 
   expect(await runtime.ensureLocaleResources('es')).toBe(false);
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(jest.requireMock('@/i18n').default.addResourceBundle).not.toHaveBeenCalled();
+});
+
+it('rebrands already cached locale resources without fetching or publishing a replacement', async () => {
+  const spanish = { common: { appName: 'Arrivio' }, features: { title: 'Abrir Arrivio' } };
+  values.set(manifestKey, JSON.stringify({ at: Date.now(), manifest: manifest(['es']) }));
+  values.set('attndio.i18n.es', JSON.stringify({ version: 'v1', data: spanish }));
+  const runtime = jest.requireActual<typeof import('@/lib/i18n/runtime')>('@/lib/i18n/runtime');
+  expect(await runtime.ensureLocaleResources('es')).toBe(true);
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(jest.requireMock('@/i18n').default.addResourceBundle).toHaveBeenCalledWith(
+    'es',
+    'translation',
+    { common: { appName: 'attnd.io' }, features: { title: 'Abrir attnd.io' } },
+    true,
+    true,
+  );
+  expect(JSON.parse(values.get('attndio.i18n.es')!).data).toEqual(spanish);
 });

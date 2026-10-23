@@ -1,4 +1,4 @@
-# Arrivio — Multilingual Content & Automated SEO Implementation Plan
+# attnd.io — Multilingual Content & Automated SEO Implementation Plan
 
 > **Status (2026-10): implemented and merged to `main`.** Phases 2–6 are done,
 > Phase 7 is partial, Phase 8 shipped in a different shape than planned — see §0.
@@ -58,7 +58,7 @@ Content-Type entry for the chosen host.
 
 ## 1. Executive summary
 
-Arrivio today is an **authenticated, single-language, SPA-on-web Expo Router app** with a
+attnd.io today is an **authenticated, single-language, SPA-on-web Expo Router app** with a
 separate Fastify + Postgres backend. There is **no SEO code of any kind** and **no
 anonymous public route surface** except the event/RSVP page. That is the central fact this
 plan is built around: most "SEO" work is not adding meta tags, it is **opening a public,
@@ -179,7 +179,7 @@ Key tables (columns abbreviated):
   `GET /api/attendance/occurrences/:id` (single), `GET /api/attendance/queues/:queueId/occurrences/next`.
   Org/queue **reads** on the client go through PostgREST via `src/lib/supabase.ts`
   (`src/lib/api/browse.ts`, `src/lib/api/queues.ts`, `src/lib/api/organizations.ts`).
-- `src/lib/api-client.ts` = `apiFetch` for backend calls; attaches `arrivio.auth-token`.
+- `src/lib/api-client.ts` = `apiFetch` for backend calls; attaches `attndio.auth-token`.
 - `src/lib/supabase.ts` injects the backend token into every supabase-js request via
   `global.fetch` and **throws at import if `EXPO_PUBLIC_SUPABASE_URL/ANON_KEY` are missing**;
   it calls `getToken()` (AsyncStorage) on every request → **not SSR-safe as-is**.
@@ -488,7 +488,7 @@ route, move sitemap/robots from build files to `+api.ts`.
 - **Persistence**: use the existing `profiles.locale` for signed-in users (wire it through
   `backend/src/routes/auth.ts#getProfile` and `src/contexts/auth.tsx#toProfile`, replacing the
   hardcoded `'en'`) and AsyncStorage for anonymous/device preference. Store one key, e.g.
-  `arrivio.uiLocale`.
+  `attndio.uiLocale`.
 - **Resolution order** (deterministic, documented):
   1. explicit `?`/URL locale (public web pages) — wins that page;
   2. persisted preference (profile.locale / AsyncStorage);
@@ -533,7 +533,7 @@ route, move sitemap/robots from build files to `+api.ts`.
 ### 8.2 Metadata fields (all derived)
 | Field | Source |
 |---|---|
-| document title | `formatTitle(pageType, entity, locale)` — entity name + deterministic suffix (e.g. `"{name} · {city} · Arrivio"`) |
+| document title | `formatTitle(pageType, entity, locale)` — entity name + deterministic suffix (e.g. `"{name} · {city} · attnd.io"`) |
 | meta description | translated `description`; fallback: deterministic template from category/city/mode |
 | og:title / og:description | same as title/description |
 | og:image | image variant (§10): entity cover → org logo raster → generated brand card |

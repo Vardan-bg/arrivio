@@ -8,7 +8,7 @@ import type {
 import { SITE_URL, localizedUrl } from '@/lib/seo/site';
 import { publicHttpUrl } from '@/lib/discoverability';
 
-const SITE_NAME = 'Arrivio';
+const SITE_NAME = 'attnd.io';
 
 /** Brand fallback image for pages without a cover (social + schema). */
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-default.png`;
@@ -277,7 +277,7 @@ export function webSiteJsonLd(locale: string): JsonLd {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: SITE_NAME,
-    alternateName: 'Arrivio — queues, bookings & events',
+    alternateName: 'attnd.io — queues, bookings & events',
     url: localizedUrl(locale, '/'),
     inLanguage: locale,
     publisher: {

@@ -393,7 +393,7 @@ export function OperationsRoom({
           >
             {!condensed && (
               <ThemedText type="small" style={{ color: theme.brand }}>
-                ARRIVIO / PRO
+                attnd.io / PRO
               </ThemedText>
             )}
             <ThemedText

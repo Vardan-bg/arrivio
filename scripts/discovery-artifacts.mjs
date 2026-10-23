@@ -60,7 +60,7 @@ export function writeDiscoveryArtifacts(dist, entries, origin, options = {}) {
   };
   const dir = join(dist, '.well-known');
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'arrivio-discovery.json'), JSON.stringify(manifest) + '\n');
+  writeFileSync(join(dir, 'attndio-discovery.json'), JSON.stringify(manifest) + '\n');
   const docs = pages.filter((page) => page.document?.eligible).slice(0, 50);
   const entryLinks = pages
     .filter((page) =>
@@ -70,7 +70,7 @@ export function writeDiscoveryArtifacts(dist, entries, origin, options = {}) {
   const clean = (value) => value.replace(/[\r\n\[\]]/g, ' ').trim();
   writeFileSync(
     join(dist, 'llms.txt'),
-    `# Arrivio\n\n> Public organizations, services and dated events. Follow the linked public pages for authoritative current facts.\n\n## Discover\n\n${entryLinks.join('\n')}\n\n## Public pages\n\n${docs.map(({ document, url }) => `- [${clean(document.title)} (${document.locale})](${url})`).join('\n')}\n`,
+    `# attnd.io\n\n> Public organizations, services and dated events. Follow the linked public pages for authoritative current facts.\n\n## Discover\n\n${entryLinks.join('\n')}\n\n## Public pages\n\n${docs.map(({ document, url }) => `- [${clean(document.title)} (${document.locale})](${url})`).join('\n')}\n`,
   );
   if (options.indexNowKey) {
     if (!/^[a-zA-Z0-9-]{8,128}$/.test(options.indexNowKey)) throw new Error('Invalid INDEXNOW_KEY');

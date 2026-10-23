@@ -189,7 +189,7 @@ export async function accountRoutes(app: FastifyInstance) {
         amount,
         currency: 'USD',
         orderId,
-        description: 'Arrivio subscription',
+        description: 'attnd.io subscription',
         backUrl: `${config.publicApiUrl}/api/payments/ameria/callback`,
         opaque: intent.id,
       });

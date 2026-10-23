@@ -22,7 +22,7 @@ describe('existing analytics measured employee attribution', () => {
     unknownOp = '';
   beforeAll(async () => {
     const suffix = Date.now();
-    const owner = await createUser(`analytics-owner-${suffix}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`analytics-owner-${suffix}@attndio.test`, { isOwner: true });
     ids.userIds.push(owner.id);
     token = await login(owner.email);
     org = await createOrg(token, 'Measured analytics');
@@ -33,7 +33,7 @@ describe('existing analytics measured employee attribution', () => {
     await sql`update account_subscriptions set plan_id='premium' where owner_id=${owner.id} and kind='owner'`;
     const operators = [];
     for (const name of ['a', 'b', 'unknown']) {
-      const operator = await createUser(`analytics-${name}-${suffix}@arrivio.test`, {
+      const operator = await createUser(`analytics-${name}-${suffix}@attndio.test`, {
         isOperator: true,
       });
       ids.userIds.push(operator.id);

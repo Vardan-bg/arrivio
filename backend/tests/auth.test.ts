@@ -14,7 +14,7 @@ describe('auth', () => {
 
   beforeAll(async () => {
     await getApp();
-    email = `auth-${Date.now()}@arrivio.test`;
+    email = `auth-${Date.now()}@attndio.test`;
   });
 
   afterAll(async () => {
@@ -75,7 +75,7 @@ describe('auth', () => {
     const unknown = await app.inject({
       method: 'POST',
       url: '/api/auth/login',
-      payload: { email: `nope-${Date.now()}@arrivio.test`, password },
+      payload: { email: `nope-${Date.now()}@attndio.test`, password },
     });
     expect(unknown.statusCode).toBe(401);
   });
@@ -110,7 +110,7 @@ describe('auth', () => {
     const missing = await app.inject({
       method: 'POST',
       url: '/api/auth/email-exists',
-      payload: { email: `nope-${Date.now()}@arrivio.test` },
+      payload: { email: `nope-${Date.now()}@attndio.test` },
     });
     expect((missing.json() as { exists: boolean }).exists).toBe(false);
   });

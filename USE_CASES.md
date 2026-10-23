@@ -1,9 +1,9 @@
-# Arrivio Use Cases — businesses and events we onboard and advertise to
+# attnd.io Use Cases — businesses and events we onboard and advertise to
 
 Status: working catalog (outreach + onboarding + launch seeding)
 Last updated: 2026-10-09
 
-This file lists the concrete business and event types Arrivio targets, grouped by
+This file lists the concrete business and event types attnd.io targets, grouped by
 the browse categories in `src/lib/constants/categories.ts`. It is the source for
 outreach lists, onboarding demos, and the seed content of a new city.
 
@@ -325,7 +325,7 @@ volume, we add a category value (additive, no migration of existing data).
 
 ## Not a fit (skip in outreach for now)
 
-- **Ticket sales with online payment** — Arrivio takes no ticket money; paid
+- **Ticket sales with online payment** — attnd.io takes no ticket money; paid
   items are displayed with "pay at the venue". No chargebacks, no payouts.
 - **Seat maps / reserved seating** — capacity-based check-in only.
 - **Hotels & accommodation** — room-night inventory is a different product.

@@ -46,7 +46,7 @@ export function renderEmail(layout: EmailLayout): { html: string; text: string }
   const url = layout.action ? safeWebUrl(layout.action.url) : null;
   const action = layout.action && url ? { ...layout.action, url } : null;
   const text = [
-    'Arrivio',
+    'attnd.io',
     heading,
     ...paragraphs,
     ...details.map((detail) =>
@@ -80,10 +80,10 @@ export function renderEmail(layout: EmailLayout): { html: string; text: string }
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px;">
             <tr>
               <td style="padding:0 10px 0 0;vertical-align:middle;">
-                <img src="cid:${EMAIL_LOGO_CID}" width="38" height="37" alt="Arrivio" style="display:block;width:38px;height:37px;border:0;outline:none;text-decoration:none;">
+                <img src="cid:${EMAIL_LOGO_CID}" width="38" height="37" alt="attnd.io" style="display:block;width:38px;height:37px;border:0;outline:none;text-decoration:none;">
               </td>
               <td style="vertical-align:middle;">
-                <span style="color:#16836c;font-size:25px;line-height:1.2;font-weight:700;letter-spacing:-1px;">arrivio</span>
+                <span style="color:#16836c;font-size:25px;line-height:1.2;font-weight:700;letter-spacing:-1px;">attnd.io</span>
               </td>
             </tr>
           </table>

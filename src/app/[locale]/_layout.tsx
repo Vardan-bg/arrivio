@@ -1,13 +1,12 @@
 import { Redirect, Stack, useLocalSearchParams, usePathname } from 'expo-router';
 import { Fragment, useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { HeaderLeft } from '@/components/header-left';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
 import { LocationChip } from '@/components/location-chip';
 import { NoIndexHead } from '@/components/no-index-head';
-import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useLocale } from '@/contexts/locale';
 import { useAuth } from '@/contexts/auth';
@@ -79,7 +78,6 @@ export default function LocaleLayout() {
           headerLeft: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: Spacing.three }}>
               <HeaderLeft />
-              <ThemedText style={styles.brand}>Arrivio</ThemedText>
               {isHome ? <LocationChip /> : null}
             </View>
           ),
@@ -114,7 +112,3 @@ export default function LocaleLayout() {
   return instance ? <I18nextProvider i18n={instance}>{tree}</I18nextProvider> : tree;
 }
 
-const styles = StyleSheet.create({
-  // Match the native header title size (the wordmark replaces the centered title).
-  brand: { fontSize: 17, fontWeight: '600' },
-});

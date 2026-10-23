@@ -1,3 +1,4 @@
+import { parseAppQr } from '@/lib/brand';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet } from 'react-native';
@@ -257,12 +258,12 @@ function VerifyTab({
 
   async function handleScanResult(data: string) {
     setShowScanner(false);
-    const match = data.match(/^arrivio:\/\/verify\/([^/]+)\/(.+)$/);
-    if (!match || match[1] !== queueId) {
+    const match = parseAppQr(data, 'verify');
+    if (!match || match.id !== queueId) {
       setResult({ ok: false, msg: t('queue.verifyFail') });
       return;
     }
-    await confirmTicket(match[2]);
+    await confirmTicket(match.credential);
   }
 
   return (

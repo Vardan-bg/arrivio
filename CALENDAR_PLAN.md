@@ -1,4 +1,4 @@
-# Arrivio Calendar — Backlog Plan
+# attnd.io Calendar — Backlog Plan
 
 Status: **backlog proposal** — nothing implemented, no migrations, no dependencies added.
 Actionable index: `TASKS.md` §M. Last updated: 2026-10-18 (attendance status reconciliation)
@@ -42,7 +42,7 @@ Related: `TASKS.md` §M (task breakdown), `ATTENDANCE_MODE_PLAN.md` (recurrence/
 
 ## 1. Product vision and primary scenarios
 
-Arrivio owns the calendar experience and remains the source of truth. External providers
+attnd.io owns the calendar experience and remains the source of truth. External providers
 (Google, Outlook, Apple) are optional mirrors and export targets, never dependencies.
 
 Primary scenarios:
@@ -134,7 +134,7 @@ external-calendar links. **Grep for `ics`/`webcal`/RRULE across the repo: none.*
 
 ## 3. Product principles (proposed, treat as invariants once accepted)
 
-1. **Source of truth: Arrivio DB.** The calendar never holds state.
+1. **Source of truth: attnd.io DB.** The calendar never holds state.
 2. **Read model, one aggregation.** The calendar reads through one range-query interface
    instead of each screen stitching sources ad hoc (§5.1).
 3. **Actions reuse existing mutations and their authorization.** Calendar entries deep-link
@@ -257,7 +257,7 @@ Google OAuth (§6.3) — both explicitly deferred.
   pure helpers + tests; adopt only if feed size/limits demand it.
 - `DTSTART`/`DTEND` in UTC (`Z`) for absolute instants (materialized rows are timestamptz, so
   this is DST-correct per occurrence); include `TZID` metadata only if a client needs it.
-- Stable `UID`s (`queueId-occurrenceId@arrivio.app`) so re-fetch updates instead of
+- Stable `UID`s (`queueId-occurrenceId@attnd.io`) so re-fetch updates instead of
   duplicating.
 
 ---
@@ -309,7 +309,7 @@ Verified limitations to design around:
 ### 6.3 Tier 3 — Google Calendar API (optional, later)
 
 - OAuth, sensitive scopes (`calendar.events.owned` / `calendar.app.created` for a dedicated
-  secondary "Arrivio" calendar we own and manage). Consequences: Google **verification** for
+  secondary "attnd.io" calendar we own and manage). Consequences: Google **verification** for
   public use; until verified, testing mode caps at **100 test users** and refresh tokens
   expire after 7 days; sensitive-scope verification reported at ~3–5 business days once
   submitted (plus brand verification).
@@ -318,7 +318,7 @@ Verified limitations to design around:
   (`reminders.overrides`) because we create the events; optionally read `free/busy` to
   improve recommendations.
 - Explicitly rejected: two-way sync, "edit in Google cancels the booking", Calendar
-  Workspace add-on sidebars. Conflict rule: **Arrivio wins; Google edits are ignored** (the
+  Workspace add-on sidebars. Conflict rule: **attnd.io wins; Google edits are ignored** (the
   mirror is repaired on the next write). A deleted mirrored Google event is *not* a
   cancellation signal.
 - Operational requirements: encrypted refresh-token storage, revoke on disconnect (and on
@@ -326,7 +326,7 @@ Verified limitations to design around:
   states, and quota-friendly batching. Default Calendar API quota is large (1M queries/day
   class), so cost is not the constraint — verification and token custody are.
 - Sync ownership model (must be written before code):
-  - Arrivio → Google only, on explicit state transitions; each mirrored item stores
+  - attnd.io → Google only, on explicit state transitions; each mirrored item stores
     `google_event_id` + `etag`.
   - Per-item links table sketch (implementation-time): `calendar_event_links (user_id,
     kind, entity_id, google_event_id, etag, last_synced_at)`; connection row
@@ -465,6 +465,6 @@ need C1 and, for follow, a product decision.
 - Import external busy times to improve watch/freed-slot suggestions (Tier 3 free-busy).
 - Digest email with the month's `.ics` attachment; weekly "your week" push.
 - Family/child profiles (J8) surfacing in the calendar as delegated entries.
-- Shareable read-only Arrivio calendar link (public or token) for a class/group.
+- Shareable read-only attnd.io calendar link (public or token) for a class/group.
 - Print/flyer QR generation for an org/event feed link.
 - Saved-search feeds (category + city) as first-class subscriptions.

@@ -151,7 +151,7 @@ see the right `auth.uid()`. Verify the first upload end-to-end on web and native
   (both picker and manipulator are included in Expo Go; a dev-client rebuild is needed for
   the native build to pick up the plugin).
 - `app.json` plugins: add
-  `["expo-image-picker", { "photosPermission": "Allow Arrivio to choose a cover image for your queue or event." }]`.
+  `["expo-image-picker", { "photosPermission": "Allow attnd.io to choose a cover image for your queue or event." }]`.
   Camera is not used for covers — do not add camera permission strings.
 
 ### 3.2 Helper `src/lib/upload-image.ts`

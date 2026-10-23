@@ -139,7 +139,7 @@ export async function enqueueAiJob(input: {
     values (${input.userId}, ${input.purpose}, ${config.jobScope}, ${sql.json(input.input as never)})
     returning *`;
   try {
-    await sql`select pg_notify('arrivio_ai_job', ${config.jobScope})`;
+    await sql`select pg_notify('attndio_ai_job', ${config.jobScope})`;
   } catch {
     // The interval safety net picks the job up even if the notify fails.
   }
@@ -208,13 +208,13 @@ export async function enqueueLocaleJob(userId: string, input: LocaleJobInput): P
             attempts = 0, started_at = null, finished_at = null,
             error = null
           where id = ${match.id} returning *`;
-        await tx`select pg_notify('arrivio_ai_job', ${config.jobScope})`;
+        await tx`select pg_notify('attndio_ai_job', ${config.jobScope})`;
         return job;
       }
     }
     const [job] = await tx<AiJob[]>`insert into ai_jobs (user_id, purpose, scope, input)
       values (${userId}, ${AI_LOCALES_PURPOSE}, ${config.jobScope}, ${sql.json(input as never)}) returning *`;
-    await tx`select pg_notify('arrivio_ai_job', ${config.jobScope})`;
+    await tx`select pg_notify('attndio_ai_job', ${config.jobScope})`;
     return job;
   });
 }
@@ -809,7 +809,7 @@ export function startAiJobScheduler(log: FastifyBaseLogger): void {
   if (!listening) {
     listening = true;
     void sql
-      .listen('arrivio_ai_job', (scope) => {
+      .listen('attndio_ai_job', (scope) => {
         if (!scope || scope === config.jobScope) void tick();
       })
       .catch((err) => log.error({ err }, 'ai job listener failed'));

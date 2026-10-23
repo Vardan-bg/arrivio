@@ -47,7 +47,7 @@ describe('entity AI translation quota', () => {
 
   it('allows one weekly job per account and rejects the next', async () => {
     const app = await getApp();
-    const owner = await createUser(`quota-${Date.now()}@arrivio.test`, { isOwner: true });
+    const owner = await createUser(`quota-${Date.now()}@attndio.test`, { isOwner: true });
     const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [owner.id] };
     try {
       const token = fixtureToken(owner.email);
@@ -104,7 +104,7 @@ describe('entity AI translation quota', () => {
 
   it('does not meter the admin locale-file purpose', async () => {
     const app = await getApp();
-    const admin = await createUser(`quota-admin-${Date.now()}@arrivio.test`);
+    const admin = await createUser(`quota-admin-${Date.now()}@attndio.test`);
     // The worker saves locale drafts when it processes these jobs; restore the
     // pre-test state afterwards (never clobber a dev database's real drafts).
     const draftsBefore = await snapshotLanguageResources(['hy', 'fr']);

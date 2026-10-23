@@ -1,9 +1,10 @@
+import { rebrandUiResources } from '@/lib/brand';
 import i18n, { supportedLanguages } from '@/i18n';
 import { storage } from '@/lib/storage';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const MANIFEST_KEY = 'arrivio.i18n.manifest';
-const CACHE_PREFIX = 'arrivio.i18n.';
+const MANIFEST_KEY = 'attndio.i18n.manifest';
+const CACHE_PREFIX = 'attndio.i18n.';
 const MANIFEST_TTL_MS = 60 * 1000;
 
 type Manifest = {
@@ -96,7 +97,7 @@ export async function ensureLocaleResources(code: string): Promise<boolean> {
     }
   }
 
-  i18n.addResourceBundle(code, 'translation', resources, true, true);
+  i18n.addResourceBundle(code, 'translation', rebrandUiResources(resources), true, true);
   loaded.add(code);
   return true;
 }

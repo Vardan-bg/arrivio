@@ -60,7 +60,7 @@ export async function sendPush(message: PushMessage): Promise<string | null> {
       },
       body: JSON.stringify({
         to: message.token,
-        title: message.title ?? 'Arrivio',
+        title: message.title ?? 'attnd.io',
         body: message.body,
         data: message.data ?? {},
         sound: message.sound ?? 'default',

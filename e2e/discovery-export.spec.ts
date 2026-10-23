@@ -8,7 +8,7 @@ import type { PublicEvent, PublicOrganization, PublicQueue } from '../src/lib/pu
 type Page = { url: string; hash: string; document?: DiscoveryDocument };
 const manifest = JSON.parse(
   readFileSync(
-    resolve(process.env.QUEUE_CONTENT_EXPORT_DIR ?? 'dist', '.well-known/arrivio-discovery.json'),
+    resolve(process.env.QUEUE_CONTENT_EXPORT_DIR ?? 'dist', '.well-known/attndio-discovery.json'),
     'utf8',
   ),
 ) as { pages: Page[] };
@@ -194,7 +194,7 @@ for (const locale of ['en', 'es']) {
           const questions = page.getByTestId('discovery-questions');
           if (kind === 'organization') {
             await expect(page.getByTestId('organization-profile')).toBeVisible();
-            const brand = page.getByText('Arrivio', { exact: true });
+            const brand = page.getByText('attnd.io', { exact: true });
             expect(
               await brand.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize)),
             ).toBe(17);

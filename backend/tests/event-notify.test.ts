@@ -25,7 +25,7 @@ async function freshUser(
   prefix: string,
   isOwner = false,
 ): Promise<{ id: string; token: string; email: string }> {
-  const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@arrivio.test`;
+  const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@attndio.test`;
   const user = await createUser(email, { isOwner });
   ids.userIds.push(user.id);
   return { id: user.id, token: fixtureToken(email), email };

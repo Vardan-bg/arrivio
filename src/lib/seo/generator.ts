@@ -22,7 +22,7 @@ import { staticRouteIndexable } from '@/lib/seo/route-indexability';
 import type { JsonLd, SeoMeta } from '@/lib/seo/types';
 import { discoveryLocales } from '@/lib/discoverability';
 
-const SITE_NAME = 'Arrivio';
+const SITE_NAME = 'attnd.io';
 const DEFAULT_LOCALE = 'en';
 
 export type SeoEntity =

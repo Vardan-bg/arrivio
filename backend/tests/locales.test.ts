@@ -15,8 +15,8 @@ import {
 } from './helpers';
 
 const stamp = Date.now();
-const adminEmail = `loc-admin-${stamp}@arrivio.test`;
-const userEmail = `loc-user-${stamp}@arrivio.test`;
+const adminEmail = `loc-admin-${stamp}@attndio.test`;
+const userEmail = `loc-user-${stamp}@attndio.test`;
 const CODE = 'hy';
 
 let app: Awaited<ReturnType<typeof getApp>>;

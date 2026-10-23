@@ -31,7 +31,7 @@ export function emailConfigured(): boolean {
 
 const SANDBOX_SENDER_DOMAIN = 'resend.dev';
 
-/** `"Arrivio <a@b>"` -> `"a@b"` (lowercased). */
+/** `"attnd.io <a@b>"` -> `"a@b"` (lowercased). */
 export function senderAddress(from: string): string {
   const match = /<([^>]+)>/.exec(from);
   return (match?.[1] ?? from).trim().toLowerCase();
@@ -131,7 +131,7 @@ export async function sendMailResult(
           ? {
               attachments: [
                 {
-                  filename: 'arrivio-logo.png',
+                  filename: 'attndio-logo.png',
                   content: EMAIL_LOGO_BASE64,
                   content_type: 'image/png',
                   content_id: EMAIL_LOGO_CID,
@@ -456,13 +456,13 @@ export function notificationEmail(input: NotificationEmailInput): Mail {
   const copy = emailCopy(input.locale);
   return {
     to: input.to,
-    subject: input.title ?? 'Arrivio',
+    subject: input.title ?? 'attnd.io',
     ...renderEmail({
       locale: input.locale,
-      heading: input.title || 'Arrivio',
-      preview: input.title || 'Arrivio',
+      heading: input.title || 'attnd.io',
+      preview: input.title || 'attnd.io',
       paragraphs: [input.content],
-      action: input.url ? { url: input.url, label: copy.openArrivio } : undefined,
+      action: input.url ? { url: input.url, label: copy.openApp } : undefined,
     }),
   };
 }

@@ -81,13 +81,13 @@ describe('ui locale translation (K1, AI job queue)', () => {
 
   beforeAll(async () => {
     await getApp();
-    const admin = await createUser(`tr-admin-${Date.now()}@arrivio.test`);
+    const admin = await createUser(`tr-admin-${Date.now()}@attndio.test`);
     ids.userIds.push(admin.id);
     adminId = admin.id;
     await sql`update profiles set is_admin = true where id = ${admin.id}`;
     adminToken = fixtureToken(admin.email);
 
-    const user = await createUser(`tr-user-${Date.now()}@arrivio.test`);
+    const user = await createUser(`tr-user-${Date.now()}@attndio.test`);
     ids.userIds.push(user.id);
     userToken = fixtureToken(user.email);
 

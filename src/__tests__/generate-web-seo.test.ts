@@ -20,7 +20,7 @@ import {
 } from '../../scripts/generate-web-seo.mjs';
 
 function fixture(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'arrivio-seo-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attndio-seo-'));
   mkdirSync(join(dir, 'en', 'org'), { recursive: true });
   mkdirSync(join(dir, 'hy', 'org'), { recursive: true });
   mkdirSync(join(dir, 'zz', 'org'), { recursive: true });
@@ -42,10 +42,10 @@ describe('generate-web-seo', () => {
   it('refuses to bake a dev origin into a deployable export', () => {
     expect(
       assertDeployableSiteUrl(
-        { EXPO_PUBLIC_SITE_URL: 'https://arrivio.app' },
-        'https://arrivio.app',
+        { EXPO_PUBLIC_SITE_URL: 'https://attnd.io' },
+        'https://attnd.io',
       ),
-    ).toBe('https://arrivio.app');
+    ).toBe('https://attnd.io');
 
     // A local preview build opts out explicitly (and only with "1").
     expect(
@@ -88,10 +88,10 @@ describe('generate-web-seo', () => {
 
     expect(shell).not.toContain('__EXPO_ROUTER_HYDRATE__');
     expect(shell).toContain('<meta name="robots" content="noindex,follow"/>');
-    expect(shell).toContain('<title>Arrivio</title>');
+    expect(shell).toContain('<title>attnd.io</title>');
     expect(shell).toContain('document.documentElement.dir');
     expect(shell).toContain('"ar":true');
-    expect(shell).toContain('__ARRIVIO_SPA_SHELL__');
+    expect(shell).toContain('__ATTNDIO_SPA_SHELL__');
     expect(shell).toContain('id="__seo_langs__"');
     expect(shell).toContain('["en"]');
     expect(shell).toContain('/_expo/static/js/web/entry.js');

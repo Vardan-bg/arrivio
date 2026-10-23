@@ -1,7 +1,7 @@
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 /**
- * The Arrivio mark (the "a" loop). Vector, so it scales and can be tinted:
+ * The attnd.io mark (the "a" loop). Vector, so it scales and can be tinted:
  * `gradient` renders the brand teal→green gradient (used for the home icon),
  * otherwise it is filled with `color` (used as a premium-feature glyph).
  */
@@ -18,23 +18,19 @@ type Props = {
   gradient?: boolean;
 };
 
-export function ArrivioLogo({ size = 24, color = '#000', gradient = false }: Props) {
+export function AttndioLogo({ size = 24, color = '#000', gradient = false }: Props) {
   return (
     <Svg width={size} height={size * RATIO} viewBox={VIEWBOX}>
       {gradient && (
         <Defs>
-          <LinearGradient id="arrivioGrad" x1="0" y1="0" x2="1" y2="1">
+          <LinearGradient id="attndioGrad" x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor="#3FA9A0" />
             <Stop offset="0.5" stopColor="#4FCB74" />
             <Stop offset="1" stopColor="#8FE04A" />
           </LinearGradient>
         </Defs>
       )}
-      <Path
-        d={LOGO_PATH}
-        fill={gradient ? 'url(#arrivioGrad)' : color}
-        fillRule="evenodd"
-      />
+      <Path d={LOGO_PATH} fill={gradient ? 'url(#attndioGrad)' : color} fillRule="evenodd" />
     </Svg>
   );
 }
