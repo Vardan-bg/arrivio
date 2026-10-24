@@ -11,7 +11,7 @@ knowledge supplies facts, not permissions. Visitors can request a human without
 finishing troubleshooting. Human handling cancels pending bot replies, survives
 restarts, and ends only through an explicit return to automation. Website hooks
 cannot signal an operator merely viewing a chat; authoritative assignment, typing
-and message checks bound takeover detection in the current pilot. Never claim
+and message checks bound takeover detection in the current integration. Never claim
 a handoff, booking change, or delivery succeeded without confirmation.
 
 Use the visitor's language; distinguish missing context from missing knowledge;
@@ -93,7 +93,7 @@ development plans, and code comments are not automatically approved bot knowledg
 ## Delivery sequence and acceptance
 
 **Progress:** the reviewed knowledge foundation, internal answer harness and
-website-tier Crisp pilot are implemented. The customer interface is Crisp's
+website-tier Crisp integration are implemented. The customer interface is Crisp's
 existing chat bubble. A real local-browser check verifies the webhook, bot
 identity, numbered topics, role/type clarification, reviewed publishing steps,
 and persistent stop behavior. AI selects a guide with a bounded provider budget;
@@ -102,7 +102,9 @@ remote pre-send checks, self markers, duplicate suppression, interrupted claims,
 and uncertain delivery are covered by focused backend tests. The internal harness
 at `/en/admin/support-bot` is not linked from the menu. See `SUPPORT_CHAT.md` for
 setup and limits. Unrestricted release, multilingual answer quality, native-device
-proof, operator-view detection and hosted deployment remain open.
+proof, operator-view detection and hosted deployment remain open. At the user's
+request, live mode now answers new workspace conversations automatically without
+per-device enrollment. Pilot-only session filtering remains an optional test mode.
 
 The dialogue layer now accepts combined role/type/platform context and optional
 step-by-step guidance with durable next/back/repeat/all-steps navigation. It
@@ -122,8 +124,8 @@ completion text never claims a product action succeeded.
 - Prove native behavior and match knowledge to the deployed app release rather
   than assuming every installed app has the newest screens.
 - Deploy the schema and backend to permanent HTTPS hosting, configure secret
-  storage/logging and rollback, then expand from selected pilot conversations
-  only after reviewing real outcomes. Remove the temporary local hook/tunnel.
+  storage/logging and rollback, and review real outcomes as coverage expands.
+  Remove the temporary local hook/tunnel.
 
 1. **Knowledge foundation (current slice):** seed source-backed navigation and
    multi-page workflows; generate a backend-contained bundle; provide retrieval

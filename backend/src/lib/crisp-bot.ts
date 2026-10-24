@@ -77,10 +77,10 @@ export function parseCrispEvent(value: unknown, websiteId: string): Event | null
   return value as Event;
 }
 
-/** No unrestricted live mode: the first release can reply only to explicitly allowlisted sessions. */
+/** Off is the default. Live serves the workspace; pilot remains available for isolated testing. */
 export function crispBotReady(settings: Settings) {
   return (
-    settings.mode === 'pilot' &&
+    (settings.mode === 'pilot' || settings.mode === 'live') &&
     !!settings.websiteId &&
     !!settings.identifier &&
     !!settings.key &&
@@ -110,7 +110,8 @@ export function createCrispBot(
     return JSON.parse(Buffer.concat([cipher.update(data), cipher.final()]).toString('utf8')) as T;
   };
   const allowed = (session: string) =>
-    crispBotReady(settings) && settings.sessionAllowlist.includes(session);
+    crispBotReady(settings) &&
+    (settings.mode === 'live' || settings.sessionAllowlist.includes(session));
 
   async function disable(session: string, reason: string) {
     await sql`update crisp_bot_conversations set disabled = true, reason = ${reason},
@@ -265,14 +266,16 @@ export function createCrispBot(
     return false;
   }
   async function processNext() {
-    if (!crispBotReady(settings) || !settings.sessionAllowlist.length) return false;
-    // Claim only within the pilot scope; multiple workers serialize on conversation rows.
+    if (!crispBotReady(settings) || (settings.mode !== 'live' && !settings.sessionAllowlist.length))
+      return false;
+    // Scope every claim to this workspace; pilot additionally restricts session IDs.
     const job = await sql.begin<Job | null>(async (tx) => {
       const [candidate] = await tx<
         Job[]
       >`select e.*, c.context, c.pending_guide, c.choices, c.resumed_at, c.disabled
         from crisp_bot_events e join crisp_bot_conversations c using (website_id, session_id)
-        where e.website_id = ${settings.websiteId} and e.session_id in ${tx(settings.sessionAllowlist)}
+        where e.website_id = ${settings.websiteId}
+          and (${settings.mode === 'live'} or e.session_id = any(${settings.sessionAllowlist}::text[]))
           and e.status = 'pending' and not c.disabled and e.revision = c.revision
           and not exists (select 1 from crisp_bot_events active where active.website_id = e.website_id
             and active.session_id = e.session_id and active.status in ('processing','sending'))

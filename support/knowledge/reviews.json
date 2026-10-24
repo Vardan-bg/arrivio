@@ -23,7 +23,7 @@
     }
   },
   "product": {
-    "revision": "9099d8119b28132c6931a5b2b574ce2b4993ac8e3d7a05dbdfbd5f1e8698a307",
-    "note": "Reviewed combined role/type/platform parsing and deterministic persisted walkthroughs. Only approved guide text is rendered; source-linked owner workflow instructions and their prerequisites remain accurate. Walkthrough completion does not verify a product action."
+    "revision": "5968403b2949b04b2b327b1122adf8bf49518e886fede7219fa171f57e3580a7",
+    "note": "Reviewed live participation for all new workspace visitor conversations without session enrollment. Existing reviewed guide facts and routes remain accurate; explicit human/stop pauses and delivery safeguards are preserved. Test apps cannot start the real delivery worker."
   }
 }

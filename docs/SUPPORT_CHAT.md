@@ -3,10 +3,10 @@
 Bot operating principles and rollout: [SUPPORT_BOTS_PLAN.md](SUPPORT_BOTS_PLAN.md).
 Reviewed product workflows and freshness checks:
 [support knowledge](../support/knowledge/README.md). The knowledge foundation
-supplies reviewed instructions. The Crisp pilot below controls participation;
+supplies reviewed instructions. The Crisp integration below controls participation;
 anonymous chat sessions never authorize private account lookups.
 
-## Crisp website bot pilot
+## Crisp website bot
 
 The user-facing assistant replies inside the existing Crisp bubble. It uses only
 workspace API credentials with `X-Crisp-Tier: website`: no Marketplace/plugin.
@@ -17,9 +17,11 @@ never in `EXPO_PUBLIC_*` variables or source control.
 Backend settings (see `.env.example`): `CRISP_WEBSITE_ID`,
 `CRISP_TOKEN_IDENTIFIER`, `CRISP_TOKEN_KEY`, `CRISP_WEBHOOK_KEY` (random 32+ chars),
 `CRISP_BOT_ENCRYPTION_KEY` (random 32+ chars, keep stable),
-`CRISP_BOT_MODE=pilot`, `CRISP_BOT_SESSION_ALLOWLIST` (comma-separated session IDs).
-Default mode is `off`; no unrestricted live mode exists. Only explicitly selected
-pilot conversations may generate or receive replies. Changes require restarting
+`CRISP_BOT_MODE=live` enables automatic replies to new conversations in this workspace;
+no per-device or per-session enrollment is needed. Default mode is `off`.
+`pilot` optionally restricts replies to `CRISP_BOT_SESSION_ALLOWLIST` (comma-separated
+session IDs) for isolated testing. Human handling, explicit stop requests and
+delivery safeguards still pause individual conversations. Changes require restarting
 the backend. The local schema migration is `20261105000100_crisp_support_bot.sql`;
 apply it before enabling. It has not been deployed to hosted Supabase.
 
@@ -36,7 +38,7 @@ disable tunnel request inspection and remove the temporary hook after testing.
 The database stores durable conversation revision/disable reason, role/type
 hints, numbered topic choices, walkthrough progress, and encrypted pending input/frozen output. These
 tables are RLS locked and inaccessible to anonymous/authenticated client roles.
-The worker starts with Fastify only when configured for the pilot and stops on
+The worker starts with Fastify when live/pilot is configured and stops on
 app shutdown. Expired/superseded pending input is cleared; frozen output expires
 after seven days. Minimal dedupe keys and disabled conversation markers persist
 so a delayed hook or restart cannot silently reactivate the bot. Deletion hooks
@@ -77,10 +79,12 @@ guide text supplies the instructions, prerequisites, cautions and outcome.
 
 Admin-only controls: `GET /api/admin/support-bot/conversations` reports state;
 `POST /api/admin/support-bot/conversations/:session` with `{ "enabled": false }`
-pauses, or `{ "enabled": true }` explicitly resumes an allowlisted idle session.
+pauses, or `{ "enabled": true }` explicitly resumes an eligible idle session.
 Both require app authentication and `is_admin`. Resume clears dialogue hints and
 supersedes pending old questions. Existing assignment/resolution still prevents
 sends. There is no new customer-facing page for these controls.
+Test apps never start this background worker, even when the developer environment
+enables live replies; focused worker tests use explicitly injected mock clients.
 
 Official setup and constraints:
 [website tokens](https://docs.crisp.chat/guides/rest-api/authentication/website-token/),

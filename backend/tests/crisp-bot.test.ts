@@ -119,6 +119,38 @@ it('durably deduplicates hooks and encrypts text before acknowledgement', async 
   expect(JSON.stringify(rows)).not.toContain('unique private visitor sentence');
   expect(rows[0].payload).toBeTruthy();
 });
+it('answers new live visitor conversations without device or session enrollment', async () => {
+  settings.mode = 'live';
+  settings.sessionAllowlist = [];
+  await receive('hi');
+  expect(await bot.processNext()).toBe(true);
+  expect(client.sendMessage).toHaveBeenCalledTimes(1);
+  const firstSession = session;
+  session = `session_${randomUUID()}`;
+  messages = [];
+  await receive('hi');
+  expect(await bot.processNext()).toBe(true);
+  expect(client.sendMessage).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(client.sendMessage).mock.calls.map(([id]) => id)).toEqual([
+    firstSession,
+    session,
+  ]);
+});
+it('still enforces workspace boundaries and explicit human/stop controls in live mode', async () => {
+  settings.mode = 'live';
+  settings.sessionAllowlist = [];
+  await receive('I want to talk to a human');
+  await receive('hi');
+  expect(await bot.processNext()).toBe(false);
+  expect(client.sendMessage).not.toHaveBeenCalled();
+  session = `session_${randomUUID()}`;
+  messages = [];
+  await receive('stop');
+  await receive('hi');
+  expect(await bot.processNext()).toBe(false);
+  expect(client.sendMessage).not.toHaveBeenCalled();
+  expect(parseCrispEvent(event('hi'), 'different-workspace')).toBeNull();
+});
 it('sends a verified automated reply once and ignores its own echoed webhook', async () => {
   await receive();
   expect(await bot.processNext()).toBe(true);

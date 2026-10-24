@@ -76,7 +76,8 @@ export async function crispBotRoutes(app: FastifyInstance) {
     });
   };
   app.addHook('onReady', async () => {
-    if (!crispBotReady(config.crispBot)) return;
+    // Test apps must not claim real visitors' jobs when the developer env enables live replies.
+    if (process.env.NODE_ENV === 'test' || !crispBotReady(config.crispBot)) return;
     timer = setInterval(tick, 2000);
     timer.unref();
   });

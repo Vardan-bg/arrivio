@@ -33,6 +33,14 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await app.close();
+  vi.useRealTimers();
+});
+it('never starts the live conversation worker inside a test app', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  await app.ready();
+  await vi.advanceTimersByTimeAsync(2100);
+  expect(crispBot.processNext).not.toHaveBeenCalled();
+  expect(crispBot.maintain).not.toHaveBeenCalled();
 });
 const hook = () =>
   app.inject({
