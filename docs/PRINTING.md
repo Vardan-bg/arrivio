@@ -17,11 +17,12 @@ print-preview flash; Chrome and Edge may flash the preview briefly.
 **Entrance Monitor Setup** opens the monitor sign-in with the `printer=1`
 destination, which continues to **Printer setup** at
 `/{locale}/monitor/{queueId}/printer` in a normal browser window, so the system
-print dialog (and its paper choice) is available. **Entrance Monitor** opens
-the entrance console in fullscreen kiosk mode. The setup file has no link to the
-monitor page: close it after configuring, then run the monitor file. The monitor
-role/queue guard protects the setup route; disabled printing redirects back to
-the console. Printer and badge-name preferences save immediately for that queue
+print dialog (and its paper choice) is available. **Entrance Monitor** opens the
+queue's monitor sign-in in fullscreen kiosk mode and continues to the console
+after sign-in. The setup file has no link to the monitor page: close it after
+configuring, then run the monitor file. The monitor role/queue guard protects
+the setup route; disabled printing redirects back to the console. Printer and
+badge-name preferences save immediately for that queue
 on that machine. They never set the queue's automatic-print policy.
 
 - Booking / legacy queue: print automatically after successful walk-in issue or
@@ -97,10 +98,13 @@ Monitor Setup** and **Entrance Monitor** (Windows `.cmd` or Linux `.sh`), from
 Firefox is listed first. Both pairs embed that queue's public monitor URL and use
 a separate dedicated browser profile. No login credentials are embedded.
 
-- **Setup** opens the monitor sign-in and continues to the printer page in a
-  normal window. It has no link to the monitor page. Sign in as the monitor,
-  choose and test the printer, then close the window.
-- **Monitor** opens the entrance console with `--kiosk --kiosk-printing`.
+- **Setup** opens the queue's monitor sign-in and continues to the printer page
+  in a normal window. It has no link to the monitor page. Sign in as the
+  monitor, choose and test the printer, then close the window.
+- **Monitor** opens the same queue-specific monitor sign-in with
+  `--kiosk --kiosk-printing` (Firefox: `-kiosk`) and continues to the console
+  after sign-in. Both launchers therefore link to
+  `/{locale}/monitor/{queueId}/sign-in`, never the generic account sign-in.
 
 A launcher downloaded from **Printer setup** also embeds the saved paper size.
 On Windows it writes Chrome's per-user `PrintingPaperSizeDefault` policy

@@ -23,7 +23,7 @@
     }
   },
   "product": {
-    "revision": "66bc5112b6fd1046ae4ba889708ccd4b049f876bc9fc2af63f93157e30695103",
-    "note": "Fixed independent Git fixture isolation under actual commit hooks while preserving the real commit index; support instructions and product behavior are unchanged."
+    "revision": "4f97d58e4bdd8ca2d8b58fe167158663efc6d5e73cd9ee6ca8184f34470c5adf",
+    "note": "Reviewed website-tier bot pilot and admin pause during generation. The five source-backed owner workflows, roles, prerequisites and links remain unchanged. Transport controls affect participation rather than product instructions."
   }
 }

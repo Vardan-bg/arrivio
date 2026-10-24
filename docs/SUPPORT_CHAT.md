@@ -3,7 +3,107 @@
 Bot operating principles and rollout: [SUPPORT_BOTS_PLAN.md](SUPPORT_BOTS_PLAN.md).
 Reviewed product workflows and freshness checks:
 [support knowledge](../support/knowledge/README.md). The knowledge foundation
-does not enable live bot replies or authenticated account lookups.
+supplies reviewed instructions. The Crisp pilot below controls participation;
+anonymous chat sessions never authorize private account lookups.
+
+## Crisp website bot pilot
+
+The user-facing assistant replies inside the existing Crisp bubble. It uses only
+workspace API credentials with `X-Crisp-Tier: website`: no Marketplace/plugin.
+Website token setup: Crisp Settings → Workspace Settings → Advanced configuration
+→ API Token → Generate Token. Save the identifier/key in backend `.env.local`,
+never in `EXPO_PUBLIC_*` variables or source control.
+
+Backend settings (see `.env.example`): `CRISP_WEBSITE_ID`,
+`CRISP_TOKEN_IDENTIFIER`, `CRISP_TOKEN_KEY`, `CRISP_WEBHOOK_KEY` (random 32+ chars),
+`CRISP_BOT_ENCRYPTION_KEY` (random 32+ chars, keep stable),
+`CRISP_BOT_MODE=pilot`, `CRISP_BOT_SESSION_ALLOWLIST` (comma-separated session IDs).
+Default mode is `off`; no unrestricted live mode exists. Only explicitly selected
+pilot conversations may generate or receive replies. Changes require restarting
+the backend. The local schema migration is `20261105000100_crisp_support_bot.sql`;
+apply it before enabling. It has not been deployed to hosted Supabase.
+
+Create a Website Hook under Advanced configuration → Web Hooks:
+`POST https://<backend>/api/support/crisp/hooks?key=<CRISP_WEBHOOK_KEY>`.
+Subscribe to `message:send`, `message:received`, `session:set_state`,
+`session:removed`. Website Hooks are unsigned and have no delivery retries.
+The endpoint checks the secret and workspace, commits its encrypted inbox before
+acknowledging, and never generates inline. Loggers strip query values. Reverse
+proxies must likewise omit query strings and request bodies. For a temporary
+local tunnel expose a webhook-only relay, never the entire development API;
+disable tunnel request inspection and remove the temporary hook after testing.
+
+The database stores durable conversation revision/disable reason, role/type
+hints, numbered topic choices, and encrypted pending input/frozen output. These
+tables are RLS locked and inaccessible to anonymous/authenticated client roles.
+The worker starts with Fastify only when configured for the pilot and stops on
+app shutdown. Expired/superseded pending input is cleared; frozen output expires
+after seven days. Minimal dedupe keys and disabled conversation markers persist
+so a delayed hook or restart cannot silently reactivate the bot. Deletion hooks
+clear all stored input/output/context for that conversation.
+
+Visitor stop/human requests and operator replies or notes durably pause replies.
+The bot sends no final acknowledgement after a pause. It does not assign an agent
+or promise response times. It also checks Crisp state, assignment, recent typing,
+and the latest messages before and after generation. The visitor message must
+match Crisp's authoritative content/fingerprint. Missing history, another bot,
+blocked/resolved conversations, API failures or uncertain delivery pause the bot.
+Website Hooks cannot report an operator merely opening the conversation. Remote
+takeover and an outbound request can still race after the final check; no remote
+API supplies a shared transaction with our database.
+
+Each outbound reply is frozen with a numeric fingerprint and self markers before
+network submission. Delivery is confirmed through a single-message lookup.
+Ambiguous sends/interrupted claims pause instead of resending. A later missing
+webhook is not repaired by polling all workspace conversations. Up to 20 replies
+per conversation/hour are allowed. Source copy is English; other-language answer
+quality and native device behavior remain release work.
+
+Admin-only controls: `GET /api/admin/support-bot/conversations` reports state;
+`POST /api/admin/support-bot/conversations/:session` with `{ "enabled": false }`
+pauses, or `{ "enabled": true }` explicitly resumes an allowlisted idle session.
+Both require app authentication and `is_admin`. Resume clears dialogue hints and
+supersedes pending old questions. Existing assignment/resolution still prevents
+sends. There is no new customer-facing page for these controls.
+
+Official setup and constraints:
+[website tokens](https://docs.crisp.chat/guides/rest-api/authentication/website-token/),
+[website hooks](https://docs.crisp.chat/guides/web-hooks/website-hooks/),
+[event reference](https://docs.crisp.chat/references/web-hooks/v1/).
+
+## Support assistant preview
+
+The internal development harness remains at `/<locale>/admin/support-bot` and
+is not linked from the app menu. It is separate from the Crisp conversation and
+is not the customer support interface. API requests require both
+authentication and `is_admin`; the UI guard is not the authorization boundary.
+
+Five reviewed workflows are available as topic buttons. Free-text questions use
+the configured chat provider chain to select an existing guide; the model cannot
+supply answer text or links. Instructions are rendered from the reviewed bundle.
+Missing role/type context asks for clarification. Provider failures degrade to
+topic choices; weak keyword matches never become automatic factual answers.
+The whole provider chain has a 10-second deadline, at most three attempts, and
+256 output tokens per attempt. The API permits one active request and at most
+20 requests per minute per administrator. Visitor text/provider errors are not
+included in decision logs. Clear credential/private-account requests bypass AI.
+
+Answers are currently English, including when the model recognizes a question
+in another language. There are no private reads, domain writes, or attendee
+messages. The stop action pauses the preview; role/type changes cannot undo it.
+New conversation explicitly resumes. Changing context or opening human support
+suppresses late in-flight answers. Preview conversations live only in memory;
+refreshing the page starts a new preview. Durable takeover for actual Crisp
+conversations remains a separate production gate.
+
+**Open human support** pauses the preview before opening the existing Crisp
+widget. It does not transfer the transcript, assign an operator or promise a
+response. No webhook credentials or automated Crisp sends are enabled here.
+
+Development preview: web `http://localhost:8082/en/admin/support-bot`, API :3001,
+local Supabase. The isolated API launcher invokes `buildApp` without starting
+delivery/job schedulers. Real web checks cover sign-in, topic answers, free-text
+matching (or safe degradation), refusal, stop/context behavior and phone width.
 
 Web and native use Crisp workspace `a176dee2-7cfc-4d59-875e-a63e3d226d0e`.
 The floating chat bubble stays visible throughout the app; there is no toolbar

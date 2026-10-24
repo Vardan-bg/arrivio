@@ -1,0 +1,114 @@
+import Fastify, { type FastifyRequest, type FastifyReply } from 'fastify';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { config } from '../src/config';
+import { crispBot, crispBotReady, parseCrispEvent } from '../src/lib/crisp-bot';
+import { isAdmin } from '../src/lib/orgs';
+import { crispBotRoutes } from '../src/routes/crisp-bot';
+vi.mock('../src/lib/orgs', () => ({ isAdmin: vi.fn(async () => true) }));
+vi.mock('../src/lib/crisp-bot', () => ({
+  validWebhookKey: (actual: unknown, expected: string) => actual === expected,
+  crispBotReady: vi.fn(() => true),
+  parseCrispEvent: vi.fn(() => ({ event: 'message:send' })),
+  crispBot: {
+    ingest: vi.fn(async () => 'accepted'),
+    maintain: vi.fn(),
+    processNext: vi.fn(),
+    setEnabled: vi.fn(async () => true),
+  },
+}));
+let app: ReturnType<typeof Fastify>;
+beforeEach(async () => {
+  vi.clearAllMocks();
+  vi.mocked(isAdmin).mockResolvedValue(true);
+  vi.mocked(crispBotReady).mockReturnValue(true);
+  vi.mocked(parseCrispEvent).mockReturnValue({ event: 'message:send' } as never);
+  vi.mocked(crispBot.ingest).mockResolvedValue('accepted');
+  app = Fastify();
+  app.decorate('requireAuth', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (request.headers.authorization !== 'Bearer test')
+      return reply.code(401).send({ error: 'unauthorized' });
+    request.userId = 'admin';
+  });
+  await crispBotRoutes(app);
+});
+afterEach(async () => {
+  await app.close();
+});
+const hook = () =>
+  app.inject({
+    method: 'POST',
+    url: `/api/support/crisp/hooks?key=${config.crispBot.webhookKey}`,
+    payload: { event: 'message:send' },
+  });
+it('requires the webhook URL secret before parsing or persisting any event', async () => {
+  const result = await app.inject({
+    method: 'POST',
+    url: '/api/support/crisp/hooks?key=wrong',
+    payload: {},
+  });
+  expect(result.statusCode).toBe(401);
+  expect(crispBot.ingest).not.toHaveBeenCalled();
+});
+it('acknowledges only after durable ingestion and never runs generation inline', async () => {
+  let release!: () => void;
+  vi.mocked(crispBot.ingest).mockImplementationOnce(
+    () =>
+      new Promise<'accepted'>((resolve) => {
+        release = () => resolve('accepted');
+      }),
+  );
+  let completed = false;
+  const pending = hook().then((value: { statusCode: number }) => {
+    completed = true;
+    return value;
+  });
+  await vi.waitFor(() => expect(crispBot.ingest).toHaveBeenCalled());
+  expect(completed).toBe(false);
+  expect(crispBot.processNext).not.toHaveBeenCalled();
+  release();
+  expect((await pending).statusCode).toBe(200);
+});
+it('returns a failure when persistence fails without exposing error content', async () => {
+  vi.mocked(crispBot.ingest).mockRejectedValueOnce(new Error('private visitor content or key'));
+  const result = await hook();
+  expect(result.statusCode).toBe(503);
+  expect(result.body).not.toContain('private');
+});
+it('does not ingest when disabled or payload is invalid', async () => {
+  vi.mocked(crispBotReady).mockReturnValue(false);
+  expect((await hook()).json()).toMatchObject({ disabled: true });
+  vi.mocked(crispBotReady).mockReturnValue(true);
+  vi.mocked(parseCrispEvent).mockReturnValueOnce(null);
+  expect((await hook()).statusCode).toBe(400);
+  expect(crispBot.ingest).not.toHaveBeenCalled();
+});
+it('enforces authentication and admin permission before changing durable bot state', async () => {
+  const url = '/api/admin/support-bot/conversations/session_test';
+  expect((await app.inject({ method: 'POST', url, payload: { enabled: true } })).statusCode).toBe(
+    401,
+  );
+  vi.mocked(isAdmin).mockResolvedValue(false);
+  expect(
+    (
+      await app.inject({
+        method: 'POST',
+        url,
+        headers: { authorization: 'Bearer test' },
+        payload: { enabled: true },
+      })
+    ).statusCode,
+  ).toBe(403);
+  expect(crispBot.setEnabled).not.toHaveBeenCalled();
+  vi.mocked(isAdmin).mockResolvedValue(true);
+  expect(
+    (
+      await app.inject({
+        method: 'POST',
+        url,
+        headers: { authorization: 'Bearer test' },
+        payload: { enabled: false },
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect(crispBot.setEnabled).toHaveBeenCalledWith('session_test', false);
+});

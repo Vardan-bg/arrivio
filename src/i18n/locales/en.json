@@ -1,4 +1,25 @@
 {
+  "supportBot": {
+    "title": "Support assistant preview",
+    "intro": "Ask how to use attnd.io, or choose a reviewed help topic below.",
+    "limitations": "Admin preview · Answers are currently in English. This assistant cannot inspect accounts, change bookings, or send messages to attendees. Human support opens separately in Crisp.",
+    "context": "Who and what do you need help with?",
+    "notSure": "Not sure",
+    "aiReady": "AI can match your question to a reviewed workflow. Instructions come from the approved help guides.",
+    "guidesReady": "Reviewed topics are available. If automatic matching is unavailable, choose a topic to continue.",
+    "topics": "Try a topic",
+    "you": "You",
+    "assistant": "Automated assistant",
+    "question": "Your question",
+    "placeholder": "How do I publish my event page?",
+    "send": "Send question",
+    "thinking": "Finding the right guide…",
+    "human": "Open human support",
+    "restart": "New conversation",
+    "stopped": "The assistant is paused. It will reply again only if you start a new conversation.",
+    "error": "Could not complete that request. Please try again in a moment, or open human support.",
+    "ownerDashboard": "Open owner dashboard"
+  },
   "support": {
     "contact": "Contact support",
     "close": "Close",
@@ -657,7 +678,7 @@
       "launcherWindowsChrome": "Windows — Chrome",
       "launcherLinuxChrome": "Linux — Chrome",
       "launcherSetup": "Run this first. It opens the monitor sign-in in a normal window. Sign in, choose the printer and paper, print a test, then close the window.",
-      "launcherRun": "Run this after Setup. It opens the entrance console fullscreen; automatic printing uses the configured printer.",
+      "launcherRun": "Run this after Setup. It opens the monitor sign-in and continues to the fullscreen console; automatic printing uses the configured printer.",
       "launcherPaper": "Chrome launchers embed this page size and hide headers/footers. Firefox uses the printer and paper chosen once in Setup."
     }
   },

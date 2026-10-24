@@ -11,6 +11,7 @@
     "crisp-sdk-web": "^1.2.1",
     "expo": "~57.0.6",
     "expo-audio": "~57.0.5",
+    "expo-build-properties": "~57.0.22",
     "expo-camera": "~57.0.3",
     "expo-clipboard": "~57.0.1",
     "expo-constants": "~57.0.5",

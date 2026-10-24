@@ -31,6 +31,8 @@ import { attendanceAnnouncementRoutes } from './routes/attendance-announcements'
 import { placeRoutes } from './routes/places';
 import { operationsRoutes } from './routes/operations';
 import { adminRoutes } from './routes/admin';
+import { supportBotRoutes } from './routes/support-bot';
+import { crispBotRoutes } from './routes/crisp-bot';
 import { discoverabilityRoutes } from './routes/discoverability';
 
 export async function buildApp(
@@ -76,6 +78,8 @@ export async function buildApp(
   await app.register(placeRoutes);
   await app.register(operationsRoutes);
   await app.register(adminRoutes);
+  await app.register(supportBotRoutes);
+  await app.register(crispBotRoutes);
   await app.register(discoverabilityRoutes);
   await app.register(realtime);
 

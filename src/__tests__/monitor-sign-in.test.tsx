@@ -33,7 +33,7 @@ it.each(['1', undefined, 'https://other.example'])(
     mockParams.printer = printer;
     jest
       .mocked(useAuth)
-      .mockReturnValue({ activeView: 'monitor', monitorQueueId: mockParams.id } as never);
+      .mockReturnValue({ user: { id: 'monitor-user' }, monitorQueueId: mockParams.id } as never);
     const ui = await render(<MonitorSignIn />);
     expect(ui.getByTestId('redirect').props.children).toBe(
       `/en/monitor/${mockParams.id}${printer === '1' ? '/printer' : ''}`,
@@ -44,7 +44,7 @@ it.each(['1', undefined, 'https://other.example'])(
 it.each(['attnd.io', 'arrivio.app'])(
   'returns to printer setup after manual monitor sign-in (%s)',
   async (domain) => {
-    const signIn = jest.fn().mockResolvedValue({});
+    const signIn = jest.fn().mockResolvedValue({ monitorQueueId: mockParams.id });
     jest
       .mocked(useAuth)
       .mockReturnValue({ signIn, refreshProfile: jest.fn().mockResolvedValue(undefined) } as never);

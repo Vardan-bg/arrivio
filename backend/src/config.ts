@@ -30,6 +30,18 @@ export const config = {
 
   appWebUrl: optional('APP_WEB_URL', 'http://localhost:8081').replace(/\/$/, ''),
   appDeepLinkScheme: optional('APP_DEEP_LINK_SCHEME', 'attndio'),
+  crispBot: {
+    mode: optional('CRISP_BOT_MODE', 'off'),
+    websiteId: optional('CRISP_WEBSITE_ID', ''),
+    identifier: optional('CRISP_TOKEN_IDENTIFIER', ''),
+    key: optional('CRISP_TOKEN_KEY', ''),
+    webhookKey: optional('CRISP_WEBHOOK_KEY', ''),
+    encryptionKey: optional('CRISP_BOT_ENCRYPTION_KEY', ''),
+    sessionAllowlist: optional('CRISP_BOT_SESSION_ALLOWLIST', '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  },
   discovery: {
     enabled: optional('DISCOVERY_DEPLOY_ENABLED', 'false') === 'true',
     siteUrl: optional('DISCOVERY_SITE_URL', '').replace(/\/$/, ''),

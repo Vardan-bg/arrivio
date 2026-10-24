@@ -766,6 +766,11 @@ use a development build (`npm run start:client`) or a preview/production build.
 Local notifications still work in Expo Go. Simulators/emulators cannot receive
 remote push; use a physical device.
 
+Android development and internal preview builds allow HTTP for local/LAN/Tailscale
+API connections through `expo-build-properties` in `app.config.js`. Production
+builds keep cleartext traffic disabled and require HTTPS endpoints. Changing this
+native setting requires rebuilding the app; restarting Metro is insufficient.
+
 ### Verification
 
 - Sign in once on a physical device and confirm a fresh `device_tokens` row.

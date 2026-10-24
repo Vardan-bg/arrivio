@@ -12,6 +12,7 @@ it.each(['windows', 'linux'] as const)(
       platform === 'windows' ? 'Entrance Monitor.cmd' : 'Entrance Monitor.sh',
     );
     expect(file.content).toContain(url);
+    expect(file.content).toContain('/sign-in');
     expect(file.content).toContain('--kiosk');
     expect(file.content).toContain('--kiosk-printing');
     expect(file.content).toContain('--user-data-dir=');
@@ -45,6 +46,8 @@ it.each(['windows', 'linux'] as const)(
     const monitor = kioskLauncher(platform, url, undefined, 'monitor', 'firefox');
     expect(monitor.filename).toBe(`Entrance Monitor (Firefox).${ext}`);
     expect(monitor.content).toContain(url);
+    expect(monitor.content).toContain('/sign-in');
+    expect(monitor.content).not.toContain('sign-in?printer=1');
     expect(monitor.content).toContain('print.always_print_silent');
     expect(monitor.content).toContain(profile);
     expect(monitor.content).toContain('ATTNDIO_FIREFOX');

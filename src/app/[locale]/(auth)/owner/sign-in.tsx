@@ -1,4 +1,5 @@
 import { lhref } from '@/lib/i18n/href';
+import { monitorRedirectPath } from '@/lib/auth-redirect';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, type TextInput } from 'react-native';
@@ -23,12 +24,21 @@ export default function BusinessLoginScreen() {
 
   async function handleSignIn() {
     if (loading) return;
-    if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
+    if (!email.trim() || !password.trim()) {
+      setError(t('auth.errRequired'));
+      return;
+    }
     setLoading(true);
     setError(null);
-    const { error } = await signIn(email, password, 'owner');
-    if (error) { setError(authErrorMessage(error, t)); setLoading(false); return; }
-    router.replace(`${lhref('')}/owner` as any);
+    const { error, monitorQueueId } = await signIn(email, password, 'owner');
+    if (error) {
+      setError(authErrorMessage(error, t));
+      setLoading(false);
+      return;
+    }
+    router.replace(
+      (monitorQueueId ? monitorRedirectPath(monitorQueueId) : `${lhref('')}/owner`) as any,
+    );
     setLoading(false);
   }
 
@@ -67,7 +77,9 @@ export default function BusinessLoginScreen() {
         {error && <ThemedText style={styles.error}>{error}</ThemedText>}
 
         <Pressable style={styles.button} onPress={handleSignIn} disabled={loading}>
-          <ThemedText style={styles.buttonText}>{loading ? t('common.loading') : t('auth.signIn')}</ThemedText>
+          <ThemedText style={styles.buttonText}>
+            {loading ? t('common.loading') : t('auth.signIn')}
+          </ThemedText>
         </Pressable>
 
         <Pressable onPress={() => router.push(lhref('/owner/register') as any)}>

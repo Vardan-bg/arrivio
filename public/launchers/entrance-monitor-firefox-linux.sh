@@ -57,5 +57,5 @@ EOF
 args=(-no-remote -profile "$profile")
 args+=(-kiosk)
 target="${monitor_url%/}"
-
+target+="/sign-in"
 exec "$firefox" "${args[@]}" "$target"

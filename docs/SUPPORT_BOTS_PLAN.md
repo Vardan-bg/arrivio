@@ -9,8 +9,9 @@ sessions are anonymous and do not establish app account ownership.
 Rules outside the model govern participation, privacy, and actions. Approved
 knowledge supplies facts, not permissions. Visitors can request a human without
 finishing troubleshooting. Human handling cancels pending bot replies, survives
-restarts, and ends only through an explicit return to automation. Viewing a chat
-pauses conflicting work rather than disabling automation permanently. Never claim
+restarts, and ends only through an explicit return to automation. Website hooks
+cannot signal an operator merely viewing a chat; authoritative assignment, typing
+and message checks bound takeover detection in the current pilot. Never claim
 a handoff, booking change, or delivery succeeded without confirmation.
 
 Use the visitor's language; distinguish missing context from missing knowledge;
@@ -91,6 +92,18 @@ development plans, and code comments are not automatically approved bot knowledg
 
 ## Delivery sequence and acceptance
 
+**Progress:** the reviewed knowledge foundation, internal answer harness and
+website-tier Crisp pilot are implemented. The customer interface is Crisp's
+existing chat bubble. A real local-browser check verifies the webhook, bot
+identity, numbered topics, role/type clarification, reviewed publishing steps,
+and persistent stop behavior. AI selects a guide with a bounded provider budget;
+answer facts remain the approved English copy. Durable inbox/ownership controls,
+remote pre-send checks, self markers, duplicate suppression, interrupted claims,
+and uncertain delivery are covered by focused backend tests. The internal harness
+at `/en/admin/support-bot` is not linked from the menu. See `SUPPORT_CHAT.md` for
+setup and limits. Unrestricted release, multilingual answer quality, native-device
+proof, operator-view detection and hosted deployment remain open.
+
 1. **Knowledge foundation (current slice):** seed source-backed navigation and
    multi-page workflows; generate a backend-contained bundle; provide retrieval
    and safe locale/entity link construction; enforce working-tree, staged, and CI
@@ -99,7 +112,8 @@ development plans, and code comments are not automatically approved bot knowledg
    native checks for platform-specific instructions; expand support coverage and
    add negative/ambiguous transcript evaluations. Support approves launch copy.
 3. **Crisp transport and ownership:** verify workspace scopes and event semantics;
-   prefer signed Plugin Hooks; authenticate and durably accept events before
+   use website-tier credentials and secret-protected Website Hooks as requested;
+   authenticate and durably accept events before
    acknowledging them. Prove self-identification, human queue transfer, ownership,
    restarts, duplicates, missed events, uncertain sends, and emergency shutdown.
 4. **Grounded answer pipeline:** use retrieved approved guides and existing AI

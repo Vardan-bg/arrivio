@@ -1,0 +1,292 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { config } from '../src/config';
+import { sql } from '../src/db';
+import { createCrispBot, parseCrispEvent, validWebhookKey } from '../src/lib/crisp-bot';
+import type { CrispClient, CrispRecord } from '../src/lib/crisp-client';
+import { crispReplyText, dialogueRequest } from '../src/lib/crisp-bot-dialogue';
+import type { supportBotReply } from '../src/lib/support-bot';
+
+const websiteId = randomUUID();
+let session: string;
+let settings: { -readonly [K in keyof typeof config.crispBot]: (typeof config.crispBot)[K] };
+let messages: CrispRecord[];
+let client: CrispClient;
+let answer: ReturnType<typeof vi.fn<typeof supportBotReply>>;
+let bot: ReturnType<typeof createCrispBot>;
+let counter = 0;
+const event = (text = 'hello', name = 'message:send') => ({
+  website_id: websiteId,
+  event: name,
+  timestamp: Date.now(),
+  data: {
+    session_id: session,
+    website_id: websiteId,
+    type: 'text',
+    from: name === 'message:send' ? 'user' : 'operator',
+    content: text,
+    fingerprint: ++counter,
+    timestamp: Date.now() + counter,
+  },
+});
+const receive = async (text = 'hello') => {
+  const item = event(text);
+  messages.push(item.data);
+  await bot.ingest(item);
+  return item;
+};
+beforeAll(() => {
+  if (!['127.0.0.1', 'localhost'].includes(new URL(config.databaseUrl).hostname))
+    throw new Error('local_database_required');
+});
+beforeEach(() => {
+  session = `session_${randomUUID()}`;
+  settings = {
+    mode: 'pilot',
+    websiteId,
+    identifier: 'fake',
+    key: 'fake',
+    webhookKey: 'w'.repeat(32),
+    encryptionKey: 'e'.repeat(32),
+    sessionAllowlist: [session],
+  };
+  messages = [];
+  client = {
+    getWebsite: vi.fn(async () => ({ website_id: websiteId })),
+    getConversation: vi.fn(async () => ({ state: 'pending' })),
+    getMessages: vi.fn(async () => [...messages]),
+    getMessage: vi.fn(
+      async (_session, fingerprint) => messages.find((m) => m.fingerprint === fingerprint) ?? null,
+    ),
+    sendMessage: vi.fn(async (_session, input) => {
+      messages.push({
+        type: 'text',
+        from: 'operator',
+        automated: true,
+        timestamp: Date.now(),
+        content: input.content,
+        fingerprint: input.fingerprint,
+        properties: { 'attndio-bot': 'support-v1', 'attndio-event': input.eventKey.slice(0, 60) },
+      });
+    }),
+  };
+  answer = vi.fn<typeof supportBotReply>().mockResolvedValue({
+    kind: 'greeting',
+    text: 'Hello',
+    engine: 'knowledge',
+    sourceRevision: 'test',
+  });
+  bot = createCrispBot({ settings, client, answer });
+});
+afterEach(async () => {
+  await sql`delete from crisp_bot_conversations where website_id = ${websiteId}`;
+});
+afterAll(async () => {
+  await sql.end();
+});
+
+it('rejects malformed/cross-workspace hooks and authenticates the URL secret', () => {
+  expect(parseCrispEvent(event(), websiteId)).not.toBeNull();
+  expect(parseCrispEvent(event(), 'other')).toBeNull();
+  expect(parseCrispEvent({ ...event(), data: { session_id: '../other' } }, websiteId)).toBeNull();
+  expect(validWebhookKey(settings.webhookKey, settings.webhookKey)).toBe(true);
+  expect(validWebhookKey(['wrong'], settings.webhookKey)).toBe(false);
+  expect(validWebhookKey('wrong', settings.webhookKey)).toBe(false);
+  expect(validWebhookKey('', '')).toBe(false);
+});
+it('denies client roles direct access to the durable control and message tables', async () => {
+  const [permissions] = await sql`select
+    has_table_privilege('anon', 'public.crisp_bot_conversations', 'select') as anon_controls,
+    has_table_privilege('authenticated', 'public.crisp_bot_conversations', 'update') as user_controls,
+    has_table_privilege('anon', 'public.crisp_bot_events', 'select') as anon_messages,
+    has_table_privilege('authenticated', 'public.crisp_bot_events', 'select') as user_messages`;
+  expect(Object.values(permissions).every((value) => value === false)).toBe(true);
+});
+it('is off by default and ignores every session outside the pilot allowlist', async () => {
+  settings.mode = 'off';
+  expect(await bot.ingest(event())).toBe('ignored');
+  settings.mode = 'pilot';
+  settings.sessionAllowlist = [];
+  expect(await bot.ingest(event())).toBe('ignored');
+  expect(await bot.processNext()).toBe(false);
+  expect(client.sendMessage).not.toHaveBeenCalled();
+});
+it('durably deduplicates hooks and encrypts text before acknowledgement', async () => {
+  const input = await receive('unique private visitor sentence');
+  expect(await bot.ingest(input)).toBe('duplicate');
+  const rows = await sql`select * from crisp_bot_events where website_id = ${websiteId}`;
+  expect(rows).toHaveLength(1);
+  expect(JSON.stringify(rows)).not.toContain('unique private visitor sentence');
+  expect(rows[0].payload).toBeTruthy();
+});
+it('sends a verified automated reply once and ignores its own echoed webhook', async () => {
+  await receive();
+  expect(await bot.processNext()).toBe(true);
+  expect(client.sendMessage).toHaveBeenCalledTimes(1);
+  const own = messages.find((m) => m.from === 'operator')!;
+  await bot.ingest({
+    website_id: websiteId,
+    event: 'message:received',
+    timestamp: Date.now(),
+    data: { ...own, session_id: session },
+  });
+  expect(await bot.processNext()).toBe(false);
+  const [conversation] =
+    await sql`select disabled from crisp_bot_conversations where website_id = ${websiteId}`;
+  const [job] =
+    await sql`select status, payload from crisp_bot_events where website_id = ${websiteId} and fingerprint is not null`;
+  expect(conversation.disabled).toBe(false);
+  expect(job).toMatchObject({ status: 'sent', payload: null });
+});
+it.each(['stop', 'human', 'I want to talk to a human'])(
+  'persists a visitor pause across worker recreation: %s',
+  async (text) => {
+    await receive(text);
+    bot = createCrispBot({ settings, client, answer });
+    await receive('hello again');
+    expect(await bot.processNext()).toBe(false);
+    expect(answer).not.toHaveBeenCalled();
+    expect(client.sendMessage).not.toHaveBeenCalled();
+  },
+);
+it('catches a human reply missed by website hooks using authoritative message history', async () => {
+  await receive();
+  messages.push(event('I will help', 'message:received').data);
+  await bot.processNext();
+  expect(answer).not.toHaveBeenCalled();
+  expect(client.sendMessage).not.toHaveBeenCalled();
+});
+it('refuses an unverified or edited visitor payload', async () => {
+  const input = await receive('real text');
+  input.data.content = 'modified after inbox save';
+  await bot.processNext();
+  expect(answer).not.toHaveBeenCalled();
+});
+it('suppresses a generated answer when human takeover arrives during generation', async () => {
+  await receive();
+  answer.mockImplementationOnce(async () => {
+    const human = event('I will help', 'message:received');
+    messages.push(human.data);
+    await bot.ingest(human);
+    return { kind: 'greeting', text: 'late', engine: 'knowledge', sourceRevision: 'test' };
+  });
+  await bot.processNext();
+  expect(client.sendMessage).not.toHaveBeenCalled();
+});
+it('suppresses an old answer when a newer visitor message arrives during generation', async () => {
+  await receive();
+  answer.mockImplementationOnce(async () => {
+    await receive('new question');
+    return { kind: 'greeting', text: 'late', engine: 'knowledge', sourceRevision: 'test' };
+  });
+  await bot.processNext();
+  expect(client.sendMessage).not.toHaveBeenCalled();
+  await bot.processNext();
+  expect(client.sendMessage).toHaveBeenCalledTimes(1);
+});
+it('never retries an ambiguous send even after restart and duplicate delivery', async () => {
+  const input = await receive();
+  vi.mocked(client.sendMessage).mockRejectedValueOnce(new Error('unsafe remote body'));
+  await bot.processNext();
+  bot = createCrispBot({ settings, client, answer });
+  await bot.ingest(input);
+  await bot.processNext();
+  expect(client.sendMessage).toHaveBeenCalledTimes(1);
+  const [row] =
+    await sql`select disabled, reason from crisp_bot_conversations where website_id = ${websiteId}`;
+  expect(row).toMatchObject({ disabled: true, reason: 'delivery_uncertain' });
+});
+it('pauses interrupted claims and drops expired or superseded input', async () => {
+  await receive();
+  await sql`update crisp_bot_events set status = 'sending', claimed_at = now() - interval '3 minutes' where website_id = ${websiteId}`;
+  await bot.maintain();
+  expect(await bot.processNext()).toBe(false);
+  const [row] =
+    await sql`select status, payload from crisp_bot_events where website_id = ${websiteId}`;
+  expect(row).toMatchObject({ status: 'uncertain', payload: null });
+});
+it('requires explicit authorized resume and never revives an old pending question', async () => {
+  await receive('stop');
+  await receive('old question');
+  expect(await bot.setEnabled(session, true)).toBe(true);
+  expect(await bot.processNext()).toBe(false);
+  await receive('fresh question');
+  await bot.processNext();
+  expect(client.sendMessage).toHaveBeenCalledTimes(1);
+});
+it('checks assignment again immediately before preparing a reply', async () => {
+  await receive();
+  vi.mocked(client.getConversation)
+    .mockResolvedValueOnce({ state: 'pending' })
+    .mockResolvedValueOnce({ state: 'pending', assigned: { user_id: 'human' } });
+  await bot.processNext();
+  expect(client.sendMessage).not.toHaveBeenCalled();
+});
+it('serializes two workers claiming the same conversation', async () => {
+  await receive();
+  const other = createCrispBot({ settings, client, answer });
+  await Promise.all([bot.processNext(), other.processNext()]);
+  expect(answer).toHaveBeenCalledTimes(1);
+  expect(client.sendMessage).toHaveBeenCalledTimes(1);
+});
+it('rechecks local ownership even when remote history has not caught up', async () => {
+  await receive();
+  answer.mockImplementationOnce(async () => {
+    // Simulate a takeover hook arriving ahead of the messages REST cache.
+    await bot.ingest(event('I will help', 'message:received'));
+    return { kind: 'greeting', text: 'late', engine: 'knowledge', sourceRevision: 'test' };
+  });
+  await bot.processNext();
+  expect(client.sendMessage).not.toHaveBeenCalled();
+});
+it('allows an administrator to pause a conversation during generation', async () => {
+  await receive();
+  answer.mockImplementationOnce(async () => {
+    expect(await bot.setEnabled(session, false)).toBe(true);
+    expect(await bot.setEnabled(session, true)).toBe(false);
+    return { kind: 'greeting', text: 'late', engine: 'knowledge', sourceRevision: 'test' };
+  });
+  await bot.processNext();
+  expect(client.sendMessage).not.toHaveBeenCalled();
+});
+it('clears encrypted content and hints after a conversation is removed', async () => {
+  await receive();
+  await bot.processNext();
+  await bot.ingest({
+    website_id: websiteId,
+    event: 'session:removed',
+    timestamp: Date.now(),
+    data: { session_id: session },
+  });
+  const rows =
+    await sql`select payload, response from crisp_bot_events where website_id = ${websiteId}`;
+  expect(rows.every((row) => row.payload === null && row.response === null)).toBe(true);
+  const [conversation] =
+    await sql`select disabled, reason, context from crisp_bot_conversations where website_id = ${websiteId}`;
+  expect(conversation).toMatchObject({
+    disabled: true,
+    reason: 'removed',
+    context: { locale: 'en' },
+  });
+});
+it('uses conversation role/type hints and numbered guide choices without inventing identity', () => {
+  const state = { context: { locale: 'en' }, pendingGuide: 'guide', choices: ['one', 'two'] };
+  expect(dialogueRequest('owner', state)).toMatchObject({
+    context: { role: 'owner' },
+    guideId: 'guide',
+  });
+  expect(dialogueRequest('attendance', state)).toMatchObject({
+    context: { mode: 'attendance' },
+    guideId: 'guide',
+  });
+  expect(dialogueRequest('2', state).guideId).toBe('two');
+  const result = {
+    kind: 'clarify' as const,
+    text: 'preview text',
+    engine: 'knowledge' as const,
+    sourceRevision: 'test',
+    missingContext: ['role' as const],
+  };
+  expect(crispReplyText(result, 'https://attnd.io')).toContain('Reply');
+  expect(crispReplyText(result, 'https://attnd.io')).not.toMatch(/preview|above|below/);
+});
