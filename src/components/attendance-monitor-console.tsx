@@ -27,9 +27,11 @@ const KEYS = `23456789${ATTENDANCE_CODE_ALPHABET.replace(/[2-9]/g, '')}`.split('
 export function AttendanceMonitorConsole({
   queueId,
   queueName,
+  scannerEnabled = false,
 }: {
   queueId: string;
   queueName: string;
+  scannerEnabled?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -208,7 +210,11 @@ export function AttendanceMonitorConsole({
                 {t('attendance.terminal.enterCode')}
               </ThemedText>
               <ThemedText themeColor="textSecondary" style={styles.centerText}>
-                {t('attendance.terminal.codeHint')}
+                {t(
+                  scannerEnabled
+                    ? 'attendance.terminal.codeHint'
+                    : 'attendance.terminal.codeOnlyHint',
+                )}
               </ThemedText>
               <ThemedInput
                 accessibilityLabel={t('attendance.recoveryCode')}
@@ -272,20 +278,22 @@ export function AttendanceMonitorConsole({
                 style={styles.action}
                 textStyle={styles.actionText}
               />
-              <Button
-                title={t('attendance.scanQr')}
-                icon={QrCode}
-                variant="secondary"
-                disabled={working}
-                onPress={() => setScanning(true)}
-                fullWidth
-                style={styles.action}
-              />
+              {scannerEnabled && (
+                <Button
+                  title={t('attendance.scanQr')}
+                  icon={QrCode}
+                  variant="secondary"
+                  disabled={working}
+                  onPress={() => setScanning(true)}
+                  fullWidth
+                  style={styles.action}
+                />
+              )}
             </>
           )}
         </View>
       </ScrollView>
-      {scanning && <QRScanner onScan={scan} onClose={() => setScanning(false)} />}
+      {scannerEnabled && scanning && <QRScanner onScan={scan} onClose={() => setScanning(false)} />}
     </ThemedView>
   );
 }

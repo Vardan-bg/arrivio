@@ -53,6 +53,7 @@ beforeEach(() => {
     name: 'Clinic',
     mode: 'booking',
     monitor_auto_print: true,
+    monitor_qr_scanner: true,
   } as never);
   jest.mocked(registerWalkin).mockResolvedValue({
     id: 'ticket1',
@@ -152,3 +153,19 @@ it('does not print after failed confirmation', async () => {
   await ui.findByText('queue.ticketExpired');
   expect(printReceipt).not.toHaveBeenCalled();
 });
+
+it.each([undefined, false])(
+  'hides booking QR scanning unless enabled (setting=%s)',
+  async (setting) => {
+    jest.mocked(getQueueById).mockResolvedValue({
+      id: 'q1',
+      name: 'Clinic',
+      mode: 'booking',
+      monitor_qr_scanner: setting,
+    } as never);
+    const ui = await render(<MonitorConsoleScreen />);
+    await ui.findByText('queue.verify');
+    expect(ui.queryByText('monitor.scanQr')).toBeNull();
+    expect(ui.getByText('1')).toBeTruthy();
+  },
+);

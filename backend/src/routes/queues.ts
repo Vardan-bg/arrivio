@@ -24,6 +24,7 @@ const QUEUE_FIELDS = [
   'monitor_theme',
   'monitor_sound',
   'monitor_auto_print',
+  'monitor_qr_scanner',
   'slot_duration',
   'is_paid',
   'ticket_price',
@@ -56,6 +57,8 @@ export async function queueRoutes(app: FastifyInstance) {
       }
       if (body.monitor_auto_print !== undefined && typeof body.monitor_auto_print !== 'boolean')
         return reply.code(400).send({ error: 'invalid_monitor_auto_print' });
+      if (body.monitor_qr_scanner !== undefined && typeof body.monitor_qr_scanner !== 'boolean')
+        return reply.code(400).send({ error: 'invalid_monitor_qr_scanner' });
       if (!(await isAdmin(request.userId))) {
         const [profile] = await sql<{ is_queue_owner: boolean }[]>`
           select is_queue_owner from profiles where id = ${request.userId}`;

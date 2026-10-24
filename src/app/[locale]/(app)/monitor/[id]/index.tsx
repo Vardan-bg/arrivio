@@ -112,7 +112,11 @@ export default function MonitorConsoleScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ title: `${queue.name ?? ''} — ${t('attendance.staffTitle')}` }} />
-        <AttendanceMonitorConsole queueId={id!} queueName={queue.name ?? ''} />
+        <AttendanceMonitorConsole
+          queueId={id!}
+          queueName={queue.name ?? ''}
+          scannerEnabled={queue.monitor_qr_scanner === true}
+        />
       </SafeAreaView>
     );
   }
@@ -156,7 +160,12 @@ export default function MonitorConsoleScreen() {
         onRefresh={onRefresh}
       >
         {tab === 'verify' && (
-          <VerifyTab queueId={id!} queueName={queue.name ?? ''} assignments={assignments} />
+          <VerifyTab
+            queueId={id!}
+            queueName={queue.name ?? ''}
+            assignments={assignments}
+            scannerEnabled={queue.monitor_qr_scanner === true}
+          />
         )}
         {tab === 'walkin' && (
           <WalkinTab
@@ -189,10 +198,12 @@ function VerifyTab({
   queueId,
   queueName,
   assignments,
+  scannerEnabled,
 }: {
   queueId: string;
   queueName: string;
   assignments: Assignment[];
+  scannerEnabled: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [code, setCode] = useState('');
@@ -274,7 +285,9 @@ function VerifyTab({
 
   return (
     <ThemedView style={styles.tabBody}>
-      {showScanner && <QRScanner onScan={handleScanResult} onClose={() => setShowScanner(false)} />}
+      {scannerEnabled && showScanner && (
+        <QRScanner onScan={handleScanResult} onClose={() => setShowScanner(false)} />
+      )}
       <ThemedView style={styles.codeCol}>
         <ThemedView style={styles.codeDisplay}>
           {[0, 1, 2, 3].map((i) => (
@@ -315,11 +328,13 @@ function VerifyTab({
           loading={verifying}
           disabled={code.length < 4}
         />
-        <Button
-          title={t('monitor.scanQr')}
-          variant="secondary"
-          onPress={() => setShowScanner(true)}
-        />
+        {scannerEnabled && (
+          <Button
+            title={t('monitor.scanQr')}
+            variant="secondary"
+            onPress={() => setShowScanner(true)}
+          />
+        )}
       </ThemedView>
 
       {printError && (

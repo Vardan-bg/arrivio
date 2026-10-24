@@ -99,6 +99,7 @@ beforeEach(() => {
     organization_id: 'org1',
     mode: 'attendance',
     monitor_auto_print: true,
+    monitor_qr_scanner: true,
   } as never);
   const api = jest.requireMock('@/lib/api/attendance');
   api.getNextAttendanceOccurrence.mockResolvedValue(occurrence);
@@ -278,4 +279,22 @@ it('retains the ticket board and call subscription for booking', async () => {
   expect(ui.queryByTestId('redirect')).toBeNull();
   expect(useQueueTicketsRealtime).toHaveBeenCalledWith('q1');
   expect(supabase.channel).toHaveBeenCalledWith('calls:q1');
+});
+
+it.each([undefined, false])('hides QR scanning unless enabled (setting=%s)', async (setting) => {
+  jest.mocked(getQueueById).mockResolvedValue({
+    id: 'q1',
+    name: 'Conference',
+    mode: 'attendance',
+    monitor_qr_scanner: setting,
+  } as never);
+  const ui = await terminal();
+  expect(ui.queryByText('attendance.scanQr')).toBeNull();
+  expect(ui.queryByText('attendance.terminal.codeHint')).toBeNull();
+  expect(ui.getByText('attendance.terminal.codeOnlyHint')).toBeTruthy();
+  await fireEvent.changeText(ui.getByLabelText('attendance.recoveryCode'), 'ABCD2345');
+  await fireEvent.press(ui.getByText('attendance.checkIn'));
+  await waitFor(() =>
+    expect(checkInAttendance).toHaveBeenCalledWith('date1', { recoveryCode: 'ABCD2345' }),
+  );
 });

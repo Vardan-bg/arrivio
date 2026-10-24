@@ -124,3 +124,23 @@ it('saves automatic printing under Entrance monitor and points to setup on that 
     ),
   );
 });
+
+it.each([undefined, true])(
+  'loads and saves the entrance QR scanner option (stored=%s)',
+  async (stored) => {
+    jest.mocked(getQueueById).mockResolvedValue({ ...queue, monitor_qr_scanner: stored } as never);
+    const ui = await render(<QueueManageScreen />);
+    await ui.findByLabelText('Edit name');
+    await fireEvent.press(ui.getByText('queue.monitor'));
+    const checkbox = ui.getByRole('checkbox', { name: 'queue.monitorQrScanner' });
+    expect(checkbox.props.accessibilityState.checked).toBe(stored === true);
+    await fireEvent.press(checkbox);
+    await fireEvent.press(ui.getByText('common.save'));
+    await waitFor(() =>
+      expect(updateQueue).toHaveBeenCalledWith(
+        'q1',
+        expect.objectContaining({ monitor_qr_scanner: stored !== true }),
+      ),
+    );
+  },
+);

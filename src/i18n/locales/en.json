@@ -289,6 +289,7 @@
     "terminal": {
       "enterCode": "Enter your code",
       "codeHint": "Enter the 8-character code from your confirmation, or scan your QR code.",
+      "codeOnlyHint": "Enter the 8-character code from your confirmation.",
       "clear": "Clear",
       "delete": "Delete",
       "welcome": "You're checked in",
@@ -455,6 +456,8 @@
     "newPasswordPlaceholder": "New password (min 6 chars)",
     "monitorPasswordError": "Could not update the monitor password. Try again.",
     "createMonitor": "Create monitor account",
+    "monitorQrScanner": "QR scanner device",
+    "monitorQrScannerHint": "Show Scan QR on the entrance monitor. Operators can always scan QR codes.",
     "monitorTheme": "Monitor theme",
     "monitorThemeError": "The monitor theme could not be saved. Try again.",
     "monitorThemeOption": {

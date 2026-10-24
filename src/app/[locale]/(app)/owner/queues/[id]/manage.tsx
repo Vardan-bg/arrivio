@@ -10,6 +10,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { PickerModal } from '@/components/picker-modal';
 import { MonitorThemeSetting } from '@/components/monitor-theme-setting';
 import { QueueAutoPrintingSetting } from '@/components/queue-auto-printing-setting';
+import { QueueQrScannerSetting } from '@/components/queue-qr-scanner-setting';
 import { KioskLauncherDownloads } from '@/components/kiosk-launcher-downloads';
 import { readWeeklyHours, writeWeeklyHours, validCapacity, validClock } from '@/lib/queue-form';
 import { QueueCoverPicker } from '@/components/queue-cover-picker';
@@ -147,6 +148,7 @@ export default function QueueManageScreen() {
   const [showMonPassword, setShowMonPassword] = useState(false);
   const [monitorTheme, setMonitorTheme] = useState<MonitorTheme>('auto');
   const [autoPrint, setAutoPrint] = useState(false);
+  const [qrScanner, setQrScanner] = useState(false);
   const [monitorSound, setMonitorSound] = useState('notification-announcement');
 
   function toggleDay(key: DayKey) {
@@ -179,6 +181,7 @@ export default function QueueManageScreen() {
       setMode(q.mode);
       setMonitorTheme((q as any).monitor_theme ?? 'auto');
       setAutoPrint(q.monitor_auto_print === true);
+      setQrScanner(q.monitor_qr_scanner === true);
       setMonitorSound((q as any).monitor_sound ?? 'notification-announcement');
 
       const [local, global] = await Promise.all([
@@ -352,6 +355,7 @@ export default function QueueManageScreen() {
         calendar_horizon: modeCfg.slots ? calendarHorizon : 'month',
         monitor_theme: monitorTheme,
         monitor_auto_print: autoPrint,
+        monitor_qr_scanner: qrScanner,
         monitor_sound: monitorSound,
         ...(modeCfg.workingHours
           ? { working_hours: writeWeeklyHours(workingHours, originalHours) as any }
@@ -648,6 +652,7 @@ export default function QueueManageScreen() {
       </CollapsibleSection>
 
       <CollapsibleSection title={t('queue.monitor')}>
+        <QueueQrScannerSetting enabled={qrScanner} onChange={setQrScanner} disabled={saving} />
         <QueueAutoPrintingSetting
           enabled={autoPrint}
           onChange={setAutoPrint}

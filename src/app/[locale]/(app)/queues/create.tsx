@@ -11,6 +11,7 @@ import { LocationPicker } from '@/components/location-picker';
 import { OccurrenceDatesEditor } from '@/components/occurrence-dates-editor';
 import { PickerModal } from '@/components/picker-modal';
 import { QueueAutoPrintingSetting } from '@/components/queue-auto-printing-setting';
+import { QueueQrScannerSetting } from '@/components/queue-qr-scanner-setting';
 import { validCapacity, validClock } from '@/lib/queue-form';
 import { QueueCoverPicker } from '@/components/queue-cover-picker';
 import { ThemedInput } from '@/components/themed-input';
@@ -116,6 +117,7 @@ export default function CreateQueueScreen() {
   const modeCfg = getQueueModeConfig(mode);
 
   const [autoPrint, setAutoPrint] = useState(false);
+  const [qrScanner, setQrScanner] = useState(false);
 
   // Paid queue
   const [isPaid, setIsPaid] = useState(false);
@@ -341,6 +343,7 @@ export default function CreateQueueScreen() {
         working_hours: buildWorkingHoursJson() as any,
         default_locale: knownLocale,
         monitor_auto_print: autoPrint,
+        monitor_qr_scanner: qrScanner,
         ...(occurrences.length > 0 ? { occurrences } : {}),
       });
     } catch (e) {
@@ -802,6 +805,11 @@ export default function CreateQueueScreen() {
             )}
 
             <SectionCard title={t('queue.monitor')}>
+              <QueueQrScannerSetting
+                enabled={qrScanner}
+                onChange={setQrScanner}
+                disabled={loading}
+              />
               <QueueAutoPrintingSetting
                 enabled={autoPrint}
                 onChange={setAutoPrint}

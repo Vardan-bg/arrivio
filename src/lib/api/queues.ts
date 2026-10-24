@@ -34,6 +34,7 @@ export type CreateQueueInput = EntityContent &
     | 'longitude'
     | 'working_hours'
     | 'monitor_auto_print'
+    | 'monitor_qr_scanner'
     | 'default_locale'
   > & {
     /** Attendance mode only: the whole date schedule lands with the queue. */

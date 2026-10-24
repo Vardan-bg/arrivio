@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { sql } from '../src/db';
-import { auth, cleanupFixture, closeApp, createOrg, createUser, getApp, fixtureToken } from './helpers';
+import {
+  auth,
+  cleanupFixture,
+  closeApp,
+  createOrg,
+  createUser,
+  getApp,
+  fixtureToken,
+} from './helpers';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
@@ -46,12 +54,45 @@ describe('queue creation (translations-only content)', () => {
     ids.queueIds.push(queue.id);
     expect(queue.name).toBe('New Queue');
     expect(queue.description).toBe('A description');
+    expect(res.json().queue.monitor_qr_scanner).toBe(false);
 
     const [row] = await sql<{ locale: string; name: string; city: string }[]>`
       select locale, name, city from queue_translations where queue_id = ${queue.id}`;
     expect(row.locale).toBe('en');
     expect(row.name).toBe('New Queue');
     expect(row.city).toBe('Yerevan');
+  });
+
+  it('persists the opt-in scanner policy and rejects non-boolean values', async () => {
+    const app = await getApp();
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/queues',
+      headers: auth(ownerToken),
+      payload: {
+        name: 'Scanner enabled',
+        mode: 'attendance',
+        visibility: 'unlisted',
+        monitor_qr_scanner: true,
+      },
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const queue = created.json().queue;
+    ids.queueIds.push(queue.id);
+    expect(queue.monitor_qr_scanner).toBe(true);
+    const [stored] =
+      await sql`select monitor_qr_scanner from queues_with_content where id = ${queue.id}`;
+    expect(stored.monitor_qr_scanner).toBe(true);
+    for (const invalid of ['true', 1, null]) {
+      const rejected = await app.inject({
+        method: 'POST',
+        url: '/api/queues',
+        headers: auth(ownerToken),
+        payload: { name: 'Invalid scanner', mode: 'attendance', monitor_qr_scanner: invalid },
+      });
+      expect(rejected.statusCode).toBe(400);
+      expect(rejected.json().error).toBe('invalid_monitor_qr_scanner');
+    }
   });
 
   it('refuses a caller who is not a queue owner', async () => {
@@ -191,9 +232,7 @@ describe('queue creation (translations-only content)', () => {
       payload: {
         name: 'Yesterday event',
         mode: 'attendance',
-        occurrences: [
-          { startsAt: new Date(Date.now() - 86400000).toISOString(), endsAt: first },
-        ],
+        occurrences: [{ startsAt: new Date(Date.now() - 86400000).toISOString(), endsAt: first }],
       },
     });
     expect(pastDate.statusCode).toBe(400);

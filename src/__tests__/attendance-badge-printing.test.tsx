@@ -123,3 +123,10 @@ it.each([false, true])(
     expect(jest.mocked(printReceipt).mock.calls[2][0].attendeeName).toBe('');
   },
 );
+
+it('keeps operator scanning available when the entrance scanner setting is off', async () => {
+  jest.mocked(getQueueById).mockResolvedValue({ monitor_qr_scanner: false } as never);
+  const ui = await render(<AttendanceStaffConsole queueId="q1" />);
+  await ui.findByText('Alice Morgan');
+  expect(ui.getByRole('button', { name: 'attendance.scanQr' })).not.toBeDisabled();
+});

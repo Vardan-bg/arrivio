@@ -5,6 +5,10 @@ settings (also offered during creation). Save applies this queue-wide policy to
 all entrance machines. The hint shows the printer setup address to open on the
 monitor machine, signed in with that queue's monitor account.
 
+The **QR scanner device** checkbox under **Entrance monitor** is unchecked by
+default. Enable it to show **Scan QR** on that queue's entrance monitors; leave it
+off for code-only terminals. Operators always retain QR scanning.
+
 The main monitor view has no printer setup button, selection or test controls.
 Two launcher files are provided per browser. **Firefox** prints without the
 print-preview flash; Chrome and Edge may flash the preview briefly.
@@ -21,7 +25,7 @@ on that machine. They never set the queue's automatic-print policy.
 - Booking / legacy queue: print automatically after successful walk-in issue or
   ticket confirmation (keypad or QR). Repeat confirmations in the current tab
   do not print again. Print failures offer a retry without repeating admission.
-- Attendance: the entrance terminal has a touch code keypad and QR scan, without
+- Attendance: the entrance terminal has a touch code keypad and optional QR scan, without
   the staff roster or registration/export tools. A successful check-in shows only
   that attendee's name and can print a badge automatically. It clears after 30
   idle seconds or **Next attendee**. Duplicate or failed check-ins do not print

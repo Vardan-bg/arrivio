@@ -129,7 +129,7 @@ it('does not carry attendance capacity into a booking when the owner changes typ
   await fireEvent.press(ui.getByText('queue.create'));
   await waitFor(() =>
     expect(createQueue).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: 'booking', capacity: null }),
+      expect.objectContaining({ mode: 'booking', capacity: null, monitor_qr_scanner: false }),
     ),
   );
 });
@@ -146,6 +146,9 @@ it('creates attendance dates with queue-wide automatic printing and no printer s
   expect(ui.queryByText('queue.workingHours')).toBeNull();
   expect(ui.queryByText('queue.slotConfig')).toBeNull();
   expect(ui.queryByText('queue.printing.chooseAndTest')).toBeNull();
+  const scannerCheckbox = ui.getByRole('checkbox', { name: 'queue.monitorQrScanner' });
+  expect(scannerCheckbox).not.toBeChecked();
+  await fireEvent.press(scannerCheckbox);
   await fireEvent.press(ui.getByRole('checkbox', { name: 'queue.printing.autoPrint' }));
   await fireEvent.press(ui.getByText('common.next'));
   expect(ui.getByText('queue.form.sharing')).toBeTruthy();
@@ -155,6 +158,7 @@ it('creates attendance dates with queue-wide automatic printing and no printer s
       expect.objectContaining({
         mode: 'attendance',
         monitor_auto_print: true,
+        monitor_qr_scanner: true,
         status: 'active',
         visibility: 'unlisted',
         name: 'Community day',
