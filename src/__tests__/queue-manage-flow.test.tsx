@@ -134,6 +134,8 @@ it.each([undefined, true])(
     await fireEvent.press(ui.getByText('queue.monitor'));
     const checkbox = ui.getByRole('checkbox', { name: 'queue.monitorQrScanner' });
     expect(checkbox.props.accessibilityState.checked).toBe(stored === true);
+    if (stored) expect(checkbox).toBeChecked();
+    else expect(checkbox).not.toBeChecked();
     await fireEvent.press(checkbox);
     await fireEvent.press(ui.getByText('common.save'));
     await waitFor(() =>

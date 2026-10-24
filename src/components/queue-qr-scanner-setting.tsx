@@ -22,6 +22,7 @@ export function QueueQrScannerSetting({
         accessibilityRole="checkbox"
         accessibilityLabel={t('queue.monitorQrScanner')}
         accessibilityState={{ checked: enabled, disabled }}
+        aria-checked={enabled}
         disabled={disabled}
         onPress={() => onChange(!enabled)}
         style={styles.row}
