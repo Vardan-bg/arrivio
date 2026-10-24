@@ -37,6 +37,7 @@ export async function supportBotRoutes(app: FastifyInstance) {
                 },
                 role: { type: 'string', enum: ['user', 'owner', 'operator', 'admin'] },
                 mode: { type: 'string', enum: ['booking', 'attendance', 'queue'] },
+                platform: { type: 'string', enum: ['web', 'ios', 'android'] },
               },
             },
           },

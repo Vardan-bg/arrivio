@@ -23,7 +23,7 @@
     }
   },
   "product": {
-    "revision": "4f97d58e4bdd8ca2d8b58fe167158663efc6d5e73cd9ee6ca8184f34470c5adf",
-    "note": "Reviewed website-tier bot pilot and admin pause during generation. The five source-backed owner workflows, roles, prerequisites and links remain unchanged. Transport controls affect participation rather than product instructions."
+    "revision": "9099d8119b28132c6931a5b2b574ce2b4993ac8e3d7a05dbdfbd5f1e8698a307",
+    "note": "Reviewed combined role/type/platform parsing and deterministic persisted walkthroughs. Only approved guide text is rendered; source-linked owner workflow instructions and their prerequisites remain accurate. Walkthrough completion does not verify a product action."
   }
 }

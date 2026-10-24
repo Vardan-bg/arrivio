@@ -34,7 +34,7 @@ local tunnel expose a webhook-only relay, never the entire development API;
 disable tunnel request inspection and remove the temporary hook after testing.
 
 The database stores durable conversation revision/disable reason, role/type
-hints, numbered topic choices, and encrypted pending input/frozen output. These
+hints, numbered topic choices, walkthrough progress, and encrypted pending input/frozen output. These
 tables are RLS locked and inaccessible to anonymous/authenticated client roles.
 The worker starts with Fastify only when configured for the pilot and stops on
 app shutdown. Expired/superseded pending input is cleared; frozen output expires
@@ -58,6 +58,22 @@ Ambiguous sends/interrupted claims pause instead of resending. A later missing
 webhook is not repaired by polling all workspace conversations. Up to 20 replies
 per conversation/hour are allowed. Source copy is English; other-language answer
 quality and native device behavior remain release work.
+
+Visitors may give role, event type and platform together (for example, “I'm an
+owner using attendance on Android”). These remain self-described relevance hints.
+Ambiguous or retracted hints require clarification. A new question is not silently
+treated as an answer to the previous guide's context question. Native platform
+hints are passed through to guide eligibility; physical-device verification is
+still a separate release gate.
+
+After a guide, “walk me through it” starts a reviewed step at a time. “Next” or
+“done” advances, “back” goes back, “repeat” repeats, and “all steps” returns the
+full guide. The request survives missing-context questions. Progress is saved in
+the same conversation transaction as the frozen reply, survives process restarts,
+and is never a claim that the app action completed. New questions leave the
+walkthrough; paused conversations cannot resume by saying “continue”. A changed
+knowledge source revision restarts a walkthrough at its first step. Only reviewed
+guide text supplies the instructions, prerequisites, cautions and outcome.
 
 Admin-only controls: `GET /api/admin/support-bot/conversations` reports state;
 `POST /api/admin/support-bot/conversations/:session` with `{ "enabled": false }`

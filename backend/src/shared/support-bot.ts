@@ -2,6 +2,7 @@
 export type SupportBotContext = {
   role?: 'user' | 'owner' | 'operator' | 'admin';
   mode?: 'booking' | 'attendance' | 'queue';
+  platform?: 'web' | 'ios' | 'android';
   locale: string;
 };
 

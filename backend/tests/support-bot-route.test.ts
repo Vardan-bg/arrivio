@@ -62,6 +62,7 @@ it.each([
   { ...body, message: 'x'.repeat(2001) },
   { ...body, context: { locale: '../en' } },
   { ...body, context: { locale: 'en', role: 'root' } },
+  { ...body, context: { locale: 'en', platform: 'made-up' } },
 ])('rejects malformed requests before processing', async (payload) => {
   expect((await request(payload)).statusCode).toBe(400);
   expect(supportBotReply).not.toHaveBeenCalled();
@@ -72,6 +73,11 @@ it('forwards a bounded valid request and returns the structured answer', async (
   expect(result.statusCode).toBe(200);
   expect(result.json().kind).toBe('greeting');
   expect(supportBotReply).toHaveBeenCalledWith(body);
+});
+it('accepts native platform hints without treating them as authorization', async () => {
+  const payload = { ...body, context: { ...body.context, platform: 'android' } };
+  expect((await request(payload)).statusCode).toBe(200);
+  expect(supportBotReply).toHaveBeenCalledWith(payload);
 });
 
 it('prevents concurrent provider calls for the same admin', async () => {

@@ -1,0 +1,133 @@
+import { expect, it, vi } from 'vitest';
+import { dialogueRequest, crispReplyText, type CrispDialogue } from '../src/lib/crisp-bot-dialogue';
+import { crispConversationTurn } from '../src/lib/crisp-bot-conversation';
+import { supportBotReply } from '../src/lib/support-bot';
+vi.mock('../src/lib/ai', () => ({
+  resolveAiProviders: vi.fn(() => []),
+  chatWithProvider: vi.fn(),
+}));
+
+const guideId = 'publish-attendance-page';
+const ready = (): CrispDialogue => ({
+  context: { role: 'owner', mode: 'attendance', locale: 'en' },
+  pendingGuide: guideId,
+  choices: [],
+});
+function transcript(initial: CrispDialogue) {
+  let state = initial;
+  return async (message: string) => {
+    const turn = await crispConversationTurn(message, state, supportBotReply);
+    state = JSON.parse(
+      JSON.stringify({
+        context: turn.context,
+        pendingGuide:
+          turn.reply.guide?.id ??
+          (turn.reply.kind === 'clarify' ? (turn.reply.topics?.[0]?.id ?? null) : null),
+        choices: (turn.reply.topics ?? []).map((topic) => topic.id),
+      }),
+    );
+    return { ...turn, text: crispReplyText(turn.reply, 'https://attnd.io'), state };
+  };
+}
+it('accepts a combined owner, event type and native platform answer in one turn', async () => {
+  const state: CrispDialogue = { context: { locale: 'en' }, pendingGuide: guideId, choices: [] };
+  const result = await crispConversationTurn(
+    "I'm an owner using attendance on Android",
+    state,
+    supportBotReply,
+  );
+  expect(result.request).toMatchObject({
+    guideId,
+    context: { role: 'owner', mode: 'attendance', platform: 'android' },
+  });
+  expect(result.reply.kind).toBe('guide');
+});
+it.each(['I am not an owner', "Maybe I'm an owner", "I'm an owner or operator"])(
+  'does not assert an uncertain or ambiguous role: %s',
+  (message) => {
+    expect(
+      dialogueRequest(message, { context: { locale: 'en' }, pendingGuide: null, choices: [] })
+        .context.role,
+    ).toBeUndefined();
+  },
+);
+it('keeps new questions distinct from a pending clarification', () => {
+  const request = dialogueRequest("I'm an owner. How do I create a booking?", {
+    context: { locale: 'en' },
+    pendingGuide: guideId,
+    choices: [],
+  });
+  expect(request.context).toMatchObject({ role: 'owner', mode: 'booking' });
+  expect(request.guideId).toBeUndefined();
+  expect(request.previousGuideId).toBe(guideId);
+});
+it('clears an earlier hint when the visitor retracts it or gives conflicting context', () => {
+  expect(dialogueRequest('I am not an owner', ready()).context.role).toBeUndefined();
+  expect(dialogueRequest('booking or attendance', ready()).context.mode).toBeUndefined();
+});
+it('accepts numbered options while keeping invalid choices out of the guide field', () => {
+  const state = { context: { locale: 'en' }, pendingGuide: null, choices: [guideId] };
+  expect(dialogueRequest('option 1', state).guideId).toBe(guideId);
+  expect(dialogueRequest('topic 999', state).guideId).toBeUndefined();
+});
+it('carries a walkthrough request through topic selection and missing role/type', async () => {
+  const say = transcript({ context: { locale: 'en' }, pendingGuide: null, choices: [] });
+  expect((await say('walk me through it')).text).toContain('Choose a workflow first');
+  expect((await say('3')).reply.kind).toBe('clarify');
+  const answer = await say("I'm an owner using attendance on Android");
+  expect(answer.reply.walkthroughStep).toBe(0);
+  expect(answer.text).toContain('Step 1 of');
+  expect(answer.context.platform).toBe('android');
+  expect(answer.text).toContain('Saving a draft does not publish it.');
+});
+it('advances, repeats and goes back using only the reviewed steps', async () => {
+  const say = transcript(ready());
+  const first = await say('walk me through it');
+  const second = await say('next');
+  expect(first.reply.walkthroughStep).toBe(0);
+  expect(second.reply.walkthroughStep).toBe(1);
+  expect(second.text).toContain(second.reply.guide!.steps[1].text);
+  expect(second.text).not.toContain(second.reply.guide!.steps[2].text);
+  expect((await say('repeat')).reply.walkthroughStep).toBe(1);
+  expect((await say('back')).reply.walkthroughStep).toBe(0);
+  expect((await say('back')).reply.walkthroughStep).toBe(0);
+});
+it('ends without claiming that an action succeeded, and never advances past the guide', async () => {
+  const say = transcript(ready());
+  const first = await say('walk me through it');
+  const count = first.reply.guide!.steps.length;
+  for (let index = 1; index < count; index++) await say('next');
+  const last = await say('done');
+  expect(last.reply.walkthroughStep).toBe(count);
+  expect(last.text).toContain('I cannot verify completion from this chat');
+  expect((await say('next')).reply.walkthroughStep).toBe(count);
+  expect((await say('repeat')).reply.walkthroughStep).toBe(count - 1);
+});
+it('can show the full guide or switch topics instead of trapping the visitor in a walkthrough', async () => {
+  const say = transcript(ready());
+  await say('walk me through it');
+  const all = await say('all steps');
+  expect(all.context.walkthrough).toBeUndefined();
+  expect(all.text).toContain(all.reply.guide!.steps[0].text);
+  expect(all.text).toContain(all.reply.guide!.steps.at(-1)!.text);
+  const next = await say('I want a human');
+  expect(next.reply.kind).toBe('handoff');
+  expect(next.context.walkthrough).toBeUndefined();
+});
+it('restarts when the source revision changed instead of applying an old step position', async () => {
+  const state = ready();
+  state.context.walkthrough = { guideId, step: 3, sourceRevision: 'old-release' };
+  const turn = await crispConversationTurn('next', state, supportBotReply);
+  expect(turn.reply.walkthroughStep).toBe(0);
+  expect(crispReplyText(turn.reply, 'https://attnd.io')).toContain('instructions have changed');
+});
+it('strips internal progress from the selector request and rechecks role restrictions', async () => {
+  const state = ready();
+  state.context.role = 'user';
+  state.context.walkthrough = { guideId, step: 1, sourceRevision: 'old' };
+  const answer = vi.fn(supportBotReply);
+  const turn = await crispConversationTurn('next', state, answer);
+  expect(turn.reply.kind).toBe('no_answer');
+  expect(answer.mock.calls[0][0].context).not.toHaveProperty('walkthrough');
+  expect(turn.context.walkthrough).toBeUndefined();
+});

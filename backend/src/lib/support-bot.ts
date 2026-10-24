@@ -32,7 +32,10 @@ function renderGuide(
   request: SupportBotRequest,
   engine: SupportBotReply['engine'],
 ): SupportBotReply {
-  const result = getSupportGuide(id, { ...request.context, platform: 'web' });
+  const result = getSupportGuide(id, {
+    ...request.context,
+    platform: request.context.platform ?? 'web',
+  });
   if (result.status === 'needs_context')
     return reply(
       'clarify',

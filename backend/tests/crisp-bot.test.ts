@@ -5,7 +5,7 @@ import { sql } from '../src/db';
 import { createCrispBot, parseCrispEvent, validWebhookKey } from '../src/lib/crisp-bot';
 import type { CrispClient, CrispRecord } from '../src/lib/crisp-client';
 import { crispReplyText, dialogueRequest } from '../src/lib/crisp-bot-dialogue';
-import type { supportBotReply } from '../src/lib/support-bot';
+import { supportBotReply } from '../src/lib/support-bot';
 
 const websiteId = randomUUID();
 let session: string;
@@ -248,6 +248,36 @@ it('allows an administrator to pause a conversation during generation', async ()
   });
   await bot.processNext();
   expect(client.sendMessage).not.toHaveBeenCalled();
+});
+it('keeps reviewed walkthrough progress in the database across worker recreation', async () => {
+  answer.mockImplementation((request) =>
+    supportBotReply({ ...request, guideId: request.guideId ?? 'publish-attendance-page' }),
+  );
+  await receive('walk me through it');
+  await bot.processNext();
+  await receive('3');
+  await bot.processNext();
+  await receive("I'm an owner using attendance on Android");
+  await bot.processNext();
+  const [started] =
+    await sql`select context from crisp_bot_conversations where website_id = ${websiteId}`;
+  expect(started.context).toMatchObject({
+    role: 'owner',
+    mode: 'attendance',
+    platform: 'android',
+    walkthrough: { step: 0 },
+  });
+  bot = createCrispBot({ settings, client, answer });
+  await receive('next');
+  await bot.processNext();
+  const [advanced] =
+    await sql`select context from crisp_bot_conversations where website_id = ${websiteId}`;
+  expect(advanced.context.walkthrough.step).toBe(1);
+  expect(vi.mocked(client.sendMessage).mock.calls.at(-1)?.[1].content).toContain('Step 2 of');
+  await receive('stop');
+  await receive('continue');
+  expect(await bot.processNext()).toBe(false);
+  expect(vi.mocked(client.sendMessage)).toHaveBeenCalledTimes(4);
 });
 it('clears encrypted content and hints after a conversation is removed', async () => {
   await receive();

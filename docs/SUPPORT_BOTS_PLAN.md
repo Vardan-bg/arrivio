@@ -104,6 +104,27 @@ at `/en/admin/support-bot` is not linked from the menu. See `SUPPORT_CHAT.md` fo
 setup and limits. Unrestricted release, multilingual answer quality, native-device
 proof, operator-view detection and hosted deployment remain open.
 
+The dialogue layer now accepts combined role/type/platform context and optional
+step-by-step guidance with durable next/back/repeat/all-steps navigation. It
+rechecks guide relevance and restarts positions after a knowledge revision change;
+completion text never claims a product action succeeded.
+
+### Remaining release work (in order)
+
+- Expand reviewed coverage beyond the five owner guides: attendee RSVP/booking,
+  operator setup and the common failure/recovery paths. Add realistic transcript
+  evaluations for ambiguous, unrelated and unsupported questions.
+- Give support staff practical pause/resume and handoff controls in their Crisp
+  workflow, with confirmed ownership and no promise of an unavailable agent.
+  Add useful decision/failure visibility without retaining raw visitor messages.
+- Add reviewed answer languages and labels from published UI resources; validate
+  stop/human intent and guide quality for each supported answer language.
+- Prove native behavior and match knowledge to the deployed app release rather
+  than assuming every installed app has the newest screens.
+- Deploy the schema and backend to permanent HTTPS hosting, configure secret
+  storage/logging and rollback, then expand from selected pilot conversations
+  only after reviewing real outcomes. Remove the temporary local hook/tunnel.
+
 1. **Knowledge foundation (current slice):** seed source-backed navigation and
    multi-page workflows; generate a backend-contained bundle; provide retrieval
    and safe locale/entity link construction; enforce working-tree, staged, and CI

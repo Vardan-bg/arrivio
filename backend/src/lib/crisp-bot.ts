@@ -14,7 +14,8 @@ import {
   type CrispClient,
   type CrispRecord,
 } from './crisp-client';
-import { crispReplyText, dialogueRequest, type CrispDialogue } from './crisp-bot-dialogue';
+import { crispReplyText, type CrispDialogue } from './crisp-bot-dialogue';
+import { crispConversationTurn } from './crisp-bot-conversation';
 import { supportBotReply } from './support-bot';
 
 type Settings = typeof config.crispBot;
@@ -290,12 +291,16 @@ export function createCrispBot(
         await finish(job, 'suppressed');
         return true;
       }
-      const request = dialogueRequest(String(input.content), {
-        context: job.context,
-        pendingGuide: job.pending_guide,
-        choices: job.choices,
-      });
-      const result = await answer(request);
+      const turn = await crispConversationTurn(
+        String(input.content),
+        {
+          context: job.context,
+          pendingGuide: job.pending_guide,
+          choices: job.choices,
+        },
+        answer,
+      );
+      const result = turn.reply;
       if (result.kind === 'handoff' || result.kind === 'stopped') {
         await disable(job.session_id, result.kind);
         await finish(job, 'suppressed');
@@ -327,7 +332,7 @@ export function createCrispBot(
             where website_id = ${settings.websiteId} and session_id = ${job.session_id}`;
           return false;
         }
-        await tx`update crisp_bot_conversations set context = ${tx.json(request.context)},
+        await tx`update crisp_bot_conversations set context = ${tx.json(turn.context)},
           pending_guide = ${result.guide?.id ?? (result.kind === 'clarify' ? (result.topics?.[0]?.id ?? null) : null)},
           choices = ${tx.json((result.topics ?? []).map((topic) => topic.id))}, updated_at = now()
           where website_id = ${settings.websiteId} and session_id = ${job.session_id}`;
