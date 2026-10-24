@@ -37,7 +37,7 @@ try {
   $profile = Join-Path $env:LOCALAPPDATA 'AttndioKiosk\Chrome'
   $arguments = @('--no-first-run','--no-default-browser-check', ('--user-data-dir="{0}"' -f $profile))
   $target = $uri.AbsoluteUri.TrimEnd('/')
-  $arguments += @('--kiosk','--kiosk-printing')
+  $target += '/sign-in'; $arguments += @('--kiosk','--kiosk-printing')
   $arguments += ('"{0}"' -f $target)
   # Visible browser window is intentional: this is the entrance kiosk.
   Start-Process -FilePath $chrome -ArgumentList $arguments -WindowStyle Normal

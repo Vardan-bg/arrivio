@@ -36,8 +36,20 @@ function resolveGoogleServicesFile() {
 // selected — iOS defaults to Apple Maps). Build time: GOOGLE_MAPS_API_KEY.
 const googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY;
 
+// Local development and internal preview builds may use HTTP LAN/Tailscale APIs.
+// Store builds retain Android's HTTPS-only default.
+const buildProfile = process.env.EAS_BUILD_PROFILE;
+const allowCleartextTraffic =
+  buildProfile === 'development' ||
+  buildProfile === 'preview' ||
+  (!buildProfile && process.env.NODE_ENV !== 'production');
+
 module.exports = {
   ...base.expo,
+  plugins: [
+    ...base.expo.plugins,
+    ['expo-build-properties', { android: { usesCleartextTraffic: allowCleartextTraffic } }],
+  ],
   android: {
     ...base.expo.android,
     googleServicesFile: resolveGoogleServicesFile(),

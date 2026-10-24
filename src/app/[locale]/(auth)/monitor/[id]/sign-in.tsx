@@ -12,6 +12,7 @@ import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { authErrorMessage } from '@/lib/auth-utils';
+import { monitorEmailMatchesQueue, monitorRedirectPath } from '@/lib/auth-redirect';
 import { getQueueById } from '@/lib/api/queues';
 import type { Queue as QueueRow } from '@/types/entities';
 
@@ -19,7 +20,7 @@ export default function MonitorSignInScreen() {
   const { t } = useTranslation();
   const { id, printer } = useLocalSearchParams<{ id: string; printer?: string }>();
   const destination = lhref(`/monitor/${id}${printer === '1' ? '/printer' : ''}`);
-  const { activeView, monitorQueueId, signIn, refreshProfile } = useAuth();
+  const { monitorQueueId, user, signIn } = useAuth();
 
   const [queue, setQueue] = useState<QueueRow | null>(null);
   const [email, setEmail] = useState('');
@@ -40,9 +41,9 @@ export default function MonitorSignInScreen() {
     }, [id]),
   );
 
-  // Already signed in as monitor for this queue → go straight to console
-  if (activeView === 'monitor' && monitorQueueId === id) {
-    return <Redirect href={destination as any} />;
+  // Only a verified queue binding can admit or redirect an existing account.
+  if (user && monitorQueueId) {
+    return <Redirect href={monitorRedirectPath(monitorQueueId, destination) as any} />;
   }
 
   async function handleSignIn() {
@@ -51,23 +52,24 @@ export default function MonitorSignInScreen() {
       setError(t('auth.errRequired'));
       return;
     }
-    const prefix = `qm-${id.slice(0, 8)}`;
-    const acceptedEmails = [`${prefix}@attnd.io`, `${prefix}@arrivio.app`];
-    if (!acceptedEmails.includes(email.trim().toLowerCase())) {
+    if (!monitorEmailMatchesQueue(email, id)) {
       setError(t('monitor.queueAccountOnly'));
       return;
     }
     setLoading(true);
     setError(null);
-    const { error: signInErr } = await signIn(email.trim(), password.trim());
+    const { error: signInErr, monitorQueueId } = await signIn(email.trim(), password.trim());
     if (signInErr) {
       setError(authErrorMessage(signInErr, t));
       setLoading(false);
       return;
     }
-    await refreshProfile();
     setLoading(false);
-    router.replace(destination as any);
+    if (!monitorQueueId) {
+      setError(t('monitor.queueAccountOnly'));
+      return;
+    }
+    router.replace(monitorRedirectPath(monitorQueueId, destination) as any);
   }
 
   if (pageLoading) {

@@ -119,3 +119,15 @@ it('includes the printer route for the matching monitor account', async () => {
   const ui = await render(<MonitorLayout />);
   expect(ui.getByText('[id]/printer')).toBeTruthy();
 });
+
+it('requires a verified binding even when the monitor email matches', async () => {
+  jest.mocked(useAuth).mockReturnValue({
+    user: { id: 'monitor', email: 'qm-q1@attnd.io' },
+    activeView: 'user',
+    monitorQueueId: null,
+    isLoading: false,
+  } as never);
+  const ui = await render(<MonitorLayout />);
+  expect(ui.getByTestId('redirect')).toBeTruthy();
+  expect(ui.queryByText('[id]/printer')).toBeNull();
+});

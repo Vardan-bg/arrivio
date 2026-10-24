@@ -1,5 +1,6 @@
 import { NoIndexHead } from '@/components/no-index-head';
 import { lhref } from '@/lib/i18n/href';
+import { monitorRedirectPath } from '@/lib/auth-redirect';
 import { useRef, useState } from 'react';
 import { StyleSheet, type TextInput } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -46,9 +47,17 @@ export default function OperatorSignInPage() {
     setSubmitting(true);
 
     try {
-      const { error: err } = await signIn(email.trim(), password.trim(), 'operator');
+      const { error: err, monitorQueueId } = await signIn(
+        email.trim(),
+        password.trim(),
+        'operator',
+      );
       if (err) {
         setError(authErrorMessage(err, t));
+        return;
+      }
+      if (monitorQueueId) {
+        router.replace(monitorRedirectPath(monitorQueueId) as any);
         return;
       }
 

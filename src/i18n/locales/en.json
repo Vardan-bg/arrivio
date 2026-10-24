@@ -657,7 +657,7 @@
       "launcherWindowsChrome": "Windows — Chrome",
       "launcherLinuxChrome": "Linux — Chrome",
       "launcherSetup": "Run this first. It opens the monitor sign-in in a normal window. Sign in, choose the printer and paper, print a test, then close the window.",
-      "launcherRun": "Run this after Setup. It opens the entrance console fullscreen; automatic printing uses the configured printer.",
+      "launcherRun": "Run this after Setup. It opens the monitor sign-in and continues to the fullscreen console; automatic printing uses the configured printer.",
       "launcherPaper": "Chrome launchers embed this page size and hide headers/footers. Firefox uses the printer and paper chosen once in Setup."
     }
   },

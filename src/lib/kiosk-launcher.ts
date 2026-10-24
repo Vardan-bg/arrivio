@@ -102,7 +102,7 @@ try {
   )
   [IO.File]::WriteAllText((Join-Path $profileDir 'user.js'), ($userPrefs -join [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
   $target = $uri.AbsoluteUri.TrimEnd('/')
-  ${kind === 'setup' ? "$target += '/sign-in?printer=1'" : ''}
+  ${kind === 'setup' ? "$target += '/sign-in?printer=1'" : "$target += '/sign-in'"}
   $firefoxArgs = @('-no-remote','-profile', $profileDir)
   ${kind === 'monitor' ? "$firefoxArgs += '-kiosk'" : ''}
   $firefoxArgs += $target
@@ -184,7 +184,7 @@ EOF
 args=(-no-remote -profile "$profile")
 ${kind === 'monitor' ? 'args+=(-kiosk)' : ''}
 target="\${monitor_url%/}"
-${kind === 'setup' ? 'target+="/sign-in?printer=1"' : ''}
+${kind === 'setup' ? 'target+="/sign-in?printer=1"' : 'target+="/sign-in"'}
 exec "$firefox" "\${args[@]}" "$target"
 `,
   };
@@ -312,7 +312,7 @@ try {
   $profile = Join-Path $env:LOCALAPPDATA 'AttndioKiosk\\Chrome'
 ${windowsPaperPolicy}${windowsStickyPaper}  $arguments = @('--no-first-run','--no-default-browser-check', ('--user-data-dir="{0}"' -f $profile))
   $target = $uri.AbsoluteUri.TrimEnd('/')
-  ${kind === 'setup' ? "$target += '/sign-in?printer=1'" : "$arguments += @('--kiosk','--kiosk-printing')"}
+  ${kind === 'setup' ? "$target += '/sign-in?printer=1'" : "$target += '/sign-in'; $arguments += @('--kiosk','--kiosk-printing')"}
   $arguments += ('"{0}"' -f $target)
   # Visible browser window is intentional: ${kind === 'setup' ? 'this is the printer setup window.' : 'this is the entrance kiosk.'}
   Start-Process -FilePath $chrome -ArgumentList $arguments -WindowStyle Normal
@@ -360,7 +360,7 @@ if [[ "$chrome" == /snap/bin/* ]]; then
 fi
 ${linuxPaperPolicy}args=(--no-first-run --no-default-browser-check "--user-data-dir=$profile")
 monitor_url="\${monitor_url%/}"
-${kind === 'setup' ? 'monitor_url+="/sign-in?printer=1"' : 'args+=(--kiosk --kiosk-printing)'}
+${kind === 'setup' ? 'monitor_url+="/sign-in?printer=1"' : 'monitor_url+="/sign-in"; args+=(--kiosk --kiosk-printing)'}
 exec "$chrome" "\${args[@]}" "$monitor_url"
 `,
   };

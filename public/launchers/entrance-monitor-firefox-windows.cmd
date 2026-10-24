@@ -64,7 +64,7 @@ try {
   )
   [IO.File]::WriteAllText((Join-Path $profileDir 'user.js'), ($userPrefs -join [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
   $target = $uri.AbsoluteUri.TrimEnd('/')
-  
+  $target += '/sign-in'
   $firefoxArgs = @('-no-remote','-profile', $profileDir)
   $firefoxArgs += '-kiosk'
   $firefoxArgs += $target

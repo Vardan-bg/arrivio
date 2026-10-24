@@ -29,5 +29,5 @@ if [[ "$chrome" == /snap/bin/* ]]; then
 fi
 args=(--no-first-run --no-default-browser-check "--user-data-dir=$profile")
 monitor_url="${monitor_url%/}"
-args+=(--kiosk --kiosk-printing)
+monitor_url+="/sign-in"; args+=(--kiosk --kiosk-printing)
 exec "$chrome" "${args[@]}" "$monitor_url"

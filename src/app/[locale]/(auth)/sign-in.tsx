@@ -11,7 +11,7 @@ import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { authErrorMessage } from '@/lib/auth-utils';
-import { safeRedirectPath } from '@/lib/auth-redirect';
+import { monitorRedirectPath, safeRedirectPath } from '@/lib/auth-redirect';
 import { router, useLocalSearchParams } from 'expo-router';
 
 export default function SignInScreen() {
@@ -39,11 +39,15 @@ export default function SignInScreen() {
 
   async function handleSignIn() {
     if (loading) return;
-    if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
+    if (!email.trim() || !password.trim()) {
+      setError(t('auth.errRequired'));
+      return;
+    }
     setLoading(true);
     setError(null);
-    const { error } = await signIn(email, password, 'user');
+    const { error, monitorQueueId } = await signIn(email, password, 'user');
     if (error) setError(authErrorMessage(error, t));
+    else if (monitorQueueId) router.replace(monitorRedirectPath(monitorQueueId, redirect) as any);
     else router.replace((safeRedirectPath(redirect) ?? lhref('/')) as any);
     setLoading(false);
   }
@@ -82,7 +86,11 @@ export default function SignInScreen() {
 
         {error && <ThemedText style={styles.error}>{error}</ThemedText>}
 
-        <Button title={loading ? t('common.loading') : t('auth.signIn')} onPress={handleSignIn} loading={loading} />
+        <Button
+          title={loading ? t('common.loading') : t('auth.signIn')}
+          onPress={handleSignIn}
+          loading={loading}
+        />
 
         <Pressable
           onPress={() =>
@@ -96,8 +104,12 @@ export default function SignInScreen() {
 
         <ThemedText type="small" style={styles.adminText}>
           {t('role.adminAccessQuestion')}
-          <ThemedText type="linkPrimary" onPress={() => router.push(lhref('/owner/sign-in') as any)}>
-            {' '}{t('role.adminAccess')}
+          <ThemedText
+            type="linkPrimary"
+            onPress={() => router.push(lhref('/owner/sign-in') as any)}
+          >
+            {' '}
+            {t('role.adminAccess')}
           </ThemedText>
         </ThemedText>
       </ThemedView>

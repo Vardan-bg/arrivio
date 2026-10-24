@@ -1,4 +1,5 @@
 import { lhref } from '@/lib/i18n/href';
+import { monitorRedirectPath } from '@/lib/auth-redirect';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,12 +25,21 @@ export default function OperatorSignInScreen() {
 
   async function handleSignIn() {
     if (loading) return;
-    if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
+    if (!email.trim() || !password.trim()) {
+      setError(t('auth.errRequired'));
+      return;
+    }
     setLoading(true);
     setError(null);
-    const { error, profile } = await signIn(email, password, 'operator');
-    if (error) { setError(authErrorMessage(error, t)); setLoading(false); return; }
-    if (profile?.is_operator) {
+    const { error, profile, monitorQueueId } = await signIn(email, password, 'operator');
+    if (error) {
+      setError(authErrorMessage(error, t));
+      setLoading(false);
+      return;
+    }
+    if (monitorQueueId) {
+      router.replace(monitorRedirectPath(monitorQueueId) as any);
+    } else if (profile?.is_operator) {
       router.replace(
         (queueId ? `${lhref('')}/operator/queues/${queueId}` : `${lhref('')}/operator`) as any,
       );
@@ -74,7 +84,9 @@ export default function OperatorSignInScreen() {
         {error && <ThemedText style={styles.error}>{error}</ThemedText>}
 
         <Pressable style={styles.button} onPress={handleSignIn} disabled={loading}>
-          <ThemedText style={styles.buttonText}>{loading ? t('common.loading') : t('auth.signIn')}</ThemedText>
+          <ThemedText style={styles.buttonText}>
+            {loading ? t('common.loading') : t('auth.signIn')}
+          </ThemedText>
         </Pressable>
       </ThemedView>
     </SafeAreaView>

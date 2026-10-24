@@ -5,7 +5,7 @@ import { ThemedView } from '@/components/themed-view';
 import { useAuth } from '@/contexts/auth';
 
 export default function MonitorLayout() {
-  const { activeView, user, isLoading, monitorQueueId } = useAuth();
+  const { user, isLoading, monitorQueueId } = useAuth();
   // The pathname carries the `[locale]` segment (`/en/monitor/<id>`), so index
   // parsing is wrong; the child `[id]` is reachable via the global params.
   const { id } = useGlobalSearchParams<{ id?: string | string[] }>();
@@ -24,8 +24,7 @@ export default function MonitorLayout() {
     return <Redirect href={lhref('/sign-in') as any} />;
   }
 
-  const isMonitor = activeView === 'monitor' && !!queueId && monitorQueueId === queueId;
-
+  const isMonitor = !!queueId && monitorQueueId === queueId;
   if (!isMonitor) {
     return <Redirect href={lhref('/') as any} />;
   }

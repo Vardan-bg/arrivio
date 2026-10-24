@@ -42,7 +42,11 @@ type AuthContextValue = {
     email: string,
     password: string,
     view?: UserRole,
-  ) => Promise<{ error: Error | null; profile: AuthProfile | null }>;
+  ) => Promise<{
+    error: Error | null;
+    profile: AuthProfile | null;
+    monitorQueueId: string | null;
+  }>;
   signUp: (
     email: string,
     password: string,
@@ -124,11 +128,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
   }, []);
 
-  async function detectMonitor(email: string | null) {
+  async function detectMonitor(email: string | null): Promise<string | null> {
     const normalizedEmail = email?.trim().toLowerCase();
     if (!normalizedEmail || !/^qm-[^@]+@(attnd\.io|arrivio\.app)$/.test(normalizedEmail)) {
       setMonitorQueueId(null);
-      return;
+      return null;
     }
     const { data: mon } = await supabase
       .from('queue_monitors')
@@ -138,10 +142,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (mon) {
       setMonitorQueueId(mon.queue_id);
       setActiveView('monitor');
-    } else {
-      // Do not carry monitor access from a previous signed-in identity.
-      setMonitorQueueId(null);
+      void storage.set('activeView', 'monitor');
+      return mon.queue_id;
     }
+    // Do not carry monitor access from a previous signed-in identity.
+    setMonitorQueueId(null);
+    return null;
   }
 
   async function refreshProfile() {
@@ -159,20 +165,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
     try {
       const res = await apiLogin(email, password);
       await setToken(res.token);
+      // Resolve the authoritative queue binding before publishing the signed-in
+      // user, so route guards never need to infer access from an email prefix.
+      const monitorQueueId = await detectMonitor(res.profile.email);
       setUser(res.user);
       setProfile(toProfile(res.profile));
-      // The sign-in entry point chooses the view; the persisted value from a
-      // previous session must not leak into this one.
-      if (view && availableRolesFor(res.profile).includes(view)) {
+      // The sign-in entry point chooses the view for non-monitor accounts.
+      if (!monitorQueueId && view && availableRolesFor(res.profile).includes(view)) {
         setActiveView(view);
         void storage.set('activeView', view);
       }
-      await detectMonitor(res.profile.email);
       // Pass the token we just stored: AsyncStorage may not be readable yet.
       void registerForPush(res.token);
-      return { error: null, profile: res.profile };
+      return { error: null, profile: res.profile, monitorQueueId };
     } catch (e) {
-      return { error: e as Error, profile: null };
+      return { error: e as Error, profile: null, monitorQueueId: null };
     }
   }
 
