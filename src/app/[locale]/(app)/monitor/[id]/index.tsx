@@ -19,6 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
+import { supabase } from '@/lib/supabase';
 import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { registerWalkin, verifyTicket } from '@/lib/api/tickets';
 import type { Tables } from '@/types/database';
@@ -84,6 +85,41 @@ export default function MonitorConsoleScreen() {
       setLoading(true);
       void load().finally(() => setLoading(false));
     }, [load]),
+  );
+
+  // Kiosks stay focused all day. Refresh only the scanner policy so owner
+  // changes take effect without remounting the console or losing a typed code.
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      let cancelled = false;
+      let timer: ReturnType<typeof setTimeout>;
+      const refreshScanner = async () => {
+        try {
+          const { data } = await supabase
+            .from('queues')
+            .select('monitor_qr_scanner')
+            .eq('id', id)
+            .maybeSingle();
+          if (!cancelled && data) {
+            setQueue((current) =>
+              current?.id === id && current.monitor_qr_scanner !== data.monitor_qr_scanner
+                ? { ...current, monitor_qr_scanner: data.monitor_qr_scanner }
+                : current,
+            );
+          }
+        } catch {
+          // Keep the last known policy while offline and retry on the next tick.
+        } finally {
+          if (!cancelled) timer = setTimeout(refreshScanner, 15_000);
+        }
+      };
+      timer = setTimeout(refreshScanner, 15_000);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    }, [id]),
   );
 
   const { refreshing, onRefresh } = useRefresh(load);
@@ -214,6 +250,7 @@ function VerifyTab({
     ticket?: Tables<'tickets'>;
   } | null>(null);
   const [showScanner, setShowScanner] = useState(false);
+  if (!scannerEnabled && showScanner) setShowScanner(false);
   const verifyingRef = useRef(false);
   const printed = useRef(new Set<string>());
   const { print, printing, printError, lastDocument } = useReceiptPrinter(queueId);

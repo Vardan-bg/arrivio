@@ -46,6 +46,7 @@ export function AttendanceMonitorConsole({
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  if (!scannerEnabled && scanning) setScanning(false);
   const [working, setWorking] = useState(false);
   const busy = useRef(false);
   const [result, setResult] = useState<{

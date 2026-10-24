@@ -7,7 +7,9 @@ monitor machine, signed in with that queue's monitor account.
 
 The **QR scanner device** checkbox under **Entrance monitor** is unchecked by
 default. Enable it to show **Scan QR** on that queue's entrance monitors; leave it
-off for code-only terminals. Operators always retain QR scanning.
+off for code-only terminals. Open entrance monitors refresh this setting every
+15 seconds without clearing an entered code; disabling it also closes the scanner.
+Operators always retain QR scanning.
 
 The main monitor view has no printer setup button, selection or test controls.
 Two launcher files are provided per browser. **Firefox** prints without the
