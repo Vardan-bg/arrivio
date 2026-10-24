@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "guides": [
+    {
+      "id": "create-booking-or-event",
+      "status": "approved",
+      "title": "Create a booking page or attendance event",
+      "summary": "Choose a mode and complete the owner creation wizard.",
+      "keywords": ["create", "booking", "event", "new", "wizard", "attendance"],
+      "roles": ["owner"],
+      "modes": [],
+      "platforms": ["web", "ios", "android"],
+      "prerequisites": [
+        "Sign in with an account that has the owner role and open its owner dashboard."
+      ],
+      "sources": [
+        "src/app/[locale]/(app)/owner/index.tsx",
+        "src/app/[locale]/(app)/owner/_layout.tsx",
+        "src/app/[locale]/(app)/queues/create.tsx",
+        "src/lib/queue-modes.ts"
+      ],
+      "steps": [
+        { "text": "Open the owner dashboard.", "route": "src/app/[locale]/(app)/owner/index.tsx" },
+        {
+          "text": "Choose {label:queue.create}.",
+          "route": "src/app/[locale]/(app)/queues/create.tsx"
+        },
+        {
+          "text": "Choose {label:queue.modeBooking} for appointments with slots, or {label:queue.modeAttendance} for an event with RSVP and check-in."
+        },
+        {
+          "text": "Complete the details and schedule steps. Booking uses opening hours and slot settings; attendance uses event dates and times."
+        },
+        { "text": "Review the details and sharing options, then choose {label:queue.create}." }
+      ],
+      "outcome": "A successful creation opens the new item's management page.",
+      "cautions": [
+        "The legacy walk-in queue mode is not offered by this wizard.",
+        "A newly created booking starts paused and needs a staffed service before activation. Attendance starts active."
+      ],
+      "related": ["find-management-page", "publish-attendance-page"]
+    },
+    {
+      "id": "find-management-page",
+      "status": "approved",
+      "title": "Find an event or booking's management page",
+      "summary": "Open an item from the owner dashboard and find its available management tools.",
+      "keywords": ["manage", "management", "edit", "settings", "find", "page", "dashboard"],
+      "roles": ["owner"],
+      "modes": [],
+      "platforms": ["web", "ios", "android"],
+      "prerequisites": ["Sign in as the owner of the item you want to manage."],
+      "sources": [
+        "src/app/[locale]/(app)/owner/index.tsx",
+        "src/app/[locale]/(app)/owner/_layout.tsx",
+        "src/app/[locale]/(app)/owner/queues/[id].tsx",
+        "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx",
+        "src/lib/queue-modes.ts"
+      ],
+      "steps": [
+        {
+          "text": "Open the owner dashboard and select your event or booking card.",
+          "route": "src/app/[locale]/(app)/owner/index.tsx"
+        },
+        {
+          "text": "The card opens its management page.",
+          "route": "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx"
+        },
+        {
+          "text": "Use the available tools at the top, or expand the relevant details or schedule section. Save changes where the section requires it."
+        }
+      ],
+      "outcome": "You are on the management page for the item you selected.",
+      "cautions": [
+        "Attendance provides a page builder, event dates and a roster. It has no Operations Room or service assignments.",
+        "A direct management link needs the item's actual ID; ask the owner to select the item if its ID is unknown."
+      ],
+      "related": [
+        "publish-attendance-page",
+        "change-attendance-reminders",
+        "send-attendance-update"
+      ]
+    },
+    {
+      "id": "publish-attendance-page",
+      "status": "approved",
+      "title": "Design and publish an attendance RSVP page",
+      "summary": "Open the event's page builder, preview the layout, and publish it.",
+      "keywords": ["page", "builder", "design", "publish", "layout", "rsvp", "draft", "preview"],
+      "roles": ["owner"],
+      "modes": ["attendance"],
+      "platforms": ["web", "ios", "android"],
+      "prerequisites": ["Sign in as the event owner and select an attendance event."],
+      "sources": [
+        "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx",
+        "src/app/[locale]/(app)/owner/queues/[id]/page.tsx",
+        "src/components/attendance-page-editor.tsx",
+        "src/hooks/use-attendance-page-draft.ts",
+        "src/lib/queue-modes.ts",
+        "backend/src/lib/attendance-page.ts"
+      ],
+      "steps": [
+        {
+          "text": "Open the attendance event's management page.",
+          "route": "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx"
+        },
+        {
+          "text": "Choose {label:attendancePage.title}.",
+          "route": "src/app/[locale]/(app)/owner/queues/[id]/page.tsx"
+        },
+        {
+          "text": "Adjust the blocks and layout using the visible controls. Edit linked event fields in the event editor."
+        },
+        {
+          "text": "Inspect {label:attendancePage.preview}, including the {label:attendancePage.phone} view. {label:common.save} retains a draft."
+        },
+        { "text": "Choose {label:attendancePage.publish} to make the design live in the app." }
+      ],
+      "outcome": "A successful publication makes the published page design available in the running app.",
+      "cautions": [
+        "Saving a draft does not publish it.",
+        "Existing static website snapshots change with the next website build and deployment.",
+        "Dragging is a web interaction; use the visible movement controls on native devices."
+      ],
+      "related": ["find-management-page"]
+    },
+    {
+      "id": "change-attendance-reminders",
+      "status": "approved",
+      "title": "Change reminders for an attendance date",
+      "summary": "Find a date's Messages & reminders panel and save its reminder settings.",
+      "keywords": [
+        "reminder",
+        "reminders",
+        "notification",
+        "notifications",
+        "email",
+        "disable",
+        "settings"
+      ],
+      "roles": ["owner"],
+      "modes": ["attendance"],
+      "platforms": ["web", "ios", "android"],
+      "prerequisites": [
+        "Sign in as the event owner and choose an active attendance date that has not started."
+      ],
+      "sources": [
+        "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx",
+        "src/components/queue-occurrences.tsx",
+        "src/components/attendance-messages.tsx",
+        "backend/src/routes/attendance.ts",
+        "backend/src/lib/attendance-delivery.ts"
+      ],
+      "steps": [
+        {
+          "text": "Open the attendance event's management page and find its event dates.",
+          "route": "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx"
+        },
+        {
+          "text": "At the intended date, open {label:attendanceMessages.title}. This panel opens within the management page."
+        },
+        {
+          "text": "Enable the desired reminder times, or turn all reminder options off to disable reminders."
+        },
+        {
+          "text": "Choose {label:common.save} in this panel. Use {label:attendanceMessages.refresh} to inspect delivery status."
+        }
+      ],
+      "outcome": "The selected date's saved reminder settings govern its future reminders.",
+      "cautions": [
+        "After a date starts, its Messages & reminders panel is read-only in the current app.",
+        "Reminders target confirmed attendees. Turning reminders off does not disable change or cancellation notices.",
+        "A scheduled or queued message is not proof that an email was delivered."
+      ],
+      "related": ["find-management-page", "send-attendance-update"]
+    },
+    {
+      "id": "send-attendance-update",
+      "status": "approved",
+      "title": "Send an operational update to an attendance date's registrants",
+      "summary": "Write an update, preview its audience, optionally test it, and explicitly send it.",
+      "keywords": [
+        "send",
+        "message",
+        "update",
+        "announcement",
+        "attendees",
+        "registrants",
+        "email",
+        "audience"
+      ],
+      "roles": ["owner"],
+      "modes": ["attendance"],
+      "platforms": ["web", "ios", "android"],
+      "prerequisites": [
+        "Sign in as the event owner and choose an active attendance date that has not started."
+      ],
+      "sources": [
+        "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx",
+        "src/components/queue-occurrences.tsx",
+        "src/components/attendance-messages.tsx",
+        "src/components/attendance-announcement-composer.tsx",
+        "backend/src/routes/attendance-announcements.ts"
+      ],
+      "steps": [
+        {
+          "text": "Open the event's management page, find the intended date and open {label:attendanceMessages.title}.",
+          "route": "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx"
+        },
+        {
+          "text": "Choose {label:attendanceAnnouncement.open}, enter the subject and message, and select the registrant groups."
+        },
+        {
+          "text": "Choose {label:attendanceAnnouncement.preview} and inspect the text and recipient count."
+        },
+        {
+          "text": "Optionally choose {label:attendanceAnnouncement.test}. The test goes to the owner's profile email."
+        },
+        {
+          "text": "Use the final Send button to queue the update to the previewed recipients. Inspect delivery status afterward."
+        }
+      ],
+      "outcome": "A successful explicit send queues the update; the delivery panel reports subsequent delivery results.",
+      "cautions": [
+        "After a date starts, the current app does not expose its update composer.",
+        "Previewing and testing do not send the update to attendees.",
+        "Write the message in the attendees' language: operational text is sent as written.",
+        "A preview expires after 15 minutes or an event change. New registrations are not added to an old preview; cancelled registrations are excluded at send time.",
+        "A test needs the owner's account email. Never ask for account credentials or RSVP recovery links."
+      ],
+      "related": ["find-management-page", "change-attendance-reminders"]
+    }
+  ]
+}

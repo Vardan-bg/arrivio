@@ -1,0 +1,62 @@
+# Product knowledge for support
+
+Source: `guides.json`. Review records: `reviews.json`. Generated runtime bundle:
+`backend/src/shared/support-knowledge.generated.json`. Broader plan:
+[`docs/SUPPORT_BOTS_PLAN.md`](../../docs/SUPPORT_BOTS_PLAN.md).
+
+The first five guides are code-reviewed seeds. Live support approval, browser /
+device workflow evidence, multilingual evaluation, release selection, and Crisp
+reply delivery are subsequent gates. No bot sends messages in this slice.
+
+## Changing the product
+
+1. Change the code and run `npm run knowledge:check`. Any product source change
+   requires an overall knowledge-impact review; directly affected guides also
+   become stale. Check the diff for indirect effects on other guides.
+2. Update affected guide steps, prerequisites, cautions, or source references.
+   Existing paths derive URLs; `{label:some.i18n.key}` derives English UI labels.
+   Do not write literal guessed URLs. Cite behavior owners, not just route files.
+3. Review each affected guide against the implemented behavior:
+
+   ```sh
+   npm run knowledge:review -- --guide=publish-attendance-page --note="Verified preview, draft save and explicit publish against the editor and backend."
+   ```
+
+4. Review the overall change, including behavior outside cited dependencies:
+
+   ```sh
+   npm run knowledge:review -- --product --note="Reviewed the diff; only the page editor guide changes, other workflows are unaffected."
+   ```
+
+   A no-impact review is appropriate for refactors that preserve user behavior;
+   give the actual reason. There is no automatic approve-all command.
+
+5. Run `npm run knowledge:build`, `npm run knowledge:check`, and the relevant
+   regression checks. Stage the code, guides, review records and generated bundle
+   together. Pre-commit also validates the actual staged files.
+
+`npm run check`, the root web/backend build commands and the dedicated CI job
+enforce freshness. Run the root check before a backend-only Docker build: Docker
+intentionally receives only `backend/` and cannot inspect the client sources.
+Configure the CI job as required in branch protection when enabling repository
+enforcement. Nothing in this task changes remote branch settings.
+
+## Adding knowledge
+
+Use a stable ID and `draft` status during authoring. Include search keywords,
+supported roles/modes/platforms, prerequisites, ordered steps, expected outcome,
+cautions, source paths and related guide IDs. An empty `modes` list means the task
+does not depend on a particular mode; it does not assert every feature supports
+every mode. Drafts and links to drafts are excluded from the generated bundle.
+
+Each step can cite a route file. Dynamic path parameters require actual IDs at
+retrieval time; missing IDs leave the manual instruction available with no link.
+Roles are relevance hints, never account verification. Initial retrieval is
+English keyword matching; the answer layer will need multilingual query handling.
+The `locale` on a rendered guide remains `en` even if its link uses `/hy` or `/es`.
+
+Source and guide hashes detect unreviewed changes, not semantic correctness.
+Tests and documents do not affect the product hash; source, config, migrations,
+public assets, and dependency changes do. Deleted routes, missing labels, stale
+reviews and an out-of-date generated bundle block the check. Windows/Linux text
+line endings produce the same revision.

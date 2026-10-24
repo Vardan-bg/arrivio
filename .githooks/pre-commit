@@ -1,5 +1,6 @@
 #!/bin/sh
 # Local commit gate: types, lint and the client unit tests.
 set -e
+node scripts/support-knowledge.mjs check --staged
 echo "pre-commit → npm run check"
 npm run check

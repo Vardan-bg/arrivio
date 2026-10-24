@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "guides": {
+    "create-booking-or-event": {
+      "revision": "daf939bffd8b7eef3b6928a50d6c8b9e964074239f2ffbe1f536b563043c98f4",
+      "note": "Verified owner entry, wizard mode selection, final creation action and mode-specific initial status against the wizard and mode registry."
+    },
+    "find-management-page": {
+      "revision": "b306ab5965de0981aadf1509b8da79756667f6be0b9860f444e51002f185a61a",
+      "note": "Verified dashboard card redirect and management tools against owner screens; attendance has no Operations Room or service assignments."
+    },
+    "publish-attendance-page": {
+      "revision": "43079f23c078dcfb26d1f1b01bf974112c0c904c44ea0ff4c28d97cbe24514f9",
+      "note": "Verified management entry, editor controls, separate draft save and publish, and static website rebuild distinction against the editor and publication code."
+    },
+    "change-attendance-reminders": {
+      "revision": "3be758a5fa9f932a30ef3ce09d17b7df2770182f47e4d9b5e16aca7aaa429ac8",
+      "note": "Verified reminder editing requires an active future date; started dates expose read-only delivery diagnostics in QueueOccurrencesSection."
+    },
+    "send-attendance-update": {
+      "revision": "cc936f7338e7ac0fc0db3b7c8f2ee714b800a8e180d9332db4dc56f4f0921c64",
+      "note": "Verified the UI hides the update composer once the date starts, despite the backend accepting ongoing dates; all send, preview and test distinctions remain accurate."
+    }
+  },
+  "product": {
+    "revision": "66bc5112b6fd1046ae4ba889708ccd4b049f876bc9fc2af63f93157e30695103",
+    "note": "Fixed independent Git fixture isolation under actual commit hooks while preserving the real commit index; support instructions and product behavior are unchanged."
+  }
+}

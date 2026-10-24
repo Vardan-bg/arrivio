@@ -1,5 +1,10 @@
 # Support chat
 
+Bot operating principles and rollout: [SUPPORT_BOTS_PLAN.md](SUPPORT_BOTS_PLAN.md).
+Reviewed product workflows and freshness checks:
+[support knowledge](../support/knowledge/README.md). The knowledge foundation
+does not enable live bot replies or authenticated account lookups.
+
 Web and native use Crisp workspace `a176dee2-7cfc-4d59-875e-a63e3d226d0e`.
 The floating chat bubble stays visible throughout the app; there is no toolbar
 icon. Web initializes Crisp's own collapsed launcher after authentication has

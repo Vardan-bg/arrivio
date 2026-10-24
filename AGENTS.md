@@ -43,6 +43,16 @@ Router: iOS + Android + Web + installable PWA). International from day one
 - **Scratch artifacts** (screenshots, one-off scripts, temp files) go in
   `.tmp/`, which is gitignored — never commit them to the repo root.
 
+- **Support knowledge freshness:** product changes require an explicit knowledge
+  impact review. Run `npm run knowledge:check`; update and review affected guides
+  in `support/knowledge/guides.json`, then review the overall product impact and
+  run `npm run knowledge:build`. Follow `support/knowledge/README.md`. Never refresh
+  review stamps automatically to make the gate green. Code, guide reviews and the
+  generated backend bundle belong in the same commit. `check`, root build commands,
+  pre-commit (including the staged index) and the Support knowledge CI enforce it.
+  Hashes signal required review; they do not prove semantic truth. Live Crisp
+  bot replies remain disabled until the later gates in `docs/SUPPORT_BOTS_PLAN.md`.
+
 ## Local database (dev / tests)
 
 Backend tests and manual testing should run against the **local Docker
