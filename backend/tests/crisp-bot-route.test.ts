@@ -4,10 +4,18 @@ import { config } from '../src/config';
 import { crispBot, crispBotReady, parseCrispEvent } from '../src/lib/crisp-bot';
 import { isAdmin } from '../src/lib/orgs';
 import { crispBotRoutes } from '../src/routes/crisp-bot';
+import { getCrispBotControl, setCrispBotsEnabled } from '../src/lib/crisp-bot-settings';
 import {
   readSupportAccountContext,
   signSupportAccountContext,
 } from '../src/lib/support-account-context';
+vi.mock('../src/lib/crisp-bot-settings', () => ({
+  getCrispBotControl: vi.fn(async () => ({ enabled: true, revision: '0' })),
+  setCrispBotsEnabled: vi.fn(async (_website: string, enabled: boolean) => ({
+    enabled,
+    revision: '1',
+  })),
+}));
 vi.mock('../src/lib/support-account-context', () => ({
   readSupportAccountContext: vi.fn(async () => ({ roles: ['user'], subscriptions: {} })),
   signSupportAccountContext: vi.fn(() => 'signed-backend-context'),
@@ -56,6 +64,32 @@ const hook = () =>
     url: `/api/support/crisp/hooks?key=${config.crispBot.webhookKey}`,
     payload: { event: 'message:send' },
   });
+it('requires an authenticated platform admin to read or change global bot settings', async () => {
+  const url = '/api/admin/support-bot/settings';
+  for (const method of ['GET', 'PATCH'] as const) {
+    const options = { method, url, ...(method === 'PATCH' ? { payload: { enabled: false } } : {}) };
+    expect((await app.inject(options)).statusCode).toBe(401);
+    vi.mocked(isAdmin).mockResolvedValue(false);
+    expect(
+      (await app.inject({ ...options, headers: { authorization: 'Bearer test' } })).statusCode,
+    ).toBe(403);
+  }
+  expect(getCrispBotControl).not.toHaveBeenCalled();
+  expect(setCrispBotsEnabled).not.toHaveBeenCalled();
+});
+it('loads and saves the global setting without exposing configuration secrets', async () => {
+  const options = {
+    url: '/api/admin/support-bot/settings',
+    headers: { authorization: 'Bearer test' },
+  };
+  const loaded = await app.inject(options);
+  expect(loaded.json()).toEqual({ enabled: true, configured: true });
+  expect(loaded.headers['cache-control']).toBe('no-store');
+  const saved = await app.inject({ ...options, method: 'PATCH', payload: { enabled: false } });
+  expect(saved.json()).toEqual({ enabled: false, configured: true });
+  expect(setCrispBotsEnabled).toHaveBeenCalledWith(config.crispBot.websiteId, false);
+  expect((await app.inject({ ...options, method: 'PATCH', payload: {} })).statusCode).toBe(400);
+});
 it('issues context only from the authenticated account and binds it to one Crisp session', async () => {
   const input = {
     method: 'POST' as const,

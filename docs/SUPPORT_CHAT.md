@@ -8,6 +8,27 @@ anonymous chat sessions never authorize private account lookups.
 
 ## Crisp website bot
 
+The platform dashboard's Overview tab has a **Support bots → AI bot replies in all
+chats** switch. Only platform administrators can read/change it through
+`GET/PATCH /api/admin/support-bot/settings`. The database stores it per configured
+Crisp workspace in backend-only `crisp_bot_settings`; no restart is required.
+It gates every automated Crisp reply, including reviewed answers that do not use
+an AI provider. Human chat remains available. Turning it back on preserves
+conversation stop/handoff flags and the existing pilot/live configuration.
+
+Pausing discards pending/frozen unsent replies, suppresses generation already in
+progress and does not queue questions received while off. Re-enabling answers
+only fresh questions. A send that has already begun settles before the pause is
+acknowledged; shared database locks protect this boundary across worker processes.
+Workspace revisions prevent an old generation from surviving a quick off/on cycle.
+The UI waits for confirmed state and re-reads after uncertain save responses.
+
+Migration `20261105000200_crisp_bot_global_control.sql` is additive and applied
+locally only. Apply it before starting the new backend; absent workspace rows
+retain existing behavior. To roll back to an older backend, first set its
+`CRISP_BOT_MODE=off` and stop/restart all bot workers: old code does not enforce
+this new database control. Keep the table and its state for a later forward rollout.
+
 The user-facing assistant replies inside the existing Crisp bubble. It uses only
 workspace API credentials with `X-Crisp-Tier: website`: no Marketplace/plugin.
 Website token setup: Crisp Settings → Workspace Settings → Advanced configuration

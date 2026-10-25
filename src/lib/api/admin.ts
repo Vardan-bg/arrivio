@@ -1,5 +1,14 @@
 import { apiFetch } from '@/lib/api-client';
 
+export type AdminSupportBotSettings = { enabled: boolean; configured: boolean };
+export const getAdminSupportBotSettings = () =>
+  apiFetch<AdminSupportBotSettings>('/api/admin/support-bot/settings');
+export const setAdminSupportBotsEnabled = (enabled: boolean) =>
+  apiFetch<AdminSupportBotSettings>('/api/admin/support-bot/settings', {
+    method: 'PATCH',
+    body: { enabled },
+  });
+
 /**
  * Platform operations console API. Admin-only (`profiles.is_admin`) on the
  * backend; the screen redirects non-admins before calling anything.

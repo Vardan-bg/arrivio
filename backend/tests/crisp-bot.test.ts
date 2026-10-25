@@ -6,6 +6,7 @@ import { createCrispBot, parseCrispEvent, validWebhookKey } from '../src/lib/cri
 import type { CrispClient, CrispRecord } from '../src/lib/crisp-client';
 import { crispReplyText, dialogueRequest } from '../src/lib/crisp-bot-dialogue';
 import { supportBotReply } from '../src/lib/support-bot';
+import { getCrispBotControl, setCrispBotsEnabled } from '../src/lib/crisp-bot-settings';
 import { signSupportAccountContext, SUPPORT_CONTEXT_TTL } from '../src/lib/support-account-context';
 
 const websiteId = randomUUID();
@@ -82,6 +83,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await sql`delete from crisp_bot_conversations where website_id = ${websiteId}`;
+  await sql`delete from crisp_bot_settings where website_id = ${websiteId}`;
 });
 afterAll(async () => {
   await sql.end();
@@ -133,6 +135,97 @@ it('denies client roles direct access to the durable control and message tables'
     has_table_privilege('anon', 'public.crisp_bot_events', 'select') as anon_messages,
     has_table_privilege('authenticated', 'public.crisp_bot_events', 'select') as user_messages`;
   expect(Object.values(permissions).every((value) => value === false)).toBe(true);
+});
+it('locks global controls away from direct client access', async () => {
+  const [permissions] = await sql`select
+    has_table_privilege('anon', 'public.crisp_bot_settings', 'select') as anon_controls,
+    has_table_privilege('authenticated', 'public.crisp_bot_settings', 'update') as user_controls`;
+  expect(Object.values(permissions)).toEqual([false, false]);
+});
+it('pauses every chat, drops old questions and persists the setting across worker recreation', async () => {
+  settings.mode = 'live';
+  settings.sessionAllowlist = [];
+  await receive('old pending question');
+  await setCrispBotsEnabled(websiteId, false);
+  bot = createCrispBot({ settings, client, answer });
+  expect((await getCrispBotControl(websiteId)).enabled).toBe(false);
+  expect(await bot.processNext()).toBe(false);
+  await receive('question during pause');
+  session = `session_${randomUUID()}`;
+  messages = [];
+  await receive('hi from a second chat');
+  expect(await bot.processNext()).toBe(false);
+  expect(answer).not.toHaveBeenCalled();
+  expect(client.sendMessage).not.toHaveBeenCalled();
+  const old =
+    await sql`select status, payload, response from crisp_bot_events where website_id = ${websiteId}`;
+  expect(old.every((row) => row.status !== 'pending' && !row.payload && !row.response)).toBe(true);
+  await setCrispBotsEnabled(websiteId, true);
+  expect(await bot.processNext()).toBe(false);
+  await receive('fresh question after resume');
+  await bot.processNext();
+  expect(client.sendMessage).toHaveBeenCalledTimes(1);
+});
+it('does not revive human-handoff or stopped conversations when global replies resume', async () => {
+  await setCrispBotsEnabled(websiteId, false);
+  await receive('human please');
+  await setCrispBotsEnabled(websiteId, true);
+  await receive('hi');
+  expect(await bot.processNext()).toBe(false);
+  const [conversation] =
+    await sql`select disabled, reason from crisp_bot_conversations where website_id = ${websiteId}`;
+  expect(conversation).toMatchObject({ disabled: true, reason: 'human_requested' });
+});
+it('rejects a generated reply even when a global pause was quickly turned back on', async () => {
+  await receive();
+  answer.mockImplementationOnce(async () => {
+    await setCrispBotsEnabled(websiteId, false);
+    await setCrispBotsEnabled(websiteId, true);
+    return { kind: 'greeting', text: 'late', engine: 'knowledge', sourceRevision: 'test' };
+  });
+  await bot.processNext();
+  expect(client.sendMessage).not.toHaveBeenCalled();
+  const [conversation] =
+    await sql`select disabled from crisp_bot_conversations where website_id = ${websiteId}`;
+  expect(conversation.disabled).toBe(false);
+});
+it('confirms a global pause only after an already-started send settles', async () => {
+  await receive();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const originalSend = vi.mocked(client.sendMessage).getMockImplementation()!;
+  vi.mocked(client.sendMessage).mockImplementation(async (...args) => {
+    await gate;
+    return originalSend(...args);
+  });
+  const processing = bot.processNext();
+  await vi.waitFor(() => expect(client.sendMessage).toHaveBeenCalledTimes(1));
+  let acknowledged = false;
+  const pause = setCrispBotsEnabled(websiteId, false).then(() => {
+    acknowledged = true;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(acknowledged).toBe(false);
+  release();
+  await Promise.all([processing, pause]);
+  expect(acknowledged).toBe(true);
+  const [event] = await sql`select status from crisp_bot_events where website_id = ${websiteId}`;
+  expect(event.status).toBe('sent');
+  expect((await getCrispBotControl(websiteId)).enabled).toBe(false);
+});
+it('does not change a different workspace or widen the pilot allowlist', async () => {
+  const other = randomUUID();
+  try {
+    await setCrispBotsEnabled(websiteId, false);
+    expect((await getCrispBotControl(other)).enabled).toBe(true);
+    await setCrispBotsEnabled(websiteId, true);
+    session = `session_${randomUUID()}`;
+    expect(await bot.ingest(event())).toBe('ignored');
+  } finally {
+    await sql`delete from crisp_bot_settings where website_id = ${other}`;
+  }
 });
 it('is off by default and ignores every session outside the pilot allowlist', async () => {
   settings.mode = 'off';

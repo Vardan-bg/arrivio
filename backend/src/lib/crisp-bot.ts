@@ -5,6 +5,7 @@ import {
   randomBytes,
   timingSafeEqual,
 } from 'node:crypto';
+import type { TransactionSql } from 'postgres';
 import { config } from '../config';
 import { sql } from '../db';
 import {
@@ -18,8 +19,10 @@ import { crispReplyText, type CrispDialogue } from './crisp-bot-dialogue';
 import { crispConversationTurn } from './crisp-bot-conversation';
 import { supportBotReply } from './support-bot';
 import { SUPPORT_CONTEXT_KEY, verifySupportAccountContext } from './support-account-context';
+import { ensureCrispBotControl, lockCrispBotControl } from './crisp-bot-settings';
 
 type Settings = typeof config.crispBot;
+type Db = typeof sql | TransactionSql;
 type Event = { website_id: string; event: string; data: CrispRecord; timestamp: number };
 type Conversation = {
   disabled: boolean;
@@ -30,6 +33,7 @@ type Conversation = {
   resumed_at: string;
 };
 type Job = Conversation & {
+  workspace_revision: string;
   event_key: string;
   session_id: string;
   payload: string;
@@ -114,13 +118,13 @@ export function createCrispBot(
     crispBotReady(settings) &&
     (settings.mode === 'live' || settings.sessionAllowlist.includes(session));
 
-  async function disable(session: string, reason: string) {
-    await sql`update crisp_bot_conversations set disabled = true, reason = ${reason},
+  async function disable(session: string, reason: string, db: Db = sql) {
+    await db`update crisp_bot_conversations set disabled = true, reason = ${reason},
       revision = revision + 1, updated_at = now() where website_id = ${settings.websiteId} and session_id = ${session}`;
   }
-  async function isOwnMessage(session: string, message: CrispRecord) {
+  async function isOwnMessage(session: string, message: CrispRecord, db: Db = sql) {
     if (!Number.isSafeInteger(message.fingerprint)) return false;
-    const [event] = await sql<
+    const [event] = await db<
       { event_key: string; response: string | null }[]
     >`select event_key, response from crisp_bot_events
       where website_id = ${settings.websiteId} and session_id = ${session}
@@ -149,7 +153,9 @@ export function createCrispBot(
       ]),
     );
     const own = event.event === 'message:received' && (await isOwnMessage(session, event.data));
+    await ensureCrispBotControl(settings.websiteId);
     return sql.begin(async (tx) => {
+      const control = await lockCrispBotControl(tx, settings.websiteId);
       await tx`insert into crisp_bot_conversations (website_id, session_id)
         values (${settings.websiteId}, ${session}) on conflict do nothing`;
       const [conversation] = await tx`select * from crisp_bot_conversations
@@ -190,7 +196,8 @@ export function createCrispBot(
         disabled = disabled or ${reason !== null}, reason = coalesce(${reason}, reason),
         latest_timestamp = greatest(latest_timestamp, ${event.event === 'message:send' ? Number(event.data.timestamp) : 0}),
         updated_at = now() where website_id = ${settings.websiteId} and session_id = ${session}`;
-      const status = pending && !conversation.disabled && !reason ? 'pending' : 'done';
+      const status =
+        pending && control.enabled && !conversation.disabled && !reason ? 'pending' : 'done';
       await tx`insert into crisp_bot_events(event_key, website_id, session_id, revision, payload, status)
         values (${eventKey}, ${settings.websiteId}, ${session}, ${revision},
         ${status === 'pending' ? encrypt(event.data) : null}, ${status})`;
@@ -249,16 +256,16 @@ export function createCrispBot(
     return null;
   }
 
-  async function finish(job: Job, status: string) {
-    await sql`update crisp_bot_events set status = ${status}, payload = null,
+  async function finish(job: Job, status: string, db: Db = sql) {
+    await db`update crisp_bot_events set status = ${status}, payload = null,
       response = case when ${status} in ('sent','uncertain') then response else null end
       where event_key = ${job.event_key}`;
   }
-  async function reconcile(job: Job) {
+  async function reconcile(job: Job, db: Db = sql) {
     try {
       const message = await client().getMessage(job.session_id, Number(job.fingerprint));
-      if (message && (await isOwnMessage(job.session_id, message))) {
-        await finish(job, 'sent');
+      if (message && (await isOwnMessage(job.session_id, message, db))) {
+        await finish(job, 'sent', db);
         return true;
       }
     } catch {
@@ -269,8 +276,11 @@ export function createCrispBot(
   async function processNext() {
     if (!crispBotReady(settings) || (settings.mode !== 'live' && !settings.sessionAllowlist.length))
       return false;
+    await ensureCrispBotControl(settings.websiteId);
     // Scope every claim to this workspace; pilot additionally restricts session IDs.
     const job = await sql.begin<Job | null>(async (tx) => {
+      const control = await lockCrispBotControl(tx, settings.websiteId);
+      if (!control.enabled) return null;
       const [candidate] = await tx<
         Job[]
       >`select e.*, c.context, c.pending_guide, c.choices, c.resumed_at, c.disabled
@@ -283,7 +293,7 @@ export function createCrispBot(
         order by e.created_at limit 1 for update of c skip locked`;
       if (!candidate) return null;
       await tx`update crisp_bot_events set status = 'processing', claimed_at = now() where event_key = ${candidate.event_key}`;
-      return candidate;
+      return { ...candidate, workspace_revision: String(control.revision) };
     });
     if (!job) return false;
     let sending = false;
@@ -335,6 +345,8 @@ export function createCrispBot(
       // Freeze the reply and mark the send before touching the network. A crash can never re-send it.
       const fingerprint = parseInt(job.event_key.slice(0, 12), 16);
       const prepared = await sql.begin(async (tx) => {
+        const control = await lockCrispBotControl(tx, settings.websiteId);
+        if (!control.enabled || String(control.revision) !== job.workspace_revision) return false;
         const [current] = await tx`select * from crisp_bot_conversations
           where website_id = ${settings.websiteId} and session_id = ${job.session_id} for update`;
         if (
@@ -363,12 +375,26 @@ export function createCrispBot(
         await finish(job, 'suppressed');
         return true;
       }
-      sending = true;
       job.fingerprint = String(fingerprint);
-      await client().sendMessage(job.session_id, { content, fingerprint, eventKey: job.event_key });
-      if (!(await reconcile(job))) {
-        await finish(job, 'uncertain');
-        await disable(job.session_id, 'delivery_uncertain');
+      const dispatched = await sql.begin(async (tx) => {
+        const control = await lockCrispBotControl(tx, settings.websiteId);
+        if (!control.enabled || String(control.revision) !== job.workspace_revision) return false;
+        // Keep the shared lock until delivery is reconciled. A successful pause response
+        // therefore means no old send can start later; an already-started request settles first.
+        sending = true;
+        await client().sendMessage(job.session_id, {
+          content,
+          fingerprint,
+          eventKey: job.event_key,
+        });
+        if (!(await reconcile(job, tx))) {
+          await finish(job, 'uncertain', tx);
+          await disable(job.session_id, 'delivery_uncertain', tx);
+        }
+        return true;
+      });
+      if (!dispatched) {
+        await finish(job, 'suppressed');
       }
     } catch (error) {
       // No remote bodies, prompts, visitor content or credentials in diagnostic errors.

@@ -27,7 +27,7 @@
     }
   },
   "product": {
-    "revision": "77662623d23b3a64fec3df2c003d956ff385741b1f4456c2a7f8763bf094beb3",
-    "note": "Verified full account-role coverage including monitor bindings using the same profile-email relation as backend staff checks; booking instructions and existing organizer workflows are unchanged."
+    "revision": "3ed05e4e90426f0a2d8efc1928a06347a78eb6fe1b02563a5c96b5bcad08d341",
+    "note": "Reviewed additive workspace pause control, locked send boundary and admin Overview toggle. Existing workflow sources and labels are unchanged; individual handoff/stop flags and pilot enrollment remain preserved."
   }
 }

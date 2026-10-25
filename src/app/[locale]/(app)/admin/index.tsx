@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, Stack, useFocusEffect, usePathname } from 'expo-router';
 
 import { AdminPromotions } from '@/components/admin-promotions';
+import { AdminSupportBots } from '@/components/admin-support-bots';
 import { BarChart } from '@/components/bar-chart';
 import { Button } from '@/components/button';
 import { Segmented } from '@/components/segmented';
@@ -170,6 +171,7 @@ export default function AdminDashboardScreen() {
 
         {tab === 'overview' && (
           <>
+            <AdminSupportBots />
             <View style={styles.kpiGrid}>
               <Kpi label={t('adminDash.kpiUsers')} value={dashboard?.totals.users} />
               <Kpi label={t('adminDash.kpiOrgs')} value={dashboard?.totals.orgs} />

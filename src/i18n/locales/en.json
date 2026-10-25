@@ -859,6 +859,16 @@
     "invalid": "Enter a name and whole numbers: delay 0–365, duration 1–3650.",
     "loadFailed": "Could not load promotions."
   },
+  "adminSupportBots": {
+    "title": "Support bots",
+    "toggle": "AI bot replies in all chats",
+    "help": "Control automatic replies across all support chats. Human support stays available. Turning replies back on preserves chats paused for a human or a stop request.",
+    "on": "AI replies are on",
+    "off": "AI replies are paused for all chats",
+    "disconnected": "The bot connection is not active. This setting will apply when it connects.",
+    "loadFailed": "Could not load the bot setting. Try again.",
+    "saveFailed": "Could not confirm the change. The current setting has been checked again; retry if needed."
+  },
   "adminDash": {
     "title": "Platform dashboard",
     "tabOverview": "Overview",

@@ -3,12 +3,47 @@ import { config } from '../config';
 import { sql } from '../db';
 import { isAdmin } from '../lib/orgs';
 import { crispBot, crispBotReady, parseCrispEvent, validWebhookKey } from '../lib/crisp-bot';
+import { getCrispBotControl, setCrispBotsEnabled } from '../lib/crisp-bot-settings';
 import {
   readSupportAccountContext,
   signSupportAccountContext,
 } from '../lib/support-account-context';
 
 export async function crispBotRoutes(app: FastifyInstance) {
+  const adminSettings = async () => ({
+    enabled: (await getCrispBotControl(config.crispBot.websiteId)).enabled,
+    configured: crispBotReady(config.crispBot),
+  });
+  app.get(
+    '/api/admin/support-bot/settings',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!(await isAdmin(request.userId))) return reply.code(403).send({ error: 'forbidden' });
+      reply.header('Cache-Control', 'no-store');
+      return adminSettings();
+    },
+  );
+  app.patch<{ Body: { enabled: boolean } }>(
+    '/api/admin/support-bot/settings',
+    {
+      preHandler: app.requireAuth,
+      bodyLimit: 128,
+      schema: {
+        body: {
+          type: 'object',
+          required: ['enabled'],
+          additionalProperties: false,
+          properties: { enabled: { type: 'boolean' } },
+        },
+      },
+    },
+    async (request, reply) => {
+      if (!(await isAdmin(request.userId))) return reply.code(403).send({ error: 'forbidden' });
+      reply.header('Cache-Control', 'no-store');
+      const control = await setCrispBotsEnabled(config.crispBot.websiteId, request.body.enabled);
+      return { enabled: control.enabled, configured: crispBotReady(config.crispBot) };
+    },
+  );
   const contextRequests = new Map<string, { count: number; until: number }>();
   app.post<{ Body: { session: string } }>(
     '/api/support/crisp/context',
