@@ -36,6 +36,7 @@ it.each([
   'how to schedule a ticket in a queue',
   'How do I book an appointment?',
   'reserve a place in a queue',
+  'Can you explain how to book an appointment?',
 ])(
   'answers a normal customer booking question without a provider or role interrogation: %s',
   async (message) => {
@@ -101,7 +102,7 @@ it.each(['I want a human', 'talk to a person', 'human please'])(
   async (message) => {
     const answer = await supportBotReply({ message, context });
     expect(answer.kind).toBe('handoff');
-    expect(answer.text).toContain('has not transferred');
+    expect(answer.text).toContain('assistant is paused');
     expect(chatWithProvider).not.toHaveBeenCalled();
   },
 );
@@ -119,16 +120,14 @@ it('distinguishes identity, operator configuration and reminder requests from hu
   expect((await supportBotReply({ message: 'stop', context })).kind).toBe('stopped');
 });
 
-it.each([
-  'My password is SECRET',
-  'Please refund my payment',
-  'token=RECOVERY',
-  'cancel my booking',
-])('keeps unsupported sensitive requests out of model calls: %s', async (message) => {
-  vi.mocked(resolveAiProviders).mockReturnValue([provider]);
-  expect((await supportBotReply({ message, context })).kind).toBe('no_answer');
-  expect(chatWithProvider).not.toHaveBeenCalled();
-});
+it.each(['My password is SECRET', 'Please refund my payment', 'token=RECOVERY'])(
+  'keeps unsupported sensitive requests out of model calls: %s',
+  async (message) => {
+    vi.mocked(resolveAiProviders).mockReturnValue([provider]);
+    expect((await supportBotReply({ message, context })).kind).toBe('no_answer');
+    expect(chatWithProvider).not.toHaveBeenCalled();
+  },
+);
 
 it('uses AI only to select a valid guide and discards any generated answer or URL', async () => {
   vi.mocked(resolveAiProviders).mockReturnValue([provider]);
@@ -184,6 +183,15 @@ it('accepts a conversational explanation composed from approved facts and expose
       sourceIds: ['app-overview', 'booking-and-attendance'],
     }),
   );
+  vi.mocked(chatWithProvider)
+    .mockResolvedValueOnce(
+      generated({
+        kind: 'answer',
+        text: 'Yes, you can use attendance events to collect RSVPs and check attendees in with QR passes.',
+        sourceIds: ['app-overview', 'booking-and-attendance'],
+      }),
+    )
+    .mockResolvedValueOnce(generated({ supported: true }));
   const result = await supportBotReply({
     message: 'Could I run a workshop and check my guests in?',
     context: { locale: 'en' },
@@ -203,6 +211,89 @@ it('accepts a conversational explanation composed from approved facts and expose
       .paragraphs.join(' '),
   ).toContain('QR passes');
   expect(result.text).not.toMatch(/app-overview|booking-and-attendance/);
+});
+
+it.each([
+  "I don't want a human, just explain the app",
+  'If I need a human, what happens?',
+  'Someone said "I want a human"',
+  'I need to assign an agent',
+])(
+  'does not interpret negated, hypothetical or quoted takeover as a pause: %s',
+  async (message) => {
+    expect((await supportBotReply({ message, context })).kind).not.toBe('handoff');
+  },
+);
+it.each([
+  'I need a person',
+  "I don't know what to do, but I want a human",
+  'connect me with an agent',
+])('recognizes an explicit request for a person: %s', async (message) => {
+  expect((await supportBotReply({ message, context })).kind).toBe('handoff');
+});
+it('answers common factual questions without inventing account rules or refusing public instructions', async () => {
+  const account = await supportBotReply({ message: 'do I need an account to book?', context });
+  expect(account.text).toMatch(/must sign in.*appointment/i);
+  expect(account.text).toMatch(/guest RSVP.*separate/i);
+  expect(
+    (
+      await supportBotReply({
+        message: 'I want to book an appointment\nfor my mother\nshe does not have an account',
+        context,
+      })
+    ).sourceIds,
+  ).toEqual(['account-and-booking']);
+  expect((await supportBotReply({ message: 'can I cancel my booking?', context })).text).toMatch(
+    /Cancel booking/,
+  );
+  expect((await supportBotReply({ message: 'how do I reset my password?', context })).text).toMatch(
+    /no self-service password reset/,
+  );
+  expect((await supportBotReply({ message: 'where do I find my tickets?', context })).text).toMatch(
+    /My places/,
+  );
+  expect((await supportBotReply({ message: 'is this free?', context })).text).toMatch(
+    /free and paid/,
+  );
+  expect((await supportBotReply({ message: 'thanks', context })).text).toBe('You’re welcome!');
+  expect((await supportBotReply({ message: 'can you book it for me?', context })).text).toMatch(
+    /cannot book/,
+  );
+  expect(chatWithProvider).not.toHaveBeenCalled();
+});
+it('rejects a factually unsupported answer even with valid source IDs', async () => {
+  vi.mocked(resolveAiProviders).mockReturnValue([provider]);
+  vi.mocked(chatWithProvider)
+    .mockResolvedValueOnce(
+      generated({
+        kind: 'answer',
+        text: 'Create appears only after selecting a mode on the dashboard.',
+        sourceIds: ['create-booking-or-event'],
+      }),
+    )
+    .mockResolvedValueOnce(generated({ supported: false }));
+  const result = await supportBotReply({
+    message: 'I cannot find Create on the dashboard',
+    context,
+  });
+  expect(result.text).not.toContain('appears only');
+  expect(chatWithProvider).toHaveBeenCalledTimes(2);
+  const verifier = JSON.parse(vi.mocked(chatWithProvider).mock.calls[1][1].messages[1].content);
+  expect(verifier.sources.join(' ')).toContain('Choose Create Queue');
+});
+it('does not let explanation selection bypass the visitor-language answer and factual check', async () => {
+  vi.mocked(resolveAiProviders).mockReturnValue([provider]);
+  vi.mocked(chatWithProvider).mockResolvedValue(
+    generated({ kind: 'guide', guideId: 'app-overview' }),
+  );
+  expect(
+    (
+      await supportBotReply({
+        message: 'Hola, para qué sirve esta aplicación?',
+        context: { locale: 'en' },
+      })
+    ).kind,
+  ).not.toBe('answer');
 });
 it('asks a useful free-form clarification rather than replacing it with a role or mode menu', async () => {
   vi.mocked(resolveAiProviders).mockReturnValue([provider]);

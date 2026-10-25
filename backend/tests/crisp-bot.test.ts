@@ -266,14 +266,15 @@ it('still enforces workspace boundaries and explicit human/stop controls in live
   settings.sessionAllowlist = [];
   await receive('I want to talk to a human');
   await receive('hi');
-  expect(await bot.processNext()).toBe(false);
-  expect(client.sendMessage).not.toHaveBeenCalled();
+  expect(await bot.processNext()).toBe(true);
+  expect(client.sendMessage).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(client.sendMessage).mock.calls[0][1].content).toContain('assistant is paused');
   session = `session_${randomUUID()}`;
   messages = [];
   await receive('stop');
   await receive('hi');
-  expect(await bot.processNext()).toBe(false);
-  expect(client.sendMessage).not.toHaveBeenCalled();
+  expect(await bot.processNext()).toBe(true);
+  expect(client.sendMessage).toHaveBeenCalledTimes(2);
   expect(parseCrispEvent(event('hi'), 'different-workspace')).toBeNull();
 });
 it('sends a verified automated reply once and ignores its own echoed webhook', async () => {
@@ -301,9 +302,12 @@ it.each(['stop', 'human', 'I want to talk to a human'])(
     await receive(text);
     bot = createCrispBot({ settings, client, answer });
     await receive('hello again');
-    expect(await bot.processNext()).toBe(false);
+    expect(await bot.processNext()).toBe(true);
     expect(answer).not.toHaveBeenCalled();
-    expect(client.sendMessage).not.toHaveBeenCalled();
+    expect(client.sendMessage).toHaveBeenCalledTimes(1);
+    expect(await bot.processNext()).toBe(false);
+    await receive('please help');
+    expect(await bot.processNext()).toBe(false);
   },
 );
 it('catches a human reply missed by website hooks using authoritative message history', async () => {
@@ -433,8 +437,98 @@ it('keeps reviewed walkthrough progress in the database across worker recreation
   expect(vi.mocked(client.sendMessage).mock.calls.at(-1)?.[1].content).toContain('Step 2 of');
   await receive('stop');
   await receive('continue');
+  expect(await bot.processNext()).toBe(true);
+  expect(vi.mocked(client.sendMessage)).toHaveBeenCalledTimes(5);
   expect(await bot.processNext()).toBe(false);
-  expect(vi.mocked(client.sendMessage)).toHaveBeenCalledTimes(4);
+});
+
+it('continues helping after a negated request for a human', async () => {
+  await receive("I don't want a human, just explain what this app does");
+  await bot.processNext();
+  expect(answer).toHaveBeenCalledOnce();
+  const [row] =
+    await sql`select disabled from crisp_bot_conversations where website_id=${websiteId}`;
+  expect(row.disabled).toBe(false);
+});
+it('answers a same-timestamp burst once with its earlier message fragments as transient context', async () => {
+  const timestamp = Date.now();
+  for (const text of [
+    'I want to book an appointment',
+    'for my mother',
+    "she doesn't have an account",
+  ]) {
+    const item = event(text);
+    item.data.timestamp = timestamp;
+    messages.push(item.data);
+    await bot.ingest(item);
+  }
+  await bot.processNext();
+  await bot.maintain();
+  expect(await bot.processNext()).toBe(false);
+  expect(client.sendMessage).toHaveBeenCalledOnce();
+  const request = answer.mock.calls[0][0];
+  expect(request.message).toBe(
+    "I want to book an appointment\nfor my mother\nshe doesn't have an account",
+  );
+  expect(request.history?.map((item) => item.content)).toEqual([
+    'I want to book an appointment',
+    'for my mother',
+  ]);
+  const [saved] =
+    await sql`select context from crisp_bot_conversations where website_id=${websiteId}`;
+  expect(JSON.stringify(saved.context)).not.toMatch(/mother|appointment|history/);
+});
+it('keeps credential values out of subsequent model history', async () => {
+  await receive('my password is NEVER_SEND_THIS');
+  await bot.processNext();
+  await receive('how does attendance work?');
+  await bot.processNext();
+  expect(JSON.stringify(answer.mock.calls.at(-1)![0].history)).not.toContain('NEVER_SEND_THIS');
+});
+it('explains unsupported attachments without disabling later text help', async () => {
+  const base = event();
+  const input = {
+    ...base,
+    data: {
+      ...base.data,
+      type: 'file',
+      content: { name: 'test.png', url: 'https://example.invalid/test.png' },
+    },
+  };
+  messages.push({
+    ...input.data,
+    content: { url: 'https://example.invalid/test.png', name: 'test.png' },
+  });
+  await bot.ingest(input);
+  await bot.processNext();
+  expect(vi.mocked(client.sendMessage).mock.calls[0][1].content).toContain(
+    'describe the screenshot',
+  );
+  expect(answer).not.toHaveBeenCalled();
+  await receive('help with booking');
+  await bot.processNext();
+  expect(answer).toHaveBeenCalledOnce();
+  const [saved] =
+    await sql`select disabled from crisp_bot_conversations where website_id=${websiteId}`;
+  expect(saved.disabled).toBe(false);
+});
+it('announces a temporary reply cooldown and automatically accepts new questions after it expires', async () => {
+  await receive('help');
+  await sql`insert into crisp_bot_events(event_key,website_id,session_id,revision,status,created_at)
+    select md5(random()::text),${websiteId},${session},0,'sent',now()-interval '10 minutes' from generate_series(1,20)`;
+  await bot.processNext();
+  expect(vi.mocked(client.sendMessage).mock.calls[0][1].content).toContain('reply limit');
+  const [saved] =
+    await sql`select disabled from crisp_bot_conversations where website_id=${websiteId}`;
+  expect(saved.disabled).toBe(false);
+  await receive('another question');
+  await bot.processNext();
+  expect(client.sendMessage).toHaveBeenCalledTimes(1);
+  expect(answer).toHaveBeenCalledTimes(1);
+  await sql`update crisp_bot_events set created_at=now()-interval '2 hours' where website_id=${websiteId}`;
+  await receive('a new question after cooldown');
+  await bot.processNext();
+  expect(client.sendMessage).toHaveBeenCalledTimes(2);
 });
 it('clears encrypted content and hints after a conversation is removed', async () => {
   await receive();

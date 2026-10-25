@@ -2,6 +2,7 @@ import knowledge from '../shared/support-knowledge.generated.json';
 import type { SupportBotInfo, SupportBotReply, SupportBotRequest } from '../shared/support-bot';
 import { chatWithProvider, resolveAiProviders } from './ai';
 import { aiPurposes } from './aiPurposes';
+import { containsSupportSecret, supportControlIntent } from './support-intent';
 import {
   findSupportExplanation,
   findSupportGuides,
@@ -100,7 +101,12 @@ function plainReply(value: unknown, limit: number): value is string {
 function parseSelection(value: unknown): Selection {
   if (!value || typeof value !== 'object') throw new Error('invalid_support_selection');
   const item = value as Record<string, unknown>;
-  if (item.kind === 'guide' && typeof item.guideId === 'string' && topicIds.has(item.guideId))
+  if (
+    item.kind === 'guide' &&
+    typeof item.guideId === 'string' &&
+    topicIds.has(item.guideId) &&
+    !explanationIds.has(item.guideId)
+  )
     return { kind: 'guide', guideId: item.guideId };
   if (
     item.kind === 'answer' &&
@@ -108,7 +114,7 @@ function parseSelection(value: unknown): Selection {
     Array.isArray(item.sourceIds) &&
     item.sourceIds.length > 0 &&
     item.sourceIds.length <= 3 &&
-    item.sourceIds.every((id) => typeof id === 'string' && explanationIds.has(id))
+    item.sourceIds.every((id) => typeof id === 'string' && topicIds.has(id))
   )
     return {
       kind: 'answer',
@@ -128,25 +134,18 @@ function parseSelection(value: unknown): Selection {
 
 /** Explain approved product facts naturally; procedural steps still use reviewed workflows. */
 export async function supportBotReply(request: SupportBotRequest): Promise<SupportBotReply> {
-  const message = request.message.trim();
+  const message = request.message.trim().replace(/\s+/g, ' ');
   const normalized = message
     .toLowerCase()
     .replace(/[.!?]+$/g, '')
     .trim();
-  if (/^(stop|stop replying|no more bot|opt out|unsubscribe)$/.test(normalized))
-    return reply(
-      'stopped',
-      'I have stopped this preview conversation. Start a new conversation only when you want to use the assistant again.',
-    );
-  if (
-    /\b(?:speak|talk|connect|transfer|contact|reach|want|need|prefer)\b.{0,40}\b(?:human|person|agent)\b|^(?:human|real person|support agent)(?: please| now)?$/.test(
-      normalized,
-    ) &&
-    !/^(?:are you|is this)\b/.test(normalized)
-  )
+  const control = supportControlIntent(message);
+  if (control === 'stopped')
+    return reply('stopped', 'The assistant is paused for this conversation.');
+  if (control === 'handoff')
     return reply(
       'handoff',
-      'You can open human support below. This preview has not transferred the conversation or notified an agent.',
+      'The assistant is paused. You can leave your question here for the support team.',
     );
   if (
     /^(?:are you|is this) (?:a |an )?(?:real )?(?:bot|ai|human|person|automated assistant)$/.test(
@@ -169,17 +168,52 @@ export async function supportBotReply(request: SupportBotRequest): Promise<Suppo
       'greeting',
       'I can explain how attnd.io works and guide you through using it. Tell me what you would like to do.',
     );
-  // Keep private credentials and clearly unsupported private-account requests out of providers.
   if (
-    /password|recovery|authorization\s*:|bearer\s+|(?:token|secret|otp)\s*[:=]|refund|chargeback|card number|cancel (?:my|this|the) (?:booking|ticket|reservation)|status of (?:my|the) (?:booking|payment)/i.test(
+    /^(?:ok(?:ay)?[,! ]*)?(?:thanks|thank you|thank you very much|cheers|got it|that helps|perfect)(?:[,! ]+(?:thanks|thank you|bye))?$/.test(
+      normalized,
+    )
+  )
+    return reply('greeting', 'You’re welcome!');
+  if (
+    /\b(?:can|could|would|will) you (?:please )?(?:book|reserve|cancel|publish|save|send)\b|\b(?:book|reserve) (?:it|this|that) for me\b/i.test(
       message,
     )
+  )
+    return reply(
+      'answer',
+      'I can guide you, but I cannot book, cancel or change anything on your behalf. What would you like help doing?',
+    );
+  // Keep private credentials and clearly unsupported private-account requests out of providers.
+  if (
+    containsSupportSecret(message) ||
+    /refund|chargeback|status of (?:my|the) (?:booking|payment)/i.test(message)
   )
     return reply('no_answer', NO_ANSWER, { topics });
   if (request.guideId)
     return topicIds.has(request.guideId)
       ? renderGuide(request.guideId, request, 'knowledge')
       : reply('no_answer', NO_ANSWER, { topics });
+  // Frequent factual questions must not be routed to the six-step booking procedure.
+  const reviewedQuestion =
+    /\b(?:account|sign[ -]?in|log[ -]?in|register)\b.*\b(?:book|appointment|rsvp)|\b(?:book|appointment|rsvp)\b.*\b(?:account|sign[ -]?in|log[ -]?in|register)\b/i.test(
+      message,
+    )
+      ? 'account-and-booking'
+      : /\b(?:reset|forgot|forgotten|change)\b.*\bpassword\b/i.test(message)
+        ? 'reset-password'
+        : /\bcancel\b.*\b(?:booking|ticket|reservation|rsvp)\b/i.test(message)
+          ? 'cancel-booking'
+          : /\b(?:where|find|see|view)\b.*\b(?:my tickets|my bookings|my reservations)\b/i.test(
+                message,
+              )
+            ? 'find-my-bookings'
+            : /^(?:is (?:this|it|the app) free|how much (?:is it|does it cost)|what does it cost|pricing)[?!. ]*$/i.test(
+                  message,
+                )
+              ? 'pricing-and-plans'
+              : null;
+  if (reviewedQuestion && topicIds.has(reviewedQuestion))
+    return renderGuide(reviewedQuestion, request, 'knowledge');
 
   // An explicit customer booking request has a reviewed answer even without a model.
   // Owners can book tickets too: their account role must not turn this into a setup guide.
@@ -205,24 +239,43 @@ export async function supportBotReply(request: SupportBotRequest): Promise<Suppo
   const input = {
     message,
     context: request.context,
+    history: request.history
+      ?.filter((item) => !containsSupportSecret(item.content))
+      .slice(-8)
+      .map((item) => ({ ...item, content: item.content.slice(0, 1600) })),
+    currentStep: request.currentStep,
     previousGuideId:
       request.previousGuideId && topicIds.has(request.previousGuideId)
         ? request.previousGuideId
         : null,
     previousSourceIds: (request.previousSourceIds ?? [])
-      .filter((id) => explanationIds.has(id))
+      .filter((id) => topicIds.has(id))
       .slice(0, 3),
     explanations,
     guides: knowledge.guides
       .filter(({ id }) => !explanationIds.has(id))
-      .map(({ id, title, summary, roles, modes, keywords }) => ({
-        id,
-        title,
-        summary,
-        roles,
-        modes,
-        keywords,
-      })),
+      .map(
+        ({
+          id,
+          title,
+          summary,
+          roles,
+          modes,
+          keywords,
+          prerequisites,
+          steps,
+          outcome,
+          cautions,
+        }) => ({
+          id,
+          title,
+          summary,
+          roles,
+          modes,
+          keywords,
+          paragraphs: [...prerequisites, ...steps.map((step) => step.text), outcome, ...cautions],
+        }),
+      ),
   };
   // Reuse the existing provider registry/transport, with one deadline across the whole chain.
   // Do not log raw prompts or provider errors; they may contain visitor text.
@@ -239,13 +292,38 @@ export async function supportBotReply(request: SupportBotRequest): Promise<Suppo
       });
       const selection = parseSelection(result.json);
       if (selection.kind === 'guide') return renderGuide(selection.guideId, request, 'ai');
-      if (selection.kind === 'answer')
-        return reply('answer', selection.text, { engine: 'ai', sourceIds: selection.sourceIds });
+      if (selection.kind === 'answer') {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+        const verification = await chatWithProvider(provider, {
+          messages: aiPurposes['support.verify'].messages({
+            question: message,
+            answer: selection.text,
+            sources: selection.sourceIds.flatMap((id) => {
+              const source = knowledge.guides.find((guide) => guide.id === id)!;
+              return [
+                ...source.prerequisites,
+                ...source.steps.map((step) => step.text),
+                source.outcome,
+                ...source.cautions,
+              ];
+            }),
+          }),
+          json: true,
+          temperature: 0,
+          maxTokens: 32,
+          timeoutMs: Math.min(4000, remaining),
+        });
+        if ((verification.json as { supported?: unknown } | null)?.supported === true)
+          return reply('answer', selection.text, { engine: 'ai', sourceIds: selection.sourceIds });
+        break;
+      }
       if (selection.kind === 'clarify') return reply('clarify', selection.text, { engine: 'ai' });
+      // Only the shared explicit-control detector can pause a conversation.
       if (selection.kind === 'human')
         return reply(
-          'handoff',
-          'You can open human support below. This preview has not transferred the conversation or notified an agent.',
+          'clarify',
+          'Would you like me to keep helping here, or would you like a human?',
           { engine: 'ai' },
         );
       return fallbackExplanation

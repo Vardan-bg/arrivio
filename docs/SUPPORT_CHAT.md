@@ -66,8 +66,11 @@ so a delayed hook or restart cannot silently reactivate the bot. Deletion hooks
 clear all stored input/output/context for that conversation.
 
 Visitor stop/human requests and operator replies or notes durably pause replies.
-The bot sends no final acknowledgement after a pause. It does not assign an agent
-or promise response times. It also checks Crisp state, assignment, recent typing,
+An explicit visitor request pauses immediately and queues one durable acknowledgment;
+later visitor messages cannot resume automation or erase that acknowledgment. Negated,
+quoted and hypothetical requests do not pause the bot. Operator takeover still suppresses
+the acknowledgment. The bot does not assign an agent or promise response times.
+It also checks Crisp state, assignment, recent typing,
 and the latest messages before and after generation. The visitor message must
 match Crisp's authoritative content/fingerprint. Missing history, another bot,
 blocked/resolved conversations, API failures or uncertain delivery pause the bot.
@@ -79,8 +82,12 @@ Each outbound reply is frozen with a numeric fingerprint and self markers before
 network submission. Delivery is confirmed through a single-message lookup.
 Ambiguous sends/interrupted claims pause instead of resending. A later missing
 webhook is not repaired by polling all workspace conversations. Up to 20 replies
-per conversation/hour are allowed. Source copy is English; other-language answer
-quality and native device behavior remain release work.
+per conversation/hour are allowed. The limit sends one temporary cooldown notice and
+accepts new questions automatically after the quota window clears; explicit human/stop
+controls remain available. Attachments or oversized text receive a text-only limitation
+without disabling the chat. Source copy is English; generated factual replies use the
+visitor's language. Full localization of deterministic replies and native device proof
+remain release work.
 
 Visitors may give role, event type and platform together (for example, “I'm an
 owner using attendance on Android”). These remain self-described relevance hints.
@@ -95,10 +102,12 @@ are stuck. Explicit self-booking requests (including “how to schedule a ticket
 queue”) use the reviewed customer booking guide even without an AI provider. An
 owner can also book for themselves; an account role does not imply organizer intent.
 
-General questions use three reviewed explanations: app overview, booking versus
-attendance, and customer/owner/operator roles. The AI receives their factual
-paragraphs and may combine/rephrase them into short conversational replies with
-validated source IDs. A how-to request still selects an approved procedural guide.
+General questions use eight reviewed explanations, including account requirements,
+password help, cancellation, finding bookings and checking current prices. The AI receives
+their factual paragraphs and the complete six procedural guides. Generated answers need
+valid source IDs and a separate factual-support check within the existing total deadline.
+A failed or unavailable check falls back to reviewed copy or an honest limitation.
+A how-to request still selects an approved procedural guide.
 Ambiguity can produce one natural clarification, rendered as written. Clear
 unsupported questions get an honest limitation rather than repeated requests to
 rephrase or an automatic human handoff. The bot also explains its identity plainly.
@@ -111,7 +120,13 @@ model evaluations cover overview wording, event use cases, organizer follow-ups,
 unsupported calendar integration and unknown plan pricing. Exact reviewed FAQ
 examples retain a provider-independent fallback. Conversation state keeps only
 the prior answer's source IDs/revision for follow-ups, not a raw message transcript;
-source context is discarded after a knowledge revision changes.
+source context is discarded after a knowledge revision changes. A bounded slice of recent
+authoritative Crisp messages is passed transiently for follow-ups; credential-bearing
+messages are excluded and no raw transcript is added to our conversation context JSON.
+Equal timestamps no longer invalidate every message in a burst. The newest durable
+revision supplies the answer, with earlier fragments available as context. Walkthrough
+progress survives troubleshooting and acknowledgments; natural phrases such as "ok, next"
+advance the reviewed step. A different workflow or takeover ends the walkthrough.
 
 ### Signed-in account context
 
@@ -175,8 +190,8 @@ The whole provider chain has a 10-second deadline, at most three attempts, and
 20 requests per minute per administrator. Visitor text/provider errors are not
 included in decision logs. Clear credential/private-account requests bypass AI.
 
-Answers are currently English, including when the model recognizes a question
-in another language. There are no private reads, domain writes, or attendee
+Reviewed workflow and fallback copy is English; generated factual answers use the
+visitor's language. There are no private reads, domain writes, or attendee
 messages. The stop action pauses the preview; role/type changes cannot undo it.
 New conversation explicitly resumes. Changing context or opening human support
 suppresses late in-flight answers. Preview conversations live only in memory;

@@ -13,15 +13,19 @@ const command = (message: string) => {
     .toLowerCase()
     .replace(/[.!?]+$/g, '')
     .replace(/\s+/g, ' ');
+  const navigationText = text
+    .replace(/^(?:ok(?:ay)?|yes|sure|alright)[, ]+/, '')
+    .replace(/ please$/, '');
   if (
     /^(?:please )?(?:walk me through it|step by step|one step at a time|start walkthrough)(?: please)?$/.test(
       text,
     )
   )
     return 'start';
-  if (/^(?:next|next step|continue|done)$/.test(text)) return 'next';
-  if (/^(?:back|previous|previous step)$/.test(text)) return 'back';
-  if (/^(?:repeat|repeat that|repeat the step)$/.test(text)) return 'repeat';
+  if (/^(?:next|next step|continue|done|i(?:'m| am) done|i did (?:it|that))$/.test(navigationText))
+    return 'next';
+  if (/^(?:back|previous|previous step)$/.test(navigationText)) return 'back';
+  if (/^(?:repeat|repeat that|repeat the step)$/.test(navigationText)) return 'repeat';
   if (/^(?:all steps|show all steps|full guide|show the full guide)$/.test(text)) return 'all';
   return null;
 };
@@ -46,6 +50,21 @@ export async function crispConversationTurn(
     saved.step >= 0
       ? saved
       : undefined;
+  if (
+    progress &&
+    progress.sourceRevision === knowledge.sourceRevision &&
+    /\b(?:can(?:not|'t) (?:find|see)|don['’]t see|do not see|stuck|where is (?:it|that|the button))\b/i.test(
+      message,
+    )
+  ) {
+    const reply: CrispAnswer = await answer({ ...request, guideId: progress.guideId });
+    if (reply.guide) {
+      context.walkthrough = progress;
+      reply.walkthroughStep = progress.step;
+      reply.conversationNotice = 'Which page are you on? This is the step we are working on:';
+      return { request, context, reply };
+    }
+  }
   if (navigation) {
     const guideId = progress?.guideId ?? state.pendingGuide;
     if (!guideId) {
@@ -82,6 +101,20 @@ export async function crispConversationTurn(
     return { request, context, reply };
   }
   const reply: CrispAnswer = await answer(request);
+  // A question/acknowledgment during a walkthrough does not abandon the visitor's place.
+  // A different workflow or explicit takeover does end that walkthrough.
+  if (
+    progress &&
+    !['handoff', 'stopped'].includes(reply.kind) &&
+    (!reply.guide || reply.guide.id === progress.guideId)
+  ) {
+    const reviewed = await answer({
+      ...request,
+      message: 'Show the current instructions',
+      guideId: progress.guideId,
+    });
+    if (reviewed.guide) context.walkthrough = progress;
+  }
   if (reply.kind === 'answer' && reply.sourceIds?.length)
     context.lastAnswerSources = {
       ids: reply.sourceIds.slice(0, 3),

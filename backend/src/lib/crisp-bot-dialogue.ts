@@ -5,6 +5,8 @@ export type CrispDialogueContext = SupportBotContext & {
   walkthrough?: { guideId: string; step: number; sourceRevision: string };
   walkthroughRequested?: boolean;
   lastAnswerSources?: { ids: string[]; sourceRevision: string };
+  cooldownUntil?: number;
+  lastAnsweredFingerprint?: number;
 };
 export type CrispAnswer = SupportBotReply & {
   walkthroughStep?: number;
@@ -14,6 +16,7 @@ export type CrispDialogue = {
   context: CrispDialogueContext;
   pendingGuide: string | null;
   choices: string[];
+  history?: SupportBotRequest['history'];
 };
 
 /** Self-described role/type are relevance hints, never proof of identity or permissions. */
@@ -43,6 +46,11 @@ export function dialogueRequest(message: string, state: CrispDialogue): SupportB
       `^(?:i am |i'm |as |an? )*(?:${names})\\b|\\b(?:i am|i'm|as) (?:an? )?(?:${names})\\b`,
     ).test(input),
   );
+  if (
+    /\bi (?:run|own|organize|organise)\b|\bi'm organiz(?:ing|er)\b/.test(input) &&
+    !/\bnot\b/.test(input)
+  )
+    context.role = 'owner';
   // Explicit uncertainty/negation never becomes an asserted role or mode.
   const uncertain = /\b(?:not|don't|do not|unsure|not sure|maybe|either|whether)\b/.test(input);
   const roleMentions = roleNames.filter(([, names]) =>
@@ -71,6 +79,15 @@ export function dialogueRequest(message: string, state: CrispDialogue): SupportB
   return {
     message,
     context,
+    ...(state.history ? { history: state.history } : {}),
+    ...(state.context.walkthrough?.sourceRevision === supportKnowledgeVersion.sourceRevision
+      ? {
+          currentStep: {
+            guideId: state.context.walkthrough.guideId,
+            step: state.context.walkthrough.step,
+          },
+        }
+      : {}),
     ...(selected || (contextChanged && !isQuestion && state.pendingGuide)
       ? { guideId: selected || state.pendingGuide! }
       : {}),

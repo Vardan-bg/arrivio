@@ -6,6 +6,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import type { TransactionSql } from 'postgres';
+import { isDeepStrictEqual } from 'node:util';
 import { config } from '../config';
 import { sql } from '../db';
 import {
@@ -20,6 +21,7 @@ import { crispConversationTurn } from './crisp-bot-conversation';
 import { supportBotReply } from './support-bot';
 import { SUPPORT_CONTEXT_KEY, verifySupportAccountContext } from './support-account-context';
 import { ensureCrispBotControl, lockCrispBotControl } from './crisp-bot-settings';
+import { containsSupportSecret, supportControlIntent } from './support-intent';
 
 type Settings = typeof config.crispBot;
 type Db = typeof sql | TransactionSql;
@@ -164,32 +166,24 @@ export function createCrispBot(
         return 'duplicate';
       let reason: string | null = null;
       let pending = false;
+      let explicitControl: ReturnType<typeof supportControlIntent> = null;
       if (event.event === 'message:received' && !own) reason = 'human_or_other_automation';
       if (event.event === 'session:removed') reason = 'removed';
       if (event.event === 'session:set_state' && event.data.state === 'resolved')
         reason = 'resolved';
       if (event.event === 'message:send') {
         const text = typeof event.data.content === 'string' ? event.data.content.trim() : '';
-        if (event.data.from !== 'user' || event.data.type !== 'text' || !text || text.length > 2000)
-          reason = 'unsupported_message';
-        else if (
-          /^(?:please )?(?:stop|stop replying|no more bot|opt out|unsubscribe|disable (?:the )?bot)(?: please)?[.!?]*$/i.test(
-            text,
-          )
-        )
-          reason = 'visitor_stop';
-        else if (
-          /\b(?:speak|talk|connect|transfer|contact|reach|want|need|prefer)\b.{0,40}\b(?:human|person|agent)\b|^\s*(?:human|real person|support agent)(?: please| now)?[.!?]*\s*$/i.test(
-            text,
-          ) &&
-          !/^\s*(?:are you|is this)\b/i.test(text)
-        )
-          reason = 'human_requested';
-        else
+        if (event.data.from !== 'user') reason = 'human_or_other_automation';
+        else {
+          explicitControl = event.data.type === 'text' ? supportControlIntent(text) : null;
+          if (explicitControl && !conversation.disabled)
+            reason = explicitControl === 'handoff' ? 'human_requested' : 'visitor_stop';
           pending =
+            !conversation.disabled &&
             Number(event.data.timestamp) >= Number(conversation.latest_timestamp) &&
             Number(event.data.timestamp) >= Date.now() - 24 * 60 * 60_000 &&
             Number(event.data.timestamp) <= Date.now() + 60_000;
+        }
       }
       const revision = Number(conversation.revision) + (pending || reason ? 1 : 0);
       await tx`update crisp_bot_conversations set revision = ${revision},
@@ -197,7 +191,7 @@ export function createCrispBot(
         latest_timestamp = greatest(latest_timestamp, ${event.event === 'message:send' ? Number(event.data.timestamp) : 0}),
         updated_at = now() where website_id = ${settings.websiteId} and session_id = ${session}`;
       const status =
-        pending && control.enabled && !conversation.disabled && !reason ? 'pending' : 'done';
+        pending && control.enabled && (!reason || explicitControl) ? 'pending' : 'done';
       await tx`insert into crisp_bot_events(event_key, website_id, session_id, revision, payload, status)
         values (${eventKey}, ${settings.websiteId}, ${session}, ${revision},
         ${status === 'pending' ? encrypt(event.data) : null}, ${status})`;
@@ -211,7 +205,7 @@ export function createCrispBot(
     });
   }
 
-  async function safeRemote(job: Job, input: CrispRecord) {
+  async function safeRemote(job: Job, input: CrispRecord, acknowledgment = false) {
     const remote = client();
     const [conversation, messages] = await Promise.all([
       remote.getConversation(job.session_id),
@@ -233,17 +227,16 @@ export function createCrispBot(
     if (
       !original ||
       original.from !== 'user' ||
-      original.type !== 'text' ||
-      original.content !== input.content ||
+      original.type !== input.type ||
+      !isDeepStrictEqual(original.content, input.content) ||
       original.edited === true
     )
       return 'message_unverified';
     for (const message of messages) {
       if (
+        !acknowledgment &&
         message.from === 'user' &&
-        (Number(message.timestamp) > Number(input.timestamp) ||
-          (Number(message.timestamp) === Number(input.timestamp) &&
-            message.fingerprint !== input.fingerprint))
+        Number(message.timestamp) > Number(input.timestamp)
       )
         return 'superseded';
       if (
@@ -253,7 +246,7 @@ export function createCrispBot(
       )
         return 'human_history';
     }
-    return null;
+    return messages;
   }
 
   async function finish(job: Job, status: string, db: Db = sql) {
@@ -287,7 +280,7 @@ export function createCrispBot(
         from crisp_bot_events e join crisp_bot_conversations c using (website_id, session_id)
         where e.website_id = ${settings.websiteId}
           and (${settings.mode === 'live'} or e.session_id = any(${settings.sessionAllowlist}::text[]))
-          and e.status = 'pending' and not c.disabled and e.revision = c.revision
+          and e.status = 'pending' and (not c.disabled or c.reason in ('human_requested','visitor_stop')) and e.revision = c.revision
           and not exists (select 1 from crisp_bot_events active where active.website_id = e.website_id
             and active.session_id = e.session_id and active.status in ('processing','sending'))
         order by e.created_at limit 1 for update of c skip locked`;
@@ -299,8 +292,9 @@ export function createCrispBot(
     let sending = false;
     try {
       const input = decrypt<CrispRecord>(job.payload);
-      const check = await safeRemote(job, input);
-      if (check) {
+      const control = input.type === 'text' ? supportControlIntent(String(input.content)) : null;
+      const check = await safeRemote(job, input, !!control);
+      if (typeof check === 'string') {
         if (check !== 'superseded') await disable(job.session_id, check);
         await finish(job, 'suppressed');
         return true;
@@ -318,26 +312,93 @@ export function createCrispBot(
       } catch {
         /* Context failure leaves the visitor anonymous, without blocking help. */
       }
-      const turn = await crispConversationTurn(
-        String(input.content),
-        {
-          context: { ...job.context, account },
-          pendingGuide: job.pending_guide,
-          choices: job.choices,
-        },
-        answer,
+      // Use only a bounded, verified slice of this conversation. Never retain raw history in our context JSON.
+      const ordered = check
+        .filter((message) => Number(message.timestamp) >= Number(job.resumed_at))
+        .sort(
+          (a, b) =>
+            Number(a.timestamp) - Number(b.timestamp) ||
+            Number(a.fingerprint) - Number(b.fingerprint),
+        );
+      const history: NonNullable<import('../shared/support-bot').SupportBotRequest['history']> = [];
+      for (const message of ordered.slice(-12)) {
+        if (
+          message.type !== 'text' ||
+          typeof message.content !== 'string' ||
+          message.content.length > 2000 ||
+          containsSupportSecret(message.content)
+        )
+          continue;
+        if (message.fingerprint === input.fingerprint) continue;
+        if (message.from === 'user') history.push({ role: 'user', content: message.content });
+        else if (await isOwnMessage(job.session_id, message))
+          history.push({ role: 'assistant', content: message.content.slice(0, 1600) });
+      }
+      const supportedText =
+        input.type === 'text' && typeof input.content === 'string' && input.content.length <= 2000;
+      let fragments: string[] = [];
+      const answeredIndex = ordered.findIndex(
+        (message) => message.fingerprint === job.context.lastAnsweredFingerprint,
       );
+      for (const message of ordered.slice(answeredIndex + 1)) {
+        if (message.from === 'operator') fragments = [];
+        else if (
+          message.from === 'user' &&
+          message.type === 'text' &&
+          typeof message.content === 'string' &&
+          !containsSupportSecret(message.content)
+        )
+          fragments.push(message.content);
+      }
+      const combined = fragments.slice(-5).join('\n');
+      const question =
+        supportedText &&
+        !containsSupportSecret(String(input.content)) &&
+        combined &&
+        combined.length <= 2000
+          ? combined
+          : String(input.content);
+      const coolingDown =
+        !control &&
+        (job.context.cooldownUntil ?? 0) > Date.now() &&
+        (
+          await sql`select count(*)::int as count from crisp_bot_events where website_id=${settings.websiteId}
+          and session_id=${job.session_id} and status in ('sent','sending','uncertain') and created_at > now()-interval '1 hour'`
+        )[0].count >= 20;
+      const turn: Pick<
+        Awaited<ReturnType<typeof crispConversationTurn>>,
+        'context' | 'reply'
+      > = control
+        ? {
+            context: { locale: job.context.locale },
+            reply: { kind: control, text: '', engine: 'knowledge' as const, sourceRevision: '' },
+          }
+        : !supportedText || coolingDown
+          ? {
+              context: job.context,
+              reply: {
+                kind: 'no_answer' as const,
+                text: 'I can help with text messages. Please describe the screenshot or attachment, or send a shorter message. You can also ask for a human.',
+                engine: 'knowledge' as const,
+                sourceRevision: '',
+              },
+            }
+          : await crispConversationTurn(
+              question,
+              {
+                context: { ...job.context, account },
+                pendingGuide: job.pending_guide,
+                choices: job.choices,
+                history: history.slice(-8),
+              },
+              answer,
+            );
       const result = turn.reply;
       // Context is ephemeral: expiry/sign-out cannot leave verified roles in our dialogue JSON.
       delete turn.context.account;
-      if (result.kind === 'handoff' || result.kind === 'stopped') {
-        await disable(job.session_id, result.kind);
-        await finish(job, 'suppressed');
-        return true;
-      }
-      const content = crispReplyText(result, config.appWebUrl);
-      const secondCheck = await safeRemote(job, input);
-      if (secondCheck) {
+      let content = crispReplyText(result, config.appWebUrl);
+      const secondCheck = await safeRemote(job, input, !!control);
+      if (typeof secondCheck === 'string') {
         if (secondCheck !== 'superseded') await disable(job.session_id, secondCheck);
         await finish(job, 'suppressed');
         return true;
@@ -345,26 +406,41 @@ export function createCrispBot(
       // Freeze the reply and mark the send before touching the network. A crash can never re-send it.
       const fingerprint = parseInt(job.event_key.slice(0, 12), 16);
       const prepared = await sql.begin(async (tx) => {
-        const control = await lockCrispBotControl(tx, settings.websiteId);
-        if (!control.enabled || String(control.revision) !== job.workspace_revision) return false;
+        const workspaceControl = await lockCrispBotControl(tx, settings.websiteId);
+        if (
+          !workspaceControl.enabled ||
+          String(workspaceControl.revision) !== job.workspace_revision
+        )
+          return false;
         const [current] = await tx`select * from crisp_bot_conversations
           where website_id = ${settings.websiteId} and session_id = ${job.session_id} for update`;
         if (
           !allowed(job.session_id) ||
-          current.disabled ||
+          (current.disabled &&
+            !(
+              control &&
+              current.reason === (control === 'handoff' ? 'human_requested' : 'visitor_stop')
+            )) ||
           String(current.revision) !== String(job.revision)
         )
           return false;
-        const [quota] = await tx`select count(*)::int as count from crisp_bot_events
+        const [quota] =
+          await tx`select count(*)::int as count, min(created_at) as oldest from crisp_bot_events
           where website_id = ${settings.websiteId} and session_id = ${job.session_id}
           and status in ('sent','sending','uncertain') and created_at > now() - interval '1 hour'`;
-        if (quota.count >= 20) {
-          await tx`update crisp_bot_conversations set disabled = true, reason = 'reply_limit', revision = revision + 1
-            where website_id = ${settings.websiteId} and session_id = ${job.session_id}`;
-          return false;
+        if (!control && quota.count >= 20) {
+          if ((job.context.cooldownUntil ?? 0) > Date.now()) return false;
+          turn.context.cooldownUntil = new Date(quota.oldest).getTime() + 60 * 60_000;
+          content =
+            'We have reached the automatic reply limit for now. Please try again in about an hour, or ask for a human. This chat will be able to use the assistant again automatically.';
+        } else {
+          delete turn.context.cooldownUntil;
         }
+        if (result.kind === 'handoff' || result.kind === 'stopped')
+          await tx`update crisp_bot_conversations set disabled = true, reason = ${result.kind === 'handoff' ? 'human_requested' : 'visitor_stop'} where website_id = ${settings.websiteId} and session_id = ${job.session_id}`;
+        turn.context.lastAnsweredFingerprint = Number(input.fingerprint);
         await tx`update crisp_bot_conversations set context = ${tx.json(turn.context)},
-          pending_guide = ${result.guide?.id ?? (result.kind === 'clarify' ? (result.topics?.[0]?.id ?? null) : null)},
+          pending_guide = ${turn.context.walkthrough?.guideId ?? result.guide?.id ?? (result.kind === 'clarify' ? (result.topics?.[0]?.id ?? job.pending_guide) : null)},
           choices = ${tx.json((result.topics ?? []).map((topic) => topic.id))}, updated_at = now()
           where website_id = ${settings.websiteId} and session_id = ${job.session_id}`;
         await tx`update crisp_bot_events set status = 'sending', response = ${encrypt(content)}, fingerprint = ${fingerprint}
@@ -424,7 +500,7 @@ export function createCrispBot(
       await tx`update crisp_bot_events e set status = 'suppressed', payload = null
         from crisp_bot_conversations c where e.website_id = ${settings.websiteId}
         and e.website_id = c.website_id and e.session_id = c.session_id and e.status = 'pending'
-        and (c.disabled or e.revision <> c.revision or e.created_at < now() - interval '24 hours')`;
+        and ((c.disabled and c.reason not in ('human_requested','visitor_stop')) or e.revision <> c.revision or e.created_at < now() - interval '24 hours')`;
       await tx`update crisp_bot_events set response = null, payload = null
         where website_id = ${settings.websiteId} and created_at < now() - interval '7 days'`;
     });

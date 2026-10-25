@@ -1,12 +1,240 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "1269977f70248fa55efd24efa49163e8bb524091df8894651a7a9e1faa20e33b",
-  "contentRevision": "833dcc545f3934f478dc71c0da81ddbf636e9be0e23baba09a4f848774001f8e",
+  "sourceRevision": "fe0ac9ed548e7b7e0a7405d15048f63ee1b947cda36f2b589c6fb2a3801c80e1",
+  "contentRevision": "f63c0aef68123b10a1b470702652a6e2f78a94eedb9ef91c71f3a3e0d4600cd2",
   "coverage": {
-    "approvedGuides": 9,
+    "approvedGuides": 14,
     "discoveredPages": 55
   },
   "guides": [
+    {
+      "id": "account-and-booking",
+      "kind": "explanation",
+      "questions": [
+        "Do I need an account to book?",
+        "Can I book without signing in?"
+      ],
+      "title": "Accounts for bookings and guest RSVP",
+      "summary": "Distinguish signed-in appointment booking from event guest RSVP.",
+      "locale": "en",
+      "keywords": [
+        "account",
+        "sign in",
+        "guest",
+        "booking",
+        "rsvp"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [],
+      "steps": [
+        {
+          "text": "You must sign in to book an appointment or ticket in a scheduled booking queue. Guest RSVP to an attendance event is a separate flow and can be offered without an account. Owners and operators can also book appointments for themselves."
+        }
+      ],
+      "outcome": "An appointment booking cannot be confirmed anonymously.",
+      "cautions": [],
+      "related": [
+        "book-a-ticket"
+      ],
+      "labels": {},
+      "evidence": [
+        "backend/src/routes/tickets.ts",
+        "src/app/[locale]/events/[id].tsx",
+        "src/app/[locale]/queues/[id]/book.tsx"
+      ]
+    },
+    {
+      "id": "reset-password",
+      "kind": "explanation",
+      "questions": [
+        "How do I reset my password?",
+        "I forgot my password"
+      ],
+      "title": "Password help",
+      "summary": "Explain the current password recovery limitation without requesting credentials.",
+      "locale": "en",
+      "keywords": [
+        "password",
+        "reset",
+        "forgot",
+        "sign in"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [],
+      "steps": [
+        {
+          "text": "The current sign-in screen has no self-service password reset option. If you cannot sign in because you forgot your password, say human to request help from the support team. Never share your password, authentication codes or recovery links in chat."
+        }
+      ],
+      "outcome": "The assistant cannot reset your password or verify account ownership in chat.",
+      "cautions": [],
+      "related": [],
+      "labels": {},
+      "evidence": [
+        "src/app/[locale]/(auth)/sign-in.tsx",
+        "src/contexts/auth.tsx"
+      ]
+    },
+    {
+      "id": "cancel-booking",
+      "kind": "explanation",
+      "questions": [
+        "Can I cancel my booking?",
+        "How do I cancel my ticket?"
+      ],
+      "title": "Cancel your own booking or RSVP",
+      "summary": "Public cancellation instructions without performing a private account action.",
+      "locale": "en",
+      "keywords": [
+        "cancel",
+        "booking",
+        "ticket",
+        "rsvp"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [],
+      "steps": [
+        {
+          "text": "To cancel an appointment, sign in and open the queue where you booked. When the ticket is eligible for cancellation, use Cancel booking on your ticket and confirm if asked. You can also use an available cancellation action in My places. For an event RSVP, open your event registration or its private management link and use Cancel RSVP when available."
+        }
+      ],
+      "outcome": "The assistant can explain the steps but cannot cancel for you, check private booking status or promise a refund.",
+      "cautions": [],
+      "related": [
+        "find-my-bookings"
+      ],
+      "labels": {},
+      "evidence": [
+        "backend/src/lib/tickets.ts",
+        "src/app/[locale]/events/[id].tsx",
+        "src/app/[locale]/queues/[id].tsx",
+        "src/components/my-places.tsx"
+      ]
+    },
+    {
+      "id": "find-my-bookings",
+      "kind": "explanation",
+      "questions": [
+        "Where do I find my tickets?",
+        "Where are my bookings?"
+      ],
+      "title": "Find your bookings and tickets",
+      "summary": "Locate account bookings in My places and on the original queue page.",
+      "locale": "en",
+      "keywords": [
+        "find",
+        "tickets",
+        "bookings",
+        "my places"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [],
+      "steps": [
+        {
+          "text": "Sign in and open the home page's My places section. Use its booking or event filter and select the relevant item. Past items can be expanded separately. You can also reopen the queue where you booked to see your active ticket. A guest event RSVP is managed using its event confirmation or private management link."
+        }
+      ],
+      "outcome": "The assistant cannot see your personal bookings from chat.",
+      "cautions": [],
+      "related": [
+        "book-a-ticket"
+      ],
+      "labels": {},
+      "evidence": [
+        "src/app/[locale]/index.tsx",
+        "src/app/[locale]/queues/[id].tsx",
+        "src/components/my-places.tsx"
+      ]
+    },
+    {
+      "id": "pricing-and-plans",
+      "kind": "explanation",
+      "questions": [
+        "Is this free?",
+        "How much does it cost?"
+      ],
+      "title": "Check current plans and prices",
+      "summary": "Point to authoritative current pricing without quoting unverified amounts.",
+      "locale": "en",
+      "keywords": [
+        "free",
+        "price",
+        "pricing",
+        "plans",
+        "cost"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [],
+      "steps": [
+        {
+          "text": "The app has free and paid subscription plans. Sign in and open the Subscription page from the account menu to compare current plans and prices for your personal or business area. A service or event may have its own price; check its page before confirming. The assistant cannot quote a current price or promise that every booking is free."
+        }
+      ],
+      "outcome": "Use the plan and booking screens for the current price.",
+      "cautions": [],
+      "related": [],
+      "labels": {},
+      "evidence": [
+        "backend/src/routes/payments.ts",
+        "src/app/[locale]/(app)/account/subscription.tsx",
+        "src/lib/api/account.ts"
+      ]
+    },
     {
       "id": "app-overview",
       "kind": "explanation",

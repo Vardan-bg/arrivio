@@ -174,6 +174,28 @@ it('restarts when the source revision changed instead of applying an old step po
   expect(turn.reply.walkthroughStep).toBe(0);
   expect(crispReplyText(turn.reply, 'https://attnd.io')).toContain('instructions have changed');
 });
+it('keeps the current step when the visitor cannot find a control, then accepts natural next commands', async () => {
+  const say = transcript(ready());
+  await say('walk me through it');
+  await say('next');
+  const stuck = await say("I don't see that button");
+  expect(stuck.reply.walkthroughStep).toBe(1);
+  expect(stuck.text).toContain('Which page are you on?');
+  expect(stuck.text).toContain(stuck.reply.guide!.steps[1].text);
+  expect((await say('ok, next')).reply.walkthroughStep).toBe(2);
+});
+it('keeps progress after a social acknowledgment and passes current-step facts to the answer engine', async () => {
+  const state = ready();
+  const first = await crispConversationTurn('walk me through it', state, supportBotReply);
+  const answer = vi.fn(supportBotReply);
+  const next = await crispConversationTurn(
+    'thanks',
+    { context: first.context, pendingGuide: guideId, choices: [] },
+    answer,
+  );
+  expect(next.context.walkthrough?.step).toBe(0);
+  expect(answer.mock.calls[0][0].currentStep).toEqual({ guideId, step: 0 });
+});
 it('strips internal progress from the selector request and rechecks role restrictions', async () => {
   const state = ready();
   state.context.role = 'user';

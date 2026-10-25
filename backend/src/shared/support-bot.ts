@@ -28,6 +28,9 @@ export type SupportBotRequest = {
   guideId?: string;
   previousGuideId?: string;
   previousSourceIds?: string[];
+  /** Ephemeral, bounded and credential-filtered. Never persisted in dialogue context. */
+  history?: { role: 'user' | 'assistant'; content: string }[];
+  currentStep?: { guideId: string; step: number };
 };
 
 export type SupportBotTopic = { id: string; title: string; summary: string };

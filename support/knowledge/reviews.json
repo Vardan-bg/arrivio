@@ -36,10 +36,30 @@
     "app-roles": {
       "revision": "9ea073f08e2d6d0be7ba9d2807fcea0c27ea6caace75fe6ac82d11c7cb3566fd",
       "note": "Checked role dashboards and operator assignments: customers, owners and assigned operators; owner/operator accounts can use the customer view."
+    },
+    "account-and-booking": {
+      "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
+      "note": "Verified appointment sign-in against booking confirmation and authenticated ticket endpoint; removed redundant clarification."
+    },
+    "reset-password": {
+      "revision": "ca47b3aa2bb97f11969bd0aadca58765dd6ab688a5c6ba9539590bb5821ab5cb",
+      "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
+    },
+    "cancel-booking": {
+      "revision": "18328ec6b275c6e483d80ce34ccb2eab94f9370704979717fc996971f27042e7",
+      "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
+    },
+    "find-my-bookings": {
+      "revision": "8f74e0428a4de92612dae594debe270dc6d9a0b5d44edbe637aa51f92e78724d",
+      "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
+    },
+    "pricing-and-plans": {
+      "revision": "2124aec3d8ad7ec614a006a2302e7c3c33f25105c5bba45f99fb98fa65776381",
+      "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
     }
   },
   "product": {
-    "revision": "1269977f70248fa55efd24efa49163e8bb524091df8894651a7a9e1faa20e33b",
-    "note": "Verified real model overview, workshop and organizer answers, and honest limits for unsupported integrations and prices. Reviewed preview follow-up hints and preserved deterministic workflows and permission boundaries."
+    "revision": "fe0ac9ed548e7b7e0a7405d15048f63ee1b947cda36f2b589c6fb2a3801c80e1",
+    "note": "Final audit regression review: actual Crisp walkthrough, explicit pause acknowledgment and equal-timestamp message aggregation verified."
   }
 }
