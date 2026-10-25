@@ -4,9 +4,9 @@ Source: `guides.json`. Review records: `reviews.json`. Generated runtime bundle:
 `backend/src/shared/support-knowledge.generated.json`. Broader plan:
 [`docs/SUPPORT_BOTS_PLAN.md`](../../docs/SUPPORT_BOTS_PLAN.md).
 
-The first five guides are code-reviewed seeds. Live support approval, browser /
-device workflow evidence, multilingual evaluation, release selection, and Crisp
-reply delivery are subsequent gates. No bot sends messages in this slice.
+The catalog contains six procedural workflows and three general explanations.
+The live Crisp bot uses these reviewed entries; multilingual evaluation,
+release selection and native-device workflow evidence remain separate work.
 
 ## Changing the product
 
@@ -52,8 +52,22 @@ every mode. Drafts and links to drafts are excluded from the generated bundle.
 Each step can cite a route file. Dynamic path parameters require actual IDs at
 retrieval time; missing IDs leave the manual instruction available with no link.
 Roles are relevance hints, never account verification. Initial retrieval is
-English keyword matching; the answer layer will need multilingual query handling.
+English keyword matching; the configured AI also recognizes natural questions.
 The `locale` on a rendered guide remains `en` even if its link uses `/hy` or `/es`.
+
+For general product knowledge, use `kind: "explanation"`. Its `steps[].text`
+contains factual paragraphs, not a sequence of actions. No prerequisite role is
+needed to explain the app. Include `questions` with representative FAQ examples
+for the offline fallback. They are examples, not an allowlist: AI can combine and
+rephrase the explanation paragraphs to answer new wording and use cases. Do not
+add a separate canned answer for every variation of the same question.
+
+Explanations use the same source hashes, draft exclusion, explicit `--guide=ID`
+review and product-impact check as workflows. Unknown facts belong in a new or
+updated reviewed entry; they must not come from model training knowledge. A valid
+source ID does not mechanically prove that every generated paraphrase is faithful:
+maintain transcript evaluations for useful answers, unsupported claims and clear
+limitations as coverage grows.
 
 Source and guide hashes detect unreviewed changes, not semantic correctness.
 Tests and documents do not affect the product hash; source, config, migrations,

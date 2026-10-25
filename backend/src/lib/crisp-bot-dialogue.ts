@@ -1,8 +1,10 @@
 import type { SupportBotContext, SupportBotReply, SupportBotRequest } from '../shared/support-bot';
+import { supportKnowledgeVersion } from './support-knowledge';
 
 export type CrispDialogueContext = SupportBotContext & {
   walkthrough?: { guideId: string; step: number; sourceRevision: string };
   walkthroughRequested?: boolean;
+  lastAnswerSources?: { ids: string[]; sourceRevision: string };
 };
 export type CrispAnswer = SupportBotReply & {
   walkthroughStep?: number;
@@ -73,6 +75,9 @@ export function dialogueRequest(message: string, state: CrispDialogue): SupportB
       ? { guideId: selected || state.pendingGuide! }
       : {}),
     ...(state.pendingGuide ? { previousGuideId: state.pendingGuide } : {}),
+    ...(state.context.lastAnswerSources?.sourceRevision === supportKnowledgeVersion.sourceRevision
+      ? { previousSourceIds: state.context.lastAnswerSources.ids.slice(0, 3) }
+      : {}),
   };
 }
 
@@ -81,6 +86,7 @@ export function crispReplyText(reply: CrispAnswer, appWebUrl: string): string {
   if (reply.kind === 'handoff')
     return 'The assistant is paused. You can leave your question here for the support team.';
   if (reply.kind === 'clarify') {
+    if (!reply.missingContext?.length) return reply.text;
     return reply.missingContext?.includes('role')
       ? 'Are you using attnd.io as an owner, an operator, or an attendee? Reply with one of those roles.'
       : 'Is this a scheduled booking or an attendance/check-in event? Reply “booking” or “attendance”.';
@@ -124,11 +130,5 @@ export function crispReplyText(reply: CrispAnswer, appWebUrl: string): string {
     return lines.filter(Boolean).join('\n\n');
   }
   if (reply.conversationNotice) return reply.conversationNotice;
-  const intro =
-    reply.kind === 'greeting'
-      ? 'Hi! I am the automated attnd.io assistant. What would you like help with?'
-      : reply.kind === 'choices'
-        ? 'What are you trying to do, and which page are you on?'
-        : 'I don’t have reviewed information to answer that reliably. Tell me what you want to do and where you are stuck. You can also say “human” to ask for the support team.';
-  return intro;
+  return reply.text;
 }

@@ -27,6 +27,7 @@ export type SupportBotRequest = {
   context: SupportBotContext;
   guideId?: string;
   previousGuideId?: string;
+  previousSourceIds?: string[];
 };
 
 export type SupportBotTopic = { id: string; title: string; summary: string };
@@ -38,10 +39,12 @@ export type SupportBotInfo = {
 };
 
 export type SupportBotReply = {
-  kind: 'guide' | 'clarify' | 'choices' | 'no_answer' | 'handoff' | 'stopped' | 'greeting';
+  kind:
+    'guide' | 'answer' | 'clarify' | 'choices' | 'no_answer' | 'handoff' | 'stopped' | 'greeting';
   text: string;
   engine: 'ai' | 'knowledge';
   sourceRevision: string;
+  sourceIds?: string[];
   topics?: SupportBotTopic[];
   missingContext?: ('role' | 'mode' | 'locale')[];
   guide?: {

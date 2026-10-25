@@ -70,6 +70,51 @@ it('accepts numbered options while keeping invalid choices out of the guide fiel
   expect(dialogueRequest('option 1', state).guideId).toBe(guideId);
   expect(dialogueRequest('topic 999', state).guideId).toBeUndefined();
 });
+it('renders explanations as conversation text and carries source context into a follow-up', async () => {
+  const first = await crispConversationTurn(
+    'what is this app about?',
+    {
+      context: { locale: 'en' },
+      pendingGuide: null,
+      choices: [],
+    },
+    supportBotReply,
+  );
+  const text = crispReplyText(first.reply, 'https://attnd.io');
+  expect(first.reply.kind).toBe('answer');
+  expect(text).toMatch(/attnd.io helps people book/);
+  expect(text).not.toMatch(/1\.|reviewed|Reply with|owner, an operator/);
+  const request = dialogueRequest('And for people organizing events?', {
+    context: first.context,
+    pendingGuide: null,
+    choices: [],
+  });
+  expect(request.previousSourceIds).toEqual(['app-overview']);
+  expect(request.context).not.toHaveProperty('lastAnswerSources');
+  first.context.lastAnswerSources!.sourceRevision = 'old-release';
+  expect(
+    dialogueRequest('And for organizers?', {
+      context: first.context,
+      pendingGuide: null,
+      choices: [],
+    }).previousSourceIds,
+  ).toBeUndefined();
+});
+it('preserves the actual greeting and natural clarification from the answer engine', () => {
+  const base = { engine: 'ai' as const, sourceRevision: 'test' };
+  expect(
+    crispReplyText(
+      { ...base, kind: 'clarify', text: 'Which page are you on?' },
+      'https://attnd.io',
+    ),
+  ).toBe('Which page are you on?');
+  expect(
+    crispReplyText(
+      { ...base, kind: 'greeting', text: 'I am the automated support assistant.' },
+      'https://attnd.io',
+    ),
+  ).toBe('I am the automated support assistant.');
+});
 it('asks for the intended task without presenting a topic menu', async () => {
   const say = transcript({ context: { locale: 'en' }, pendingGuide: null, choices: [] });
   const question = await say('walk me through it');

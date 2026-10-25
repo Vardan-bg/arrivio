@@ -25,6 +25,11 @@ export async function supportBotRoutes(app: FastifyInstance) {
             message: { type: 'string', minLength: 1, maxLength: 2000, pattern: '\\S' },
             guideId: { type: 'string', maxLength: 100 },
             previousGuideId: { type: 'string', maxLength: 100 },
+            previousSourceIds: {
+              type: 'array',
+              maxItems: 3,
+              items: { type: 'string', maxLength: 100 },
+            },
             context: {
               type: 'object',
               additionalProperties: false,

@@ -125,6 +125,28 @@ it('redirects non-admin accounts without fetching preview information', async ()
   expect(getSupportBotInfo).not.toHaveBeenCalled();
   expect(askSupportBot).not.toHaveBeenCalled();
 });
+it('shows a conversational explanation and sends its source context with a follow-up', async () => {
+  jest
+    .mocked(askSupportBot)
+    .mockResolvedValue({
+      kind: 'answer',
+      engine: 'ai',
+      sourceRevision: info.sourceRevision,
+      sourceIds: ['app-overview'],
+      text: 'attnd.io helps people book visits and organize events.',
+    });
+  const ui = await ready();
+  await sendQuestion(ui, 'What is this app about?');
+  await ui.findByText('attnd.io helps people book visits and organize events.');
+  await sendQuestion(ui, 'And for organizers?');
+  await waitFor(() =>
+    expect(askSupportBot).toHaveBeenLastCalledWith({
+      message: 'And for organizers?',
+      context: { role: 'owner', locale: 'es' },
+      previousSourceIds: ['app-overview'],
+    }),
+  );
+});
 
 it('sends an explicit topic ID and selected context, then displays reviewed guidance', async () => {
   const ui = await ready();

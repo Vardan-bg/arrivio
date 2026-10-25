@@ -96,16 +96,16 @@ development plans, and code comments are not automatically approved bot knowledg
 website-tier Crisp integration are implemented. The customer interface is Crisp's
 existing chat bubble. A real local-browser check verifies the webhook, bot
 identity, role/type clarification, reviewed publishing steps,
-and persistent stop behavior. AI selects a guide with a bounded provider budget;
-answer facts remain the approved English copy. Durable inbox/ownership controls,
+and persistent stop behavior. AI selects a procedural guide or explains reviewed
+product facts conversationally, with a bounded provider budget. Durable inbox/ownership controls,
 remote pre-send checks, self markers, duplicate suppression, interrupted claims,
 and uncertain delivery are covered by focused backend tests. The internal harness
 at `/en/admin/support-bot` is not linked from the menu. See `SUPPORT_CHAT.md` for
 setup and limits. Unrestricted release, multilingual answer quality, native-device
 proof, operator-view detection and hosted deployment remain open. At the user's
 request, live mode supports new workspace conversations automatically without
-per-device enrollment. The current local preview remains in pilot mode pending
-confirmation of workspace-wide customer rollout.
+per-device enrollment. The user approved all-visitor replies; the local preview is
+in live mode, with the database-backed admin master switch and per-chat pauses.
 
 The dialogue layer now accepts combined role/type/platform context and optional
 step-by-step guidance with durable next/back/repeat/all-steps navigation. It
@@ -118,6 +118,13 @@ to it even when providers are unavailable. Signed-in chat can carry a minimal,
 expiring, server-verified role/subscription snapshot; it is context only and never
 authorizes private reads or changes. See the account-context lifecycle in
 `SUPPORT_CHAT.md`.
+
+Three general explanations now cover the app's purpose, booking/attendance and
+user roles. AI can combine their facts for new wording and useful conceptual
+answers, while exact FAQ examples work during provider outages. It can ask one
+useful clarification without forcing a role/type menu. Unsupported facts still
+require expanding reviewed knowledge. Source references and output checks bound
+generation; transcript evaluations remain necessary for factual faithfulness.
 
 ### Remaining release work (in order)
 

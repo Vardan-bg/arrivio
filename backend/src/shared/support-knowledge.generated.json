@@ -1,12 +1,190 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "3ed05e4e90426f0a2d8efc1928a06347a78eb6fe1b02563a5c96b5bcad08d341",
-  "contentRevision": "71720fb4a116d948d6109c9f44c24f3187d9fd318976107d16afd250615a2e8f",
+  "sourceRevision": "1269977f70248fa55efd24efa49163e8bb524091df8894651a7a9e1faa20e33b",
+  "contentRevision": "833dcc545f3934f478dc71c0da81ddbf636e9be0e23baba09a4f848774001f8e",
   "coverage": {
-    "approvedGuides": 6,
+    "approvedGuides": 9,
     "discoveredPages": 55
   },
   "guides": [
+    {
+      "id": "app-overview",
+      "kind": "explanation",
+      "questions": [
+        "What is this app about?",
+        "What is attnd.io?",
+        "What does this app do?",
+        "What is this app for?",
+        "What's this app?",
+        "Tell me about this app",
+        "What can I do here?",
+        "How does this app work?"
+      ],
+      "title": "What attnd.io is about",
+      "summary": "Explain the app's purpose and its customer and organizer uses.",
+      "locale": "en",
+      "keywords": [
+        "app",
+        "about",
+        "attnd.io",
+        "purpose",
+        "overview"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [],
+      "steps": [
+        {
+          "text": "attnd.io helps people book visits to local services and reserve places at events. For example, you can choose an appointment time at a clinic, salon or office, or RSVP to an event."
+        },
+        {
+          "text": "Organizers use it to manage bookings, event registrations and attendance. Staff can help serve booked visitors or check people in."
+        }
+      ],
+      "outcome": "What would you like to use it for?",
+      "cautions": [],
+      "related": [
+        "booking-and-attendance",
+        "app-roles",
+        "book-a-ticket"
+      ],
+      "labels": {},
+      "evidence": [
+        "src/app/[locale]/features.tsx",
+        "src/i18n/locales/en.json",
+        "src/lib/queue-modes.ts"
+      ]
+    },
+    {
+      "id": "booking-and-attendance",
+      "kind": "explanation",
+      "questions": [
+        "What's the difference between booking and attendance?",
+        "Booking or attendance?",
+        "Can I run an event?",
+        "Can I use this for events?",
+        "Is this only for appointments?",
+        "Can I create a walk-in queue?"
+      ],
+      "title": "Bookings and attendance events",
+      "summary": "Explain the two modes currently offered and when to use each.",
+      "locale": "en",
+      "keywords": [
+        "booking",
+        "attendance",
+        "difference",
+        "event",
+        "appointments",
+        "rsvp",
+        "walk-in"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [],
+      "steps": [
+        {
+          "text": "Use Scheduled Booking when visitors need a service at a particular date and time. Visitors choose a service and available time slot, and the organizer manages the booking schedule."
+        },
+        {
+          "text": "Use Attendance/Check-in for an event with registrations and a roster. People RSVP to an event date, and staff can check them in using QR passes. This flow does not use appointment slots or queue positions."
+        },
+        {
+          "text": "The creation wizard currently offers booking and attendance. Legacy walk-in queues are retained for existing data but cannot be created through this wizard."
+        }
+      ],
+      "outcome": "Are you organizing timed appointments or an event with attendees?",
+      "cautions": [],
+      "related": [
+        "create-booking-or-event",
+        "book-a-ticket"
+      ],
+      "labels": {},
+      "evidence": [
+        "src/app/[locale]/(app)/queues/create.tsx",
+        "src/lib/queue-modes.ts"
+      ]
+    },
+    {
+      "id": "app-roles",
+      "kind": "explanation",
+      "questions": [
+        "Who is this app for?",
+        "Can I use it as a business?",
+        "What can an organizer do?",
+        "Can customers and owners use the same account?",
+        "What do operators do?"
+      ],
+      "title": "Who uses attnd.io",
+      "summary": "Explain customer, owner and operator roles without assuming one role defines every task.",
+      "locale": "en",
+      "keywords": [
+        "customer",
+        "visitor",
+        "owner",
+        "organizer",
+        "operator",
+        "staff",
+        "business",
+        "roles"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [],
+      "steps": [
+        {
+          "text": "Customers use attnd.io to find services or events, book an available appointment, or RSVP to an event."
+        },
+        {
+          "text": "Owners create and manage their bookings or attendance events and invite operators to help. Operators work with the queues or events assigned to them."
+        },
+        {
+          "text": "An account with an owner or operator role can also use the customer area. Being an owner does not stop you from booking a visit for yourself."
+        }
+      ],
+      "outcome": "Are you looking to make a booking or run bookings and events?",
+      "cautions": [],
+      "related": [
+        "book-a-ticket",
+        "create-booking-or-event"
+      ],
+      "labels": {},
+      "evidence": [
+        "src/app/[locale]/(app)/operator/index.tsx",
+        "src/i18n/locales/en.json",
+        "src/lib/queue-modes.ts",
+        "src/lib/role-dashboards.ts"
+      ]
+    },
     {
       "id": "book-a-ticket",
       "title": "Schedule a ticket in a queue",

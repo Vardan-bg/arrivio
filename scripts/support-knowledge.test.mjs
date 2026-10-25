@@ -83,6 +83,33 @@ test('compiles ordered, label-bound workflow steps from existing routes', () => 
   assert.equal(result.bundle.guides[0].locale, 'en');
   assert.equal(result.bundle.sourceRevision.length, 64);
 });
+test('explanations share the evidence and review gate, and cannot silently become stale', () => {
+  const files = fixture();
+  const catalog = get(files, CATALOG);
+  catalog.guides.push({
+    ...structuredClone(catalog.guides[0]),
+    id: 'app-overview',
+    kind: 'explanation',
+    questions: ['What is this app about?'],
+    prerequisites: [],
+    steps: [{ text: 'This app helps visitors book a visit.' }],
+    related: [],
+  });
+  put(files, CATALOG, catalog);
+  approve(files);
+  const explanation = checkKnowledge(files).bundle.guides.find(
+    (item) => item.id === 'app-overview',
+  );
+  assert.equal(explanation.kind, 'explanation');
+  assert.deepEqual(explanation.questions, ['What is this app about?']);
+  assert.deepEqual(checkKnowledge(files).errors, []);
+  catalog.guides[1].questions.push('What can I do here?');
+  put(files, CATALOG, catalog);
+  assert.match(checkKnowledge(files).errors.join('\n'), /guide: app-overview/);
+  delete catalog.guides[1].questions;
+  put(files, CATALOG, catalog);
+  assert.throws(() => prepareKnowledge(files), /questions/);
+});
 
 test('finds route facts without exposing layouts or treating index as a page segment', () => {
   assert.equal(

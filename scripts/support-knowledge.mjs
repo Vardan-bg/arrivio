@@ -190,10 +190,18 @@ export function prepareKnowledge(files) {
     ids.add(guide.id);
     if (!['draft', 'approved'].includes(guide.status))
       throw new Error(`Invalid status: ${guide.id}`);
+    if (guide.kind !== undefined && guide.kind !== 'explanation')
+      throw new Error(`Invalid knowledge kind: ${guide.id}`);
+    if (guide.kind === 'explanation') stringList(guide.questions, `${guide.id}.questions`);
     for (const field of ['title', 'summary', 'outcome'])
       requireText(guide[field], `${guide.id}.${field}`);
     for (const field of ['keywords', 'prerequisites', 'sources'])
-      stringList(guide[field], `${guide.id}.${field}`);
+      stringList(
+        guide[field],
+        `${guide.id}.${field}`,
+        null,
+        !(guide.kind === 'explanation' && field === 'prerequisites'),
+      );
     for (const field of ['cautions', 'related'])
       stringList(guide[field], `${guide.id}.${field}`, null, false);
     stringList(guide.roles, `${guide.id}.roles`, ROLES);
@@ -228,6 +236,7 @@ export function prepareKnowledge(files) {
     });
     const compiled = {
       id: guide.id,
+      ...(guide.kind === 'explanation' ? { kind: guide.kind, questions: guide.questions } : {}),
       title: guide.title,
       summary: guide.summary,
       locale: 'en',

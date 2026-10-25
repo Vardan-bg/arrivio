@@ -12,6 +12,8 @@ export type SupportContext = {
 
 type Guide = {
   id: string;
+  kind?: 'explanation';
+  questions?: string[];
   title: string;
   summary: string;
   locale: string;
@@ -27,7 +29,8 @@ type Guide = {
   labels: Record<string, string | undefined>;
   evidence: string[];
 };
-const guides: Guide[] = bundle.guides;
+// The compiler validates explanation kinds; JSON imports widen their string literals.
+const guides = bundle.guides as Guide[];
 type ContextField = 'role' | 'mode' | 'locale';
 export type ResolvedSupportGuide = Omit<Guide, 'steps'> & {
   steps: { text: string; href: string | null; missingParameters: string[] }[];
@@ -42,6 +45,16 @@ export const supportKnowledgeVersion = {
   contentRevision: bundle.contentRevision,
   coverage: bundle.coverage,
 };
+
+export function getSupportExplanations() {
+  return guides
+    .filter((guide) => guide.kind === 'explanation')
+    .map((guide) => ({
+      id: guide.id,
+      title: guide.title,
+      paragraphs: guide.steps.map((step) => step.text),
+    }));
+}
 
 function relevant(guide: Guide, context: SupportContext): boolean {
   return (
@@ -68,7 +81,7 @@ export function findSupportGuides(query: string, context: SupportContext = {}) {
   const tokens = words(query);
   if (!tokens.length) return [];
   return guides
-    .filter((guide) => relevant(guide, context))
+    .filter((guide) => guide.kind !== 'explanation' && relevant(guide, context))
     .map((guide) => {
       const keywords = new Set(guide.keywords.flatMap(words));
       const title = new Set(words(guide.title));
@@ -94,7 +107,7 @@ export function getSupportGuide(id: string, context: SupportContext = {}): Suppo
   const guide = guides.find((item) => item.id === id);
   if (!guide || !relevant(guide, context)) return { status: 'not_supported' };
   const fields: ContextField[] = [];
-  if (!context.role) fields.push('role');
+  if (!context.role && guide.kind !== 'explanation') fields.push('role');
   if (guide.modes.length && !context.mode) fields.push('mode');
   if (!context.locale || !/^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(context.locale))
     fields.push('locale');
@@ -129,4 +142,15 @@ export function getSupportGuide(id: string, context: SupportContext = {}): Suppo
     sourceRevision: bundle.sourceRevision,
     guide: structuredClone({ ...guide, steps }),
   };
+}
+
+/** Offline fallback for reviewed FAQ examples; weak keyword overlap never triggers an answer. */
+export function findSupportExplanation(query: string) {
+  const normalize = (value: string) => words(value).join(' ');
+  const normalized = normalize(query);
+  return guides.find(
+    (guide) =>
+      guide.kind === 'explanation' &&
+      guide.questions?.some((question) => normalize(question) === normalized),
+  )?.id;
 }

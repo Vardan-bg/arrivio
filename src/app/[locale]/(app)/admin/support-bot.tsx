@@ -50,6 +50,7 @@ function SupportBotConversation() {
   const inFlight = useRef(false);
   const sequence = useRef(0);
   const previousGuideId = useRef<string | undefined>(undefined);
+  const previousSourceIds = useRef<string[]>([]);
   const mounted = useRef(true);
   const scroll = useRef<ScrollView>(null);
 
@@ -74,6 +75,7 @@ function SupportBotConversation() {
     ++version.current;
     inFlight.current = false;
     previousGuideId.current = undefined;
+    previousSourceIds.current = [];
     setMessages([]);
     setMessage('');
     setBusy(false);
@@ -100,9 +102,15 @@ function SupportBotConversation() {
         context: { role, ...(mode ? { mode } : {}), locale },
         ...(guideId ? { guideId } : {}),
         ...(previousGuideId.current ? { previousGuideId: previousGuideId.current } : {}),
+        ...(previousSourceIds.current.length
+          ? { previousSourceIds: previousSourceIds.current }
+          : {}),
       });
       if (current !== version.current || !mounted.current) return;
       if (answer.guide) previousGuideId.current = answer.guide.id;
+      else if (answer.kind !== 'clarify') previousGuideId.current = undefined;
+      if (answer.kind === 'answer') previousSourceIds.current = answer.sourceIds ?? [];
+      else if (answer.kind !== 'clarify') previousSourceIds.current = [];
       setMessages((items) => [...items, { id: ++sequence.current, reply: answer }]);
       if (answer.kind === 'stopped' || answer.kind === 'handoff') setStopped(true);
     } catch {

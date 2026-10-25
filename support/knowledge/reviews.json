@@ -24,10 +24,22 @@
     "book-a-ticket": {
       "revision": "f7dd1552916e20b1aa36ac1db12c035cead7cdc144a7f763649e6b771751808a",
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
+    },
+    "app-overview": {
+      "revision": "57a97e874c32b42444ac43f319c34d6b622830f1234ef3d532d123f9f26b0b07",
+      "note": "Checked the public What is attnd.io FAQ and current selectable booking/attendance modes; overview describes visitor bookings and organizer management without unimplemented claims."
+    },
+    "booking-and-attendance": {
+      "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
+      "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
+    },
+    "app-roles": {
+      "revision": "9ea073f08e2d6d0be7ba9d2807fcea0c27ea6caace75fe6ac82d11c7cb3566fd",
+      "note": "Checked role dashboards and operator assignments: customers, owners and assigned operators; owner/operator accounts can use the customer view."
     }
   },
   "product": {
-    "revision": "3ed05e4e90426f0a2d8efc1928a06347a78eb6fe1b02563a5c96b5bcad08d341",
-    "note": "Reviewed additive workspace pause control, locked send boundary and admin Overview toggle. Existing workflow sources and labels are unchanged; individual handoff/stop flags and pilot enrollment remain preserved."
+    "revision": "1269977f70248fa55efd24efa49163e8bb524091df8894651a7a9e1faa20e33b",
+    "note": "Verified real model overview, workshop and organizer answers, and honest limits for unsupported integrations and prices. Reviewed preview follow-up hints and preserved deterministic workflows and permission boundaries."
   }
 }

@@ -82,6 +82,17 @@ export async function crispConversationTurn(
     return { request, context, reply };
   }
   const reply: CrispAnswer = await answer(request);
+  if (reply.kind === 'answer' && reply.sourceIds?.length)
+    context.lastAnswerSources = {
+      ids: reply.sourceIds.slice(0, 3),
+      sourceRevision: reply.sourceRevision,
+    };
+  else if (
+    reply.kind === 'clarify' &&
+    !reply.missingContext?.length &&
+    state.context.lastAnswerSources?.sourceRevision === knowledge.sourceRevision
+  )
+    context.lastAnswerSources = state.context.lastAnswerSources;
   if (reply.kind === 'clarify' && (asksForWalkthrough || state.context.walkthroughRequested))
     context.walkthroughRequested = true;
   if (reply.guide && (asksForWalkthrough || state.context.walkthroughRequested)) {

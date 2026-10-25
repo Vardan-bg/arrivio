@@ -95,6 +95,24 @@ are stuck. Explicit self-booking requests (including “how to schedule a ticket
 queue”) use the reviewed customer booking guide even without an AI provider. An
 owner can also book for themselves; an account role does not imply organizer intent.
 
+General questions use three reviewed explanations: app overview, booking versus
+attendance, and customer/owner/operator roles. The AI receives their factual
+paragraphs and may combine/rephrase them into short conversational replies with
+validated source IDs. A how-to request still selects an approved procedural guide.
+Ambiguity can produce one natural clarification, rendered as written. Clear
+unsupported questions get an honest limitation rather than repeated requests to
+rephrase or an automatic human handoff. The bot also explains its identity plainly.
+
+Replies must cite known explanation entries internally and pass length/plain-text
+checks; invented sources, URLs, menus, currency amounts and common claims of having
+performed actions are rejected. These checks supplement grounding instructions;
+they do not prove semantic correctness of every model-generated sentence. Real
+model evaluations cover overview wording, event use cases, organizer follow-ups,
+unsupported calendar integration and unknown plan pricing. Exact reviewed FAQ
+examples retain a provider-independent fallback. Conversation state keeps only
+the prior answer's source IDs/revision for follow-ups, not a raw message transcript;
+source context is discarded after a knowledge revision changes.
+
 ### Signed-in account context
 
 `POST /api/support/crisp/context` authenticates the app session and reads profile
@@ -146,13 +164,14 @@ is not linked from the app menu. It is separate from the Crisp conversation and
 is not the customer support interface. API requests require both
 authentication and `is_admin`; the UI guard is not the authorization boundary.
 
-Six reviewed workflows are available as topic buttons in this internal harness. Free-text questions use
-the configured chat provider chain to select an existing guide; the model cannot
-supply answer text or links. Instructions are rendered from the reviewed bundle.
-Missing role/type context asks for clarification. Provider failures degrade to
-topic choices; weak keyword matches never become automatic factual answers.
+Six workflows and three explanations are available in this internal harness.
+Free-text questions use the configured chat provider chain to select a workflow
+or compose a grounded explanation. Procedural instructions still render from
+the reviewed bundle. Missing task context asks for clarification. Provider failures
+use reviewed FAQ copy when available or honest limits; weak keyword matches never
+become automatic factual answers. Customer Crisp replies never display topic menus.
 The whole provider chain has a 10-second deadline, at most three attempts, and
-256 output tokens per attempt. The API permits one active request and at most
+512 output tokens per attempt. The API permits one active request and at most
 20 requests per minute per administrator. Visitor text/provider errors are not
 included in decision logs. Clear credential/private-account requests bypass AI.
 

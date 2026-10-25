@@ -58,7 +58,7 @@ test('admin can use reviewed guides, stop the assistant and request human suppor
   await question.fill('Please refund my payment');
   await page.getByRole('button', { name: 'Send question', exact: true }).click();
   await expect(
-    page.getByText(/I don't have reviewed information to answer that reliably/),
+    page.getByText(/I don’t have enough product information to answer that confidently yet/),
   ).toBeVisible();
   await question.fill('I want a human');
   await page.getByRole('button', { name: 'Send question', exact: true }).click();

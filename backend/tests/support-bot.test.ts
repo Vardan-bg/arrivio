@@ -152,9 +152,106 @@ it('uses AI only to select a valid guide and discards any generated answer or UR
   });
   expect(JSON.stringify(result)).not.toMatch(/Invented policy|evil.invalid/);
   expect(vi.mocked(chatWithProvider).mock.calls[0][1]).toMatchObject({
-    maxTokens: 256,
+    maxTokens: 512,
     timeoutMs: expect.any(Number),
   });
+});
+
+it.each(['what is this app about?', 'What is attnd.io?', 'What does this app do?'])(
+  'explains the product without role questions even with no provider: %s',
+  async (message) => {
+    const result = await supportBotReply({ message, context: { locale: 'en' } });
+    expect(result).toMatchObject({
+      kind: 'answer',
+      sourceIds: ['app-overview'],
+      engine: 'knowledge',
+    });
+    expect(result.text).toMatch(/book.*visits.*events/i);
+    expect(result.missingContext).toBeUndefined();
+    expect(result.text).not.toMatch(/reviewed|choose a topic|1\./i);
+  },
+);
+
+function generated(json: unknown) {
+  return { json, text: '', provider: 'test', model: 'mock', usage: null };
+}
+it('accepts a conversational explanation composed from approved facts and exposes their IDs only as metadata', async () => {
+  vi.mocked(resolveAiProviders).mockReturnValue([provider]);
+  vi.mocked(chatWithProvider).mockResolvedValue(
+    generated({
+      kind: 'answer',
+      text: 'Yes, you can use attendance events to collect RSVPs and check attendees in with QR passes.',
+      sourceIds: ['app-overview', 'booking-and-attendance'],
+    }),
+  );
+  const result = await supportBotReply({
+    message: 'Could I run a workshop and check my guests in?',
+    context: { locale: 'en' },
+    previousSourceIds: ['app-overview', 'made-up-document'],
+  });
+  expect(result).toMatchObject({
+    kind: 'answer',
+    engine: 'ai',
+    sourceIds: ['app-overview', 'booking-and-attendance'],
+  });
+  const messages = vi.mocked(chatWithProvider).mock.calls[0][1].messages;
+  const input = JSON.parse(messages[1].content);
+  expect(input.previousSourceIds).toEqual(['app-overview']);
+  expect(
+    input.explanations
+      .find((item: { id: string }) => item.id === 'booking-and-attendance')
+      .paragraphs.join(' '),
+  ).toContain('QR passes');
+  expect(result.text).not.toMatch(/app-overview|booking-and-attendance/);
+});
+it('asks a useful free-form clarification rather than replacing it with a role or mode menu', async () => {
+  vi.mocked(resolveAiProviders).mockReturnValue([provider]);
+  vi.mocked(chatWithProvider).mockResolvedValue(
+    generated({
+      kind: 'clarify',
+      text: 'Are you trying to book a visit for yourself or organize an event?',
+    }),
+  );
+  const result = await supportBotReply({
+    message: 'How do I get going?',
+    context: { locale: 'en' },
+  });
+  expect(result).toMatchObject({ kind: 'clarify', engine: 'ai' });
+  expect(result.missingContext).toBeUndefined();
+});
+it.each([
+  {
+    kind: 'answer',
+    text: 'There is an undocumented integration available.',
+    sourceIds: ['invented-integration'],
+  },
+  { kind: 'answer', text: 'Read https://evil.invalid for help.', sourceIds: ['app-overview'] },
+  { kind: 'answer', text: 'I have booked your appointment.', sourceIds: ['app-overview'] },
+  { kind: 'answer', text: 'It costs $29 a month.', sourceIds: ['app-overview'] },
+  { kind: 'answer', text: 'A factual sounding reply without evidence.', sourceIds: [] },
+])('rejects invalid generated answers and falls back to approved FAQ copy: %j', async (output) => {
+  vi.mocked(resolveAiProviders).mockReturnValue([provider]);
+  vi.mocked(chatWithProvider).mockResolvedValue(generated(output));
+  const result = await supportBotReply({
+    message: 'What is this app about?',
+    context: { locale: 'en' },
+  });
+  expect(result).toMatchObject({
+    kind: 'answer',
+    engine: 'knowledge',
+    sourceIds: ['app-overview'],
+  });
+  expect(result.text).not.toMatch(/evil\.invalid|I have booked|\$29|undocumented/);
+});
+it('does not force unsupported features into a generic app overview or request human takeover', async () => {
+  vi.mocked(resolveAiProviders).mockReturnValue([provider]);
+  vi.mocked(chatWithProvider).mockResolvedValue(generated({ kind: 'no_answer' }));
+  const result = await supportBotReply({
+    message: 'Does this app synchronize with my external calendar?',
+    context: { locale: 'en' },
+  });
+  expect(result.kind).toBe('no_answer');
+  expect(result.text).not.toMatch(/rephrase|reviewed|choose a topic/);
 });
 
 it('rejects invented guide IDs and degrades to honest topic choices after provider errors', async () => {
