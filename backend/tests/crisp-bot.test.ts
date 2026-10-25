@@ -6,6 +6,7 @@ import { createCrispBot, parseCrispEvent, validWebhookKey } from '../src/lib/cri
 import type { CrispClient, CrispRecord } from '../src/lib/crisp-client';
 import { crispReplyText, dialogueRequest } from '../src/lib/crisp-bot-dialogue';
 import { supportBotReply } from '../src/lib/support-bot';
+import { signSupportAccountContext, SUPPORT_CONTEXT_TTL } from '../src/lib/support-account-context';
 
 const websiteId = randomUUID();
 let session: string;
@@ -54,6 +55,7 @@ beforeEach(() => {
   client = {
     getWebsite: vi.fn(async () => ({ website_id: websiteId })),
     getConversation: vi.fn(async () => ({ state: 'pending' })),
+    getSessionData: vi.fn(async () => ({})),
     getMessages: vi.fn(async () => [...messages]),
     getMessage: vi.fn(
       async (_session, fingerprint) => messages.find((m) => m.fingerprint === fingerprint) ?? null,
@@ -93,6 +95,36 @@ it('rejects malformed/cross-workspace hooks and authenticates the URL secret', (
   expect(validWebhookKey(['wrong'], settings.webhookKey)).toBe(false);
   expect(validWebhookKey('wrong', settings.webhookKey)).toBe(false);
   expect(validWebhookKey('', '')).toBe(false);
+});
+it('passes verified account roles and subscriptions to the answer without persisting the snapshot', async () => {
+  const now = Date.now();
+  const context = {
+    roles: ['user', 'owner'] as ('user' | 'owner')[],
+    subscriptions: {
+      owner: { planId: 'owner_pro', status: 'active' as const, expiresAt: null },
+      consumer: { planId: 'consumer_free', status: 'free' as const, expiresAt: null },
+    },
+    verifiedAt: now,
+    validUntil: now + SUPPORT_CONTEXT_TTL,
+  };
+  vi.mocked(client.getSessionData).mockResolvedValue({
+    'attndio-context': signSupportAccountContext(
+      context,
+      websiteId,
+      session,
+      settings.encryptionKey,
+    ),
+  });
+  await receive();
+  await bot.processNext();
+  expect(answer.mock.calls[0][0].context.account).toEqual(context);
+  const [saved] =
+    await sql`select context from crisp_bot_conversations where website_id = ${websiteId} and session_id = ${session}`;
+  expect(saved.context).not.toHaveProperty('account');
+  vi.mocked(client.getSessionData).mockResolvedValue({ roles: ['admin'], plan: 'pro' });
+  await receive('what now?');
+  await bot.processNext();
+  expect(answer.mock.calls.at(-1)![0].context.account).toBeUndefined();
 });
 it('denies client roles direct access to the durable control and message tables', async () => {
   const [permissions] = await sql`select

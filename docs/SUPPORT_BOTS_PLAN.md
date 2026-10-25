@@ -95,7 +95,7 @@ development plans, and code comments are not automatically approved bot knowledg
 **Progress:** the reviewed knowledge foundation, internal answer harness and
 website-tier Crisp integration are implemented. The customer interface is Crisp's
 existing chat bubble. A real local-browser check verifies the webhook, bot
-identity, numbered topics, role/type clarification, reviewed publishing steps,
+identity, role/type clarification, reviewed publishing steps,
 and persistent stop behavior. AI selects a guide with a bounded provider budget;
 answer facts remain the approved English copy. Durable inbox/ownership controls,
 remote pre-send checks, self markers, duplicate suppression, interrupted claims,
@@ -103,17 +103,25 @@ and uncertain delivery are covered by focused backend tests. The internal harnes
 at `/en/admin/support-bot` is not linked from the menu. See `SUPPORT_CHAT.md` for
 setup and limits. Unrestricted release, multilingual answer quality, native-device
 proof, operator-view detection and hosted deployment remain open. At the user's
-request, live mode now answers new workspace conversations automatically without
-per-device enrollment. Pilot-only session filtering remains an optional test mode.
+request, live mode supports new workspace conversations automatically without
+per-device enrollment. The current local preview remains in pilot mode pending
+confirmation of workspace-wide customer rollout.
 
 The dialogue layer now accepts combined role/type/platform context and optional
 step-by-step guidance with durable next/back/repeat/all-steps navigation. It
 rechecks guide relevance and restarts positions after a knowledge revision change;
 completion text never claims a product action succeeded.
 
+Customer replies no longer offer topic menus. A sixth reviewed guide explains
+customer ticket booking, with explicit natural-language booking requests routed
+to it even when providers are unavailable. Signed-in chat can carry a minimal,
+expiring, server-verified role/subscription snapshot; it is context only and never
+authorizes private reads or changes. See the account-context lifecycle in
+`SUPPORT_CHAT.md`.
+
 ### Remaining release work (in order)
 
-- Expand reviewed coverage beyond the five owner guides: attendee RSVP/booking,
+- Expand reviewed coverage beyond the five owner guides and customer booking: attendee RSVP,
   operator setup and the common failure/recovery paths. Add realistic transcript
   evaluations for ambiguous, unrelated and unsupported questions.
 - Give support staff practical pause/resume and handoff controls in their Crisp

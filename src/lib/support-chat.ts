@@ -1,9 +1,14 @@
 import Constants from 'expo-constants';
 import { requireOptionalNativeModule } from 'expo';
 import { CRISP_WEBSITE_ID } from '@/lib/support-config';
+import { createSupportAccountSync } from '@/lib/support-account-sync';
 
 let sdk: typeof import('crisp-sdk-react-native') | undefined;
 let needsReset = false;
+const accountSync = createSupportAccountSync({
+  sessionId: () => sdk?.getSessionIdentifier() ?? null,
+  setToken: (token) => sdk?.setSessionString('attndio-context', token),
+});
 
 export const supportChat = {
   async show(_locale: string) {
@@ -29,9 +34,12 @@ export const supportChat = {
       needsReset = false;
     }
     sdk.show();
+    void accountSync.refresh();
   },
   reset() {
+    accountSync.reset();
     if (sdk) sdk.resetSession();
     else needsReset = true;
   },
+  syncAccount: accountSync.start,
 };

@@ -12,6 +12,7 @@ function setup(previous: string | null = null) {
     reset: jest.fn(() => {
       events.push('reset');
     }),
+    syncAccount: jest.fn(),
   };
   const store = { get: jest.fn(async () => previous), set: jest.fn(async () => {}) };
   return { session: createSupportSession(adapter, store), adapter, store, events };
@@ -29,6 +30,7 @@ it('preserves an existing conversation only for the same account on this device'
   await session.open('user-a', 'en');
   await session.open('user-a', 'es');
   expect(adapter.reset).not.toHaveBeenCalled();
+  expect(adapter.syncAccount).toHaveBeenLastCalledWith('user-a');
   expect(adapter.open.mock.calls).toEqual([['en'], ['es']]);
 });
 

@@ -8,7 +8,7 @@ const topics = knowledge.guides.map(({ id, title, summary }) => ({ id, title, su
 const topicIds = new Set(topics.map(({ id }) => id));
 const DEADLINE_MS = 10_000;
 const NO_ANSWER =
-  "I don't have reviewed information to answer that reliably. You can choose one of the topics below or open human support. I cannot inspect or change your account, booking or payment.";
+  "I don't have reviewed information to answer that reliably. Tell me what you want to do and where you are stuck, or say “human” to ask for the support team.";
 
 export function supportBotInfo(): SupportBotInfo {
   return {
@@ -32,20 +32,27 @@ function renderGuide(
   request: SupportBotRequest,
   engine: SupportBotReply['engine'],
 ): SupportBotReply {
+  const guide = knowledge.guides.find((guide) => guide.id === id);
+  const accountRole = guide?.roles.find((role) =>
+    request.context.account?.roles.includes(role as 'user' | 'owner' | 'operator' | 'admin'),
+  );
   const result = getSupportGuide(id, {
     ...request.context,
+    ...(!request.context.role && accountRole
+      ? { role: accountRole as SupportBotRequest['context']['role'] }
+      : {}),
+    ...(id === 'book-a-ticket' && !request.context.role ? { role: 'user' as const } : {}),
     platform: request.context.platform ?? 'web',
   });
   if (result.status === 'needs_context')
-    return reply(
-      'clarify',
-      'Choose the role and event type you need help with above, then ask again.',
-      { missingContext: result.fields, topics: topics.filter((topic) => topic.id === id) },
-    );
+    return reply('clarify', 'What role and type of event are you using?', {
+      missingContext: result.fields,
+      topics: topics.filter((topic) => topic.id === id),
+    });
   if (result.status !== 'ready')
     return reply(
       'no_answer',
-      'That guide does not apply to the role or event type selected above. You can change that context or open human support.',
+      'Those instructions do not apply to this role or event type. What are you trying to do?',
       { topics },
     );
   const { id: guideId, title, locale, prerequisites, steps, outcome, cautions } = result.guide;
@@ -100,7 +107,7 @@ export async function supportBotReply(request: SupportBotRequest): Promise<Suppo
   if (/^(hi|hello|hey|help|what can you do)$/.test(normalized))
     return reply(
       'greeting',
-      'I can help with the reviewed workflows below. Ask a question or choose a topic. This preview answers in English and does not change anything in your account.',
+      'Hi! I am the automated attnd.io assistant. What would you like help with?',
       { topics },
     );
   // Keep private credentials and clearly unsupported private-account requests out of providers.
@@ -114,6 +121,25 @@ export async function supportBotReply(request: SupportBotRequest): Promise<Suppo
     return topicIds.has(request.guideId)
       ? renderGuide(request.guideId, request, 'knowledge')
       : reply('no_answer', NO_ANSWER, { topics });
+
+  // An explicit customer booking request has a reviewed answer even without a model.
+  // Owners can book tickets too: their account role must not turn this into a setup guide.
+  if (
+    /\b(?:book|reserve|schedule|get)\b.{0,45}\b(?:ticket|appointment|slot|place|spot)\b/i.test(
+      message,
+    ) &&
+    !/\b(?:create|set up|setup|opening hours|configure|reschedule|cancel|refund|for (?:a |my )?client)\b/i.test(
+      message,
+    )
+  )
+    return renderGuide(
+      'book-a-ticket',
+      {
+        ...request,
+        context: { ...request.context, role: request.context.role ?? 'user' },
+      },
+      'knowledge',
+    );
 
   const deadline = Date.now() + DEADLINE_MS;
   const input = {
@@ -162,10 +188,8 @@ export async function supportBotReply(request: SupportBotRequest): Promise<Suppo
   const candidates = matches.map(({ id }) => topics.find((topic) => topic.id === id)!);
   // Keyword matching proposes choices; it never silently promotes a weak match to an answer.
   return candidates.length
-    ? reply(
-        'choices',
-        'I could not confidently choose a workflow. Which of these topics do you mean?',
-        { topics: candidates },
-      )
+    ? reply('choices', 'What are you trying to do, and which page are you on?', {
+        topics: candidates,
+      })
     : reply('no_answer', NO_ANSWER, { topics });
 }

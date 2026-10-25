@@ -68,6 +68,33 @@ treated as an answer to the previous guide's context question. Native platform
 hints are passed through to guide eligibility; physical-device verification is
 still a separate release gate.
 
+Chat replies never list possible topics or ask for topic numbers. Greetings invite
+the visitor's question; an unclear request asks what they want to do and where they
+are stuck. Explicit self-booking requests (including “how to schedule a ticket in a
+queue”) use the reviewed customer booking guide even without an AI provider. An
+owner can also book for themselves; an account role does not imply organizer intent.
+
+### Signed-in account context
+
+`POST /api/support/crisp/context` authenticates the app session and reads profile
+roles (including database-bound monitor accounts) plus the existing effective
+owner and consumer entitlements. It issues a
+five-minute HMAC assertion bound to the configured workspace and current Crisp
+session. The app refreshes it every two minutes and attaches it as `attndio-context`
+session data. No account ID, email, app access token or payment details are included.
+The worker reads session metadata and verifies the signature/session/expiry on each
+turn. Missing, tampered, expired or unavailable context leaves the visitor anonymous.
+Verified context is passed to the selector and can satisfy a guide's role question;
+self-described task roles remain separate hints. Neither kind grants authorization.
+The snapshot is not saved in our conversation JSON or displayed in replies.
+
+Sign-out and account switches clear the assertion and reset the chat. Offline
+sessions can retain their last snapshot until its five-minute expiry; role and plan
+changes appear on the next refresh. Both subscription kinds report effective plan,
+free/active/expired state and expiry, rather than a paid plan that has already expired.
+Web publishes context on session load; native attempts it on open and periodic
+refresh. Native device timing remains to be verified before release.
+
 After a guide, “walk me through it” starts a reviewed step at a time. “Next” or
 “done” advances, “back” goes back, “repeat” repeats, and “all steps” returns the
 full guide. The request survives missing-context questions. Progress is saved in
@@ -98,7 +125,7 @@ is not linked from the app menu. It is separate from the Crisp conversation and
 is not the customer support interface. API requests require both
 authentication and `is_admin`; the UI guard is not the authorization boundary.
 
-Five reviewed workflows are available as topic buttons. Free-text questions use
+Six reviewed workflows are available as topic buttons in this internal harness. Free-text questions use
 the configured chat provider chain to select an existing guide; the model cannot
 supply answer text or links. Instructions are rendered from the reviewed bundle.
 Missing role/type context asks for clarification. Provider failures degrade to
@@ -140,8 +167,9 @@ The native adapter probes `ExpoCrispSdk` with `requireOptionalNativeModule` befo
 importing the SDK, avoiding Expo's error overlay in builds that lack the module.
 Native chat uses the device language; web uses the app language at first open.
 
-Chat is anonymous initially: the integration sends no profile email, phone,
-authentication token, or cross-device continuity token. Users may supply contact
+Unsigned-in chat is anonymous. Signed-in chat includes only the verified role/plan
+snapshot described above, with no profile email, phone, app authentication token,
+or cross-device continuity token. Users may supply contact
 details in Crisp. Sessions persist on the same device for the same app account;
 sign-out/account switches reset them. A missing ownership marker resets an old
 session before first use. Crisp's own cookie/privacy behavior still applies.

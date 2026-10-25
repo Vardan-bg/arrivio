@@ -2,6 +2,62 @@
   "schemaVersion": 1,
   "guides": [
     {
+      "id": "book-a-ticket",
+      "status": "approved",
+      "title": "Schedule a ticket in a queue",
+      "summary": "Book a place for yourself in an existing queue by choosing a service, date and available time.",
+      "keywords": [
+        "schedule",
+        "ticket",
+        "queue",
+        "book",
+        "reserve",
+        "reservation",
+        "appointment",
+        "slot"
+      ],
+      "roles": ["user", "owner", "operator", "admin"],
+      "modes": [],
+      "platforms": ["web", "ios", "android"],
+      "prerequisites": [
+        "Sign in to book a ticket. You can book for yourself even if your account also has an owner or operator role."
+      ],
+      "sources": [
+        "src/app/[locale]/queues/[id].tsx",
+        "src/app/[locale]/queues/[id]/book.tsx",
+        "src/lib/api/tickets.ts"
+      ],
+      "steps": [
+        {
+          "text": "Open the queue you want to visit and choose {label:queue.bookNow}.",
+          "route": "src/app/[locale]/queues/[id].tsx"
+        },
+        {
+          "text": "Under {label:book.selectService}, choose the service you need. If it contains subservices, keep choosing until you reach the service to book.",
+          "route": "src/app/[locale]/queues/[id]/book.tsx"
+        },
+        {
+          "text": "Under {label:book.selectDate}, select an available day and use the button showing that day to continue."
+        },
+        {
+          "text": "Under {label:book.selectTime}, select an available time. If you see a booking-for selector, leave {label:book.forMe} selected to book for yourself."
+        },
+        {
+          "text": "Check the time on the final Book button and press it to confirm. If you selected a range, the button books its first available time."
+        },
+        {
+          "text": "After a successful booking, the app returns to the queue page, where you can see your ticket."
+        }
+      ],
+      "outcome": "A successful booking creates your ticket for the selected time. Selecting a day or time alone does not confirm it.",
+      "cautions": [
+        "You can have only one active self-booked ticket in the same queue. A time can become unavailable before you confirm; choose another available time if this happens.",
+        "If no services, dates or times are available, the organizer may need to make availability available. The assistant cannot create availability or book on your behalf.",
+        "Attendance events use RSVP and check-in instead of this ticket-booking flow."
+      ],
+      "related": []
+    },
+    {
       "id": "create-booking-or-event",
       "status": "approved",
       "title": "Create a booking page or attendance event",

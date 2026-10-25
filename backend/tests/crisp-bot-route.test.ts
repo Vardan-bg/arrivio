@@ -4,6 +4,14 @@ import { config } from '../src/config';
 import { crispBot, crispBotReady, parseCrispEvent } from '../src/lib/crisp-bot';
 import { isAdmin } from '../src/lib/orgs';
 import { crispBotRoutes } from '../src/routes/crisp-bot';
+import {
+  readSupportAccountContext,
+  signSupportAccountContext,
+} from '../src/lib/support-account-context';
+vi.mock('../src/lib/support-account-context', () => ({
+  readSupportAccountContext: vi.fn(async () => ({ roles: ['user'], subscriptions: {} })),
+  signSupportAccountContext: vi.fn(() => 'signed-backend-context'),
+}));
 vi.mock('../src/lib/orgs', () => ({ isAdmin: vi.fn(async () => true) }));
 vi.mock('../src/lib/crisp-bot', () => ({
   validWebhookKey: (actual: unknown, expected: string) => actual === expected,
@@ -48,6 +56,35 @@ const hook = () =>
     url: `/api/support/crisp/hooks?key=${config.crispBot.webhookKey}`,
     payload: { event: 'message:send' },
   });
+it('issues context only from the authenticated account and binds it to one Crisp session', async () => {
+  const input = {
+    method: 'POST' as const,
+    url: '/api/support/crisp/context',
+    payload: { session: 'session_test' },
+  };
+  expect((await app.inject(input)).statusCode).toBe(401);
+  expect(readSupportAccountContext).not.toHaveBeenCalled();
+  const result = await app.inject({ ...input, headers: { authorization: 'Bearer test' } });
+  expect(result.statusCode).toBe(200);
+  expect(result.headers['cache-control']).toBe('no-store');
+  expect(result.json()).toEqual({ token: 'signed-backend-context' });
+  expect(readSupportAccountContext).toHaveBeenCalledWith('admin');
+  expect(signSupportAccountContext).toHaveBeenCalledWith(
+    { roles: ['user'], subscriptions: {} },
+    config.crispBot.websiteId,
+    'session_test',
+    config.crispBot.encryptionKey,
+  );
+  expect(
+    (
+      await app.inject({
+        ...input,
+        payload: { session: '../other' },
+        headers: { authorization: 'Bearer test' },
+      })
+    ).statusCode,
+  ).toBe(400);
+});
 it('requires the webhook URL secret before parsing or persisting any event', async () => {
   const result = await app.inject({
     method: 'POST',

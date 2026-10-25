@@ -17,6 +17,7 @@ import {
 import { crispReplyText, type CrispDialogue } from './crisp-bot-dialogue';
 import { crispConversationTurn } from './crisp-bot-conversation';
 import { supportBotReply } from './support-bot';
+import { SUPPORT_CONTEXT_KEY, verifySupportAccountContext } from './support-account-context';
 
 type Settings = typeof config.crispBot;
 type Event = { website_id: string; event: string; data: CrispRecord; timestamp: number };
@@ -294,16 +295,31 @@ export function createCrispBot(
         await finish(job, 'suppressed');
         return true;
       }
+      // Read current remote metadata for every turn; never reuse a saved account snapshot.
+      let account;
+      try {
+        const data = await client().getSessionData(job.session_id);
+        account = verifySupportAccountContext(
+          data[SUPPORT_CONTEXT_KEY],
+          settings.websiteId,
+          job.session_id,
+          settings.encryptionKey,
+        );
+      } catch {
+        /* Context failure leaves the visitor anonymous, without blocking help. */
+      }
       const turn = await crispConversationTurn(
         String(input.content),
         {
-          context: job.context,
+          context: { ...job.context, account },
           pendingGuide: job.pending_guide,
           choices: job.choices,
         },
         answer,
       );
       const result = turn.reply;
+      // Context is ephemeral: expiry/sign-out cannot leave verified roles in our dialogue JSON.
+      delete turn.context.account;
       if (result.kind === 'handoff' || result.kind === 'stopped') {
         await disable(job.session_id, result.kind);
         await finish(job, 'suppressed');

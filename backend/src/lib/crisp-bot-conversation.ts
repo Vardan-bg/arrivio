@@ -56,12 +56,8 @@ export async function crispConversationTurn(
         engine: 'knowledge',
         sourceRevision: knowledge.sourceRevision,
         conversationNotice:
-          'Choose a workflow first, or tell me what you want to do. I can then walk through its reviewed steps with you.',
-        topics: knowledge.guides.map(({ id, title, summary }) => ({ id, title, summary })),
+          'Tell me what you want to do. I can then walk through its instructions with you.',
       };
-      // The notice explains the missing context; keep choices visible and usable.
-      reply.conversationNotice +=
-        '\n\n' + reply.topics!.map((topic, index) => `${index + 1}. ${topic.title}`).join('\n');
       return { request, context, reply };
     }
     const reply: CrispAnswer = await answer({ ...request, guideId });

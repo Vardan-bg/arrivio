@@ -70,16 +70,24 @@ it('accepts numbered options while keeping invalid choices out of the guide fiel
   expect(dialogueRequest('option 1', state).guideId).toBe(guideId);
   expect(dialogueRequest('topic 999', state).guideId).toBeUndefined();
 });
-it('carries a walkthrough request through topic selection and missing role/type', async () => {
+it('asks for the intended task without presenting a topic menu', async () => {
   const say = transcript({ context: { locale: 'en' }, pendingGuide: null, choices: [] });
-  expect((await say('walk me through it')).text).toContain('Choose a workflow first');
-  expect((await say('3')).reply.kind).toBe('clarify');
-  const answer = await say("I'm an owner using attendance on Android");
+  const question = await say('walk me through it');
+  expect(question.text).toContain('Tell me what you want to do');
+  expect(question.text).not.toContain('1.');
+  const answer = await say('How to schedule a ticket in a queue');
   expect(answer.reply.walkthroughStep).toBe(0);
   expect(answer.text).toContain('Step 1 of');
-  expect(answer.context.platform).toBe('android');
-  expect(answer.text).toContain('Saving a draft does not publish it.');
+  expect(answer.reply.guide?.id).toBe('book-a-ticket');
 });
+it.each(['hi', 'quantum mechanics', 'page builder'])(
+  'does not append topic lists to %s',
+  async (message) => {
+    const result = await crispConversationTurn(message, ready(), supportBotReply);
+    const text = crispReplyText(result.reply, 'https://attnd.io');
+    expect(text).not.toMatch(/\n\n\d+\.|topic number|choose a topic|reviewed workflows/i);
+  },
+);
 it('advances, repeats and goes back using only the reviewed steps', async () => {
   const say = transcript(ready());
   const first = await say('walk me through it');

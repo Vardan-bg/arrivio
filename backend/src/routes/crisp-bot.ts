@@ -3,8 +3,48 @@ import { config } from '../config';
 import { sql } from '../db';
 import { isAdmin } from '../lib/orgs';
 import { crispBot, crispBotReady, parseCrispEvent, validWebhookKey } from '../lib/crisp-bot';
+import {
+  readSupportAccountContext,
+  signSupportAccountContext,
+} from '../lib/support-account-context';
 
 export async function crispBotRoutes(app: FastifyInstance) {
+  const contextRequests = new Map<string, { count: number; until: number }>();
+  app.post<{ Body: { session: string } }>(
+    '/api/support/crisp/context',
+    {
+      preHandler: app.requireAuth,
+      bodyLimit: 512,
+      schema: {
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['session'],
+          properties: { session: { type: 'string', pattern: '^session_[a-zA-Z0-9-]{1,100}$' } },
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      if (!crispBotReady(config.crispBot))
+        return reply.code(503).send({ error: 'support_unavailable' });
+      const now = Date.now();
+      for (const [id, value] of contextRequests) if (value.until <= now) contextRequests.delete(id);
+      const quota = contextRequests.get(request.userId) ?? { count: 0, until: now + 60_000 };
+      if (quota.count >= 20) return reply.code(429).send({ error: 'support_context_busy' });
+      contextRequests.set(request.userId, { ...quota, count: quota.count + 1 });
+      const context = await readSupportAccountContext(request.userId);
+      if (!context) return reply.code(404).send({ error: 'profile_not_found' });
+      return {
+        token: signSupportAccountContext(
+          context,
+          config.crispBot.websiteId,
+          request.body.session,
+          config.crispBot.encryptionKey,
+        ),
+      };
+    },
+  );
   app.post<{ Querystring: { key?: string } }>(
     '/api/support/crisp/hooks',
     { bodyLimit: 16384 },

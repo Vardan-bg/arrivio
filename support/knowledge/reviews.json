@@ -20,10 +20,14 @@
     "send-attendance-update": {
       "revision": "cc936f7338e7ac0fc0db3b7c8f2ee714b800a8e180d9332db4dc56f4f0921c64",
       "note": "Verified the UI hides the update composer once the date starts, despite the backend accepting ongoing dates; all send, preview and test distinctions remain accurate."
+    },
+    "book-a-ticket": {
+      "revision": "f7dd1552916e20b1aa36ac1db12c035cead7cdc144a7f763649e6b771751808a",
+      "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     }
   },
   "product": {
-    "revision": "5968403b2949b04b2b327b1122adf8bf49518e886fede7219fa171f57e3580a7",
-    "note": "Reviewed live participation for all new workspace visitor conversations without session enrollment. Existing reviewed guide facts and routes remain accurate; explicit human/stop pauses and delivery safeguards are preserved. Test apps cannot start the real delivery worker."
+    "revision": "77662623d23b3a64fec3df2c003d956ff385741b1f4456c2a7f8763bf094beb3",
+    "note": "Verified full account-role coverage including monitor bindings using the same profile-email relation as backend staff checks; booking instructions and existing organizer workflows are unchanged."
   }
 }

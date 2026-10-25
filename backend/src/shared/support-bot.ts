@@ -1,9 +1,25 @@
-/** Public preview contract. Role/mode fields are relevance hints, never authorization. */
+/** Minimal, expiring account context issued by the authenticated backend. Never authorization. */
+export type SupportAccountContext = {
+  roles: ('user' | 'owner' | 'operator' | 'admin' | 'reviewer' | 'monitor')[];
+  subscriptions: Record<
+    'owner' | 'consumer',
+    {
+      planId: string;
+      status: 'free' | 'active' | 'expired';
+      expiresAt: string | null;
+    }
+  >;
+  verifiedAt: number;
+  validUntil: number;
+};
+
+/** Role/mode fields are relevance hints; account is attached only by the Crisp worker. */
 export type SupportBotContext = {
   role?: 'user' | 'owner' | 'operator' | 'admin';
   mode?: 'booking' | 'attendance' | 'queue';
   platform?: 'web' | 'ios' | 'android';
   locale: string;
+  account?: SupportAccountContext;
 };
 
 export type SupportBotRequest = {

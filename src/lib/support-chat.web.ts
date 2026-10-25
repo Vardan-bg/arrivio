@@ -1,8 +1,15 @@
 import { Crisp } from 'crisp-sdk-web';
 import { CRISP_WEBSITE_ID } from '@/lib/support-config';
+import { createSupportAccountSync } from '@/lib/support-account-sync';
 
 let configured = false;
 let needsReset = false;
+const accountSync = createSupportAccountSync({
+  sessionId: () => (configured ? Crisp.session.getIdentifier() : null),
+  setToken: (token) => {
+    if (configured) Crisp.session.setData({ 'attndio-context': token });
+  },
+});
 
 export const supportChat = {
   async show(locale: string) {
@@ -10,6 +17,9 @@ export const supportChat = {
     if (!configured) {
       Crisp.configure(CRISP_WEBSITE_ID, { autoload: false, locale });
       configured = true;
+      Crisp.session.onLoaded(() => {
+        void accountSync.refresh();
+      });
     }
     // session.reset() is a no-op before injection. Queue it after load(), before
     // opening, so a stored conversation from another account cannot be shown.
@@ -25,6 +35,7 @@ export const supportChat = {
     Crisp.chat.open();
   },
   reset() {
+    accountSync.reset();
     if (configured) {
       Crisp.chat.close();
       Crisp.session.reset();
@@ -32,4 +43,5 @@ export const supportChat = {
       needsReset = true;
     }
   },
+  syncAccount: accountSync.start,
 };

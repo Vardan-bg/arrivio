@@ -7,10 +7,16 @@ jest.mock('crisp-sdk-web', () => ({
   Crisp: {
     configure: jest.fn(),
     load: jest.fn(),
-    session: { reset: jest.fn() },
+    session: {
+      reset: jest.fn(),
+      onLoaded: jest.fn(),
+      getIdentifier: jest.fn(() => null),
+      setData: jest.fn(),
+    },
     chat: { show: jest.fn(), open: jest.fn(), close: jest.fn(), hide: jest.fn() },
   },
 }));
+jest.mock('@/lib/api-client', () => ({ apiFetch: jest.fn() }));
 
 it('shows the bubble without opening chat, then resets after injection and before opening', async () => {
   supportChat.reset();

@@ -1,4 +1,5 @@
 import { supportChat } from '@/lib/support-chat';
+jest.mock('@/lib/api-client', () => ({ apiFetch: jest.fn() }));
 
 jest.mock('expo-constants', () => ({ __esModule: true, default: { appOwnership: null } }));
 jest.mock('expo', () => ({ requireOptionalNativeModule: () => null }));

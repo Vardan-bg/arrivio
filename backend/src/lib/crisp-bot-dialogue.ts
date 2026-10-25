@@ -21,8 +21,14 @@ export function dialogueRequest(message: string, state: CrispDialogue): SupportB
     .toLowerCase()
     .replace(/[.!?]+$/g, '');
   // Do not send private dialogue bookkeeping to the selector/provider.
-  const { role, mode, platform, locale } = state.context;
-  const context: SupportBotContext = { role, mode, platform, locale };
+  const { role, mode, platform, locale, account } = state.context;
+  const context: SupportBotContext = {
+    role,
+    mode,
+    platform,
+    locale,
+    ...(account ? { account } : {}),
+  };
   const input = normalized.replace(/[’]/g, "'");
   const roleNames: [SupportBotContext['role'], string][] = [
     ['owner', 'owner|organizer|organiser'],
@@ -120,15 +126,9 @@ export function crispReplyText(reply: CrispAnswer, appWebUrl: string): string {
   if (reply.conversationNotice) return reply.conversationNotice;
   const intro =
     reply.kind === 'greeting'
-      ? 'I am the automated attnd.io assistant. I can explain these reviewed workflows in English. I cannot inspect or change your account. Say “human” or “stop” to pause me.'
+      ? 'Hi! I am the automated attnd.io assistant. What would you like help with?'
       : reply.kind === 'choices'
-        ? 'Which workflow do you mean?'
-        : 'I don’t have reviewed information to answer that reliably. I cannot inspect or change accounts, bookings or payments. You can say “human” to pause me, or choose a topic.';
-  return [
-    intro,
-    ...(reply.topics ?? []).map((topic, index) => `${index + 1}. ${topic.title}`),
-    reply.topics?.length ? 'Reply with a topic number, or ask a question.' : '',
-  ]
-    .filter(Boolean)
-    .join('\n\n');
+        ? 'What are you trying to do, and which page are you on?'
+        : 'I don’t have reviewed information to answer that reliably. Tell me what you want to do and where you are stuck. You can also say “human” to ask for the support team.';
+  return intro;
 }

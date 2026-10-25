@@ -2,6 +2,7 @@ type ChatAdapter = {
   open: (locale: string) => Promise<void>;
   show: (locale: string) => Promise<void>;
   reset: () => void;
+  syncAccount?: (accountId: string | null) => void;
 };
 type Store = {
   get: (key: string) => Promise<string | null>;
@@ -18,6 +19,7 @@ export function createSupportSession(adapter: ChatAdapter, store: Store) {
     const account = accountId ?? 'anonymous';
     const previous = currentAccount ?? (await store.get(key));
     if (previous !== account) adapter.reset();
+    adapter.syncAccount?.(accountId);
     currentAccount = account;
     await store.set(key, account);
   }

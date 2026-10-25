@@ -10,7 +10,10 @@ jest.mock('crisp-sdk-react-native', () => ({
   configure: jest.fn(),
   resetSession: jest.fn(),
   show: jest.fn(),
+  setSessionString: jest.fn(),
+  getSessionIdentifier: jest.fn(async () => null),
 }));
+jest.mock('@/lib/api-client', () => ({ apiFetch: jest.fn() }));
 
 it('shows a native bubble without the SDK and rejects Expo Go and builds missing Crisp safely', async () => {
   await supportChat.show('en');

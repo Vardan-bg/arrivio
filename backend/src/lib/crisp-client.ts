@@ -58,6 +58,10 @@ export function createCrispClient(credentials: CrispCredentials, fetchImpl = fet
     async getConversation(session: string) {
       return record(await request(sessionPath(session)));
     },
+    async getSessionData(session: string) {
+      const meta = record(await request(sessionPath(session) + '/meta'));
+      return isRecord(meta.data) ? meta.data : {};
+    },
     async getMessages(session: string) {
       const value = await request(sessionPath(session) + '/messages');
       if (!Array.isArray(value) || !value.every(isRecord))
