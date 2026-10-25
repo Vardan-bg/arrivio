@@ -8,6 +8,17 @@ import { crispReplyText, dialogueRequest } from '../src/lib/crisp-bot-dialogue';
 import { supportBotReply } from '../src/lib/support-bot';
 import { getCrispBotControl, setCrispBotsEnabled } from '../src/lib/crisp-bot-settings';
 import { signSupportAccountContext, SUPPORT_CONTEXT_TTL } from '../src/lib/support-account-context';
+import {
+  supportLanguageContext,
+  initializeSupportLanguage,
+  verifySupportLanguageContext,
+} from '../src/lib/support-language';
+import { chatWithProvider, resolveAiProviders } from '../src/lib/ai';
+vi.mock('../src/lib/ai', () => ({
+  resolveAiProviders: vi.fn(() => []),
+  chatWithProvider: vi.fn(),
+}));
+const languageSubjects: string[] = [];
 
 const websiteId = randomUUID();
 let session: string;
@@ -42,6 +53,8 @@ beforeAll(() => {
     throw new Error('local_database_required');
 });
 beforeEach(() => {
+  vi.mocked(resolveAiProviders).mockReturnValue([]);
+  vi.mocked(chatWithProvider).mockReset();
   session = `session_${randomUUID()}`;
   settings = {
     mode: 'pilot',
@@ -82,8 +95,57 @@ beforeEach(() => {
   bot = createCrispBot({ settings, client, answer });
 });
 afterEach(async () => {
+  await sql`delete from support_language_preferences where subject_key=any(${languageSubjects.splice(0)}::text[])`;
   await sql`delete from crisp_bot_conversations where website_id = ${websiteId}`;
   await sql`delete from crisp_bot_settings where website_id = ${websiteId}`;
+});
+it('uses the saved user language, persists explicit changes and carries them to a new conversation', async () => {
+  const identity = await supportLanguageContext(null, `visitor_${randomUUID()}`, 'hy', websiteId);
+  const subject = verifySupportLanguageContext(identity.token, websiteId)!.subject;
+  languageSubjects.push(subject);
+  await initializeSupportLanguage(subject, { speaker: 'bot', text: 'Welcome', appLocale: 'es' });
+  vi.mocked(client.getSessionData).mockResolvedValue({ 'attndio-language': identity.token });
+  vi.mocked(resolveAiProviders).mockReturnValue([
+    {
+      id: 'test',
+      label: 'Test',
+      model: 'mock',
+      baseUrl: 'https://example.invalid',
+      apiKey: 'NOT_REAL',
+    },
+  ]);
+  const result = (json: unknown) => ({
+    json,
+    text: '',
+    provider: 'test',
+    model: 'mock',
+    usage: null,
+  });
+  vi.mocked(chatWithProvider).mockResolvedValueOnce(result({ text: '¡Hola!' }));
+  await receive('hello');
+  await bot.processNext();
+  expect(answer.mock.calls[0][0].context.locale).toBe('es');
+  expect(vi.mocked(client.sendMessage).mock.calls[0][1].content).toBe('¡Hola!');
+  expect(JSON.stringify(answer.mock.calls[0][0])).not.toContain(subject);
+  vi.mocked(chatWithProvider)
+    .mockResolvedValueOnce(
+      result({ locale: 'fr', requested: true, quote: 'Please reply in French' }),
+    )
+    .mockResolvedValueOnce(result({ text: 'Je parlerai français dans nos conversations.' }));
+  await receive('Please reply in French');
+  await bot.processNext();
+  const [saved] =
+    await sql`select locale from support_language_preferences where subject_key=${subject}`;
+  expect(saved.locale).toBe('fr');
+  session = `session_${randomUUID()}`;
+  settings.sessionAllowlist = [session];
+  messages = [];
+  bot = createCrispBot({ settings, client, answer });
+  vi.mocked(chatWithProvider).mockResolvedValueOnce(result({ text: 'Bonjour' }));
+  await receive('hello');
+  await bot.processNext();
+  expect(answer.mock.calls.at(-1)![0].context.locale).toBe('fr');
+  expect(vi.mocked(client.sendMessage).mock.calls.at(-1)![1].content).toBe('Bonjour');
 });
 afterAll(async () => {
   await sql.end();
@@ -524,7 +586,7 @@ it('announces a temporary reply cooldown and automatically accepts new questions
   await receive('another question');
   await bot.processNext();
   expect(client.sendMessage).toHaveBeenCalledTimes(1);
-  expect(answer).toHaveBeenCalledTimes(1);
+  expect(answer).not.toHaveBeenCalled();
   await sql`update crisp_bot_events set created_at=now()-interval '2 hours' where website_id=${websiteId}`;
   await receive('a new question after cooldown');
   await bot.processNext();

@@ -22,6 +22,14 @@ import { supportBotReply } from './support-bot';
 import { SUPPORT_CONTEXT_KEY, verifySupportAccountContext } from './support-account-context';
 import { ensureCrispBotControl, lockCrispBotControl } from './crisp-bot-settings';
 import { containsSupportSecret, supportControlIntent } from './support-intent';
+import {
+  SUPPORT_LANGUAGE_KEY,
+  verifySupportLanguageContext,
+  initializeSupportLanguage,
+  detectSupportLanguage,
+  changeSupportLanguage,
+  localizeSupportReply,
+} from './support-language';
 
 type Settings = typeof config.crispBot;
 type Db = typeof sql | TransactionSql;
@@ -49,6 +57,8 @@ const events = new Set([
   'session:removed',
 ]);
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+const COOLDOWN_NOTICE =
+  'We have reached the automatic reply limit for now. Please try again in about an hour, or ask for a human. This chat will be able to use the assistant again automatically.';
 
 export function validWebhookKey(actual: unknown, expected: string): boolean {
   return (
@@ -301,6 +311,7 @@ export function createCrispBot(
       }
       // Read current remote metadata for every turn; never reuse a saved account snapshot.
       let account;
+      let languageIdentity: ReturnType<typeof verifySupportLanguageContext>;
       try {
         const data = await client().getSessionData(job.session_id);
         account = verifySupportAccountContext(
@@ -308,6 +319,10 @@ export function createCrispBot(
           settings.websiteId,
           job.session_id,
           settings.encryptionKey,
+        );
+        languageIdentity = verifySupportLanguageContext(
+          data[SUPPORT_LANGUAGE_KEY],
+          settings.websiteId,
         );
       } catch {
         /* Context failure leaves the visitor anonymous, without blocking help. */
@@ -358,45 +373,86 @@ export function createCrispBot(
         combined.length <= 2000
           ? combined
           : String(input.content);
-      const coolingDown =
-        !control &&
-        (job.context.cooldownUntil ?? 0) > Date.now() &&
-        (
-          await sql`select count(*)::int as count from crisp_bot_events where website_id=${settings.websiteId}
-          and session_id=${job.session_id} and status in ('sent','sending','uncertain') and created_at > now()-interval '1 hour'`
-        )[0].count >= 20;
+      let locale = job.context.locale;
+      const appLocale = languageIdentity?.appLocale ?? job.context.appLocale ?? job.context.locale;
+      if (languageIdentity)
+        locale = await initializeSupportLanguage(languageIdentity.subject, {
+          speaker: 'user',
+          text: supportedText
+            ? String(
+                ordered.find((message) => message.from === 'user' && message.type === 'text')
+                  ?.content ?? input.content,
+              )
+            : '',
+          appLocale: languageIdentity.appLocale,
+        });
+      const requestedLanguage =
+        supportedText && !control && languageIdentity
+          ? await detectSupportLanguage(question, locale, 'switch')
+          : undefined;
+      const changedLanguage = !!requestedLanguage && requestedLanguage !== locale;
+      if (changedLanguage && languageIdentity) {
+        locale = requestedLanguage!;
+        await changeSupportLanguage(languageIdentity.subject, locale);
+      }
+      const [capacity] =
+        await sql`select count(*)::int as count from crisp_bot_events where website_id=${settings.websiteId}
+        and session_id=${job.session_id} and status in ('sent','sending','uncertain') and created_at > now()-interval '1 hour'`;
+      const atLimit = !control && capacity.count >= 20;
       const turn: Pick<
         Awaited<ReturnType<typeof crispConversationTurn>>,
         'context' | 'reply'
       > = control
         ? {
-            context: { locale: job.context.locale },
+            context: { locale },
             reply: { kind: control, text: '', engine: 'knowledge' as const, sourceRevision: '' },
           }
-        : !supportedText || coolingDown
+        : atLimit
           ? {
-              context: job.context,
+              context: { ...job.context, locale },
               reply: {
-                kind: 'no_answer' as const,
-                text: 'I can help with text messages. Please describe the screenshot or attachment, or send a shorter message. You can also ask for a human.',
-                engine: 'knowledge' as const,
+                kind: 'no_answer',
+                text: COOLDOWN_NOTICE,
+                engine: 'knowledge',
                 sourceRevision: '',
               },
             }
-          : await crispConversationTurn(
-              question,
-              {
-                context: { ...job.context, account },
-                pendingGuide: job.pending_guide,
-                choices: job.choices,
-                history: history.slice(-8),
-              },
-              answer,
-            );
+          : requestedLanguage
+            ? {
+                context: { ...job.context, locale },
+                reply: {
+                  kind: 'greeting',
+                  text: 'I will use this language for our chats from now on.',
+                  engine: 'knowledge',
+                  sourceRevision: '',
+                },
+              }
+            : !supportedText
+              ? {
+                  context: { ...job.context, locale },
+                  reply: {
+                    kind: 'no_answer' as const,
+                    text: 'I can help with text messages. Please describe the screenshot or attachment, or send a shorter message. You can also ask for a human.',
+                    engine: 'knowledge' as const,
+                    sourceRevision: '',
+                  },
+                }
+              : await crispConversationTurn(
+                  question,
+                  {
+                    context: { ...job.context, locale, appLocale, account },
+                    pendingGuide: job.pending_guide,
+                    choices: job.choices,
+                    history: history.slice(-8),
+                  },
+                  answer,
+                );
       const result = turn.reply;
       // Context is ephemeral: expiry/sign-out cannot leave verified roles in our dialogue JSON.
       delete turn.context.account;
       let content = crispReplyText(result, config.appWebUrl);
+      if ((result.textLocale ?? 'en') !== locale || result.guide)
+        content = await localizeSupportReply(content, locale);
       const secondCheck = await safeRemote(job, input, !!control);
       if (typeof secondCheck === 'string') {
         if (secondCheck !== 'superseded') await disable(job.session_id, secondCheck);
@@ -431,8 +487,6 @@ export function createCrispBot(
         if (!control && quota.count >= 20) {
           if ((job.context.cooldownUntil ?? 0) > Date.now()) return false;
           turn.context.cooldownUntil = new Date(quota.oldest).getTime() + 60 * 60_000;
-          content =
-            'We have reached the automatic reply limit for now. Please try again in about an hour, or ask for a human. This chat will be able to use the assistant again automatically.';
         } else {
           delete turn.context.cooldownUntil;
         }

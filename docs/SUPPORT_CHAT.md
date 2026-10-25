@@ -128,6 +128,35 @@ revision supplies the answer, with earlier fragments available as context. Walkt
 progress survives troubleshooting and acknowledgments; natural phrases such as "ok, next"
 advance the reviewed step. A different workflow or takeover ends the walkthrough.
 
+### User-wide support language
+
+`support_language_preferences` stores one support language per authenticated account;
+anonymous visitors use an opaque browser/device subject. Crisp receives only a signed,
+expiring language-context token, never the account ID. Every turn reads the current
+preference, so it applies across conversations and devices rather than belonging to
+one Crisp session. App-language refreshes update `app_locale` but never overwrite `locale`.
+
+The first visitor message initializes `locale` from its language; ambiguous input uses
+the selected app language. An explicit request to switch updates that preference.
+An occasional message written in another language does not switch it. Reviewed replies,
+greetings, walkthroughs and limitations are localized too; route URLs and quoted navigation
+commands remain usable. If translation is unavailable, reviewed English help is retained
+without changing the saved preference.
+
+Future bot-initiated campaigns must call `initializeSupportLanguage` with `speaker: 'bot'`
+before composing their first message. An existing preference wins; otherwise the helper
+uses the last selected app language recorded in `app_locale` (or an explicit current app
+locale supplied by the caller). This is covered by database tests. No proactive or
+promotional messages are enabled by this feature.
+
+Migration `20261105000300_support_language_preferences.sql` is additive and applied locally
+only. Deploy it before the new backend; older app versions continue without language
+metadata. A code rollback can leave the private preference table intact to preserve data.
+There is no destructive backfill: an older user without a preference is initialized on
+their next processed visitor turn using the earliest available visitor message. Detection
+outages leave the language unset and retain who spoke first, so a future campaign cannot
+overwrite a pending visitor-first choice. The table has RLS and no direct client privileges.
+
 ### Signed-in account context
 
 `POST /api/support/crisp/context` authenticates the app session and reads profile

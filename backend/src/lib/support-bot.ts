@@ -32,7 +32,14 @@ function reply(
   text: string,
   extra: Partial<SupportBotReply> = {},
 ): SupportBotReply {
-  return { kind, text, engine: 'knowledge', sourceRevision: knowledge.sourceRevision, ...extra };
+  return {
+    kind,
+    text,
+    textLocale: 'en',
+    engine: 'knowledge',
+    sourceRevision: knowledge.sourceRevision,
+    ...extra,
+  };
 }
 
 function renderGuide(
@@ -46,6 +53,7 @@ function renderGuide(
   );
   const result = getSupportGuide(id, {
     ...request.context,
+    locale: request.context.appLocale ?? request.context.locale,
     ...(!request.context.role && accountRole
       ? { role: accountRole as SupportBotRequest['context']['role'] }
       : {}),
@@ -315,10 +323,18 @@ export async function supportBotReply(request: SupportBotRequest): Promise<Suppo
           timeoutMs: Math.min(4000, remaining),
         });
         if ((verification.json as { supported?: unknown } | null)?.supported === true)
-          return reply('answer', selection.text, { engine: 'ai', sourceIds: selection.sourceIds });
+          return reply('answer', selection.text, {
+            engine: 'ai',
+            textLocale: request.context.locale,
+            sourceIds: selection.sourceIds,
+          });
         break;
       }
-      if (selection.kind === 'clarify') return reply('clarify', selection.text, { engine: 'ai' });
+      if (selection.kind === 'clarify')
+        return reply('clarify', selection.text, {
+          engine: 'ai',
+          textLocale: request.context.locale,
+        });
       // Only the shared explicit-control detector can pause a conversation.
       if (selection.kind === 'human')
         return reply(

@@ -56,10 +56,14 @@
     "pricing-and-plans": {
       "revision": "2124aec3d8ad7ec614a006a2302e7c3c33f25105c5bba45f99fb98fa65776381",
       "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
+    },
+    "support-language": {
+      "revision": "49fb069c1130de0947f8253be0c50877b6b361442858d887b1260297b81f4c2a",
+      "note": "Verified first-speaker and explicit-switch handling with live model probes; localized copy must preserve URLs and exclude malformed JSON artifacts."
     }
   },
   "product": {
-    "revision": "fe0ac9ed548e7b7e0a7405d15048f63ee1b947cda36f2b589c6fb2a3801c80e1",
-    "note": "Final audit regression review: actual Crisp walkthrough, explicit pause acknowledgment and equal-timestamp message aggregation verified."
+    "revision": "7aa6dc447fcd2439f667d98d03853749df58c68046b998864564662666c921b0",
+    "note": "Final user-language review includes metadata privacy, durable preference, preserved app navigation locale and outage-safe fallback."
   }
 }

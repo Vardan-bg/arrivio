@@ -1,12 +1,61 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "fe0ac9ed548e7b7e0a7405d15048f63ee1b947cda36f2b589c6fb2a3801c80e1",
-  "contentRevision": "f63c0aef68123b10a1b470702652a6e2f78a94eedb9ef91c71f3a3e0d4600cd2",
+  "sourceRevision": "7aa6dc447fcd2439f667d98d03853749df58c68046b998864564662666c921b0",
+  "contentRevision": "d163094f775bed7c64ebcf7080b216c71bf69d856a89f3d9e0fc5a2800d37a55",
   "coverage": {
-    "approvedGuides": 14,
+    "approvedGuides": 15,
     "discoveredPages": 55
   },
   "guides": [
+    {
+      "id": "support-language",
+      "kind": "explanation",
+      "questions": [
+        "How do I change the chat language?",
+        "Why are you replying in this language?"
+      ],
+      "title": "Support chat language",
+      "summary": "How the assistant remembers a user's preferred chat language.",
+      "locale": "en",
+      "keywords": [
+        "language",
+        "chat",
+        "speak",
+        "reply",
+        "preference"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [],
+      "steps": [
+        {
+          "text": "The assistant remembers a support language for the signed-in user across conversations and devices. For anonymous visitors it is remembered for that browser or device. If no preference exists, the first visitor message establishes its language. If the bot initiates a future conversation first, the initial language comes from the selected app language. Changing the app language or writing an occasional message in another language does not overwrite an established support preference."
+        },
+        {
+          "text": "To change the saved support language, explicitly ask the assistant to reply in the language you want. The new preference applies to later replies and future conversations."
+        }
+      ],
+      "outcome": "The support language and the app's interface language are separate preferences.",
+      "cautions": [],
+      "related": [],
+      "labels": {},
+      "evidence": [
+        "backend/src/lib/support-language.ts",
+        "backend/src/routes/crisp-bot.ts",
+        "src/lib/support-account-sync.ts",
+        "supabase/migrations/20261105000300_support_language_preferences.sql"
+      ]
+    },
     {
       "id": "account-and-booking",
       "kind": "explanation",

@@ -1,6 +1,7 @@
 import { Crisp } from 'crisp-sdk-web';
 import { CRISP_WEBSITE_ID } from '@/lib/support-config';
 import { createSupportAccountSync } from '@/lib/support-account-sync';
+import { supportVisitorId } from '@/lib/support-visitor';
 
 let configured = false;
 let needsReset = false;
@@ -9,11 +10,16 @@ const accountSync = createSupportAccountSync({
   setToken: (token) => {
     if (configured) Crisp.session.setData({ 'attndio-context': token });
   },
+  visitorId: supportVisitorId,
+  setLanguageToken: (token) => {
+    if (configured) Crisp.session.setData({ 'attndio-language': token });
+  },
 });
 
 export const supportChat = {
   async show(locale: string) {
     if (typeof window === 'undefined') return;
+    accountSync.setLocale(locale);
     if (!configured) {
       Crisp.configure(CRISP_WEBSITE_ID, { autoload: false, locale });
       configured = true;
@@ -29,6 +35,7 @@ export const supportChat = {
       needsReset = false;
     }
     Crisp.chat.show();
+    void accountSync.refresh();
   },
   async open(locale: string) {
     await supportChat.show(locale);

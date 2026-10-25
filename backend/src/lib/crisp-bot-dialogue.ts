@@ -26,12 +26,13 @@ export function dialogueRequest(message: string, state: CrispDialogue): SupportB
     .toLowerCase()
     .replace(/[.!?]+$/g, '');
   // Do not send private dialogue bookkeeping to the selector/provider.
-  const { role, mode, platform, locale, account } = state.context;
+  const { role, mode, platform, locale, appLocale, account } = state.context;
   const context: SupportBotContext = {
     role,
     mode,
     platform,
     locale,
+    ...(appLocale ? { appLocale } : {}),
     ...(account ? { account } : {}),
   };
   const input = normalized.replace(/[’]/g, "'");

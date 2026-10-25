@@ -19,6 +19,8 @@ export type SupportBotContext = {
   mode?: 'booking' | 'attendance' | 'queue';
   platform?: 'web' | 'ios' | 'android';
   locale: string;
+  /** Current interface locale for navigation; independent of the saved support language. */
+  appLocale?: string;
   account?: SupportAccountContext;
 };
 
@@ -45,6 +47,8 @@ export type SupportBotReply = {
   kind:
     'guide' | 'answer' | 'clarify' | 'choices' | 'no_answer' | 'handoff' | 'stopped' | 'greeting';
   text: string;
+  /** Language of authored copy; AI answers use the saved preference, reviewed copy starts in English. */
+  textLocale?: string;
   engine: 'ai' | 'knowledge';
   sourceRevision: string;
   sourceIds?: string[];

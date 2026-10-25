@@ -4,6 +4,7 @@ import { sql } from '../db';
 import { isAdmin } from '../lib/orgs';
 import { crispBot, crispBotReady, parseCrispEvent, validWebhookKey } from '../lib/crisp-bot';
 import { getCrispBotControl, setCrispBotsEnabled } from '../lib/crisp-bot-settings';
+import { normalizeSupportLocale, supportLanguageContext } from '../lib/support-language';
 import {
   readSupportAccountContext,
   signSupportAccountContext,
@@ -45,6 +46,41 @@ export async function crispBotRoutes(app: FastifyInstance) {
     },
   );
   const contextRequests = new Map<string, { count: number; until: number }>();
+  app.post<{ Body: { visitor: string; locale: string } }>(
+    '/api/support/crisp/language',
+    {
+      bodyLimit: 512,
+      preHandler: async (request, reply) => {
+        if (request.headers.authorization) await app.requireAuth(request, reply);
+      },
+      schema: {
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['visitor', 'locale'],
+          properties: {
+            visitor: { type: 'string', pattern: '^[A-Za-z0-9_-]{20,80}$' },
+            locale: { type: 'string', maxLength: 35 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      if (!crispBotReady(config.crispBot))
+        return reply.code(503).send({ error: 'support_unavailable' });
+      const locale = normalizeSupportLocale(request.body.locale);
+      if (!locale) return reply.code(400).send({ error: 'invalid_support_language' });
+      const quotaKey = 'language:' + (request.userId || request.ip),
+        now = Date.now();
+      for (const [key, value] of contextRequests)
+        if (value.until <= now) contextRequests.delete(key);
+      const quota = contextRequests.get(quotaKey) ?? { count: 0, until: now + 60_000 };
+      if (quota.count >= 30) return reply.code(429).send({ error: 'support_context_busy' });
+      contextRequests.set(quotaKey, { ...quota, count: quota.count + 1 });
+      return supportLanguageContext(request.userId || null, request.body.visitor, locale);
+    },
+  );
   app.post<{ Body: { session: string } }>(
     '/api/support/crisp/context',
     {

@@ -2,20 +2,25 @@ import Constants from 'expo-constants';
 import { requireOptionalNativeModule } from 'expo';
 import { CRISP_WEBSITE_ID } from '@/lib/support-config';
 import { createSupportAccountSync } from '@/lib/support-account-sync';
+import { supportVisitorId } from '@/lib/support-visitor';
 
 let sdk: typeof import('crisp-sdk-react-native') | undefined;
 let needsReset = false;
 const accountSync = createSupportAccountSync({
   sessionId: () => sdk?.getSessionIdentifier() ?? null,
   setToken: (token) => sdk?.setSessionString('attndio-context', token),
+  visitorId: supportVisitorId,
+  setLanguageToken: (token) => sdk?.setSessionString('attndio-language', token),
 });
 
 export const supportChat = {
-  async show(_locale: string) {
+  async show(locale: string) {
+    accountSync.setLocale(locale);
     // The app renders its own persistent bubble on native. Do not import the
     // native SDK until the person opens chat.
   },
-  async open(_locale: string) {
+  async open(locale: string) {
+    accountSync.setLocale(locale);
     if (Constants.appOwnership === 'expo') throw new Error('support_build_required');
     if (!sdk) {
       // A development build can predate the dependency too. Probe without

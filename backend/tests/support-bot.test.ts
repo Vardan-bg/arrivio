@@ -75,6 +75,14 @@ it('asks for missing context and refuses incompatible mode or role', async () =>
     await supportBotReply({ ...request, context: { ...context, role: 'user' } }),
   ).toMatchObject({ kind: 'no_answer' });
 });
+it('keeps navigation in the actual app locale when the saved chat language differs', async () => {
+  const result = await supportBotReply({
+    message: 'Show instructions',
+    guideId: 'create-booking-or-event',
+    context: { role: 'owner', locale: 'fr', appLocale: 'en' },
+  });
+  expect(result.guide?.steps[0].href).toBe('/en/owner');
+});
 it('uses a verified available role without asking the signed-in owner to repeat it', async () => {
   const now = Date.now();
   const result = await supportBotReply({
