@@ -9,6 +9,9 @@ export const tenantContract = {
     'attendance_pages',
     'attendance_page_revisions',
     'clients',
+    'crisp_bot_conversations',
+    'crisp_bot_events',
+    'crisp_bot_settings',
     'device_tokens',
     'discovery_changes',
     'discovery_channel_checks',
@@ -32,6 +35,8 @@ export const tenantContract = {
     'slot_watches',
     'subscription_promotion_campaigns',
     'subscription_promotions',
+    'support_chat_identities',
+    'support_language_preferences',
   ],
   publicMetadata: [
     'attendance_occurrences',
