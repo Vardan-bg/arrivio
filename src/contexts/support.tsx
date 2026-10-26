@@ -14,7 +14,22 @@ export function SupportProvider({ children }: PropsWithChildren) {
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const accountId = user?.id ?? null;
   useEffect(() => {
-    if (!isLoading) void session.show(accountId, locale).catch(() => {});
+    if (isLoading) return;
+    let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const show = () => {
+      if (cancelled) return;
+      attempts++;
+      void session.show(accountId, locale).catch(() => {
+        if (!cancelled && attempts < 3) retry = setTimeout(show, attempts * 1000);
+      });
+    };
+    show();
+    return () => {
+      cancelled = true;
+      if (retry) clearTimeout(retry);
+    };
   }, [accountId, isLoading, locale]);
 
   return (

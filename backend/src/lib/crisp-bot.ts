@@ -177,11 +177,16 @@ export function createCrispBot(
       let reason: string | null = null;
       let pending = false;
       let explicitControl: ReturnType<typeof supportControlIntent> = null;
-      if (event.event === 'message:received' && !own) reason = 'human_or_other_automation';
+      // Delayed hooks cannot undo an explicit resume; removal still purges history.
+      const afterResume =
+        Number(messageEvent ? event.data.timestamp : event.timestamp) >=
+        Number(conversation.resumed_at);
+      if (afterResume && event.event === 'message:received' && !own)
+        reason = 'human_or_other_automation';
       if (event.event === 'session:removed') reason = 'removed';
-      if (event.event === 'session:set_state' && event.data.state === 'resolved')
+      if (afterResume && event.event === 'session:set_state' && event.data.state === 'resolved')
         reason = 'resolved';
-      if (event.event === 'message:send') {
+      if (afterResume && event.event === 'message:send') {
         const text = typeof event.data.content === 'string' ? event.data.content.trim() : '';
         if (event.data.from !== 'user') reason = 'human_or_other_automation';
         else {
@@ -490,13 +495,6 @@ export function createCrispBot(
         } else {
           delete turn.context.cooldownUntil;
         }
-        if (result.kind === 'handoff' || result.kind === 'stopped')
-          await tx`update crisp_bot_conversations set disabled = true, reason = ${result.kind === 'handoff' ? 'human_requested' : 'visitor_stop'} where website_id = ${settings.websiteId} and session_id = ${job.session_id}`;
-        turn.context.lastAnsweredFingerprint = Number(input.fingerprint);
-        await tx`update crisp_bot_conversations set context = ${tx.json(turn.context)},
-          pending_guide = ${turn.context.walkthrough?.guideId ?? result.guide?.id ?? (result.kind === 'clarify' ? (result.topics?.[0]?.id ?? job.pending_guide) : null)},
-          choices = ${tx.json((result.topics ?? []).map((topic) => topic.id))}, updated_at = now()
-          where website_id = ${settings.websiteId} and session_id = ${job.session_id}`;
         await tx`update crisp_bot_events set status = 'sending', response = ${encrypt(content)}, fingerprint = ${fingerprint}
           where event_key = ${job.event_key}`;
         return true;
@@ -507,10 +505,37 @@ export function createCrispBot(
       }
       job.fingerprint = String(fingerprint);
       const dispatched = await sql.begin(async (tx) => {
-        const control = await lockCrispBotControl(tx, settings.websiteId);
-        if (!control.enabled || String(control.revision) !== job.workspace_revision) return false;
-        // Keep the shared lock until delivery is reconciled. A successful pause response
-        // therefore means no old send can start later; an already-started request settles first.
+        const workspaceControl = await lockCrispBotControl(tx, settings.websiteId);
+        if (
+          !workspaceControl.enabled ||
+          String(workspaceControl.revision) !== job.workspace_revision
+        )
+          return false;
+        const [current] = await tx`select disabled, reason, revision from crisp_bot_conversations
+          where website_id=${settings.websiteId} and session_id=${job.session_id} for update`;
+        const [event] = await tx`select status from crisp_bot_events
+          where event_key=${job.event_key} for update`;
+        if (
+          !current ||
+          !allowed(job.session_id) ||
+          String(current.revision) !== String(job.revision) ||
+          event?.status !== 'sending' ||
+          (current.disabled &&
+            !(
+              control &&
+              current.reason === (control === 'handoff' ? 'human_requested' : 'visitor_stop')
+            ))
+        )
+          return false;
+        if (result.kind === 'handoff' || result.kind === 'stopped')
+          await tx`update crisp_bot_conversations set disabled = true, reason = ${result.kind === 'handoff' ? 'human_requested' : 'visitor_stop'} where website_id = ${settings.websiteId} and session_id = ${job.session_id}`;
+        // Suppressed replies must not advance walkthroughs or answered-message markers.
+        turn.context.lastAnsweredFingerprint = Number(input.fingerprint);
+        await tx`update crisp_bot_conversations set context = ${tx.json(turn.context)},
+          pending_guide = ${turn.context.walkthrough?.guideId ?? result.guide?.id ?? (result.kind === 'clarify' ? (result.topics?.[0]?.id ?? job.pending_guide) : null)},
+          choices = ${tx.json((result.topics ?? []).map((topic) => topic.id))}, updated_at = now()
+          where website_id = ${settings.websiteId} and session_id = ${job.session_id}`;
+        // A pause waits for an already-started send; no stale send can start after its acknowledgment.
         sending = true;
         await client().sendMessage(job.session_id, {
           content,
@@ -544,13 +569,21 @@ export function createCrispBot(
   async function maintain() {
     if (!crispBotReady(settings)) return;
     await sql.begin(async (tx) => {
-      // Interrupted claims never retry: the network may already have accepted a reply.
-      const stale = await tx`update crisp_bot_events set status = 'uncertain', payload = null
-        where website_id = ${settings.websiteId} and status in ('processing','sending')
-          and claimed_at < now() - interval '2 minutes' returning session_id`;
-      for (const item of stale)
-        await tx`update crisp_bot_conversations set disabled = true, reason = 'interrupted', revision = revision + 1
-        where website_id = ${settings.websiteId} and session_id = ${item.session_id}`;
+      // Lock conversations before events, as delivery does; skip a send still settling.
+      const stale = await tx`select c.session_id from crisp_bot_conversations c
+        where c.website_id=${settings.websiteId} and exists (
+          select 1 from crisp_bot_events e where e.website_id=c.website_id and e.session_id=c.session_id
+          and e.status in ('processing','sending') and e.claimed_at < now()-interval '2 minutes'
+        ) for update of c skip locked`;
+      for (const item of stale) {
+        const interrupted = await tx`update crisp_bot_events set status='uncertain', payload=null
+          where website_id=${settings.websiteId} and session_id=${item.session_id}
+          and status in ('processing','sending') and claimed_at < now()-interval '2 minutes'
+          returning event_key`;
+        if (interrupted.length)
+          await tx`update crisp_bot_conversations set disabled = true, reason = 'interrupted', revision = revision + 1
+          where website_id = ${settings.websiteId} and session_id = ${item.session_id}`;
+      }
       await tx`update crisp_bot_events e set status = 'suppressed', payload = null
         from crisp_bot_conversations c where e.website_id = ${settings.websiteId}
         and e.website_id = c.website_id and e.session_id = c.session_id and e.status = 'pending'

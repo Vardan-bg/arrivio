@@ -437,6 +437,41 @@ it('requires explicit authorized resume and never revives an old pending questio
   await bot.processNext();
   expect(client.sendMessage).toHaveBeenCalledTimes(1);
 });
+it.each([
+  ['operator reply', 'message:received', 'I will help'],
+  ['visitor stop', 'message:send', 'stop'],
+  ['human request', 'message:send', 'human'],
+  ['resolved state', 'session:set_state', 'resolved'],
+])('ignores a delayed pre-resume %s', async (_label, name, content) => {
+  await receive('earlier question');
+  const old = event(content, name);
+  old.timestamp = Date.now() - 10_000;
+  old.data.timestamp = old.timestamp;
+  messages.push(old.data);
+  expect(await bot.setEnabled(session, false)).toBe(true);
+  expect(await bot.setEnabled(session, true)).toBe(true);
+  await bot.ingest({ ...old, data: { ...old.data, state: 'resolved' } });
+  const [conversation] =
+    await sql`select disabled, reason from crisp_bot_conversations where website_id=${websiteId} and session_id=${session}`;
+  expect(conversation).toMatchObject({ disabled: false, reason: null });
+  await receive('fresh question');
+  await bot.processNext();
+  expect(client.sendMessage).toHaveBeenCalledTimes(1);
+});
+it('purges a delayed removal even when the conversation was resumed later', async () => {
+  await receive('private earlier question');
+  await bot.setEnabled(session, false);
+  await bot.setEnabled(session, true);
+  const old = event('', 'session:removed');
+  old.timestamp = Date.now() - 10_000;
+  await bot.ingest(old);
+  const [conversation] =
+    await sql`select disabled, reason from crisp_bot_conversations where website_id=${websiteId} and session_id=${session}`;
+  const jobs =
+    await sql`select payload, response from crisp_bot_events where website_id=${websiteId}`;
+  expect(conversation).toMatchObject({ disabled: true, reason: 'removed' });
+  expect(jobs.every((job) => !job.payload && !job.response)).toBe(true);
+});
 it('checks assignment again immediately before preparing a reply', async () => {
   await receive();
   vi.mocked(client.getConversation)
@@ -471,6 +506,99 @@ it('allows an administrator to pause a conversation during generation', async ()
   });
   await bot.processNext();
   expect(client.sendMessage).not.toHaveBeenCalled();
+});
+it.each(['pause', 'new message'])(
+  'discards prepared reply/progress when a %s wins before dispatch',
+  async (interruption) => {
+    await receive();
+    const originalBegin = sql.begin.bind(sql);
+    let paused = false;
+    const begin = vi.spyOn(sql, 'begin').mockImplementation((async (...args: unknown[]) => {
+      const result = await Reflect.apply(originalBegin, sql, args);
+      const [job] = await sql`select status from crisp_bot_events where website_id=${websiteId}`;
+      if (!paused && result === true && job?.status === 'sending') {
+        paused = true;
+        if (interruption === 'pause') expect(await bot.setEnabled(session, false)).toBe(true);
+        else await receive('new question');
+      }
+      return result;
+    }) as typeof sql.begin);
+    try {
+      await bot.processNext();
+      expect(paused).toBe(true);
+      expect(client.sendMessage).not.toHaveBeenCalled();
+      const [conversation] = await sql`select context from crisp_bot_conversations
+      where website_id=${websiteId} and session_id=${session}`;
+      expect(conversation.context).not.toHaveProperty('lastAnsweredFingerprint');
+    } finally {
+      begin.mockRestore();
+    }
+  },
+);
+it('acknowledges a conversation pause only after an already-started send settles', async () => {
+  await receive();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const originalSend = vi.mocked(client.sendMessage).getMockImplementation()!;
+  vi.mocked(client.sendMessage).mockImplementation(async (...args) => {
+    await gate;
+    return originalSend(...args);
+  });
+  const processing = bot.processNext();
+  await vi.waitFor(() => expect(client.sendMessage).toHaveBeenCalledTimes(1));
+  let acknowledged = false;
+  let pause = Promise.resolve();
+  try {
+    await expect(
+      sql.begin(async (tx) => {
+        await tx`select 1 from crisp_bot_conversations
+        where website_id=${websiteId} and session_id=${session} for update nowait`;
+      }),
+    ).rejects.toMatchObject({ code: '55P03' });
+    pause = bot.setEnabled(session, false).then(() => {
+      acknowledged = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(acknowledged).toBe(false);
+  } finally {
+    release();
+    await Promise.all([processing, pause]);
+  }
+  const [job] = await sql`select status from crisp_bot_events where website_id=${websiteId}`;
+  expect(job.status).toBe('sent');
+  expect(acknowledged).toBe(true);
+});
+it('does not interrupt an aged claim while its send is still settling', async () => {
+  await receive();
+  answer.mockImplementationOnce(async () => {
+    await sql`update crisp_bot_events set claimed_at=now()-interval '3 minutes'
+      where website_id=${websiteId} and session_id=${session}`;
+    return { kind: 'greeting', text: 'Hello', engine: 'knowledge', sourceRevision: 'test' };
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const originalSend = vi.mocked(client.sendMessage).getMockImplementation()!;
+  vi.mocked(client.sendMessage).mockImplementation(async (...args) => {
+    await gate;
+    return originalSend(...args);
+  });
+  const processing = bot.processNext();
+  await vi.waitFor(() => expect(client.sendMessage).toHaveBeenCalledTimes(1));
+  try {
+    await bot.maintain();
+    const [job] = await sql`select status from crisp_bot_events where website_id=${websiteId}`;
+    const [conversation] = await sql`select disabled from crisp_bot_conversations
+      where website_id=${websiteId} and session_id=${session}`;
+    expect(job.status).toBe('sending');
+    expect(conversation.disabled).toBe(false);
+  } finally {
+    release();
+    await processing;
+  }
 });
 it('keeps reviewed walkthrough progress in the database across worker recreation', async () => {
   answer.mockImplementation((request) =>

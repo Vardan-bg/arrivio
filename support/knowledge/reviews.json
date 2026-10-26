@@ -58,16 +58,16 @@
       "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
     },
     "support-language": {
-      "revision": "4080c01f13a930c69f66f2399f1e8e40d104d2f0b8f9e2d06f56f01238f4f8f0",
-      "note": "Reviewed account context and private continuity/email response changes. User-wide language remains independent of conversation identity, and account email/token are excluded from model context."
+      "revision": "c9322bcf49cd260cf7e23d90c2090c8db9091abdf18534367415b3c15cf13aa8",
+      "note": "Reviewed shared account synchronizer change and credential detection used by language helpers; initial/saved language and explicit language-switch semantics are unchanged."
     },
     "support-history": {
-      "revision": "fd1a0256dd8beb7ea182e5d7fc7f0d1e16ae1d6e05400e82f32dc021cbb3c802",
-      "note": "Verified per-account chat history, backend account email prefill, immediate logout invalidation, anonymous scope and no merging of old sessions. Live desktop/phone and account-B switching checks passed."
+      "revision": "778dae2ca1977f78abef818eb06aff52ddda89ea552c4e73c95af471281056c7",
+      "note": "Reviewed stable account history and email prefill against post-await role context checks and bounded same-account startup retries; account switching still clears identity and histories remain separate."
     }
   },
   "product": {
-    "revision": "6725cfc32c16158397e5e6313f31db3aa757ff10b69a1e4b366dc0d2febfad13",
-    "note": "Reviewed account-specific Crisp history continuity and account email prefill. Immediate sign-out invalidation protects history boundaries; no navigation, language, entitlement or promotional changes."
+    "revision": "c656a0fb7968a8180b588af2980c769f3aa7052d8df2c4b865493bc73695d1cf",
+    "note": "Reviewed final pause/send serialization, delayed pre-resume events, unsent progress handling, credential guards, localized direct handoff and bounded startup retry fixes. Existing workflow paths, labels, roles, plans and saved language behavior remain valid."
   }
 }

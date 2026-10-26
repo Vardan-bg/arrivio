@@ -50,8 +50,8 @@ Router: iOS + Android + Web + installable PWA). International from day one
   review stamps automatically to make the gate green. Code, guide reviews and the
   generated backend bundle belong in the same commit. `check`, root build commands,
   pre-commit (including the staged index) and the Support knowledge CI enforce it.
-  Hashes signal required review; they do not prove semantic truth. Live Crisp
-  bot replies remain disabled until the later gates in `docs/SUPPORT_BOTS_PLAN.md`.
+  Hashes signal required review; they do not prove semantic truth. Crisp activation
+  uses `CRISP_BOT_MODE` and the admin master switch; knowledge updates never change them.
 
 ## Local database (dev / tests)
 

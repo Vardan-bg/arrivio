@@ -12,6 +12,14 @@ export default defineConfig({
     hookTimeout: 30_000,
     env: {
       PAYMENT_PROVIDER: 'mock',
+      // Support tests use an isolated workspace and never need real Crisp credentials.
+      CRISP_BOT_MODE: 'pilot',
+      CRISP_WEBSITE_ID: '00000000-0000-4000-8000-000000000001',
+      CRISP_TOKEN_IDENTIFIER: 'test-identifier',
+      CRISP_TOKEN_KEY: 'test-key',
+      CRISP_WEBHOOK_KEY: 'test-webhook-key-with-at-least-32-characters',
+      CRISP_BOT_ENCRYPTION_KEY: 'test-encryption-key-with-at-least-32-characters',
+      CRISP_BOT_SESSION_ALLOWLIST: '',
       // Keep the amount-verification path active in tests; backend/.env sets
       // AMERIA_TEST_OVERRIDE=true for local sandbox runs, which skips it.
       AMERIA_TEST_OVERRIDE: 'false',

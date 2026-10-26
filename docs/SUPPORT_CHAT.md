@@ -70,6 +70,8 @@ An explicit visitor request pauses immediately and queues one durable acknowledg
 later visitor messages cannot resume automation or erase that acknowledgment. Negated,
 quoted and hypothetical requests do not pause the bot. Operator takeover still suppresses
 the acknowledgment. The bot does not assign an agent or promise response times.
+Recognized Spanish, French, Russian and Armenian direct requests also pause replies;
+the literal command “human” remains available in every chat language.
 It also checks Crisp state, assignment, recent typing,
 and the latest messages before and after generation. The visitor message must
 match Crisp's authoritative content/fingerprint. Missing history, another bot,
@@ -77,6 +79,9 @@ blocked/resolved conversations, API failures or uncertain delivery pause the bot
 Website Hooks cannot report an operator merely opening the conversation. Remote
 takeover and an outbound request can still race after the final check; no remote
 API supplies a shared transaction with our database.
+Local conversation pauses hold the conversation lock through dispatch/reconciliation,
+so their acknowledgment waits for an already-started send. Delayed controls older than
+an authorized resume are ignored; deletion hooks still purge the conversation.
 
 Each outbound reply is frozen with a numeric fingerprint and self markers before
 network submission. Delivery is confirmed through a single-message lookup.
@@ -85,9 +90,9 @@ webhook is not repaired by polling all workspace conversations. Up to 20 replies
 per conversation/hour are allowed. The limit sends one temporary cooldown notice and
 accepts new questions automatically after the quota window clears; explicit human/stop
 controls remain available. Attachments or oversized text receive a text-only limitation
-without disabling the chat. Source copy is English; generated factual replies use the
-visitor's language. Full localization of deterministic replies and native device proof
-remain release work.
+without disabling the chat. Source copy is English; reviewed copy and generated replies
+use the saved support language, with reviewed English fallback during translation
+outages. Physical native-device proof remains release work.
 
 Visitors may give role, event type and platform together (for example, “I'm an
 owner using attendance on Android”). These remain self-described relevance hints.
@@ -267,7 +272,11 @@ Web sets the continuity token before loading Crisp; native sets it before showin
 chat. Both prefill the account email before opening chat and clear the token before
 resetting on sign-out/account changes. Switching accounts restores the new account's
 own history and email. Requests
-from a previous account are discarded, failed identity requests can be retried,
+from a previous account are discarded, including responses pending a native session read.
+Startup makes at most three attempts after transient failures; retries are cancelled on
+account/locale changes or unmount. Credential filtering includes API keys, recovery URLs
+and quoted JSON credential fields before language detection, history or answer generation.
+Failed identity requests can be retried,
 and signed-in chat does not silently start an anonymous history when identity is
 unavailable. Anonymous sessions remain device-specific. A missing ownership marker
 resets an old session before first use. Crisp's own cookie/privacy behavior applies.

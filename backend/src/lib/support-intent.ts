@@ -1,9 +1,16 @@
+const localizedHandoff = [
+  /^(?:quiero|necesito|quisiera)(?: hablar con)? (?:un |una )?(?:humano|humana|persona|agente)(?:,? por favor)?$/u,
+  /^je (?:veux|voudrais|souhaite)(?: parler (?:à|avec))? (?:un |une )?(?:humain|personne|agent)(?:,? s'il vous plaît)?$/u,
+  /^(?:(?:я )?хочу (?:поговорить|говорить) с|соедините (?:меня )?с) (?:человеком|оператором)(?:,? пожалуйста)?$/u,
+  /^(?:ուզում եմ խոսել (?:մարդու|օպերատորի) հետ|(?:կապիր|կապեք) ինձ (?:մարդու|օպերատորի) հետ)(?:,? խնդրում եմ)?$/u,
+];
+
 /** Control decisions are shared by the inbox and answer engine. Never match quoted or negated requests. */
 export function supportControlIntent(message: string): 'handoff' | 'stopped' | null {
   const text = message
     .normalize('NFKC')
     .toLowerCase()
-    .replace(/[’]/g, "'")
+    .replace(/[‘’]/g, "'")
     .replace(/\s+/g, ' ')
     .trim();
   if (
@@ -12,7 +19,9 @@ export function supportControlIntent(message: string): 'handoff' | 'stopped' | n
     )
   )
     return 'stopped';
-  const unquoted = text.replace(/["“][^"”]*["”]/g, '').replace(/(^|\s)'[^']+'/g, '$1');
+  const unquoted = text.replace(/["“«`][^"”»`]*["”»`]/g, '').replace(/(^|\s)'[^']+'/g, '$1');
+  const direct = unquoted.replace(/^[¿¡]+|[.!?։]+$/gu, '').trim();
+  if (localizedHandoff.some((pattern) => pattern.test(direct))) return 'handoff';
   // Questions about takeover and statements declining it are not requests to transfer.
   if (/^(?:if|suppose|why|when|what if|do i|would i|should i|are you|is this)\b/.test(unquoted))
     return null;
@@ -33,7 +42,7 @@ export function supportControlIntent(message: string): 'handoff' | 'stopped' | n
 
 /** Public password instructions are allowed; credential values never enter model context/history. */
 export function containsSupportSecret(text: string): boolean {
-  return /(?:my )?password\s*(?:is\b|[:=])|authorization\s*:|bearer\s+|(?:token|secret|otp|recovery code)\s*[:=]|card number|(?:https?:\/\/\S*[?&#](?:token|code|key)=)/i.test(
+  return /(?:my )?password["']?\s*(?:is\b|[:=])|authorization["']?\s*:|bearer\s+|(?:api[_ -]?key|token(?:[_ -]hash)?|secret|otp|recovery code)["']?\s*(?:is\b|[:=])|card number|(?:https?:\/\/\S*[?&#](?:token|code|key)=)/i.test(
     text,
   );
 }

@@ -64,8 +64,8 @@ export function createSupportAccountSync(adapter: Adapter) {
           method: 'POST',
           body: { session },
         });
-        if (revision === expectedRevision && (await adapter.sessionId()) === session)
-          adapter.setToken(token);
+        const currentSession = await adapter.sessionId();
+        if (revision === expectedRevision && currentSession === session) adapter.setToken(token);
       } catch {
         /* Offline or expired auth must not prevent opening support. Old tokens expire. */
       }

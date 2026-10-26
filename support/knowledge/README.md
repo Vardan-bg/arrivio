@@ -4,7 +4,7 @@ Source: `guides.json`. Review records: `reviews.json`. Generated runtime bundle:
 `backend/src/shared/support-knowledge.generated.json`. Broader plan:
 [`docs/SUPPORT_BOTS_PLAN.md`](../../docs/SUPPORT_BOTS_PLAN.md).
 
-The catalog contains six procedural workflows and three general explanations.
+The catalog combines procedural workflows with general product explanations.
 The live Crisp bot uses these reviewed entries; multilingual evaluation,
 release selection and native-device workflow evidence remain separate work.
 

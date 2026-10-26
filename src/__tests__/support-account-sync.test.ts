@@ -55,6 +55,29 @@ it('waits for the SDK session and rejects a response belonging to a reset conver
   expect(adapter.setToken).not.toHaveBeenCalledWith('wrong-session');
   sync.start(null);
 });
+it('discards role context if sign-out occurs during the final native session read', async () => {
+  let finish!: (session: string | null) => void;
+  jest.mocked(apiFetch).mockResolvedValue({ token: 'previous-account-roles' });
+  const adapter = {
+    sessionId: jest
+      .fn<Promise<string | null> | string, []>()
+      .mockReturnValueOnce('session_test')
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      ),
+    setToken: jest.fn(),
+  };
+  const sync = createSupportAccountSync(adapter);
+  sync.start('account-a');
+  await jest.advanceTimersByTimeAsync(0);
+  sync.start(null);
+  finish('session_test');
+  await jest.advanceTimersByTimeAsync(0);
+  expect(adapter.setToken).not.toHaveBeenCalledWith('previous-account-roles');
+});
 it('provides anonymous identity and selected app locale before any Crisp conversation exists', async () => {
   jest.mocked(apiFetch).mockResolvedValue({ token: 'signed-language' });
   const adapter = {

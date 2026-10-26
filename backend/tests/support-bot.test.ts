@@ -105,15 +105,24 @@ it('uses a verified available role without asking the signed-in owner to repeat 
   expect(result).toMatchObject({ kind: 'guide', guide: { id: 'publish-attendance-page' } });
 });
 
-it.each(['I want a human', 'talk to a person', 'human please'])(
-  'honors %s without making a false transfer claim',
-  async (message) => {
-    const answer = await supportBotReply({ message, context });
-    expect(answer.kind).toBe('handoff');
-    expect(answer.text).toContain('assistant is paused');
-    expect(chatWithProvider).not.toHaveBeenCalled();
-  },
-);
+it.each([
+  'I want a human',
+  'talk to a person',
+  'human please',
+  'Quiero hablar con una persona',
+  'Necesito hablar con un agente, por favor',
+  'Je veux parler à un humain',
+  'Je voudrais parler avec une personne',
+  'Хочу поговорить с человеком',
+  'Соедините меня с оператором, пожалуйста',
+  'Ուզում եմ խոսել մարդու հետ',
+  'Կապիր ինձ օպերատորի հետ',
+])('honors %s without making a false transfer claim', async (message) => {
+  const answer = await supportBotReply({ message, context });
+  expect(answer.kind).toBe('handoff');
+  expect(answer.text).toContain('assistant is paused');
+  expect(chatWithProvider).not.toHaveBeenCalled();
+});
 
 it('distinguishes identity, operator configuration and reminder requests from human takeover', async () => {
   expect((await supportBotReply({ message: 'Are you a real human?', context })).kind).toBe(
@@ -128,14 +137,40 @@ it('distinguishes identity, operator configuration and reminder requests from hu
   expect((await supportBotReply({ message: 'stop', context })).kind).toBe('stopped');
 });
 
-it.each(['My password is SECRET', 'Please refund my payment', 'token=RECOVERY'])(
-  'keeps unsupported sensitive requests out of model calls: %s',
+it.each([
+  'No quiero hablar con una persona',
+  '¿Cómo añado un operador?',
+  'Alguien dijo "Quiero hablar con una persona"',
+  'Someone said «I want a human»',
+  'Someone said ‘I want a human’',
+  'Someone said `I want a human`',
+  'Je ne veux pas parler à un humain',
+  'Comment ajouter un opérateur ?',
+  'Кто-то сказал "хочу поговорить с человеком"',
+  'Не хочу говорить с оператором',
+  'Չեմ ուզում խոսել մարդու հետ',
+])(
+  'does not turn a localized question, quotation or refusal into takeover: %s',
   async (message) => {
-    vi.mocked(resolveAiProviders).mockReturnValue([provider]);
-    expect((await supportBotReply({ message, context })).kind).toBe('no_answer');
-    expect(chatWithProvider).not.toHaveBeenCalled();
+    expect((await supportBotReply({ message, context })).kind).not.toBe('handoff');
   },
 );
+
+it.each([
+  'My password is SECRET',
+  'Please refund my payment',
+  'token=RECOVERY',
+  'My API key: DO_NOT_SEND_TO_MODEL',
+  'api_key=DO_NOT_SEND_TO_MODEL',
+  '{"password":"DO_NOT_SEND_TO_MODEL"}',
+  '{"api_key":"DO_NOT_SEND_TO_MODEL"}',
+  'https://example.invalid/auth?token_hash=DO_NOT_SEND_TO_MODEL&type=recovery',
+  'https://example.invalid/auth#access_token=DO_NOT_SEND_TO_MODEL',
+])('keeps unsupported sensitive requests out of model calls: %s', async (message) => {
+  vi.mocked(resolveAiProviders).mockReturnValue([provider]);
+  expect((await supportBotReply({ message, context })).kind).toBe('no_answer');
+  expect(chatWithProvider).not.toHaveBeenCalled();
+});
 
 it('uses AI only to select a valid guide and discards any generated answer or URL', async () => {
   vi.mocked(resolveAiProviders).mockReturnValue([provider]);
