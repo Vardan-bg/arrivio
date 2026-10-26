@@ -2,6 +2,48 @@
   "schemaVersion": 1,
   "guides": [
     {
+      "id": "support-history",
+      "kind": "explanation",
+      "status": "approved",
+      "title": "Support chat history across devices",
+      "summary": "Restore the same support conversation when signed in on another device.",
+      "questions": [
+        "Why is my chat history different on my phone?",
+        "Can I continue this chat on another device?"
+      ],
+      "keywords": [
+        "chat history",
+        "conversation history",
+        "another device",
+        "phone",
+        "same account"
+      ],
+      "roles": ["user", "owner", "operator", "admin"],
+      "modes": [],
+      "platforms": ["web", "ios", "android"],
+      "prerequisites": [],
+      "sources": [
+        "backend/src/lib/support-chat-identity.ts",
+        "backend/src/routes/crisp-bot.ts",
+        "src/lib/support-account-sync.ts",
+        "src/lib/support-chat.web.ts",
+        "src/lib/support-chat.ts",
+        "src/lib/support-session.ts",
+        "supabase/migrations/20261105000400_support_chat_identities.sql"
+      ],
+      "steps": [
+        {
+          "text": "Sign in to the same account on each device to continue the same support conversation. Signing out disconnects that account's chat from the device without deleting its remote history. Signing back in restores it. Switching to another account switches to that account's own chat history. For signed-in accounts, the account email is supplied to support automatically so you do not need to enter it again."
+        },
+        {
+          "text": "Anonymous chat stays on that browser or device. Separate histories created before account-based chat continuity was added are not automatically combined. Refresh an older web page to load the current support integration."
+        }
+      ],
+      "outcome": "The same signed-in account restores its support conversation across devices.",
+      "cautions": [],
+      "related": ["support-language"]
+    },
+    {
       "id": "support-language",
       "kind": "explanation",
       "status": "approved",

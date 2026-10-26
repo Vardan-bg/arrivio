@@ -6,6 +6,7 @@ import { supportVisitorId } from '@/lib/support-visitor';
 
 let sdk: typeof import('crisp-sdk-react-native') | undefined;
 let needsReset = false;
+let activeIdentity: string | null | undefined;
 const accountSync = createSupportAccountSync({
   sessionId: () => sdk?.getSessionIdentifier() ?? null,
   setToken: (token) => sdk?.setSessionString('attndio-context', token),
@@ -34,17 +35,26 @@ export const supportChat = {
       loaded.configure(CRISP_WEBSITE_ID);
       sdk = loaded;
     }
-    if (needsReset) {
+    const identity = await accountSync.identity();
+    const token = identity?.token ?? null;
+    const identityChanged = activeIdentity !== undefined && activeIdentity !== token;
+    sdk.setTokenId(token);
+    if (needsReset || identityChanged || (activeIdentity === undefined && token !== null)) {
       sdk.resetSession();
       needsReset = false;
     }
+    activeIdentity = token;
+    if (identity?.email) sdk.setUserEmail(identity.email);
     sdk.show();
     void accountSync.refresh();
   },
   reset() {
     accountSync.reset();
-    if (sdk) sdk.resetSession();
-    else needsReset = true;
+    if (sdk) {
+      sdk.setTokenId(null);
+      activeIdentity = null;
+      sdk.resetSession();
+    } else needsReset = true;
   },
   syncAccount: accountSync.start,
 };

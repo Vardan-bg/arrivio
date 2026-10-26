@@ -251,12 +251,34 @@ The native adapter probes `ExpoCrispSdk` with `requireOptionalNativeModule` befo
 importing the SDK, avoiding Expo's error overlay in builds that lack the module.
 Native chat uses the device language; web uses the app language at first open.
 
-Unsigned-in chat is anonymous. Signed-in chat includes only the verified role/plan
-snapshot described above, with no profile email, phone, app authentication token,
-or cross-device continuity token. Users may supply contact
-details in Crisp. Sessions persist on the same device for the same app account;
-sign-out/account switches reset them. A missing ownership marker resets an old
-session before first use. Crisp's own cookie/privacy behavior still applies.
+Unsigned-in chat is anonymous. Signed-in chat attaches the verified role/plan
+snapshot described above and restores the account's Crisp history across devices.
+`POST /api/support/crisp/identity` authenticates the app session and returns only
+that account's private random continuity token and account email for the configured workspace. The
+token is persisted in the backend-only `support_chat_identities` table, with RLS
+and no anon/authenticated privileges. Account IDs supplied by a client never select
+another token. Tokens are bearer credentials: keep them out of logs, session custom
+data and model inputs. The authenticated account email is supplied to Crisp's user
+email field so signed-in people are not asked for it again; it is not used as a
+continuity token and is not added to the bot's model context. No phone or app access
+token is sent to Crisp.
+
+Web sets the continuity token before loading Crisp; native sets it before showing
+chat. Both prefill the account email before opening chat and clear the token before
+resetting on sign-out/account changes. Switching accounts restores the new account's
+own history and email. Requests
+from a previous account are discarded, failed identity requests can be retried,
+and signed-in chat does not silently start an anonymous history when identity is
+unavailable. Anonymous sessions remain device-specific. A missing ownership marker
+resets an old session before first use. Crisp's own cookie/privacy behavior applies.
+
+Separate anonymous/device histories created before this feature are not automatically
+merged. Session merging is not enabled. Migration
+`20261105000400_support_chat_identities.sql` is additive and applied locally only;
+deploy it before the new backend. A code rollback may leave the table intact, keeping
+tokens stable for a later upgrade. Existing older clients continue with device-local
+sessions until updated. Native behavior is covered by adapter tests; a real-device
+native release still needs its own device check.
 
 In Crisp, disable **Lock the chatbox to website domain** for the mobile SDK
 (Settings → Website Settings → Chatbox & Email Settings → Chatbox Security).

@@ -2,11 +2,14 @@
 import { Crisp } from 'crisp-sdk-web';
 import { supportChat } from '@/lib/support-chat.web';
 import { CRISP_WEBSITE_ID } from '@/lib/support-config';
+import { apiFetch } from '@/lib/api-client';
 
 jest.mock('crisp-sdk-web', () => ({
   Crisp: {
     configure: jest.fn(),
     load: jest.fn(),
+    setTokenId: jest.fn(),
+    user: { setEmail: jest.fn() },
     session: {
       reset: jest.fn(),
       onLoaded: jest.fn(),
@@ -17,6 +20,8 @@ jest.mock('crisp-sdk-web', () => ({
   },
 }));
 jest.mock('@/lib/api-client', () => ({ apiFetch: jest.fn() }));
+beforeEach(() => jest.useFakeTimers({ doNotFake: ['setTimeout'] }));
+afterEach(() => jest.useRealTimers());
 
 it('shows the bubble without opening chat, then resets after injection and before opening', async () => {
   supportChat.reset();
@@ -38,4 +43,61 @@ it('shows the bubble without opening chat, then resets after injection and befor
   expect(Crisp.chat.close).toHaveBeenCalledTimes(1);
   expect(Crisp.chat.hide).not.toHaveBeenCalled();
   expect(Crisp.session.reset).toHaveBeenCalledTimes(2);
+});
+
+it('loads the signed-in account history using its backend token before opening Crisp', async () => {
+  supportChat.reset();
+  jest.clearAllMocks();
+  jest
+    .mocked(apiFetch)
+    .mockResolvedValue({ token: 'private-account-continuity-token', email: 'a@test.invalid' });
+  supportChat.syncAccount('account-a');
+  await supportChat.open('en');
+  expect(apiFetch).toHaveBeenCalledWith('/api/support/crisp/identity', { method: 'POST' });
+  expect(Crisp.setTokenId).toHaveBeenCalledWith('private-account-continuity-token');
+  expect(Crisp.user.setEmail).toHaveBeenCalledWith('a@test.invalid');
+  expect(jest.mocked(Crisp.user.setEmail).mock.invocationCallOrder[0]).toBeLessThan(
+    jest.mocked(Crisp.chat.open).mock.invocationCallOrder[0],
+  );
+  expect(jest.mocked(Crisp.setTokenId).mock.invocationCallOrder[0]).toBeLessThan(
+    jest.mocked(Crisp.load).mock.invocationCallOrder[0],
+  );
+  supportChat.syncAccount(null);
+  supportChat.reset();
+  expect(Crisp.setTokenId).toHaveBeenLastCalledWith();
+  expect(jest.mocked(Crisp.setTokenId).mock.invocationCallOrder.at(-1)).toBeLessThan(
+    jest.mocked(Crisp.session.reset).mock.invocationCallOrder.at(-1)!,
+  );
+});
+
+it('switches the history token and supplied email when another account signs in', async () => {
+  jest.clearAllMocks();
+  jest
+    .mocked(apiFetch)
+    .mockResolvedValue({ token: 'private-account-a-continuity-token', email: 'a@test.invalid' });
+  supportChat.syncAccount('account-a');
+  await supportChat.open('en');
+  expect(Crisp.setTokenId).toHaveBeenLastCalledWith('private-account-a-continuity-token');
+  supportChat.reset();
+  jest
+    .mocked(apiFetch)
+    .mockResolvedValue({ token: 'private-account-b-continuity-token', email: 'b@test.invalid' });
+  supportChat.syncAccount('account-b');
+  await supportChat.open('en');
+  expect(Crisp.setTokenId).toHaveBeenLastCalledWith('private-account-b-continuity-token');
+  expect(Crisp.user.setEmail).toHaveBeenLastCalledWith('b@test.invalid');
+  expect(Crisp.session.reset).toHaveBeenCalled();
+  supportChat.syncAccount(null);
+  supportChat.reset();
+});
+
+it('does not open another anonymous chat if account history cannot be loaded', async () => {
+  jest.clearAllMocks();
+  jest.mocked(apiFetch).mockRejectedValue(Error('offline'));
+  supportChat.syncAccount('account-offline');
+  await expect(supportChat.open('en')).rejects.toThrow('support_unavailable');
+  expect(Crisp.chat.open).not.toHaveBeenCalled();
+  expect(Crisp.load).not.toHaveBeenCalled();
+  supportChat.syncAccount(null);
+  supportChat.reset();
 });

@@ -13,38 +13,55 @@ type Store = {
 export function createSupportSession(adapter: ChatAdapter, store: Store) {
   let pending = Promise.resolve();
   let currentAccount: string | undefined;
+  let requestedAccount: string | null | undefined;
+  let revision = 0;
+  let resetRevision = -1;
   const key = 'support.account';
 
-  async function updateAccount(accountId: string | null) {
+  function clearChat(expectedRevision: number) {
+    if (resetRevision === expectedRevision) return;
+    adapter.reset();
+    resetRevision = expectedRevision;
+  }
+
+  async function updateAccount(accountId: string | null, expectedRevision: number) {
     const account = accountId ?? 'anonymous';
     const previous = currentAccount ?? (await store.get(key));
-    if (previous !== account) adapter.reset();
+    if (expectedRevision !== revision) return false;
+    if (previous !== account) clearChat(expectedRevision);
     adapter.syncAccount?.(accountId);
     currentAccount = account;
     await store.set(key, account);
+    return expectedRevision === revision;
   }
 
-  function enqueue(operation: () => Promise<void>) {
-    const next = pending.then(operation);
+  function enqueue(accountId: string | null, operation: () => Promise<void>) {
+    if (requestedAccount !== accountId) {
+      const changed = requestedAccount !== undefined;
+      requestedAccount = accountId;
+      revision++;
+      // Invalidate an in-flight identity request immediately, before waiting
+      // for the old account's network request or queued open to finish.
+      if (changed) clearChat(revision);
+    }
+    const expectedRevision = revision;
+    const next = pending.then(async () => {
+      if (expectedRevision !== revision) return;
+      if (await updateAccount(accountId, expectedRevision)) await operation();
+    });
     pending = next.catch(() => {});
     return next;
   }
 
   return {
     show(accountId: string | null, locale: string) {
-      return enqueue(async () => {
-        await updateAccount(accountId);
-        await adapter.show(locale);
-      });
+      return enqueue(accountId, () => adapter.show(locale));
     },
     syncAccount(accountId: string | null) {
-      return enqueue(() => updateAccount(accountId));
+      return enqueue(accountId, async () => {});
     },
     open(accountId: string | null, locale: string) {
-      return enqueue(async () => {
-        await updateAccount(accountId);
-        await adapter.open(locale);
-      });
+      return enqueue(accountId, () => adapter.open(locale));
     },
   };
 }

@@ -123,3 +123,48 @@ it('keeps role context available if the backend has not yet gained the language 
   expect(adapter.setToken).toHaveBeenCalledWith('roles-still-work');
   sync.reset();
 });
+
+it('reuses one account identity across opens and locale changes, and drops it on account switches', async () => {
+  jest.mocked(apiFetch).mockImplementation(async (path) => {
+    if (path.endsWith('/identity')) return { token: 'private-account-history-token' } as never;
+    return { token: 'roles' } as never;
+  });
+  const { sync } = setup();
+  sync.start('account-a');
+  expect(await sync.identity()).toEqual({ token: 'private-account-history-token' });
+  sync.setLocale('fr');
+  expect(await sync.identity()).toEqual({ token: 'private-account-history-token' });
+  expect(
+    jest.mocked(apiFetch).mock.calls.filter(([path]) => path.endsWith('/identity')),
+  ).toHaveLength(1);
+  sync.start(null);
+  expect(await sync.identity()).toBeNull();
+  sync.start('account-b');
+  expect(await sync.identity()).toEqual({ token: 'private-account-history-token' });
+  expect(
+    jest.mocked(apiFetch).mock.calls.filter(([path]) => path.endsWith('/identity')),
+  ).toHaveLength(2);
+  sync.start(null);
+});
+
+it('rejects a delayed identity from a previous account, then permits retry after a network failure', async () => {
+  let finish!: (value: { token: string }) => void;
+  jest.mocked(apiFetch).mockImplementation(async (path) => {
+    if (!path.endsWith('/identity')) return { token: 'roles' } as never;
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  const { sync } = setup();
+  sync.start('account-a');
+  const old = sync.identity();
+  const rejected = expect(old).rejects.toThrow('support_unavailable');
+  sync.start('account-b');
+  finish({ token: 'previous-account-history-token' });
+  await rejected;
+  jest.mocked(apiFetch).mockRejectedValueOnce(Error('offline'));
+  await expect(sync.identity()).rejects.toThrow('support_unavailable');
+  jest.mocked(apiFetch).mockResolvedValue({ token: 'current-account-history-token' });
+  expect(await sync.identity()).toEqual({ token: 'current-account-history-token' });
+  sync.start(null);
+});

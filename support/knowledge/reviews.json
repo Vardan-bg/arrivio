@@ -58,12 +58,16 @@
       "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
     },
     "support-language": {
-      "revision": "49fb069c1130de0947f8253be0c50877b6b361442858d887b1260297b81f4c2a",
-      "note": "Verified first-speaker and explicit-switch handling with live model probes; localized copy must preserve URLs and exclude malformed JSON artifacts."
+      "revision": "4080c01f13a930c69f66f2399f1e8e40d104d2f0b8f9e2d06f56f01238f4f8f0",
+      "note": "Reviewed account context and private continuity/email response changes. User-wide language remains independent of conversation identity, and account email/token are excluded from model context."
+    },
+    "support-history": {
+      "revision": "fd1a0256dd8beb7ea182e5d7fc7f0d1e16ae1d6e05400e82f32dc021cbb3c802",
+      "note": "Verified per-account chat history, backend account email prefill, immediate logout invalidation, anonymous scope and no merging of old sessions. Live desktop/phone and account-B switching checks passed."
     }
   },
   "product": {
-    "revision": "7aa6dc447fcd2439f667d98d03853749df58c68046b998864564662666c921b0",
-    "note": "Final user-language review includes metadata privacy, durable preference, preserved app navigation locale and outage-safe fallback."
+    "revision": "6725cfc32c16158397e5e6313f31db3aa757ff10b69a1e4b366dc0d2febfad13",
+    "note": "Reviewed account-specific Crisp history continuity and account email prefill. Immediate sign-out invalidation protects history boundaries; no navigation, language, entitlement or promotional changes."
   }
 }

@@ -47,11 +47,33 @@ it('clears chat on logout even without opening support again', async () => {
   expect(events).toEqual(['reset']);
 });
 
-it('serializes an open and logout without restoring the old account afterward', async () => {
+it('skips a queued open when logout has already been requested', async () => {
   const { session, events, store } = setup('user-a');
   await Promise.all([session.open('user-a', 'en'), session.syncAccount(null)]);
-  expect(events).toEqual(['open:en', 'reset']);
+  expect(events).toEqual(['reset']);
   expect(store.set).toHaveBeenLastCalledWith('support.account', 'anonymous');
+});
+
+it('resets immediately on sign-out while an account history request is still loading', async () => {
+  const { session, adapter } = setup('user-a');
+  let release!: () => void;
+  let started!: () => void;
+  const loading = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  adapter.open.mockImplementationOnce(async () => {
+    started();
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
+  });
+  const opening = session.open('user-a', 'en');
+  await loading;
+  const logout = session.syncAccount(null);
+  expect(adapter.reset).toHaveBeenCalledTimes(1);
+  release();
+  await Promise.all([opening, logout]);
+  expect(adapter.syncAccount).toHaveBeenLastCalledWith(null);
 });
 
 it('can retry after an SDK failure', async () => {

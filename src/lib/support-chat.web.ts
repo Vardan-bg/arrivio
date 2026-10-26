@@ -5,6 +5,7 @@ import { supportVisitorId } from '@/lib/support-visitor';
 
 let configured = false;
 let needsReset = false;
+let activeIdentity: string | null | undefined;
 const accountSync = createSupportAccountSync({
   sessionId: () => (configured ? Crisp.session.getIdentifier() : null),
   setToken: (token) => {
@@ -27,13 +28,19 @@ export const supportChat = {
         void accountSync.refresh();
       });
     }
+    const identity = await accountSync.identity();
+    const token = identity?.token ?? null;
+    const identityChanged = activeIdentity !== undefined && activeIdentity !== token;
+    Crisp.setTokenId(token ?? undefined);
+    activeIdentity = token;
     // session.reset() is a no-op before injection. Queue it after load(), before
     // opening, so a stored conversation from another account cannot be shown.
     Crisp.load();
-    if (needsReset) {
+    if (needsReset || identityChanged) {
       Crisp.session.reset();
       needsReset = false;
     }
+    if (identity?.email) Crisp.user.setEmail(identity.email);
     Crisp.chat.show();
     void accountSync.refresh();
   },
@@ -45,6 +52,8 @@ export const supportChat = {
     accountSync.reset();
     if (configured) {
       Crisp.chat.close();
+      Crisp.setTokenId();
+      activeIdentity = null;
       Crisp.session.reset();
     } else {
       needsReset = true;

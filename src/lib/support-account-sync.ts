@@ -6,14 +6,36 @@ type Adapter = {
   setLanguageToken?: (token: string) => void;
   visitorId?: () => Promise<string>;
 };
+type ChatIdentity = { token: string; email?: string | null };
 
-/** Keep only a short-lived backend assertion in Crisp, never the app access token. */
+/** Synchronize account chat identity and short-lived bot context, never app access tokens. */
 export function createSupportAccountSync(adapter: Adapter) {
   let account: string | null | undefined;
   let revision = 0;
   let timer: ReturnType<typeof setInterval> | undefined;
   let inFlight: Promise<void> | undefined;
   let locale = 'en';
+  let identityRevision = 0;
+  let identityRequest: Promise<ChatIdentity> | undefined;
+
+  async function identity(): Promise<ChatIdentity | null> {
+    if (!account) return null;
+    const expectedRevision = identityRevision;
+    const request = (identityRequest ??= apiFetch<ChatIdentity>('/api/support/crisp/identity', {
+      method: 'POST',
+    }));
+    try {
+      const result = await request;
+      const { token } = result;
+      if (identityRevision !== expectedRevision || typeof token !== 'string' || token.length < 20)
+        throw Error('support_unavailable');
+      return result;
+    } catch {
+      if (identityRequest === request) identityRequest = undefined;
+      // Do not silently open a separate anonymous conversation for a signed-in user.
+      throw Error('support_unavailable');
+    }
+  }
   async function refresh() {
     if (!account && !adapter.setLanguageToken) return;
     if (inFlight) return inFlight;
@@ -57,9 +79,14 @@ export function createSupportAccountSync(adapter: Adapter) {
     }
   }
   return {
+    identity,
     refresh,
     start(accountId: string | null, appLocale = locale) {
       if (account === accountId && locale === appLocale) return;
+      if (account !== accountId) {
+        identityRevision++;
+        identityRequest = undefined;
+      }
       revision++;
       account = accountId;
       locale = appLocale;
@@ -72,6 +99,8 @@ export function createSupportAccountSync(adapter: Adapter) {
       }
     },
     reset() {
+      identityRevision++;
+      identityRequest = undefined;
       revision++;
       adapter.setToken('');
       adapter.setLanguageToken?.('');

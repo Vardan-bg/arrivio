@@ -5,6 +5,7 @@ import { isAdmin } from '../lib/orgs';
 import { crispBot, crispBotReady, parseCrispEvent, validWebhookKey } from '../lib/crisp-bot';
 import { getCrispBotControl, setCrispBotsEnabled } from '../lib/crisp-bot-settings';
 import { normalizeSupportLocale, supportLanguageContext } from '../lib/support-language';
+import { supportChatIdentity } from '../lib/support-chat-identity';
 import {
   readSupportAccountContext,
   signSupportAccountContext,
@@ -46,6 +47,23 @@ export async function crispBotRoutes(app: FastifyInstance) {
     },
   );
   const contextRequests = new Map<string, { count: number; until: number }>();
+  app.post(
+    '/api/support/crisp/identity',
+    { preHandler: app.requireAuth, bodyLimit: 128 },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      if (!config.crispBot.websiteId) return reply.code(503).send({ error: 'support_unavailable' });
+      const quotaKey = 'identity:' + request.userId;
+      const now = Date.now();
+      for (const [key, value] of contextRequests)
+        if (value.until <= now) contextRequests.delete(key);
+      const quota = contextRequests.get(quotaKey) ?? { count: 0, until: now + 60_000 };
+      if (quota.count >= 30) return reply.code(429).send({ error: 'support_context_busy' });
+      contextRequests.set(quotaKey, { ...quota, count: quota.count + 1 });
+      // Only the verified app identity selects a token; ignore client-supplied IDs.
+      return supportChatIdentity(request.userId, config.crispBot.websiteId);
+    },
+  );
   app.post<{ Body: { visitor: string; locale: string } }>(
     '/api/support/crisp/language',
     {

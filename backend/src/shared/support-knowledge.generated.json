@@ -1,12 +1,66 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "7aa6dc447fcd2439f667d98d03853749df58c68046b998864564662666c921b0",
-  "contentRevision": "d163094f775bed7c64ebcf7080b216c71bf69d856a89f3d9e0fc5a2800d37a55",
+  "sourceRevision": "6725cfc32c16158397e5e6313f31db3aa757ff10b69a1e4b366dc0d2febfad13",
+  "contentRevision": "9cf83e3eaa144d1a076238258cc69a7903ae3a39f20f0e415b44a993a4b1e3c1",
   "coverage": {
-    "approvedGuides": 15,
+    "approvedGuides": 16,
     "discoveredPages": 55
   },
   "guides": [
+    {
+      "id": "support-history",
+      "kind": "explanation",
+      "questions": [
+        "Why is my chat history different on my phone?",
+        "Can I continue this chat on another device?"
+      ],
+      "title": "Support chat history across devices",
+      "summary": "Restore the same support conversation when signed in on another device.",
+      "locale": "en",
+      "keywords": [
+        "chat history",
+        "conversation history",
+        "another device",
+        "phone",
+        "same account"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [],
+      "steps": [
+        {
+          "text": "Sign in to the same account on each device to continue the same support conversation. Signing out disconnects that account's chat from the device without deleting its remote history. Signing back in restores it. Switching to another account switches to that account's own chat history. For signed-in accounts, the account email is supplied to support automatically so you do not need to enter it again."
+        },
+        {
+          "text": "Anonymous chat stays on that browser or device. Separate histories created before account-based chat continuity was added are not automatically combined. Refresh an older web page to load the current support integration."
+        }
+      ],
+      "outcome": "The same signed-in account restores its support conversation across devices.",
+      "cautions": [],
+      "related": [
+        "support-language"
+      ],
+      "labels": {},
+      "evidence": [
+        "backend/src/lib/support-chat-identity.ts",
+        "backend/src/routes/crisp-bot.ts",
+        "src/lib/support-account-sync.ts",
+        "src/lib/support-chat.ts",
+        "src/lib/support-chat.web.ts",
+        "src/lib/support-session.ts",
+        "supabase/migrations/20261105000400_support_chat_identities.sql"
+      ]
+    },
     {
       "id": "support-language",
       "kind": "explanation",
