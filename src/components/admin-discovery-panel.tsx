@@ -1,21 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView } from 'react-native';
-import { Redirect, Stack } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from '@/contexts/auth';
-import { Button } from '@/components/button';
-import { ThemedText } from '@/components/themed-text';
-import { NoIndexHead } from '@/components/no-index-head';
-import { Spacing, contentColumn } from '@/constants/theme';
-import { lhref } from '@/lib/i18n/href';
+import { Button } from './button';
+import { ThemedText } from './themed-text';
 import {
   getDiscoveryAdmin,
   probeDiscoveryChannels,
   type DiscoveryAdmin,
 } from '@/lib/api/discoverability';
-
-function AdminDiscoveryPanel() {
+export function AdminDiscoveryPanel() {
   const { t } = useTranslation(),
     [data, setData] = useState<DiscoveryAdmin | null>(null),
     [busy, setBusy] = useState(false),
@@ -101,21 +93,5 @@ function AdminDiscoveryPanel() {
         </>
       )}
     </>
-  );
-}
-export default function AdminDiscoverabilityScreen() {
-  const { profile, isLoading } = useAuth(),
-    { t } = useTranslation();
-  if (!isLoading && !profile?.is_admin) return <Redirect href={lhref('/') as never} />;
-  return (
-    <SafeAreaView style={{ flex: 1 }} edges={['left', 'right', 'bottom']}>
-      <NoIndexHead />
-      <Stack.Screen options={{ title: t('discoverability.adminTitle') }} />
-      <ScrollView
-        contentContainerStyle={{ padding: Spacing.four, gap: Spacing.three, ...contentColumn() }}
-      >
-        {isLoading ? <ThemedText>{t('common.loading')}</ThemedText> : <AdminDiscoveryPanel />}
-      </ScrollView>
-    </SafeAreaView>
   );
 }

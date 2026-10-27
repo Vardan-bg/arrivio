@@ -3,7 +3,17 @@ import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router, usePathname } from 'expo-router';
-import { Bell, Check, LogOut, Monitor, Moon, Settings, Sparkles, Sun, Users } from 'lucide-react-native';
+import {
+  Bell,
+  Check,
+  LogOut,
+  Monitor,
+  Moon,
+  Settings,
+  Sparkles,
+  Sun,
+  Users,
+} from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { PremiumLock } from '@/components/premium';
@@ -68,7 +78,13 @@ export function HeaderRight() {
 
   return (
     <View style={styles.wrapper}>
-      <Pressable onPress={() => setShowDropdown(true)} style={styles.roleButton} hitSlop={8}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('common.settings')}
+        onPress={() => setShowDropdown(true)}
+        style={styles.roleButton}
+        hitSlop={8}
+      >
         <Settings size={20} color={theme.text} />
       </Pressable>
 
@@ -254,30 +270,6 @@ export function HeaderRight() {
                 >
                   <View style={styles.menuItemLeft}>
                     <ThemedText>{t('adminDash.title')}</ThemedText>
-                  </View>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    close();
-                    router.push(`${lhref('')}/admin/orgs` as any);
-                  }}
-                  style={styles.menuItem}
-                >
-                  <View style={styles.menuItemLeft}>
-                    <ThemedText>{t('admin.title')}</ThemedText>
-                  </View>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    close();
-                    router.push(`${lhref('')}/admin/seo` as any);
-                  }}
-                  style={styles.menuItem}
-                >
-                  <View style={styles.menuItemLeft}>
-                    <ThemedText>{t('admin.seoTitle', 'Search indexing')}</ThemedText>
                   </View>
                 </Pressable>
                 <View style={[styles.divider, { backgroundColor: theme.border }]} />

@@ -1,4 +1,4 @@
-import { editorialText, type EditorialEvent } from '@/lib/editorial';
+import { EDITORIAL_AUTHOR, editorialText, type EditorialEvent } from '@/lib/editorial';
 import { generateSeo } from './generator';
 import { localizedUrl } from './site';
 import type { SeoMeta } from './types';
@@ -37,7 +37,8 @@ export function editorialSeo(event: EditorialEvent, locale: string, exported: st
         inLanguage: locale,
         datePublished: event.published_at,
         dateModified: event.updated_at,
-        author: { '@type': 'Organization', name: 'attnd.io Editorial' },
+        author: { '@type': 'Person', name: EDITORIAL_AUTHOR },
+        publisher: { '@type': 'Organization', name: 'attnd.io' },
         about: {
           '@type': 'Event',
           name: text.title,

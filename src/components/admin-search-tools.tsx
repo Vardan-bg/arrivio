@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Search } from 'lucide-react-native';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, Stack, router } from 'expo-router';
 import { lhref } from '@/lib/i18n/href';
 import { useTranslation } from 'react-i18next';
@@ -27,7 +26,7 @@ const PAGE_SIZE = 20;
 const TYPES: (SeoPageType | 'all')[] = ['all', 'static', 'organization', 'queue', 'event'];
 
 /** Admin-only: control whether each public page is eligible for indexing. */
-export default function SeoAdminScreen() {
+export default function AdminSearchTools({ section }: { section?: 'indexing' | 'languages' } = {}) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { profile, isLoading } = useAuth();
@@ -39,7 +38,8 @@ export default function SeoAdminScreen() {
   const [type, setType] = useState<SeoPageType | 'all'>('all');
   const [loading, setLoading] = useState(true);
   /** SEO tools and language tools live in separate tabs. */
-  const [tab, setTab] = useState<'indexing' | 'languages'>('indexing');
+  const [selectedTab, setTab] = useState<'indexing' | 'languages'>('indexing');
+  const tab = section ?? selectedTab;
 
   const load = useCallback(
     async (nextOffset = offset, silent = false) => {
@@ -88,8 +88,10 @@ export default function SeoAdminScreen() {
   const canNext = offset + PAGE_SIZE < total;
 
   return (
-    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: t('admin.seoTitle', 'Search indexing') }} />
+    <View style={styles.container}>
+      {!section ? (
+        <Stack.Screen options={{ title: t('admin.seoTitle', 'Search indexing') }} />
+      ) : null}
       <RefreshableScrollView
         contentContainerStyle={[styles.scroll, tab === 'languages' && styles.languageWidth]}
         refreshing={refreshing}
@@ -118,7 +120,7 @@ export default function SeoAdminScreen() {
                 title={t('discoverability.title')}
                 variant="secondary"
                 icon={Search}
-                onPress={() => router.push(lhref('/admin/discoverability') as never)}
+                onPress={() => router.push(lhref('/admin/discovery') as never)}
               />
             </View>
             <View style={styles.filters}>
@@ -202,7 +204,7 @@ export default function SeoAdminScreen() {
           <AdminLanguageManager />
         </View>
       </RefreshableScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

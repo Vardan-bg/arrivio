@@ -2,7 +2,12 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { EntityCover } from './entity-cover';
 import { ThemedText } from './themed-text';
-import { EDITORIAL_FIELDS, editorialText, type EditorialEvent } from '@/lib/editorial';
+import {
+  EDITORIAL_AUTHOR,
+  EDITORIAL_FIELDS,
+  editorialText,
+  type EditorialEvent,
+} from '@/lib/editorial';
 import { Spacing } from '@/constants/theme';
 
 export function editorialCoverCategory(category: string): string {
@@ -26,6 +31,9 @@ export function EditorialContent({ event, locale }: { event: EditorialEvent; loc
   const fields = EDITORIAL_FIELDS.filter((key) => Boolean(text[key]));
   return (
     <View style={{ gap: Spacing.two }}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {t('editorial.byline', { name: EDITORIAL_AUTHOR })}
+      </ThemedText>
       <EntityCover
         category={editorialCoverCategory(event.category)}
         size="lg"
@@ -34,12 +42,19 @@ export function EditorialContent({ event, locale }: { event: EditorialEvent; loc
       <ThemedText>{text.sentences.join(' ')}</ThemedText>
       {fields.length ? (
         <ThemedText>
-          {fields.map((key) => (
-            <ThemedText key={key}>
-              <ThemedText type="smallBold">{t(`editorial.fields.${key}`)}: </ThemedText>
-              {key === 'importance' ? t(`editorial.importance.${text[key]}`) : text[key]}.{' '}
-            </ThemedText>
-          ))}
+          <ThemedText type="smallBold">
+            {t('editorial.perspective', { name: EDITORIAL_AUTHOR })}.{' '}
+          </ThemedText>
+          {fields.map((key) => {
+            const value = key === 'importance' ? t(`editorial.importance.${text[key]}`) : text[key];
+            return (
+              <ThemedText key={key}>
+                <ThemedText type="smallBold">{t(`editorial.fields.${key}`)}: </ThemedText>
+                {value}
+                {/[.!?։。！？]$/.test(value ?? '') ? ' ' : '. '}
+              </ThemedText>
+            );
+          })}
         </ThemedText>
       ) : null}
     </View>

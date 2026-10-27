@@ -29,6 +29,10 @@ export type EditorialAdminData = {
   providerOptions: string[];
 };
 export const getEditorialAdmin = () => apiFetch<EditorialAdminData>('/api/admin/editorial');
+export const getEditorialEvents = (filters: { q: string; status: string; offset: number }) =>
+  apiFetch<{ events: EditorialAdminData['events']; total: number }>(
+    `/api/admin/editorial/events?${new URLSearchParams({ ...filters, offset: String(filters.offset), limit: '20' })}`,
+  );
 export const editorialAdminWrite = (
   path: string,
   body: unknown,

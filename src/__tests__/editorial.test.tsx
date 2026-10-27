@@ -4,7 +4,7 @@ import { EditorialContent } from '@/components/editorial-content';
 import { EditorialCard } from '@/components/editorial-card';
 import { editorialCalendar, type EditorialEvent } from '@/lib/editorial';
 import { editorialSeo } from '@/lib/seo/editorial';
-import { getEditorialAdmin, editorialAdminWrite } from '@/lib/api/editorial';
+import { getEditorialAdmin, getEditorialEvents, editorialAdminWrite } from '@/lib/api/editorial';
 import { getEditorial, listEditorial, EDITORIAL_SELECT } from '@/lib/public/editorial';
 import { restGet } from '@/lib/public/rest';
 
@@ -15,10 +15,15 @@ jest.mock('@/components/entity-cover', () => ({ EntityCover: () => null }));
 jest.mock('@/components/public-link', () => ({
   PublicLink: ({ children }: { children: React.ReactNode }) => children,
 }));
+jest.mock('@/components/external-link', () => ({
+  ExternalLink: ({ children }: { children: React.ReactNode }) => children,
+}));
 jest.mock('@/lib/api/editorial', () => ({
   getEditorialAdmin: jest.fn(),
+  getEditorialEvents: jest.fn(),
   editorialAdminWrite: jest.fn(),
 }));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'View' }));
 jest.mock('@/lib/public/rest', () => ({ restGet: jest.fn(), restGetAll: jest.fn() }));
 jest.mock('react-i18next', () => {
   const t = (key: string, args?: Record<string, unknown>) =>
@@ -104,17 +109,75 @@ it('renders localized editorial copy and omits missing fields, prices and all at
   expect(content.getByText('Researchers gather to discuss astronomy.')).toBeTruthy();
   expect(content.queryByText('editorial.fields.importance')).toBeNull();
 });
+it('keeps connection forms out of the overview and opens them only when requested', async () => {
+  jest.mocked(getEditorialAdmin).mockResolvedValue({
+    settings: { enabled: false, use_system_models: true, daily_limit: 2, daily_attempt_limit: 8 },
+    countries: [],
+    providers: [],
+    sources: [],
+    events: [],
+    runs: [],
+    providerOptions: ['groq'],
+  });
+  const view = await render(<AdminEditorial />);
+  await view.findByText('editorial.ui.schedule');
+  expect(view.queryByText('editorial.admin.key')).toBeNull();
+  await fireEvent.press(view.getByText('editorial.ui.tabs.ai'));
+  expect(view.queryByText('editorial.admin.key')).toBeNull();
+  await fireEvent.press(view.getByText('editorial.admin.addProvider'));
+  expect(view.getByText('editorial.admin.key')).toBeTruthy();
+});
+it('loads the searchable article library and saves edits while preserving other languages', async () => {
+  jest.mocked(getEditorialAdmin).mockResolvedValue({
+    settings: { enabled: false, use_system_models: true, daily_limit: 2, daily_attempt_limit: 8 },
+    countries: [],
+    providers: [],
+    sources: [],
+    events: [],
+    runs: [],
+    providerOptions: ['groq'],
+  });
+  jest
+    .mocked(getEditorialEvents)
+    .mockResolvedValue({ events: [{ ...event, warnings: [] }], total: 1 });
+  jest.mocked(editorialAdminWrite).mockResolvedValue({});
+  const view = await render(<AdminEditorial />);
+  await view.findByText('editorial.ui.schedule');
+  await fireEvent.press(view.getByText('editorial.ui.tabs.library'));
+  await view.findByText('Science Forum');
+  expect(getEditorialEvents).toHaveBeenCalledWith({ q: '', status: 'all', offset: 0 });
+  await fireEvent.press(view.getByText('common.edit'));
+  await view.findByText('editorial.ui.preview');
+  await fireEvent.changeText(view.getByDisplayValue('Science Forum'), 'Edited Science Forum');
+  await fireEvent.press(view.getByText('common.save'));
+  await waitFor(() =>
+    expect(editorialAdminWrite).toHaveBeenCalledWith(
+      `events/${event.id}`,
+      expect.objectContaining({
+        category: 'conference',
+        translations: expect.objectContaining({
+          en: expect.objectContaining({ title: 'Edited Science Forum' }),
+          es: event.translations.es,
+        }),
+      }),
+      'PATCH',
+    ),
+  );
+});
 it('emits real editorial dates, accurate locale alternates and Event facts without offers or geo', () => {
   const meta = editorialSeo(event, 'es', ['en', 'es', 'fr']);
   expect(meta.robots).toBe('index,follow');
   expect(meta.canonical).toContain(`/es/news/${event.id}`);
   expect(meta.alternates.map((a) => a.hreflang)).toEqual(['en', 'es', 'x-default']);
   expect(meta.jsonLd[0]).toMatchObject({
+    author: { '@type': 'Person', name: 'Tanchez V.' },
+    publisher: { '@type': 'Organization', name: 'attnd.io' },
     datePublished: event.published_at,
     dateModified: event.updated_at,
     about: { '@type': 'Event', startDate: '2027-02-10' },
   });
   expect(JSON.stringify(meta)).not.toMatch(/"offers"|"price"|"geo"|"latitude"|"attendee"/);
+  expect(meta.jsonLd[0].about).not.toHaveProperty('author');
   expect(editorialSeo(event, 'fr', ['en', 'es', 'fr']).robots).toBe('noindex,follow');
 });
 it('exports a date-only calendar entry without invented times or coordinates and escapes content', () => {
@@ -123,7 +186,9 @@ it('exports a date-only calendar entry without invented times or coordinates and
   expect(calendar).not.toContain('20270210T000000');
   expect(calendar).not.toContain('GEO:');
   expect(calendar).toContain('SUMMARY:Science Forum');
-  expect(editorialCalendar({...event,facts:{...event.facts,end:'2027-02-12'}},'en')).toContain('DTEND;VALUE=DATE:20270213');
+  expect(
+    editorialCalendar({ ...event, facts: { ...event.facts, end: '2027-02-12' } }, 'en'),
+  ).toContain('DTEND;VALUE=DATE:20270213');
 });
 it('reads only public columns through PostgREST, with country/topic/date filters', async () => {
   jest.mocked(restGet).mockResolvedValue([event]);

@@ -88,7 +88,7 @@ describe('role for path', () => {
     expect(roleForPath('/en/queues/create')).toBe('owner');
     expect(roleForPath('/en/operator')).toBe('operator');
     expect(roleForPath('/en/admin/orgs')).toBe('reviewer');
-    expect(roleForPath('/en/admin/seo')).toBe('reviewer');
+    expect(roleForPath('/en/admin/indexing')).toBe('reviewer');
     expect(roleForPath('/en/monitor/abc')).toBe('monitor');
   });
 
@@ -108,9 +108,9 @@ describe('available roles', () => {
     expect(availableRolesFor({ is_queue_owner: false, is_operator: false })).toEqual(['user']);
     expect(availableRolesFor({ is_queue_owner: true, is_operator: false })[0]).toBe('user');
     expect(availableRolesFor({ is_queue_owner: false, is_operator: true })[0]).toBe('user');
-    expect(availableRolesFor({ is_queue_owner: false, is_operator: false, is_admin: true })[0]).toBe(
-      'user',
-    );
+    expect(
+      availableRolesFor({ is_queue_owner: false, is_operator: false, is_admin: true })[0],
+    ).toBe('user');
   });
 
   it('adds the role flags it holds, after user', () => {

@@ -1,6 +1,6 @@
 import type { EditorialCountry, EditorialFacts } from '../shared/editorial';
 import { fetchEditorialPage } from './editorial-fetch';
-import { normalizedUrl } from './editorial-content';
+import { componentTitle, normalizedUrl } from './editorial-content';
 
 type Statement = { rank?: string; mainsnak?: { datavalue?: { value: unknown } } };
 type Entity = {
@@ -104,15 +104,18 @@ export async function discoverWikidata(
   );
   // Resolve event classes through at most six small ancestor batches. Unknown types are skipped.
   const ancestors = new Map<string, string[]>();
+  const componentTypes = new Set(['Q18131152']); // cycling race stage
   let pending = [...new Set(events.flatMap((e) => ids(e, 'P31')))];
   for (let depth = 0; depth < 6 && pending.length; depth++) {
     const batch = pending.filter((id) => !eventTypes.has(id) && !ancestors.has(id)).slice(0, 50);
     if (!batch.length) break;
-    const types = await entities(batch, 'claims');
+    const types = await entities(batch, 'claims|labels');
     pending = [];
     for (const type of types) {
       const parents = ids(type, 'P279');
       ancestors.set(type.id, parents);
+      if (/\b(stage|session|heat|leg|round)\b/i.test(type.labels?.en?.value ?? ''))
+        componentTypes.add(type.id);
       pending.push(...parents);
     }
   }
@@ -125,6 +128,12 @@ export async function discoverWikidata(
   const valid = events.filter(
     (e) => ids(e, 'P31').some((type) => isEvent(type)) && ids(e, 'P17').includes(countryId!),
   );
+  const isComponentType = (id: string, seen = new Set<string>()): boolean => {
+    if (componentTypes.has(id)) return true;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return (ancestors.get(id) ?? []).some((parent) => isComponentType(parent, new Set(seen)));
+  };
   const venues = await entities(
     valid.flatMap((e) => ids(e, 'P276')),
     'labels',
@@ -143,6 +152,10 @@ export async function discoverWikidata(
     )
       return [];
     const sourceUrl = `https://www.wikidata.org/wiki/${e.id}`;
+    const isComponent =
+      componentTitle(title) || ids(e, 'P31').some((type) => isComponentType(type));
+    // A whole race can itself be part of a season. Only stage/session classes use parent identity.
+    const parentSourceId = isComponent ? ids(e, 'P361')[0] : undefined;
     let officialUrl = sourceUrl;
     for (const website of values(e, 'P856'))
       try {
@@ -165,6 +178,11 @@ export async function discoverWikidata(
         sourceUrl,
         officialUrl,
         sourceId: e.id,
+        isComponent: isComponent || undefined,
+        parentSourceId,
+        parentSourceUrl: parentSourceId
+          ? `https://www.wikidata.org/wiki/${parentSourceId}`
+          : undefined,
         address: ids(e, 'P276')
           .map((id) => venueNames.get(id))
           .find(Boolean),

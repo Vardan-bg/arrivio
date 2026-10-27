@@ -1,11 +1,12 @@
 /** Runtime-free contract shared by the importer, native/web UI and static export. */
+export const EDITORIAL_AUTHOR = 'Tanchez V.';
 export const EDITORIAL_FIELDS = [
   'importance',
   'audience',
   'category',
   'topic',
-  'why',
   'highlights',
+  'why',
 ] as const;
 export type EditorialText = {
   title: string;
@@ -29,6 +30,10 @@ export type EditorialFacts = {
   officialUrl: string;
   sourceUrl: string;
   sourceId?: string;
+  /** A stage/session belongs to an edition; never generate it as a separate article. */
+  isComponent?: boolean;
+  parentSourceUrl?: string;
+  parentSourceId?: string;
   cancelled?: boolean;
 };
 export type EditorialEvent = {

@@ -2018,7 +2018,7 @@
       "audience": "Who it’s for",
       "category": "Category",
       "topic": "Topic",
-      "why": "Why it matters",
+      "why": "Author’s take",
       "highlights": "Highlights"
     },
     "importance": {
@@ -2106,6 +2106,104 @@
       "editorial_unsupported_claims": "The text included claims unsupported by the source",
       "storage_failed": "The result could not be saved",
       "interrupted": "An earlier run was interrupted"
-    }
+    },
+    "ui": {
+      "intro": "A focused workspace for automatic event discovery and editorial review.",
+      "tabs": {
+        "overview": "Overview",
+        "library": "Articles",
+        "countries": "Countries",
+        "sources": "Sources",
+        "ai": "AI connections"
+      },
+      "completed": "Cycle progress",
+      "remaining": "Events remaining",
+      "coverage": "Enabled countries",
+      "schedule": "Publication schedule",
+      "running": "Running",
+      "paused": "Paused",
+      "scheduleHint": "Choose a daily pace. New articles are spread across the day; unfinished country quotas carry forward.",
+      "testTitle": "Try one event",
+      "testHint": "Create a private draft to review the result before turning on automatic publication.",
+      "nextCountry": "Next eligible country",
+      "needModel": "Enable system models or add an AI connection before running a test.",
+      "working": "Discovering, writing and checking one event…",
+      "setup": "Ready to run?",
+      "sourceCount": "{{count}} enabled sources",
+      "manage": "Manage",
+      "customModels": "{{count}} custom connections enabled",
+      "systemReady": "System models enabled",
+      "noModels": "No AI connection enabled",
+      "freeHint": "Discovery uses free open data and your source pages, with no paid search fallback.",
+      "noRuns": "No runs yet. Start with one private draft.",
+      "countryHint": "One filling cycle, with editable country quotas and content languages.",
+      "testCountry": "Use for the next test",
+      "noSources": "Add a source page to expand discovery.",
+      "checked": "Last check passed",
+      "checkFailed": "Needs a source check",
+      "notChecked": "Not checked yet",
+      "pageUrl": "Event or listing page URL",
+      "systemTitle": "Use existing system models",
+      "systemHint": "Used only when no custom connection is enabled. Your enabled custom connections take priority.",
+      "keyHint": "Keys are encrypted on the server and never shown again.",
+      "noConnections": "No custom connections. You can use existing system models or add your own.",
+      "libraryTitle": "Editorial articles",
+      "libraryHint": "Search all imported articles, review attention markers and manage publication.",
+      "searchEvents": "Search articles",
+      "attentionCount": "{{count}} attention markers",
+      "preview": "Reader preview",
+      "hideContext": "Hide commentary fields",
+      "editContext": "Edit generated commentary",
+      "restore": "Restore publication",
+      "publishDraft": "Publish draft",
+      "saved": "Changes saved",
+      "status": {
+        "all": "All",
+        "draft": "Drafts",
+        "published": "Published",
+        "attention": "Needs attention",
+        "disabled": "Disabled"
+      },
+      "sourceCount_one": "1 enabled source",
+      "sourceCount_other": "{{count}} enabled sources",
+      "attentionCount_one": "1 attention marker",
+      "attentionCount_other": "{{count}} attention markers",
+      "commentaryHint": "The author’s opinion and audience suggestions are generated with every article. You can edit or remove them."
+    },
+    "byline": "By {{name}}",
+    "perspective": "{{name}}’s perspective"
+  },
+  "adminWorkspace": {
+    "title": "Administration",
+    "groups": {
+      "platform": "Platform",
+      "content": "Content & reach",
+      "operations": "Operations"
+    },
+    "sections": {
+      "overview": "Overview",
+      "users": "Users",
+      "queues": "Queues & events",
+      "orgs": "Organizations",
+      "editorial": "Event import",
+      "indexing": "Search indexing",
+      "languages": "Languages",
+      "discovery": "Discovery health",
+      "promotions": "Promotions",
+      "support": "Support bots"
+    },
+    "hints": {
+      "overview": "A clear view of activity, subscriptions and platform health.",
+      "users": "Find accounts and review their activity.",
+      "queues": "Browse services and events across the platform.",
+      "orgs": "Review organizations and their public listings.",
+      "editorial": "Discover, write and review original event articles.",
+      "indexing": "Control which public pages are eligible for search engines.",
+      "languages": "Manage interface languages, translations and publishing.",
+      "discovery": "Check crawler access and search discovery signals.",
+      "promotions": "Manage subscription offers and campaigns.",
+      "support": "Configure the platform’s support assistants."
+    },
+    "switchSection": "Change admin section"
   }
 }

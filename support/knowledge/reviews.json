@@ -26,16 +26,16 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "7a1f5c6f3634b55ab2185da6dc35a895482579ec97e64ee12bb3f962657b2168",
-      "note": "Reviewed final English labels and independent discovery pages; booking and attendance behavior remains unchanged."
+      "revision": "05892ab6aced2a0deda55743b402089f3782d66f53e86adce28a83d80fc403db",
+      "note": "Reviewed public editorial article, byline, source and no-registration behavior; overview remains accurate."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
       "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
     },
     "app-roles": {
-      "revision": "611a1ad08ac064750927d48029214303d3acdb8721e56db61600159c2891ccc4",
-      "note": "Reviewed platform-admin import controls and ordinary creation wizard separation."
+      "revision": "ef99daf88917926cab022837ff60b0c74f51e61cfbf4e86ba8304775db3ba286",
+      "note": "Verified unified admin entry, admin-only editorial API and reviewer organization access; ordinary event creation is unchanged."
     },
     "account-and-booking": {
       "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
@@ -66,12 +66,16 @@
       "note": "Reviewed stable account history and email prefill against post-await role context checks and bounded same-account startup retries; account switching still clears identity and histories remain separate."
     },
     "editorial-events": {
-      "revision": "86d95f6df4bc2a3942cae08bf9f285c20ea71f8a304ca9129bd94d8419a9ae75",
-      "note": "Reviewed final import transaction: current daily settings and enabled country/quota are locked and rechecked at publication. Duplicate fallback preserves distinct event dates and conflicting venue facts; other editorial workflow guidance remains accurate."
+      "revision": "26cfdc5a7ab0e886be56f4f67428b936a3b242c3f511a6b0be1cb1255d43a311",
+      "note": "Verified explicit sparse-source generation instructions and repair validation feedback; a live one-article generation passed the separate configured-model factual review with author context and no invented route."
+    },
+    "platform-administration": {
+      "revision": "8931ce49596d1aef051ba7f03afc611d1d0ef6dfab5595f0e8dc520a1539249c",
+      "note": "Reviewed direct section paths and responsive administration header/navigation; removed routes remain 404 without redirects."
     }
   },
   "product": {
-    "revision": "fa68bf7d4e79047319880294bfe4fa6d965d050946f72136bd09dfc884bacefe",
-    "note": "Reviewed final backend refinements and complete feature diff: dynamic daily limits remain authoritative during generation and distinct source-identified dates are preserved. Existing booking/attendance models and prior admin tabs are unchanged."
+    "revision": "f8ee50f588e10c7e006d12060e1077d9eccbaef99efca49ee73ffc44f1b53cf3",
+    "note": "Final review covers direct admin routes without redirects, article editor, Tanchez V. attribution, conservative duplicate filtering and additive alias retention. Latest backend-only adjustment makes sparse-source and JSON repair instructions explicit; other guides remain accurate."
   }
 }

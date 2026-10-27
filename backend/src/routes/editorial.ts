@@ -23,10 +23,10 @@ export async function editorialRoutes(app: FastifyInstance) {
   app.get('/api/admin/editorial', async () => {
     const settings = await editorialSettings();
     const [countries, sources, providers, events, runs] = await Promise.all([
-      sql`select c.*,(select count(*)::int from editorial_events e where e.scope=${config.jobScope} and e.country_code=c.code and e.published_at is not null) as published_count from editorial_countries c order by c.name`,
+      sql`select c.*,(select count(*)::int from editorial_events e where e.scope=${config.jobScope} and e.country_code=c.code and e.published_at is not null and e.merged_into is null) as published_count from editorial_countries c order by c.name`,
       sql`select id,label,url,kind,country_code,enabled,last_result,last_checked_at from editorial_sources where scope=${config.jobScope} order by kind,label`,
       sql`select id,provider,model,enabled,priority from editorial_providers where scope=${config.jobScope} order by priority,id`,
-      sql`select id,country_code,facts,category,topic,translations,status,warnings,published_at,updated_at from editorial_events where scope=${config.jobScope} order by created_at desc limit 100`,
+      sql`select id,country_code,facts,category,topic,translations,status,warnings,published_at,updated_at from editorial_events where scope=${config.jobScope} and merged_into is null order by created_at desc limit 100`,
       sql`select id,country_code,preview,status,event_id,reason,started_at,finished_at from editorial_runs where scope=${config.jobScope} order by started_at desc limit 30`,
     ]);
     return {
@@ -39,6 +39,44 @@ export async function editorialRoutes(app: FastifyInstance) {
       providerOptions: Object.keys(BASE_URLS),
     };
   });
+  app.get<{ Querystring: { q?: string; status?: string; offset?: number; limit?: number } }>(
+    '/api/admin/editorial/events',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            q: { type: 'string', maxLength: 200 },
+            status: {
+              type: 'string',
+              enum: ['all', 'draft', 'published', 'disabled', 'attention'],
+            },
+            offset: { type: 'integer', minimum: 0 },
+            limit: { type: 'integer', minimum: 1, maximum: 50 },
+          },
+        },
+      },
+    },
+    async (request) => {
+      const { q = '', status = 'all', offset = 0, limit = 20 } = request.query;
+      const rows =
+        await sql`select id,country_code,facts,category,topic,translations,status,warnings,published_at,updated_at,count(*) over()::int as total
+      from editorial_events where scope=${config.jobScope} and merged_into is null
+      and (${status}='all' or (${status}='attention' and cardinality(warnings)>0) or status=${status})
+      and (${q}='' or facts->>'title' ilike ${'%' + q + '%'} or translations->'en'->>'title' ilike ${'%' + q + '%'})
+      order by created_at desc,id limit ${limit} offset ${offset}`;
+      let total = rows[0]?.total ?? 0;
+      if (!rows.length && offset > 0) {
+        const [count] =
+          await sql`select count(*)::int as total from editorial_events where scope=${config.jobScope} and merged_into is null
+        and (${status}='all' or (${status}='attention' and cardinality(warnings)>0) or status=${status})
+        and (${q}='' or facts->>'title' ilike ${'%' + q + '%'} or translations->'en'->>'title' ilike ${'%' + q + '%'})`;
+        total = count.total;
+      }
+      return { events: rows, total };
+    },
+  );
   app.patch<{ Body: { enabled?: boolean; use_system_models?: boolean; daily_limit?: number } }>(
     '/api/admin/editorial/settings',
     {
@@ -246,7 +284,7 @@ export async function editorialRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const [event] =
         await sql`select * from editorial_events where id=${request.params.id} and scope=${config.jobScope}`;
-      if (!event) return reply.code(404).send({ error: 'not_found' });
+      if (!event || event.merged_into) return reply.code(404).send({ error: 'not_found' });
       if (request.body.translations)
         try {
           await updateEditorialText(

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import SeoAdminScreen from '@/app/[locale]/(app)/admin/seo';
+import SeoAdminScreen from '@/components/admin-search-tools';
 import {
   addLanguage,
   getLanguageResourceData,

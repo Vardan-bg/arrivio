@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { discoverWikidata } from '../src/lib/editorial-wikidata';
+import { candidateRejection, identityMarkers } from '../src/lib/editorial-content';
 const statement = (value: unknown) => [{ mainsnak: { datavalue: { value } } }];
 const country = {
   code: 'GB',
@@ -67,5 +68,49 @@ describe('free Wikidata discovery', () => {
     expect(
       await discoverWikidata(country, new Date('2026-10-27T12:00:00Z'), reader(9).read),
     ).toEqual([]);
+  });
+  it('links cycling stages to the edition without grouping all races in the World Tour season', async () => {
+    const event = (id: string, title: string, type: string, parent: string) => ({
+      id,
+      labels: { en: { value: title } },
+      descriptions: { en: { value: 'An annual cycling race' } },
+      claims: {
+        P31: statement({ id: type }),
+        P17: statement({ id: 'Q145' }),
+        P361: statement({ id: parent }),
+        P580: statement({ time: '+2027-07-02T00:00:00Z', precision: 11 }),
+      },
+    });
+    const fixtures: Record<string, unknown> = {
+      Q145: { id: 'Q145', claims: { P297: statement('GB') } },
+      Q130729306: event('Q130729306', '2027 Tour de France', 'Q1656682', 'Q130729288'),
+      Q130885677: event('Q130885677', 'Opening competition', 'Q18131152', 'Q130729306'),
+      Q18131152: { id: 'Q18131152', claims: { P279: statement({ id: 'Q1656682' }) } },
+    };
+    const read = async (url: string) => {
+      const p = new URL(url).searchParams;
+      if (p.get('action') === 'wbsearchentities')
+        return JSON.stringify({ search: [{ id: 'Q145' }] });
+      if (p.get('action') === 'query')
+        return JSON.stringify({
+          query: { search: [{ title: 'Q130729306' }, { title: 'Q130885677' }] },
+        });
+      return JSON.stringify({
+        entities: Object.fromEntries(
+          (p.get('ids') ?? '')
+            .split('|')
+            .filter((id) => fixtures[id])
+            .map((id) => [id, fixtures[id]]),
+        ),
+      });
+    };
+    const rows = await discoverWikidata(country, new Date('2026-10-27'), read);
+    const [parent, stage] = rows;
+    expect(parent.isComponent).toBeUndefined();
+    expect(parent.parentSourceId).toBeUndefined();
+    expect(stage.isComponent).toBe(true);
+    expect(stage.parentSourceId).toBe('Q130729306');
+    expect(candidateRejection(stage, new Date('2026-10-27'))).toBe('event_component');
+    expect(identityMarkers(stage).some((m) => identityMarkers(parent).includes(m))).toBe(true);
   });
 });

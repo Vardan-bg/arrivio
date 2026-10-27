@@ -11,6 +11,7 @@ import {
   sourceDateIsValid,
   identityMarkers,
   normalizedTitle,
+  sameEditorialEdition,
   normalizedUrl,
   parseEventPage,
   EDITORIAL_PROMPT,
@@ -129,37 +130,18 @@ export async function findEditorialDuplicate(facts: EditorialFacts): Promise<str
   const markers = identityMarkers(facts);
   const [match] = await sql<
     { event_id: string }[]
-  >`select event_id from editorial_identities where scope=${scope()} and marker=any(${markers}) limit 1`;
+  >`select coalesce(e.merged_into,e.id) as event_id from editorial_identities i join editorial_events e on e.id=i.event_id where i.scope=${scope()} and marker=any(${markers}) limit 1`;
   if (match) return match.event_id;
   // Same official title in another source, including a move of date/venue within one edition.
   const rows = await sql<
-    { id: string; facts: EditorialFacts }[]
-  >`select id,facts from editorial_events where scope=${scope()} and country_code=${facts.country}
+    { id: string; facts: EditorialFacts; translations: EditorialEvent['translations'] }[]
+  >`select id,facts,translations from editorial_events where scope=${scope()} and merged_into is null
     and left(facts->>'start',4)=${facts.start.slice(0, 4)}`;
-  const name = normalizedTitle(facts.title);
   for (const row of rows) {
     if (
-      normalizedTitle(row.facts.title) === name &&
-      row.facts.start.slice(0, 10) === facts.start.slice(0, 10) &&
-      normalizedTitle(row.facts.city ?? '') === normalizedTitle(facts.city ?? '') &&
-      normalizedTitle(row.facts.address ?? '') === normalizedTitle(facts.address ?? '') &&
-      normalizedTitle(row.facts.organizer ?? '') === normalizedTitle(facts.organizer ?? '')
-    )
-      return row.id;
-    const words = new Set(name.split(' ').filter((w) => w.length > 2));
-    const other = new Set(
-      normalizedTitle(row.facts.title)
-        .split(' ')
-        .filter((w) => w.length > 2),
-    );
-    const overlap = [...words].filter((w) => other.has(w)).length;
-    if (
-      words.size >= 3 &&
-      overlap / Math.max(words.size, other.size) >= 0.85 &&
-      (!row.facts.address ||
-        !facts.address ||
-        normalizedTitle(row.facts.address) === normalizedTitle(facts.address)) &&
-      row.facts.start.slice(0, 10) === facts.start.slice(0, 10)
+      [row.facts.title, ...Object.values(row.translations).map((t) => t.title)].some((title) =>
+        sameEditorialEdition(facts, { ...row.facts, title }),
+      )
     )
       return row.id;
   }
@@ -175,13 +157,16 @@ async function recordSource(eventId: string, facts: EditorialFacts) {
     values(${scope()},${marker},${eventId}) on conflict do nothing`;
 }
 
-async function generateEditorial(
+export async function generateEditorial(
   facts: EditorialFacts,
   locales: string[],
   providers: AiProvider[],
 ) {
   let phase = 'editorial_provider_unavailable';
   let rejectedAssertions: string[] = [];
+  const sparseSource =
+    facts.sourceUrl.startsWith('https://www.wikidata.org/') &&
+    facts.description.split(/\s+/).length < 25;
   for (const provider of providers) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -198,6 +183,7 @@ async function generateEditorial(
               content: JSON.stringify({
                 facts,
                 locales,
+                sparseSource,
                 rejectedAssertions,
                 observationalAside:
                   parseInt(
@@ -212,8 +198,32 @@ async function generateEditorial(
         });
         phase = 'editorial_invalid_output';
         const generated = validateEditorial(result.json, locales);
+        // A short open-data label is not enough evidence for route/program highlights.
+        if (
+          sparseSource &&
+          Object.values(generated.translations).some(
+            (text) => text.sentences.length !== 1 || text.highlights,
+          )
+        ) {
+          rejectedAssertions = [
+            'Sparse source: write exactly ONE factual sentence per language, paraphrasing only the supplied description. Omit highlights. Do not infer a route, program or landscapes from the country. Keep the separate first-person author opinion.',
+          ];
+          throw new Error('sparse_source_expansion');
+        }
+        if (
+          Object.values(generated.translations).some(
+            (text) => !text.why?.trim() || !text.audience?.trim(),
+          )
+        ) {
+          rejectedAssertions = [
+            'Always add a short first-person author opinion in why and an audience suggestion in every requested language. These are editorial judgments, not source facts.',
+          ];
+          throw new Error('missing_editorial_context');
+        }
         phase = 'editorial_verifier_unavailable';
-        const review = await chatWithProvider(provider, {
+        const reviewer =
+          providers.find((p) => p.id !== provider.id || p.model !== provider.model) ?? provider;
+        const review = await chatWithProvider(reviewer, {
           json: true,
           timeoutMs: 45_000,
           maxTokens: 1000,
@@ -244,7 +254,18 @@ async function generateEditorial(
           model: result.model,
           usage: { generation: result.usage, verification: review.usage },
         };
-      } catch {
+      } catch (error) {
+        if (
+          phase === 'editorial_invalid_output' &&
+          error instanceof Error &&
+          /^(invalid_category|invalid_translation|invalid_sentences|invalid_importance|invalid_field|disallowed_content)$/.test(
+            error.message,
+          )
+        ) {
+          rejectedAssertions = [
+            `Fix the JSON validation failure: ${error.message}. Use the exact requested locales, enum values and field types. Every intro array entry must contain only one sentence. Always include audience and first-person why.`,
+          ];
+        }
         /* never expose provider response bodies or keys in run logs */
       }
     }
@@ -272,16 +293,16 @@ export async function runEditorialImport(
     if (!providers.length) return { status: 'idle', reason: 'ai_not_configured' };
     const [budget] = await sql<{ attempts: number; published: number }[]>`select
       (select count(*)::int from editorial_runs where scope=${scope()} and started_at >= date_trunc('day',now() at time zone 'UTC') at time zone 'UTC') as attempts,
-      (select count(*)::int from editorial_events where scope=${scope()} and published_at >= date_trunc('day',now() at time zone 'UTC') at time zone 'UTC') as published`;
+      (select count(*)::int from editorial_events where scope=${scope()} and merged_into is null and published_at >= date_trunc('day',now() at time zone 'UTC') at time zone 'UTC') as published`;
     if (budget.attempts >= settings.daily_attempt_limit)
       return { status: 'idle', reason: 'attempt_budget' };
     if (!options.preview && budget.published >= settings.daily_limit)
       return { status: 'idle', reason: 'daily_limit' };
     const [country] = await sql<
       EditorialCountry[]
-    >`select c.*,(select count(*)::int from editorial_events e where e.scope=${scope()} and e.country_code=c.code and e.published_at is not null) as published_count
+    >`select c.*,(select count(*)::int from editorial_events e where e.scope=${scope()} and e.country_code=c.code and e.published_at is not null and e.merged_into is null) as published_count
       from editorial_countries c where c.enabled and (${options.country ?? null}::text is null or c.code=${options.country ?? null})
-      and (select count(*) from editorial_events e where e.scope=${scope()} and e.country_code=c.code and e.published_at is not null)<c.quota
+      and (select count(*) from editorial_events e where e.scope=${scope()} and e.country_code=c.code and e.published_at is not null and e.merged_into is null)<c.quota
       order by c.last_attempted_at asc nulls first,c.code limit 1`;
     if (!country) return { status: 'idle', reason: 'cycle_complete' };
     runId = randomUUID();
@@ -337,8 +358,8 @@ export async function runEditorialImport(
           { enabled: boolean; quota: number }[]
         >`select enabled,quota from editorial_countries where code=${country.code} for update`;
         const [counts] = await tx<{ daily: number; total: number }[]>`select
-          (select count(*)::int from editorial_events where scope=${scope()} and published_at>=date_trunc('day',now() at time zone 'UTC') at time zone 'UTC') as daily,
-          (select count(*)::int from editorial_events where scope=${scope()} and country_code=${country.code} and published_at is not null) as total`;
+          (select count(*)::int from editorial_events where scope=${scope()} and merged_into is null and published_at>=date_trunc('day',now() at time zone 'UTC') at time zone 'UTC') as daily,
+          (select count(*)::int from editorial_events where scope=${scope()} and country_code=${country.code} and published_at is not null and merged_into is null) as total`;
         publish =
           !options.preview &&
           latest.enabled &&
@@ -388,7 +409,7 @@ export function startEditorialScheduler(log: FastifyBaseLogger) {
         await refreshEditorialPublication();
         const [today] = await sql<
           { count: number }[]
-        >`select count(*)::int as count from editorial_events where scope=${scope()} and published_at>=(date_trunc('day',now() at time zone 'UTC') at time zone 'UTC')`;
+        >`select count(*)::int as count from editorial_events where scope=${scope()} and merged_into is null and published_at>=(date_trunc('day',now() at time zone 'UTC') at time zone 'UTC')`;
         if (new Date().getUTCHours() < 12 && today.count >= Math.ceil(settings.daily_limit / 2))
           return;
         const result = await runEditorialImport();
@@ -473,11 +494,11 @@ export async function publishEditorialDraft(id: string): Promise<string | null> 
     if (!source || candidateRejection(source.raw_facts)) return 'ineligible';
     const [daily] = await sql<
       { n: number }[]
-    >`select count(*)::int as n from editorial_events where scope=${scope()} and published_at>=date_trunc('day',now() at time zone 'UTC') at time zone 'UTC'`;
+    >`select count(*)::int as n from editorial_events where scope=${scope()} and merged_into is null and published_at>=date_trunc('day',now() at time zone 'UTC') at time zone 'UTC'`;
     if (daily.n >= settings.daily_limit) return 'daily_limit';
     const [country] = await sql<
       { quota: number; n: number }[]
-    >`select quota,(select count(*)::int from editorial_events where scope=${scope()} and country_code=${row.country_code} and published_at is not null) as n from editorial_countries where code=${row.country_code} and enabled`;
+    >`select quota,(select count(*)::int from editorial_events where scope=${scope()} and country_code=${row.country_code} and published_at is not null and merged_into is null) as n from editorial_countries where code=${row.country_code} and enabled`;
     if (!country || country.n >= country.quota) return 'cycle_complete';
     await sql`update editorial_events set status='published',published_at=now(),updated_at=now() where id=${id}`;
     return null;
@@ -501,5 +522,5 @@ export async function updateEditorialText(
   return sql<
     EditorialEvent[]
   >`update editorial_events set translations=${sql.json(generated.translations as never)},category=${category},topic=${topic},updated_at=now()
-    where id=${id} and scope=${scope()} returning id`;
+    where id=${id} and scope=${scope()} and merged_into is null returning id`;
 }
