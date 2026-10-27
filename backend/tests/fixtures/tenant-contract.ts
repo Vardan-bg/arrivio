@@ -1,6 +1,13 @@
 /** Deliberate exposure inventory. New relations/RPCs require an access decision. */
 export const tenantContract = {
   backendOnly: [
+    'editorial_settings',
+    'editorial_countries',
+    'editorial_sources',
+    'editorial_providers',
+    'editorial_identities',
+    'editorial_event_sources',
+    'editorial_runs',
     'account_subscriptions',
     'ai_jobs',
     'attendance_checkin_events',
@@ -39,6 +46,7 @@ export const tenantContract = {
     'support_language_preferences',
   ],
   publicMetadata: [
+    'editorial_events',
     'attendance_occurrences',
     'attendance_page_publications',
     'languages',

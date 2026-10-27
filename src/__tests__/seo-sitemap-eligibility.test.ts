@@ -45,6 +45,7 @@ describe('sitemap entity eligibility', () => {
       organizations,
       queues,
       attendance_occurrences: events,
+      editorial_events: [],
     };
     const read = jest.fn(async (table: string) => tables[table]);
     const meta = await indexableMeta(read);
@@ -52,6 +53,7 @@ describe('sitemap entity eligibility', () => {
     const queueId = `${orgId}-active-listed-true`;
     const expected = [
       '/features',
+      '/news',
       `/org/${orgId}`,
       `/queues/${queueId}`,
       `/events/${queueId}-active`,

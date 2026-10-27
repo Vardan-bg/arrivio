@@ -4,6 +4,7 @@ import { sql } from './db';
 import { startReminderScheduler, stopReminderScheduler } from './lib/reminders';
 import { startFreedSlotScheduler, stopFreedSlotScheduler } from './lib/freedSlots';
 import { startAiJobScheduler, stopAiJobScheduler } from './lib/aiJobs';
+import { startEditorialScheduler, stopEditorialScheduler } from './lib/editorial-import';
 
 async function main() {
   const app = await buildApp();
@@ -15,6 +16,7 @@ async function main() {
   app.log.info({ claimMinutes: config.freedSlotClaimMinutes }, 'freed-slot scheduler started');
 
   startAiJobScheduler(app.log);
+  startEditorialScheduler(app.log);
   app.log.info('ai job scheduler started');
 
   const shutdown = async (signal: string) => {
@@ -22,6 +24,7 @@ async function main() {
     stopReminderScheduler();
     stopFreedSlotScheduler();
     stopAiJobScheduler();
+    stopEditorialScheduler();
     await app.close();
     await sql.end();
     process.exit(0);

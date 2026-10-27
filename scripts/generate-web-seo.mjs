@@ -514,6 +514,11 @@ export async function indexableMeta(read = rest) {
     });
   }
 
+  const editorial = await read('editorial_events', {
+    select: 'id,status,updated_at', status: 'eq.published', limit: '10000',
+  });
+  meta.set('/news', { lastmod: editorial.reduce((latest, row) => row.updated_at > latest ? row.updated_at : latest, '2026-01-01T00:00:00Z'), images: [] });
+  for (const row of editorial) meta.set(`/news/${row.id}`, { lastmod: row.updated_at, images: [] });
   return meta;
 }
 

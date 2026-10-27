@@ -1,0 +1,149 @@
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { AdminEditorial } from '@/components/admin-editorial';
+import { EditorialContent } from '@/components/editorial-content';
+import { EditorialCard } from '@/components/editorial-card';
+import { editorialCalendar, type EditorialEvent } from '@/lib/editorial';
+import { editorialSeo } from '@/lib/seo/editorial';
+import { getEditorialAdmin, editorialAdminWrite } from '@/lib/api/editorial';
+import { getEditorial, listEditorial, EDITORIAL_SELECT } from '@/lib/public/editorial';
+import { restGet } from '@/lib/public/rest';
+
+jest.mock('@/hooks/use-theme', () => ({
+  useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
+}));
+jest.mock('@/components/entity-cover', () => ({ EntityCover: () => null }));
+jest.mock('@/components/public-link', () => ({
+  PublicLink: ({ children }: { children: React.ReactNode }) => children,
+}));
+jest.mock('@/lib/api/editorial', () => ({
+  getEditorialAdmin: jest.fn(),
+  editorialAdminWrite: jest.fn(),
+}));
+jest.mock('@/lib/public/rest', () => ({ restGet: jest.fn(), restGetAll: jest.fn() }));
+jest.mock('react-i18next', () => {
+  const t = (key: string, args?: Record<string, unknown>) =>
+    key === 'editorial.admin.estimate' ? `${args?.days} days, ${args?.count} remaining` : key;
+  return { useTranslation: () => ({ t }) };
+});
+
+const event: EditorialEvent = {
+  id: '00000000-0000-4000-8000-000000000001',
+  country_code: 'AM',
+  facts: {
+    title: 'Science Forum',
+    description: '',
+    country: 'AM',
+    start: '2027-02-10',
+    sourceUrl: 'https://source.example/event',
+    officialUrl: 'https://official.example/forum',
+  },
+  category: 'conference',
+  topic: 'science',
+  translations: {
+    en: {
+      title: 'Science Forum',
+      sentences: ['Researchers gather to discuss astronomy.'],
+      audience: 'Researchers',
+    },
+    es: { title: 'Foro de ciencia', sentences: ['Un encuentro dedicado a la astronomía.'] },
+  },
+  status: 'published',
+  published_at: '2026-10-27T12:01:00Z',
+  updated_at: '2026-10-27T12:01:00Z',
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+it('recalculates the remaining duration immediately when the admin edits daily throughput, then saves it', async () => {
+  jest.mocked(getEditorialAdmin).mockResolvedValue({
+    settings: { enabled: false, use_system_models: false, daily_limit: 2, daily_attempt_limit: 8 },
+    countries: [
+      {
+        code: 'AM',
+        name: 'Armenia',
+        population: 3e6,
+        population_year: 2024,
+        quota: 10,
+        published_count: 1,
+        locales: ['en', 'hy'],
+        enabled: true,
+      },
+      {
+        code: 'VA',
+        name: 'Vatican',
+        population: null,
+        population_year: 2024,
+        quota: 1,
+        published_count: 0,
+        locales: ['en'],
+        enabled: false,
+      },
+    ],
+    providers: [],
+    sources: [],
+    events: [],
+    runs: [],
+    providerOptions: ['groq'],
+  });
+  jest.mocked(editorialAdminWrite).mockResolvedValue({});
+  const view = await render(<AdminEditorial />);
+  await view.findByText('5 days, 9 remaining');
+  await fireEvent.changeText(view.getByLabelText('editorial.admin.daily'), '3');
+  await waitFor(() => expect(view.getByText('3 days, 9 remaining')).toBeTruthy());
+  await fireEvent.press(view.getByText('common.save'));
+  await waitFor(() =>
+    expect(editorialAdminWrite).toHaveBeenCalledWith('settings', { daily_limit: 3 }, 'PATCH'),
+  );
+});
+it('renders localized editorial copy and omits missing fields, prices and all attendance actions', async () => {
+  const card = await render(<EditorialCard event={event} locale="es" />);
+  expect(card.getByText('Foro de ciencia')).toBeTruthy();
+  expect(card.queryByText(/free|paid|RSVP|home.going/i)).toBeNull();
+  const content = await render(<EditorialContent event={event} locale="en" />);
+  expect(content.getByText('Researchers gather to discuss astronomy.')).toBeTruthy();
+  expect(content.queryByText('editorial.fields.importance')).toBeNull();
+});
+it('emits real editorial dates, accurate locale alternates and Event facts without offers or geo', () => {
+  const meta = editorialSeo(event, 'es', ['en', 'es', 'fr']);
+  expect(meta.robots).toBe('index,follow');
+  expect(meta.canonical).toContain(`/es/news/${event.id}`);
+  expect(meta.alternates.map((a) => a.hreflang)).toEqual(['en', 'es', 'x-default']);
+  expect(meta.jsonLd[0]).toMatchObject({
+    datePublished: event.published_at,
+    dateModified: event.updated_at,
+    about: { '@type': 'Event', startDate: '2027-02-10' },
+  });
+  expect(JSON.stringify(meta)).not.toMatch(/"offers"|"price"|"geo"|"latitude"|"attendee"/);
+  expect(editorialSeo(event, 'fr', ['en', 'es', 'fr']).robots).toBe('noindex,follow');
+});
+it('exports a date-only calendar entry without invented times or coordinates and escapes content', () => {
+  const calendar = editorialCalendar(event, 'en');
+  expect(calendar).toContain('DTSTART;VALUE=DATE:20270210');
+  expect(calendar).not.toContain('20270210T000000');
+  expect(calendar).not.toContain('GEO:');
+  expect(calendar).toContain('SUMMARY:Science Forum');
+  expect(editorialCalendar({...event,facts:{...event.facts,end:'2027-02-12'}},'en')).toContain('DTEND;VALUE=DATE:20270213');
+});
+it('reads only public columns through PostgREST, with country/topic/date filters', async () => {
+  jest.mocked(restGet).mockResolvedValue([event]);
+  expect(await getEditorial(event.id)).toEqual(event);
+  expect(restGet).toHaveBeenCalledWith(
+    'editorial_events',
+    expect.objectContaining({
+      select: EDITORIAL_SELECT,
+      status: 'eq.published',
+      id: `eq.${event.id}`,
+    }),
+  );
+  await listEditorial({ country: 'AM', topic: 'science', from: '2027-01-01' });
+  expect(restGet).toHaveBeenLastCalledWith(
+    'editorial_events',
+    expect.objectContaining({
+      country_code: 'eq.AM',
+      topic: 'eq.science',
+      'facts->>start': 'gte.2027-01-01',
+    }),
+  );
+  expect(EDITORIAL_SELECT).not.toMatch(/warnings|scope|provider|usage/);
+});

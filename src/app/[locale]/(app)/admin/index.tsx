@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, Stack, useFocusEffect, usePathname } from 'expo-router';
 
 import { AdminPromotions } from '@/components/admin-promotions';
+import { AdminEditorial } from '@/components/admin-editorial';
 import { AdminSupportBots } from '@/components/admin-support-bots';
 import { BarChart } from '@/components/bar-chart';
 import { Button } from '@/components/button';
@@ -26,7 +27,7 @@ import {
   type AdminUserRow,
 } from '@/lib/api/admin';
 
-type Tab = 'overview' | 'users' | 'queues' | 'promotions';
+type Tab = 'overview' | 'users' | 'queues' | 'promotions' | 'editorial';
 type MetricKey = 'users' | 'orgs' | 'queues' | 'bookings' | 'rsvps';
 type QueueStatusFilter = '' | 'active' | 'paused' | 'closed';
 
@@ -164,6 +165,7 @@ export default function AdminDashboardScreen() {
             { value: 'users', label: t('adminDash.tabUsers') },
             { value: 'queues', label: t('adminDash.tabQueues') },
             { value: 'promotions', label: t('adminPromo.tab') },
+            { value: 'editorial', label: t('editorial.admin.title') },
           ]}
           value={tab}
           onChange={setTab}
@@ -388,6 +390,7 @@ export default function AdminDashboardScreen() {
         )}
 
         {tab === 'promotions' && <AdminPromotions />}
+        {tab === 'editorial' && <AdminEditorial />}
       </ScrollView>
     </SafeAreaView>
   );

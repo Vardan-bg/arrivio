@@ -64,7 +64,7 @@ export type AiConfigShape = {
   custom: { apiKey: string; baseUrl: string; model: string };
 };
 
-const BASE_URLS: Record<string, string> = {
+export const BASE_URLS: Record<string, string> = {
   gemini: 'https://generativelanguage.googleapis.com/v1beta/openai',
   groq: 'https://api.groq.com/openai/v1',
   openrouter: 'https://openrouter.ai/api/v1',

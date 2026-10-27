@@ -15,6 +15,7 @@ import { DEFAULT_LOCALE } from '@/lib/i18n/languages';
 import { normalizeLocale } from '@/lib/i18n/resolve-locale';
 import { getBuildInstance, resolveBuildLanguages } from '@/lib/i18n/build';
 import { primePublicDiscovery } from '@/lib/public/discovery';
+import { primeEditorialPages } from '@/lib/public/editorial';
 import { primeStaticRouteIndexing } from '@/lib/seo/route-indexability';
 
 /**
@@ -25,7 +26,7 @@ import { primeStaticRouteIndexing } from '@/lib/seo/route-indexability';
  */
 export async function generateStaticParams() {
   const languages = await resolveBuildLanguages();
-  await Promise.all([primePublicDiscovery(languages), primeStaticRouteIndexing()]);
+  await Promise.all([primePublicDiscovery(languages), primeStaticRouteIndexing(), primeEditorialPages()]);
   return languages.map((lang) => ({ locale: lang }));
 }
 
@@ -93,6 +94,8 @@ export default function LocaleLayout() {
         <Stack.Screen name="queues/[id]/book" options={{ title: '' }} />
         <Stack.Screen name="queues/[id]/watch" options={{ title: '' }} />
         <Stack.Screen name="events/[id]" options={{ title: '' }} />
+        <Stack.Screen name="news/index" options={{ title: '' }} />
+        <Stack.Screen name="news/[id]" options={{ title: '' }} />
         {/* Private group keeps its own header; hide this outer one to avoid two. */}
         <Stack.Screen name="(app)" options={{ headerShown: false }} />
         {/* Auth + technical routes manage their own chrome. */}

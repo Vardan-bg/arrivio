@@ -1,0 +1,2077 @@
+{
+  "source": "https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?date=2024&format=json&per_page=400",
+  "note": "2024 World Bank SP.POP.TOTL. Vatican population unavailable; quota 1 below the 100,000 lower bound. Locales are editable initial editorial language choices, not assertions about all official languages.",
+  "countries": [
+    {
+      "code": "AU",
+      "name": "Australia",
+      "population": 27194286,
+      "population_year": 2024,
+      "quota": 16,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "AT",
+      "name": "Austria",
+      "population": 9177982,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "de"
+      ]
+    },
+    {
+      "code": "AF",
+      "name": "Afghanistan",
+      "population": 42647492,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "fa"
+      ]
+    },
+    {
+      "code": "AL",
+      "name": "Albania",
+      "population": 2377128,
+      "population_year": 2024,
+      "quota": 9,
+      "locales": [
+        "en",
+        "sq"
+      ]
+    },
+    {
+      "code": "DZ",
+      "name": "Algeria",
+      "population": 46814308,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "AD",
+      "name": "Andorra",
+      "population": 81938,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "AO",
+      "name": "Angola",
+      "population": 37885849,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "pt"
+      ]
+    },
+    {
+      "code": "AG",
+      "name": "Antigua and Barbuda",
+      "population": 93772,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "AR",
+      "name": "Argentina",
+      "population": 45696159,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "AM",
+      "name": "Armenia",
+      "population": 3033500,
+      "population_year": 2024,
+      "quota": 10,
+      "locales": [
+        "en",
+        "hy"
+      ]
+    },
+    {
+      "code": "BS",
+      "name": "Bahamas, The",
+      "population": 401283,
+      "population_year": 2024,
+      "quota": 4,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "BD",
+      "name": "Bangladesh",
+      "population": 173562364,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "bn"
+      ]
+    },
+    {
+      "code": "BB",
+      "name": "Barbados",
+      "population": 282467,
+      "population_year": 2024,
+      "quota": 3,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "BH",
+      "name": "Bahrain",
+      "population": 1588670,
+      "population_year": 2024,
+      "quota": 8,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "BY",
+      "name": "Belarus",
+      "population": 9132629,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "ru"
+      ]
+    },
+    {
+      "code": "BZ",
+      "name": "Belize",
+      "population": 417072,
+      "population_year": 2024,
+      "quota": 4,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "BE",
+      "name": "Belgium",
+      "population": 11858610,
+      "population_year": 2024,
+      "quota": 14,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "BJ",
+      "name": "Benin",
+      "population": 14462724,
+      "population_year": 2024,
+      "quota": 14,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "BG",
+      "name": "Bulgaria",
+      "population": 6441421,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "bg"
+      ]
+    },
+    {
+      "code": "BO",
+      "name": "Bolivia",
+      "population": 12413315,
+      "population_year": 2024,
+      "quota": 14,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "BA",
+      "name": "Bosnia and Herzegovina",
+      "population": 3164253,
+      "population_year": 2024,
+      "quota": 10,
+      "locales": [
+        "en",
+        "bs"
+      ]
+    },
+    {
+      "code": "BW",
+      "name": "Botswana",
+      "population": 2521139,
+      "population_year": 2024,
+      "quota": 9,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "BR",
+      "name": "Brazil",
+      "population": 211998573,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "pt"
+      ]
+    },
+    {
+      "code": "BN",
+      "name": "Brunei Darussalam",
+      "population": 462721,
+      "population_year": 2024,
+      "quota": 5,
+      "locales": [
+        "en",
+        "ms"
+      ]
+    },
+    {
+      "code": "BF",
+      "name": "Burkina Faso",
+      "population": 23548781,
+      "population_year": 2024,
+      "quota": 16,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "BI",
+      "name": "Burundi",
+      "population": 14047786,
+      "population_year": 2024,
+      "quota": 14,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "BT",
+      "name": "Bhutan",
+      "population": 791524,
+      "population_year": 2024,
+      "quota": 6,
+      "locales": [
+        "en",
+        "dz"
+      ]
+    },
+    {
+      "code": "VU",
+      "name": "Vanuatu",
+      "population": 327777,
+      "population_year": 2024,
+      "quota": 4,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "VA",
+      "name": "Vatican City",
+      "population": null,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en",
+        "it"
+      ]
+    },
+    {
+      "code": "GB",
+      "name": "United Kingdom",
+      "population": 69281000,
+      "population_year": 2024,
+      "quota": 18,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "HU",
+      "name": "Hungary",
+      "population": 9562065,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "hu"
+      ]
+    },
+    {
+      "code": "VE",
+      "name": "Venezuela, RB",
+      "population": 28405543,
+      "population_year": 2024,
+      "quota": 16,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "VN",
+      "name": "Viet Nam",
+      "population": 100987686,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "vi"
+      ]
+    },
+    {
+      "code": "GA",
+      "name": "Gabon",
+      "population": 2538952,
+      "population_year": 2024,
+      "quota": 9,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "HT",
+      "name": "Haiti",
+      "population": 11772557,
+      "population_year": 2024,
+      "quota": 14,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "GY",
+      "name": "Guyana",
+      "population": 831087,
+      "population_year": 2024,
+      "quota": 6,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "GM",
+      "name": "Gambia, The",
+      "population": 2759988,
+      "population_year": 2024,
+      "quota": 10,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "GH",
+      "name": "Ghana",
+      "population": 34427414,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "GT",
+      "name": "Guatemala",
+      "population": 18406359,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "GN",
+      "name": "Guinea",
+      "population": 14754785,
+      "population_year": 2024,
+      "quota": 14,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "GW",
+      "name": "Guinea-Bissau",
+      "population": 2201352,
+      "population_year": 2024,
+      "quota": 9,
+      "locales": [
+        "en",
+        "pt"
+      ]
+    },
+    {
+      "code": "DE",
+      "name": "Germany",
+      "population": 83516593,
+      "population_year": 2024,
+      "quota": 19,
+      "locales": [
+        "en",
+        "de"
+      ]
+    },
+    {
+      "code": "HN",
+      "name": "Honduras",
+      "population": 10825703,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "GD",
+      "name": "Grenada",
+      "population": 117207,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "GR",
+      "name": "Greece",
+      "population": 10405134,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "el"
+      ]
+    },
+    {
+      "code": "GE",
+      "name": "Georgia",
+      "population": 3812518,
+      "population_year": 2024,
+      "quota": 11,
+      "locales": [
+        "en",
+        "ka"
+      ]
+    },
+    {
+      "code": "DK",
+      "name": "Denmark",
+      "population": 5976992,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "da"
+      ]
+    },
+    {
+      "code": "CD",
+      "name": "Congo, Dem. Rep.",
+      "population": 109276265,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "DJ",
+      "name": "Djibouti",
+      "population": 1168722,
+      "population_year": 2024,
+      "quota": 7,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "DM",
+      "name": "Dominica",
+      "population": 66205,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "DO",
+      "name": "Dominican Republic",
+      "population": 11427557,
+      "population_year": 2024,
+      "quota": 14,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "EG",
+      "name": "Egypt, Arab Rep.",
+      "population": 116538258,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "ZM",
+      "name": "Zambia",
+      "population": 21314956,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "ZW",
+      "name": "Zimbabwe",
+      "population": 16634373,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "IL",
+      "name": "Israel",
+      "population": 10002200,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "he"
+      ]
+    },
+    {
+      "code": "IN",
+      "name": "India",
+      "population": 1450935791,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "hi"
+      ]
+    },
+    {
+      "code": "ID",
+      "name": "Indonesia",
+      "population": 283487931,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "id"
+      ]
+    },
+    {
+      "code": "JO",
+      "name": "Jordan",
+      "population": 11552876,
+      "population_year": 2024,
+      "quota": 14,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "IQ",
+      "name": "Iraq",
+      "population": 46042015,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "IR",
+      "name": "Iran, Islamic Rep.",
+      "population": 91567738,
+      "population_year": 2024,
+      "quota": 19,
+      "locales": [
+        "en",
+        "fa"
+      ]
+    },
+    {
+      "code": "IE",
+      "name": "Ireland",
+      "population": 5395790,
+      "population_year": 2024,
+      "quota": 11,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "IS",
+      "name": "Iceland",
+      "population": 386506,
+      "population_year": 2024,
+      "quota": 4,
+      "locales": [
+        "en",
+        "is"
+      ]
+    },
+    {
+      "code": "ES",
+      "name": "Spain",
+      "population": 48848840,
+      "population_year": 2024,
+      "quota": 18,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "IT",
+      "name": "Italy",
+      "population": 58952704,
+      "population_year": 2024,
+      "quota": 18,
+      "locales": [
+        "en",
+        "it"
+      ]
+    },
+    {
+      "code": "YE",
+      "name": "Yemen, Rep.",
+      "population": 40583164,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "CV",
+      "name": "Cabo Verde",
+      "population": 524877,
+      "population_year": 2024,
+      "quota": 5,
+      "locales": [
+        "en",
+        "pt"
+      ]
+    },
+    {
+      "code": "KZ",
+      "name": "Kazakhstan",
+      "population": 20592571,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en",
+        "ru"
+      ]
+    },
+    {
+      "code": "KH",
+      "name": "Cambodia",
+      "population": 17638801,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en",
+        "km"
+      ]
+    },
+    {
+      "code": "CM",
+      "name": "Cameroon",
+      "population": 29123744,
+      "population_year": 2024,
+      "quota": 16,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "CA",
+      "name": "Canada",
+      "population": 41262329,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "QA",
+      "name": "Qatar",
+      "population": 2857822,
+      "population_year": 2024,
+      "quota": 10,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "KE",
+      "name": "Kenya",
+      "population": 56432944,
+      "population_year": 2024,
+      "quota": 18,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "CY",
+      "name": "Cyprus",
+      "population": 1358282,
+      "population_year": 2024,
+      "quota": 8,
+      "locales": [
+        "en",
+        "el"
+      ]
+    },
+    {
+      "code": "KG",
+      "name": "Kyrgyz Republic",
+      "population": 7221868,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "ru"
+      ]
+    },
+    {
+      "code": "KI",
+      "name": "Kiribati",
+      "population": 134518,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "CN",
+      "name": "China",
+      "population": 1408975000,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "zh-CN"
+      ]
+    },
+    {
+      "code": "CO",
+      "name": "Colombia",
+      "population": 52886363,
+      "population_year": 2024,
+      "quota": 18,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "KM",
+      "name": "Comoros",
+      "population": 866628,
+      "population_year": 2024,
+      "quota": 6,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "CG",
+      "name": "Congo, Rep.",
+      "population": 6332961,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "CR",
+      "name": "Costa Rica",
+      "population": 5129910,
+      "population_year": 2024,
+      "quota": 11,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "CI",
+      "name": "Cote d'Ivoire",
+      "population": 31934230,
+      "population_year": 2024,
+      "quota": 16,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "CU",
+      "name": "Cuba",
+      "population": 10979783,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "KW",
+      "name": "Kuwait",
+      "population": 4897263,
+      "population_year": 2024,
+      "quota": 11,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "LA",
+      "name": "Lao PDR",
+      "population": 7769819,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "lo"
+      ]
+    },
+    {
+      "code": "LV",
+      "name": "Latvia",
+      "population": 1866124,
+      "population_year": 2024,
+      "quota": 9,
+      "locales": [
+        "en",
+        "lv"
+      ]
+    },
+    {
+      "code": "LS",
+      "name": "Lesotho",
+      "population": 2337423,
+      "population_year": 2024,
+      "quota": 9,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "LR",
+      "name": "Liberia",
+      "population": 5612817,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "LB",
+      "name": "Lebanon",
+      "population": 5805962,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "LY",
+      "name": "Libya",
+      "population": 7381023,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "LT",
+      "name": "Lithuania",
+      "population": 2888278,
+      "population_year": 2024,
+      "quota": 10,
+      "locales": [
+        "en",
+        "lt"
+      ]
+    },
+    {
+      "code": "LI",
+      "name": "Liechtenstein",
+      "population": 40450,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en",
+        "de"
+      ]
+    },
+    {
+      "code": "LU",
+      "name": "Luxembourg",
+      "population": 677012,
+      "population_year": 2024,
+      "quota": 6,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "MU",
+      "name": "Mauritius",
+      "population": 1245779,
+      "population_year": 2024,
+      "quota": 7,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "MR",
+      "name": "Mauritania",
+      "population": 5169395,
+      "population_year": 2024,
+      "quota": 11,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "MG",
+      "name": "Madagascar",
+      "population": 31964956,
+      "population_year": 2024,
+      "quota": 16,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "MW",
+      "name": "Malawi",
+      "population": 21655286,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "MY",
+      "name": "Malaysia",
+      "population": 35557673,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "ms"
+      ]
+    },
+    {
+      "code": "ML",
+      "name": "Mali",
+      "population": 24478595,
+      "population_year": 2024,
+      "quota": 16,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "MV",
+      "name": "Maldives",
+      "population": 527799,
+      "population_year": 2024,
+      "quota": 5,
+      "locales": [
+        "en",
+        "dv"
+      ]
+    },
+    {
+      "code": "MT",
+      "name": "Malta",
+      "population": 568847,
+      "population_year": 2024,
+      "quota": 5,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "MA",
+      "name": "Morocco",
+      "population": 38081173,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "MH",
+      "name": "Marshall Islands",
+      "population": 37548,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "MX",
+      "name": "Mexico",
+      "population": 130861007,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "FM",
+      "name": "Micronesia, Fed. Sts.",
+      "population": 113160,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "MZ",
+      "name": "Mozambique",
+      "population": 34631766,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "pt"
+      ]
+    },
+    {
+      "code": "MD",
+      "name": "Moldova",
+      "population": 2402306,
+      "population_year": 2024,
+      "quota": 9,
+      "locales": [
+        "en",
+        "ro"
+      ]
+    },
+    {
+      "code": "MC",
+      "name": "Monaco",
+      "population": 38631,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "MN",
+      "name": "Mongolia",
+      "population": 3524788,
+      "population_year": 2024,
+      "quota": 10,
+      "locales": [
+        "en",
+        "mn"
+      ]
+    },
+    {
+      "code": "MM",
+      "name": "Myanmar",
+      "population": 54500091,
+      "population_year": 2024,
+      "quota": 18,
+      "locales": [
+        "en",
+        "my"
+      ]
+    },
+    {
+      "code": "NA",
+      "name": "Namibia",
+      "population": 3030131,
+      "population_year": 2024,
+      "quota": 10,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "NR",
+      "name": "Naoero",
+      "population": 11947,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "NP",
+      "name": "Nepal",
+      "population": 29651054,
+      "population_year": 2024,
+      "quota": 16,
+      "locales": [
+        "en",
+        "ne"
+      ]
+    },
+    {
+      "code": "NE",
+      "name": "Niger",
+      "population": 27032412,
+      "population_year": 2024,
+      "quota": 16,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "NG",
+      "name": "Nigeria",
+      "population": 232679478,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "NL",
+      "name": "Netherlands",
+      "population": 17993485,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en",
+        "nl"
+      ]
+    },
+    {
+      "code": "NI",
+      "name": "Nicaragua",
+      "population": 6916140,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "NZ",
+      "name": "New Zealand",
+      "population": 5290000,
+      "population_year": 2024,
+      "quota": 11,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "NO",
+      "name": "Norway",
+      "population": 5572279,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "no"
+      ]
+    },
+    {
+      "code": "AE",
+      "name": "United Arab Emirates",
+      "population": 10986400,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "OM",
+      "name": "Oman",
+      "population": 5281538,
+      "population_year": 2024,
+      "quota": 11,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "PK",
+      "name": "Pakistan",
+      "population": 251269164,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "ur"
+      ]
+    },
+    {
+      "code": "PW",
+      "name": "Palau",
+      "population": 17695,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "PS",
+      "name": "West Bank and Gaza",
+      "population": 5289152,
+      "population_year": 2024,
+      "quota": 11,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "PA",
+      "name": "Panama",
+      "population": 4515577,
+      "population_year": 2024,
+      "quota": 11,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "PG",
+      "name": "Papua New Guinea",
+      "population": 10576502,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "PY",
+      "name": "Paraguay",
+      "population": 6929153,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "PE",
+      "name": "Peru",
+      "population": 34217848,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "PL",
+      "name": "Poland",
+      "population": 36559233,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "pl"
+      ]
+    },
+    {
+      "code": "PT",
+      "name": "Portugal",
+      "population": 10694681,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "pt"
+      ]
+    },
+    {
+      "code": "RU",
+      "name": "Russian Federation",
+      "population": 143669648,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "ru"
+      ]
+    },
+    {
+      "code": "RW",
+      "name": "Rwanda",
+      "population": 14256567,
+      "population_year": 2024,
+      "quota": 14,
+      "locales": [
+        "en",
+        "rw"
+      ]
+    },
+    {
+      "code": "RO",
+      "name": "Romania",
+      "population": 19051804,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en",
+        "ro"
+      ]
+    },
+    {
+      "code": "SV",
+      "name": "El Salvador",
+      "population": 6338193,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "WS",
+      "name": "Samoa",
+      "population": 218019,
+      "population_year": 2024,
+      "quota": 3,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "SM",
+      "name": "San Marino",
+      "population": 33977,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en",
+        "it"
+      ]
+    },
+    {
+      "code": "ST",
+      "name": "Sao Tome and Principe",
+      "population": 235536,
+      "population_year": 2024,
+      "quota": 3,
+      "locales": [
+        "en",
+        "pt"
+      ]
+    },
+    {
+      "code": "SA",
+      "name": "Saudi Arabia",
+      "population": 35300280,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "MK",
+      "name": "North Macedonia",
+      "population": 1824359,
+      "population_year": 2024,
+      "quota": 8,
+      "locales": [
+        "en",
+        "mk"
+      ]
+    },
+    {
+      "code": "SC",
+      "name": "Seychelles",
+      "population": 121354,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "SN",
+      "name": "Senegal",
+      "population": 18501984,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "VC",
+      "name": "St. Vincent and the Grenadines",
+      "population": 100616,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "KN",
+      "name": "St. Kitts and Nevis",
+      "population": 46843,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "LC",
+      "name": "St. Lucia",
+      "population": 179744,
+      "population_year": 2024,
+      "quota": 2,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "RS",
+      "name": "Serbia",
+      "population": 6586476,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "sr"
+      ]
+    },
+    {
+      "code": "SG",
+      "name": "Singapore",
+      "population": 6036860,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "SY",
+      "name": "Syrian Arab Republic",
+      "population": 24672760,
+      "population_year": 2024,
+      "quota": 16,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "SK",
+      "name": "Slovak Republic",
+      "population": 5422069,
+      "population_year": 2024,
+      "quota": 11,
+      "locales": [
+        "en",
+        "sk"
+      ]
+    },
+    {
+      "code": "SI",
+      "name": "Slovenia",
+      "population": 2127400,
+      "population_year": 2024,
+      "quota": 9,
+      "locales": [
+        "en",
+        "sl"
+      ]
+    },
+    {
+      "code": "SB",
+      "name": "Solomon Islands",
+      "population": 819198,
+      "population_year": 2024,
+      "quota": 6,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "SO",
+      "name": "Somalia, Fed. Rep.",
+      "population": 19009151,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en",
+        "so"
+      ]
+    },
+    {
+      "code": "SD",
+      "name": "Sudan",
+      "population": 50448963,
+      "population_year": 2024,
+      "quota": 18,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "SR",
+      "name": "Suriname",
+      "population": 634431,
+      "population_year": 2024,
+      "quota": 6,
+      "locales": [
+        "en",
+        "nl"
+      ]
+    },
+    {
+      "code": "US",
+      "name": "United States",
+      "population": 340003797,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "SL",
+      "name": "Sierra Leone",
+      "population": 8642022,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "TJ",
+      "name": "Tajikistan",
+      "population": 10590927,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "ru"
+      ]
+    },
+    {
+      "code": "TH",
+      "name": "Thailand",
+      "population": 71668011,
+      "population_year": 2024,
+      "quota": 19,
+      "locales": [
+        "en",
+        "th"
+      ]
+    },
+    {
+      "code": "TZ",
+      "name": "Tanzania",
+      "population": 68560157,
+      "population_year": 2024,
+      "quota": 18,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "TL",
+      "name": "Timor-Leste",
+      "population": 1400638,
+      "population_year": 2024,
+      "quota": 8,
+      "locales": [
+        "en",
+        "pt"
+      ]
+    },
+    {
+      "code": "TG",
+      "name": "Togo",
+      "population": 8406558,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "TO",
+      "name": "Tonga",
+      "population": 104175,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "TT",
+      "name": "Trinidad and Tobago",
+      "population": 1368333,
+      "population_year": 2024,
+      "quota": 8,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "TV",
+      "name": "Tuvalu",
+      "population": 9646,
+      "population_year": 2024,
+      "quota": 1,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "TN",
+      "name": "Tunisia",
+      "population": 12277109,
+      "population_year": 2024,
+      "quota": 14,
+      "locales": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "code": "TM",
+      "name": "Turkmenistan",
+      "population": 7494498,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "ru"
+      ]
+    },
+    {
+      "code": "TR",
+      "name": "Turkiye",
+      "population": 85518661,
+      "population_year": 2024,
+      "quota": 19,
+      "locales": [
+        "en",
+        "tr"
+      ]
+    },
+    {
+      "code": "UG",
+      "name": "Uganda",
+      "population": 50015092,
+      "population_year": 2024,
+      "quota": 18,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "UZ",
+      "name": "Uzbekistan",
+      "population": 36361859,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "ru"
+      ]
+    },
+    {
+      "code": "UA",
+      "name": "Ukraine",
+      "population": 37860221,
+      "population_year": 2024,
+      "quota": 17,
+      "locales": [
+        "en",
+        "uk"
+      ]
+    },
+    {
+      "code": "UY",
+      "name": "Uruguay",
+      "population": 3386588,
+      "population_year": 2024,
+      "quota": 10,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "FJ",
+      "name": "Fiji",
+      "population": 928784,
+      "population_year": 2024,
+      "quota": 7,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "PH",
+      "name": "Philippines",
+      "population": 115843670,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "FI",
+      "name": "Finland",
+      "population": 5619911,
+      "population_year": 2024,
+      "quota": 12,
+      "locales": [
+        "en",
+        "fi"
+      ]
+    },
+    {
+      "code": "FR",
+      "name": "France",
+      "population": 68551653,
+      "population_year": 2024,
+      "quota": 18,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "HR",
+      "name": "Croatia",
+      "population": 3866200,
+      "population_year": 2024,
+      "quota": 11,
+      "locales": [
+        "en",
+        "hr"
+      ]
+    },
+    {
+      "code": "CF",
+      "name": "Central African Republic",
+      "population": 5330690,
+      "population_year": 2024,
+      "quota": 11,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "TD",
+      "name": "Chad",
+      "population": 20299123,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en",
+        "fr"
+      ]
+    },
+    {
+      "code": "ME",
+      "name": "Montenegro",
+      "population": 623525,
+      "population_year": 2024,
+      "quota": 6,
+      "locales": [
+        "en",
+        "sr"
+      ]
+    },
+    {
+      "code": "CZ",
+      "name": "Czechia",
+      "population": 10905028,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "cs"
+      ]
+    },
+    {
+      "code": "CL",
+      "name": "Chile",
+      "population": 19764771,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "CH",
+      "name": "Switzerland",
+      "population": 9005582,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "de"
+      ]
+    },
+    {
+      "code": "SE",
+      "name": "Sweden",
+      "population": 10569709,
+      "population_year": 2024,
+      "quota": 13,
+      "locales": [
+        "en",
+        "sv"
+      ]
+    },
+    {
+      "code": "LK",
+      "name": "Sri Lanka",
+      "population": 21916000,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en",
+        "si"
+      ]
+    },
+    {
+      "code": "EC",
+      "name": "Ecuador",
+      "population": 18135478,
+      "population_year": 2024,
+      "quota": 15,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "GQ",
+      "name": "Equatorial Guinea",
+      "population": 1892516,
+      "population_year": 2024,
+      "quota": 9,
+      "locales": [
+        "en",
+        "es"
+      ]
+    },
+    {
+      "code": "ER",
+      "name": "Eritrea",
+      "population": 3535603,
+      "population_year": 2024,
+      "quota": 10,
+      "locales": [
+        "en",
+        "ti"
+      ]
+    },
+    {
+      "code": "SZ",
+      "name": "Eswatini",
+      "population": 1242822,
+      "population_year": 2024,
+      "quota": 7,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "EE",
+      "name": "Estonia",
+      "population": 1372341,
+      "population_year": 2024,
+      "quota": 8,
+      "locales": [
+        "en",
+        "et"
+      ]
+    },
+    {
+      "code": "ET",
+      "name": "Ethiopia",
+      "population": 132059767,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "am"
+      ]
+    },
+    {
+      "code": "ZA",
+      "name": "South Africa",
+      "population": 64007187,
+      "population_year": 2024,
+      "quota": 18,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "KR",
+      "name": "Korea, Rep.",
+      "population": 51751065,
+      "population_year": 2024,
+      "quota": 18,
+      "locales": [
+        "en",
+        "ko"
+      ]
+    },
+    {
+      "code": "SS",
+      "name": "South Sudan",
+      "population": 11943408,
+      "population_year": 2024,
+      "quota": 14,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "JM",
+      "name": "Jamaica",
+      "population": 2839175,
+      "population_year": 2024,
+      "quota": 10,
+      "locales": [
+        "en"
+      ]
+    },
+    {
+      "code": "JP",
+      "name": "Japan",
+      "population": 123975371,
+      "population_year": 2024,
+      "quota": 20,
+      "locales": [
+        "en",
+        "ja"
+      ]
+    }
+  ]
+}

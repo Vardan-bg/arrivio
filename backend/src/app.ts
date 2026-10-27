@@ -34,6 +34,7 @@ import { adminRoutes } from './routes/admin';
 import { supportBotRoutes } from './routes/support-bot';
 import { crispBotRoutes } from './routes/crisp-bot';
 import { discoverabilityRoutes } from './routes/discoverability';
+import { editorialRoutes } from './routes/editorial';
 
 export async function buildApp(
   options: { logger?: boolean; logStream?: { write(message: string): void } } = {},
@@ -81,6 +82,7 @@ export async function buildApp(
   await app.register(supportBotRoutes);
   await app.register(crispBotRoutes);
   await app.register(discoverabilityRoutes);
+  await app.register(editorialRoutes);
   await app.register(realtime);
 
   return app;

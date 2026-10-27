@@ -154,25 +154,49 @@
       "status": "approved",
       "title": "Find your bookings and tickets",
       "summary": "Locate account bookings in My places and on the original queue page.",
-      "questions": ["Where do I find my tickets?", "Where are my bookings?"],
-      "keywords": ["find", "tickets", "bookings", "my places"],
-      "roles": ["user", "owner", "operator", "admin"],
+      "questions": [
+        "Where do I find my tickets?",
+        "Where are my bookings?"
+      ],
+      "keywords": [
+        "find",
+        "tickets",
+        "bookings",
+        "my places"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
       "modes": [],
-      "platforms": ["web", "ios", "android"],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [],
       "sources": [
         "src/app/[locale]/index.tsx",
         "src/components/my-places.tsx",
-        "src/app/[locale]/queues/[id].tsx"
+        "src/app/[locale]/queues/[id].tsx",
+        "src/components/editorial-card.tsx",
+        "src/app/[locale]/news/[id].tsx"
       ],
       "steps": [
         {
           "text": "Sign in and open the home page's My places section. Use its booking or event filter and select the relevant item. Past items can be expanded separately. You can also reopen the queue where you booked to see your active ticket. A guest event RSVP is managed using its event confirmation or private management link."
+        },
+        {
+          "text": "An Editorial pick is a public article about an external event, not a personal booking. It does not create an RSVP, ticket or entry in My places."
         }
       ],
       "outcome": "The assistant cannot see your personal bookings from chat.",
       "cautions": [],
-      "related": ["book-a-ticket"]
+      "related": [
+        "book-a-ticket"
+      ]
     },
     {
       "id": "pricing-and-plans",
@@ -216,15 +240,32 @@
         "What can I do here?",
         "How does this app work?"
       ],
-      "keywords": ["app", "about", "attnd.io", "purpose", "overview"],
-      "roles": ["user", "owner", "operator", "admin"],
+      "keywords": [
+        "app",
+        "about",
+        "attnd.io",
+        "purpose",
+        "overview"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
       "modes": [],
-      "platforms": ["web", "ios", "android"],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [],
       "sources": [
         "src/app/[locale]/features.tsx",
         "src/i18n/locales/en.json",
-        "src/lib/queue-modes.ts"
+        "src/lib/queue-modes.ts",
+        "src/components/editorial-feed.tsx",
+        "src/app/[locale]/news/[id].tsx"
       ],
       "steps": [
         {
@@ -232,11 +273,18 @@
         },
         {
           "text": "Organizers use it to manage bookings, event registrations and attendance. Staff can help serve booked visitors or check people in."
+        },
+        {
+          "text": "The Curious Observer section contains independent editorial introductions to external events. These pages have no prices, booking, RSVP or attendance passes on attnd.io. Use their source link to confirm details; an editorial event may show only a country."
         }
       ],
       "outcome": "What would you like to use it for?",
       "cautions": [],
-      "related": ["booking-and-attendance", "app-roles", "book-a-ticket"]
+      "related": [
+        "booking-and-attendance",
+        "app-roles",
+        "book-a-ticket"
+      ]
     },
     {
       "id": "booking-and-attendance",
@@ -304,15 +352,26 @@
         "business",
         "roles"
       ],
-      "roles": ["user", "owner", "operator", "admin"],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
       "modes": [],
-      "platforms": ["web", "ios", "android"],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [],
       "sources": [
         "src/lib/role-dashboards.ts",
         "src/lib/queue-modes.ts",
         "src/i18n/locales/en.json",
-        "src/app/[locale]/(app)/operator/index.tsx"
+        "src/app/[locale]/(app)/operator/index.tsx",
+        "src/components/admin-editorial.tsx",
+        "backend/src/routes/editorial.ts"
       ],
       "steps": [
         {
@@ -323,11 +382,17 @@
         },
         {
           "text": "An account with an owner or operator role can also use the customer area. Being an owner does not stop you from booking a visit for yourself."
+        },
+        {
+          "text": "Editorial picks are published and moderated through the platform admin Event import tab. They do not belong to an organizer account and are not an additional option in the ordinary creation wizard."
         }
       ],
       "outcome": "Are you looking to make a booking or run bookings and events?",
       "cautions": [],
-      "related": ["book-a-ticket", "create-booking-or-event"]
+      "related": [
+        "book-a-ticket",
+        "create-booking-or-event"
+      ]
     },
     {
       "id": "book-a-ticket",
@@ -613,6 +678,72 @@
         "A test needs the owner's account email. Never ask for account credentials or RSVP recovery links."
       ],
       "related": ["find-management-page", "change-attendance-reminders"]
+    },
+    {
+      "id": "editorial-events",
+      "kind": "explanation",
+      "status": "approved",
+      "title": "Editorial event picks and automated import",
+      "summary": "Independent event articles, their sources and admin publication controls.",
+      "questions": [
+        "Can I register for an Editorial pick?",
+        "Why is there no price or exact address?",
+        "How do I change the number of imported events per day?"
+      ],
+      "keywords": [
+        "editorial",
+        "curious observer",
+        "external event",
+        "event import",
+        "daily limit",
+        "source",
+        "country"
+      ],
+      "roles": [
+        "user",
+        "admin"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [],
+      "sources": [
+        "backend/src/lib/editorial-import.ts",
+        "backend/src/lib/editorial-wikidata.ts",
+        "backend/src/routes/editorial.ts",
+        "backend/src/shared/editorial.ts",
+        "src/components/admin-editorial.tsx",
+        "src/components/editorial-content.tsx",
+        "src/app/[locale]/news/[id].tsx",
+        "src/lib/seo/editorial.ts",
+        "backend/src/lib/editorial-content.ts"
+      ],
+      "steps": [
+        {
+          "text": "Editorial picks are independent introductions to future external events, with descriptions of at most three sentences, optional editorial context and our category illustrations. They are public without an organization, show no prices or free/paid labels, and do not provide registration, tickets, QR passes or organizer notifications. A source link and calendar export are available. A country alone is sufficient as the location; no coordinates are collected."
+        },
+        {
+          "text": "Platform admins use Event import in the platform dashboard to enable the worker, change daily publication throughput, manage country cycle quotas and languages, add or disable free sources and AI connections, generate one draft or publish one event per manual run, and edit or disable recent articles. The adjacent duration estimate divides the enabled countries’ remaining quotas by the proposed daily limit; suitable source availability can make actual filling slower. Quotas count unique first publications across the initial cycle, including subsequently disabled publications; they do not reset monthly."
+        },
+        {
+          "text": "Discovery uses free Wikidata data and direct pages with structured Event data. The bot searches within a year ahead and checks source identities before generation. Confirmed duplicates and ineligible events are skipped. Country-only locations, unknown times and a single open-data source are published with admin attention markers. Each run creates at most one article; the scheduler stops when the daily or cycle quota is reached. Disabled identities are retained to prevent automatic republication. Before publication, generated copy must pass a separate automated factual review against its source facts. Unsupported assertions trigger a bounded repair attempt; unresolved failures are not published. Future published facts are rechecked, preserving admin text; confirmed source cancellations disable the article."
+        },
+        {
+          "text": "Custom enabled AI connections take priority. The optional system-model switch is used only when there are no enabled custom connections. Server-held keys are encrypted and never returned to the app. Generated text and language versions can be edited by an admin. Publication timestamps are actual, not randomized or backdated. Static SEO pages and sitemaps reflect publication/moderation only after the next web build and deployment."
+        }
+      ],
+      "outcome": "Confirm the event details with its original source. Editorial picks do not constitute an attnd.io registration.",
+      "cautions": [
+        "Free data sources do not guarantee enough eligible events for every country.",
+        "Automatic import is disabled by default."
+      ],
+      "related": [
+        "app-overview",
+        "find-my-bookings"
+      ]
     }
   ]
 }

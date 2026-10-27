@@ -11,6 +11,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { EventCard } from '@/components/event-card';
+import { EditorialFeed } from '@/components/editorial-feed';
 import { PublicLink } from '@/components/public-link';
 import { MyPlacesList } from '@/components/my-places';
 import { HomeNavigation, type HomeTab } from '@/components/home-navigation';
@@ -247,6 +248,7 @@ export default function UserDashboard() {
             </View>
           )}
 
+          <EditorialFeed locale={locale} />
           {feedReady && popularEvents.length > 0 && (
             <View style={styles.section}>
               <ThemedText style={styles.sectionTitle}>{t('home.mostAttended')}</ThemedText>
