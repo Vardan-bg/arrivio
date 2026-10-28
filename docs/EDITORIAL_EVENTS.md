@@ -132,6 +132,7 @@ Publishing a draft saves its visible edits atomically; competing saves receive a
 conflict after publication. Accepted audit entries commit with each generated article.
 The deployment manifest and IndexNow allow public news paths; post-export metadata
 reads paginate all articles, and primed discovery feeds select newest publications.
+Sitemap validation accepts both `news.html` and Expo's `news/index.html` export.
 Server rollout requirements are in [DEPLOYMENT.md](DEPLOYMENT.md#editorial-event-import-release-and-operations).
 Rollback: pause worker, retain new columns/tables/audit. Previous workers use post
 limits and can recheck sources; do not restart them with automatic import enabled.

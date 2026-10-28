@@ -152,6 +152,22 @@ describe('generate-web-seo', () => {
     expect(() => assertSitemapTargets(dir, entries)).toThrow(/no exported target/);
   });
 
+  it('accepts directory index exports and flat HTML exports for the same news route', () => {
+    const dir = fixture();
+    mkdirSync(join(dir, 'en', 'news'), { recursive: true });
+    writeFileSync(join(dir, 'en', 'news', 'index.html'), '<html>Editorial picks</html>');
+    writeFileSync(join(dir, 'hy', 'news.html'), '<html>Editorial picks</html>');
+    const byLocale = scanDist(dir, new Set(['en', 'hy']));
+    const entries = buildLocaleEntries(byLocale, new Map([['/news', {}]]), 'en');
+    expect(entries.get('en')?.[0].loc).toBe(`${SITE}/en/news`);
+    expect(
+      entries
+        .get('en')?.[0]
+        .alternates.map((alternate: { hreflang: string }) => alternate.hreflang),
+    ).toEqual(['en', 'hy', 'x-default']);
+    expect(() => assertSitemapTargets(dir, entries)).not.toThrow();
+  });
+
   it('builds hreflang alternates including x-default', () => {
     expect(alternates(['en', 'fr'], '/browse/food', 'en')).toEqual([
       { hreflang: 'en', href: `${SITE}/en/browse/food` },

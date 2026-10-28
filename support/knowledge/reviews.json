@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "a00d71a53c273e08d4776f5b77c13b9e8034478013985fb61fe1064f448d48a7",
-    "note": "Reviewed product changes across admin editing, source discovery, duplication checks, calendars and static publication. Editorial articles remain immutable after publication and cannot create RSVP or organizer notifications. Other booking, attendance and language-publication workflows are unaffected."
+    "revision": "47f74dbbcb9c08aebfeeeb794616a8cf44c0c3ba40d889ec6ea72c60eb10b40d",
+    "note": "Reviewed the static export failure: sitemap target validation now accepts directory index files as well as flat HTML, matching the existing dist scanner and discovery manifest writer. This preserves canonical news URLs and other workflow instructions."
   }
 }

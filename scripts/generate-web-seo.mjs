@@ -314,7 +314,7 @@ function hasExportedTarget(distDir, loc) {
   const [locale, ...rest] = pathname.replace(/^\/+/, '').split('/');
   const relative = rest.join('/');
   const candidates = relative
-    ? [join(distDir, locale, `${relative}.html`)]
+    ? [join(distDir, locale, `${relative}.html`), join(distDir, locale, relative, 'index.html')]
     : [join(distDir, locale, 'index.html'), join(distDir, `${locale}.html`)];
   return candidates.some((file) => existsSync(file));
 }
