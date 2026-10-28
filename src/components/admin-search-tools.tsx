@@ -23,7 +23,14 @@ import {
 } from '@/lib/api/seo-admin';
 
 const PAGE_SIZE = 20;
-const TYPES: (SeoPageType | 'all')[] = ['all', 'static', 'organization', 'queue', 'event'];
+const TYPES: (SeoPageType | 'all')[] = [
+  'all',
+  'static',
+  'organization',
+  'queue',
+  'event',
+  'editorial',
+];
 
 /** Admin-only: control whether each public page is eligible for indexing. */
 export default function AdminSearchTools({ section }: { section?: 'indexing' | 'languages' } = {}) {
@@ -37,6 +44,9 @@ export default function AdminSearchTools({ section }: { section?: 'indexing' | '
   const [q, setQ] = useState('');
   const [type, setType] = useState<SeoPageType | 'all'>('all');
   const [loading, setLoading] = useState(true);
+  const [editorialEnabled, setEditorialEnabled] = useState(true);
+  const [editorialBusy, setEditorialBusy] = useState(false);
+  const [editorialError, setEditorialError] = useState('');
   /** SEO tools and language tools live in separate tabs. */
   const [selectedTab, setTab] = useState<'indexing' | 'languages'>('indexing');
   const tab = section ?? selectedTab;
@@ -45,7 +55,11 @@ export default function AdminSearchTools({ section }: { section?: 'indexing' | '
     async (nextOffset = offset, silent = false) => {
       if (!silent) setLoading(true);
       try {
-        const { items: rows, total: count } = await getSeoCatalog({
+        const {
+          items: rows,
+          total: count,
+          editorialEnabled: enabled,
+        } = await getSeoCatalog({
           q: q || undefined,
           pageType: type === 'all' ? undefined : type,
           limit: PAGE_SIZE,
@@ -54,6 +68,7 @@ export default function AdminSearchTools({ section }: { section?: 'indexing' | '
         setItems(rows);
         setTotal(count);
         setOffset(nextOffset);
+        setEditorialEnabled(enabled ?? true);
       } finally {
         if (!silent) setLoading(false);
       }
@@ -81,6 +96,24 @@ export default function AdminSearchTools({ section }: { section?: 'indexing' | '
       await setIndexable(item.pageType, item.id, next);
     } catch {
       setItems((prev) => prev.map((r) => (r.id === item.id ? { ...r, isIndexable: !next } : r)));
+    }
+  }
+
+  async function toggleAllEditorial(next: boolean) {
+    setEditorialBusy(true);
+    setEditorialError('');
+    try {
+      await setIndexable('editorial', 'all', next);
+      setEditorialEnabled(next);
+      setItems((previous) =>
+        previous.map((item) =>
+          item.pageType === 'editorial' ? { ...item, isIndexable: next } : item,
+        ),
+      );
+    } catch {
+      setEditorialError(t('common.error'));
+    } finally {
+      setEditorialBusy(false);
     }
   }
 
@@ -151,6 +184,26 @@ export default function AdminSearchTools({ section }: { section?: 'indexing' | '
               </View>
             </View>
 
+            {type === 'editorial' ? (
+              <ThemedView style={[styles.row, { borderColor: theme.border }]}>
+                <View style={styles.rowText}>
+                  <ThemedText type="smallBold">{t('admin.editorialIndexingAll')}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('admin.editorialIndexingHint')}
+                  </ThemedText>
+                  {editorialError ? (
+                    <ThemedText accessibilityRole="alert">{editorialError}</ThemedText>
+                  ) : null}
+                </View>
+                <Switch
+                  accessibilityLabel={t('admin.editorialIndexingAll')}
+                  value={editorialEnabled}
+                  disabled={editorialBusy || loading}
+                  onValueChange={(value) => void toggleAllEditorial(value)}
+                />
+              </ThemedView>
+            ) : null}
+
             {items.length === 0 ? (
               <ThemedView style={styles.center}>
                 <ThemedText>{loading ? t('common.loading') : t('common.notFound')}</ThemedText>
@@ -170,7 +223,7 @@ export default function AdminSearchTools({ section }: { section?: 'indexing' | '
                   <Switch
                     accessibilityLabel={t('admin.indexPage', { name: item.name })}
                     value={item.isIndexable}
-                    disabled={!item.toggleable}
+                    disabled={!item.toggleable || (item.pageType === 'editorial' && editorialBusy)}
                     onValueChange={() => toggle(item)}
                   />
                 </ThemedView>

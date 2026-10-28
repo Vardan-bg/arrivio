@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "f8ee50f588e10c7e006d12060e1077d9eccbaef99efca49ee73ffc44f1b53cf3",
-  "contentRevision": "782af4882b3c76a08b5441b98fa989332e9ef381bd1df9a66683475172fa335c",
+  "sourceRevision": "7fb0c15da68018a6d8e3303256cc7995ab1203b239846cfe6644947921775e4f",
+  "contentRevision": "5326d958edc269614d9576a15d0fe8c13f04ff910c596ec754c95881c91a0348",
   "coverage": {
     "approvedGuides": 18,
     "discoveredPages": 56
@@ -387,7 +387,7 @@
           "text": "Organizers use it to manage bookings, event registrations and attendance. Staff can help serve booked visitors or check people in."
         },
         {
-          "text": "The Curious Observer section contains independent editorial introductions to external events. These pages have no prices, booking, RSVP or attendance passes on attnd.io. Use their source link to confirm details; an editorial event may show only a country."
+          "text": "The Curious Observer section contains independent editorial introductions to external events. These pages have no internal price/admission controls, booking, RSVP or attendance passes on attnd.io. Source-supported pricing may appear in the editorial text. Use their source link to confirm details; an editorial event may show only a country."
         }
       ],
       "outcome": "What would you like to use it for?",
@@ -972,16 +972,16 @@
       "prerequisites": [],
       "steps": [
         {
-          "text": "Editorial picks are independent introductions to future external events, with descriptions of at most three sentences, automatically generated author commentary under Tanchez V. and our category illustrations. They are public without an organization, show no prices or free/paid labels, and do not provide registration, tickets, QR passes or organizer notifications. A source link and calendar export are available. A country alone is sufficient as the location; no coordinates are collected."
+          "text": "Editorial picks are independent introductions to future external events, with descriptions of at most three sentences, automatically generated author commentary under Tanchez V. and our category illustrations. They are public without an organization, show no internal price or free/paid labels, and do not provide registration, tickets, QR passes or organizer notifications. A source link and calendar export are available. A country alone is sufficient as the location; no coordinates are collected."
         },
         {
-          "text": "Platform admins open Settings → Platform dashboard → Event import. Overview holds the master switch, daily throughput, remaining-duration estimate, a one-event test and recent runs. Articles provides server-backed search, status filters and pagination across all imported articles; editing opens a separate dialog with language versions and a reader preview. Countries contains quotas and content-language settings. Sources and AI connections hold their own lists and add forms, opened only when requested. The adjacent duration estimate divides enabled countries’ remaining quotas by the proposed daily limit; source availability can make actual filling slower. Disabled publications still count toward the initial cycle."
+          "text": "Platform admins open Settings → Platform dashboard → Event import. Overview holds the master switch, minimum daily search attempts, automatic pace adjustment, the fixed six-month event window, a remaining-target estimate, a one-event draft test and recent runs. A normal attempt processes a bounded batch of up to eight articles and consumes one attempt regardless of its article count. Articles provides server-backed search, status filters and pagination across all imported articles; draft editing opens a separate dialog with language versions and a reader preview. Published articles are read-only snapshots; administrators can disable or restore visibility. Countries contains quotas and content-language settings. Sources and AI connections hold their own lists and add forms, opened only when requested. The estimate uses enabled countries’ remaining publication targets and the effective attempt pace. Automatic pace recommends enough attempts for the remaining six-month window assuming at least one useful article per attempt; source availability can make filling slower. A country stops new searches after reaching its 1–20 target. Its final batch may exceed the target and is kept. Counters restart for the next six-month window; old articles are retained. Disabled publications count within their cycle."
         },
         {
-          "text": "Discovery uses free Wikidata data and direct pages with structured Event data. The bot searches within a year ahead and checks source identities and edition titles before generation. Numbered stages, sessions and structured sub-events are skipped. Matching titles and close edition variants are rejected conservatively even when sources, dates or venues differ. Different annual editions stay separate; belonging to the same sports season does not make different races duplicates. Consolidated aliases retain their identity/source audit, remain disabled and are hidden from the article library. Country-only locations, unknown times and a single open-data source are published with admin attention markers. Each run creates at most one article; the scheduler stops when the daily or cycle quota is reached. Disabled identities are retained to prevent automatic republication. Before publication, generated copy must pass a separate automated factual review against its source facts, using another configured model when one is available. Sparse Wikidata descriptions allow one factual introduction sentence and no program highlights. Unsupported assertions trigger a bounded repair attempt; unresolved failures are not published. Future published facts are rechecked, preserving admin text; confirmed source cancellations disable the article."
+          "text": "Discovery uses free Wikidata data and direct pages with structured Event data. The bot searches the current six-month window and checks source identities and edition titles before generation. Numbered stages, sessions and structured sub-events are skipped. Matching titles and close edition variants are rejected conservatively even when sources, dates or venues differ. Different annual editions stay separate; belonging to the same sports season does not make different races duplicates. Consolidated aliases retain their identity/source audit, remain disabled and are hidden from the article library. Country-only locations, unknown times and a single open-data source are published with admin attention markers. Each preview creates at most one article. Scheduled attempts may publish a batch; the daily limit counts attempts, not posts. Sources gain or lose priority separately for each country and search language. If ranked sources yield no new eligible event, the model may propose up to three public pages. The server reads structured data, ordinary HTML or RSS and saves a proposed source only after grounded eligible facts are found. Proposals are not a live web-search API. Pages requiring JavaScript or inaccessible pages are skipped. Disabled identities are retained to prevent automatic republication. Before publication, generated copy must pass a separate automated factual review against its source facts, using another configured model when one is available. Sparse descriptions allow one factual introduction sentence and no program highlights. Local phrase checks compare source wording and recent same-language opinions, including text without spaces; these are not a web-wide plagiarism guarantee. Unsupported assertions trigger a bounded repair attempt; unresolved failures are not published. Published source facts, dates and editorial text are never automatically refreshed for reschedules, venue changes or cancellations. The Decision journal records accepted, duplicate, skipped and failed candidates, matching source evidence and manual actions. An administrator can request one private draft despite a duplicate decision or disable an accepted article."
         },
         {
-          "text": "Custom enabled AI connections take priority. The optional system-model switch is used only when there are no enabled custom connections. Server-held keys are encrypted and never returned to the app. The generated first-person author opinion and audience suggestion appear at the end and can be edited or removed by an admin. The article byline and Article structured author are Tanchez V.; the external event does not claim this person as its organizer. Generated text and language versions can be edited by an admin. Publication timestamps are actual, not randomized or backdated. Static SEO pages and sitemaps reflect publication/moderation only after the next web build and deployment."
+          "text": "Custom enabled AI connections take priority. The optional system-model switch is used only when there are no enabled custom connections. Server-held keys are encrypted and never returned to the app. The generated first-person author opinion and audience suggestion appear at the end and can be edited or removed by an admin before publication. The article byline and Article structured author are Tanchez V.; the external event does not claim this person as its organizer. Generated text and language versions can be edited while still drafts. Prices in prose are allowed when grounded in the source; internal pricing fields remain absent. Publication timestamps are actual, not randomized or backdated. Static SEO pages and sitemaps reflect publication/moderation only after the next web build and deployment."
         }
       ],
       "outcome": "Confirm the event details with its original source. Editorial picks do not constitute an attnd.io registration.",
@@ -996,11 +996,13 @@
       "labels": {},
       "evidence": [
         "backend/src/lib/editorial-content.ts",
+        "backend/src/lib/editorial-discovery.ts",
         "backend/src/lib/editorial-import.ts",
         "backend/src/lib/editorial-wikidata.ts",
         "backend/src/routes/editorial.ts",
         "backend/src/shared/editorial.ts",
         "src/app/[locale]/news/[id].tsx",
+        "src/components/admin-editorial-journal.tsx",
         "src/components/admin-editorial-workspace.tsx",
         "src/components/admin-workspace.tsx",
         "src/components/editorial-content.tsx",
@@ -1045,10 +1047,10 @@
           "text": "Open Settings and choose Platform dashboard. All platform administration is grouped in this workspace: Overview, Users, Queues & events, Organizations, Event import, Search indexing, Languages, Discovery health, Promotions and Support bots. A desktop sidebar shows the groups; on smaller screens use the current-section selector to open the section menu."
         },
         {
-          "text": "Search indexing contains the existing page visibility and indexing controls. Languages contains the existing language-generation and publishing tools; switching dashboard sections retains the opened language manager. Each section has a direct address, such as /admin/editorial, /admin/languages and /admin/indexing. Obsolete Search indexing and Discovery health routes have been removed without bookmark redirects. Organization reviewers retain their existing organization-review route; the full platform workspace is admin-only."
+          "text": "Search indexing contains existing indexing controls plus a separate Editorial articles category, individual article switches and a common switch for existing articles and the default for future imports. Search indexing changes reach static HTML and sitemaps only after the next build/deployment. Languages contains the existing language-generation and publishing tools; switching dashboard sections retains the opened language manager. Each section has a direct address, such as /admin/editorial, /admin/languages and /admin/indexing. Obsolete Search indexing and Discovery health routes have been removed without bookmark redirects. Organization reviewers retain their existing organization-review route; the full platform workspace is admin-only."
         },
         {
-          "text": "Event import has focused tabs for Overview, Articles, Countries, Sources and AI connections. Start with Generate one draft in Overview, then review it in Articles. Optional AI-key and source forms open only after choosing Add. Automatic publication remains under its explicit master switch."
+          "text": "Event import has focused tabs for Overview, Articles, Countries, Sources, AI connections and Decision journal. Start with Generate one draft in Overview, then review it in Articles. Optional AI-key and source forms open only after choosing Add. Automatic publication remains under its explicit master switch."
         }
       ],
       "outcome": "Use the platform workspace section matching the task.",

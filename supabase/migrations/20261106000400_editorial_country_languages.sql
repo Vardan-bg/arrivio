@@ -1,0 +1,54 @@
+-- Correct editorial generation defaults against the existing language inventory.
+-- Country selections are editable editorial defaults, not an official-language registry.
+-- Exact old-array guards preserve administrator overrides; rerunning is idempotent.
+-- No languages are added, enabled, published or removed by this migration.
+update public.editorial_countries set locales=array['en']::text[] where code='AL' and locales=array['en','sq']::text[];
+update public.editorial_countries set locales=array['en','ar','fr']::text[] where code='DZ' and locales=array['en','ar']::text[];
+update public.editorial_countries set locales=array['en','fr','nl','de']::text[] where code='BE' and locales=array['en','fr']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='BG' and locales=array['en','bg']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='BA' and locales=array['en','bs']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='BT' and locales=array['en','dz']::text[];
+update public.editorial_countries set locales=array['en','fr']::text[] where code='VU' and locales=array['en']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='GE' and locales=array['en','ka']::text[];
+update public.editorial_countries set locales=array['en','fr','sw']::text[] where code='CD' and locales=array['en','fr']::text[];
+update public.editorial_countries set locales=array['en','fr','ar']::text[] where code='DJ' and locales=array['en','fr']::text[];
+update public.editorial_countries set locales=array['en','he','ar']::text[] where code='IL' and locales=array['en','he']::text[];
+update public.editorial_countries set locales=array['en','hi','bn','te']::text[] where code='IN' and locales=array['en','hi']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='IS' and locales=array['en','is']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='KH' and locales=array['en','km']::text[];
+update public.editorial_countries set locales=array['en','fr']::text[] where code='CA' and locales=array['en']::text[];
+update public.editorial_countries set locales=array['en','sw']::text[] where code='KE' and locales=array['en']::text[];
+update public.editorial_countries set locales=array['en','el','tr']::text[] where code='CY' and locales=array['en','el']::text[];
+update public.editorial_countries set locales=array['en','fr','ar']::text[] where code='KM' and locales=array['en','fr']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='LA' and locales=array['en','lo']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='LV' and locales=array['en','lv']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='LT' and locales=array['en','lt']::text[];
+update public.editorial_countries set locales=array['en','fr','de']::text[] where code='LU' and locales=array['en','fr']::text[];
+update public.editorial_countries set locales=array['en','fr']::text[] where code='MU' and locales=array['en']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='MV' and locales=array['en','dv']::text[];
+update public.editorial_countries set locales=array['en','ar','fr']::text[] where code='MA' and locales=array['en','ar']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='MN' and locales=array['en','mn']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='MM' and locales=array['en','my']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='NP' and locales=array['en','ne']::text[];
+update public.editorial_countries set locales=array['en','ha']::text[] where code='NG' and locales=array['en']::text[];
+update public.editorial_countries set locales=array['en','fr','sw']::text[] where code='RW' and locales=array['en','rw']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='MK' and locales=array['en','mk']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='RS' and locales=array['en','sr']::text[];
+update public.editorial_countries set locales=array['en','zh-CN','ms','ta']::text[] where code='SG' and locales=array['en']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='SK' and locales=array['en','sk']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='SI' and locales=array['en','sl']::text[];
+update public.editorial_countries set locales=array['en','ar']::text[] where code='SO' and locales=array['en','so']::text[];
+update public.editorial_countries set locales=array['en','es']::text[] where code='US' and locales=array['en']::text[];
+update public.editorial_countries set locales=array['en','sw']::text[] where code='TZ' and locales=array['en']::text[];
+update public.editorial_countries set locales=array['en','ar','fr']::text[] where code='TN' and locales=array['en','ar']::text[];
+update public.editorial_countries set locales=array['en','sw']::text[] where code='UG' and locales=array['en']::text[];
+update public.editorial_countries set locales=array['en','fil']::text[] where code='PH' and locales=array['en']::text[];
+update public.editorial_countries set locales=array['en','fi','sv']::text[] where code='FI' and locales=array['en','fi']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='HR' and locales=array['en','hr']::text[];
+update public.editorial_countries set locales=array['en','fr','ar']::text[] where code='TD' and locales=array['en','fr']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='ME' and locales=array['en','sr']::text[];
+update public.editorial_countries set locales=array['en','de','fr','it']::text[] where code='CH' and locales=array['en','de']::text[];
+update public.editorial_countries set locales=array['en','ta']::text[] where code='LK' and locales=array['en','si']::text[];
+update public.editorial_countries set locales=array['en','es','fr','pt']::text[] where code='GQ' and locales=array['en','es']::text[];
+update public.editorial_countries set locales=array['en','ar']::text[] where code='ER' and locales=array['en','ti']::text[];
+update public.editorial_countries set locales=array['en']::text[] where code='EE' and locales=array['en','et']::text[];

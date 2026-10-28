@@ -26,16 +26,16 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "05892ab6aced2a0deda55743b402089f3782d66f53e86adce28a83d80fc403db",
-      "note": "Reviewed public editorial article, byline, source and no-registration behavior; overview remains accurate."
+      "revision": "02a9e566a86d85bea31335b41b787c35d1a760e330da16bded5673154b653b07",
+      "note": "Reviewed updated pricing wording: internal admission fields stay absent; supported prices may appear in editorial prose. Customer booking behavior remains unchanged."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
       "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
     },
     "app-roles": {
-      "revision": "ef99daf88917926cab022837ff60b0c74f51e61cfbf4e86ba8304775db3ba286",
-      "note": "Verified unified admin entry, admin-only editorial API and reviewer organization access; ordinary event creation is unchanged."
+      "revision": "760cb7841daef562bb10a5bc4994853e4e6039cb28c5ffd9cddf7232fc3b807b",
+      "note": "Reviewed admin-only source ranking, candidate journal and explicit overrides; normal owner creation forms and customer roles are unchanged."
     },
     "account-and-booking": {
       "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
@@ -50,8 +50,8 @@
       "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
     },
     "find-my-bookings": {
-      "revision": "a8774e0035cb9ee636808713022746dcda7cdc45f9eaa24298f2bce4327940df",
-      "note": "Reviewed final public home and article links; editorial articles do not create personal bookings or RSVP."
+      "revision": "75cfcf1e346871ecc7a1922dce63317009fc2fb8b2adfe5904b5ac5922ba9f1e",
+      "note": "Reviewed editorial calendar links and immutable public articles; they still create no booking, RSVP or entry in My bookings."
     },
     "pricing-and-plans": {
       "revision": "2124aec3d8ad7ec614a006a2302e7c3c33f25105c5bba45f99fb98fa65776381",
@@ -66,16 +66,16 @@
       "note": "Reviewed stable account history and email prefill against post-await role context checks and bounded same-account startup retries; account switching still clears identity and histories remain separate."
     },
     "editorial-events": {
-      "revision": "26cfdc5a7ab0e886be56f4f67428b936a3b242c3f511a6b0be1cb1255d43a311",
-      "note": "Verified explicit sparse-source generation instructions and repair validation feedback; a live one-article generation passed the separate configured-model factual review with author context and no invented route."
+      "revision": "7e64c0786a295a7bb66e6588ec319a68a83e1d7f6f8737800a023e71058cc398",
+      "note": "Final review includes readable main-content extraction, exact source date/country proof, immutable articles, per-country thresholds with batch overflow, source affinity and independent reviewer failover without accepting a negative verdict from another reviewer. A real London City Hall page yielded one private draft."
     },
     "platform-administration": {
-      "revision": "8931ce49596d1aef051ba7f03afc611d1d0ef6dfab5595f0e8dc520a1539249c",
-      "note": "Reviewed direct section paths and responsive administration header/navigation; removed routes remain 404 without redirects."
+      "revision": "fea61d1ec8271c1ffa56cd814679648dbda94c54015b9b59b43bbbd95ef16caf",
+      "note": "Reviewed Decision journal tab, attempt controls and Editorial indexing category with individual and bulk switches; direct admin routes remain unchanged."
     }
   },
   "product": {
-    "revision": "f8ee50f588e10c7e006d12060e1077d9eccbaef99efca49ee73ffc44f1b53cf3",
-    "note": "Final review covers direct admin routes without redirects, article editor, Tanchez V. attribution, conservative duplicate filtering and additive alias retention. Latest backend-only adjustment makes sparse-source and JSON repair instructions explicit; other guides remain accurate."
+    "revision": "7fb0c15da68018a6d8e3303256cc7995ab1203b239846cfe6644947921775e4f",
+    "note": "Reviewed final source-learning, six-month scheduling, guarded country/language migration, journal overrides, immutable publishing, calendar provider links and indexing integration. No changes to ordinary booking/attendance workflows or third-party locale publication."
   }
 }

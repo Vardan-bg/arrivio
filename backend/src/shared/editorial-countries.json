@@ -1,6 +1,151 @@
 {
   "source": "https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?date=2024&format=json&per_page=400",
   "note": "2024 World Bank SP.POP.TOTL. Vatican population unavailable; quota 1 below the 100,000 lower bound. Locales are editable initial editorial language choices, not assertions about all official languages.",
+  "language_policy": {
+    "reviewed_at": "2026-10-28",
+    "note": "Editorial generation defaults, not a complete inventory or legal assertion of official languages. Only codes present in the system languages table are selected; unpublished resources still qualify. English is the common output language, not an assertion that it is the only local language. Discovery may read other source languages. English plus up to three representative local/editorial languages are selected per article; administrators may change these defaults. Unsupported previous selections are removed from generation only and recorded below. Catalan remains unavailable for Andorra. Widely used editorial languages such as French in North Africa or Spanish in the US are included without asserting official status.",
+    "max_locales_per_article": 4,
+    "available_system_codes_at_review": [
+      "am",
+      "ar",
+      "bn",
+      "cs",
+      "da",
+      "de",
+      "el",
+      "en",
+      "es",
+      "fa",
+      "fi",
+      "fil",
+      "fr",
+      "gu",
+      "ha",
+      "he",
+      "hi",
+      "hu",
+      "hy",
+      "id",
+      "it",
+      "ja",
+      "kn",
+      "ko",
+      "mr",
+      "ms",
+      "nl",
+      "no",
+      "pl",
+      "pt",
+      "ro",
+      "ru",
+      "sv",
+      "sw",
+      "ta",
+      "te",
+      "th",
+      "tr",
+      "uk",
+      "ur",
+      "vi",
+      "zh-CN"
+    ],
+    "unavailable_previous_generation_locales": {
+      "bg": [
+        "BG"
+      ],
+      "bs": [
+        "BA"
+      ],
+      "ca": [
+        "AD"
+      ],
+      "dv": [
+        "MV"
+      ],
+      "dz": [
+        "BT"
+      ],
+      "et": [
+        "EE"
+      ],
+      "hr": [
+        "HR"
+      ],
+      "is": [
+        "IS"
+      ],
+      "ka": [
+        "GE"
+      ],
+      "km": [
+        "KH"
+      ],
+      "lo": [
+        "LA"
+      ],
+      "lt": [
+        "LT"
+      ],
+      "lv": [
+        "LV"
+      ],
+      "mk": [
+        "MK"
+      ],
+      "mn": [
+        "MN"
+      ],
+      "my": [
+        "MM"
+      ],
+      "ne": [
+        "NP"
+      ],
+      "rw": [
+        "RW"
+      ],
+      "si": [
+        "LK"
+      ],
+      "sk": [
+        "SK"
+      ],
+      "sl": [
+        "SI"
+      ],
+      "so": [
+        "SO"
+      ],
+      "sq": [
+        "AL"
+      ],
+      "sr": [
+        "RS",
+        "ME"
+      ],
+      "ti": [
+        "ER"
+      ]
+    },
+    "available_locales_not_selected_due_to_default_limit": {
+      "IN": [
+        "mr",
+        "ta",
+        "ur",
+        "gu",
+        "kn"
+      ]
+    },
+    "references": [
+      "https://github.com/unicode-org/cldr-json/blob/main/cldr-json/cldr-core/supplemental/territoryInfo.json",
+      "https://www.consellgeneral.ad/ca/el-consell-dandorra/constitucio-i-reglament/la-constitucio-del-principat-d-andorra",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/settle-canada/language-skills.html",
+      "https://sso.agc.gov.sg/Act/CONS1963?ProvIds=pr153A-",
+      "https://officialgazette.gov.ph/constitutions/1987-constitution/",
+      "https://www.gov.rw/about",
+      "https://tourism.govmu.org/Pages/Services/NewTouristinfo.aspx"
+    ]
+  },
   "countries": [
     {
       "code": "AU",
@@ -41,8 +186,7 @@
       "population_year": 2024,
       "quota": 9,
       "locales": [
-        "en",
-        "sq"
+        "en"
       ]
     },
     {
@@ -53,7 +197,8 @@
       "quota": 17,
       "locales": [
         "en",
-        "ar"
+        "ar",
+        "fr"
       ]
     },
     {
@@ -180,7 +325,9 @@
       "quota": 14,
       "locales": [
         "en",
-        "fr"
+        "fr",
+        "nl",
+        "de"
       ]
     },
     {
@@ -201,8 +348,7 @@
       "population_year": 2024,
       "quota": 12,
       "locales": [
-        "en",
-        "bg"
+        "en"
       ]
     },
     {
@@ -223,8 +369,7 @@
       "population_year": 2024,
       "quota": 10,
       "locales": [
-        "en",
-        "bs"
+        "en"
       ]
     },
     {
@@ -288,8 +433,7 @@
       "population_year": 2024,
       "quota": 6,
       "locales": [
-        "en",
-        "dz"
+        "en"
       ]
     },
     {
@@ -299,7 +443,8 @@
       "population_year": 2024,
       "quota": 4,
       "locales": [
-        "en"
+        "en",
+        "fr"
       ]
     },
     {
@@ -491,8 +636,7 @@
       "population_year": 2024,
       "quota": 11,
       "locales": [
-        "en",
-        "ka"
+        "en"
       ]
     },
     {
@@ -514,7 +658,8 @@
       "quota": 20,
       "locales": [
         "en",
-        "fr"
+        "fr",
+        "sw"
       ]
     },
     {
@@ -525,7 +670,8 @@
       "quota": 7,
       "locales": [
         "en",
-        "fr"
+        "fr",
+        "ar"
       ]
     },
     {
@@ -588,7 +734,8 @@
       "quota": 13,
       "locales": [
         "en",
-        "he"
+        "he",
+        "ar"
       ]
     },
     {
@@ -599,7 +746,9 @@
       "quota": 20,
       "locales": [
         "en",
-        "hi"
+        "hi",
+        "bn",
+        "te"
       ]
     },
     {
@@ -663,8 +812,7 @@
       "population_year": 2024,
       "quota": 4,
       "locales": [
-        "en",
-        "is"
+        "en"
       ]
     },
     {
@@ -729,8 +877,7 @@
       "population_year": 2024,
       "quota": 15,
       "locales": [
-        "en",
-        "km"
+        "en"
       ]
     },
     {
@@ -751,7 +898,8 @@
       "population_year": 2024,
       "quota": 17,
       "locales": [
-        "en"
+        "en",
+        "fr"
       ]
     },
     {
@@ -772,7 +920,8 @@
       "population_year": 2024,
       "quota": 18,
       "locales": [
-        "en"
+        "en",
+        "sw"
       ]
     },
     {
@@ -783,7 +932,8 @@
       "quota": 8,
       "locales": [
         "en",
-        "el"
+        "el",
+        "tr"
       ]
     },
     {
@@ -837,7 +987,8 @@
       "quota": 6,
       "locales": [
         "en",
-        "fr"
+        "fr",
+        "ar"
       ]
     },
     {
@@ -902,8 +1053,7 @@
       "population_year": 2024,
       "quota": 12,
       "locales": [
-        "en",
-        "lo"
+        "en"
       ]
     },
     {
@@ -913,8 +1063,7 @@
       "population_year": 2024,
       "quota": 9,
       "locales": [
-        "en",
-        "lv"
+        "en"
       ]
     },
     {
@@ -966,8 +1115,7 @@
       "population_year": 2024,
       "quota": 10,
       "locales": [
-        "en",
-        "lt"
+        "en"
       ]
     },
     {
@@ -989,7 +1137,8 @@
       "quota": 6,
       "locales": [
         "en",
-        "fr"
+        "fr",
+        "de"
       ]
     },
     {
@@ -999,7 +1148,8 @@
       "population_year": 2024,
       "quota": 7,
       "locales": [
-        "en"
+        "en",
+        "fr"
       ]
     },
     {
@@ -1063,8 +1213,7 @@
       "population_year": 2024,
       "quota": 5,
       "locales": [
-        "en",
-        "dv"
+        "en"
       ]
     },
     {
@@ -1085,7 +1234,8 @@
       "quota": 17,
       "locales": [
         "en",
-        "ar"
+        "ar",
+        "fr"
       ]
     },
     {
@@ -1159,8 +1309,7 @@
       "population_year": 2024,
       "quota": 10,
       "locales": [
-        "en",
-        "mn"
+        "en"
       ]
     },
     {
@@ -1170,8 +1319,7 @@
       "population_year": 2024,
       "quota": 18,
       "locales": [
-        "en",
-        "my"
+        "en"
       ]
     },
     {
@@ -1201,8 +1349,7 @@
       "population_year": 2024,
       "quota": 16,
       "locales": [
-        "en",
-        "ne"
+        "en"
       ]
     },
     {
@@ -1223,7 +1370,8 @@
       "population_year": 2024,
       "quota": 20,
       "locales": [
-        "en"
+        "en",
+        "ha"
       ]
     },
     {
@@ -1407,7 +1555,8 @@
       "quota": 14,
       "locales": [
         "en",
-        "rw"
+        "fr",
+        "sw"
       ]
     },
     {
@@ -1482,8 +1631,7 @@
       "population_year": 2024,
       "quota": 8,
       "locales": [
-        "en",
-        "mk"
+        "en"
       ]
     },
     {
@@ -1545,8 +1693,7 @@
       "population_year": 2024,
       "quota": 12,
       "locales": [
-        "en",
-        "sr"
+        "en"
       ]
     },
     {
@@ -1556,7 +1703,10 @@
       "population_year": 2024,
       "quota": 12,
       "locales": [
-        "en"
+        "en",
+        "zh-CN",
+        "ms",
+        "ta"
       ]
     },
     {
@@ -1577,8 +1727,7 @@
       "population_year": 2024,
       "quota": 11,
       "locales": [
-        "en",
-        "sk"
+        "en"
       ]
     },
     {
@@ -1588,8 +1737,7 @@
       "population_year": 2024,
       "quota": 9,
       "locales": [
-        "en",
-        "sl"
+        "en"
       ]
     },
     {
@@ -1610,7 +1758,7 @@
       "quota": 15,
       "locales": [
         "en",
-        "so"
+        "ar"
       ]
     },
     {
@@ -1642,7 +1790,8 @@
       "population_year": 2024,
       "quota": 20,
       "locales": [
-        "en"
+        "en",
+        "es"
       ]
     },
     {
@@ -1684,7 +1833,8 @@
       "population_year": 2024,
       "quota": 18,
       "locales": [
-        "en"
+        "en",
+        "sw"
       ]
     },
     {
@@ -1747,7 +1897,8 @@
       "quota": 14,
       "locales": [
         "en",
-        "ar"
+        "ar",
+        "fr"
       ]
     },
     {
@@ -1779,7 +1930,8 @@
       "population_year": 2024,
       "quota": 18,
       "locales": [
-        "en"
+        "en",
+        "sw"
       ]
     },
     {
@@ -1832,7 +1984,8 @@
       "population_year": 2024,
       "quota": 20,
       "locales": [
-        "en"
+        "en",
+        "fil"
       ]
     },
     {
@@ -1843,7 +1996,8 @@
       "quota": 12,
       "locales": [
         "en",
-        "fi"
+        "fi",
+        "sv"
       ]
     },
     {
@@ -1864,8 +2018,7 @@
       "population_year": 2024,
       "quota": 11,
       "locales": [
-        "en",
-        "hr"
+        "en"
       ]
     },
     {
@@ -1887,7 +2040,8 @@
       "quota": 15,
       "locales": [
         "en",
-        "fr"
+        "fr",
+        "ar"
       ]
     },
     {
@@ -1897,8 +2051,7 @@
       "population_year": 2024,
       "quota": 6,
       "locales": [
-        "en",
-        "sr"
+        "en"
       ]
     },
     {
@@ -1931,7 +2084,9 @@
       "quota": 13,
       "locales": [
         "en",
-        "de"
+        "de",
+        "fr",
+        "it"
       ]
     },
     {
@@ -1953,7 +2108,7 @@
       "quota": 15,
       "locales": [
         "en",
-        "si"
+        "ta"
       ]
     },
     {
@@ -1975,7 +2130,9 @@
       "quota": 9,
       "locales": [
         "en",
-        "es"
+        "es",
+        "fr",
+        "pt"
       ]
     },
     {
@@ -1986,7 +2143,7 @@
       "quota": 10,
       "locales": [
         "en",
-        "ti"
+        "ar"
       ]
     },
     {
@@ -2006,8 +2163,7 @@
       "population_year": 2024,
       "quota": 8,
       "locales": [
-        "en",
-        "et"
+        "en"
       ]
     },
     {

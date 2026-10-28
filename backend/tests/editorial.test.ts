@@ -2,8 +2,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { sql } from '../src/db';
 import { config } from '../src/config';
 import * as ai from '../src/lib/ai';
+import * as discovery from '../src/lib/editorial-discovery';
 import {
   populationQuota,
+  halfYearEnd,
+  editorialAttemptEstimate,
   editorialEstimate,
   editorialCalendar,
   type EditorialFacts,
@@ -23,6 +26,7 @@ import {
   refreshEditorialPublication,
   findEditorialDuplicate,
   generateEditorial,
+  currentEditorialCycle,
 } from '../src/lib/editorial-import';
 import { getApp, closeApp, createUser, auth } from './helpers';
 
@@ -78,6 +82,26 @@ describe('editorial contracts', () => {
       ),
     ).toEqual({ remaining: 17, days: 6 });
     expect(editorialEstimate([], 2)).toEqual({ remaining: 0, days: 0 });
+  });
+  it('uses clamped six-month windows and automatically recommends a feasible attempt pace', () => {
+    expect(halfYearEnd('2026-08-31')).toBe('2027-02-28');
+    const pace = editorialAttemptEstimate(
+      [{ quota: 20, published_count: 2, enabled: true }],
+      2,
+      '2027-01-11',
+      true,
+      '2027-01-01',
+    );
+    expect(pace.effective).toBe(2);
+    expect(
+      editorialAttemptEstimate(
+        [{ quota: 20, published_count: 0, enabled: true }],
+        2,
+        '2027-01-03',
+        true,
+        '2027-01-01',
+      ).effective,
+    ).toBe(10);
   });
   it('recognizes tracking links, cross-source facts, annual editions and reschedules', () => {
     const f = facts();
@@ -160,7 +184,7 @@ describe('editorial contracts', () => {
     expect(child.events).toHaveLength(1);
     expect(candidateRejection(child.events[0])).toBe('event_component');
   });
-  it('rejects oversized descriptions, missing translations, price/registration copy and unknown importance', () => {
+  it('validates description shape and allows price/admission prose without creating internal pricing fields', () => {
     expect(validateEditorial(generated, ['en', 'hy']).translations.hy).toBeDefined();
     const bad = (text: unknown) => ({ ...generated, translations: { en: text } });
     expect(() => validateEditorial(generated, ['en', 'es'])).toThrow();
@@ -171,10 +195,10 @@ describe('editorial contracts', () => {
     ).toThrow();
     expect(() =>
       validateEditorial(bad({ title: 'Forum', sentences: ['Tickets are free.'] }), ['en']),
-    ).toThrow();
+    ).not.toThrow();
     expect(() =>
       validateEditorial(bad({ title: 'Forum', sentences: ['Бесплатный вход.'] }), ['en']),
-    ).toThrow();
+    ).not.toThrow();
     expect(() =>
       validateEditorial(
         bad({ title: 'Forum', sentences: ['पहला वाक्य। दूसरा वाक्य। तीसरा वाक्य। चौथा वाक्य।'] }),
@@ -214,6 +238,7 @@ describe('editorial publication and admin boundary', () => {
   let plainId = '';
   let plainToken = '';
   beforeAll(async () => {
+    await sql`delete from editorial_country_attempts where country_code='ZX'`;
     const admin = await createUser(`editorial-${Date.now()}@test.local`);
     adminId = admin.id;
     token = admin.token;
@@ -229,10 +254,14 @@ describe('editorial publication and admin boundary', () => {
     await sql`delete from editorial_events where scope=${config.jobScope}`;
     await sql`delete from editorial_providers where scope=${config.jobScope}`;
     await sql`delete from editorial_sources where scope=${config.jobScope}`;
+    await sql`delete from editorial_decisions where scope=${config.jobScope}`;
+    await sql`delete from editorial_country_attempts where scope=${config.jobScope}`;
+    await sql`delete from editorial_cycles where scope=${config.jobScope}`;
     await sql`delete from editorial_settings where scope=${config.jobScope}`;
     await editorialSettings();
+    await sql`update editorial_countries set quota=20,enabled=true,locales=array['en','hy'] where code='ZX'`;
     await addEditorialProvider({ provider: 'groq', model: 'test', key: 'test-secret-do-not-leak' });
-    await sql`update editorial_settings set enabled=true where scope=${config.jobScope}`;
+    await sql`update editorial_settings set enabled=true,attempts_per_day=100,auto_pace=false where scope=${config.jobScope}`;
     vi.spyOn(ai, 'chatWithProvider').mockImplementation(async (_provider, request) =>
       request.messages[0].content.includes('strict factual editor')
         ? { ...output(), json: { approved: true, issues: [] } }
@@ -245,6 +274,9 @@ describe('editorial publication and admin boundary', () => {
     await sql`delete from editorial_events where scope=${config.jobScope}`;
     await sql`delete from editorial_providers where scope=${config.jobScope}`;
     await sql`delete from editorial_sources where scope=${config.jobScope}`;
+    await sql`delete from editorial_decisions where scope=${config.jobScope}`;
+    await sql`delete from editorial_country_attempts where scope=${config.jobScope}`;
+    await sql`delete from editorial_cycles where scope=${config.jobScope}`;
     await sql`delete from editorial_settings where scope=${config.jobScope}`;
     await sql`delete from editorial_countries where code='ZX'`;
     await sql`delete from auth.users where id in (${adminId},${plainId})`;
@@ -272,6 +304,14 @@ describe('editorial publication and admin boundary', () => {
     await sql`update editorial_events set status='disabled' where id=${result.eventId!}`;
     expect((await runEditorialImport({ country: 'ZX', facts: facts() })).status).toBe('skipped');
     expect(ai.chatWithProvider).toHaveBeenCalledTimes(2);
+  });
+  it('advances to the following non-overlapping six-month window', async () => {
+    const first = await currentEditorialCycle('2026-01-31');
+    expect(first.ends_on).toBe('2026-07-31');
+    const next = await currentEditorialCycle(first.ends_on);
+    expect(next.id).not.toBe(first.id);
+    expect(next.starts_on).toBe(first.ends_on);
+    expect(next.ends_on).toBe('2027-01-31');
   });
   it('previews one event, is idempotent, and applies eligibility before calling AI', async () => {
     expect(
@@ -347,8 +387,33 @@ describe('editorial publication and admin boundary', () => {
       'invalid_importance',
     );
   });
+  it('tries another reviewer after an outage without regenerating a valid article', async () => {
+    const provider = {
+      id: 'groq',
+      label: 'Test',
+      baseUrl: 'https://example.org',
+      apiKey: 'test',
+      model: 'writer',
+    };
+    vi.mocked(ai.chatWithProvider)
+      .mockResolvedValueOnce(output())
+      .mockRejectedValueOnce(new Error('temporarily unavailable'))
+      .mockResolvedValueOnce({ ...output(), json: { approved: true, issues: [] } });
+    const result = await generateEditorial(
+      facts(),
+      ['en'],
+      [
+        provider,
+        { ...provider, model: 'offline-reviewer' },
+        { ...provider, model: 'available-reviewer' },
+      ],
+    );
+    expect(result.generated.translations.en.why).toBeTruthy();
+    expect(ai.chatWithProvider).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(ai.chatWithProvider).mock.calls[2][0].model).toBe('available-reviewer');
+  });
   it('serializes concurrent workers, respects the daily limit and rereads the master switch', async () => {
-    await sql`update editorial_settings set daily_limit=1 where scope=${config.jobScope}`;
+    await sql`update editorial_settings set attempts_per_day=1 where scope=${config.jobScope}`;
     const results = await Promise.all([
       runEditorialImport({ country: 'ZX', facts: facts() }),
       runEditorialImport({ country: 'ZX', facts: facts() }),
@@ -361,8 +426,9 @@ describe('editorial publication and admin boundary', () => {
           facts: { ...facts(), sourceUrl: 'https://new.example/test' },
         })
       ).reason,
-    ).toBe('daily_limit');
+    ).toBe('attempt_budget');
     await sql`delete from editorial_events where scope=${config.jobScope}`;
+    await sql`update editorial_settings set attempts_per_day=100 where scope=${config.jobScope}`;
     vi.mocked(ai.chatWithProvider).mockImplementationOnce(async () => {
       await sql`update editorial_settings set enabled=false where scope=${config.jobScope}`;
       return output();
@@ -467,23 +533,72 @@ describe('editorial publication and admin boundary', () => {
     );
     expect(validateEditorial(missing, ['en']).translations.en.why).toBeUndefined();
   });
-  it('honors a lower daily limit changed during generation and keeps the completed text as a draft', async () => {
-    await runEditorialImport({ country: 'ZX', facts: facts() });
-    vi.mocked(ai.chatWithProvider).mockImplementationOnce(async () => {
-      await sql`update editorial_settings set daily_limit=1 where scope=${config.jobScope}`;
-      return output();
-    });
-    const next = {
+  it('keeps the last batch beyond a country threshold and counts one search attempt', async () => {
+    await sql`update editorial_countries set quota=1 where code='ZX'`;
+    const second = {
       ...facts(),
-      title: 'Another Science Forum',
-      sourceId: 'different',
-      sourceUrl: 'https://other.example/new',
-      officialUrl: 'https://official.example/new',
+      title: 'Boreal Jazz Night',
+      description: 'A concert featuring a jazz ensemble.',
+      sourceId: 'jazz',
+      sourceUrl: 'https://music.example/jazz',
+      officialUrl: 'https://music.example/jazz',
     };
-    expect((await runEditorialImport({ country: 'ZX', facts: next })).status).toBe('draft');
+    vi.spyOn(discovery, 'readEditorialSource').mockResolvedValue([facts(), second]);
+    vi.mocked(ai.chatWithProvider).mockImplementation(async (_p, request) => {
+      if (request.messages[0].content.includes('strict factual editor'))
+        return { ...output(), json: { approved: true, issues: [] } };
+      const input = JSON.parse(request.messages[1].content);
+      return {
+        ...output(),
+        json: {
+          ...generated,
+          translations: {
+            en: {
+              ...generated.translations.en,
+              title: input.facts.title,
+              why:
+                input.facts.title === 'Boreal Jazz Night'
+                  ? 'I would enjoy exploring how this musical gathering brings a different subject into focus.'
+                  : generated.translations.en.why,
+            },
+            hy: {
+              ...generated.translations.hy,
+              why:
+                input.facts.title === 'Boreal Jazz Night'
+                  ? 'Երաժշտության այս թեման ինձ հատկապես գրավիչ է թվում։'
+                  : generated.translations.hy.why,
+            },
+          },
+        },
+      };
+    });
+    const result = await runEditorialImport({ country: 'ZX' });
+    expect(result.accepted).toBe(2);
     expect(
       await sql`select id from editorial_events where scope=${config.jobScope} and status='published'`,
-    ).toHaveLength(1);
+    ).toHaveLength(2);
+    expect(await sql`select id from editorial_runs where scope=${config.jobScope}`).toHaveLength(1);
+    expect((await runEditorialImport({ country: 'ZX' })).reason).toBe('cycle_complete');
+    await sql`update editorial_countries set quota=20 where code='ZX'`;
+  });
+  it('scores a newly useful source for the country/language after an empty source', async () => {
+    vi.spyOn(discovery, 'readEditorialSource').mockImplementation(async (source) =>
+      source.kind === 'wikidata' ? [] : [facts()],
+    );
+    vi.spyOn(discovery, 'suggestEditorialSources').mockResolvedValue([
+      {
+        label: 'Local calendar',
+        url: 'https://local.example/calendar',
+        kind: 'html',
+        country_code: 'ZX',
+        language_code: 'en',
+      },
+    ]);
+    expect((await runEditorialImport({ country: 'ZX' })).accepted).toBe(1);
+    const ranks =
+      await sql`select r.score,s.label,r.country_code,r.language_code from editorial_source_scores r join editorial_sources s on s.id=r.source_id where r.scope=${config.jobScope}`;
+    expect(ranks.find((r) => r.label === 'Local calendar')?.score).toBe(3);
+    expect(ranks.find((r) => r.label !== 'Local calendar')?.score).toBe(-1);
   });
   it('rejects repeated titles even when another source changes date and venue', async () => {
     await runEditorialImport({ country: 'ZX', facts: facts() });
@@ -530,25 +645,115 @@ describe('editorial publication and admin boundary', () => {
       sql`update editorial_events set status='published',verified=true where id=${alias.id}`,
     ).rejects.toThrow();
   });
-  it('refreshes a moved source date without overwriting the editorial text, then hides a confirmed cancellation', async () => {
+  it('never refreshes published facts or text and refuses editing after publication', async () => {
     const result = await runEditorialImport({ country: 'ZX', facts: facts() });
-    const later = new Date(Date.now() + 20 * 86400_000).toISOString().slice(0, 10);
-    const html = (cancelled = false) =>
-      `<script type="application/ld+json">${JSON.stringify({ '@type': 'Event', name: facts().title, description: 'Research talks', startDate: later, eventStatus: cancelled ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled', url: facts().officialUrl })}</script>`;
-    await sql`update editorial_event_sources set checked_at=now()-interval '2 days' where event_id=${result.eventId!}`;
-    await refreshEditorialPublication(async (url) => (url.endsWith('/robots.txt') ? '' : html()));
-    const [moved] =
-      await sql`select facts,translations,warnings from editorial_events where id=${result.eventId!}`;
-    expect(moved.facts.start).toBe(later);
-    expect(moved.translations.en.sentences).toEqual(generated.translations.en.sentences);
-    expect(moved.warnings).toContain('source_changed');
-    await sql`update editorial_event_sources set checked_at=now()-interval '2 days' where event_id=${result.eventId!}`;
-    await refreshEditorialPublication(async (url) =>
-      url.endsWith('/robots.txt') ? '' : html(true),
-    );
+    const [before] =
+      await sql`select facts,translations,status from editorial_events where id=${result.eventId!}`;
+    await refreshEditorialPublication();
+    const [after] =
+      await sql`select facts,translations,status from editorial_events where id=${result.eventId!}`;
+    expect(after).toEqual(before);
+    const app = await getApp();
     expect(
-      (await sql`select status from editorial_events where id=${result.eventId!}`)[0].status,
-    ).toBe('disabled');
+      (
+        await app.inject({
+          method: 'PATCH',
+          url: '/api/admin/editorial/events/' + result.eventId,
+          headers: auth(token),
+          payload: { translations: generated.translations },
+        })
+      ).statusCode,
+    ).toBe(409);
+  });
+  it('logs the two duplicate resources and makes explicit one-draft overrides idempotent', async () => {
+    await runEditorialImport({ country: 'ZX', facts: facts() });
+    await runEditorialImport({
+      country: 'ZX',
+      facts: { ...facts(), sourceUrl: 'https://another.example/same' },
+    });
+    const [log] =
+      await sql`select * from editorial_decisions where scope=${config.jobScope} and outcome='duplicate' limit 1`;
+    expect(log.matched_event_id).toBeTruthy();
+    expect(log.evidence.matchedUrl).toBe(facts().sourceUrl);
+    vi.mocked(ai.chatWithProvider).mockImplementation(async (_p, request) =>
+      request.messages[0].content.includes('strict factual editor')
+        ? { ...output(), json: { approved: true, issues: [] } }
+        : {
+            ...output(),
+            json: {
+              ...generated,
+              translations: {
+                en: {
+                  ...generated.translations.en,
+                  why: 'I approach this scientific gathering with a different question about its particular focus.',
+                },
+                hy: {
+                  ...generated.translations.hy,
+                  why: 'Այս գիտական հանդիպմանը ես այլ հարցերով եմ մոտենում։',
+                },
+              },
+            },
+          },
+    );
+    const app = await getApp();
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/admin/editorial/decisions/' + log.id + '/draft',
+      headers: auth(token),
+      payload: { allowDuplicate: true },
+    });
+    expect(response.json().status).toBe('draft');
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/api/admin/editorial/decisions/' + log.id + '/draft',
+          headers: auth(token),
+          payload: { allowDuplicate: true },
+        })
+      ).statusCode,
+    ).toBe(409);
+    expect(await sql`select id from editorial_events where scope=${config.jobScope}`).toHaveLength(
+      2,
+    );
+  });
+  it('includes editorial articles in indexing and supports per-article and bulk controls', async () => {
+    const result = await runEditorialImport({ country: 'ZX', facts: facts() });
+    const app = await getApp();
+    const list = await app.inject({
+      method: 'GET',
+      url: '/api/seo/catalog?pageType=editorial',
+      headers: auth(token),
+    });
+    expect(list.json().items.some((item: { id: string }) => item.id === result.eventId)).toBe(true);
+    expect(
+      (
+        await app.inject({
+          method: 'PATCH',
+          url: '/api/admin/indexing',
+          headers: auth(token),
+          payload: { pageType: 'editorial', id: 'all', isIndexable: false },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (await sql`select is_indexable from editorial_events where id=${result.eventId!}`)[0]
+        .is_indexable,
+    ).toBe(false);
+    expect(
+      (await sql`select indexing_enabled from editorial_settings where scope=${config.jobScope}`)[0]
+        .indexing_enabled,
+    ).toBe(false);
+    expect(
+      (
+        await app.inject({
+          method: 'PATCH',
+          url: '/api/admin/indexing',
+          headers: auth(token),
+          payload: { pageType: 'editorial', id: result.eventId, isIndexable: true },
+        })
+      ).statusCode,
+    ).toBe(200);
   });
   it('public SQL roles see only published safe columns and cannot write or read credentials', async () => {
     const result = await runEditorialImport({ country: 'ZX', facts: facts() });

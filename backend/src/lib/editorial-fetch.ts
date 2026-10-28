@@ -30,8 +30,10 @@ export async function fetchEditorialPage(
   value: string,
   redirects = 0,
   maxBytes = 1_000_000,
+  allowUrl?: (url: string) => boolean,
 ): Promise<string> {
   const url = new URL(value);
+  if (allowUrl && !allowUrl(url.href)) throw new Error('robots_disallowed');
   if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443'))
     throw new Error('unsafe_source');
   const records = await lookup(url.hostname, { all: true });
@@ -46,7 +48,8 @@ export async function fetchEditorialPage(
         family: selected.family,
         headers: {
           'user-agent': 'attnd.io-EditorialBot/1.0 (+https://attnd.io)',
-          accept: 'text/html,text/plain,application/json',
+          accept:
+            'text/html,text/plain,application/json,application/rss+xml,application/atom+xml,application/xml,text/xml',
         },
         lookup: (_hostname, options, callback) => {
           if ((options as { all?: boolean }).all) {
@@ -63,7 +66,10 @@ export async function fetchEditorialPage(
           const next = new URL(res.headers.location, url);
           // Never follow cross-origin redirects without checking that origin's robots policy.
           if (next.origin !== url.origin) return reject(new Error('source_redirect_origin'));
-          void fetchEditorialPage(next.href, redirects + 1, maxBytes).then(resolve, reject);
+          void fetchEditorialPage(next.href, redirects + 1, maxBytes, allowUrl).then(
+            resolve,
+            reject,
+          );
           return;
         }
         if (res.statusCode === 404 && url.pathname === '/robots.txt') {

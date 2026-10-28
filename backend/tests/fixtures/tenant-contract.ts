@@ -2,6 +2,10 @@
 export const tenantContract = {
   backendOnly: [
     'editorial_settings',
+    'editorial_cycles',
+    'editorial_country_attempts',
+    'editorial_decisions',
+    'editorial_source_scores',
     'editorial_countries',
     'editorial_sources',
     'editorial_providers',

@@ -1,6 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 
-export type SeoPageType = 'static' | 'organization' | 'queue' | 'event';
+export type SeoPageType = 'static' | 'organization' | 'queue' | 'event' | 'editorial';
 
 export type SeoCatalogItem = {
   pageType: SeoPageType;
@@ -24,7 +24,7 @@ export type SeoCatalogParams = {
 /** Admin-only: list public pages with their indexing state. */
 export async function getSeoCatalog(
   params: SeoCatalogParams = {},
-): Promise<{ items: SeoCatalogItem[]; total: number }> {
+): Promise<{ items: SeoCatalogItem[]; total: number; editorialEnabled?: boolean }> {
   const qs = new URLSearchParams();
   if (params.pageType) qs.set('pageType', params.pageType);
   if (params.q) qs.set('q', params.q);
@@ -35,7 +35,7 @@ export async function getSeoCatalog(
   return apiFetch(`/api/seo/catalog${suffix}`);
 }
 
-/** Admin-only: toggle search-engine indexing for one page. */
+/** Admin-only: toggle one page, or every editorial article with editorial/all. */
 export async function setIndexable(
   pageType: SeoPageType,
   id: string,

@@ -2,10 +2,12 @@ import type { FastifyInstance } from 'fastify';
 
 import { sql } from '../db';
 import { isAdmin } from '../lib/orgs';
+import { config } from '../config';
+import { editorialSettings } from '../lib/editorial-import';
 import { refreshManifest } from '../lib/locales';
 
-type PageType = 'static' | 'organization' | 'queue' | 'event';
-const PAGE_TYPES: PageType[] = ['static', 'organization', 'queue', 'event'];
+type PageType = 'static' | 'organization' | 'queue' | 'event' | 'editorial';
+const PAGE_TYPES: PageType[] = ['static', 'organization', 'queue', 'event', 'editorial'];
 
 type CatalogQuery = {
   pageType?: string;
@@ -43,6 +45,9 @@ const PAGES_CTE = sql`
            q.is_indexable, ao.updated_at, true
     from attendance_occurrences ao join queues_with_content q on q.id = ao.queue_id
     where ao.status = 'active' and q.mode = 'attendance'
+    union all
+    select 'editorial',e.id::text,coalesce(e.translations->'en'->>'title',e.facts->>'title'),'/news/'||e.id,e.is_indexable,e.updated_at,true
+    from editorial_events e where e.scope=${config.jobScope} and e.status='published' and e.merged_into is null
     union all
     select 'static', 'noindex:' || v.path, v.path, v.path, false, now(), false
     from (values
@@ -85,7 +90,9 @@ export async function seoRoutes(app: FastifyInstance) {
           and (${like}::text is null or name ilike ${like})
           and (${indexFilter}::boolean is null or is_indexable = ${indexFilter})`;
 
-      return { items, total };
+      const [editorial] =
+        await sql`select indexing_enabled from editorial_settings where scope=${config.jobScope}`;
+      return { items, total, editorialEnabled: editorial?.indexing_enabled ?? true };
     },
   );
 
@@ -104,7 +111,19 @@ export async function seoRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: 'isIndexable_required' });
       }
 
-      if (pageType === 'static') {
+      if (pageType === 'editorial') {
+        await editorialSettings();
+        if (id === 'all')
+          await sql.begin(async (tx) => {
+            await tx`update editorial_settings set indexing_enabled=${isIndexable} where scope=${config.jobScope}`;
+            await tx`update editorial_events set is_indexable=${isIndexable} where scope=${config.jobScope} and merged_into is null`;
+          });
+        else {
+          const rows =
+            await sql`update editorial_events set is_indexable=${isIndexable} where id=${id} and scope=${config.jobScope} and merged_into is null returning id`;
+          if (!rows.length) return reply.code(404).send({ error: 'not_found' });
+        }
+      } else if (pageType === 'static') {
         if (/^static:\/browse\/org(?:\/|$)/.test(id))
           return reply.code(400).send({ error: 'retired_page' });
         const rows = await sql`

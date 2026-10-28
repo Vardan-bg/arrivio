@@ -19,7 +19,9 @@ export function editorialSeo(event: EditorialEvent, locale: string, exported: st
     ...meta,
     canonical,
     robots:
-      event.status === 'published' && locales.includes(locale) ? 'index,follow' : 'noindex,follow',
+      event.status === 'published' && event.is_indexable !== false && locales.includes(locale)
+        ? 'index,follow'
+        : 'noindex,follow',
     alternates: [
       ...locales.map((l) => ({ hreflang: l, href: localizedUrl(l, path) })),
       ...(locales.includes('en')

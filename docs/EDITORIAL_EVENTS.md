@@ -1,126 +1,112 @@
-# Editorial events
+# Editorial event discovery
 
-Independent, public editorial articles live at `/{locale}/news/{id}`. They do
-not create a queue, organization, booking, RSVP, QR pass or organizer notice.
-There are no price fields, admission labels, coordinates or external images.
-The home page links to the editorial catalog; it supports country, city,
-category, localized topic and date filters. The existing category vector covers
-are reused consistently across translations.
+Public independent articles live at `/{locale}/news/{id}`. They have no organization,
+queue, RSVP, booking, pass, organizer delivery or coordinates. Internal price/free/paid
+controls are absent; source-supported pricing can appear in prose. Existing category
+illustrations replace third-party posters. Byline and Article JSON-LD author:
+**Tanchez V.** The external Event is the subject, not an authored organization.
 
-## Operation
+## Six-month search cycles
 
-Platform dashboard → Event import. Automatic publication starts **disabled**.
-The platform workspace has one Settings-menu entry, a grouped desktop sidebar
-and a section selector on smaller screens. SEO, Languages, Organizations,
-Discovery health, Promotions and Support bots share that workspace. Old SEO
-and discovery routes are removed without redirects. Direct section URLs include
-`/admin/editorial`, `/admin/languages` and `/admin/indexing`; organization-only
-reviewers retain their previous protected review screen.
+Each scope has a fixed `[starts_on, ends_on)` six-calendar-month event window. The
+next window starts when this one ends. Country targets remain 1–20 publications.
+Reaching a target stops the **next search** for that country. The final batch is
+retained even when it exceeds the target. New windows have new counters; old
+publications and identities remain. Existing articles outside the initial new
+window are retained without consuming it. Disabled articles count within their cycle.
 
-Event import is split into Overview, Articles, Countries, Sources and AI
-connections. Overview contains only the operating controls, estimate and
-one-event test. Articles has server-backed search/status filters and pagination;
-its separate editor dialog keeps language edits together and shows a preview.
-Source and connection forms appear only after Add. Country editing also uses
-a dialog. Mobile counters are compact so the daily controls remain prominent.
+Daily limits count **attempts, not posts**. The minimum starts at two. Optional auto
+pacing uses `max(configured, min(100, max(2, ceil(remaining targets / days left))))`.
+This assumes at least one useful article per attempt, not guaranteed source supply.
+A normal attempt creates up to eight articles and examines at most 24 candidates;
+manual previews and journal overrides create at most one private draft. A source
+batch does not consume one attempt per article. The five-minute scheduler spreads
+allowance across the UTC day while the backend/master switch are active. Scope
+advisory locks serialize workers/manual runs. Publication rereads master/country
+controls after model work. Explicit draft publication works with automatic import paused.
 
-Configure an enabled AI connection, or select system models when no custom
-connection is enabled. Connection keys are encrypted using the existing server
-secret envelope; keep its encryption key stable. Keys never enter a client
-response. Custom connections do not fall back to the system chain on failure.
+## Discovering and learning sources
 
-Daily throughput is editable from 1–100, initially 2. The adjacent estimate is
-`ceil(sum(max(0, quota - first_publications)) / daily_limit)` for enabled
-countries. Disabled publications still count and retain their identities.
-This is a capacity estimate, conditional on sufficient eligible sources, not
-a guaranteed delivery date. Quotas do not reset monthly.
+Initial source: keyless Wikidata. Direct pages support Event JSON-LD, ordinary HTML,
+RSS/Atom text and observed ItemList links. Structured facts are preferred; otherwise
+existing AI connections extract bounded page text. No paid search/reader service,
+browser renderer, CAPTCHA bypass or archive dependency is used.
 
-The supplied 193-country list has 2,304 initial places using World Bank 2024
-SP.POP.TOTL data, snapshotted with provenance in
-`backend/src/shared/editorial-countries.json`. Vatican has no World Bank row;
-its quota is 1, with no invented population. Initial language choices are
-editable editorial defaults, not a complete list of official languages.
+Up to three ranked existing sources are tried. If none yields an article, the model
+may propose three public local/municipal/news/tourism/calendar/feed addresses. This
+is URL suggestion followed by real HTTP validation, **not a live general search API**.
+Unreadable and JS-only pages are skipped. A proposed page is saved only after it
+yields eligible unique facts. The reader follows at most two observed same-origin
+links, selected from actual page links; it never follows invented extraction links.
 
-The worker considers events from today through one year ahead. It checks
-every five minutes, handles at most one new article per pass, spreads the
-daily allowance over two UTC windows, and limits attempts to four times the
-daily publication allowance. Manual preview/publish runs also create at most
-one event and consume the attempt budget. Preview creates a private draft;
-publishing it later respects enabled settings and current country/daily quotas.
-An advisory lock serializes replicas. Runs and outcomes persist in Postgres.
+Scores are independent for `(source, country, search language)`: useful facts +3,
+empty/unavailable result -1, bounded -20…20. New useful sources are tagged for the
+country/search language. The source's actual language may differ from publication
+languages. Scores prevent international sources permanently crowding local ones out.
 
-## Free discovery
+Requests obey robots including redirect targets, reject private/reserved hosts,
+pin the checked IP, allow HTTPS only and bound bytes/time/redirects. Extraction
+requires observed titles/descriptions/URLs and full-date evidence. Ambiguous numeric
+dates are skipped; localized grammatical month forms and CJK dates are supported.
+Auto suggestions never grant trusted country fallback: their country evidence must
+match. Explicit admin country-scoped sources may permit fallback. Missing times
+remain date-only. Source/RSS publication dates are not event dates.
 
-Wikidata is the default keyless, free source (CC0 structured facts). Country
-entities are resolved and checked by ISO code; bounded text-index searches for
-the current and following year precede entity reads and bounded event-class
-checks. Year/month-precision dates are never promoted to exact days. English
-labels are preferred, then the country's selected content languages.
+## Identity, decisions and quality
 
-Direct HTTPS Event JSON-LD pages and ItemList listing pages can be added to
-the source list, with an optional country. International sources precede local
-ones. Direct crawling respects robots allow/disallow, refuses cross-origin
-redirects, pins validated public DNS addresses, and caps time, bytes, depth
-and linked-page requests. Unknown HTML formats are skipped, not guessed.
-No paid search service or paid discovery fallback is used.
+Source identities, official links, facts and conservative edition-title matching
+run before generation. Numbered stages/sessions and structured sub-events are
+excluded. Whole races are not collapsed into a common season. Shared listing/feed
+URLs do not identify all their events as one edition. Disabled identities remain
+reserved; consolidated aliases remain hidden and disabled.
 
-Coverage is limited: the initial open-data source does not contain every
-local event. Country/source shortfalls are visible as skipped runs. Adding
-local official calendars with structured pages expands coverage without
-needing an API for each UI language. This version does not bypass access
-controls, run a general browser crawler, or parse arbitrary RSS/ICS feeds.
+Decision journal records accepted, duplicate, skipped and failed candidates, source
+snapshots, matching article/source/date, criterion and available overlap evidence.
+Admins can disable/restore a linked article or explicitly request one draft despite
+a duplicate decision. Overrides obey hard eligibility and are idempotent per decision.
 
-## Content and quality
+The Curious Observer writes 1–3 main sentences, then a first-person opinion/audience
+suggestion in each selected language. English instructions are adapted directly to
+the requested languages. Sparse facts allow one factual sentence and no invented
+highlights. Local phrase checks compare source wording and the last 20 same-language
+opinions, including CJK text. Recent openings are supplied to the writer. A separate
+configured model checks factual claims when available. These are not a web-wide
+plagiarism guarantee or a guarantee against all model mistakes.
 
-Source facts, URLs and external IDs are kept separately from editorial text.
-Canonical URL markers, provider IDs, fact fingerprints and conservative edition-title
-matching run before model calls. Numbered stages/sessions and structured sub-events
-are hard exclusions. Wikidata stage classes use P361 to identify their edition;
-whole races remain independent of their season. Same-name date/venue changes and
-close edition subtitles favour rejection. Different years remain separate.
-Consolidated aliases use `merged_into`, remain disabled, retain their history and
-are excluded from the library and quotas. Multiple source records attach to one article.
-Disabled identities stay reserved. Translations are versions of one event,
-not additional quota entries. Reused annual URLs include the edition year.
+Drafts are editable. **Published facts, text, dates and venue are immutable and are
+not automatically rechecked**, including reschedules and cancellations. Visibility
+and indexing remain admin controls. No publication-rights verification is claimed.
 
-The Curious Observer prompt uses the byline **Tanchez V.**, generates up to three
-sentence entries and automatically appends a first-person author opinion and
-audience suggestion. Admins can edit or remove the commentary. Article JSON-LD
-uses a Person author; the external Event is the article subject. Sparse Wikidata
-sources are restricted to one factual sentence without highlights. Output is validated and a separate model call (another configured model when
-available) must approve it against source facts. Rejected assertions are supplied to a bounded
-repair attempt; unresolved factual issues prevent storage/publication. This
-automated review reduces hallucinations but does not establish that the source
-itself is true. The local Tour de France examples have been consolidated into
-one article, preserving the published address and source identities.
+## Languages
 
-Country-only locations, unknown times and single-source open data are permitted
-and flagged for admin attention. Admins can edit/remove editorial fields or
-disable a publication. Automated updates preserve their text. A due future
-publication is rechecked per scheduler pass; date changes update factual
-metadata/calendar and flag attention, while confirmed cancellation disables
-the article. Failed rechecks remain visible as warnings.
+193 countries retain the World Bank 2024 snapshot and 2,304 targets. Vatican has no
+invented population. Country generation defaults use actual system codes, including
+unpublished languages: English plus at most three additional versions. Guarded data
+migration preserves admin overrides. JSON provenance lists unsupported omissions;
+English-only output is a fallback, not an assertion about local/official languages.
+Source language and publication language are independent.
 
-## SEO and deployment
+Only English UI labels are bundled. Other UI resources must be regenerated and
+published through Languages; adding English feature strings does not overwrite
+published locale resources. Article and interface translations are separate.
 
-Only published safe columns are readable through anonymous/authenticated
-PostgREST. Import controls, keys, run diagnostics, identities and raw snapshots
-are backend-only. Published articles have Article + Event facts, actual
-publication/modification timestamps and localized canonical/hreflang. There
-are no offers, prices or geographic coordinates in structured data. Date-only
-events stay date-only in calendar exports. Hydration keys differ by article
-and list page.
+## Admin, calendar, SEO and rollout
 
-`generateStaticParams` exports only existing article translations intersected
-with the build's locale set. Sitemaps only include actual exported pages.
-Runtime-only pages use the existing noindex shell until the next web export.
-Publishing/disabling a DB row does not replace already deployed static HTML:
-run the ordinary web build and deploy separately. No production migration,
-hosting deployment or scheduled build hook is part of this change.
+Direct `/admin/editorial`, `/admin/languages`, `/admin/indexing` etc; obsolete routes
+have no redirects. Import tabs: Overview, Articles, Countries, Sources, AI connections,
+Decision journal. Keys are encrypted server-side and never returned. Enabled custom
+connections take priority; the system chain is used only when none is enabled.
 
-Migrations: `20261106000100_editorial_events.sql` and
-`20261106000200_editorial_merged_duplicates.sql`. Apply the additive schema before
-the new application code. For rollback, restore the previous application while
-leaving aliases disabled and the additive column/constraint in place; retain
-the source audit. Apply locally before tests;
-do not reset or migrate hosted data as part of a development smoke test.
+Calendar choices open Google Calendar or Outlook's editor, or download `.ics`.
+Native links use the existing external-browser behavior; calendar-app handoff depends
+on the device. Unknown times remain all-day dates.
+
+Search indexing includes Editorial, individual switches, and a bulk switch for
+existing articles/default for future imports. Non-indexable articles remain public.
+Canonical/hreflang use exported locales; sitemaps only include published indexable
+articles. Changes require the normal build/deployment to replace deployed HTML.
+No hosted migration, production deployment or rebuild hook occurred.
+
+Migrations: `20261106000100` through `20261106000400`; additive schema before code.
+Rollback: pause worker, retain new columns/tables/audit. Previous workers use post
+limits and can recheck sources; do not restart them with automatic import enabled.

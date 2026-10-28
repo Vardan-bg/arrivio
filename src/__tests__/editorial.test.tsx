@@ -98,7 +98,7 @@ it('recalculates the remaining duration immediately when the admin edits daily t
   await waitFor(() => expect(view.getByText('3 days, 9 remaining')).toBeTruthy());
   await fireEvent.press(view.getByText('common.save'));
   await waitFor(() =>
-    expect(editorialAdminWrite).toHaveBeenCalledWith('settings', { daily_limit: 3 }, 'PATCH'),
+    expect(editorialAdminWrite).toHaveBeenCalledWith('settings', { attempts_per_day: 3 }, 'PATCH'),
   );
 });
 it('renders localized editorial copy and omits missing fields, prices and all attendance actions', async () => {
@@ -137,9 +137,10 @@ it('loads the searchable article library and saves edits while preserving other 
     runs: [],
     providerOptions: ['groq'],
   });
-  jest
-    .mocked(getEditorialEvents)
-    .mockResolvedValue({ events: [{ ...event, warnings: [] }], total: 1 });
+  jest.mocked(getEditorialEvents).mockResolvedValue({
+    events: [{ ...event, status: 'draft', published_at: null, warnings: [] }],
+    total: 1,
+  });
   jest.mocked(editorialAdminWrite).mockResolvedValue({});
   const view = await render(<AdminEditorial />);
   await view.findByText('editorial.ui.schedule');
@@ -179,6 +180,9 @@ it('emits real editorial dates, accurate locale alternates and Event facts witho
   expect(JSON.stringify(meta)).not.toMatch(/"offers"|"price"|"geo"|"latitude"|"attendee"/);
   expect(meta.jsonLd[0].about).not.toHaveProperty('author');
   expect(editorialSeo(event, 'fr', ['en', 'es', 'fr']).robots).toBe('noindex,follow');
+  expect(editorialSeo({ ...event, is_indexable: false }, 'en', ['en']).robots).toBe(
+    'noindex,follow',
+  );
 });
 it('exports a date-only calendar entry without invented times or coordinates and escapes content', () => {
   const calendar = editorialCalendar(event, 'en');

@@ -16,6 +16,7 @@ import { ThemedInput } from './themed-input';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 import { ExternalLink } from './external-link';
+import { AdminEditorialJournal } from './admin-editorial-journal';
 import { EditorialContent } from './editorial-content';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
@@ -27,13 +28,14 @@ import {
 } from '@/lib/api/editorial';
 import {
   EDITORIAL_FIELDS,
-  editorialEstimate,
+  editorialAttemptEstimate,
+  halfYearEnd,
   formatEditorialDate,
   type EditorialCountry,
 } from '@/lib/editorial';
 
-type Tab = 'overview' | 'library' | 'countries' | 'sources' | 'ai';
-const TABS: Tab[] = ['overview', 'library', 'countries', 'sources', 'ai'];
+type Tab = 'overview' | 'library' | 'countries' | 'sources' | 'ai' | 'journal';
+const TABS: Tab[] = ['overview', 'library', 'countries', 'sources', 'ai', 'journal'];
 type Event = EditorialAdminData['events'][number];
 const PROVIDERS: Record<string, string> = {
   groq: 'Groq',
@@ -168,6 +170,7 @@ export function AdminEditorial() {
     [sourceName, setSourceName] = useState(''),
     [sourceUrl, setSourceUrl] = useState(''),
     [sourceCountry, setSourceCountry] = useState('');
+  const [sourceLanguage, setSourceLanguage] = useState('');
   const [aiForm, setAiForm] = useState(false),
     [provider, setProvider] = useState('groq'),
     [model, setModel] = useState(''),
@@ -189,7 +192,7 @@ export function AdminEditorial() {
   const load = useCallback(async () => {
     const value = await getEditorialAdmin();
     setData(value);
-    setDaily(String(value.settings.daily_limit));
+    setDaily(String(value.settings.attempts_per_day ?? value.settings.daily_limit));
   }, []);
   useEffect(() => {
     let alive = true;
@@ -197,7 +200,7 @@ export function AdminEditorial() {
       .then((value) => {
         if (alive) {
           setData(value);
-          setDaily(String(value.settings.daily_limit));
+          setDaily(String(value.settings.attempts_per_day ?? value.settings.daily_limit));
         }
       })
       .catch(() => {
@@ -294,7 +297,12 @@ export function AdminEditorial() {
     );
   const limit = Number(daily),
     validLimit = Number.isInteger(limit) && limit >= 1 && limit <= 100;
-  const estimate = editorialEstimate(data.countries, validLimit ? limit : 0);
+  const estimate = editorialAttemptEstimate(
+    data.countries,
+    validLimit ? limit : 0,
+    data.cycle?.ends_on ?? halfYearEnd(new Date().toISOString().slice(0, 10)),
+    data.settings.auto_pace ?? false,
+  );
   const total = data.countries.filter((c) => c.enabled).reduce((sum, c) => sum + c.quota, 0),
     completed = total - estimate.remaining;
   const filteredCountries = data.countries.filter((c) =>
@@ -404,6 +412,34 @@ export function AdminEditorial() {
             <ThemedText type="small" themeColor="textSecondary">
               {t('editorial.ui.scheduleHint')}
             </ThemedText>
+            {data.cycle ? (
+              <ThemedText type="smallBold">
+                {t('editorial.ui.window', {
+                  from: formatEditorialDate(data.cycle.starts_on, 'en'),
+                  to: formatEditorialDate(data.cycle.ends_on, 'en'),
+                })}
+              </ThemedText>
+            ) : null}
+            <View style={styles.between}>
+              <View style={styles.grow}>
+                <ThemedText type="smallBold">{t('editorial.ui.autoPace')}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('editorial.ui.autoPaceHint', { count: estimate.recommended })}
+                </ThemedText>
+              </View>
+              <Switch
+                accessibilityLabel={t('editorial.ui.autoPace')}
+                value={data.settings.auto_pace ?? false}
+                disabled={busy}
+                onValueChange={(v) => void write('settings', { auto_pace: v })}
+              />
+            </View>
+            <ThemedText type="small">
+              {t('editorial.ui.effectivePace', {
+                count: estimate.effective,
+                days: estimate.daysLeft,
+              })}
+            </ThemedText>
             <View style={styles.formRow}>
               <View style={{ width: 180 }}>
                 <ThemedInput
@@ -427,8 +463,12 @@ export function AdminEditorial() {
               </View>
               <Button
                 title={t('common.save')}
-                disabled={busy || !validLimit || limit === data.settings.daily_limit}
-                onPress={() => void write('settings', { daily_limit: limit })}
+                disabled={
+                  busy ||
+                  !validLimit ||
+                  limit === (data.settings.attempts_per_day ?? data.settings.daily_limit)
+                }
+                onPress={() => void write('settings', { attempts_per_day: limit })}
               />
             </View>
           </Panel>
@@ -707,6 +747,27 @@ export function AdminEditorial() {
                 <View key={source.id} style={[styles.sourceRow, { borderColor: theme.border }]}>
                   <View style={styles.grow}>
                     <ThemedText type="smallBold">{source.label}</ThemedText>
+                    {source.language_code ? (
+                      <ThemedText type="small">{source.language_code}</ThemedText>
+                    ) : null}
+                    {(data.scores ?? [])
+                      .filter((score) => score.source_id === source.id)
+                      .slice(0, 4)
+                      .map((score) => (
+                        <ThemedText
+                          key={score.country_code + score.language_code}
+                          type="small"
+                          themeColor="textSecondary"
+                        >
+                          {t('editorial.ui.sourceScore', {
+                            country: score.country_code,
+                            language: score.language_code,
+                            score: score.score,
+                            success: score.successes,
+                            failed: score.failures,
+                          })}
+                        </ThemedText>
+                      ))}
                     <ThemedText type="small" themeColor="textSecondary">
                       {source.country_code
                         ? data.countries.find((c) => c.code === source.country_code)?.name
@@ -755,6 +816,13 @@ export function AdminEditorial() {
                 onChangeText={setSourceUrl}
                 autoCapitalize="none"
               />
+              <ThemedInput
+                label={t('editorial.ui.sourceLanguage')}
+                value={sourceLanguage}
+                onChangeText={setSourceLanguage}
+                autoCapitalize="none"
+                placeholder="en"
+              />
               <CountrySelect
                 label={t('editorial.country')}
                 value={sourceCountry}
@@ -775,6 +843,7 @@ export function AdminEditorial() {
                             label: sourceName,
                             url: sourceUrl,
                             ...(sourceCountry ? { country: sourceCountry } : {}),
+                            ...(sourceLanguage.trim() ? { language: sourceLanguage.trim() } : {}),
                           },
                           'POST',
                         )
@@ -915,6 +984,7 @@ export function AdminEditorial() {
           ) : null}
         </>
       ) : null}
+      {tab === 'journal' ? <AdminEditorialJournal /> : null}
       {tab === 'library' ? (
         <>
           <Panel title={t('editorial.ui.libraryTitle')} subtitle={t('editorial.ui.libraryHint')}>
@@ -961,7 +1031,7 @@ export function AdminEditorial() {
                   <ThemedText type="small">{statusText(event.status)}</ThemedText>
                   <Button
                     variant="secondary"
-                    title={t('common.edit')}
+                    title={event.published_at ? t('common.view', 'View') : t('common.edit')}
                     onPress={() => edit(event)}
                   />
                 </View>
@@ -1019,80 +1089,94 @@ export function AdminEditorial() {
                 </View>
                 <View style={[styles.columns, !wide && styles.column]}>
                   <View style={[styles.flex, { gap: Spacing.three }]}>
-                    <ThemedInput
-                      label={t('editorial.admin.eventTitle')}
-                      value={editTitle}
-                      onChangeText={setEditTitle}
-                    />
-                    <ThemedInput
-                      label={t('editorial.admin.sentences')}
-                      value={sentences}
-                      onChangeText={setSentences}
-                      multiline
-                      style={{ minHeight: 140, textAlignVertical: 'top' }}
-                    />
-                    <ThemedText type="smallBold">{t('editorial.fields.category')}</ThemedText>
-                    <View style={styles.rowWrap}>
-                      {[
-                        'conference',
-                        'exhibition',
-                        'festival',
-                        'concert',
-                        'workshop',
-                        'culture',
-                        'sport',
-                        'other',
-                      ].map((value) => (
-                        <Button
-                          key={value}
-                          variant={value === editCategory ? 'primary' : 'ghost'}
-                          title={t(`editorial.categories.${value}`)}
-                          onPress={() => setEditCategory(value)}
+                    {editing.published_at ? (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {t('editorial.ui.immutable')}
+                      </ThemedText>
+                    ) : (
+                      <>
+                        <ThemedInput
+                          label={t('editorial.admin.eventTitle')}
+                          value={editTitle}
+                          onChangeText={setEditTitle}
                         />
-                      ))}
-                    </View>
-                    <Button
-                      variant="ghost"
-                      title={t(
-                        showContext ? 'editorial.ui.hideContext' : 'editorial.ui.editContext',
-                      )}
-                      onPress={() => setShowContext(!showContext)}
-                    />
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {t('editorial.ui.commentaryHint')}
-                    </ThemedText>
-                    {showContext
-                      ? EDITORIAL_FIELDS.map((field) =>
-                          field === 'importance' ? (
-                            <View key={field} style={{ gap: Spacing.one }}>
-                              <ThemedText type="small">
-                                {t('editorial.fields.importance')}
-                              </ThemedText>
-                              <View style={styles.rowWrap}>
-                                {['', 'low', 'moderate', 'high', 'major'].map((value) => (
-                                  <Button
-                                    key={value}
-                                    variant={metadata.importance === value ? 'primary' : 'ghost'}
-                                    title={
-                                      value
-                                        ? t(`editorial.importance.${value}`)
-                                        : t('common.none', 'None')
-                                    }
-                                    onPress={() => setMetadata({ ...metadata, importance: value })}
-                                  />
-                                ))}
-                              </View>
-                            </View>
-                          ) : (
-                            <ThemedInput
-                              key={field}
-                              label={t(`editorial.fields.${field}`)}
-                              value={metadata[field]}
-                              onChangeText={(value) => setMetadata({ ...metadata, [field]: value })}
+                        <ThemedInput
+                          label={t('editorial.admin.sentences')}
+                          value={sentences}
+                          onChangeText={setSentences}
+                          multiline
+                          style={{ minHeight: 140, textAlignVertical: 'top' }}
+                        />
+                        <ThemedText type="smallBold">{t('editorial.fields.category')}</ThemedText>
+                        <View style={styles.rowWrap}>
+                          {[
+                            'conference',
+                            'exhibition',
+                            'festival',
+                            'concert',
+                            'workshop',
+                            'culture',
+                            'sport',
+                            'other',
+                          ].map((value) => (
+                            <Button
+                              key={value}
+                              variant={value === editCategory ? 'primary' : 'ghost'}
+                              title={t(`editorial.categories.${value}`)}
+                              onPress={() => setEditCategory(value)}
                             />
-                          ),
-                        )
-                      : null}
+                          ))}
+                        </View>
+                        <Button
+                          variant="ghost"
+                          title={t(
+                            showContext ? 'editorial.ui.hideContext' : 'editorial.ui.editContext',
+                          )}
+                          onPress={() => setShowContext(!showContext)}
+                        />
+                        <ThemedText type="small" themeColor="textSecondary">
+                          {t('editorial.ui.commentaryHint')}
+                        </ThemedText>
+                        {showContext
+                          ? EDITORIAL_FIELDS.map((field) =>
+                              field === 'importance' ? (
+                                <View key={field} style={{ gap: Spacing.one }}>
+                                  <ThemedText type="small">
+                                    {t('editorial.fields.importance')}
+                                  </ThemedText>
+                                  <View style={styles.rowWrap}>
+                                    {['', 'low', 'moderate', 'high', 'major'].map((value) => (
+                                      <Button
+                                        key={value}
+                                        variant={
+                                          metadata.importance === value ? 'primary' : 'ghost'
+                                        }
+                                        title={
+                                          value
+                                            ? t(`editorial.importance.${value}`)
+                                            : t('common.none', 'None')
+                                        }
+                                        onPress={() =>
+                                          setMetadata({ ...metadata, importance: value })
+                                        }
+                                      />
+                                    ))}
+                                  </View>
+                                </View>
+                              ) : (
+                                <ThemedInput
+                                  key={field}
+                                  label={t(`editorial.fields.${field}`)}
+                                  value={metadata[field]}
+                                  onChangeText={(value) =>
+                                    setMetadata({ ...metadata, [field]: value })
+                                  }
+                                />
+                              ),
+                            )
+                          : null}
+                      </>
+                    )}
                     <ExternalLink href={editing.facts.sourceUrl as never}>
                       <ThemedText type="link">{t('editorial.source')}</ThemedText>
                     </ExternalLink>
@@ -1118,28 +1202,30 @@ export function AdminEditorial() {
                   </View>
                 </View>
                 <View style={styles.rowWrap}>
-                  <Button
-                    title={t('common.save')}
-                    disabled={busy}
-                    onPress={() =>
-                      void (async () => {
-                        const text = {
-                          title: editTitle,
-                          sentences: sentences.split('\n').filter(Boolean),
-                          ...Object.fromEntries(
-                            Object.entries(metadata).filter(([, value]) => value.trim()),
-                          ),
-                        };
-                        if (
-                          await write(`events/${editing.id}`, {
-                            translations: { ...editing.translations, [editLocale]: text },
-                            category: editCategory,
-                          })
-                        )
-                          setEditing(null);
-                      })()
-                    }
-                  />
+                  {!editing.published_at ? (
+                    <Button
+                      title={t('common.save')}
+                      disabled={busy}
+                      onPress={() =>
+                        void (async () => {
+                          const text = {
+                            title: editTitle,
+                            sentences: sentences.split('\n').filter(Boolean),
+                            ...Object.fromEntries(
+                              Object.entries(metadata).filter(([, value]) => value.trim()),
+                            ),
+                          };
+                          if (
+                            await write(`events/${editing.id}`, {
+                              translations: { ...editing.translations, [editLocale]: text },
+                              category: editCategory,
+                            })
+                          )
+                            setEditing(null);
+                        })()
+                      }
+                    />
+                  ) : null}
                   <Button
                     variant={editing.status === 'published' ? 'secondary' : 'primary'}
                     title={t(

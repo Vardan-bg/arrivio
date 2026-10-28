@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, Share } from 'react-native';
+import { Platform, Share, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { PublicShell } from '@/components/public/public-shell';
@@ -11,6 +11,7 @@ import { SeoData, SeoHead } from '@/components/seo-head';
 import { NoIndexHead } from '@/components/no-index-head';
 import {
   editorialCalendar,
+  editorialCalendarLink,
   editorialText,
   formatEditorialDate,
   type EditorialEvent,
@@ -18,6 +19,7 @@ import {
 import { initialEditorial, getEditorial, primeEditorialPages } from '@/lib/public/editorial';
 import { editorialSeo } from '@/lib/seo/editorial';
 import { availableLocales } from '@/lib/seo/available-locales';
+import { Spacing } from '@/constants/theme';
 
 export async function generateStaticParams({ params }: { params: { locale: string } }) {
   return (await primeEditorialPages())
@@ -29,6 +31,7 @@ export default function EditorialEventPage() {
   const { t } = useTranslation();
   const [event, setEvent] = useState<EditorialEvent | null>(() => initialEditorial(id));
   const [loading, setLoading] = useState(!event);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   useEffect(() => {
     let alive = true;
     void getEditorial(id)
@@ -99,7 +102,23 @@ export default function EditorialEventPage() {
               <ThemedText type="link">{t('editorial.source')}</ThemedText>
             </ExternalLink>
           ) : null}
-          <Button variant="secondary" title={t('editorial.calendar')} onPress={calendar} />
+          <Button
+            variant="secondary"
+            title={t('editorial.calendar')}
+            accessibilityState={{ expanded: calendarOpen }}
+            onPress={() => setCalendarOpen((open) => !open)}
+          />
+          {calendarOpen ? (
+            <View style={{ gap: Spacing.one }}>
+              <ExternalLink href={editorialCalendarLink(event, locale, 'google') as never}>
+                <ThemedText type="linkPrimary">{t('editorial.calendarGoogle')}</ThemedText>
+              </ExternalLink>
+              <ExternalLink href={editorialCalendarLink(event, locale, 'outlook') as never}>
+                <ThemedText type="linkPrimary">{t('editorial.calendarOutlook')}</ThemedText>
+              </ExternalLink>
+              <Button variant="ghost" title={t('editorial.calendarFile')} onPress={calendar} />
+            </View>
+          ) : null}
           <ThemedText type="small" themeColor="textSecondary">
             {t('editorial.published')}: {formatEditorialDate(event.published_at!, locale)}
           </ThemedText>

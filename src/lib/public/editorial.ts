@@ -3,7 +3,7 @@ import { seoDataId } from '@/lib/seo/data-id';
 import type { EditorialEvent } from '@/lib/editorial';
 
 export const EDITORIAL_SELECT =
-  'id,country_code,facts,category,topic,translations,status,published_at,updated_at';
+  'id,country_code,facts,category,topic,translations,status,published_at,updated_at,is_indexable';
 const cache = new Map<string, EditorialEvent>();
 let pages: Promise<EditorialEvent[]> | null = null;
 export function primeEditorialPages(): Promise<EditorialEvent[]> {
