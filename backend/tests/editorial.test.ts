@@ -533,7 +533,7 @@ describe('editorial publication and admin boundary', () => {
     );
     expect(validateEditorial(missing, ['en']).translations.en.why).toBeUndefined();
   });
-  it('keeps the last batch beyond a country threshold and counts one search attempt', async () => {
+  it('stops generating at the country target and counts the batch as one attempt', async () => {
     await sql`update editorial_countries set quota=1 where code='ZX'`;
     const second = {
       ...facts(),
@@ -573,13 +573,168 @@ describe('editorial publication and admin boundary', () => {
       };
     });
     const result = await runEditorialImport({ country: 'ZX' });
-    expect(result.accepted).toBe(2);
+    expect(result.accepted).toBe(1);
     expect(
       await sql`select id from editorial_events where scope=${config.jobScope} and status='published'`,
-    ).toHaveLength(2);
+    ).toHaveLength(1);
+    expect(ai.chatWithProvider).toHaveBeenCalledTimes(2);
     expect(await sql`select id from editorial_runs where scope=${config.jobScope}`).toHaveLength(1);
     expect((await runEditorialImport({ country: 'ZX' })).reason).toBe('cycle_complete');
     await sql`update editorial_countries set quota=20 where code='ZX'`;
+  });
+  it('processes twelve eligible candidates without an arbitrary eight-article cutoff', async () => {
+    const batch = Array.from({ length: 12 }, (_, i) => ({
+      ...facts(),
+      title: `Gathering ${String.fromCharCode(65 + i)}`,
+      sourceId: String(i),
+      sourceUrl: `https://calendar.example/${i}`,
+      officialUrl: `https://calendar.example/${i}`,
+    }));
+    vi.spyOn(discovery, 'readEditorialSource').mockResolvedValue(batch);
+    vi.mocked(ai.chatWithProvider).mockImplementation(async (_provider, request) => {
+      if (request.messages[0].content.includes('strict factual editor'))
+        return { ...output(), json: { approved: true, issues: [] } };
+      const input = JSON.parse(request.messages[1].content);
+      return {
+        ...output(),
+        json: {
+          ...generated,
+          translations: Object.fromEntries(
+            input.locales.map((locale: string) => [
+              locale,
+              {
+                ...generated.translations.en,
+                title: input.facts.title,
+                why: input.facts.title,
+              },
+            ]),
+          ),
+        },
+      };
+    });
+    expect((await runEditorialImport({ country: 'ZX' })).accepted).toBe(12);
+    expect(ai.chatWithProvider).toHaveBeenCalledTimes(24);
+    expect(await sql`select id from editorial_runs where scope=${config.jobScope}`).toHaveLength(1);
+    expect(
+      await sql`select id from editorial_events where scope=${config.jobScope} and status='published'`,
+    ).toHaveLength(12);
+  });
+  it('runs one explicit admin search while automatic search stays off; draft tests still create only one', async () => {
+    await sql`update editorial_settings set enabled=false where scope=${config.jobScope}`;
+    const second = {
+      ...facts(),
+      title: 'Another Fair',
+      sourceUrl: 'https://other.example/fair',
+      officialUrl: 'https://other.example/fair',
+    };
+    vi.spyOn(discovery, 'readEditorialSource').mockResolvedValue([facts(), second]);
+    expect((await runEditorialImport()).reason).toBe('disabled');
+    const preview = await runEditorialImport({ preview: true, country: 'ZX' });
+    expect(preview.accepted).toBe(1);
+    expect(preview.status).toBe('draft');
+    expect(ai.chatWithProvider).toHaveBeenCalledTimes(2);
+    vi.mocked(ai.chatWithProvider).mockClear();
+    const app = await getApp();
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/admin/editorial/run',
+      headers: auth(token),
+      payload: { country: 'ZX' },
+    });
+    expect(response.json().status).toBe('published');
+    expect(response.json().accepted).toBe(1);
+    expect(
+      (await sql`select enabled from editorial_settings where scope=${config.jobScope}`)[0].enabled,
+    ).toBe(false);
+    expect(ai.chatWithProvider).toHaveBeenCalledTimes(2);
+  });
+  it('does not try writing another candidate when the single-draft test fails', async () => {
+    const read = vi
+      .spyOn(discovery, 'readEditorialSource')
+      .mockResolvedValue([facts(), { ...facts(), title: 'Another Fair' }]);
+    const suggest = vi.spyOn(discovery, 'suggestEditorialSources').mockResolvedValue([]);
+    vi.mocked(ai.chatWithProvider).mockRejectedValue(Error('provider_unavailable'));
+    expect((await runEditorialImport({ preview: true, country: 'ZX' })).status).toBe('failed');
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(suggest).not.toHaveBeenCalled();
+    // Two bounded repair/provider attempts for the same candidate, never another article.
+    expect(ai.chatWithProvider).toHaveBeenCalledTimes(2);
+  });
+  it('accepts, generates and edits every configured Indian language without truncating to four', async () => {
+    const locales = ['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn'];
+    const app = await getApp();
+    expect(
+      (
+        await app.inject({
+          method: 'PATCH',
+          url: '/api/admin/editorial/countries/ZX',
+          headers: auth(token),
+          payload: { locales },
+        })
+      ).statusCode,
+    ).toBe(200);
+    vi.mocked(ai.chatWithProvider).mockImplementation(async (_provider, request) => {
+      if (request.messages[0].content.includes('strict factual editor'))
+        return { ...output(), json: { approved: true, issues: [] } };
+      const input = JSON.parse(request.messages[1].content);
+      return {
+        ...output(),
+        json: {
+          ...generated,
+          translations: Object.fromEntries(
+            input.locales.map((locale: string) => [locale, generated.translations.en]),
+          ),
+        },
+      };
+    });
+    const result = await runEditorialImport({ country: 'ZX', preview: true, facts: facts() });
+    expect(result.status).toBe('draft');
+    const [event] =
+      await sql`select translations from editorial_events where id=${result.eventId!}`;
+    expect(Object.keys(event.translations).sort()).toEqual([...locales].sort());
+    expect(
+      (
+        await app.inject({
+          method: 'PATCH',
+          url: `/api/admin/editorial/events/${result.eventId}`,
+          headers: auth(token),
+          payload: { translations: event.translations },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'PATCH',
+          url: '/api/admin/editorial/countries/ZX',
+          headers: auth(token),
+          payload: { locales: ['en', 'zz'] },
+        })
+      ).json().error,
+    ).toBe('unsupported_content_languages');
+  });
+  it('recovers a proposed dead page through its homepage and saves the working address', async () => {
+    const read = vi.spyOn(discovery, 'readEditorialSource').mockImplementation(async (source) => {
+      if (source.kind === 'wikidata') return [];
+      if (source.url === 'https://town.example/obsolete') throw Error('page_unavailable');
+      return [facts()];
+    });
+    vi.spyOn(discovery, 'suggestEditorialSources').mockResolvedValue([
+      {
+        label: 'Town',
+        url: 'https://town.example/obsolete',
+        kind: 'html',
+        country_code: 'ZX',
+        allow_country_fallback: false,
+      },
+    ]);
+    expect((await runEditorialImport({ country: 'ZX' })).accepted).toBe(1);
+    expect(read.mock.calls.map(([source]) => source.url)).toContain('https://town.example/');
+    expect(
+      (
+        await sql`select url,allow_country_fallback from editorial_sources where scope=${config.jobScope} and label='Town'`
+      )[0],
+    ).toMatchObject({ url: 'https://town.example/', allow_country_fallback: false });
   });
   it('scores a newly useful source for the country/language after an empty source', async () => {
     vi.spyOn(discovery, 'readEditorialSource').mockImplementation(async (source) =>

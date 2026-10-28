@@ -51,12 +51,14 @@ export function AdminEditorialJournal() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
+    const nextQuery = search.trim();
+    if (nextQuery === query) return;
     const timer = setTimeout(() => {
-      setQuery(search.trim());
+      setQuery(nextQuery);
       setOffset(0);
     }, 250);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, query]);
 
   useEffect(() => {
     let active = true;

@@ -203,6 +203,114 @@ describe('bounded free page discovery', () => {
     ).rejects.toThrow('robots_disallowed');
     expect(calls).toHaveLength(1);
   });
+  it.each([false, true])(
+    'reads future HTML despite stale structured data (child page: %s)',
+    async (child) => {
+      const childUrl = 'https://town.example/events/fair';
+      const pageUrl = child ? childUrl : url;
+      const stale =
+        '<script type="application/ld+json">' +
+        JSON.stringify({
+          '@type': 'Event',
+          name: 'Old Fair',
+          description: 'Old programme.',
+          startDate: '2025-02-10',
+        }) +
+        '</script>';
+      const html =
+        stale +
+        '<h1>Science Fair</h1><p>Research talks begin 10 February 2027 in London. A municipal programme with exhibitions and presentations for the community.</p>';
+      let asks = 0;
+      const events = await readEditorialSource(
+        { label: 'Town', url, kind: 'html', country_code: 'GB' },
+        country,
+        'en',
+        '2027-01-01',
+        '2027-07-01',
+        [],
+        async (value) => {
+          if (value.endsWith('/robots.txt')) return '';
+          return child && value === url ? `<a href="${childUrl}">Calendar</a>` : html;
+        },
+        async () => {
+          asks++;
+          return {
+            events: [
+              {
+                title: 'Science Fair',
+                description: 'Research talks begin 10 February 2027 in London.',
+                start: '2027-02-10',
+                url: pageUrl,
+                evidence: { start: '10 February 2027' },
+              },
+            ],
+          };
+        },
+      );
+      expect(events.map((event) => event.title)).toEqual(['Science Fair']);
+      expect(asks).toBe(1);
+    },
+  );
+  it.each([false, true])(
+    'tries distinct observed links and reaches the second useful page (first unavailable: %s)',
+    async (unavailable) => {
+      const first = 'https://town.example/events/first',
+        second = 'https://town.example/events/second';
+      const reads: string[] = [];
+      const listing =
+        '<script type="application/ld+json">' +
+        JSON.stringify({
+          '@type': 'ItemList',
+          itemListElement: [first, second].map((link) => ({ '@type': 'ListItem', url: link })),
+        }) +
+        `</script><p>${'Upcoming municipal calendars and local programmes. '.repeat(4)}</p><a href="${first}">First</a><a href="${second}">Second</a>`;
+      const events = await readEditorialSource(
+        { label: 'Town', url, kind: 'html', country_code: 'GB' },
+        country,
+        'en',
+        '2027-01-01',
+        '2027-07-01',
+        [],
+        async (value) => {
+          reads.push(value);
+          if (value.endsWith('/robots.txt')) return '';
+          if (value === url) return listing;
+          if (value === first) {
+            if (unavailable) throw Error('unavailable');
+            return '<p>No current events.</p>';
+          }
+          return (
+            '<script type="application/ld+json">' +
+            JSON.stringify({
+              '@type': 'Event',
+              name: 'Future Fair',
+              description: 'Local science talks.',
+              startDate: '2027-02-10',
+            }) +
+            '</script>'
+          );
+        },
+        async () => ({ events: [], followLinks: [url, first, first] }),
+      );
+      expect(events.map((event) => event.title)).toEqual(['Future Fair']);
+      expect(reads.filter((value) => value === first)).toHaveLength(1);
+      expect(reads.filter((value) => value === second)).toHaveLength(1);
+      expect(reads.filter((value) => value === url)).toHaveLength(1);
+    },
+  );
+  it('retains twelve grounded extracted candidates for the country target check', () => {
+    const raw = Array.from({ length: 12 }, (_, i) => ({
+      title: `Festival ${i + 1}`,
+      description: 'Local music.',
+      start: `2027-02-${String(i + 1).padStart(2, '0')}`,
+      url,
+      evidence: { start: `2027-02-${String(i + 1).padStart(2, '0')}` },
+    }));
+    const text = raw
+      .map((event) => `${event.title}. ${event.description} ${event.start}.`)
+      .join(' ');
+    expect(extractedEventFacts({ events: raw }, text, [], url, 'GB', true)).toHaveLength(12);
+  });
   it('treats proposed addresses only as candidates, discards unsafe and known URLs', async () => {
     const rows = await suggestEditorialSources(
       country,

@@ -10,20 +10,25 @@ illustrations replace third-party posters. Byline and Article JSON-LD author:
 
 Each scope has a fixed `[starts_on, ends_on)` six-calendar-month event window. The
 next window starts when this one ends. Country targets remain 1–20 publications.
-Reaching a target stops the **next search** for that country. The final batch is
-retained even when it exceeds the target. New windows have new counters; old
+Reaching a target stops new searches and further AI writing for that country.
+Existing articles, including any earlier excess over the target, are retained. New windows have new counters; old
 publications and identities remain. Existing articles outside the initial new
 window are retained without consuming it. Disabled articles count within their cycle.
 
 Daily limits count **attempts, not posts**. The minimum starts at two. Optional auto
 pacing uses `max(configured, min(100, max(2, ceil(remaining targets / days left))))`.
 This assumes at least one useful article per attempt, not guaranteed source supply.
-A normal attempt creates up to eight articles and examines at most 24 candidates;
-manual previews and journal overrides create at most one private draft. A source
+A normal attempt examines at most 24 candidates and creates articles up to the
+country's remaining target, without an eight-article cutoff;
+manual previews and journal overrides write at most one candidate, even on failure,
+and create at most one private draft. Bounded repair stays on that same candidate. A source
 batch does not consume one attempt per article. The five-minute scheduler spreads
 allowance across the UTC day while the backend/master switch are active. Scope
 advisory locks serialize workers/manual runs. Publication rereads master/country
-controls after model work. Explicit draft publication works with automatic import paused.
+controls after model work. The admin's Run one search action explicitly publishes
+one search batch while automatic import is paused, without enabling the schedule.
+It still respects country controls and the daily allowance. Generate one draft
+always creates at most one private article. There is no separate 20-article pilot cap.
 
 ## Discovering and learning sources
 
@@ -36,8 +41,12 @@ Up to three ranked existing sources are tried. If none yields an article, the mo
 may propose three public local/municipal/news/tourism/calendar/feed addresses. This
 is URL suggestion followed by real HTTP validation, **not a live general search API**.
 Unreadable and JS-only pages are skipped. A proposed page is saved only after it
-yields eligible unique facts. The reader follows at most two observed same-origin
-links, selected from actual page links; it never follows invented extraction links.
+yields eligible unique facts. A new unavailable/empty proposed path gets one homepage
+fallback; the working homepage is saved if it yields useful facts. The reader follows
+at most two distinct observed same-origin links, selected from actual page links;
+it never follows invented extraction links. It skips unavailable children and tries
+the next observed link. Ineligible structured records do not block HTML extraction,
+including on child pages and pages with short listing text.
 
 Scores are independent for `(source, country, search language)`: useful facts +3,
 empty/unavailable result -1, bounded -20…20. New useful sources are tagged for the
@@ -68,8 +77,8 @@ a duplicate decision. Overrides obey hard eligibility and are idempotent per dec
 The Curious Observer writes 1–3 main sentences, then a first-person opinion/audience
 suggestion in each selected language. English instructions are adapted directly to
 the requested languages. Sparse facts allow one factual sentence and no invented
-highlights. Local phrase checks compare source wording and the last 20 same-language
-opinions, including CJK text. Recent openings are supplied to the writer. A separate
+highlights. Local phrase checks compare source wording and same-language opinions
+within the last 20 published articles, including CJK text. Recent openings are supplied to the writer. A separate
 configured model checks factual claims when available. These are not a web-wide
 plagiarism guarantee or a guarantee against all model mistakes.
 
@@ -81,7 +90,10 @@ and indexing remain admin controls. No publication-rights verification is claime
 
 193 countries retain the World Bank 2024 snapshot and 2,304 targets. Vatican has no
 invented population. Country generation defaults use actual system codes, including
-unpublished languages: English plus at most three additional versions. Guarded data
+unpublished languages: every configured enabled system language, with English required.
+India defaults to en/hi/bn/te/mr/ta/ur/gu/kn; the four-language cutoff is removed
+from generation, country settings and draft editing. Generation response allowance
+scales with the number of requested languages. Guarded data
 migration preserves admin overrides. JSON provenance lists unsupported omissions;
 English-only output is a fallback, not an assertion about local/official languages.
 Source language and publication language are independent.
@@ -107,6 +119,7 @@ Canonical/hreflang use exported locales; sitemaps only include published indexab
 articles. Changes require the normal build/deployment to replace deployed HTML.
 No hosted migration, production deployment or rebuild hook occurred.
 
-Migrations: `20261106000100` through `20261106000400`; additive schema before code.
+Migrations: `20261106000100` through `20261106000500`; additive schema before code.
+The fifth migration expands only India's previous default and preserves customized selections.
 Rollback: pause worker, retain new columns/tables/audit. Previous workers use post
 limits and can recheck sources; do not restart them with automatic import enabled.

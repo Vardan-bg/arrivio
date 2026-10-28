@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AdminEditorialJournal } from '@/components/admin-editorial-journal';
 import {
   editorialAdminWrite,
@@ -118,21 +118,38 @@ it('disables an accepted publication without submitting changes to its source fa
 });
 
 it('loads subsequent pages and resets pagination when the debounced search changes', async () => {
-  jest.mocked(getEditorialDecisions).mockResolvedValue({ decisions: [accepted], total: 61 });
-  const view = await render(<AdminEditorialJournal />);
-  await view.findByText(accepted.facts.title);
-  await fireEvent.press(view.getByText('editorial.journal.next'));
-  await waitFor(() =>
-    expect(getEditorialDecisions).toHaveBeenLastCalledWith({ outcome: 'all', q: '', offset: 30 }),
-  );
-  await fireEvent.changeText(view.getByLabelText('editorial.journal.search'), '  Orbit  ');
-  await waitFor(() =>
-    expect(getEditorialDecisions).toHaveBeenLastCalledWith({
-      outcome: 'all',
-      q: 'Orbit',
-      offset: 0,
-    }),
-  );
+  jest.useFakeTimers();
+  try {
+    jest.mocked(getEditorialDecisions).mockResolvedValue({ decisions: [accepted], total: 61 });
+    const view = await render(<AdminEditorialJournal />);
+    await view.findByText(accepted.facts.title);
+    await fireEvent.press(view.getByText('editorial.journal.next'));
+    await waitFor(() =>
+      expect(getEditorialDecisions).toHaveBeenLastCalledWith({ outcome: 'all', q: '', offset: 30 }),
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(getEditorialDecisions).toHaveBeenLastCalledWith({ outcome: 'all', q: '', offset: 30 });
+    await fireEvent.changeText(view.getByLabelText('editorial.journal.search'), '   ');
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(getEditorialDecisions).toHaveBeenLastCalledWith({ outcome: 'all', q: '', offset: 30 });
+    await fireEvent.changeText(view.getByLabelText('editorial.journal.search'), '  Orbit  ');
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+    });
+    await waitFor(() =>
+      expect(getEditorialDecisions).toHaveBeenLastCalledWith({
+        outcome: 'all',
+        q: 'Orbit',
+        offset: 0,
+      }),
+    );
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it('shows a readable action failure without displaying a raw provider error', async () => {

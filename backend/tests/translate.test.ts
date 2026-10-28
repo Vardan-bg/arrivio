@@ -362,7 +362,9 @@ describe('ui locale translation (K1, AI job queue)', () => {
     expect(job.status).toBe('done');
     expect(Object.keys(job.result.files).length).toBe(locales.length);
     expect(job.result.errors).toBeUndefined();
-  });
+    // This deliberately translates the complete UI into 21 languages and persists
+    // every draft. Keep its assertions, but allow for the expanded English source.
+  }, 90_000);
 
   it('retries a locale that failed once and still returns it', async () => {
     const app = await getApp();

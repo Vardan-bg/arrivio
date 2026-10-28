@@ -13,7 +13,8 @@ import {
   detectSupportLanguage,
   localizeSupportReply,
 } from '../src/lib/support-language';
-vi.mock('../src/lib/ai', () => ({
+vi.mock('../src/lib/ai', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/lib/ai')>()),
   resolveAiProviders: vi.fn(() => []),
   chatWithProvider: vi.fn(),
 }));

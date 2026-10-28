@@ -3,8 +3,7 @@
   "note": "2024 World Bank SP.POP.TOTL. Vatican population unavailable; quota 1 below the 100,000 lower bound. Locales are editable initial editorial language choices, not assertions about all official languages.",
   "language_policy": {
     "reviewed_at": "2026-10-28",
-    "note": "Editorial generation defaults, not a complete inventory or legal assertion of official languages. Only codes present in the system languages table are selected; unpublished resources still qualify. English is the common output language, not an assertion that it is the only local language. Discovery may read other source languages. English plus up to three representative local/editorial languages are selected per article; administrators may change these defaults. Unsupported previous selections are removed from generation only and recorded below. Catalan remains unavailable for Andorra. Widely used editorial languages such as French in North Africa or Spanish in the US are included without asserting official status.",
-    "max_locales_per_article": 4,
+    "note": "Editorial generation defaults, not a complete inventory or legal assertion of official languages. Only codes present in the system languages table are selected; unpublished resources still qualify. English is the common output language, not an assertion that it is the only local language. Discovery may read other source languages. All configured system languages are selected per article, including all nine configured languages for India; administrators may change these defaults. Unsupported previous selections are removed from generation only and recorded below. Catalan remains unavailable for Andorra. Widely used editorial languages such as French in North Africa or Spanish in the US are included without asserting official status.",
     "available_system_codes_at_review": [
       "am",
       "ar",
@@ -127,15 +126,6 @@
         "ER"
       ]
     },
-    "available_locales_not_selected_due_to_default_limit": {
-      "IN": [
-        "mr",
-        "ta",
-        "ur",
-        "gu",
-        "kn"
-      ]
-    },
     "references": [
       "https://github.com/unicode-org/cldr-json/blob/main/cldr-json/cldr-core/supplemental/territoryInfo.json",
       "https://www.consellgeneral.ad/ca/el-consell-dandorra/constitucio-i-reglament/la-constitucio-del-principat-d-andorra",
@@ -144,7 +134,8 @@
       "https://officialgazette.gov.ph/constitutions/1987-constitution/",
       "https://www.gov.rw/about",
       "https://tourism.govmu.org/Pages/Services/NewTouristinfo.aspx"
-    ]
+    ],
+    "locale_selection": "all_configured_enabled_system_languages"
   },
   "countries": [
     {
@@ -748,7 +739,12 @@
         "en",
         "hi",
         "bn",
-        "te"
+        "te",
+        "mr",
+        "ta",
+        "ur",
+        "gu",
+        "kn"
       ]
     },
     {

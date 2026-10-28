@@ -310,7 +310,7 @@ export async function editorialRoutes(app: FastifyInstance) {
             locales: {
               type: 'array',
               minItems: 1,
-              maxItems: 4,
+              maxItems: 64,
               items: { type: 'string', pattern: '^[a-z]{2,3}(-[A-Za-z]{2,4})?$' },
             },
             enabled: { type: 'boolean' },
@@ -328,7 +328,7 @@ export async function editorialRoutes(app: FastifyInstance) {
           ),
         );
         const missing = locales.filter((locale) => !supported.has(locale));
-        if (missing.length || locales.length > 4)
+        if (missing.length)
           return reply
             .code(400)
             .send({ error: 'unsupported_content_languages', languages: missing });
@@ -351,7 +351,7 @@ export async function editorialRoutes(app: FastifyInstance) {
         },
       },
     },
-    async (request) => runEditorialImport(request.body),
+    async (request) => runEditorialImport({ ...request.body, manual: true }),
   );
   app.patch<{
     Params: { id: string };
@@ -371,7 +371,7 @@ export async function editorialRoutes(app: FastifyInstance) {
           additionalProperties: false,
           properties: {
             status: { type: 'string', enum: ['published', 'disabled'] },
-            translations: { type: 'object', maxProperties: 4 },
+            translations: { type: 'object', maxProperties: 64 },
             category: { type: 'string', maxLength: 40 },
             topic: { type: 'string', maxLength: 80 },
           },

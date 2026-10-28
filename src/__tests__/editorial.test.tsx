@@ -127,6 +127,31 @@ it('keeps connection forms out of the overview and opens them only when requeste
   await fireEvent.press(view.getByText('editorial.admin.addProvider'));
   expect(view.getByText('editorial.admin.key')).toBeTruthy();
 });
+it('runs one manual search without enabling the automatic cycle', async () => {
+  jest.mocked(getEditorialAdmin).mockResolvedValue({
+    settings: { enabled: false, use_system_models: true, daily_limit: 2, daily_attempt_limit: 8 },
+    countries: [],
+    providers: [],
+    sources: [],
+    events: [],
+    runs: [],
+    providerOptions: ['groq'],
+  });
+  jest.mocked(editorialAdminWrite).mockResolvedValue({ status: 'skipped' });
+  const view = await render(<AdminEditorial />);
+  await view.findByText('editorial.admin.publishOne');
+  expect(view.getByLabelText('editorial.admin.enabled').props.value).toBe(false);
+  await fireEvent.press(view.getByText('editorial.admin.publishOne'));
+  await waitFor(() =>
+    expect(editorialAdminWrite).toHaveBeenCalledWith('run', { preview: false }, 'POST'),
+  );
+  expect(editorialAdminWrite).not.toHaveBeenCalledWith(
+    'settings',
+    expect.anything(),
+    expect.anything(),
+  );
+  expect(view.getByLabelText('editorial.admin.enabled').props.value).toBe(false);
+});
 it('loads the searchable article library and saves edits while preserving other languages', async () => {
   jest.mocked(getEditorialAdmin).mockResolvedValue({
     settings: { enabled: false, use_system_models: true, daily_limit: 2, daily_attempt_limit: 8 },

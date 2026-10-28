@@ -504,7 +504,7 @@ export function AdminEditorial() {
                   <Button
                     variant="secondary"
                     title={t('editorial.admin.publishOne')}
-                    disabled={busy || !ready || !data.settings.enabled}
+                    disabled={busy || !ready}
                     onPress={() =>
                       void write(
                         'run',

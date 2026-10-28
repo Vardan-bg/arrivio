@@ -26,16 +26,16 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "02a9e566a86d85bea31335b41b787c35d1a760e330da16bded5673154b653b07",
-      "note": "Reviewed updated pricing wording: internal admission fields stay absent; supported prices may appear in editorial prose. Customer booking behavior remains unchanged."
+      "revision": "358172972bcdf753de4904ad15e95af99e24a672c7e150b2cbf596e21be7a599",
+      "note": "Reviewed public editorial behavior after label and manual-search changes: independent articles still have no internal admission controls, bookings, passes or organizer account. No changes to the product overview are needed."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
       "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
     },
     "app-roles": {
-      "revision": "760cb7841daef562bb10a5bc4994853e4e6039cb28c5ffd9cddf7232fc3b807b",
-      "note": "Reviewed admin-only source ranking, candidate journal and explicit overrides; normal owner creation forms and customer roles are unchanged."
+      "revision": "246ea9a1fad5bff635aada8d9624c30a71fdfab28369097b41a1072bca9769e9",
+      "note": "Reviewed the admin route boundary and explicit one-search action. Manual and automatic editorial publishing remain platform-admin only; ordinary owners and operators gain no editorial controls."
     },
     "account-and-booking": {
       "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
@@ -66,16 +66,16 @@
       "note": "Reviewed stable account history and email prefill against post-await role context checks and bounded same-account startup retries; account switching still clears identity and histories remain separate."
     },
     "editorial-events": {
-      "revision": "7e64c0786a295a7bb66e6588ec319a68a83e1d7f6f8737800a023e71058cc398",
-      "note": "Final review includes readable main-content extraction, exact source date/country proof, immutable articles, per-country thresholds with batch overflow, source affinity and independent reviewer failover without accepting a negative verdict from another reviewer. A real London City Hall page yielded one private draft."
+      "revision": "b7cc27b2c0ce609f140a7040bbb5515965f98f10857ef90e271451b479d754f2",
+      "note": "Reviewed all-country language selection and nine-language India defaults, manual and automatic publishing controls, country-target stopping, one-candidate draft tests and bounded source discovery. Also reviewed the journal pagination repair: an unchanged normalized search no longer resets the selected page. The existing journal instructions remain accurate."
     },
     "platform-administration": {
-      "revision": "fea61d1ec8271c1ffa56cd814679648dbda94c54015b9b59b43bbbd95ef16caf",
-      "note": "Reviewed Decision journal tab, attempt controls and Editorial indexing category with individual and bulk switches; direct admin routes remain unchanged."
+      "revision": "4b5eb48cb5c1988e467000179b5fb7181d12dc72fa72a2c7f96ddb7d9c333cb4",
+      "note": "Reviewed the separate automatic-search switch, manual one-search publishing and single-draft test controls in Event import. Manual actions do not enable scheduling and still use the daily allowance; existing dashboard routes and other tools are unchanged."
     }
   },
   "product": {
-    "revision": "d1d9fbf9002667a8151adfdbf834622d237548673ca506824f535006bced5b23",
-    "note": "Reviewed the rebased integration of Gujarati and Kannada metadata, India flag aliases and their additive language migration with the editorial branch. Language publishing remains admin-managed; the existing editorial and platform guides remain applicable. No booking, RSVP, article publication or support activation behavior changes in this integration."
+    "revision": "d3e041bc76e67ef940e115be2e5230cc3eb2221b2faa0881e1df078c2a24ba48",
+    "note": "Reviewed the complete editorial change, its country-language migration and manual versus scheduled run semantics, plus the journal debounce race repair. The described editorial and platform guides cover the new controls; pagination behavior now matches their intended workflow. Booking, attendance, UI-language publishing and support activation are unchanged."
   }
 }

@@ -182,7 +182,7 @@ export async function generateEditorial(
         const result = await chatWithProvider(provider, {
           json: true,
           timeoutMs: 45_000,
-          maxTokens: 2500,
+          maxTokens: Math.max(2500, locales.length * 600),
           temperature: 0.2,
           messages: [
             { role: 'system', content: EDITORIAL_PROMPT },
@@ -387,6 +387,7 @@ export async function runEditorialImport(
     facts?: EditorialFacts;
     allowDuplicate?: boolean;
     decisionId?: string;
+    manual?: boolean;
   } = {},
 ): Promise<EditorialRunResult> {
   const conn = await sql.reserve(),
@@ -405,7 +406,8 @@ export async function runEditorialImport(
         return { status: 'draft', eventId: reviewed.event_id, reason: 'already_has_article' };
     }
     const settings = await editorialSettings();
-    if (!options.preview && !settings.enabled) return { status: 'idle', reason: 'disabled' };
+    if (!options.preview && !options.manual && !settings.enabled)
+      return { status: 'idle', reason: 'disabled' };
     const providers = await editorialProviders(settings);
     if (!providers.length) return { status: 'idle', reason: 'ai_not_configured' };
     const cycle = await currentEditorialCycle(),
@@ -437,21 +439,29 @@ export async function runEditorialImport(
     const available = new Set(
       (await sql<{ code: string }[]>`select code from languages where enabled`).map((l) => l.code),
     );
-    const locales = [...new Set(['en', ...country.locales])]
-      .filter((l) => l === 'en' || available.has(l))
-      .slice(0, 4);
+    const locales = [...new Set(['en', ...country.locales])].filter(
+      (l) => l === 'en' || available.has(l),
+    );
     const language = [...locales].sort((a, b) => last(country.code, a) - last(country.code, b))[0];
     runId = randomUUID();
     await sql`insert into editorial_runs(id,scope,country_code,language_code,cycle_id,preview) values(${runId},${scope()},${country.code},${language},${cycle.id},${options.preview ?? false})`;
     await sql`insert into editorial_country_attempts(scope,cycle_id,country_code,language_code) values(${scope()},${cycle.id},${country.code},${language}) on conflict(scope,cycle_id,country_code,language_code) do update set last_attempted_at=now()`;
     await sql`update editorial_runs set status='failed',reason='interrupted',finished_at=now() where scope=${scope()} and status='running' and started_at<now()-interval '20 minutes'`;
     const eventIds: string[] = [];
-    const maxEvents = options.preview ? 1 : 8;
+    // Stop paying for new copy once this country's target is filled.
+    // Existing publications, including any earlier overshoot, are retained.
+    const maxEvents = options.preview ? 1 : country.quota - country.published_count;
     let checked = 0,
+      generationCandidates = 0,
       sourceFailed = false;
     let generationFailure: string | null = null;
+    const exhausted = () =>
+      checked >= 24 ||
+      eventIds.length >= maxEvents ||
+      (options.preview === true && generationCandidates >= 1);
     const processFacts = async (facts: EditorialFacts): Promise<boolean> => {
-      if (++checked > 24 || eventIds.length >= maxEvents) return false;
+      if (exhausted()) return false;
+      checked++;
       const rejection =
         facts.country !== country.code
           ? 'wrong_country'
@@ -470,6 +480,7 @@ export async function runEditorialImport(
         return false;
       }
       try {
+        generationCandidates++;
         const outcome = await generateEditorial(facts, locales, providers);
         const id = randomUUID();
         let publish = false;
@@ -480,7 +491,8 @@ export async function runEditorialImport(
           const [current] = await tx<
             { enabled: boolean; quota: number }[]
           >`select enabled,quota from editorial_countries where code=${country.code} for update`;
-          publish = !options.preview && latest.enabled && current.enabled;
+          publish =
+            !options.preview && (options.manual === true || latest.enabled) && current.enabled;
           await tx`insert into editorial_events(id,scope,country_code,cycle_id,facts,category,topic,translations,status,warnings,provider,model,usage,verified,published_at,is_indexable)
             values(${id},${scope()},${country.code},${cycle.id},${tx.json({ ...facts, description: '' } as never)},${outcome.generated.category},${outcome.generated.topic},${tx.json(outcome.generated.translations as never)},${publish ? 'published' : 'draft'},${[...candidateWarnings(facts), ...(duplicate ? ['manual_duplicate_override'] : [])]},${outcome.provider},${outcome.model},${tx.json(outcome.usage as never)},true,${publish ? new Date() : null},${latest.indexing_enabled})`;
           for (const marker of identityMarkers(facts))
@@ -523,17 +535,33 @@ export async function runEditorialImport(
       const trySource = async (source: DiscoverySource): Promise<boolean> => {
         let usable = false;
         try {
-          const batch = await readEditorialSource(
-            source,
-            country,
-            language,
-            cycle.starts_on,
-            cycle.ends_on,
-            providers,
-          );
+          const readSource = (candidate: DiscoverySource) =>
+            readEditorialSource(
+              candidate,
+              country,
+              language,
+              cycle.starts_on,
+              cycle.ends_on,
+              providers,
+            );
+          const homepage = new URL('/', source.url).href;
+          let batch: EditorialFacts[];
+          try {
+            batch = await readSource(source);
+          } catch (error) {
+            if (source.id || normalizedUrl(source.url) === homepage) throw error;
+            batch = [];
+          }
+          // A model may remember the site but guess an obsolete page path.
+          // Try its homepage once; the reader follows only observed same-site links.
+          if (!source.id && !batch.length && normalizedUrl(source.url) !== homepage) {
+            const fallback: DiscoverySource = { ...source, url: homepage, kind: 'html' };
+            batch = await readSource(fallback);
+            if (batch.length) Object.assign(source, fallback);
+          }
           for (const facts of batch) {
             usable = (await processFacts(facts)) || usable;
-            if (eventIds.length >= maxEvents || checked >= 24) break;
+            if (exhausted()) break;
           }
           if (!source.id && usable) {
             const [saved] =
@@ -552,9 +580,9 @@ export async function runEditorialImport(
       };
       for (const source of sources) {
         await trySource(source);
-        if (eventIds.length || checked >= 24) break;
+        if (eventIds.length || exhausted()) break;
       }
-      if (!eventIds.length && checked < 24) {
+      if (!eventIds.length && !exhausted()) {
         try {
           const suggestions = await suggestEditorialSources(
             country,
@@ -566,7 +594,7 @@ export async function runEditorialImport(
           );
           for (const source of suggestions) {
             await trySource(source);
-            if (eventIds.length || checked >= 24) break;
+            if (eventIds.length || exhausted()) break;
           }
         } catch {
           sourceFailed = true;
