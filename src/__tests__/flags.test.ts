@@ -1,4 +1,13 @@
 import { POPULAR_LANGUAGES, flagUrl } from '@/lib/i18n/flags';
+import { findLanguage } from '@/lib/i18n/languages';
+
+it.each([
+  ['gu', 'Gujarati', 'ગુજરાતી'],
+  ['kn', 'Kannada', 'ಕನ್ನಡ'],
+])('registers %s with its native name and Indian flag', (code, englishName, nativeName) => {
+  expect(findLanguage(code)).toMatchObject({ englishName, nativeName, flag: '🇮🇳', rtl: false });
+  expect(flagUrl(code)).toBe('https://flagcdn.com/w20/in.png');
+});
 
 describe('flagUrl', () => {
   it('maps known language codes to flag images', () => {

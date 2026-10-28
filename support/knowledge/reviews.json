@@ -67,7 +67,7 @@
     }
   },
   "product": {
-    "revision": "c656a0fb7968a8180b588af2980c769f3aa7052d8df2c4b865493bc73695d1cf",
-    "note": "Reviewed final pause/send serialization, delayed pre-resume events, unsent progress handling, credential guards, localized direct handoff and bounded startup retry fixes. Existing workflow paths, labels, roles, plans and saved language behavior remain valid."
+    "revision": "18db81196d1de2bd0b524a05099886b80016107951207bd5e3d1082e2f528d37",
+    "note": "Reviewed Gujarati/Kannada registry and flag additions: admin translation publication workflow is unchanged; no guide lists individual supported registry languages, so guide content is unaffected."
   }
 }

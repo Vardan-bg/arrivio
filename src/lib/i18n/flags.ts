@@ -5,7 +5,7 @@ const CC: Record<string, string> = {
   id: 'id', ur: 'pk', ru: 'ru', de: 'de', ja: 'jp', vi: 'vn', tr: 'tr', ko: 'kr', it: 'it',
   th: 'th', fa: 'ir', pl: 'pl', nl: 'nl', sv: 'se', da: 'dk', no: 'no', fi: 'fi', he: 'il',
   cs: 'cz', ro: 'ro', uk: 'ua', ms: 'my', fil: 'ph', sw: 'ke', ta: 'in', te: 'in', mr: 'in',
-  ha: 'ng', am: 'et', hu: 'hu', el: 'gr', hy: 'am',
+  gu: 'in', kn: 'in', ha: 'ng', am: 'et', hu: 'hu', el: 'gr', hy: 'am',
 };
 
 /** Languages pinned to the top of the dropdown (broad reach / project default). */

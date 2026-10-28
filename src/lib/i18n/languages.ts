@@ -50,6 +50,8 @@ export const DEFAULT_LANGUAGES: Language[] = [
   { code: 'ta', englishName: 'Tamil', nativeName: 'தமிழ்', flag: '🇮🇳', rtl: false },
   { code: 'te', englishName: 'Telugu', nativeName: 'తెలుగు', flag: '🇮🇳', rtl: false },
   { code: 'mr', englishName: 'Marathi', nativeName: 'मराठी', flag: '🇮🇳', rtl: false },
+  { code: 'gu', englishName: 'Gujarati', nativeName: 'ગુજરાતી', flag: '🇮🇳', rtl: false },
+  { code: 'kn', englishName: 'Kannada', nativeName: 'ಕನ್ನಡ', flag: '🇮🇳', rtl: false },
   { code: 'ha', englishName: 'Hausa', nativeName: 'Hausa', flag: '🇳🇬', rtl: false },
   { code: 'am', englishName: 'Amharic', nativeName: 'አማርኛ', flag: '🇪🇹', rtl: false },
   { code: 'hu', englishName: 'Hungarian', nativeName: 'Magyar', flag: '🇭🇺', rtl: false },
