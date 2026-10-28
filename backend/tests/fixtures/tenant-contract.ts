@@ -109,6 +109,7 @@ export const tenantContract = {
     'attendance_registration_delivery_version',
     'capture_occurrence_public_history',
     'record_discovery_change',
+    'record_editorial_discovery_change',
     'check_assignment_scope',
     'check_operator_assignment_scope',
     'enforce_queue_activation',
