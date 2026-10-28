@@ -5,8 +5,14 @@ import { EditorialCard } from '@/components/editorial-card';
 import { editorialCalendar, type EditorialEvent } from '@/lib/editorial';
 import { editorialSeo } from '@/lib/seo/editorial';
 import { getEditorialAdmin, getEditorialEvents, editorialAdminWrite } from '@/lib/api/editorial';
-import { getEditorial, listEditorial, EDITORIAL_SELECT } from '@/lib/public/editorial';
-import { restGet } from '@/lib/public/rest';
+import {
+  getEditorial,
+  listEditorial,
+  primeEditorialPages,
+  initialEditorialFeed,
+  EDITORIAL_SELECT,
+} from '@/lib/public/editorial';
+import { restGet, restGetAll } from '@/lib/public/rest';
 
 jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
@@ -190,6 +196,91 @@ it('loads the searchable article library and saves edits while preserving other 
     ),
   );
 });
+it('publishes visible draft edits in one request while preserving other language versions', async () => {
+  jest.mocked(getEditorialAdmin).mockResolvedValue({
+    settings: { enabled: false, use_system_models: true, daily_limit: 2, daily_attempt_limit: 8 },
+    countries: [],
+    providers: [],
+    sources: [],
+    events: [],
+    runs: [],
+    providerOptions: ['groq'],
+  });
+  jest.mocked(getEditorialEvents).mockResolvedValue({
+    events: [{ ...event, status: 'draft', published_at: null, warnings: [] }],
+    total: 1,
+  });
+  jest.mocked(editorialAdminWrite).mockResolvedValue({});
+  const view = await render(<AdminEditorial />);
+  await view.findByText('editorial.ui.schedule');
+  await fireEvent.press(view.getByText('editorial.ui.tabs.library'));
+  await view.findByText('Science Forum');
+  await fireEvent.press(view.getByText('common.edit'));
+  await view.findByText('editorial.ui.preview');
+  await fireEvent.changeText(view.getByDisplayValue('Science Forum'), 'Revised Science Forum');
+  await fireEvent.changeText(
+    view.getByDisplayValue(event.translations.en.sentences[0]),
+    'Researchers share new astronomy findings.',
+  );
+  await fireEvent.press(view.getByText('editorial.categories.culture'));
+  await fireEvent.press(view.getByText('editorial.ui.editContext'));
+  await fireEvent.changeText(view.getByDisplayValue('Researchers'), 'Curious readers');
+  await fireEvent.press(view.getByText('editorial.ui.publishDraft'));
+  await waitFor(() =>
+    expect(editorialAdminWrite).toHaveBeenCalledWith(
+      `events/${event.id}`,
+      {
+        status: 'published',
+        category: 'culture',
+        translations: {
+          en: {
+            title: 'Revised Science Forum',
+            sentences: ['Researchers share new astronomy findings.'],
+            audience: 'Curious readers',
+          },
+          es: event.translations.es,
+        },
+      },
+      'PATCH',
+    ),
+  );
+  expect(editorialAdminWrite).toHaveBeenCalledTimes(1);
+});
+it.each(['published', 'disabled'] as const)(
+  'changes %s article visibility without sending editorial text',
+  async (status) => {
+    jest.mocked(getEditorialAdmin).mockResolvedValue({
+      settings: { enabled: false, use_system_models: true, daily_limit: 2, daily_attempt_limit: 8 },
+      countries: [],
+      providers: [],
+      sources: [],
+      events: [],
+      runs: [],
+      providerOptions: ['groq'],
+    });
+    jest
+      .mocked(getEditorialEvents)
+      .mockResolvedValue({ events: [{ ...event, status, warnings: [] }], total: 1 });
+    jest.mocked(editorialAdminWrite).mockResolvedValue({});
+    const view = await render(<AdminEditorial />);
+    await view.findByText('editorial.ui.schedule');
+    await fireEvent.press(view.getByText('editorial.ui.tabs.library'));
+    await view.findByText('Science Forum');
+    await fireEvent.press(view.getByText('common.view'));
+    await view.findByText('editorial.ui.immutable');
+    await fireEvent.press(
+      view.getByText(status === 'published' ? 'editorial.admin.disable' : 'editorial.ui.restore'),
+    );
+    await waitFor(() =>
+      expect(editorialAdminWrite).toHaveBeenCalledWith(
+        `events/${event.id}`,
+        { status: status === 'published' ? 'disabled' : 'published' },
+        'PATCH',
+      ),
+    );
+    expect(editorialAdminWrite).toHaveBeenCalledTimes(1);
+  },
+);
 it('emits real editorial dates, accurate locale alternates and Event facts without offers or geo', () => {
   const meta = editorialSeo(event, 'es', ['en', 'es', 'fr']);
   expect(meta.robots).toBe('index,follow');
@@ -240,4 +331,24 @@ it('reads only public columns through PostgREST, with country/topic/date filters
     }),
   );
   expect(EDITORIAL_SELECT).not.toMatch(/warnings|scope|provider|usage/);
+});
+it('initially selects the newest six publications from ID-ordered primed pages', async () => {
+  const now = Date.now();
+  const rows = Array.from({ length: 8 }, (_, index) => ({
+    ...event,
+    id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    facts: { ...event.facts, start: new Date(now + 86_400_000).toISOString().slice(0, 10) },
+    published_at: new Date(now - (8 - index) * 60_000).toISOString(),
+  }));
+  rows[6].published_at = rows[5].published_at;
+  jest.mocked(restGetAll).mockResolvedValue(rows);
+  await primeEditorialPages();
+  expect(initialEditorialFeed('en').map((row) => row.id)).toEqual([
+    rows[7].id,
+    rows[5].id,
+    rows[6].id,
+    rows[4].id,
+    rows[3].id,
+    rows[2].id,
+  ]);
 });

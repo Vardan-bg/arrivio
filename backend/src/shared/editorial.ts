@@ -74,7 +74,7 @@ export function populationQuota(population: number): number {
   if (!Number.isFinite(population) || population < 0) throw new Error('invalid_population');
   if (population < 100_000) return 1;
   if (population >= 100_000_000) return 20;
-  return 1 + Math.floor((19 * Math.log10(population / 100_000)) / 3);
+  return 2 + Math.floor(6 * Math.log10(population / 100_000));
 }
 
 export function halfYearEnd(day: string): string {
@@ -115,7 +115,9 @@ export function editorialCalendarLink(
   const text = editorialText(event, locale);
   const start = event.facts.start;
   const allDay = start.length === 10;
-  const rawEnd = event.facts.end ?? start;
+  // A date-only end does not establish a finish time for a timed event.
+  const suppliedEnd = event.facts.end;
+  const rawEnd = suppliedEnd && (allDay || suppliedEnd.length > 10) ? suppliedEnd : start;
   const end = allDay
     ? new Date(Date.parse(rawEnd.slice(0, 10) + 'T00:00:00Z') + 86400_000)
         .toISOString()
@@ -183,7 +185,13 @@ export function editorialCalendar(event: EditorialEvent, locale: string): string
           .replace(/[-:]/g, '')
           .replace(/\.\d{3}Z$/, 'Z')}`;
   const text = editorialText(event, locale);
-  const end = event.facts.end;
+  const rawEnd = event.facts.end;
+  const end =
+    event.facts.start.length === 10
+      ? rawEnd?.slice(0, 10)
+      : rawEnd && rawEnd.length > 10
+        ? rawEnd
+        : undefined;
   const endLine = end
     ? date(
         'DTEND',

@@ -175,7 +175,7 @@
       "name": "Albania",
       "population": 2377128,
       "population_year": 2024,
-      "quota": 9,
+      "quota": 10,
       "locales": [
         "en"
       ]
@@ -185,7 +185,7 @@
       "name": "Algeria",
       "population": 46814308,
       "population_year": 2024,
-      "quota": 17,
+      "quota": 18,
       "locales": [
         "en",
         "ar",
@@ -250,7 +250,7 @@
       "name": "Bahamas, The",
       "population": 401283,
       "population_year": 2024,
-      "quota": 4,
+      "quota": 5,
       "locales": [
         "en"
       ]
@@ -271,7 +271,7 @@
       "name": "Barbados",
       "population": 282467,
       "population_year": 2024,
-      "quota": 3,
+      "quota": 4,
       "locales": [
         "en"
       ]
@@ -281,7 +281,7 @@
       "name": "Bahrain",
       "population": 1588670,
       "population_year": 2024,
-      "quota": 8,
+      "quota": 9,
       "locales": [
         "en",
         "ar"
@@ -303,7 +303,7 @@
       "name": "Belize",
       "population": 417072,
       "population_year": 2024,
-      "quota": 4,
+      "quota": 5,
       "locales": [
         "en"
       ]
@@ -358,7 +358,7 @@
       "name": "Bosnia and Herzegovina",
       "population": 3164253,
       "population_year": 2024,
-      "quota": 10,
+      "quota": 11,
       "locales": [
         "en"
       ]
@@ -368,7 +368,7 @@
       "name": "Botswana",
       "population": 2521139,
       "population_year": 2024,
-      "quota": 9,
+      "quota": 10,
       "locales": [
         "en"
       ]
@@ -422,7 +422,7 @@
       "name": "Bhutan",
       "population": 791524,
       "population_year": 2024,
-      "quota": 6,
+      "quota": 7,
       "locales": [
         "en"
       ]
@@ -432,7 +432,7 @@
       "name": "Vanuatu",
       "population": 327777,
       "population_year": 2024,
-      "quota": 4,
+      "quota": 5,
       "locales": [
         "en",
         "fr"
@@ -454,7 +454,7 @@
       "name": "United Kingdom",
       "population": 69281000,
       "population_year": 2024,
-      "quota": 18,
+      "quota": 19,
       "locales": [
         "en"
       ]
@@ -497,7 +497,7 @@
       "name": "Gabon",
       "population": 2538952,
       "population_year": 2024,
-      "quota": 9,
+      "quota": 10,
       "locales": [
         "en",
         "fr"
@@ -519,7 +519,7 @@
       "name": "Guyana",
       "population": 831087,
       "population_year": 2024,
-      "quota": 6,
+      "quota": 7,
       "locales": [
         "en"
       ]
@@ -560,7 +560,7 @@
       "name": "Guinea",
       "population": 14754785,
       "population_year": 2024,
-      "quota": 14,
+      "quota": 15,
       "locales": [
         "en",
         "fr"
@@ -571,7 +571,7 @@
       "name": "Guinea-Bissau",
       "population": 2201352,
       "population_year": 2024,
-      "quota": 9,
+      "quota": 10,
       "locales": [
         "en",
         "pt"
@@ -593,7 +593,7 @@
       "name": "Honduras",
       "population": 10825703,
       "population_year": 2024,
-      "quota": 13,
+      "quota": 14,
       "locales": [
         "en",
         "es"
@@ -604,7 +604,7 @@
       "name": "Grenada",
       "population": 117207,
       "population_year": 2024,
-      "quota": 1,
+      "quota": 2,
       "locales": [
         "en"
       ]
@@ -614,7 +614,7 @@
       "name": "Greece",
       "population": 10405134,
       "population_year": 2024,
-      "quota": 13,
+      "quota": 14,
       "locales": [
         "en",
         "el"
@@ -658,7 +658,7 @@
       "name": "Djibouti",
       "population": 1168722,
       "population_year": 2024,
-      "quota": 7,
+      "quota": 8,
       "locales": [
         "en",
         "fr",
@@ -722,7 +722,7 @@
       "name": "Israel",
       "population": 10002200,
       "population_year": 2024,
-      "quota": 13,
+      "quota": 14,
       "locales": [
         "en",
         "he",
@@ -796,7 +796,7 @@
       "name": "Ireland",
       "population": 5395790,
       "population_year": 2024,
-      "quota": 11,
+      "quota": 12,
       "locales": [
         "en"
       ]
@@ -806,7 +806,7 @@
       "name": "Iceland",
       "population": 386506,
       "population_year": 2024,
-      "quota": 4,
+      "quota": 5,
       "locales": [
         "en"
       ]
@@ -849,7 +849,7 @@
       "name": "Cabo Verde",
       "population": 524877,
       "population_year": 2024,
-      "quota": 5,
+      "quota": 6,
       "locales": [
         "en",
         "pt"
@@ -937,7 +937,7 @@
       "name": "Kyrgyz Republic",
       "population": 7221868,
       "population_year": 2024,
-      "quota": 12,
+      "quota": 13,
       "locales": [
         "en",
         "ru"
@@ -948,7 +948,7 @@
       "name": "Kiribati",
       "population": 134518,
       "population_year": 2024,
-      "quota": 1,
+      "quota": 2,
       "locales": [
         "en"
       ]
@@ -980,7 +980,7 @@
       "name": "Comoros",
       "population": 866628,
       "population_year": 2024,
-      "quota": 6,
+      "quota": 7,
       "locales": [
         "en",
         "fr",
@@ -1003,7 +1003,7 @@
       "name": "Costa Rica",
       "population": 5129910,
       "population_year": 2024,
-      "quota": 11,
+      "quota": 12,
       "locales": [
         "en",
         "es"
@@ -1014,7 +1014,7 @@
       "name": "Cote d'Ivoire",
       "population": 31934230,
       "population_year": 2024,
-      "quota": 16,
+      "quota": 17,
       "locales": [
         "en",
         "fr"
@@ -1025,7 +1025,7 @@
       "name": "Cuba",
       "population": 10979783,
       "population_year": 2024,
-      "quota": 13,
+      "quota": 14,
       "locales": [
         "en",
         "es"
@@ -1036,7 +1036,7 @@
       "name": "Kuwait",
       "population": 4897263,
       "population_year": 2024,
-      "quota": 11,
+      "quota": 12,
       "locales": [
         "en",
         "ar"
@@ -1047,7 +1047,7 @@
       "name": "Lao PDR",
       "population": 7769819,
       "population_year": 2024,
-      "quota": 12,
+      "quota": 13,
       "locales": [
         "en"
       ]
@@ -1067,7 +1067,7 @@
       "name": "Lesotho",
       "population": 2337423,
       "population_year": 2024,
-      "quota": 9,
+      "quota": 10,
       "locales": [
         "en"
       ]
@@ -1098,7 +1098,7 @@
       "name": "Libya",
       "population": 7381023,
       "population_year": 2024,
-      "quota": 12,
+      "quota": 13,
       "locales": [
         "en",
         "ar"
@@ -1142,7 +1142,7 @@
       "name": "Mauritius",
       "population": 1245779,
       "population_year": 2024,
-      "quota": 7,
+      "quota": 8,
       "locales": [
         "en",
         "fr"
@@ -1153,7 +1153,7 @@
       "name": "Mauritania",
       "population": 5169395,
       "population_year": 2024,
-      "quota": 11,
+      "quota": 12,
       "locales": [
         "en",
         "ar"
@@ -1164,7 +1164,7 @@
       "name": "Madagascar",
       "population": 31964956,
       "population_year": 2024,
-      "quota": 16,
+      "quota": 17,
       "locales": [
         "en",
         "fr"
@@ -1175,7 +1175,7 @@
       "name": "Malawi",
       "population": 21655286,
       "population_year": 2024,
-      "quota": 15,
+      "quota": 16,
       "locales": [
         "en"
       ]
@@ -1207,7 +1207,7 @@
       "name": "Maldives",
       "population": 527799,
       "population_year": 2024,
-      "quota": 5,
+      "quota": 6,
       "locales": [
         "en"
       ]
@@ -1217,7 +1217,7 @@
       "name": "Malta",
       "population": 568847,
       "population_year": 2024,
-      "quota": 5,
+      "quota": 6,
       "locales": [
         "en"
       ]
@@ -1260,7 +1260,7 @@
       "name": "Micronesia, Fed. Sts.",
       "population": 113160,
       "population_year": 2024,
-      "quota": 1,
+      "quota": 2,
       "locales": [
         "en"
       ]
@@ -1281,7 +1281,7 @@
       "name": "Moldova",
       "population": 2402306,
       "population_year": 2024,
-      "quota": 9,
+      "quota": 10,
       "locales": [
         "en",
         "ro"
@@ -1303,7 +1303,7 @@
       "name": "Mongolia",
       "population": 3524788,
       "population_year": 2024,
-      "quota": 10,
+      "quota": 11,
       "locales": [
         "en"
       ]
@@ -1386,7 +1386,7 @@
       "name": "Nicaragua",
       "population": 6916140,
       "population_year": 2024,
-      "quota": 12,
+      "quota": 13,
       "locales": [
         "en",
         "es"
@@ -1397,7 +1397,7 @@
       "name": "New Zealand",
       "population": 5290000,
       "population_year": 2024,
-      "quota": 11,
+      "quota": 12,
       "locales": [
         "en"
       ]
@@ -1418,7 +1418,7 @@
       "name": "United Arab Emirates",
       "population": 10986400,
       "population_year": 2024,
-      "quota": 13,
+      "quota": 14,
       "locales": [
         "en",
         "ar"
@@ -1429,7 +1429,7 @@
       "name": "Oman",
       "population": 5281538,
       "population_year": 2024,
-      "quota": 11,
+      "quota": 12,
       "locales": [
         "en",
         "ar"
@@ -1461,7 +1461,7 @@
       "name": "West Bank and Gaza",
       "population": 5289152,
       "population_year": 2024,
-      "quota": 11,
+      "quota": 12,
       "locales": [
         "en",
         "ar"
@@ -1483,7 +1483,7 @@
       "name": "Papua New Guinea",
       "population": 10576502,
       "population_year": 2024,
-      "quota": 13,
+      "quota": 14,
       "locales": [
         "en"
       ]
@@ -1493,7 +1493,7 @@
       "name": "Paraguay",
       "population": 6929153,
       "population_year": 2024,
-      "quota": 12,
+      "quota": 13,
       "locales": [
         "en",
         "es"
@@ -1526,7 +1526,7 @@
       "name": "Portugal",
       "population": 10694681,
       "population_year": 2024,
-      "quota": 13,
+      "quota": 14,
       "locales": [
         "en",
         "pt"
@@ -1582,7 +1582,7 @@
       "name": "Samoa",
       "population": 218019,
       "population_year": 2024,
-      "quota": 3,
+      "quota": 4,
       "locales": [
         "en"
       ]
@@ -1603,7 +1603,7 @@
       "name": "Sao Tome and Principe",
       "population": 235536,
       "population_year": 2024,
-      "quota": 3,
+      "quota": 4,
       "locales": [
         "en",
         "pt"
@@ -1625,7 +1625,7 @@
       "name": "North Macedonia",
       "population": 1824359,
       "population_year": 2024,
-      "quota": 8,
+      "quota": 9,
       "locales": [
         "en"
       ]
@@ -1635,7 +1635,7 @@
       "name": "Seychelles",
       "population": 121354,
       "population_year": 2024,
-      "quota": 1,
+      "quota": 2,
       "locales": [
         "en",
         "fr"
@@ -1657,7 +1657,7 @@
       "name": "St. Vincent and the Grenadines",
       "population": 100616,
       "population_year": 2024,
-      "quota": 1,
+      "quota": 2,
       "locales": [
         "en"
       ]
@@ -1677,7 +1677,7 @@
       "name": "St. Lucia",
       "population": 179744,
       "population_year": 2024,
-      "quota": 2,
+      "quota": 3,
       "locales": [
         "en"
       ]
@@ -1721,7 +1721,7 @@
       "name": "Slovak Republic",
       "population": 5422069,
       "population_year": 2024,
-      "quota": 11,
+      "quota": 12,
       "locales": [
         "en"
       ]
@@ -1741,7 +1741,7 @@
       "name": "Solomon Islands",
       "population": 819198,
       "population_year": 2024,
-      "quota": 6,
+      "quota": 7,
       "locales": [
         "en"
       ]
@@ -1805,7 +1805,7 @@
       "name": "Tajikistan",
       "population": 10590927,
       "population_year": 2024,
-      "quota": 13,
+      "quota": 14,
       "locales": [
         "en",
         "ru"
@@ -1827,7 +1827,7 @@
       "name": "Tanzania",
       "population": 68560157,
       "population_year": 2024,
-      "quota": 18,
+      "quota": 19,
       "locales": [
         "en",
         "sw"
@@ -1860,7 +1860,7 @@
       "name": "Tonga",
       "population": 104175,
       "population_year": 2024,
-      "quota": 1,
+      "quota": 2,
       "locales": [
         "en"
       ]
@@ -1902,7 +1902,7 @@
       "name": "Turkmenistan",
       "population": 7494498,
       "population_year": 2024,
-      "quota": 12,
+      "quota": 13,
       "locales": [
         "en",
         "ru"
@@ -1957,7 +1957,7 @@
       "name": "Uruguay",
       "population": 3386588,
       "population_year": 2024,
-      "quota": 10,
+      "quota": 11,
       "locales": [
         "en",
         "es"
@@ -2001,7 +2001,7 @@
       "name": "France",
       "population": 68551653,
       "population_year": 2024,
-      "quota": 18,
+      "quota": 19,
       "locales": [
         "en",
         "fr"
@@ -2022,7 +2022,7 @@
       "name": "Central African Republic",
       "population": 5330690,
       "population_year": 2024,
-      "quota": 11,
+      "quota": 12,
       "locales": [
         "en",
         "fr"
@@ -2055,7 +2055,7 @@
       "name": "Czechia",
       "population": 10905028,
       "population_year": 2024,
-      "quota": 13,
+      "quota": 14,
       "locales": [
         "en",
         "cs"
@@ -2090,7 +2090,7 @@
       "name": "Sweden",
       "population": 10569709,
       "population_year": 2024,
-      "quota": 13,
+      "quota": 14,
       "locales": [
         "en",
         "sv"
@@ -2101,7 +2101,7 @@
       "name": "Sri Lanka",
       "population": 21916000,
       "population_year": 2024,
-      "quota": 15,
+      "quota": 16,
       "locales": [
         "en",
         "ta"
@@ -2136,7 +2136,7 @@
       "name": "Eritrea",
       "population": 3535603,
       "population_year": 2024,
-      "quota": 10,
+      "quota": 11,
       "locales": [
         "en",
         "ar"
@@ -2147,7 +2147,7 @@
       "name": "Eswatini",
       "population": 1242822,
       "population_year": 2024,
-      "quota": 7,
+      "quota": 8,
       "locales": [
         "en"
       ]

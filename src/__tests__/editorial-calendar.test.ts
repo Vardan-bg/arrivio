@@ -1,4 +1,4 @@
-import { editorialCalendarLink, type EditorialEvent } from '@/lib/editorial';
+import { editorialCalendar, editorialCalendarLink, type EditorialEvent } from '@/lib/editorial';
 
 const event: EditorialEvent = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -57,6 +57,26 @@ it('preserves explicit UTC times without converting them into all-day dates', ()
   expect(outlook.searchParams.get('startdt')).toBe('2027-02-10T19:00:00Z');
   expect(outlook.searchParams.get('enddt')).toBe('2027-02-10T21:15:00Z');
   expect(outlook.searchParams.get('allday')).toBe('false');
+});
+
+it('does not invent an end time from a date-only end for a timed event', () => {
+  const mixed = {
+    ...event,
+    facts: { ...event.facts, start: '2027-02-10T19:00:00Z', end: '2027-02-10' },
+  };
+  expect(editorialCalendar(mixed, 'en')).not.toContain('DTEND');
+  expect(new URL(editorialCalendarLink(mixed, 'en', 'google')).searchParams.get('dates')).toBe(
+    '20270210T190000Z/20270210T190000Z',
+  );
+  expect(new URL(editorialCalendarLink(mixed, 'en', 'outlook')).searchParams.get('enddt')).toBe(
+    mixed.facts.start,
+  );
+});
+it('keeps matching all-day value types when the source has an end timestamp', () => {
+  const mixed = { ...event, facts: { ...event.facts, end: '2027-02-11T19:00:00Z' } };
+  const calendar = editorialCalendar(mixed, 'en');
+  expect(calendar).toContain('DTSTART;VALUE=DATE:20270210');
+  expect(calendar).toContain('DTEND;VALUE=DATE:20270212');
 });
 
 it.each(['google', 'outlook'] as const)(

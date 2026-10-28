@@ -226,7 +226,9 @@ export const config = {
     azureKey: optional('AZURE_TRANSLATOR_KEY', ''),
     azureRegion: optional('AZURE_TRANSLATOR_REGION', ''),
   },
-  /** Isolates `ai_jobs` between workers sharing one database: a worker only
+  /** Isolates AI jobs and editorial settings/cycles/providers between workers.
+   *  Published editorial articles remain public across scopes; this is not tenancy.
+   *  A worker only
    *  claims and requeues jobs with its own scope. Dev defaults to 'dev', tests
    *  set a unique value, production defaults to 'default' (all replicas share
    *  it; the atomic claim still guarantees one worker per job). */

@@ -88,7 +88,7 @@ and indexing remain admin controls. No publication-rights verification is claime
 
 ## Languages
 
-193 countries retain the World Bank 2024 snapshot and 2,304 targets. Vatican has no
+193 countries retain the World Bank 2024 snapshot and 2,374 default targets. Vatican has no
 invented population. Country generation defaults use actual system codes, including
 unpublished languages: every configured enabled system language, with English required.
 India defaults to en/hi/bn/te/mr/ta/ur/gu/kn; the four-language cutoff is removed
@@ -119,7 +119,19 @@ Canonical/hreflang use exported locales; sitemaps only include published indexab
 articles. Changes require the normal build/deployment to replace deployed HTML.
 No hosted migration, production deployment or rebuild hook occurred.
 
-Migrations: `20261106000100` through `20261106000500`; additive schema before code.
+Migrations: `20261106000100` through `20261106000700`; additive schema before code.
 The fifth migration expands only India's previous default and preserves customized selections.
+The sixth queues public editorial changes for the existing static deployment worker.
+The seventh corrects former population-derived defaults: 1 below 100,000,
+2–19 from 100,000 to below 100 million, and 20 at or above 100 million.
+Explicit edition years survive cross-year postponements; calendar-year changes alone
+do not permit republishing the same named edition. Disabled source URLs stay disabled
+when rediscovered. Redirected directory URLs provide the base for relative links, and
+robots wildcard matching uses ordered literal searches without backtracking regexes.
+Publishing a draft saves its visible edits atomically; competing saves receive a
+conflict after publication. Accepted audit entries commit with each generated article.
+The deployment manifest and IndexNow allow public news paths; post-export metadata
+reads paginate all articles, and primed discovery feeds select newest publications.
+Server rollout requirements are in [DEPLOYMENT.md](DEPLOYMENT.md#editorial-event-import-release-and-operations).
 Rollback: pause worker, retain new columns/tables/audit. Previous workers use post
 limits and can recheck sources; do not restart them with automatic import enabled.

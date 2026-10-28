@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { config } from '../src/config';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sql } from '../src/db';
 import {
@@ -107,6 +108,26 @@ describe('platform admin reports and observations', () => {
     manifest.pages[0].url = `https://example.test/en/org/${orgId}`;
     expect(validateDiscoveryManifest(manifest, 'alias-test', 'https://example.test')).toEqual(
       manifest,
+    );
+  });
+  it('accepts public editorial paths without allowing private news subroutes', () => {
+    const manifest = {
+      schemaVersion: 1,
+      publicationId: 'editorial-test',
+      origin: 'https://example.test',
+      builtAt: new Date().toISOString(),
+      locales: ['en'],
+      pages: [
+        { url: 'https://example.test/en/news', hash: 'a'.repeat(64) },
+        { url: `https://example.test/en/news/${orgId}`, hash: 'b'.repeat(64) },
+      ],
+    };
+    expect(validateDiscoveryManifest(manifest, 'editorial-test', manifest.origin)).toEqual(
+      manifest,
+    );
+    manifest.pages[1].url += '/edit';
+    expect(() => validateDiscoveryManifest(manifest, 'editorial-test', manifest.origin)).toThrow(
+      'invalid_manifest_target',
     );
   });
   it('requires platform admin even for the owner and reports hosting as unconfigured', async () => {
@@ -256,6 +277,33 @@ describe('platform admin reports and observations', () => {
 });
 
 describe('durable publication and notification', () => {
+  it('reconciles an editorial listing when its start day passes without editing the article', async () => {
+    const today = Date.now();
+    const tomorrow = new Date(today + 86400_000).toISOString().slice(0, 10);
+    const [event] =
+      await sql`insert into editorial_events(scope,country_code,facts,translations,status,verified,published_at)
+      values(${config.jobScope},'GB',${sql.json({ title: 'Boundary fixture', description: '', country: 'GB', start: tomorrow, sourceUrl: 'https://example.test/fair', officialUrl: 'https://example.test/fair' })},${sql.json({ en: { title: 'Boundary fixture', sentences: ['A science fair.'] } })},'published',true,now()) returning id`;
+    const [baseline] =
+      await sql`insert into discovery_publications(status,verified_at,manifest) values('deployed',now(),'{}') returning id`;
+    let claimed: { id: string } | null = null;
+    try {
+      const unrelatedOrg = randomUUID();
+      expect(await claimDiscoveryPublication(true, false, unrelatedOrg)).toBeNull();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(today + 2 * 86400_000));
+      claimed = await claimDiscoveryPublication(true, false, unrelatedOrg);
+      expect(claimed).not.toBeNull();
+      expect(
+        (await sql`select facts from editorial_events where id=${event.id}`)[0].facts.start,
+      ).toBe(tomorrow);
+    } finally {
+      vi.useRealTimers();
+      if (claimed) await sql`delete from discovery_publications where id=${claimed.id}`;
+      await sql`delete from discovery_publications where id=${baseline.id}`;
+      await sql`delete from editorial_events where id=${event.id}`;
+      await sql`delete from discovery_changes where entity_id=${event.id}`;
+    }
+  });
   it('records meaningful changes but not RSVP counters, and claims only one publication', async () => {
     const [before] =
       await sql`select count(*)::int as count from discovery_changes where organization_id=${orgId}`;
@@ -285,6 +333,14 @@ describe('durable publication and notification', () => {
           url: `https://example.test/en/queues/${queueId}`,
           hash: createHash('sha256').update(html).digest('hex'),
         },
+        {
+          url: 'https://example.test/en/news',
+          hash: createHash('sha256').update(html).digest('hex'),
+        },
+        {
+          url: `https://example.test/en/news/${queueId}`,
+          hash: createHash('sha256').update(html).digest('hex'),
+        },
       ],
     };
     const fetcher = vi.fn(
@@ -310,7 +366,7 @@ describe('durable publication and notification', () => {
     expect(fetcher).toHaveBeenCalledTimes(calls);
     expect(
       await sql`select id from discovery_indexnow where publication_id=${publicationId}`,
-    ).toHaveLength(1);
+    ).toHaveLength(3);
   });
 
   it('backs off notification failures and does not equate acceptance with indexing', async () => {
@@ -339,7 +395,7 @@ describe('durable publication and notification', () => {
         fetcher as typeof fetch,
         publicationId,
       ),
-    ).toMatchObject({ status: 'accepted', sent: 1 });
+    ).toMatchObject({ status: 'accepted', sent: 3 });
   });
 
   it('rejects a stale sidecar and returns changes for retry after worker failure', async () => {

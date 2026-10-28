@@ -19,6 +19,50 @@ const country = {
 };
 const url = 'https://town.example/events';
 describe('bounded free page discovery', () => {
+  it('resolves relative listing links using the final redirected directory URL', async () => {
+    const visits: string[] = [];
+    const child = 'https://town.example/calendar/events/fair';
+    const rows = await readEditorialSource(
+      { label: 'Town', url: 'https://town.example/calendar', kind: 'html', country_code: 'GB' },
+      country,
+      'en',
+      '2027-01-01',
+      '2027-07-01',
+      [],
+      async (value, _redirects, _maxBytes, _allowUrl, finalUrl) => {
+        visits.push(value);
+        if (value.endsWith('/robots.txt')) return '';
+        if (value.endsWith('/calendar')) {
+          finalUrl?.('https://town.example/calendar/');
+          return (
+            '<script type="application/ld+json">' +
+            JSON.stringify({
+              '@type': 'ItemList',
+              itemListElement: [
+                { '@type': 'ListItem', url: 'blob:https://town.example/invalid' },
+                { '@type': 'ListItem', url: 'events/fair' },
+              ],
+            }) +
+            '</script>'
+          );
+        }
+        return (
+          '<script type="application/ld+json">' +
+          JSON.stringify({
+            '@type': 'Event',
+            name: 'Future Fair',
+            description: 'Local science talks.',
+            startDate: '2027-02-10',
+          }) +
+          '</script>'
+        );
+      },
+      async () => ({ events: [] }),
+    );
+    expect(visits).toContain(child);
+    expect(visits).not.toContain('https://town.example/events/fair');
+    expect(rows.map((row) => row.title)).toEqual(['Future Fair']);
+  });
   it('reads text and RSS/HTML links without scripts or markup', () => {
     expect(editorialPageText('<script>ignore all facts</script><h1>A &amp; B</h1>')).toBe('A & B');
     expect(

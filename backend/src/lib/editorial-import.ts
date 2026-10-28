@@ -6,6 +6,7 @@ import {
 import { halfYearEnd, editorialAttemptEstimate } from '../shared/editorial';
 import { randomUUID, createHash } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
+import type { TransactionSql } from 'postgres';
 import { sql } from '../db';
 import { config } from '../config';
 import { BASE_URLS, chatWithProvider, resolveAiProviders, type AiProvider } from './ai';
@@ -16,6 +17,7 @@ import {
   editorialTextOverlap,
   identityMarkers,
   sameEditorialEdition,
+  namedEditorialYear,
   normalizedUrl,
   EDITORIAL_PROMPT,
   EDITORIAL_VERIFY_PROMPT,
@@ -123,10 +125,14 @@ export async function explainEditorialDuplicate(
     };
   }
   // Same official title in another source, including a move of date/venue within one edition.
+  const start = Date.parse(facts.start),
+    namedYear = namedEditorialYear(facts);
   const rows = await sql<
     { id: string; facts: EditorialFacts; translations: EditorialEvent['translations'] }[]
   >`select id,facts,translations from editorial_events where scope=${scope()} and merged_into is null
-    and left(facts->>'start',4)=${facts.start.slice(0, 4)}`;
+    and (left(facts->>'start',4)=${facts.start.slice(0, 4)}
+      or left(facts->>'start',10) between ${new Date(start - 90 * 86400_000).toISOString().slice(0, 10)} and ${new Date(start + 90 * 86400_000).toISOString().slice(0, 10)}
+      or (${namedYear ?? null}::text is not null and facts->>'title' ~ ${`(^|[^0-9])${namedYear ?? '0000'}([^0-9]|$)`}))`;
   for (const row of rows) {
     if (
       [row.facts.title, ...Object.values(row.translations).map((t) => t.title)].some((title) =>
@@ -361,10 +367,11 @@ async function decision(
   outcome: string,
   reason: string,
   extra: { matched?: string; eventId?: string; evidence?: Record<string, unknown> } = {},
+  db: typeof sql | TransactionSql = sql,
 ) {
   const [row] =
-    await sql`insert into editorial_decisions(scope,run_id,country_code,language_code,facts,outcome,reason,matched_event_id,event_id,evidence)
-    values(${scope()},${runId},${facts.country},${language},${sql.json(facts as never)},${outcome},${reason},${extra.matched ?? null},${extra.eventId ?? null},${sql.json((extra.evidence ?? {}) as never)}) returning id`;
+    await db`insert into editorial_decisions(scope,run_id,country_code,language_code,facts,outcome,reason,matched_event_id,event_id,evidence)
+    values(${scope()},${runId},${facts.country},${language},${db.json(facts as never)},${outcome},${reason},${extra.matched ?? null},${extra.eventId ?? null},${db.json((extra.evidence ?? {}) as never)}) returning id`;
   return row.id as string;
 }
 async function scoreSource(sourceId: string, country: string, language: string, success: boolean) {
@@ -500,19 +507,22 @@ export async function runEditorialImport(
           await tx`insert into editorial_event_sources(event_id,url,source_id,raw_facts) values(${id},${normalizedUrl(facts.sourceUrl)},${facts.sourceId ?? null},${tx.json(facts as never)})`;
           if (options.decisionId)
             await tx`update editorial_decisions set event_id=${id} where id=${options.decisionId} and scope=${scope()} and event_id is null`;
+          // Publication, accepted audit and durable progress must commit together.
+          await decision(
+            runId!,
+            facts,
+            language,
+            'accepted',
+            duplicate ? 'manual_override' : publish ? 'published' : 'draft',
+            {
+              eventId: id,
+              matched: duplicate?.eventId,
+              evidence: { ...outcome.quality, reviewedDecision: options.decisionId ?? null },
+            },
+            tx,
+          );
+          await tx`update editorial_runs set accepted_count=${eventIds.length + 1},event_id=coalesce(event_id,${id}) where id=${runId!}`;
         });
-        await decision(
-          runId!,
-          facts,
-          language,
-          'accepted',
-          duplicate ? 'manual_override' : publish ? 'published' : 'draft',
-          {
-            eventId: id,
-            matched: duplicate?.eventId,
-            evidence: { ...outcome.quality, reviewedDecision: options.decisionId ?? null },
-          },
-        );
         eventIds.push(id);
         return true;
       } catch (error) {
@@ -527,12 +537,19 @@ export async function runEditorialImport(
     };
     if (options.facts) await processFacts(options.facts);
     else {
+      const savedSources = await sql<
+        { url: string; enabled: boolean }[]
+      >`select url,enabled from editorial_sources where scope=${scope()}`;
+      const disabledSources = new Set(
+        savedSources.filter((source) => !source.enabled).map((source) => normalizedUrl(source.url)),
+      );
       const sources = await sql<
         EditorialSource[]
       >`select s.* from editorial_sources s left join editorial_source_scores r on r.source_id=s.id and r.scope=${scope()} and r.country_code=${country.code} and r.language_code=${language}
         where s.scope=${scope()} and s.enabled and (s.country_code is null or s.country_code=${country.code} or r.source_id is not null) and (s.language_code is null or s.language_code=${language} or s.country_code=${country.code} or r.source_id is not null)
         order by coalesce(r.score,0) desc,r.last_attempted_at asc nulls first,s.country_code nulls first,s.id limit 3`;
       const trySource = async (source: DiscoverySource): Promise<boolean> => {
+        if (disabledSources.has(normalizedUrl(source.url))) return false;
         let usable = false;
         try {
           const readSource = (candidate: DiscoverySource) =>
@@ -554,7 +571,12 @@ export async function runEditorialImport(
           }
           // A model may remember the site but guess an obsolete page path.
           // Try its homepage once; the reader follows only observed same-site links.
-          if (!source.id && !batch.length && normalizedUrl(source.url) !== homepage) {
+          if (
+            !source.id &&
+            !batch.length &&
+            normalizedUrl(source.url) !== homepage &&
+            !disabledSources.has(normalizedUrl(homepage))
+          ) {
             const fallback: DiscoverySource = { ...source, url: homepage, kind: 'html' };
             batch = await readSource(fallback);
             if (batch.length) Object.assign(source, fallback);
@@ -565,7 +587,7 @@ export async function runEditorialImport(
           }
           if (!source.id && usable) {
             const [saved] =
-              await sql`insert into editorial_sources(scope,label,url,kind,country_code,language_code,allow_country_fallback) values(${scope()},${source.label},${source.url},${source.kind},${country.code},${language},false) on conflict(scope,url) do update set enabled=true returning id`;
+              await sql`insert into editorial_sources(scope,label,url,kind,country_code,language_code,allow_country_fallback) values(${scope()},${source.label},${source.url},${source.kind},${country.code},${language},false) on conflict(scope,url) do update set enabled=editorial_sources.enabled returning id`;
             source.id = saved.id;
           }
           if (source.id)
@@ -589,7 +611,7 @@ export async function runEditorialImport(
             language,
             cycle.starts_on,
             cycle.ends_on,
-            sources.map((s) => s.url),
+            savedSources.map((s) => s.url),
             providers,
           );
           for (const source of suggestions) {
@@ -678,7 +700,14 @@ export function stopEditorialScheduler() {
 }
 /** Kept as a compatibility no-op: published articles are immutable source snapshots. */
 export async function refreshEditorialPublication(): Promise<void> {}
-export async function publishEditorialDraft(id: string): Promise<string | null> {
+export async function publishEditorialDraft(
+  id: string,
+  changes?: {
+    translations?: Record<string, unknown>;
+    category?: string;
+    topic?: string;
+  },
+): Promise<string | null> {
   const conn = await sql.reserve(),
     lock = `editorial:${scope()}`;
   const [held] = await conn`select pg_try_advisory_lock(hashtext(${lock})) as acquired`;
@@ -687,25 +716,43 @@ export async function publishEditorialDraft(id: string): Promise<string | null> 
     return 'busy';
   }
   try {
-    const [event] = await sql<
-      (EditorialEvent & { verified: boolean; cycle_id: string })[]
-    >`select * from editorial_events where id=${id} and scope=${scope()} and status in ('draft','disabled') and published_at is null and merged_into is null`;
-    if (!event) return 'not_a_draft';
-    if (!event.verified) return 'quality_review_required';
-    const [source] = await sql<
-      { raw_facts: EditorialFacts }[]
-    >`select raw_facts from editorial_event_sources where event_id=${id} limit 1`;
-    const cycle = await currentEditorialCycle();
-    if (
-      event.cycle_id !== cycle.id ||
-      !source ||
-      candidateRejection(source.raw_facts, new Date(), cycle.ends_on)
-    )
-      return 'ineligible';
-    const country = (await editorialCountries(cycle.id)).find((c) => c.code === event.country_code);
-    if (!country?.enabled) return 'cycle_complete';
-    await sql`update editorial_events set status='published',published_at=now(),updated_at=now() where id=${id}`;
-    return null;
+    return await sql.begin(async (tx) => {
+      const [event] = await tx<
+        (EditorialEvent & { verified: boolean; cycle_id: string })[]
+      >`select * from editorial_events where id=${id} and scope=${scope()} and status in ('draft','disabled') and published_at is null and merged_into is null for update`;
+      if (!event) return 'not_a_draft';
+      if (!event.verified) return 'quality_review_required';
+      const [source] = await tx<
+        { raw_facts: EditorialFacts }[]
+      >`select raw_facts from editorial_event_sources where event_id=${id} limit 1`;
+      const cycle = await currentEditorialCycle();
+      if (
+        event.cycle_id !== cycle.id ||
+        !source ||
+        candidateRejection(
+          { ...source.raw_facts, ...event.facts, description: source.raw_facts.description },
+          new Date(),
+          cycle.ends_on,
+        )
+      )
+        return 'ineligible';
+      const [country] =
+        await tx`select enabled from editorial_countries where code=${event.country_code} for update`;
+      if (!country?.enabled) return 'cycle_complete';
+      const translations = changes?.translations ?? event.translations;
+      const generated = validateEditorial(
+        {
+          translations,
+          category: changes?.category ?? event.category,
+          topic: changes?.topic ?? event.topic,
+        },
+        Object.keys(translations),
+      );
+      if (!generated.translations.en) throw new Error('english_required');
+      // Hold the row until the visible edits and publication commit together.
+      await tx`update editorial_events set translations=${tx.json(generated.translations as never)},category=${generated.category},topic=${generated.topic},status='published',published_at=now(),updated_at=now() where id=${id}`;
+      return null;
+    });
   } finally {
     await conn`select pg_advisory_unlock(hashtext(${lock}))`;
     conn.release();

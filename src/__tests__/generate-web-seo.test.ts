@@ -14,6 +14,7 @@ import {
   localized,
   pruneArtifacts,
   robotsTxt,
+  rest,
   scanDist,
   sitemapIndexXml,
   sitemapXml,
@@ -34,6 +35,25 @@ function fixture(): string {
 }
 
 describe('generate-web-seo', () => {
+  it('paginates editorial records beyond the PostgREST response cap', async () => {
+    const rows = Array.from({ length: 1001 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    }));
+    const previousFetch = global.fetch;
+    const fetcher = jest.fn(async (input: unknown) => {
+      const url = new URL(String(input), 'https://data.test');
+      const cursor = url.searchParams.get('id')?.replace(/^gt\./, '') ?? '';
+      const limit = Math.min(Number(url.searchParams.get('limit') ?? 1000), 1000);
+      return { ok: true, json: async () => rows.filter((row) => row.id > cursor).slice(0, limit) };
+    });
+    global.fetch = fetcher as unknown as typeof fetch;
+    try {
+      expect(await rest('editorial_events', { select: 'id', limit: '10000' })).toEqual(rows);
+      expect(fetcher).toHaveBeenCalledTimes(4);
+    } finally {
+      global.fetch = previousFetch;
+    }
+  });
   it('localizes paths under the site origin', () => {
     expect(localized('en', '/')).toBe(`${SITE}/en`);
     expect(localized('fr', '/browse/food')).toBe(`${SITE}/fr/browse/food`);
@@ -41,10 +61,7 @@ describe('generate-web-seo', () => {
 
   it('refuses to bake a dev origin into a deployable export', () => {
     expect(
-      assertDeployableSiteUrl(
-        { EXPO_PUBLIC_SITE_URL: 'https://attnd.io' },
-        'https://attnd.io',
-      ),
+      assertDeployableSiteUrl({ EXPO_PUBLIC_SITE_URL: 'https://attnd.io' }, 'https://attnd.io'),
     ).toBe('https://attnd.io');
 
     // A local preview build opts out explicitly (and only with "1").

@@ -281,19 +281,30 @@ export async function readEditorialSource(
   const robots = await read(new URL('/robots.txt', source.url).href, 0, 100_000);
   const fetchAllowed = async (url: string) => {
     if (!robotsAllows(robots, url)) throw new Error('robots_disallowed');
-    return read(url, 0, 1_000_000, (next) => robotsAllows(robots, next));
+    let finalUrl = url;
+    const html = await read(
+      url,
+      0,
+      1_000_000,
+      (next) => robotsAllows(robots, next),
+      (value) => {
+        finalUrl = value;
+      },
+    );
+    return { html, url: finalUrl };
   };
-  const html = await fetchAllowed(source.url);
+  // Directory redirects change the base for relative links, even when identity URLs omit '/'.
+  const { html, url: pageUrl } = await fetchAllowed(source.url);
   const structured = parseEventPage(
     html,
-    source.url,
+    pageUrl,
     country.code,
     source.country_code === country.code && source.allow_country_fallback !== false,
     language,
   );
   const structuredEvents = eligible(structured.events);
   if (structuredEvents.length) return structuredEvents;
-  const links = editorialPageLinks(html, source.url);
+  const links = editorialPageLinks(html, pageUrl);
   const text = editorialPageText(html);
   const data =
     text.length < 100
@@ -304,7 +315,7 @@ export async function readEditorialSource(
           {
             text,
             links,
-            pageUrl: source.url,
+            pageUrl,
             country: country.code,
             countryScoped:
               source.country_code === country.code && source.allow_country_fallback !== false,
@@ -319,7 +330,7 @@ export async function readEditorialSource(
       data,
       text,
       links,
-      source.url,
+      pageUrl,
       country.code,
       source.country_code === country.code && source.allow_country_fallback !== false,
       language,
@@ -332,7 +343,7 @@ export async function readEditorialSource(
         (link): link is string =>
           typeof link === 'string' &&
           links.includes(link) &&
-          new URL(link).origin === new URL(source.url).origin,
+          new URL(link).origin === new URL(pageUrl).origin,
       )
     : [];
   const next = [
@@ -342,7 +353,7 @@ export async function readEditorialSource(
         ...structured.links,
         ...links.filter(
           (link) =>
-            new URL(link).origin === new URL(source.url).origin &&
+            new URL(link).origin === new URL(pageUrl).origin &&
             /(events?|agenda|calendar|rss|feed|what.?s.?on|afisha|evenement|veranstaltung)/i.test(
               link,
             ),
@@ -351,17 +362,17 @@ export async function readEditorialSource(
     ),
   ]
     .filter(
-      (url) =>
-        url !== normalizedUrl(source.url) && new URL(url).origin === new URL(source.url).origin,
+      (url) => url !== normalizedUrl(pageUrl) && new URL(url).origin === new URL(pageUrl).origin,
     )
     .slice(0, 2);
-  for (const url of next) {
-    let body: string;
+  for (const requestedUrl of next) {
+    let page: { html: string; url: string };
     try {
-      body = await fetchAllowed(url);
+      page = await fetchAllowed(requestedUrl);
     } catch {
       continue;
     }
+    const { html: body, url } = page;
     const parsed = parseEventPage(
       body,
       url,

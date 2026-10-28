@@ -289,6 +289,19 @@ export function AdminEditorial() {
       Object.fromEntries(EDITORIAL_FIELDS.map((field) => [field, String(text[field] ?? '')])),
     );
   }
+  function draftChanges(event: Event) {
+    return {
+      category: editCategory,
+      translations: {
+        ...event.translations,
+        [editLocale]: {
+          title: editTitle,
+          sentences: sentences.split('\n').filter(Boolean),
+          ...Object.fromEntries(Object.entries(metadata).filter(([, value]) => value.trim())),
+        },
+      },
+    };
+  }
   if (!data)
     return (
       <Panel>
@@ -1208,19 +1221,7 @@ export function AdminEditorial() {
                       disabled={busy}
                       onPress={() =>
                         void (async () => {
-                          const text = {
-                            title: editTitle,
-                            sentences: sentences.split('\n').filter(Boolean),
-                            ...Object.fromEntries(
-                              Object.entries(metadata).filter(([, value]) => value.trim()),
-                            ),
-                          };
-                          if (
-                            await write(`events/${editing.id}`, {
-                              translations: { ...editing.translations, [editLocale]: text },
-                              category: editCategory,
-                            })
-                          )
+                          if (await write(`events/${editing.id}`, draftChanges(editing)))
                             setEditing(null);
                         })()
                       }
@@ -1241,6 +1242,8 @@ export function AdminEditorial() {
                         if (
                           await write(`events/${editing.id}`, {
                             status: editing.status === 'published' ? 'disabled' : 'published',
+                            // Publish the visible draft, including edits not saved separately.
+                            ...(!editing.published_at ? draftChanges(editing) : {}),
                           })
                         )
                           setEditing(null);

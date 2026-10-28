@@ -174,10 +174,12 @@ export async function editorialRoutes(app: FastifyInstance) {
     async (request) => {
       await editorialSettings();
       const b = request.body;
-      await sql`update editorial_settings set enabled=coalesce(${b.enabled ?? null},enabled),use_system_models=coalesce(${b.use_system_models ?? null},use_system_models),
+      await sql.begin(async (tx) => {
+        await tx`update editorial_settings set enabled=coalesce(${b.enabled ?? null},enabled),use_system_models=coalesce(${b.use_system_models ?? null},use_system_models),
       attempts_per_day=coalesce(${b.attempts_per_day ?? b.daily_limit ?? null},attempts_per_day),auto_pace=coalesce(${b.auto_pace ?? null},auto_pace),indexing_enabled=coalesce(${b.indexing_enabled ?? null},indexing_enabled),daily_limit=coalesce(${b.daily_limit ?? null},daily_limit),daily_attempt_limit=case when ${b.daily_limit ?? null}::int is null then daily_attempt_limit else ${b.daily_limit ?? 2}*4 end,updated_at=now() where scope=${config.jobScope}`;
-      if (b.indexing_enabled !== undefined)
-        await sql`update editorial_events set is_indexable=${b.indexing_enabled} where scope=${config.jobScope} and merged_into is null`;
+        if (b.indexing_enabled !== undefined)
+          await tx`update editorial_events set is_indexable=${b.indexing_enabled} where scope=${config.jobScope} and merged_into is null`;
+      });
       return editorialSettings();
     },
   );
@@ -382,24 +384,39 @@ export async function editorialRoutes(app: FastifyInstance) {
       const [event] =
         await sql`select * from editorial_events where id=${request.params.id} and scope=${config.jobScope}`;
       if (!event || event.merged_into) return reply.code(404).send({ error: 'not_found' });
-      if (request.body.translations && event.published_at)
+      const changes =
+        request.body.translations ||
+        request.body.category !== undefined ||
+        request.body.topic !== undefined
+          ? {
+              translations: request.body.translations,
+              category: request.body.category,
+              topic: request.body.topic,
+            }
+          : undefined;
+      if (changes && event.published_at)
         return reply.code(409).send({ error: 'article_immutable' });
-      if (request.body.translations)
+      if (request.body.status === 'published' && !event.published_at) {
         try {
-          await updateEditorialText(
+          const reason = await publishEditorialDraft(event.id, changes);
+          return reason ? reply.code(409).send({ error: reason }) : { ok: true };
+        } catch {
+          return reply.code(400).send({ error: 'invalid_editorial' });
+        }
+      }
+      if (changes)
+        try {
+          const updated = await updateEditorialText(
             event.id,
-            request.body.translations,
-            request.body.category ?? event.category,
-            request.body.topic ?? event.topic,
+            changes.translations ?? event.translations,
+            changes.category ?? event.category,
+            changes.topic ?? event.topic,
           );
+          if (!updated.length) return reply.code(409).send({ error: 'article_immutable' });
         } catch {
           return reply.code(400).send({ error: 'invalid_editorial' });
         }
       if (request.body.status) {
-        if (request.body.status === 'published' && !event.published_at) {
-          const reason = await publishEditorialDraft(event.id);
-          return reason ? reply.code(409).send({ error: reason }) : { ok: true };
-        }
         await sql`update editorial_events set status=${request.body.status},updated_at=now() where id=${event.id}`;
       }
       return { ok: true };

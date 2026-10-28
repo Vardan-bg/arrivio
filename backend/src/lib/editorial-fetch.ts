@@ -31,6 +31,7 @@ export async function fetchEditorialPage(
   redirects = 0,
   maxBytes = 1_000_000,
   allowUrl?: (url: string) => boolean,
+  onFinalUrl?: (url: string) => void,
 ): Promise<string> {
   const url = new URL(value);
   if (allowUrl && !allowUrl(url.href)) throw new Error('robots_disallowed');
@@ -66,7 +67,7 @@ export async function fetchEditorialPage(
           const next = new URL(res.headers.location, url);
           // Never follow cross-origin redirects without checking that origin's robots policy.
           if (next.origin !== url.origin) return reject(new Error('source_redirect_origin'));
-          void fetchEditorialPage(next.href, redirects + 1, maxBytes, allowUrl).then(
+          void fetchEditorialPage(next.href, redirects + 1, maxBytes, allowUrl, onFinalUrl).then(
             resolve,
             reject,
           );
@@ -82,6 +83,7 @@ export async function fetchEditorialPage(
           reject(new Error(`source_http_${res.statusCode ?? 0}`));
           return;
         }
+        onFinalUrl?.(url.href);
         let bytes = 0;
         const chunks: Buffer[] = [];
         res.on('data', (chunk: Buffer) => {
@@ -101,6 +103,27 @@ export async function fetchEditorialPage(
   });
 }
 
+function robotsPathMatches(pattern: string, path: string): boolean {
+  const exact = pattern.endsWith('$');
+  const parts = (exact ? pattern.slice(0, -1) : pattern).split('*');
+  const first = parts[0];
+  if (parts.length === 1) return exact ? path === first : path.startsWith(first);
+  if (!path.startsWith(first)) return false;
+  let cursor = first.length;
+  // Ordered literal searches avoid exponential backtracking on untrusted robots rules.
+  for (const part of parts.slice(1, -1)) {
+    if (!part) continue;
+    const index = path.indexOf(part, cursor);
+    if (index < 0) return false;
+    cursor = index + part.length;
+  }
+  const last = parts[parts.length - 1];
+  if (!last) return true;
+  return exact
+    ? path.length - last.length >= cursor && path.endsWith(last)
+    : path.indexOf(last, cursor) >= 0;
+}
+
 export function robotsAllows(robots: string, value: string): boolean {
   const groups: { agents: string[]; rules: { allow: boolean; path: string }[] }[] = [];
   let group = { agents: [] as string[], rules: [] as { allow: boolean; path: string }[] };
@@ -115,7 +138,7 @@ export function robotsAllows(robots: string, value: string): boolean {
         groups.push(group);
         group = { agents: [], rules: [] };
       }
-      group.agents.push(val.toLowerCase());
+      if (val) group.agents.push(val.toLowerCase());
     }
     if ((key === 'allow' || key === 'disallow') && val)
       group.rules.push({ allow: key === 'allow', path: val });
@@ -129,14 +152,7 @@ export function robotsAllows(robots: string, value: string): boolean {
   const path = url.pathname + url.search;
   const rules = applicable
     .flatMap((g) => g.rules)
-    .filter((r) => {
-      const exact = r.path.endsWith('$');
-      const pattern =
-        (exact ? r.path.slice(0, -1) : r.path)
-          .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-          .replace(/\*/g, '.*') + (exact ? '$' : '');
-      return new RegExp(`^${pattern}`).test(path);
-    })
+    .filter((r) => robotsPathMatches(r.path, path))
     .sort((a, b) => b.path.length - a.path.length || Number(b.allow) - Number(a.allow));
   return rules[0]?.allow ?? true;
 }

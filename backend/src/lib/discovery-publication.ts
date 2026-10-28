@@ -16,7 +16,7 @@ export function publicDiscoveryPath(path: string): boolean {
   const locale = '[a-z]{2,3}(?:-[a-z0-9]{2,8})*';
   const id = '[0-9a-f-]{36}';
   return new RegExp(
-    `^/${locale}(?:/(?:org|queues|events)/${id}|/browse(?:/[a-z-]+)?|/features(?:/[a-z-]+)?)?$`,
+    `^/${locale}(?:/(?:org|queues|events)/${id}|/news(?:/${id})?|/browse(?:/[a-z-]+)?|/features(?:/[a-z-]+)?)?$`,
     'i',
   ).test(path);
 }
@@ -122,6 +122,7 @@ export async function claimDiscoveryPublication(
       await tx`select id from discovery_changes where processed_at is null and publication_id is null and (${organizationId}::uuid is null or organization_id=${organizationId}) order by priority desc,created_at limit 5000 for update skip locked`;
     const [last] =
       await tx`select created_at from discovery_publications where status='deployed' order by created_at desc limit 1`;
+    // Editorial upcoming lists expire by UTC day, without changing the stored article.
     const [boundary] =
       last && reconcile
         ? await tx`select exists(
@@ -131,7 +132,11 @@ export async function claimDiscoveryPublication(
         (e.starts_at > ${last.created_at}::timestamptz+interval '180 days' and e.starts_at<=now()+interval '180 days') or
         (e.ends_at+interval '90 days' > ${last.created_at} and e.ends_at+interval '90 days'<=now()) or
         (e.status='cancelled' and greatest(e.ends_at,e.cancelled_at)+interval '90 days'>${last.created_at} and greatest(e.ends_at,e.cancelled_at)+interval '90 days'<=now())
-      )) as needed`
+      )) or exists (
+        select 1 from editorial_events e where e.status='published' and e.merged_into is null
+        and left(e.facts->>'start',10)>=((${last.created_at}::timestamptz at time zone 'UTC')::date)::text
+        and left(e.facts->>'start',10)<${new Date().toISOString().slice(0,10)}
+      ) as needed`
         : [{ needed: !last }];
     const shouldReconcile = force || (reconcile && boundary?.needed);
     if (!changes.length && !shouldReconcile) return null;

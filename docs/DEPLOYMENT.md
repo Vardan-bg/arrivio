@@ -796,6 +796,123 @@ files (Apple Team ID, Play SHA-256), the host's AASA `Content-Type` rule, and a
 native build with the domain associated. Do not use `attndio://` in email —
 mail clients do not reliably link custom schemes. See `TASKS.md` → Deep links.
 
+## Editorial event import: release and operations
+
+The importer is a background task inside the long-lived Fastify process, started
+by `backend/src/server.ts`. The static website alone cannot run it. Keep the backend
+awake; there is no separate cron service or browser-rendering service to install.
+The current Docker image uses Node 22. Allow outbound DNS and HTTPS to the configured
+AI providers and public event sources. The reader obeys robots, pins public IPs and
+rejects private addresses, non-HTTPS sources and cross-origin redirects.
+
+### Database, scope and secrets
+
+Apply these additive migrations before starting this backend version against a
+hosted database, after reconciling the baseline/history as described in AGENTS.md:
+
+- `20261105000500_gujarati_kannada_languages.sql`: language registry metadata.
+- `20261106000100_editorial_events.sql`: publications, identities, sources,
+  encrypted provider credentials, attempt logs, RLS and initial country targets.
+- `20261106000200_editorial_merged_duplicates.sql`: retained duplicate aliases.
+- `20261106000300_editorial_search_cycles.sql`: six-month windows, attempt pacing,
+  source affinities, decision journal and article indexing flags.
+- `20261106000400_editorial_country_languages.sql`: corrected defaults; explicit
+  array guards preserve administrator overrides.
+- `20261106000500_editorial_india_languages.sql`: expands India's previous default
+  to en/hi/bn/te/mr/ta/ur/gu/kn without replacing customized selections.
+- `20261106000600_editorial_discovery_publication.sql`: queues static-site updates
+  for publication, removal and indexing changes, including existing publications.
+- `20261106000700_editorial_population_bands.sql`: corrects only former generated
+  targets to the 1 / 2–19 / 20 population boundaries; differing manual overrides remain.
+
+These migrations have been exercised locally; a Git merge/push does not apply them
+to hosted Supabase. Do not expose the new app code before the schema is present.
+Only approved public article columns are readable through PostgREST. Credentials,
+drafts, source snapshots and decision/attempt records remain backend-admin data.
+
+Use a **direct or session-mode database connection**. The importer holds a
+session-level advisory lock while external requests run; the backend also uses
+prepared statements and LISTEN. Transaction pooling does not preserve the required
+session state. See [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres#transaction-mode-limitations).
+Budget connections per backend replica: the application pool is configured with
+`max: 10`, and an active import reserves a connection for its scope lock.
+
+Set a stable `JOB_SCOPE` for the environment, shared by its backend replicas.
+Production defaults to `default`; development defaults to `dev`. This scope owns
+import settings, providers, source rankings, identities, attempts and cycle progress.
+Changing it starts a separate import state and can generate overlapping public
+articles. It is **not** a public-data or tenant boundary: use separate databases
+for production, staging and tests.
+
+Set and securely back up `ATTENDANCE_ENCRYPTION_KEY` before adding AI connections.
+It also encrypts `editorial_providers.encrypted_key`. Its auth/JWT fallback is not a
+rotation mechanism: changing the effective key strands saved provider credentials
+as well as existing attendance secrets. Preserve the effective value before rotating
+auth keys. Never put provider keys in `EXPO_PUBLIC_*`, exported HTML or this document.
+
+### Enablement and one-step checks
+
+The first admin read creates paused settings and the keyless Wikidata source for
+that scope. Configuration is in **Platform dashboard → Event import**; there is no
+separate editorial enablement environment variable.
+
+1. Configure an enabled AI connection, or enable the existing system-model chain.
+   Enabled custom connections take priority; their failure does not switch to the
+   system chain. System fallback uses the existing translation-provider settings
+   documented above. Provider quotas and model availability must be checked on the
+   actual account; the attempt limit is not a token/spending limit.
+2. Use **Generate one draft** to check one candidate without publishing. Bounded
+   repair requests can retry that same candidate; failure does not start writing
+   another article in this test. Check its dates, source, commentary and configured
+   language versions. India has nine default content languages.
+3. **Run one search** performs one publishing attempt even while automatic search
+   is off. It does not enable the schedule. Manual actions count toward the daily
+   attempt allowance, and one normal attempt can yield several articles.
+4. Enable **automatic search and publication** when ready. The in-process timer
+   checks every five minutes and spreads the effective allowance across the UTC
+   day. Keep the country targets, minimum attempts and optional automatic pacing
+   deliberate. Source shortages can prevent completion within the estimated time.
+
+An attempt examines at most 24 candidates. Writing stops when the country's 1–20
+target is filled; existing excess publications are retained. A new six-month event
+window starts with new counters, and old articles and duplicate identities remain.
+Published facts/text are snapshots: there are no automatic reschedule, cancellation
+or venue refreshes and no organizer notifications.
+
+Manual runs are synchronous HTTP requests and can take longer than ordinary admin
+reads. Set the reverse proxy timeout appropriately for the chosen provider chain;
+closing a tab does not cancel an already running attempt. Inspect Recent runs and
+the Decision journal before retrying. Scope locks prevent simultaneous import runs.
+Graceful shutdown should allow in-flight work to finish. After a crash, committed
+articles retain their identities, accepted journal entry and incremental run count;
+an old running log is marked interrupted by a later attempt after 20 minutes.
+
+### Static publication, monitoring and rollback
+
+Editorial publication/moderation/indexing changes enqueue the existing discovery
+publication mechanism. Enabling the import does not configure hosting or CI: follow
+[Opt-in CI and hosting](#opt-in-ci-and-hosting) separately. Fastify never runs the
+web build. With that integration off, rebuild/deploy manually. New/removal/indexing
+changes reach deployed HTML, sitemap and IndexNow only after a verified deployment.
+The manifest allowlist includes locale-prefixed `/news` and `/news/<id>`; editorial
+reads are paginated so a response cap cannot silently drop articles after 1,000.
+The publication worker also detects when an article's start day passes, using UTC
+days like the public upcoming lists. It rebuilds those lists without editing the
+article or fetching updated source facts.
+
+UI language publishing is independent of content generation. Unpublished UI locales
+may have stored article translations, but static locale pages still require the
+normal enabled/published language intersection and a rebuild. Keep source/registry
+data and all configured content versions when rolling back a web artifact.
+
+Monitor recent attempt outcomes, accepted counts, provider failures, decision reasons,
+country progress, source rankings and discovery publication failures. Before an app
+rollback, pause automatic import and drain active work. Retain editorial tables,
+identities, source evidence and encrypted credentials; do not truncate them to retry
+an import. Restore the previous static deployment through the existing verified
+rollback procedure. Do not restart an older worker that refreshes published facts
+or uses the former publication-count budget with automatic import enabled.
+
 ## Discovery engine: launch configuration and operations
 
 This section is the source of truth for all remaining live work. The implementation

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +30,7 @@ export default function EditorialIndex() {
   const [to, setTo] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const requestGeneration = useRef(0);
   const [more, setMore] = useState(true);
   const [filter, setFilter] = useState({
     country: '',
@@ -40,6 +41,9 @@ export default function EditorialIndex() {
     to: '',
   });
   useEffect(() => {
+    requestGeneration.current++;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- new filters invalidate pending pagination
+    setBusy(false);
     let alive = true;
     void listEditorial({ ...filter, locale, limit: 50 })
       .then((rows) => {
@@ -54,18 +58,21 @@ export default function EditorialIndex() {
       });
     return () => {
       alive = false;
+      requestGeneration.current++;
     };
   }, [filter, locale, t]);
   async function loadMore() {
+    const generation = requestGeneration.current;
     setBusy(true);
     try {
       const rows = await listEditorial({ ...filter, locale, offset: events.length, limit: 50 });
+      if (generation !== requestGeneration.current) return;
       setEvents([...events, ...rows]);
       setMore(rows.length === 50);
     } catch {
-      setError(t('common.error'));
+      if (generation === requestGeneration.current) setError(t('common.error'));
     } finally {
-      setBusy(false);
+      if (generation === requestGeneration.current) setBusy(false);
     }
   }
   return (

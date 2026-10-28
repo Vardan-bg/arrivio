@@ -34,8 +34,8 @@
       "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
     },
     "app-roles": {
-      "revision": "246ea9a1fad5bff635aada8d9624c30a71fdfab28369097b41a1072bca9769e9",
-      "note": "Reviewed the admin route boundary and explicit one-search action. Manual and automatic editorial publishing remain platform-admin only; ordinary owners and operators gain no editorial controls."
+      "revision": "ae91866f55aa7467902066e443f950f50b375fce2d5a70f3c32d0db2a9fb4c33",
+      "note": "Reviewed editorial admin APIs and workspace access: articles remain platform-admin publications, without organization ownership or a creation-wizard mode. No role guide change needed."
     },
     "account-and-booking": {
       "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
@@ -66,16 +66,16 @@
       "note": "Reviewed stable account history and email prefill against post-await role context checks and bounded same-account startup retries; account switching still clears identity and histories remain separate."
     },
     "editorial-events": {
-      "revision": "b7cc27b2c0ce609f140a7040bbb5515965f98f10857ef90e271451b479d754f2",
-      "note": "Reviewed all-country language selection and nine-language India defaults, manual and automatic publishing controls, country-target stopping, one-candidate draft tests and bounded source discovery. Also reviewed the journal pagination repair: an unchanged normalized search no longer resets the selected page. The existing journal instructions remain accurate."
+      "revision": "bf6f8ca2dfaf6919661b522cad43dc7a546732e59e790c659d59e17c3bafe380",
+      "note": "Checked draft publish transactions, disabled-source exclusion, conservative edition matching, quota bands, source reader and public publication pipeline against regression tests. Updated atomic publish, audit, indexing and UTC upcoming-list behavior; source proposals still do not provide live web search."
     },
     "platform-administration": {
-      "revision": "4b5eb48cb5c1988e467000179b5fb7181d12dc72fa72a2c7f96ddb7d9c333cb4",
-      "note": "Reviewed the separate automatic-search switch, manual one-search publishing and single-draft test controls in Event import. Manual actions do not enable scheduling and still use the daily allowance; existing dashboard routes and other tools are unchanged."
+      "revision": "ba580bd425da1e54ddf24b2f894320e6d3f8c7e92c690cb0e3c9cb2bea1bc397",
+      "note": "Verified dashboard path navigation, Event import controls and atomic global indexing switch. Embedded Search indexing no longer exposes an inert Languages tab; Languages remains its own workspace section. Existing instructions remain accurate."
     }
   },
   "product": {
-    "revision": "d3e041bc76e67ef940e115be2e5230cc3eb2221b2faa0881e1df078c2a24ba48",
-    "note": "Reviewed the complete editorial change, its country-language migration and manual versus scheduled run semantics, plus the journal debounce race repair. The described editorial and platform guides cover the new controls; pagination behavior now matches their intended workflow. Booking, attendance, UI-language publishing and support activation are unchanged."
+    "revision": "a00d71a53c273e08d4776f5b77c13b9e8034478013985fb61fe1064f448d48a7",
+    "note": "Reviewed product changes across admin editing, source discovery, duplication checks, calendars and static publication. Editorial articles remain immutable after publication and cannot create RSVP or organizer notifications. Other booking, attendance and language-publication workflows are unaffected."
   }
 }

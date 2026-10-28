@@ -22,8 +22,17 @@ export function componentTitle(title: string): boolean {
   );
 }
 
+export const namedEditorialYear = (facts: EditorialFacts): string | undefined =>
+  facts.title.match(/\b20\d{2}\b/)?.[0];
+
 export function sameEditorialEdition(a: EditorialFacts, b: EditorialFacts): boolean {
-  if (a.start.slice(0, 4) !== b.start.slice(0, 4)) return false;
+  const aYear = namedEditorialYear(a),
+    bYear = namedEditorialYear(b);
+  if (aYear && bYear && aYear !== bYear) return false;
+  const nearby = Math.abs(Date.parse(a.start) - Date.parse(b.start)) <= 90 * 86400_000;
+  // A named edition survives a postponement into another calendar year.
+  if (a.start.slice(0, 4) !== b.start.slice(0, 4) && !(aYear && aYear === bYear) && !nearby)
+    return false;
   const left = normalizedTitle(a.title);
   const right = normalizedTitle(b.title);
   if (!left || !right) return false;
@@ -53,8 +62,7 @@ export function sameEditorialEdition(a: EditorialFacts, b: EditorialFacts): bool
   if (shorter < 2 || overlap < 2) return false;
   // Subtitles, component suffixes and small spelling variations favour rejection over duplication.
   const related = overlap / shorter >= 0.8 && overlap / Math.max(x.size, y.size) >= 0.6;
-  const datedTitle = /\b20\d{2}\b/.test(left) && /\b20\d{2}\b/.test(right);
-  const nearby = Math.abs(Date.parse(a.start) - Date.parse(b.start)) <= 90 * 86400_000;
+  const datedTitle = Boolean(aYear && aYear === bYear);
   return related && (datedTitle || (a.country === b.country && nearby));
 }
 
@@ -91,7 +99,7 @@ export function normalizedUrl(value: string): string {
 }
 
 export function identityMarkers(facts: EditorialFacts): string[] {
-  const edition = facts.start.slice(0, 4);
+  const edition = namedEditorialYear(facts) ?? facts.start.slice(0, 4);
   return [
     ...new Set([
       `source:${digest(`${normalizedUrl(facts.sourceUrl)}:${facts.sourceId ?? ''}:${edition}`)}`,
@@ -142,7 +150,10 @@ export function candidateRejection(
   if (!sourceDateIsValid(facts.start)) return 'missing_date';
   if (
     facts.end &&
-    (!sourceDateIsValid(facts.end) || facts.end.slice(0, 10) < facts.start.slice(0, 10))
+    (!sourceDateIsValid(facts.end) ||
+      (facts.start.length > 10 && facts.end.length > 10
+        ? Date.parse(facts.end) < Date.parse(facts.start)
+        : facts.end.slice(0, 10) < facts.start.slice(0, 10)))
   )
     return 'invalid_end_date';
   const min = facts.start.length === 10 ? now.toISOString().slice(0, 10) : now.toISOString();
@@ -252,7 +263,7 @@ export function parseEventPage(
       const link = clean(v.url || item, 2000);
       try {
         const url = new URL(link, sourceUrl);
-        if (link && url.origin === new URL(sourceUrl).origin) links.push(url.href);
+        if (link && url.origin === new URL(sourceUrl).origin) links.push(normalizedUrl(url.href));
       } catch {
         /* ignored */
       }

@@ -37,9 +37,17 @@ export function initialEditorialFeed(locale: string, page = 'home'): EditorialEv
         /* use cache */
       }
   }
-  return [...cache.values()]
-    .filter((e) => e.facts.start.slice(0, 10) >= new Date().toISOString().slice(0, 10))
-    .slice(0, 6);
+  return (
+    [...cache.values()]
+      .filter((e) => e.facts.start.slice(0, 10) >= new Date().toISOString().slice(0, 10))
+      // Priming paginates by ID; select the newest publications before truncating.
+      .sort(
+        (a, b) =>
+          (Date.parse(b.published_at ?? '') || 0) - (Date.parse(a.published_at ?? '') || 0) ||
+          a.id.localeCompare(b.id),
+      )
+      .slice(0, 6)
+  );
 }
 export async function getEditorial(id: string): Promise<EditorialEvent | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;

@@ -130,14 +130,16 @@ export default function AdminSearchTools({ section }: { section?: 'indexing' | '
         refreshing={refreshing}
         onRefresh={onRefresh}
       >
-        <Segmented
-          options={[
-            { value: 'indexing', label: t('admin.tabIndexing', 'Indexing') },
-            { value: 'languages', label: t('admin.tabLanguages', 'Languages') },
-          ]}
-          value={tab}
-          onChange={setTab}
-        />
+        {!section ? (
+          <Segmented
+            options={[
+              { value: 'indexing', label: t('admin.tabIndexing', 'Indexing') },
+              { value: 'languages', label: t('admin.tabLanguages', 'Languages') },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+        ) : null}
 
         {tab === 'indexing' ? (
           <>

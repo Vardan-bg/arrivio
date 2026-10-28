@@ -103,6 +103,12 @@ beforeEach(() => {
   });
 });
 
+it('does not display inactive legacy tabs inside the platform indexing page', async () => {
+  const view = await render(<SeoAdminScreen section="indexing" />);
+  await view.findByPlaceholderText('Search pages by name or path');
+  expect(view.queryByText('Languages')).toBeNull();
+});
+
 async function openLanguages() {
   const ui = await render(<SeoAdminScreen />);
   await fireEvent.press(ui.getByText('Languages'));
