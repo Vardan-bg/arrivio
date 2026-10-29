@@ -80,6 +80,17 @@ Postgres**, not the hosted Supabase project (which is slow and rate-limited).
   hashes, so live accounts keep their passwords; the documented dev/test persona
   (`tester.vasya.pupkin@gmail.com`, `is_admin`) is reset to `testpass123` (see
   `DEV_TEST_EMAILS` in the script) so AGENTS.md and the e2e sign-in stay valid.
+- **Manual test accounts for external integrations (Crisp, etc.):** use unique
+  `+attndio-<purpose>-<suffix>` aliases of the documented developer mailbox
+  `tester.vasya.pupkin@gmail.com`. Do not invent unrelated Gmail addresses or
+  assume `@attnd.io` / `@*.test` is accepted. Verify the external provider
+  actually accepts and restores the supplied email in its server session response
+  or saved conversation; a successful SDK call or local getter is not sufficient. Keep synthetic `.test` addresses for isolated automated tests
+  that mock external services. Create manual accounts only on the local data
+  plane unless hosted creation is explicitly requested; preserve existing users.
+  Current verified manual accounts and the checking procedure are documented in
+  [docs/MANUAL_TEST_ACCOUNTS.md](docs/MANUAL_TEST_ACCOUNTS.md). Use this convention
+  whenever creating or selecting future accounts for manual integration testing.
 - Point the backend at it with a gitignored **`backend/.env.local`**
   (`DATABASE_URL` → :54322, `SUPABASE_URL` → :54321, local service-role key, and
   `SUPABASE_JWT_SECRET` = the local GoTrue secret so the backend's HS256 tokens
