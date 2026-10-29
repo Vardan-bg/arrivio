@@ -17,7 +17,8 @@ export function RegionConfirmation() {
   const theme = useTheme();
   const pathname = usePathname();
   const isAuthPage = /\/(?:sign-in|sign-up|register)\/?$/.test(pathname);
-  const { location, locating, regionConfirmed, confirmRegion, detectLocation } = useLocation();
+  const { location, locating, locationError, regionConfirmed, confirmRegion, detectLocation } =
+    useLocation();
   if (locating || regionConfirmed || isAuthPage) return null;
   const suggestion = [location.country, location.city].filter(Boolean).join(' / ');
   return (
@@ -33,6 +34,11 @@ export function RegionConfirmation() {
             ? t('location.setupSuggestion', { region: suggestion })
             : t('location.setupMissing')}
         </ThemedText>
+        {locationError ? (
+          <ThemedText type="small" accessibilityRole="alert">
+            {t(`location.gpsError.${locationError}`)}
+          </ThemedText>
+        ) : null}
         <View style={styles.actions}>
           {location.countryCode ? (
             <Button title={t('location.confirm')} onPress={confirmRegion} />

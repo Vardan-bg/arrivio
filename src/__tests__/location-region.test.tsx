@@ -1,9 +1,10 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { Button, Text, View } from 'react-native';
+import { Button, Platform, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 
 import { LocationProvider, useLocation } from '@/contexts/location';
 import { RegionConfirmation } from '@/components/region-confirmation';
+import { LocationChip } from '@/components/location-chip';
 import { getAccountRegion, setAccountRegion } from '@/lib/api/account';
 import { detectIpRegion } from '@/lib/ip-region';
 import { selectedRegion } from '@/lib/location-region';
@@ -250,6 +251,101 @@ describe('shared selected region and change notification', () => {
     expect(detectIpRegion).not.toHaveBeenCalled();
   });
 
+  it('closes the first-visit prompt after GPS resolves a valid region', async () => {
+    jest
+      .mocked(Location.reverseGeocodeAsync)
+      .mockResolvedValueOnce([
+        {
+          isoCountryCode: 'AM',
+          country: 'Armenia',
+          city: 'Yerevan',
+        } as Location.LocationGeocodedAddress,
+      ]);
+    const view = await render(
+      <LocationProvider>
+        <Probe />
+      </LocationProvider>,
+    );
+    await fireEvent.press(await view.findByText('Use my current location'));
+    await waitFor(() =>
+      expect(setAccountRegion).toHaveBeenCalledWith({
+        countryCode: 'AM',
+        city: 'Yerevan',
+        source: 'gps',
+        confirmed: true,
+      }),
+    );
+    expect(view.queryByTestId('region-confirmation')).toBeNull();
+  });
+
+  it('explains denied GPS access and still allows confirming the suggested region', async () => {
+    jest
+      .mocked(Location.requestForegroundPermissionsAsync)
+      .mockResolvedValueOnce({ status: 'denied' } as any);
+    const view = await render(
+      <LocationProvider>
+        <Probe />
+      </LocationProvider>,
+    );
+    await fireEvent.press(await view.findByText('Use my current location'));
+    expect(await view.findByText(/Location access is blocked/)).toBeTruthy();
+    expect(view.getByTestId('region-confirmation')).toBeTruthy();
+    expect(setAccountRegion).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByText('Use this region'));
+    await waitFor(() => expect(view.queryByTestId('region-confirmation')).toBeNull());
+  });
+
+  it('explains unavailable GPS on an insecure web page without requesting permission', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'web');
+    const descriptor = Object.getOwnPropertyDescriptor(window, 'isSecureContext');
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: false });
+    try {
+      const view = await render(
+        <LocationProvider>
+          <Probe />
+        </LocationProvider>,
+      );
+      await fireEvent.press(await view.findByText('Use my current location'));
+      expect(await view.findByText(/Current location is unavailable on this page/)).toBeTruthy();
+      expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+      expect(setAccountRegion).not.toHaveBeenCalled();
+      await fireEvent.press(view.getByText('Choose on map'));
+      await fireEvent.press(view.getByText('Use Paris area'));
+      await waitFor(() => expect(view.queryByTestId('region-confirmation')).toBeNull());
+    } finally {
+      os.restore();
+      if (descriptor) Object.defineProperty(window, 'isSecureContext', descriptor);
+      else Reflect.deleteProperty(window, 'isSecureContext');
+    }
+  });
+
+  it('keeps the location picker open after failure and closes it after a successful GPS retry', async () => {
+    jest
+      .mocked(Location.requestForegroundPermissionsAsync)
+      .mockResolvedValueOnce({ status: 'denied' } as any);
+    const view = await render(
+      <LocationProvider>
+        <LocationChip />
+      </LocationProvider>,
+    );
+    await fireEvent.press(await view.findByText('Germany / Berlin'));
+    await fireEvent.press(view.getByText('Use my current location'));
+    expect(await view.findByText(/Location access is blocked/)).toBeTruthy();
+    expect(view.getByText('Choose location')).toBeTruthy();
+    jest
+      .mocked(Location.reverseGeocodeAsync)
+      .mockResolvedValueOnce([
+        {
+          isoCountryCode: 'AM',
+          country: 'Armenia',
+          city: 'Yerevan',
+        } as Location.LocationGeocodedAddress,
+      ]);
+    await fireEvent.press(view.getByText('Use my current location'));
+    await waitFor(() => expect(view.queryByText('Choose location')).toBeNull());
+    expect(view.getByText('Armenia / Yerevan')).toBeTruthy();
+  });
+
   it('reuses a fresh IP cache and refreshes an expired one', async () => {
     jest
       .mocked(storage.get)
@@ -336,6 +432,7 @@ describe('shared selected region and change notification', () => {
     );
     await fireEvent.press(view.getByText('Use GPS'));
     await waitFor(() => expect(Location.reverseGeocodeAsync).toHaveBeenCalled());
+    expect(await view.findByText(/We could not determine your location/)).toBeTruthy();
     expect(setAccountRegion).not.toHaveBeenCalled();
     expect(view.getByTestId('location').props.children).not.toContain('Armenia');
     expect(

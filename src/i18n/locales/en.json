@@ -1186,6 +1186,11 @@
     "choose": "Choose location",
     "current": "Current location",
     "useGps": "Use my current location",
+    "gpsError": {
+      "insecure": "Current location is unavailable on this page. Confirm the suggested region or choose your country and city instead.",
+      "permission": "Location access is blocked. Allow it in your browser or device settings and try again, or choose your country and city.",
+      "unavailable": "We could not determine your location. Try again or choose your country and city."
+    },
     "setupTitle": "Choose your location",
     "setupSuggestion": "Is {{region}} your location? Confirm it or choose your city or area to set up event filters, maps and recommendations. A street address is not needed.",
     "setupMissing": "Choose your city or area to set up event filters, maps and recommendations. Use your location or select an area on the map.",

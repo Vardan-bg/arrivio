@@ -8,6 +8,7 @@ import {
   type PropsWithChildren,
 } from 'react';
 import * as Location from 'expo-location';
+import { Platform } from 'react-native';
 
 import { storage } from '@/lib/storage';
 import { useAuth } from '@/contexts/auth';
@@ -48,7 +49,8 @@ type LocationContextValue = {
     latitude?: number,
     longitude?: number,
   ) => void;
-  detectLocation: () => Promise<void>;
+  detectLocation: () => Promise<boolean>;
+  locationError: 'insecure' | 'permission' | 'unavailable' | null;
   confirmRegion: () => void;
   regionConfirmed: boolean;
   syncRegion: () => Promise<void>;
@@ -60,6 +62,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
   const { user } = useAuth();
   const [location, setLocation] = useState<UserLocation>(DEFAULT_LOCATION);
   const [locating, setLocating] = useState(true);
+  const [locationError, setLocationError] = useState<LocationContextValue['locationError']>(null);
   const currentUser = useRef(user?.id);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const lastSynced = useRef('');
@@ -77,10 +80,20 @@ export function LocationProvider({ children }: PropsWithChildren) {
   const detectLocation = useCallback(async () => {
     const revision = ++selectionRevision.current;
     setLocating(true);
+    setLocationError(null);
     try {
+      if (
+        Platform.OS === 'web' &&
+        typeof window !== 'undefined' &&
+        window.isSecureContext === false
+      ) {
+        setLocationError('insecure');
+        return false;
+      }
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        return;
+        if (revision === selectionRevision.current) setLocationError('permission');
+        return false;
       }
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
@@ -102,7 +115,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
         country = place?.country ?? country;
         city = place?.city || place?.stateRegion || city;
       }
-      // A failed reverse lookup must never price a foreign GPS fix as Armenia.
+      // A failed reverse lookup must never replace the selected region with a guess.
       const next: UserLocation = {
         country,
         countryCode,
@@ -115,12 +128,16 @@ export function LocationProvider({ children }: PropsWithChildren) {
       if (revision === selectionRevision.current && selectedRegion(next)) {
         setLocation(next);
         void storage.set(STORAGE_KEY, JSON.stringify(next));
+        return true;
       }
+      if (revision === selectionRevision.current) setLocationError('unavailable');
     } catch {
       // Retain the last chosen region on permission, network or GPS failure.
+      if (revision === selectionRevision.current) setLocationError('unavailable');
     } finally {
       if (revision === selectionRevision.current) setLocating(false);
     }
+    return false;
   }, []);
 
   useEffect(() => {
@@ -190,6 +207,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
     ) => {
       selectionRevision.current += 1;
       setLocating(false);
+      setLocationError(null);
       const loc: UserLocation = {
         country,
         countryCode,
@@ -209,6 +227,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
     const next = { ...location, confirmed: true };
     if (!selectedRegion(next)) return;
     selectionRevision.current += 1;
+    setLocationError(null);
     setLocation(next);
     void storage.set(STORAGE_KEY, JSON.stringify(next));
   }, [location]);
@@ -271,6 +290,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
         locating,
         setManualLocation,
         detectLocation,
+        locationError,
         confirmRegion,
         regionConfirmed: selectedRegion(location) !== null,
         syncRegion,

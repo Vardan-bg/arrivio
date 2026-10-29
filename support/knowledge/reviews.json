@@ -26,16 +26,16 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "d68cd3778c9d7913c059161955c80b660008430094fac9903432d93e98367800",
-      "note": "Reviewed first-visit discovery copy and prompt visibility: authentication pages suppress the overlay, public browsing and post-auth location confirmation remain available."
+      "revision": "696a5e190e2f89ab5bbdf3f4f3fa573ca26d9e9333f3ab26fadfc47a1948e02a",
+      "note": "Reviewed location prompt dismissal on GPS success and explicit failure feedback with manual fallback; public browsing and discovery behavior remain unchanged."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
       "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
     },
     "app-roles": {
-      "revision": "b5147169eead9dd80c3c5012198718fe7998314afc010ef8109ade38030900fe",
-      "note": "Reviewed user and owner semantics: both plan catalogs use the same bank-verified country; role permissions, role switching and bookings on behalf of clients are unaffected."
+      "revision": "aa5212aeec54ed5ba4044f94d9849961ffc904ffad4cdc7e4f3945c9b12843ff",
+      "note": "Reviewed the English resource diff: only GPS error messages were added; customer, owner, operator and admin role guidance is unchanged."
     },
     "account-and-booking": {
       "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
@@ -54,8 +54,8 @@
       "note": "Reviewed the home-page diff and My places entry: region confirmation is nonblocking and changes the public discovery section only; account booking filters, guest management links and historical booking access remain unchanged."
     },
     "pricing-and-plans": {
-      "revision": "af5df18411b421642f95e15d8c71c7fd83545b3611c7e7012e5ca15bb688f930",
-      "note": "Reviewed location prompt route guard: sign-in, sign-up and owner registration remain unobstructed; pending confirmation returns on other routes. Billing country and plan prices are unchanged."
+      "revision": "cfae17f0f5719c55ddd2ed9a14c111d794fccfb2a9e682cf4211ac754783b9f0",
+      "note": "Reviewed device-location success and failure feedback, manual selection, and unchanged bank-derived billing prices against the location components, provider and account pricing code."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "5cd1965c3e158592258291ea02bc9cdc7a63319799a90c505a53127fc39cd2d8",
-    "note": "Reviewed full diff: only authentication overlay visibility and web Crisp email restoration change. No billing, bank-country, native chat, access control or bot personal-data context changes. Regression checks cover route transitions, restored sessions, hidden chat, logout and account switches."
+    "revision": "93a12779360a51bea4207ad606756e88e398961276a7e23d5e675b6ab8554bc9",
+    "note": "Reviewed the product diff: location detection reports blocked or unavailable access, preserves existing choices and keeps the picker open on failure. Billing, account roles, authentication and other workflows are unchanged."
   }
 }

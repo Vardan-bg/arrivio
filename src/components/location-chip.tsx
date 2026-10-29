@@ -31,7 +31,7 @@ export function LocationChip({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { location, locating, setManualLocation, detectLocation } = useLocation();
+  const { location, locating, locationError, setManualLocation, detectLocation } = useLocation();
   const [open, setOpen] = useState(requireSelection);
   const [showMap, setShowMap] = useState(requireSelection || startOnMap);
   const [pickCountry, setPickCountry] = useState<string | null>(null);
@@ -87,11 +87,16 @@ export function LocationChip({
             <Button
               title={t('location.useGps')}
               variant="secondary"
-              onPress={() => {
-                void detectLocation();
-                setOpen(false);
+              loading={locating}
+              onPress={async () => {
+                if (await detectLocation()) setOpen(false);
               }}
             />
+            {locationError ? (
+              <ThemedText type="small" accessibilityRole="alert">
+                {t(`location.gpsError.${locationError}`)}
+              </ThemedText>
+            ) : null}
             <Button
               title={t(showMap ? 'location.chooseFromList' : 'location.chooseOnMap')}
               variant="secondary"
