@@ -1,11 +1,8 @@
 import type { ISql } from 'postgres';
 
 import { sql } from '../db';
-import {
-  quoteSubscriptionPrice,
-  type AccountRegion,
-  type RegionChangeNotice,
-} from '../shared/subscription-pricing';
+import { config } from '../config';
+import { normalizeBillingCountry, type AccountRegion } from '../shared/subscription-pricing';
 
 export const CHECKOUT_TTL_MINUTES = 30;
 
@@ -26,29 +23,27 @@ export async function getAccountRegion(userId: string, tx: ISql = sql): Promise<
   };
 }
 
-/** A country change never mutates an active subscription or charges the user. */
-export async function regionChangeNotices(
+/** Billing is independent of discovery location. No row means standard prices. */
+export async function getBillingCountry(userId: string, tx: ISql = sql): Promise<string | null> {
+  const [row] = await tx<{ country_code: string }[]>`
+    select country_code from account_billing_countries where owner_id = ${userId}
+      and (source = 'ameria' or ${config.paymentProvider === 'mock'})`;
+  return row?.country_code ?? null;
+}
+
+/** Caller holds the account lock and has verified a successful payment server-side. */
+export async function recordBillingCountry(
   tx: ISql,
   userId: string,
-  countryCode: string,
-): Promise<RegionChangeNotice[]> {
-  const rows = await tx<
-    {
-      kind: 'owner' | 'consumer';
-      name: string;
-      expires_at: string;
-      price_monthly: string;
-    }[]
-  >`
-    select s.kind, p.name, s.expires_at, p.price_monthly
-    from account_subscriptions s join subscription_plans p on p.id = s.plan_id
-    where s.owner_id = ${userId} and s.expires_at > now() and p.price_monthly > 0
-    order by s.kind`;
-  return rows.map((row) => ({
-    kind: row.kind,
-    planName: row.name,
-    accessUntil: row.expires_at,
-    nextPrice: quoteSubscriptionPrice(row.price_monthly, countryCode).amount,
-    currency: 'USD',
-  }));
+  country: string | null,
+  source: 'ameria' | 'mock',
+  intentId: string,
+): Promise<void> {
+  const verified = normalizeBillingCountry(country);
+  if (!verified) return;
+  await tx`insert into account_billing_countries (owner_id, country_code, source, payment_intent_id)
+    values (${userId}, ${verified}, ${source}, ${intentId})
+    on conflict (owner_id) do update set country_code = excluded.country_code,
+      source = excluded.source, payment_intent_id = excluded.payment_intent_id, verified_at = now()
+    where account_billing_countries.source = 'mock' and excluded.source = 'ameria'`;
 }

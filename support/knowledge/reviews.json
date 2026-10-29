@@ -26,16 +26,16 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "1856d4eaa86cf40ac0fd7a84137ba6b30505ea84b04a8f3ac54f68469bc792b0",
-      "note": "Reviewed shared English copy changes against overview: browsing, first-region confirmation and editorial behavior are unchanged; pricing details are covered in pricing-and-plans."
+      "revision": "7d2dccdf92bbe8d60ca88323ac8b8eba3ee5046536e4b989d8e96560659b94e9",
+      "note": "Reviewed first-visit location copy and discovery behavior: city or area sets up event filters, maps and recommendations; public browsing remains accessible; billing is separate and does not change these workflows."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
       "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
     },
     "app-roles": {
-      "revision": "ad99fed83e77c085c351bfd90f990ebdec069e45267cdb47e0de42b223f63e91",
-      "note": "Reviewed role routing and notice filtering: public home shows consumer access, owner area shows owner access; role permissions and role switching are unchanged."
+      "revision": "b5147169eead9dd80c3c5012198718fe7998314afc010ef8109ade38030900fe",
+      "note": "Reviewed user and owner semantics: both plan catalogs use the same bank-verified country; role permissions, role switching and bookings on behalf of clients are unaffected."
     },
     "account-and-booking": {
       "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
@@ -54,8 +54,8 @@
       "note": "Reviewed the home-page diff and My places entry: region confirmation is nonblocking and changes the public discovery section only; account booking filters, guest management links and historical booking access remain unchanged."
     },
     "pricing-and-plans": {
-      "revision": "958a8d96df36d49641ad545eef9d8b0b931c72497ef7cd2fd36cd5149d1473b9",
-      "note": "Reviewed subscription cards and region notification: only current catalog prices are shown, no standard comparison or future price promise; notice filters by route area and links to that catalog. Access end dates, explicit payment and checkout quotes remain intact."
+      "revision": "3f93a17afc1b7b60e4d21c2b1f414fa311238318429d7489d8edf5c036211284",
+      "note": "Reviewed code and DB regression evidence: issuer country is bank-only, fixed after the first valid successful subscription payment; first quote and existing access remain intact; selected locations serve discovery only; no country-change UI or alerts; standard quotes until bank evidence exists."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "46bfd5946c5c2f8c6e1a53211db8580c0d5ac6846f0bfe0d61ea80b99fbc7c4b",
-    "note": "Reviewed full diff: presentation-only subscription clarification, current plan cards own prices, area-specific access notice links to plans. Updated pricing explanation; overview and roles remain accurate. No billing, pricing-policy, checkout, localization publication or other workflow changes."
+    "revision": "c53707e88aba10d33e44e31f3762b084e95b9ca20f15ecd9ab64132ffeee141f",
+    "note": "Reviewed client, bank parser, checkout, migration and support diff. Location no longer controls prices or emits billing notices. First verified issuer country affects future quotes only; no historical backfill, residence inference or user country-change endpoint. Current payment snapshots, paid access, gifts and legacy callbacks remain intact. Deployment has explicit merchant verification checks."
   }
 }

@@ -1,4 +1,5 @@
 import { config } from '../config';
+import { normalizeBillingCountry } from '../shared/subscription-pricing';
 
 /**
  * AmeriaBank vPOS 3.1 REST client. Merchant credentials live ONLY here
@@ -25,6 +26,7 @@ type VposInitResponse = {
 };
 
 type VposDetailsResponse = {
+  BankInfo?: { BankCountryCode?: unknown } | null;
   PaymentID?: string;
   Amount?: number;
   Currency?: string;
@@ -80,8 +82,7 @@ export type InitPaymentInput = {
 };
 
 export type InitPaymentResult =
-  | { ok: true; paymentId: string; redirectUrl: string }
-  | { ok: false; error: string };
+  { ok: true; paymentId: string; redirectUrl: string } | { ok: false; error: string };
 
 export async function initPayment(input: InitPaymentInput): Promise<InitPaymentResult> {
   try {
@@ -118,6 +119,7 @@ export type PaymentDetails = {
   currency?: string;
   orderId?: number;
   state: string;
+  issuerCountry?: string | null;
 };
 
 export async function getPaymentDetails(paymentId: string): Promise<PaymentDetails> {
@@ -128,13 +130,17 @@ export async function getPaymentDetails(paymentId: string): Promise<PaymentDetai
   });
   const orderStatus = Number(res.OrderStatus);
   // vPOS 3.1 table 2: OrderStatus 2 = deposited (captured). One-step ends here.
-  const paid = orderStatus === 2 || res.PaymentState === 'payment_deposited';
+  const paid =
+    res.ResponseCode === '00' && (orderStatus === 2 || res.PaymentState === 'payment_deposited');
   return {
     paid,
+    // Only explicit valid ISO alpha-2 issuer data is accepted. No IP/currency/name fallback.
+    issuerCountry: normalizeBillingCountry(res.BankInfo?.BankCountryCode),
     amount: res.Amount,
     currency: res.Currency,
     orderId: res.OrderID != null ? Number(res.OrderID) : undefined,
-    state: res.PaymentState ?? `OrderStatus=${res.OrderStatus ?? '?'} rc=${res.ResponseCode ?? '?'}`,
+    state:
+      res.PaymentState ?? `OrderStatus=${res.OrderStatus ?? '?'} rc=${res.ResponseCode ?? '?'}`,
   };
 }
 

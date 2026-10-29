@@ -715,23 +715,17 @@
     "downgrade": "Switch to Free",
     "regional": {
       "title": "Your region",
-      "hint": "Subscription prices are recalculated when you change your region. Current prices for the selected region are shown below, in USD. You can change your region here or on the home page. A city or area is enough; no street address is needed.",
-      "changedTitle": "Your subscription region has changed",
-      "understood": "Got it",
       "subscribeAgain": "Subscribe again",
       "monthly": "{{price}}/month",
       "errors": {
-        "region_required": "Choose your city or area before subscribing so we can show the right regional price.",
+        "region_required": "Choose your city or area to complete your profile before subscribing.",
         "subscription_still_active": "This subscription is still active. You can subscribe again after the current period ends.",
         "checkout_in_progress": "A payment is already in progress. Finish it or retry that plan after 30 minutes.",
         "subscription_price_changed": "The price has changed. Review the updated prices and try again.",
         "invalid_region": "Choose a valid region.",
-        "load_failed": "Could not load current prices. Refresh this page to try again.",
+        "load_failed": "Could not load current plans. Refresh this page to try again.",
         "payment_failed": "Could not start payment. Try again."
-      },
-      "accessPreserved": "Your {{plan}} access stays active until {{date}}. You can subscribe again when the current period ends. Nothing is charged now and automatic renewal is off.",
-      "viewPlans": "View subscription plans",
-      "pricesUpdated": "Subscription prices have been updated for your selected region. See the Subscription page for current prices."
+      }
     },
     "billing": {
       "title": "Billing & renewal",
@@ -1191,7 +1185,12 @@
     "chooseFromList": "Choose country and city",
     "choose": "Choose location",
     "current": "Current location",
-    "useGps": "Use my current location"
+    "useGps": "Use my current location",
+    "setupTitle": "Choose your location",
+    "setupSuggestion": "Is {{region}} your location? Confirm it or choose your city or area to set up event filters, maps and recommendations. A street address is not needed.",
+    "setupMissing": "Choose your city or area to set up event filters, maps and recommendations. Use your location or select an area on the map.",
+    "setupHint": "Your city or area helps us show nearby events, set up maps and make recommendations. You can change it here or on the home page. A street address is not needed.",
+    "setupRequired": "Choose your city or area to complete your profile before subscribing."
   },
   "browse": {
     "categoryHint": "Find a service to book or an event to attend.",

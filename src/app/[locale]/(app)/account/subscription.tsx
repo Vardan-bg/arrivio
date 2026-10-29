@@ -13,7 +13,6 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { SubscriptionRegion } from '@/components/subscription-region';
-import { RegionChangeExplanation } from '@/components/region-change-notification';
 import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
@@ -177,10 +176,6 @@ export default function AccountSubscriptionScreen() {
   const promoDaysLeft = promo?.expires_at ? daysUntil(promo.expires_at, loadedAt) : 0;
   const promoGrantIn = promo?.grant_at ? daysUntil(promo.grant_at, loadedAt) : 0;
   const showPromoBilling = promoState === 'pending' || promoState === 'active';
-  // Legacy payments and access gifts have no payment snapshot, but their
-  // existing end date must stay visible independently of current catalog prices.
-  const showRenewalExplanation =
-    isPaidPlan && !planEnded && planEndsAt && accountRegion?.countryCode;
   const money = new Intl.NumberFormat(i18n.resolvedLanguage ?? 'en', {
     style: 'currency',
     currency: 'USD',
@@ -273,17 +268,6 @@ export default function AccountSubscriptionScreen() {
             {accountRegion ? (
               <ThemedView style={[styles.billingCard, { borderColor: theme.border }]}>
                 <SubscriptionRegion region={accountRegion} />
-                {showRenewalExplanation ? (
-                  <RegionChangeExplanation
-                    notice={{
-                      kind,
-                      planName: currentPlanName,
-                      accessUntil: planEndsAt!,
-                      nextPrice: Number(currentPlan?.price_monthly ?? 0),
-                      currency: 'USD',
-                    }}
-                  />
-                ) : null}
               </ThemedView>
             ) : null}
 

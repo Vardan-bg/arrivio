@@ -141,6 +141,9 @@ describe('regional subscription screen', () => {
     const view = await render(<AccountSubscriptionScreen />);
     expect(await view.findByText('$14.00/month')).toBeTruthy();
     expect(view.queryByText(/standard .*month/)).toBeNull();
+    expect(
+      view.queryByText(/regional|recalculated|selected region|subscription region/i),
+    ).toBeNull();
     expect(view.getByText('$0.00/month')).toBeTruthy();
     expect(mockLocation.syncRegion.mock.invocationCallOrder[0]).toBeLessThan(
       jest.mocked(getAccountPlans).mock.invocationCallOrder[0],
@@ -204,9 +207,7 @@ describe('regional subscription screen', () => {
     const view = await render(<AccountSubscriptionScreen />);
     expect(await view.findByText('Shared region picker')).toBeTruthy();
     expect(
-      view.getByText(
-        'Choose your city or area before subscribing so we can show the right regional price.',
-      ),
+      view.getByText('Choose your city or area to complete your profile before subscribing.'),
     ).toBeTruthy();
     await fireEvent.press(view.getByLabelText('Upgrade to Premium'));
     expect(mockPaySubscription).not.toHaveBeenCalled();
@@ -235,9 +236,10 @@ describe('regional subscription screen', () => {
       .mocked(getAccountRegion)
       .mockResolvedValue({ region: { countryCode: 'US', city: 'Boston', source: 'ip' } });
     const view = await render(<AccountSubscriptionScreen />);
-    expect(await view.findByText(/Your Business access stays active until/)).toBeTruthy();
+    expect(await view.findByText('Billing & renewal')).toBeTruthy();
+    expect(view.queryByText(/Your Business access stays active until/)).toBeNull();
     expect(view.queryByText(/Your next subscription will cost/)).toBeNull();
-    expect(view.getByText(/Nothing is charged now and automatic renewal is off/)).toBeTruthy();
+    expect(view.queryByText(/regional price|selected region|standard .*month/i)).toBeNull();
     expect(view.queryByLabelText('Upgrade to Premium')).toBeNull();
     expect(view.queryByLabelText('Subscribe again')).toBeNull();
     expect(mockPaySubscription).not.toHaveBeenCalled();
@@ -272,9 +274,10 @@ describe('regional subscription screen', () => {
         ]);
       }
       const view = await render(<AccountSubscriptionScreen />);
-      expect(await view.findByText(/Your Business access stays active until/)).toBeTruthy();
+      expect(await view.findByText('Billing & renewal')).toBeTruthy();
+      expect(view.queryByText(/Your Business access stays active until/)).toBeNull();
       expect(view.queryByText(/Your next subscription will cost/)).toBeNull();
-      expect(view.getByText(/Nothing is charged now and automatic renewal is off/)).toBeTruthy();
+      expect(view.queryByText(/regional price|selected region|standard .*month/i)).toBeNull();
       expect(mockPaySubscription).not.toHaveBeenCalled();
     },
   );
@@ -330,7 +333,7 @@ describe('regional subscription screen', () => {
     mockLocation.syncRegion.mockRejectedValue(new Error('Offline'));
     const view = await render(<AccountSubscriptionScreen />);
     expect(
-      await view.findByText('Could not load current prices. Refresh this page to try again.'),
+      await view.findByText('Could not load current plans. Refresh this page to try again.'),
     ).toBeTruthy();
     expect(view.queryByLabelText('Upgrade to Premium')).toBeNull();
   });

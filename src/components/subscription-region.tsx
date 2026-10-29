@@ -10,14 +10,14 @@ export function SubscriptionRegion({ region }: { region: AccountRegion }) {
   const { t } = useTranslation();
   return (
     <View style={{ gap: Spacing.two }}>
-      <ThemedText type="smallBold">{t('account.regional.title')}</ThemedText>
+      <ThemedText type="smallBold">{t('location.setupTitle')}</ThemedText>
       <LocationChip />
       <ThemedText type="small" themeColor="textSecondary">
-        {t('account.regional.hint')}
+        {t('location.setupHint')}
       </ThemedText>
       {!region.countryCode ? (
         <ThemedText accessibilityRole="alert">
-          {t('account.regional.errors.region_required')}
+          {t('location.setupRequired')}
         </ThemedText>
       ) : null}
     </View>

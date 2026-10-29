@@ -9,7 +9,8 @@ import { syncSubscriptionPromotions } from '../lib/subscription-promo';
 import {
   CHECKOUT_TTL_MINUTES,
   getAccountRegion,
-  regionChangeNotices,
+  getBillingCountry,
+  recordBillingCountry,
   lockSubscriptionAccount,
 } from '../lib/subscription-pricing';
 import {
@@ -84,10 +85,10 @@ export async function accountRoutes(app: FastifyInstance) {
       const plans = await sql<PlanRow[]>`
         select id, name, kind, price_monthly, commission_rate, flat_fee, feature_list
         from subscription_plans where kind = ${kind} order by sort_order`;
-      const region = await getAccountRegion(request.userId);
+      const country = await getBillingCountry(request.userId);
       return {
         plans: plans.map((plan) => {
-          const pricing = quoteSubscriptionPrice(plan.price_monthly, region.countryCode);
+          const pricing = quoteSubscriptionPrice(plan.price_monthly, country);
           return {
             ...plan,
             base_price_monthly: pricing.baseAmount,
@@ -121,17 +122,13 @@ export async function accountRoutes(app: FastifyInstance) {
     }
     const result = await sql.begin(async (tx) => {
       await lockSubscriptionAccount(tx, request.userId);
-      const previous = await getAccountRegion(request.userId, tx);
       await tx`
           insert into account_regions (owner_id, country_code, city, source)
           values (${request.userId}, ${countryCode}, ${city}, ${source})
           on conflict (owner_id) do update set country_code = excluded.country_code,
             city = excluded.city, source = excluded.source, updated_at = now()`;
-      const notices =
-        previous.countryCode !== countryCode
-          ? await regionChangeNotices(tx, request.userId, countryCode)
-          : [];
-      return { region: { countryCode, city, source }, notices };
+      // Keep the response shape for older clients; location changes never affect billing.
+      return { region: { countryCode, city, source }, notices: [] };
     });
     return result;
   });
@@ -233,11 +230,12 @@ export async function accountRoutes(app: FastifyInstance) {
         await lockSubscriptionAccount(tx, request.userId);
         const region = await getAccountRegion(request.userId, tx);
         if (!region.countryCode) return { error: 'region_required' };
+        const country = await getBillingCountry(request.userId, tx);
         const [active] = await tx`select plan_id from account_subscriptions
           where owner_id = ${request.userId} and kind = ${plan.kind}
             and plan_id = ${planId} and expires_at > now()`;
         if (active) return { error: 'subscription_still_active' };
-        const pricing = quoteSubscriptionPrice(plan.price_monthly, region.countryCode);
+        const pricing = quoteSubscriptionPrice(plan.price_monthly, country);
         if (!matchesSubscriptionQuote(request.body?.quote, pricing)) {
           return { error: 'subscription_price_changed' };
         }
@@ -313,11 +311,12 @@ export async function accountRoutes(app: FastifyInstance) {
         await lockSubscriptionAccount(tx, request.userId);
         const region = await getAccountRegion(request.userId, tx);
         if (!region.countryCode) return { error: 'region_required' };
+        const country = await getBillingCountry(request.userId, tx);
         const [active] = await tx`select plan_id from account_subscriptions
           where owner_id = ${request.userId} and kind = ${plan.kind}
             and plan_id = ${planId} and expires_at > now()`;
         if (active) return { error: 'subscription_still_active' };
-        const pricing = quoteSubscriptionPrice(plan.price_monthly, region.countryCode);
+        const pricing = quoteSubscriptionPrice(plan.price_monthly, country);
         if (!matchesSubscriptionQuote(request.body?.quote, pricing)) {
           return { error: 'subscription_price_changed' };
         }
@@ -331,14 +330,16 @@ export async function accountRoutes(app: FastifyInstance) {
             paid_pricing = ${tx.json(pricing)}
           where owner_id = ${request.userId} and kind = ${plan.kind}
           returning *`;
-        await tx`
+        const [intent] = await tx<{ id: string }[]>`
           insert into payment_intents
             (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, payment_id, status,
              pricing_base_amount, pricing_coefficient, billing_country_code, pricing_version)
           values
             (${request.userId}, ${planId}, ${plan.kind}, 'web', ${pricing.amount}, ${pricing.currency},
              ${crypto.randomInt(1000000, 9999999)}, 'mock_' || gen_random_uuid()::text, 'completed',
-             ${pricing.baseAmount}, ${pricing.coefficient}, ${pricing.countryCode}, ${pricing.version})`;
+             ${pricing.baseAmount}, ${pricing.coefficient}, ${pricing.countryCode}, ${pricing.version}) returning id`;
+        // The mock gateway simulates a US issuer, never the user's map selection.
+        await recordBillingCountry(tx, request.userId, 'US', 'mock', intent.id);
         return { subscription: rows[0], pricing };
       });
       if ('error' in result) return reply.code(409).send({ error: result.error });

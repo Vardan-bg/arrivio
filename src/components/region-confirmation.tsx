@@ -23,15 +23,12 @@ export function RegionConfirmation() {
       edges={['left', 'right', 'bottom']}
       style={styles.position}
     >
-      <ThemedView
-        style={[styles.card, { borderColor: theme.border }]}
-        testID="region-confirmation"
-      >
-        <ThemedText type="smallBold">{t('location.confirmTitle')}</ThemedText>
+      <ThemedView style={[styles.card, { borderColor: theme.border }]} testID="region-confirmation">
+        <ThemedText type="smallBold">{t('location.setupTitle')}</ThemedText>
         <ThemedText type="small">
           {suggestion
-            ? t('location.confirmSuggestion', { region: suggestion })
-            : t('location.confirmMissing')}
+            ? t('location.setupSuggestion', { region: suggestion })
+            : t('location.setupMissing')}
         </ThemedText>
         <View style={styles.actions}>
           {location.countryCode ? (

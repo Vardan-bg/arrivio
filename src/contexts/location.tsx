@@ -15,7 +15,6 @@ import { getAccountRegion, setAccountRegion } from '@/lib/api/account';
 import { COUNTRIES } from '@/lib/constants/countries';
 import { selectedRegion } from '@/lib/location-region';
 import { reverseGeocode } from '@/lib/geocode';
-import type { RegionChangeNotice } from '@/lib/subscription-pricing';
 import { detectIpRegion } from '@/lib/ip-region';
 
 export type UserLocation = {
@@ -53,8 +52,6 @@ type LocationContextValue = {
   confirmRegion: () => void;
   regionConfirmed: boolean;
   syncRegion: () => Promise<void>;
-  regionNotices: RegionChangeNotice[];
-  dismissRegionNotices: () => void;
 };
 
 const LocationContext = createContext<LocationContextValue | null>(null);
@@ -63,11 +60,6 @@ export function LocationProvider({ children }: PropsWithChildren) {
   const { user } = useAuth();
   const [location, setLocation] = useState<UserLocation>(DEFAULT_LOCATION);
   const [locating, setLocating] = useState(true);
-  const [noticeBatch, setNoticeBatch] = useState<{
-    userId: string;
-    notices: RegionChangeNotice[];
-  } | null>(null);
-  const regionNotices = noticeBatch?.userId === user?.id ? (noticeBatch?.notices ?? []) : [];
   const currentUser = useRef(user?.id);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const lastSynced = useRef('');
@@ -233,13 +225,8 @@ export function LocationProvider({ children }: PropsWithChildren) {
       .then(async () => {
         if (currentUser.current !== userId) return;
         if (selection) {
-          const response = await setAccountRegion(selection);
+          await setAccountRegion(selection);
           if (currentUser.current !== userId) return;
-          // A queued city/source correction must not discard the country notice.
-          // A newer choice of another country does make that response obsolete.
-          if (response.notices.length && pending.current?.countryCode === selection.countryCode) {
-            setNoticeBatch({ userId, notices: response.notices });
-          }
         } else {
           const { region } = await getAccountRegion();
           if (currentUser.current !== userId) return;
@@ -287,8 +274,6 @@ export function LocationProvider({ children }: PropsWithChildren) {
         confirmRegion,
         regionConfirmed: selectedRegion(location) !== null,
         syncRegion,
-        regionNotices,
-        dismissRegionNotices: () => setNoticeBatch(null),
       }}
     >
       {children}

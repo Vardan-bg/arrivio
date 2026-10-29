@@ -5,7 +5,7 @@ import { config } from '../config';
 import { bookTicketTx, type TicketRow } from '../lib/booking';
 import { calculateFeesStatic } from '../lib/fees';
 import { getPaymentDetails, initPayment, refundPayment } from '../lib/ameria';
-import { lockSubscriptionAccount } from '../lib/subscription-pricing';
+import { lockSubscriptionAccount, recordBillingCountry } from '../lib/subscription-pricing';
 
 type IntentStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
@@ -222,7 +222,8 @@ export async function paymentRoutes(app: FastifyInstance) {
       );
     }
 
-    const paymentId = paymentID ?? current.payment_id;
+    // The browser cannot substitute a different gateway payment for this intent.
+    const paymentId = current.payment_id ?? paymentID;
     if (!paymentId) {
       await sql`update payment_intents set status = 'failed', error = 'Missing payment id' where id = ${current.id}`;
       return reply.redirect(appRedirect(current, 'failed', 'Missing payment id'));
@@ -237,13 +238,30 @@ export async function paymentRoutes(app: FastifyInstance) {
       await sql`update payment_intents set status = 'failed', error = ${msg} where id = ${current.id}`;
       return reply.redirect(appRedirect(current, 'failed', 'Could not verify payment'));
     }
+    if (
+      (details.orderId != null && details.orderId !== Number(current.order_id)) ||
+      (!config.ameria.testOverride &&
+        details.currency != null &&
+        ![
+          current.currency,
+          ({ USD: '840', AMD: '051', EUR: '978', RUB: '643' } as Record<string, string>)[
+            current.currency
+          ],
+        ].includes(details.currency))
+    ) {
+      await sql`update payment_intents set status = 'failed', error = 'Payment identity mismatch' where id = ${current.id}`;
+      return reply.redirect(appRedirect(current, 'failed', 'Payment identity mismatch'));
+    }
     if (!details.paid) {
       await sql`update payment_intents set status = 'failed', error = ${details.state} where id = ${current.id}`;
       return reply.redirect(appRedirect(current, 'failed', 'Payment not completed'));
     }
     // Amount check (skipped in sandbox override mode, where the bank charges 10 AMD).
     if (!config.ameria.testOverride && details.amount != null) {
-      if (Math.abs(Number(details.amount) - Number(current.amount)) > 0.005) {
+      if (
+        !Number.isFinite(Number(details.amount)) ||
+        Math.abs(Number(details.amount) - Number(current.amount)) > 0.005
+      ) {
         await sql`update payment_intents set status = 'failed', error = 'Amount mismatch' where id = ${current.id}`;
         return reply.redirect(appRedirect(current, 'failed', 'Payment amount mismatch'));
       }
@@ -275,6 +293,23 @@ export async function paymentRoutes(app: FastifyInstance) {
       try {
         await sql.begin(async (tx) => {
           await lockSubscriptionAccount(tx, payerUserId);
+          // Retain the accepted quote for this period. Bank country only affects future quotes.
+          // Missing/invalid issuer data grants no regional price on subsequent purchases.
+          if (
+            details.orderId === Number(current.order_id) &&
+            details.amount != null &&
+            Math.abs(Number(details.amount) - Number(current.amount)) <= 0.005 &&
+            details.currency != null &&
+            !config.ameria.testOverride
+          ) {
+            await recordBillingCountry(
+              tx,
+              payerUserId,
+              details.issuerCountry ?? null,
+              'ameria',
+              current.id,
+            );
+          }
           const now = new Date();
           const end = new Date(now.getTime() + 30 * 86400000);
           const kind = current.subscription_kind === 'consumer' ? 'consumer' : 'owner';

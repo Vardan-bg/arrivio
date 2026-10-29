@@ -35,6 +35,12 @@ async function setCountry(countryCode: unknown, city: string | null = null, sour
   });
 }
 
+// Fixture represents a country already verified by the payment provider.
+async function setBankCountry(country: string) {
+  await sql`insert into account_billing_countries (owner_id, country_code, source)
+    values (${user.id}, ${country}, 'ameria') on conflict (owner_id) do nothing`;
+}
+
 async function plans(kind = 'owner'): Promise<QuotedPlan[]> {
   const response = await (
     await getApp()
@@ -119,10 +125,12 @@ describe('regional subscription checkout and region changes', () => {
     expect(initPayment).not.toHaveBeenCalled();
   });
 
-  it('uses the selected country for both product kinds without duplicating plans or requiring a street address', async () => {
+  it('uses a verified bank country for both products independently of selected location', async () => {
     const before = await sql`select id, price_monthly from subscription_plans order by id`;
     expect((await setCountry(' am ', 'Yerevan', 'gps')).statusCode).toBe(200);
     expect(await region()).toEqual({ countryCode: 'AM', city: 'Yerevan', source: 'gps' });
+    await setBankCountry('AM');
+    await setCountry('US');
     for (const kind of ['owner', 'consumer']) {
       for (const plan of await plans(kind)) {
         expect(plan.pricing).toEqual(quoteSubscriptionPrice(plan.base_price_monthly, 'AM'));
@@ -141,6 +149,7 @@ describe('regional subscription checkout and region changes', () => {
     'lists the complete user and owner launch catalogs in %s',
     async (country, personal, pro, business) => {
       await setCountry(country);
+      await setBankCountry(country);
       const consumer = await plans('consumer');
       const owner = await plans('owner');
       for (const [catalog, expected] of [
@@ -202,6 +211,7 @@ describe('regional subscription checkout and region changes', () => {
       await setCountry('US');
       const standard = (await plans()).find((p) => p.id === 'premium')!;
       await setCountry('AM');
+      await setBankCountry('AM');
       expect((await purchase(path, standard.id, standard.pricing)).statusCode).toBe(409);
       const actual = (await plans()).find((p) => p.id === 'premium')!;
       const forged = await purchase(path, actual.id, {
@@ -217,6 +227,7 @@ describe('regional subscription checkout and region changes', () => {
 
   it('passes the server amount to the bank and freezes the full price snapshot', async () => {
     await setCountry('AM');
+    await setBankCountry('AM');
     const premium = (await plans()).find((p) => p.id === 'premium')!;
     const response = await purchase('initiate', premium.id, premium.pricing);
     expect(response.statusCode, response.body).toBe(200);
@@ -247,36 +258,22 @@ describe('regional subscription checkout and region changes', () => {
     expect(initPayment).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves both paid periods and access, and notifies with each new regional price', async () => {
+  it('preserves both paid periods and bank prices when discovery country changes', async () => {
     await setCountry('AM');
+    await setBankCountry('AM');
     for (const plan of ['premium', 'consumer_premium']) {
       expect((await purchase('mock-pay', plan)).statusCode).toBe(200);
     }
     const before =
       await sql`select * from account_subscriptions where owner_id = ${user.id} order by kind`;
-    const count = await sql`select id from payment_intents where user_id = ${user.id}`;
+    const prices = await plans();
     const changed = await setCountry('IN', 'Delhi');
-    expect(changed.statusCode).toBe(200);
-    const notices = changed.json().notices;
-    expect(notices).toHaveLength(2);
-    for (const notice of notices) {
-      const subscription = before.find((row) => row.kind === notice.kind)!;
-      const plan = (await plans(notice.kind)).find((row) => row.id === subscription.plan_id)!;
-      expect(new Date(notice.accessUntil).toISOString()).toBe(
-        new Date(subscription.expires_at).toISOString(),
-      );
-      expect(notice.nextPrice).toBe(plan.price_monthly);
-      expect(notice.currency).toBe('USD');
-      expect((await getEntitlements(user.id, notice.kind)).planId).toBe(subscription.plan_id);
-    }
+    expect(changed.json().notices).toEqual([]);
+    expect(await plans()).toEqual(prices);
     expect(
       await sql`select * from account_subscriptions where owner_id = ${user.id} order by kind`,
     ).toEqual(before);
-    expect(await sql`select id from payment_intents where user_id = ${user.id}`).toEqual(count);
     expect(initPayment).not.toHaveBeenCalled();
-    // A same-country city correction or repeat sync must not repeat the alert.
-    expect((await setCountry('IN', 'Mumbai', 'gps')).json().notices).toEqual([]);
-    expect((await setCountry('IN', 'Mumbai', 'gps')).json().notices).toEqual([]);
   });
 
   it('does not notify free or expired accounts, and permits correction of the selected region', async () => {
@@ -287,8 +284,9 @@ describe('regional subscription checkout and region changes', () => {
     expect(await region()).toEqual({ countryCode: 'US', city: null, source: 'manual' });
   });
 
-  it('blocks early repurchase without shortening access, then allows resubscription at the new price after expiry', async () => {
+  it('blocks early repurchase without shortening access, then allows resubscription at the fixed bank price after expiry', async () => {
     await setCountry('AM');
+    await setBankCountry('AM');
     await purchase('mock-pay', 'premium');
     await setCountry('US');
     for (const path of ['initiate', 'mock-pay'] as const) {
@@ -301,8 +299,8 @@ describe('regional subscription checkout and region changes', () => {
     const response = await purchase('mock-pay', plan.id, plan.pricing);
     expect(response.statusCode, response.body).toBe(200);
     expect(response.json().subscription.paid_pricing).toEqual(plan.pricing);
-    expect(response.json().subscription.paid_pricing.countryCode).toBe('US');
-    expect(response.json().pricing.amount).toBe(plan.base_price_monthly);
+    expect(response.json().subscription.paid_pricing.countryCode).toBe('AM');
+    expect(response.json().pricing.amount).toBe(plan.price_monthly);
   });
 
   it('keeps the saved amount after a catalog and selected-region change, including repeated callbacks', async () => {
@@ -310,6 +308,7 @@ describe('regional subscription checkout and region changes', () => {
     planIds.push(planId);
     await sql`insert into subscription_plans (id, name, kind, price_monthly) values (${planId}, 'Regional test', 'owner', 9.99)`;
     await setCountry('AM');
+    await setBankCountry('AM');
     const started = await purchase('initiate', planId);
     const { orderId, pricing } = started.json();
     await sql`update subscription_plans set price_monthly = 200 where id = ${planId}`;
@@ -349,7 +348,7 @@ describe('regional subscription checkout and region changes', () => {
     await setCountry('AM');
     const { orderId } = (await purchase('initiate', planId)).json();
     // Reproduce an intent saved by the previous backend before this rollout.
-    await sql`update payment_intents set amount = 6.99, pricing_version = 'regional-2026-10-v1' where user_id = ${user.id}`;
+    await sql`update payment_intents set amount = 6.99, billing_country_code = 'AM', pricing_coefficient = 0.7, pricing_version = 'regional-2026-10-v1' where user_id = ${user.id}`;
     await sql`update subscription_plans set price_monthly = 20 where id = ${planId}`;
     await setCountry('US');
     vi.mocked(initPayment).mockClear();
@@ -385,6 +384,7 @@ describe('regional subscription checkout and region changes', () => {
 
   it('rejects a bank amount differing from the regional intent', async () => {
     await setCountry('AM');
+    await setBankCountry('AM');
     const { orderId, pricing } = (await purchase('initiate', 'premium')).json();
     vi.mocked(getPaymentDetails).mockResolvedValue({
       paid: true,
@@ -404,5 +404,126 @@ describe('regional subscription checkout and region changes', () => {
     });
     expect(new URL(callback.headers.location!).searchParams.get('status')).toBe('failed');
     expect((await getEntitlements(user.id, 'owner')).planId).toBe('free');
+  });
+  async function bankCallback(orderId: number) {
+    return (await getApp()).inject({
+      method: 'GET',
+      url:
+        '/api/payments/ameria/callback?orderID=' +
+        orderId +
+        '&paymentID=untrusted-browser-id&resposneCode=00',
+    });
+  }
+
+  it('fixes the first bank country, keeps the accepted first price, and ignores later locations and cards', async () => {
+    await setCountry('IN', 'Delhi');
+    const first = (await purchase('initiate', 'premium')).json();
+    expect(first.pricing.countryCode).toBeNull();
+    expect(first.pricing.amount).toBe(20);
+    vi.mocked(getPaymentDetails).mockResolvedValue({
+      paid: true,
+      amount: 20,
+      currency: '840',
+      orderId: first.orderId,
+      state: 'payment_deposited',
+      issuerCountry: 'IN',
+    });
+    for (let i = 0; i < 2; i++)
+      expect(
+        new URL((await bankCallback(first.orderId)).headers.location!).searchParams.get('status'),
+      ).toBe('success');
+    expect(getPaymentDetails).toHaveBeenCalledOnce();
+    expect(getPaymentDetails).toHaveBeenCalledWith('regional-bank-payment');
+    const [saved] = await sql`select * from account_billing_countries where owner_id = ${user.id}`;
+    expect(saved).toMatchObject({ country_code: 'IN', source: 'ameria' });
+    const [paid] =
+      await sql`select paid_pricing from account_subscriptions where owner_id = ${user.id} and kind = 'owner'`;
+    expect(paid.paid_pricing).toEqual(first.pricing);
+    await setCountry('US', 'Boston');
+    expect((await plans()).find((p) => p.id === 'premium')?.price_monthly).toBe(10);
+    expect((await plans('consumer')).find((p) => p.id === 'consumer_premium')?.price_monthly).toBe(
+      1.5,
+    );
+    await sql`update account_subscriptions set expires_at = now() - interval '1 day' where owner_id = ${user.id}`;
+    const second = (await purchase('initiate', 'premium')).json();
+    expect(second.pricing.amount).toBe(10);
+    vi.mocked(getPaymentDetails).mockResolvedValue({
+      paid: true,
+      amount: 10,
+      currency: 'USD',
+      orderId: second.orderId,
+      state: 'payment_deposited',
+      issuerCountry: 'US',
+    });
+    expect(
+      new URL((await bankCallback(second.orderId)).headers.location!).searchParams.get('status'),
+    ).toBe('success');
+    const [unchanged] =
+      await sql`select * from account_billing_countries where owner_id = ${user.id}`;
+    expect(unchanged).toEqual(saved);
+  });
+
+  it.each([undefined, null, 'XX'])(
+    'keeps standard prices when the gateway does not return a valid country (%s)',
+    async (issuerCountry) => {
+      await setCountry('IN');
+      const first = (await purchase('initiate', 'premium')).json();
+      vi.mocked(getPaymentDetails).mockResolvedValue({
+        paid: true,
+        amount: first.pricing.amount,
+        currency: 'USD',
+        orderId: first.orderId,
+        state: 'payment_deposited',
+        issuerCountry,
+      });
+      expect(
+        new URL((await bankCallback(first.orderId)).headers.location!).searchParams.get('status'),
+      ).toBe('success');
+      expect(
+        await sql`select * from account_billing_countries where owner_id = ${user.id}`,
+      ).toHaveLength(0);
+      expect((await plans()).find((p) => p.id === 'premium')?.pricing.countryCode).toBeNull();
+    },
+  );
+
+  it('does not trust country information from a failed or unrelated bank transaction', async () => {
+    await setCountry('IN');
+    const first = (await purchase('initiate', 'premium')).json();
+    vi.mocked(getPaymentDetails).mockResolvedValue({
+      paid: true,
+      amount: first.pricing.amount,
+      currency: 'USD',
+      orderId: first.orderId + 1,
+      state: 'payment_deposited',
+      issuerCountry: 'IN',
+    });
+    expect(
+      new URL((await bankCallback(first.orderId)).headers.location!).searchParams.get('status'),
+    ).toBe('failed');
+    expect(
+      await sql`select * from account_billing_countries where owner_id = ${user.id}`,
+    ).toHaveLength(0);
+    expect((await getEntitlements(user.id, 'owner')).planId).toBe('free');
+  });
+
+  it('keeps unverified country declarations and direct database writes out of billing', async () => {
+    await setCountry('IN');
+    expect((await plans()).find((p) => p.id === 'premium')?.price_monthly).toBe(20);
+    await expect(
+      sql.begin(async (tx) => {
+        await tx`select set_config('request.jwt.claim.sub', ${user.id}, true)`;
+        await tx`set local role authenticated`;
+        await tx`insert into account_billing_countries (owner_id, country_code, source) values (${user.id}, 'IN', 'ameria')`;
+      }),
+    ).rejects.toThrow(/row-level security|permission denied/);
+    const response = await (
+      await getApp()
+    ).inject({
+      method: 'PUT',
+      url: '/api/account/billing-country',
+      headers: auth(user.token),
+      payload: { countryCode: 'IN' },
+    });
+    expect(response.statusCode).toBe(404);
   });
 });
