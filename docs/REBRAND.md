@@ -111,6 +111,23 @@ failure leaves the existing servers running. Diagnostics are in
 ID is read from `supabase/config.toml`; renaming that ID would select different
 Docker containers/volumes and is not part of a branding change.
 
+The launcher shows four startup stages, per-service colored HTTP readiness and
+the last log lines when startup fails. In a normal console it then offers a menu:
+`R` restarts both services, `B` only the backend, `F` only the frontend, `1`/`2`
+show their latest logs, `S` refreshes status and `O` opens the website. Enter the
+letter/number and press Enter. `Q` returns to the regular shell while the servers
+keep running. Hidden workers receive empty redirected stdin so Expo/tsx cannot
+consume input intended for the menu or the shell.
+
+Use `-Target backend` or `-Target frontend` to restart only that service on the
+first launch. Use `-NoInteractive` for a one-shot restart that returns immediately
+after readiness checks (exit code 1 on failure); redirected input/output also
+disables the menu automatically. `-Mode backend` and `-Mode frontend` are internal
+foreground worker modes, rather than service selection options. Logs remain in
+`.tmp/backend-restart.log`, `.tmp/frontend-restart.log` and matching `.err.log`
+files. Regression checks: `powershell -NoProfile -File
+scripts/tests/restart-console.test.ps1` and `scripts/tests/local-supabase.test.ps1`.
+
 Remaining former-name references are limited to these explicit purposes:
 
 - Existing database trigger channels, session settings and advisory-lock names;

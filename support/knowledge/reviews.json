@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "253f31d9d10a65076852f4686a3591e3ee4739d03a0837723fbc66247cf47df4",
-    "note": "Reviewed launch pricing for all five catalog rows and both independent subscription kinds. Added half-dollar regional rounding and accurate price comparison labels; access permissions, entitlements, paid expiry, renewal behavior, event prices and saved payment amounts are unchanged. Updated pricing knowledge and the dated pricing rationale."
+    "revision": "cf791b63157ddfb0208154cd8de1f182c867db0a8367a620570e913841b97a7f",
+    "note": "Reviewed local restart launcher and console helper, including suppressed HTTP progress. Only developer startup, status, log access and keyboard isolation change; customer workflows, guides and bot activation are unaffected."
   }
 }
