@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "predev": "node ../scripts/switch-env.mjs check",
+    "predev": "node ../scripts/switch-env.mjs check && node ../scripts/check-support-dev.mjs",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "prestart": "node ../scripts/switch-env.mjs check",

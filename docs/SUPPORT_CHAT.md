@@ -298,3 +298,21 @@ credentials in Crisp and coordination with the existing Expo notification flow.
 Before release, verify on iOS and Android: open/close chat, offline retry, send a
 message to the expected inbox, reopen conversation, and switch/sign out accounts.
 No test message is sent automatically.
+
+## Local development startup
+
+`npm run backend:dev` (also `backend/npm run dev`) checks Crisp settings before
+starting. Warnings name missing settings without logging credentials. Keep the
+workspace and bot settings in the main checkout's `backend/.env.local`; settings
+in a temporary worktree do not configure the main server. Restart after editing.
+The identity and language 503 responses indicate missing workspace/bot settings,
+not a failed ngrok tunnel. The app must point at the running backend port.
+
+Ngrok is needed only when Crisp must deliver hooks to a local backend. It is not
+started automatically: its relay target and the Website Hook URL must match the
+current backend. Expose only the webhook relay, with request inspection disabled.
+The startup reminder does not enable bot replies or change the admin switch.
+
+Support chat and its background synchronization are suppressed on operator and
+monitor routes, including their sign-in screens. Leaving these screens restores
+support on customer and owner pages.

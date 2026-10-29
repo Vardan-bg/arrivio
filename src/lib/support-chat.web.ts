@@ -4,6 +4,8 @@ import { createSupportAccountSync } from '@/lib/support-account-sync';
 import { supportVisitorId } from '@/lib/support-visitor';
 
 let configured = false;
+let visibilityRevision = 0;
+let visible = false;
 let needsReset = false;
 let activeIdentity: string | null | undefined;
 const accountSync = createSupportAccountSync({
@@ -20,15 +22,23 @@ const accountSync = createSupportAccountSync({
 export const supportChat = {
   async show(locale: string) {
     if (typeof window === 'undefined') return;
+    const expectedVisibility = ++visibilityRevision;
+    visible = true;
     accountSync.setLocale(locale);
     if (!configured) {
       Crisp.configure(CRISP_WEBSITE_ID, { autoload: false, locale });
       configured = true;
       Crisp.session.onLoaded(() => {
+        if (!visible) {
+          Crisp.chat.close();
+          Crisp.chat.hide();
+          return;
+        }
         void accountSync.refresh();
       });
     }
     const identity = await accountSync.identity();
+    if (!visible || visibilityRevision !== expectedVisibility) return;
     const token = identity?.token ?? null;
     const identityChanged = activeIdentity !== undefined && activeIdentity !== token;
     Crisp.setTokenId(token ?? undefined);
@@ -46,7 +56,16 @@ export const supportChat = {
   },
   async open(locale: string) {
     await supportChat.show(locale);
-    Crisp.chat.open();
+    if (visible) Crisp.chat.open();
+  },
+  hide() {
+    visible = false;
+    visibilityRevision++;
+    accountSync.stop();
+    if (configured) {
+      Crisp.chat.close();
+      Crisp.chat.hide();
+    }
   },
   reset() {
     accountSync.reset();

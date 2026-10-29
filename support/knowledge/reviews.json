@@ -58,12 +58,12 @@
       "note": "Verified the support fallback still explicitly answers that free and paid plans exist, while distinguishing the user and owner catalogs. The full backend run exposed the missing explicit wording; prices, rounding and payment behavior are unchanged."
     },
     "support-language": {
-      "revision": "c9322bcf49cd260cf7e23d90c2090c8db9091abdf18534367415b3c15cf13aa8",
-      "note": "Reviewed shared account synchronizer change and credential detection used by language helpers; initial/saved language and explicit language-switch semantics are unchanged."
+      "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
+      "note": "Reviewed locale synchronization: hidden operational routes stop refresh timers; restored support resumes locale sync without changing saved language preferences."
     },
     "support-history": {
-      "revision": "778dae2ca1977f78abef818eb06aff52ddda89ea552c4e73c95af471281056c7",
-      "note": "Reviewed stable account history and email prefill against post-await role context checks and bounded same-account startup retries; account switching still clears identity and histories remain separate."
+      "revision": "9f292ba868cb0db003474cb87b33380b446e2204fc239b60d1df4abe18e4eb29",
+      "note": "Verified hidden operator and monitor routes and restoration of account chat on customer and owner pages; updated explanation and sources."
     },
     "editorial-events": {
       "revision": "bf6f8ca2dfaf6919661b522cad43dc7a546732e59e790c659d59e17c3bafe380",
@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "253f31d9d10a65076852f4686a3591e3ee4739d03a0837723fbc66247cf47df4",
-    "note": "Reviewed launch pricing for all five catalog rows and both independent subscription kinds. Added half-dollar regional rounding and accurate price comparison labels; access permissions, entitlements, paid expiry, renewal behavior, event prices and saved payment amounts are unchanged. Updated pricing knowledge and the dated pricing rationale."
+    "revision": "f552744e6de02845d709ac562d3eb69c8c8f82ef83b6f5b4a20e7e12f0d6f900",
+    "note": "Reviewed route suppression and dev configuration diagnostics; affected history explanation updated, saved support language and other workflows unchanged."
   }
 }

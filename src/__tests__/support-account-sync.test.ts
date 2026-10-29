@@ -191,3 +191,18 @@ it('rejects a delayed identity from a previous account, then permits retry after
   expect(await sync.identity()).toEqual({ token: 'current-account-history-token' });
   sync.start(null);
 });
+
+it('stops background synchronization and resumes for the same account', async () => {
+  jest.mocked(apiFetch).mockResolvedValue({ token: 'signed-context' });
+  const { sync } = setup();
+  sync.start('account-a');
+  await jest.advanceTimersByTimeAsync(0);
+  sync.stop();
+  jest.mocked(apiFetch).mockClear();
+  await jest.advanceTimersByTimeAsync(240_000);
+  expect(apiFetch).not.toHaveBeenCalled();
+  sync.start('account-a');
+  await jest.advanceTimersByTimeAsync(0);
+  expect(apiFetch).toHaveBeenCalled();
+  sync.stop();
+});

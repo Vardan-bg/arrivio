@@ -2,6 +2,7 @@ type ChatAdapter = {
   open: (locale: string) => Promise<void>;
   show: (locale: string) => Promise<void>;
   reset: () => void;
+  hide?: () => void;
   syncAccount?: (accountId: string | null) => void;
 };
 type Store = {
@@ -54,6 +55,10 @@ export function createSupportSession(adapter: ChatAdapter, store: Store) {
   }
 
   return {
+    hide() {
+      revision++;
+      adapter.hide?.();
+    },
     show(accountId: string | null, locale: string) {
       return enqueue(accountId, () => adapter.show(locale));
     },

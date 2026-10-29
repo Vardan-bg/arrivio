@@ -48,6 +48,9 @@ export const supportChat = {
     sdk.show();
     void accountSync.refresh();
   },
+  hide() {
+    accountSync.stop();
+  },
   reset() {
     accountSync.reset();
     if (sdk) {
