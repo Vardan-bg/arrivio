@@ -4,7 +4,38 @@ Each subscription_plans row retains one canonical monthly USD price and its
 existing features. One confirmed usage region applies to Personal and Business.
 There are no region-specific plans or subscription rows.
 
-## Initial price policy
+## Launch catalog, reviewed 2026-10-29
+
+These are normal monthly USD prices for the new product, without an annual
+commitment or an expiring sale. The two subscription kinds stay separate:
+
+| Audience / plan | Previous base | New base (1.00) | 0.70 |  0.50 |  0.35 |
+| --------------- | ------------: | --------------: | ---: | ----: | ----: |
+| User / Free     |            $0 |              $0 |   $0 |    $0 |    $0 |
+| User / Personal |         $4.99 |              $3 |   $2 | $1.50 |    $1 |
+| User / Pro      |         $9.99 |              $7 |   $5 | $3.50 | $2.50 |
+| Owner / Free    |            $0 |              $0 |   $0 |    $0 |    $0 |
+| Owner / Premium |           $99 |             $20 |  $14 |   $10 |    $7 |
+
+- Personal sells convenience to a frequent visitor: personal forecast windows,
+  reminders and freed-slot tools. Ordinary booking remains available on Free.
+  $3 lowers the barrier while the public catalog and repeat usage are still growing.
+- Pro is a user subscription for booking on behalf of clients, maintaining the
+  client list, paid/not-paid tracking and CSV export. $7 fits a lightweight
+  coordination tool; it is separate from managing an organization.
+- Premium is an owner subscription for unlimited queues, analytics and the
+  Operations Room. $20 is a low-entry organization price compared with the old
+  $99, and is not a per-operator fee. An account may hold both kinds independently.
+
+Market context from official prices checked on 2026-10-29:
+[SimplyBook.me](https://simplybook.me/en/pricing) lists Basic at $13.90/month and
+Standard at $29.90/month with monthly billing.
+[Calendly](https://calendly.com/pricing) lists Standard at $10/seat/month with
+annual billing; its invitees do not need a paid seat. These are reference points,
+not feature-equivalent products. The launch prices above are our assessment of
+current value and adoption friction, not measured willingness-to-pay or a margin forecast.
+
+## Regional coefficients and rounding
 
 | Country income group                               | Coefficient | Examples                 |
 | -------------------------------------------------- | ----------: | ------------------------ |
@@ -20,9 +51,13 @@ recommendations, purchasing-power estimates, or exchange rates.
 
 Policy lives in backend/src/shared/subscription-pricing.ts. Bump
 SUBSCRIPTION_PRICING_VERSION after changing a coefficient or country assignment.
-The backend calculates integer cents times integer basis points, rounds half up
-once, keeps Free at zero, and gives positive prices a one-cent minimum.
-For Armenia: $99.00 becomes $69.30, $4.99 becomes $3.49, $9.99 becomes $6.99.
+Policy v2 calculates integer cents times integer basis points and rounds regional
+prices to the nearest $0.50 (ties round up). For Armenia, Personal is $2, Pro is
+$5 and owner Premium is $14. Free stays zero. Standard/unclassified countries
+keep the canonical price exactly; tiny custom prices stay positive and never
+exceed their base price. All launch prices in every country end in .00 or .50.
+The coefficient is an input before rounding, so the UI shows the final regional
+price and standard price without promising an exact percentage reduction.
 Currency stays USD. Features, commissions and subscription duration do not change.
 
 ## First visit and last confirmed usage region
@@ -124,10 +159,17 @@ IP-adaptive content:
 ## Rollout and rollback
 
 Apply 20261107000100_regional_subscription_pricing.sql before the backend, then
-ship the client. The migration adds account_regions, nullable payment snapshots
+ship the client. This first migration adds account_regions, nullable payment snapshots
 and nullable paid_pricing. Existing plans, access dates and payment amounts stay
 unchanged. Older clients without a confirmed account region must update to
 confirm it before checkout; they cannot be charged silently at an assumed price.
+
+For the launch price revision, apply
+20261107000200_launch_subscription_prices.sql and ship policy v2 plus the updated
+price label. The migration updates only the five existing catalog prices and
+is safe to reapply. It changes neither features nor access dates nor payment
+snapshots. An in-flight v1 checkout still finalizes at its original cent amount;
+an old displayed quote must refresh before starting a new checkout.
 
 New English labels are bundled. Other UI languages follow the existing
 admin-managed draft/publish process and English fallback until published.
@@ -135,6 +177,11 @@ admin-managed draft/publish process and English fallback until published.
 For rollback, restore the prior client/backend together and retain the added
 schema/data. Old callbacks still use saved intent amounts. Do not drop metadata
 while a deployed version may read it.
+
+To roll back launch pricing, restore the prior policy and catalog values from
+the table above in a new migration (or the saved pre-rollout catalog if it was
+customized). Retain existing v1/v2 payment metadata; never reprice an existing
+intent or paid period. The schema additions do not need to be removed.
 
 Implementation applies the migration only to local Docker Postgres. Integration
 tests use a stubbed bank, and the browser proof uses mock payment with external

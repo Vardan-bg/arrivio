@@ -721,7 +721,7 @@
       "understood": "Got it",
       "subscribeAgain": "Subscribe again",
       "monthly": "{{price}}/month",
-      "discount": "{{percent}}% regional reduction · standard {{price}}/month",
+      "price": "Regional price · standard {{price}}/month",
       "errors": {
         "region_required": "Choose your city or area before subscribing so we can show the right regional price.",
         "subscription_still_active": "This subscription is still active. You can subscribe again after the current period ends.",

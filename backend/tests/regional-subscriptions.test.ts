@@ -132,6 +132,30 @@ describe('regional subscription checkout and region changes', () => {
     expect(await sql`select id, price_monthly from subscription_plans order by id`).toEqual(before);
   });
 
+  it.each([
+    ['US', 3, 7, 20],
+    ['AM', 2, 5, 14],
+    ['IN', 1.5, 3.5, 10],
+    ['ET', 1, 2.5, 7],
+  ])(
+    'lists the complete user and owner launch catalogs in %s',
+    async (country, personal, pro, business) => {
+      await setCountry(country);
+      const consumer = await plans('consumer');
+      const owner = await plans('owner');
+      for (const [catalog, expected] of [
+        [consumer, { consumer_free: 0, consumer_premium: personal, consumer_pro: pro }],
+        [owner, { free: 0, premium: business }],
+      ] as const) {
+        for (const [id, amount] of Object.entries(expected)) {
+          expect(catalog.find((plan) => plan.id === id)?.price_monthly).toBe(amount);
+        }
+      }
+      expect(consumer.some((plan) => plan.id === 'premium')).toBe(false);
+      expect(owner.some((plan) => plan.id.startsWith('consumer_'))).toBe(false);
+    },
+  );
+
   it('validates country and selection source, and isolates accounts', async () => {
     const unconfirmed = await (
       await getApp()
@@ -312,10 +336,51 @@ describe('regional subscription checkout and region changes', () => {
     const [subscription] =
       await sql`select paid_pricing from account_subscriptions where owner_id = ${user.id} and kind = 'owner'`;
     expect(subscription.paid_pricing).toEqual(pricing);
-    expect(subscription.paid_pricing.amount).toBe(6.99);
+    expect(subscription.paid_pricing.amount).toBe(7);
     expect(subscription.paid_pricing.countryCode).toBe('AM');
     expect((await region()).countryCode).toBe('US');
     expect(getPaymentDetails).toHaveBeenCalledTimes(1);
+  });
+
+  it('finalizes a saved v1 cent-price checkout after the rounding policy changes', async () => {
+    const planId = 'regional-legacy-' + randomUUID();
+    planIds.push(planId);
+    await sql`insert into subscription_plans (id, name, kind, price_monthly) values (${planId}, 'Legacy quote', 'owner', 9.99)`;
+    await setCountry('AM');
+    const { orderId } = (await purchase('initiate', planId)).json();
+    // Reproduce an intent saved by the previous backend before this rollout.
+    await sql`update payment_intents set amount = 6.99, pricing_version = 'regional-2026-10-v1' where user_id = ${user.id}`;
+    await sql`update subscription_plans set price_monthly = 20 where id = ${planId}`;
+    await setCountry('US');
+    vi.mocked(initPayment).mockClear();
+    vi.mocked(getPaymentDetails).mockResolvedValue({
+      paid: true,
+      amount: 6.99,
+      currency: 'USD',
+      orderId,
+      state: 'Deposited',
+    });
+    const callback = await (
+      await getApp()
+    ).inject({
+      method: 'GET',
+      url:
+        '/api/payments/ameria/callback?orderID=' +
+        orderId +
+        '&paymentID=regional-bank-payment&resposneCode=00',
+    });
+    expect(new URL(callback.headers.location!).searchParams.get('status')).toBe('success');
+    const [subscription] =
+      await sql`select paid_pricing from account_subscriptions where owner_id = ${user.id} and kind = 'owner'`;
+    expect(subscription.paid_pricing).toEqual({
+      countryCode: 'AM',
+      coefficient: 0.7,
+      version: 'regional-2026-10-v1',
+      baseAmount: 9.99,
+      amount: 6.99,
+      currency: 'USD',
+    });
+    expect(initPayment).not.toHaveBeenCalled();
   });
 
   it('rejects a bank amount differing from the regional intent', async () => {

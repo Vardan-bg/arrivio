@@ -26,16 +26,16 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "04e715fbd376a1c070a317a038288b41aa6ab3341b6a2965a24637404bfe21f4",
-      "note": "Reviewed the public browsing impact: unconfirmed IP coordinates now remain excluded from category proximity ordering as well as home; real PostgREST failures retain exported home cards. The existing worldwide-popular and first-visit explanation remains accurate."
+      "revision": "f866129b1ba37c75e3001c408ae67a62050b4aebc2c237df4471433393f86d29",
+      "note": "Reviewed the shared English-resource change: only the subscription regional-price label changes. Public discovery, first-visit region confirmation and editorial/event browsing described by this guide remain unchanged."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
       "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
     },
     "app-roles": {
-      "revision": "fd266403d1d24d727bf9885fc7a02156caa319aaaf34e1223fa3682275cf680e",
-      "note": "Reviewed account/shared-region changes and first-visit prompt. Customer, owner, operator and editorial roles and permissions remain unchanged; one region applies to both paid product kinds."
+      "revision": "87bd7d640a971a656cad6b7e3cc5c8bd5913d0740e2b86bce942fbf369df70b7",
+      "note": "Reviewed user-versus-owner pricing and the shared label change. Separate subscription kinds preserve role permissions: user Pro does not grant organization/staff privileges, and owners can continue using the customer area. Existing role guidance remains accurate."
     },
     "account-and-booking": {
       "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
@@ -54,8 +54,8 @@
       "note": "Reviewed the home-page diff and My places entry: region confirmation is nonblocking and changes the public discovery section only; account booking filters, guest management links and historical booking access remain unchanged."
     },
     "pricing-and-plans": {
-      "revision": "121841870f0717d5a1dfdbfc6d30b957211876a3bc9c290a0b170e6d251c5765",
-      "note": "Reviewed subscription rendering and the focused legacy/gift and queued-city regressions: existing access dates and next regional prices remain visible without payment snapshots; country notices survive same-country corrections and never charge automatically."
+      "revision": "b1427c9d5f2be097cd6c5a92d200223811cefc120800dc4f1225d9d450a5c3c7",
+      "note": "Reviewed both catalog kinds, the launch migration and rounding policy: Personal and Pro remain user plans, owner Premium stays separate, both Free plans remain zero, and the UI shows final rounded and standard amounts without claiming an exact percentage. The migration and callback regressions preserve existing paid periods and v1 quotes."
     },
     "support-language": {
       "revision": "c9322bcf49cd260cf7e23d90c2090c8db9091abdf18534367415b3c15cf13aa8",
@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "73eaa330266c3781ce503a9dc3100cbddd4794135e31bf2f78f48262e64e6104",
-    "note": "Reviewed the four independent-review fixes and adjacent product behavior. Updated pricing guidance for legacy payments and access gifts; public browsing keeps coarse-region confirmation and static fallback. Roles, plan entitlements, payment snapshots, paid expiry and other workflows are unchanged."
+    "revision": "253f31d9d10a65076852f4686a3591e3ee4739d03a0837723fbc66247cf47df4",
+    "note": "Reviewed launch pricing for all five catalog rows and both independent subscription kinds. Added half-dollar regional rounding and accurate price comparison labels; access permissions, entitlements, paid expiry, renewal behavior, event prices and saved payment amounts are unchanged. Updated pricing knowledge and the dated pricing rationale."
   }
 }

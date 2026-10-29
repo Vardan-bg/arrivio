@@ -10,6 +10,8 @@ import {
 import { mockPaySubscription } from '@/lib/api/payment';
 import type { SubscriptionPriceQuote } from '@/lib/subscription-pricing';
 
+let mockSubscriptionKind: 'owner' | 'consumer' = 'owner';
+
 jest.mock('react-i18next', () => {
   const english = jest.requireActual('@/i18n/locales/en.json');
   const t = (key: string, options: Record<string, unknown> = {}) => {
@@ -64,7 +66,7 @@ jest.mock('expo-router', () => {
   return {
     Stack: { Screen: () => null },
     router: { push: jest.fn() },
-    useLocalSearchParams: () => ({ kind: 'owner' }),
+    useLocalSearchParams: () => ({ kind: mockSubscriptionKind }),
     useFocusEffect: (callback: () => void) => React.useEffect(callback, [callback]),
   };
 });
@@ -85,9 +87,9 @@ jest.mock('@/lib/payment/redirect', () => ({ openPaymentUrl: jest.fn() }));
 const quote: SubscriptionPriceQuote = {
   countryCode: 'AM',
   coefficient: 0.7,
-  version: 'regional-2026-10-v1',
-  baseAmount: 9,
-  amount: 6.3,
+  version: 'regional-2026-10-v2',
+  baseAmount: 20,
+  amount: 14,
   currency: 'USD',
 };
 const free = {
@@ -103,8 +105,8 @@ const premium = {
   ...free,
   id: 'premium',
   name: 'Business',
-  price_monthly: 6.3,
-  base_price_monthly: 9,
+  price_monthly: 14,
+  base_price_monthly: 20,
   pricing: quote,
   feature_list: ['Analytics'],
 };
@@ -121,6 +123,7 @@ const account = {
 describe('regional subscription screen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSubscriptionKind = 'owner';
     mockLocation.locating = false;
     mockLocation.syncRegion.mockResolvedValue(undefined);
     jest.mocked(getSubscriptionPromotions).mockResolvedValue([]);
@@ -136,8 +139,8 @@ describe('regional subscription screen', () => {
 
   it('syncs the shared usage region before reading prices and sends the displayed quote', async () => {
     const view = await render(<AccountSubscriptionScreen />);
-    expect(await view.findByText('$6.30/month')).toBeTruthy();
-    expect(view.getByText('30% regional reduction · standard $9.00/month')).toBeTruthy();
+    expect(await view.findByText('$14.00/month')).toBeTruthy();
+    expect(view.getByText('Regional price · standard $20.00/month')).toBeTruthy();
     expect(view.getByText('$0.00/month')).toBeTruthy();
     expect(mockLocation.syncRegion.mock.invocationCallOrder[0]).toBeLessThan(
       jest.mocked(getAccountPlans).mock.invocationCallOrder[0],
@@ -145,6 +148,51 @@ describe('regional subscription screen', () => {
     await fireEvent.press(view.getByLabelText('Upgrade to Premium'));
     await waitFor(() =>
       expect(mockPaySubscription).toHaveBeenCalledWith({ planId: 'premium', quote }),
+    );
+    await waitFor(() => expect(getAccountPlans).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows the user catalog separately and sends its rounded Personal quote to payment', async () => {
+    mockSubscriptionKind = 'consumer';
+    const personalQuote = { ...quote, baseAmount: 3, amount: 2 };
+    jest.mocked(getAccountSubscription).mockResolvedValue({
+      subscription: { ...account, kind: 'consumer', plan_id: 'consumer_free' },
+      features: {},
+    });
+    jest.mocked(getAccountPlans).mockResolvedValue([
+      { ...free, id: 'consumer_free', kind: 'consumer' },
+      {
+        ...premium,
+        id: 'consumer_premium',
+        kind: 'consumer',
+        name: 'Personal',
+        price_monthly: 2,
+        base_price_monthly: 3,
+        pricing: personalQuote,
+      },
+      {
+        ...premium,
+        id: 'consumer_pro',
+        kind: 'consumer',
+        name: 'Pro',
+        price_monthly: 5,
+        base_price_monthly: 7,
+        pricing: { ...quote, baseAmount: 7, amount: 5 },
+      },
+    ]);
+    const view = await render(<AccountSubscriptionScreen />);
+    expect(await view.findByText('$2.00/month')).toBeTruthy();
+    expect(view.getByText('$5.00/month')).toBeTruthy();
+    expect(view.getByText('Regional price · standard $3.00/month')).toBeTruthy();
+    expect(view.queryByText('Business')).toBeNull();
+    expect(view.queryByText(/30% regional reduction/)).toBeNull();
+    expect(getAccountPlans).toHaveBeenCalledWith('consumer');
+    await fireEvent.press(view.getAllByLabelText('Upgrade to Premium')[0]);
+    await waitFor(() =>
+      expect(mockPaySubscription).toHaveBeenCalledWith({
+        planId: 'consumer_premium',
+        quote: personalQuote,
+      }),
     );
     await waitFor(() => expect(getAccountPlans).toHaveBeenCalledTimes(2));
   });
@@ -179,8 +227,8 @@ describe('regional subscription screen', () => {
       free,
       {
         ...premium,
-        price_monthly: 9,
-        pricing: { ...quote, countryCode: 'US', coefficient: 1, amount: 9 },
+        price_monthly: 20,
+        pricing: { ...quote, countryCode: 'US', coefficient: 1, amount: 20 },
       },
     ]);
     jest
@@ -188,7 +236,7 @@ describe('regional subscription screen', () => {
       .mockResolvedValue({ region: { countryCode: 'US', city: 'Boston', source: 'ip' } });
     const view = await render(<AccountSubscriptionScreen />);
     expect(await view.findByText(/Your Business access stays active until/)).toBeTruthy();
-    expect(view.getByText(/Your next subscription will cost \$9.00\/month/)).toBeTruthy();
+    expect(view.getByText(/Your next subscription will cost \$20.00\/month/)).toBeTruthy();
     expect(view.getByText(/Nothing is charged now and automatic renewal is off/)).toBeTruthy();
     expect(view.queryByLabelText('Upgrade to Premium')).toBeNull();
     expect(view.queryByLabelText('Subscribe again')).toBeNull();
@@ -225,7 +273,7 @@ describe('regional subscription screen', () => {
       }
       const view = await render(<AccountSubscriptionScreen />);
       expect(await view.findByText(/Your Business access stays active until/)).toBeTruthy();
-      expect(view.getByText(/Your next subscription will cost \$6.30\/month/)).toBeTruthy();
+      expect(view.getByText(/Your next subscription will cost \$14.00\/month/)).toBeTruthy();
       expect(view.getByText(/Nothing is charged now and automatic renewal is off/)).toBeTruthy();
       expect(mockPaySubscription).not.toHaveBeenCalled();
     },
@@ -241,10 +289,10 @@ describe('regional subscription screen', () => {
       },
       features: {},
     });
-    const nextQuote = { ...quote, countryCode: 'US', coefficient: 1, amount: 9 };
+    const nextQuote = { ...quote, countryCode: 'US', coefficient: 1, amount: 20 };
     jest
       .mocked(getAccountPlans)
-      .mockResolvedValue([free, { ...premium, price_monthly: 9, pricing: nextQuote }]);
+      .mockResolvedValue([free, { ...premium, price_monthly: 20, pricing: nextQuote }]);
     jest
       .mocked(getAccountRegion)
       .mockResolvedValue({ region: { countryCode: 'US', city: 'Boston', source: 'ip' } });
@@ -262,19 +310,19 @@ describe('regional subscription screen', () => {
         free,
         {
           ...premium,
-          price_monthly: 7.2,
-          pricing: { ...quote, amount: 7.2, coefficient: 0.8, version: 'new-policy' },
+          price_monthly: 16,
+          pricing: { ...quote, amount: 16, coefficient: 0.8, version: 'new-policy' },
         },
       ]);
       return { success: false, code: 'subscription_price_changed', error: 'stale' };
     });
     const view = await render(<AccountSubscriptionScreen />);
-    await view.findByText('$6.30/month');
+    await view.findByText('$14.00/month');
     await fireEvent.press(view.getByLabelText('Upgrade to Premium'));
     expect(
       await view.findByText('The price has changed. Review the updated prices and try again.'),
     ).toBeTruthy();
-    expect(view.getByText('$7.20/month')).toBeTruthy();
+    expect(view.getByText('$16.00/month')).toBeTruthy();
     expect(mockPaySubscription).toHaveBeenCalledTimes(1);
   });
 

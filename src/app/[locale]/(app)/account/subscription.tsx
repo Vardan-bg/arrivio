@@ -324,8 +324,7 @@ export default function AccountSubscriptionScreen() {
                     </ThemedView>
                     {isPaid && plan.pricing && plan.pricing.coefficient < 1 ? (
                       <ThemedText type="small" themeColor="textSecondary">
-                        {t('account.regional.discount', {
-                          percent: Math.round((1 - plan.pricing.coefficient) * 100),
+                        {t('account.regional.price', {
                           price: money.format(plan.pricing.baseAmount),
                         })}
                       </ThemedText>

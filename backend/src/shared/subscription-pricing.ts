@@ -2,9 +2,9 @@
  * Product policy, not an exchange rate or a live economic feed. Income groups:
  * World Bank FY27, reviewed 2026-10-29:
  * https://datahelpdesk.worldbank.org/knowledgebase/articles/906519-world-bank-country-and-lending-groups
- * Bump the version whenever a coefficient or country assignment changes.
+ * Bump the version whenever coefficients, country assignments or rounding change.
  */
-export const SUBSCRIPTION_PRICING_VERSION = 'regional-2026-10-v1';
+export const SUBSCRIPTION_PRICING_VERSION = 'regional-2026-10-v2';
 
 // ISO 3166-1 alpha-2, plus XK. Unclassified countries use the standard price.
 export const BILLING_COUNTRY_CODES = (
@@ -59,7 +59,7 @@ export function normalizeBillingCountry(value: unknown): string | null {
   return BILLING_COUNTRY_CODES.includes(code) ? code : null;
 }
 
-/** Price in integer cents; round once, half up, with a one-cent paid minimum. */
+/** Regional quotes round half up to $0.50; standard catalog prices stay exact. */
 export function quoteSubscriptionPrice(
   basePrice: number | string | null,
   country: string | null,
@@ -77,12 +77,18 @@ export function quoteSubscriptionPrice(
         : countryCode && UPPER_MIDDLE_INCOME.has(countryCode)
           ? 7000
           : 10000;
+  // Keep the rounding in integer cents/basis points. Tiny custom catalog prices
+  // stay positive without ever charging more than their canonical amount.
+  const amountCents =
+    baseCents === 0 || basisPoints === 10000
+      ? baseCents
+      : Math.min(baseCents, Math.max(50, Math.round((baseCents * basisPoints) / 500000) * 50));
   return {
     countryCode,
     coefficient: basisPoints / 10000,
     version: SUBSCRIPTION_PRICING_VERSION,
     baseAmount: baseCents / 100,
-    amount: baseCents === 0 ? 0 : Math.max(1, Math.round((baseCents * basisPoints) / 10000)) / 100,
+    amount: amountCents / 100,
     currency: 'USD',
   };
 }
