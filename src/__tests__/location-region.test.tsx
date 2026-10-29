@@ -78,6 +78,10 @@ function Probe({ picker: _picker = false }: { picker?: boolean }) {
         onPress={() => context.setManualLocation('Germany', 'Berlin', 'DE')}
       />
       <Button title="Use GPS" onPress={() => void context.detectLocation()} />
+      <Button
+        title="Choose Lyon"
+        onPress={() => context.setManualLocation('France', 'Lyon', 'FR')}
+      />
       <Button title="Sync region" onPress={() => void context.syncRegion().catch(() => {})} />
       <RegionConfirmation />
       <RegionChangeNotification />
@@ -329,6 +333,52 @@ describe('shared selected region and change notification', () => {
     expect(setAccountRegion).toHaveBeenCalledTimes(2);
   });
 
+  it('retains the country-change notice when a city correction queues behind it', async () => {
+    jest.mocked(storage.get).mockResolvedValue(
+      JSON.stringify({
+        country: 'Armenia',
+        countryCode: 'AM',
+        city: 'Yerevan',
+        source: 'manual',
+        confirmed: true,
+      }),
+    );
+    const view = await render(
+      <LocationProvider>
+        <Probe />
+      </LocationProvider>,
+    );
+    await waitFor(() => expect(setAccountRegion).toHaveBeenCalledTimes(1));
+    let resolveParis!: (value: Awaited<ReturnType<typeof setAccountRegion>>) => void;
+    jest.mocked(setAccountRegion).mockImplementation((input) =>
+      input.city === 'Paris'
+        ? new Promise((resolve) => {
+            resolveParis = resolve;
+          })
+        : Promise.resolve({ region: input, notices: [] }),
+    );
+    await fireEvent.press(view.getByText('Choose France'));
+    await waitFor(() => expect(setAccountRegion).toHaveBeenCalledTimes(2));
+    await fireEvent.press(view.getByText('Choose Lyon'));
+    await act(async () => {
+      resolveParis({
+        region: { countryCode: 'FR', city: 'Paris', source: 'manual' },
+        notices: [
+          {
+            kind: 'owner',
+            planName: 'Business',
+            accessUntil: new Date(Date.now() + 86400000).toISOString(),
+            nextPrice: 99,
+            currency: 'USD',
+          },
+        ],
+      });
+    });
+    await waitFor(() => expect(setAccountRegion).toHaveBeenCalledTimes(3));
+    expect(await view.findByText('Your subscription region has changed')).toBeTruthy();
+    expect(view.getByText(/Your next subscription will cost \$99.00\/month/)).toBeTruthy();
+  });
+
   it('can retry a failed sync instead of reusing a rejected pending promise forever', async () => {
     jest.mocked(setAccountRegion).mockRejectedValueOnce(new Error('Offline'));
     const view = await render(
@@ -412,7 +462,15 @@ describe('shared selected region and change notification', () => {
     await act(async () => {
       resolveFrance({
         region: { countryCode: 'FR', city: 'Paris', source: 'manual' },
-        notices: [],
+        notices: [
+          {
+            kind: 'owner',
+            planName: 'Business',
+            accessUntil: new Date(Date.now() + 86400000).toISOString(),
+            nextPrice: 99,
+            currency: 'USD',
+          },
+        ],
       });
     });
     await waitFor(() =>
@@ -422,5 +480,6 @@ describe('shared selected region and change notification', () => {
         'DE',
       ]),
     );
+    expect(view.queryByText('Your subscription region has changed')).toBeNull();
   });
 });

@@ -37,7 +37,9 @@ export default function CategoryOrgsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { category, locale = 'en' } = useLocalSearchParams<{ category: string; locale: string }>();
-  const { location } = useLocation();
+  const { location, regionConfirmed } = useLocation();
+  const latitude = regionConfirmed ? location.latitude : null;
+  const longitude = regionConfirmed ? location.longitude : null;
 
   const seoMeta = generateSeo({
     entity: {
@@ -72,14 +74,14 @@ export default function CategoryOrgsScreen() {
     setError(false);
     setLoadingMore(false);
     const [orgRows, eventRows] = await Promise.all([
-      getOrgsByCategory(category, location.latitude, location.longitude, locale),
+      getOrgsByCategory(category, latitude, longitude, locale),
       getOccurrenceFeed({ category, period, limit: 30, locale }),
     ]);
     if (current !== requestId.current) return;
     setOrgs(orgRows);
     setEvents(eventRows);
     setMore(eventRows.length === 30);
-  }, [category, location.latitude, location.longitude, locale, period]);
+  }, [category, latitude, longitude, locale, period]);
 
   useFocusEffect(
     useCallback(() => {

@@ -71,7 +71,11 @@ export function LocationProvider({ children }: PropsWithChildren) {
   const currentUser = useRef(user?.id);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const lastSynced = useRef('');
-  const pending = useRef<{ key: string; promise: Promise<void> } | null>(null);
+  const pending = useRef<{
+    key: string;
+    countryCode: string | null;
+    promise: Promise<void>;
+  } | null>(null);
   const selectionRevision = useRef(0);
   useEffect(() => {
     currentUser.current = user?.id;
@@ -231,7 +235,9 @@ export function LocationProvider({ children }: PropsWithChildren) {
         if (selection) {
           const response = await setAccountRegion(selection);
           if (currentUser.current !== userId) return;
-          if (response.notices.length && pending.current?.key === key) {
+          // A queued city/source correction must not discard the country notice.
+          // A newer choice of another country does make that response obsolete.
+          if (response.notices.length && pending.current?.countryCode === selection.countryCode) {
             setNoticeBatch({ userId, notices: response.notices });
           }
         } else {
@@ -259,7 +265,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
         lastSynced.current = key;
       });
     queue.current = promise;
-    pending.current = { key, promise };
+    pending.current = { key, countryCode: selection?.countryCode ?? null, promise };
     const clearPending = () => {
       if (pending.current?.promise === promise) pending.current = null;
     };

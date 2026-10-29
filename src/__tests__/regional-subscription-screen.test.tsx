@@ -166,27 +166,23 @@ describe('regional subscription screen', () => {
 
   it('keeps active paid access and explains the next price after a country change', async () => {
     const expiresAt = new Date(Date.now() + 20 * 86400000).toISOString();
-    jest
-      .mocked(getAccountSubscription)
-      .mockResolvedValue({
-        subscription: {
-          ...account,
-          plan_id: 'premium',
-          expires_at: expiresAt,
-          paid_pricing: quote,
-        },
-        features: { analytics: true },
-      });
-    jest
-      .mocked(getAccountPlans)
-      .mockResolvedValue([
-        free,
-        {
-          ...premium,
-          price_monthly: 9,
-          pricing: { ...quote, countryCode: 'US', coefficient: 1, amount: 9 },
-        },
-      ]);
+    jest.mocked(getAccountSubscription).mockResolvedValue({
+      subscription: {
+        ...account,
+        plan_id: 'premium',
+        expires_at: expiresAt,
+        paid_pricing: quote,
+      },
+      features: { analytics: true },
+    });
+    jest.mocked(getAccountPlans).mockResolvedValue([
+      free,
+      {
+        ...premium,
+        price_monthly: 9,
+        pricing: { ...quote, countryCode: 'US', coefficient: 1, amount: 9 },
+      },
+    ]);
     jest
       .mocked(getAccountRegion)
       .mockResolvedValue({ region: { countryCode: 'US', city: 'Boston', source: 'ip' } });
@@ -199,18 +195,52 @@ describe('regional subscription screen', () => {
     expect(mockPaySubscription).not.toHaveBeenCalled();
   });
 
-  it('offers explicit resubscription after expiry at the current region price', async () => {
-    jest
-      .mocked(getAccountSubscription)
-      .mockResolvedValue({
-        subscription: {
-          ...account,
-          plan_id: 'premium',
-          expires_at: new Date(Date.now() - 86400000).toISOString(),
-          paid_pricing: quote,
-        },
-        features: {},
+  it.each(['legacy', 'gift'])(
+    'keeps the next-price explanation for an active %s period without a paid snapshot',
+    async (period) => {
+      const expiresAt = new Date(Date.now() + 20 * 86400000).toISOString();
+      jest.mocked(getAccountSubscription).mockResolvedValue({
+        subscription: { ...account, plan_id: 'premium', expires_at: expiresAt, paid_pricing: null },
+        features: { analytics: true },
       });
+      if (period === 'gift') {
+        const grantedAt = new Date(Date.now() - 30 * 86400000).toISOString();
+        jest.mocked(getSubscriptionPromotions).mockResolvedValue([
+          {
+            owner_id: 'owner',
+            kind: 'owner',
+            plan_id: 'premium',
+            plan_name: 'Business',
+            campaign_id: null,
+            campaign_label: null,
+            custom_title: null,
+            custom_body: null,
+            duration_days: 50,
+            grant_at: grantedAt,
+            granted_at: grantedAt,
+            expires_at: expiresAt,
+            cancelled_at: null,
+          },
+        ]);
+      }
+      const view = await render(<AccountSubscriptionScreen />);
+      expect(await view.findByText(/Your Business access stays active until/)).toBeTruthy();
+      expect(view.getByText(/Your next subscription will cost \$6.30\/month/)).toBeTruthy();
+      expect(view.getByText(/Nothing is charged now and automatic renewal is off/)).toBeTruthy();
+      expect(mockPaySubscription).not.toHaveBeenCalled();
+    },
+  );
+
+  it('offers explicit resubscription after expiry at the current region price', async () => {
+    jest.mocked(getAccountSubscription).mockResolvedValue({
+      subscription: {
+        ...account,
+        plan_id: 'premium',
+        expires_at: new Date(Date.now() - 86400000).toISOString(),
+        paid_pricing: quote,
+      },
+      features: {},
+    });
     const nextQuote = { ...quote, countryCode: 'US', coefficient: 1, amount: 9 };
     jest
       .mocked(getAccountPlans)
@@ -228,16 +258,14 @@ describe('regional subscription screen', () => {
 
   it('refreshes stale prices and requires another explicit payment action', async () => {
     jest.mocked(mockPaySubscription).mockImplementation(async () => {
-      jest
-        .mocked(getAccountPlans)
-        .mockResolvedValue([
-          free,
-          {
-            ...premium,
-            price_monthly: 7.2,
-            pricing: { ...quote, amount: 7.2, coefficient: 0.8, version: 'new-policy' },
-          },
-        ]);
+      jest.mocked(getAccountPlans).mockResolvedValue([
+        free,
+        {
+          ...premium,
+          price_monthly: 7.2,
+          pricing: { ...quote, amount: 7.2, coefficient: 0.8, version: 'new-policy' },
+        },
+      ]);
       return { success: false, code: 'subscription_price_changed', error: 'stale' };
     });
     const view = await render(<AccountSubscriptionScreen />);

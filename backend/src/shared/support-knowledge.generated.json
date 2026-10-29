@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "ee413c38db3823829722dc828944f8d6d6580c41cba87b6b07079de525dcc40c",
-  "contentRevision": "b5c6981ac86492ef065482b2db008cff4fc72e28415bd21ac85ce9cbf750508a",
+  "sourceRevision": "73eaa330266c3781ce503a9dc3100cbddd4794135e31bf2f78f48262e64e6104",
+  "contentRevision": "8fc2f5def97bc07544055adda98c4cfcb56e493f39327832255ba2285ded1a50",
   "coverage": {
     "approvedGuides": 18,
     "discoveredPages": 56
@@ -341,7 +341,7 @@
           "text": "Confirm your region on your first visit. The app suggests an approximate country and city from your IP; confirm it, use your device location, or choose a city or area on the shared map. A street address is not required. Personal and Business share the last confirmed usage region. Subscription prices are charged in USD and may include a regional reduction. You must confirm a region before paying. Changing the interface language or opening an event in another country does not change your region."
         },
         {
-          "text": "You can correct your region from the home page or Subscription page. Changing country preserves the current access end date and does not charge you. An in-app notification explains the end date and the new price for the next subscription. The Subscription page also shows this explanation when the current paid period used another country. You can explicitly subscribe again after the current period ends; automatic renewal is off. A city change within the same country does not repeat the notification."
+          "text": "You can correct your region from the home page or Subscription page. Changing country preserves the current access end date and does not charge you. An in-app notification explains the end date and the new price for the next subscription. The Subscription page keeps the end date and next regional price visible for active paid-plan access, including older payments and access gifts. You can explicitly subscribe again after the current period ends; automatic renewal is off. A city change within the same country does not repeat the notification."
         },
         {
           "text": "A payment already started keeps its quoted price, even if you change region or the plan price later changes. If the price changes before checkout starts, the app refreshes the prices and asks you to review them and start payment again."

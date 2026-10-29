@@ -172,7 +172,7 @@ export async function getDiscoverServices(
   limit = 10,
   locale?: string,
 ): Promise<ServiceDiscoverItem[]> {
-  const { data: queues } = await supabase
+  const { data: queues, error } = await supabase
     .from('queues_with_content')
     .select('*')
     .eq('status', 'active')
@@ -182,6 +182,7 @@ export async function getDiscoverServices(
     .in('mode', ['booking', 'queue'])
     .order('created_at', { ascending: false })
     .limit(50);
+  if (error) throw new Error(error.message);
   if (!queues || queues.length === 0) return [];
   const rows = queues.map((row) => localizedQueue(row, locale));
 

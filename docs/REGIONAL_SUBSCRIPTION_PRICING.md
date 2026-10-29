@@ -66,10 +66,11 @@ product (including temporary access gifts) when the confirmed country changes.
 It includes the unchanged access end date and the price of the next subscription.
 A same-country city correction or repeated synchronization produces no new notice.
 
-RegionChangeNotification explains the change immediately. The Subscription
-page keeps an explanation while its current paid_pricing snapshot uses another
-country. It states that access continues to the existing end date, the next
-payment uses the new regional price, and automatic renewal is off.
+RegionChangeNotification explains the change immediately, including when a
+same-country city correction is queued while the country update is saving.
+The Subscription page keeps the access end date and next regional price visible
+for all active paid-plan periods, including legacy payments and access gifts
+without a paid_pricing snapshot. Automatic renewal is off.
 
 After expiry, Subscribe again permits an explicit purchase at the current
 region price. Both checkout routes refuse early repurchase of the same active

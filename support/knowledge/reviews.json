@@ -26,8 +26,8 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "9e0d42efcb62355056e563c20082efe4bc17885110214804e42d041de2600c1a",
-      "note": "Reviewed selection concurrency fixes: the latest confirmed manual region wins over older GPS/network results. First-visit confirmation remains nonblocking and public locale pages still lead with worldwide popular events."
+      "revision": "04e715fbd376a1c070a317a038288b41aa6ab3341b6a2965a24637404bfe21f4",
+      "note": "Reviewed the public browsing impact: unconfirmed IP coordinates now remain excluded from category proximity ordering as well as home; real PostgREST failures retain exported home cards. The existing worldwide-popular and first-visit explanation remains accurate."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
@@ -54,8 +54,8 @@
       "note": "Reviewed the home-page diff and My places entry: region confirmation is nonblocking and changes the public discovery section only; account booking filters, guest management links and historical booking access remain unchanged."
     },
     "pricing-and-plans": {
-      "revision": "0e7520d431e6b5ed5a044bd524a623cd3df7b6e833c7d3d34de8a363d6db5888",
-      "note": "Verified that late GPS results and pending country writes cannot override the latest manual selection. Regressions failed before the fix and now pass. Confirmed regions, price snapshots, notifications and preserved subscription dates still match the guide."
+      "revision": "121841870f0717d5a1dfdbfc6d30b957211876a3bc9c290a0b170e6d251c5765",
+      "note": "Reviewed subscription rendering and the focused legacy/gift and queued-city regressions: existing access dates and next regional prices remain visible without payment snapshots; country notices survive same-country corrections and never charge automatically."
     },
     "support-language": {
       "revision": "c9322bcf49cd260cf7e23d90c2090c8db9091abdf18534367415b3c15cf13aa8",
@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "ee413c38db3823829722dc828944f8d6d6580c41cba87b6b07079de525dcc40c",
-    "note": "Reviewed final regional pricing and public discovery, including preserved paid periods, first-visit IP confirmation and latest-selection concurrency fixes. Two regression cases reproduced the failures and pass after the patch; backend full suite passed. Reviewed merged sitemap directory-index validation; role, booking and My places flows remain unchanged."
+    "revision": "73eaa330266c3781ce503a9dc3100cbddd4794135e31bf2f78f48262e64e6104",
+    "note": "Reviewed the four independent-review fixes and adjacent product behavior. Updated pricing guidance for legacy payments and access gifts; public browsing keeps coarse-region confirmation and static fallback. Roles, plan entitlements, payment snapshots, paid expiry and other workflows are unchanged."
   }
 }

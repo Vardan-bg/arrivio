@@ -1,4 +1,4 @@
-import { getOrgsByCategory, getOrgActiveQueues } from '@/lib/api/browse';
+import { getOrgsByCategory, getOrgActiveQueues, getDiscoverServices } from '@/lib/api/browse';
 import {
   primePublicDiscovery,
   readCachedDiscovery,
@@ -29,6 +29,21 @@ it('limits Booking organizations and their queue lists to listed service queues'
   expect(query.in).toHaveBeenCalledWith('mode', ['booking', 'queue']);
   expect(query.eq).toHaveBeenCalledWith('visibility', 'listed');
   expect(query.eq).toHaveBeenCalledWith('category', 'community');
+});
+
+it('propagates a resolved PostgREST service error so exported cards can be retained', async () => {
+  const query: Record<string, jest.Mock> = {};
+  for (const method of ['select', 'eq', 'in', 'not', 'order', 'limit'])
+    query[method] = jest.fn(() => query);
+  Object.assign(query, {
+    then: (resolve: (data: unknown) => void) =>
+      resolve({
+        data: null,
+        error: { message: 'PostgREST unavailable' },
+      }),
+  });
+  from.mockReturnValue(query);
+  await expect(getDiscoverServices(null, null, 10, 'en')).rejects.toThrow('PostgREST unavailable');
 });
 
 it('prerenders event-only categories as flat events and keeps attendance out of Booking', async () => {

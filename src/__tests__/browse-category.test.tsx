@@ -9,9 +9,8 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
 }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'View' }));
-jest.mock('@/contexts/location', () => ({
-  useLocation: () => ({ location: { latitude: null, longitude: null } }),
-}));
+const mockLocation = { location: { latitude: 40.18, longitude: 44.51 }, regionConfirmed: false };
+jest.mock('@/contexts/location', () => ({ useLocation: () => mockLocation }));
 jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
 }));
@@ -38,12 +37,28 @@ const orgs = jest.requireMock('@/lib/api/browse').getOrgsByCategory as jest.Mock
 const feed = jest.requireMock('@/lib/api/attendance').getOccurrenceFeed as jest.Mock;
 beforeEach(() => {
   jest.clearAllMocks();
+  mockLocation.regionConfirmed = false;
   orgs.mockResolvedValue([{ id: 'org', name: 'Community center', queueCount: 12 }]);
   feed.mockImplementation(({ period }: { period: string }) =>
     Promise.resolve([
       { id: period, queueName: period === 'past' ? 'Last concert' : 'Next concert' },
     ]),
   );
+});
+
+it('does not sort category organizations by unconfirmed IP coordinates', async () => {
+  const view = await render(<CategoryScreen />);
+  await view.findByText('Community center');
+  expect(orgs).toHaveBeenCalledWith('community', null, null, 'en');
+});
+
+it('reloads category organizations with coordinates after region confirmation', async () => {
+  const view = await render(<CategoryScreen />);
+  await view.findByText('Community center');
+  expect(orgs).toHaveBeenLastCalledWith('community', null, null, 'en');
+  mockLocation.regionConfirmed = true;
+  await view.rerender(<CategoryScreen />);
+  await waitFor(() => expect(orgs).toHaveBeenLastCalledWith('community', 40.18, 44.51, 'en'));
 });
 
 it('shows organizations without counts, then flat events with history opt-in', async () => {
@@ -108,9 +123,13 @@ it('loads older event pages without dropping the first page', async () => {
 it('does not display upcoming events as history if the archive request fails', async () => {
   const ui = await render(<CategoryScreen />);
   await waitFor(() => expect(ui.getByText('Community center')).toBeTruthy());
-  await act(async () => { fireEvent.press(ui.getByText('home.events')); });
+  await act(async () => {
+    fireEvent.press(ui.getByText('home.events'));
+  });
   feed.mockRejectedValueOnce(new Error('offline'));
-  await act(async () => { fireEvent.press(ui.getByText('browse.pastEvents')); });
+  await act(async () => {
+    fireEvent.press(ui.getByText('browse.pastEvents'));
+  });
   await waitFor(() => expect(ui.getByText('browse.loadError')).toBeTruthy());
   expect(ui.queryByText('Next concert')).toBeNull();
 });

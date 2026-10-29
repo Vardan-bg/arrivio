@@ -177,13 +177,10 @@ export default function AccountSubscriptionScreen() {
   const promoDaysLeft = promo?.expires_at ? daysUntil(promo.expires_at, loadedAt) : 0;
   const promoGrantIn = promo?.grant_at ? daysUntil(promo.grant_at, loadedAt) : 0;
   const showPromoBilling = promoState === 'pending' || promoState === 'active';
-  const regionChanged =
-    isPaidPlan &&
-    !planEnded &&
-    planEndsAt &&
-    subscription?.paid_pricing &&
-    accountRegion?.countryCode &&
-    subscription.paid_pricing.countryCode !== accountRegion.countryCode;
+  // Legacy payments and access gifts have no payment snapshot, but their
+  // existing end date and the next regional price still need to be visible.
+  const showRenewalExplanation =
+    isPaidPlan && !planEnded && planEndsAt && accountRegion?.countryCode;
   const money = new Intl.NumberFormat(i18n.resolvedLanguage ?? 'en', {
     style: 'currency',
     currency: 'USD',
@@ -276,7 +273,7 @@ export default function AccountSubscriptionScreen() {
             {accountRegion ? (
               <ThemedView style={[styles.billingCard, { borderColor: theme.border }]}>
                 <SubscriptionRegion region={accountRegion} />
-                {regionChanged ? (
+                {showRenewalExplanation ? (
                   <RegionChangeExplanation
                     notice={{
                       kind,

@@ -1,33 +1,49 @@
-import { render, waitFor } from '@testing-library/react-native';
+import { act, render, waitFor } from '@testing-library/react-native';
 
 import Home from '@/app/[locale]/index';
 import { getOccurrenceFeed } from '@/lib/api/attendance';
 import { getDiscoverServices } from '@/lib/api/browse';
 import { readInitialDiscovery } from '@/lib/public/discovery';
 
-const mockLocation = { regionConfirmed: false, location: {
-  country: 'United States', city: 'New York', countryCode: 'US', source: 'ip',
-  latitude: 40.71, longitude: -74.01, confirmed: false,
-} };
+const mockLocation = {
+  regionConfirmed: false,
+  location: {
+    country: 'United States',
+    city: 'New York',
+    countryCode: 'US',
+    source: 'ip',
+    latitude: 40.71,
+    longitude: -74.01,
+    confirmed: false,
+  },
+};
 let mockRunFocus = false;
 jest.mock('@/contexts/location', () => ({ useLocation: () => mockLocation }));
 jest.mock('@/contexts/auth', () => ({ useAuth: () => ({ user: null }) }));
-jest.mock('@/hooks/use-theme', () => ({ useTheme: () => jest.requireActual('@/constants/theme').Colors.light }));
+jest.mock('@/hooks/use-theme', () => ({
+  useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
+}));
 jest.mock('@/hooks/use-records-view', () => ({ useRecordsView: () => ['rows', jest.fn()] }));
 jest.mock('react-i18next', () => {
   const t = (key: string) => key;
   return { useTranslation: () => ({ t }) };
 });
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: jest.requireActual('react-native').View }));
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: jest.requireActual('react-native').View,
+}));
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
-  return { useLocalSearchParams: () => ({ locale: 'es' }),
-    useFocusEffect: (callback: () => void) => React.useEffect(() => {
-      if (mockRunFocus) return callback();
-    }, [callback]) };
+  return {
+    useLocalSearchParams: () => ({ locale: 'es' }),
+    useFocusEffect: (callback: () => void) =>
+      React.useEffect(() => {
+        if (mockRunFocus) return callback();
+      }, [callback]),
+  };
 });
 jest.mock('@/lib/api/attendance', () => ({ getOccurrenceFeed: jest.fn() }));
 jest.mock('@/lib/api/browse', () => ({ getDiscoverServices: jest.fn() }));
+jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
 jest.mock('@/lib/public/discovery', () => ({ readInitialDiscovery: jest.fn() }));
 jest.mock('@/lib/seo/generator', () => ({ generateSeo: () => ({}) }));
 jest.mock('@/lib/seo/available-locales', () => ({ availableLocales: () => ['en', 'es'] }));
@@ -36,22 +52,34 @@ jest.mock('@/components/editorial-feed', () => ({ EditorialFeed: () => null }));
 jest.mock('@/components/home-navigation', () => ({ HomeNavigation: () => null }));
 jest.mock('@/components/my-places', () => ({ MyPlacesList: () => null }));
 jest.mock('@/components/view-mode-toggle', () => ({ ViewModeToggle: () => null }));
-jest.mock('@/components/subscription-promo-banner', () => ({ SubscriptionPromoBanner: () => null }));
+jest.mock('@/components/subscription-promo-banner', () => ({
+  SubscriptionPromoBanner: () => null,
+}));
 jest.mock('@/components/public-link', () => ({ PublicLink: (props: any) => props.children }));
-jest.mock('@/components/refreshable', () => ({ RefreshableScrollView: jest.requireActual('react-native').View }));
-jest.mock('@/components/record-grid', () => ({ RecordGrid: jest.requireActual('react-native').View }));
-jest.mock('@/components/segmented-control', () => ({ SegmentedControl: () => {
-  const { Text } = jest.requireActual('react-native');
-  return <Text>Date filters</Text>;
-} }));
-jest.mock('@/components/event-card', () => ({ EventCard: (props: any) => {
-  const { Text } = jest.requireActual('react-native');
-  return <Text accessibilityLabel={props.href}>{props.occurrence.queueName}</Text>;
-} }));
-jest.mock('@/components/service-card', () => ({ ServiceCard: (props: any) => {
-  const { Text } = jest.requireActual('react-native');
-  return <Text>{props.service.name}</Text>;
-} }));
+jest.mock('@/components/refreshable', () => ({
+  RefreshableScrollView: jest.requireActual('react-native').View,
+}));
+jest.mock('@/components/record-grid', () => ({
+  RecordGrid: jest.requireActual('react-native').View,
+}));
+jest.mock('@/components/segmented-control', () => ({
+  SegmentedControl: () => {
+    const { Text } = jest.requireActual('react-native');
+    return <Text>Date filters</Text>;
+  },
+}));
+jest.mock('@/components/event-card', () => ({
+  EventCard: (props: any) => {
+    const { Text } = jest.requireActual('react-native');
+    return <Text accessibilityLabel={props.href}>{props.occurrence.queueName}</Text>;
+  },
+}));
+jest.mock('@/components/service-card', () => ({
+  ServiceCard: (props: any) => {
+    const { Text } = jest.requireActual('react-native');
+    return <Text>{props.service.name}</Text>;
+  },
+}));
 
 describe('localized public home without confirmed geodata', () => {
   beforeEach(() => {
@@ -83,10 +111,35 @@ describe('localized public home without confirmed geodata', () => {
   it('preserves exported popular cards on runtime failure and does not use unconfirmed IP coordinates', async () => {
     mockRunFocus = true;
     const view = await render(<Home />);
-    await waitFor(() => expect(getOccurrenceFeed).toHaveBeenCalledWith({ sort: 'popular', limit: 10, locale: 'es' }));
+    await waitFor(() =>
+      expect(getOccurrenceFeed).toHaveBeenCalledWith({ sort: 'popular', limit: 10, locale: 'es' }),
+    );
     expect(getOccurrenceFeed).toHaveBeenCalledTimes(1);
     expect(getDiscoverServices).toHaveBeenCalledWith(null, null, 10, 'es');
     expect(view.getByText('Popular exported event')).toBeTruthy();
+    expect(view.getByText('Exported service')).toBeTruthy();
+  });
+
+  it('retains exported services when the real helper receives a resolved PostgREST error', async () => {
+    const query: Record<string, jest.Mock> = {};
+    for (const method of ['select', 'eq', 'in', 'not', 'order', 'limit'])
+      query[method] = jest.fn(() => query);
+    Object.assign(query, {
+      then: (resolve: (data: unknown) => void) =>
+        resolve({
+          data: null,
+          error: { message: 'PostgREST unavailable' },
+        }),
+    });
+    const from = jest.requireMock('@/lib/supabase').supabase.from as jest.Mock;
+    from.mockReturnValue(query);
+    jest
+      .mocked(getDiscoverServices)
+      .mockImplementation(jest.requireActual('@/lib/api/browse').getDiscoverServices);
+    mockRunFocus = true;
+    const view = await render(<Home />);
+    await act(async () => {});
+    expect(from).toHaveBeenCalledWith('queues_with_content');
     expect(view.getByText('Exported service')).toBeTruthy();
   });
 
