@@ -144,6 +144,39 @@ describe('shared selected region and change notification', () => {
     expect(setAccountRegion).not.toHaveBeenCalled();
   });
 
+  it.each([
+    '/en/sign-in',
+    '/hy/sign-up',
+    '/es/owner/sign-in',
+    '/en/owner/register',
+    '/en/operator/sign-in',
+    '/en/queues/id/operator/sign-up',
+    '/en/monitor/id/sign-in',
+  ])(
+    'hides the location prompt on %s and restores it after leaving authentication',
+    async (path) => {
+      mockPathname = path;
+      const view = await render(
+        <LocationProvider>
+          <Probe />
+        </LocationProvider>,
+      );
+      await waitFor(() =>
+        expect(view.getByTestId('location').props.children).toContain('"locating":false'),
+      );
+      expect(view.queryByTestId('region-confirmation')).toBeNull();
+      expect(setAccountRegion).not.toHaveBeenCalled();
+      mockPathname = '/en';
+      await view.rerender(
+        <LocationProvider>
+          <Probe />
+        </LocationProvider>,
+      );
+      expect(await view.findByTestId('region-confirmation')).toBeTruthy();
+      expect(setAccountRegion).not.toHaveBeenCalled();
+    },
+  );
+
   it('asks for confirmation again after an expired IP cache detects another country', async () => {
     jest.mocked(storage.get).mockResolvedValue(
       JSON.stringify({

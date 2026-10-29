@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { usePathname } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,8 +15,10 @@ import { useTheme } from '@/hooks/use-theme';
 export function RegionConfirmation() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const pathname = usePathname();
+  const isAuthPage = /\/(?:sign-in|sign-up|register)\/?$/.test(pathname);
   const { location, locating, regionConfirmed, confirmRegion, detectLocation } = useLocation();
-  if (locating || regionConfirmed) return null;
+  if (locating || regionConfirmed || isAuthPage) return null;
   const suggestion = [location.country, location.city].filter(Boolean).join(' / ');
   return (
     <SafeAreaView

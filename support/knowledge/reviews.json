@@ -26,8 +26,8 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "7d2dccdf92bbe8d60ca88323ac8b8eba3ee5046536e4b989d8e96560659b94e9",
-      "note": "Reviewed first-visit location copy and discovery behavior: city or area sets up event filters, maps and recommendations; public browsing remains accessible; billing is separate and does not change these workflows."
+      "revision": "d68cd3778c9d7913c059161955c80b660008430094fac9903432d93e98367800",
+      "note": "Reviewed first-visit discovery copy and prompt visibility: authentication pages suppress the overlay, public browsing and post-auth location confirmation remain available."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
@@ -54,16 +54,16 @@
       "note": "Reviewed the home-page diff and My places entry: region confirmation is nonblocking and changes the public discovery section only; account booking filters, guest management links and historical booking access remain unchanged."
     },
     "pricing-and-plans": {
-      "revision": "3f93a17afc1b7b60e4d21c2b1f414fa311238318429d7489d8edf5c036211284",
-      "note": "Reviewed code and DB regression evidence: issuer country is bank-only, fixed after the first valid successful subscription payment; first quote and existing access remain intact; selected locations serve discovery only; no country-change UI or alerts; standard quotes until bank evidence exists."
+      "revision": "af5df18411b421642f95e15d8c71c7fd83545b3611c7e7012e5ca15bb688f930",
+      "note": "Reviewed location prompt route guard: sign-in, sign-up and owner registration remain unobstructed; pending confirmation returns on other routes. Billing country and plan prices are unchanged."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
       "note": "Reviewed merged synchronization stop and resume; saved language preference behavior remains unchanged."
     },
     "support-history": {
-      "revision": "9f292ba868cb0db003474cb87b33380b446e2204fc239b60d1df4abe18e4eb29",
-      "note": "Reviewed merged support visibility: operator and monitor pages hide chat, customer and owner pages restore account history. Sources reflect route control."
+      "revision": "11ae4618a96c6e907666f81139dd22da3401664c05354bac71c6b04cdebf3c93",
+      "note": "Reviewed web SDK lifecycle and regression evidence: the backend supplies the account email, and it is now reapplied on session loaded after restoration. Email state is cleared on reset and never reapplied while hidden or after logout; account isolation is unchanged."
     },
     "editorial-events": {
       "revision": "bf6f8ca2dfaf6919661b522cad43dc7a546732e59e790c659d59e17c3bafe380",
@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "c53707e88aba10d33e44e31f3762b084e95b9ca20f15ecd9ab64132ffeee141f",
-    "note": "Reviewed client, bank parser, checkout, migration and support diff. Location no longer controls prices or emits billing notices. First verified issuer country affects future quotes only; no historical backfill, residence inference or user country-change endpoint. Current payment snapshots, paid access, gifts and legacy callbacks remain intact. Deployment has explicit merchant verification checks."
+    "revision": "5cd1965c3e158592258291ea02bc9cdc7a63319799a90c505a53127fc39cd2d8",
+    "note": "Reviewed full diff: only authentication overlay visibility and web Crisp email restoration change. No billing, bank-country, native chat, access control or bot personal-data context changes. Regression checks cover route transitions, restored sessions, hidden chat, logout and account switches."
   }
 }

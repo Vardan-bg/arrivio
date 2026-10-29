@@ -20,6 +20,11 @@ jest.mock('crisp-sdk-web', () => ({
   },
 }));
 jest.mock('@/lib/api-client', () => ({ apiFetch: jest.fn() }));
+let sessionLoaded: () => void;
+const onLoaded = jest.mocked(Crisp.session.onLoaded);
+onLoaded.mockImplementation((callback) => {
+  sessionLoaded = callback as () => void;
+});
 beforeEach(() => jest.useFakeTimers({ doNotFake: ['setTimeout'] }));
 afterEach(() => jest.useRealTimers());
 
@@ -86,6 +91,10 @@ it('switches the history token and supplied email when another account signs in'
   await supportChat.open('en');
   expect(Crisp.setTokenId).toHaveBeenLastCalledWith('private-account-b-continuity-token');
   expect(Crisp.user.setEmail).toHaveBeenLastCalledWith('b@test.invalid');
+  jest.mocked(Crisp.user.setEmail).mockClear();
+  sessionLoaded();
+  expect(Crisp.user.setEmail).toHaveBeenCalledWith('b@test.invalid');
+  expect(Crisp.user.setEmail).not.toHaveBeenCalledWith('a@test.invalid');
   expect(Crisp.session.reset).toHaveBeenCalled();
   supportChat.syncAccount(null);
   supportChat.reset();
@@ -126,4 +135,41 @@ it('does not reappear if identity resolves after the route hides support', async
   await expect(pending).rejects.toThrow('support_unavailable');
   expect(Crisp.chat.show).not.toHaveBeenCalled();
   expect(Crisp.load).not.toHaveBeenCalled();
+});
+
+it('reapplies the signed-in email when Crisp finishes loading a restored session', async () => {
+  supportChat.reset();
+  jest
+    .mocked(apiFetch)
+    .mockResolvedValue({
+      token: 'private-restored-account-token',
+      email: 'customer-alice@seed.arrivio.test',
+    });
+  supportChat.syncAccount('restored-account');
+  await supportChat.show('en');
+  const loaded = sessionLoaded;
+  // Loading/resetting a remote conversation can replace the eager user metadata.
+  jest.mocked(Crisp.user.setEmail).mockClear();
+  loaded();
+  expect(Crisp.user.setEmail).toHaveBeenCalledWith('customer-alice@seed.arrivio.test');
+  supportChat.syncAccount(null);
+  supportChat.reset();
+});
+
+it('does not reapply a signed-in email after logout or while support is hidden', async () => {
+  jest
+    .mocked(apiFetch)
+    .mockResolvedValue({ token: 'private-previous-account-token', email: 'previous@test.invalid' });
+  supportChat.syncAccount('previous-account');
+  await supportChat.show('en');
+  supportChat.hide();
+  jest.mocked(Crisp.user.setEmail).mockClear();
+  sessionLoaded();
+  expect(Crisp.user.setEmail).not.toHaveBeenCalled();
+  supportChat.reset();
+  supportChat.syncAccount(null);
+  await supportChat.show('en');
+  sessionLoaded();
+  expect(Crisp.user.setEmail).not.toHaveBeenCalled();
+  supportChat.reset();
 });

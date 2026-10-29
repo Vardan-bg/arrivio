@@ -8,6 +8,7 @@ let visibilityRevision = 0;
 let visible = false;
 let needsReset = false;
 let activeIdentity: string | null | undefined;
+let activeEmail: string | null = null;
 const accountSync = createSupportAccountSync({
   sessionId: () => (configured ? Crisp.session.getIdentifier() : null),
   setToken: (token) => {
@@ -34,6 +35,8 @@ export const supportChat = {
           Crisp.chat.hide();
           return;
         }
+        // Restoring/resetting a session may replace metadata queued before it loaded.
+        if (activeEmail) Crisp.user.setEmail(activeEmail);
         void accountSync.refresh();
       });
     }
@@ -43,6 +46,7 @@ export const supportChat = {
     const identityChanged = activeIdentity !== undefined && activeIdentity !== token;
     Crisp.setTokenId(token ?? undefined);
     activeIdentity = token;
+    activeEmail = identity?.email ?? null;
     // session.reset() is a no-op before injection. Queue it after load(), before
     // opening, so a stored conversation from another account cannot be shown.
     Crisp.load();
@@ -50,7 +54,7 @@ export const supportChat = {
       Crisp.session.reset();
       needsReset = false;
     }
-    if (identity?.email) Crisp.user.setEmail(identity.email);
+    if (activeEmail) Crisp.user.setEmail(activeEmail);
     Crisp.chat.show();
     void accountSync.refresh();
   },
@@ -68,6 +72,7 @@ export const supportChat = {
     }
   },
   reset() {
+    activeEmail = null;
     accountSync.reset();
     if (configured) {
       Crisp.chat.close();

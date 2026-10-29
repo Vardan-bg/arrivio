@@ -36,7 +36,7 @@
       ],
       "steps": [
         {
-          "text": "Sign in to the same account on each device to continue the same support conversation. Signing out disconnects that account's chat from the device without deleting its remote history. Signing back in restores it. Switching to another account switches to that account's own chat history. For signed-in accounts, the account email is supplied to support automatically so you do not need to enter it again."
+          "text": "Sign in to the same account on each device to continue the same support conversation. Signing out disconnects that account's chat from the device without deleting its remote history. Signing back in restores it. Switching to another account switches to that account's own chat history. For signed-in accounts, the account email is supplied to support automatically and reapplied after the web chat finishes restoring its session, so you do not need to enter it again. Signing out or switching accounts clears the previous email before another session is shown."
         },
         {
           "text": "Anonymous chat stays on that browser or device. Separate histories created before account-based chat continuity was added are not automatically combined. Refresh an older web page to load the current support integration. Support chat is hidden on operator and monitor pages, including their sign-in pages. Open a customer or owner page to access support; returning there restores the account conversation."
@@ -257,7 +257,7 @@
           "text": "The app has free and paid subscription plans in separate user and owner catalogs, both with a Free plan. Personal and Pro are user plans; Pro adds booking on behalf of clients, client tracking and export. Premium is the owner plan for managing an organization. One account can hold a user subscription and an owner subscription independently; buying Pro does not grant owner or staff access. Sign in and open the Subscription page from the account menu to compare current plans and prices for your personal or business area. A service or event may have its own price; check its page before confirming. The assistant cannot quote a current price or promise that every booking is free."
         },
         {
-          "text": "Choose your city or area on your first visit to set up event filters, maps and recommendations. The app suggests a location from your IP; confirm it, use device location or choose an area on the map. A street address is not required. Complete this location before subscribing. You can change it on the home page or Subscription page. Location and interface language do not determine subscription prices."
+          "text": "Choose your city or area on your first visit to set up event filters, maps and recommendations. The app suggests a location from your IP; confirm it, use device location or choose an area on the map. A street address is not required. The location prompt is hidden on sign-in and registration pages so it does not cover the forms. If the location is still unconfirmed, the prompt returns after leaving those pages. Complete this location before subscribing. You can change it on the home page or Subscription page. Location and interface language do not determine subscription prices."
         },
         {
           "text": "The Subscription page shows one current price for each plan in USD and the end date of active access, including older payments and gifts. Changing your selected location does not change subscription prices, charge you, or display a subscription-region notification. You can explicitly subscribe again after the current period ends; automatic renewal is off."
@@ -328,7 +328,7 @@
           "text": "Organizers use it to manage bookings, event registrations and attendance. Staff can help serve booked visitors or check people in."
         },
         {
-          "text": "On your first visit, confirm the region suggested from your IP or correct it using device location or the map. A city or area is enough. Public browsing is available while you choose. Without a confirmed region, the home page shows popular events from the worldwide public catalog and general services, rather than claiming they are nearby. The page language follows its URL and does not imply a country."
+          "text": "On your first visit, confirm the region suggested from your IP or correct it using device location or the map. A city or area is enough. The location prompt stays hidden on sign-in and registration pages and returns afterward if confirmation is pending. Public browsing is available while you choose. Without a confirmed region, the home page shows popular events from the worldwide public catalog and general services, rather than claiming they are nearby. The page language follows its URL and does not imply a country."
         },
         {
           "text": "The Curious Observer section contains independent editorial introductions to external events. These pages have no internal price/admission controls, booking, RSVP or attendance passes on attnd.io. Source-supported pricing may appear in the editorial text. Use their source link to confirm details; an editorial event may show only a country."
