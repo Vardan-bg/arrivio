@@ -1,8 +1,8 @@
 function Get-AttndioServices {
     param([ValidateSet('both', 'backend', 'frontend')][string]$Target = 'both')
     @(
-        [pscustomobject]@{ Name = 'backend'; Port = 3000; Url = 'http://127.0.0.1:3000/health' }
-        [pscustomobject]@{ Name = 'frontend'; Port = 8092; Url = 'http://127.0.0.1:8092/en' }
+        [pscustomobject]@{ Name = 'backend'; Port = 3000; Url = 'http://127.0.0.1:3000/health'; ProbeUrl = 'http://127.0.0.1:3000/health'; ExpectedContent = $null }
+        [pscustomobject]@{ Name = 'frontend'; Port = 8092; Url = 'http://127.0.0.1:8092/en'; ProbeUrl = 'http://127.0.0.1:8092/status'; ExpectedContent = 'packager-status:running' }
     ) | Where-Object { $Target -eq 'both' -or $_.Name -eq $Target }
 }
 
@@ -31,8 +31,12 @@ function Get-AttndioServiceState {
     $ProgressPreference = 'SilentlyContinue'
     if ($Process -and $Process.HasExited) { return 'FAILED' }
     try {
-        $response = Invoke-WebRequest -Uri $Service.Url -UseBasicParsing -TimeoutSec 2
-        if ($response.StatusCode -eq 200) { return 'READY' }
+        # Metro's status endpoint avoids repeatedly triggering/cancelling a cold page render.
+        $response = Invoke-WebRequest -Uri $Service.ProbeUrl -UseBasicParsing -TimeoutSec 2
+        # Metro sends no Content-Type; PowerShell can expose the ASCII body as bytes.
+        $body = if ($response.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($response.Content) } else { [string]$response.Content }
+        if ($response.StatusCode -eq 200 -and
+            (-not $Service.ExpectedContent -or $body.Trim() -eq $Service.ExpectedContent)) { return 'READY' }
     } catch { }
     return 'DOWN'
 }
@@ -40,7 +44,8 @@ function Get-AttndioServiceState {
 function Write-AttndioServiceState {
     param($Service, [string]$State)
     $color = switch ($State) { 'READY' { 'Green' }; 'STARTING' { 'Yellow' }; default { 'Red' } }
-    Write-Host ('  {0,-10} {1,-10} {2}' -f $Service.Name, $State, $Service.Url) -ForegroundColor $color
+    $detail = if ($Service.Name -eq 'frontend') { ' (Metro)' } else { '' }
+    Write-Host ('  {0,-10} {1,-10} {2}{3}' -f $Service.Name, $State, $Service.Url, $detail) -ForegroundColor $color
 }
 
 function Show-AttndioLogs {

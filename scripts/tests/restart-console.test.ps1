@@ -15,6 +15,15 @@ Assert (@(Get-AttndioServices 'frontend')[0].Port -eq 8092) 'Wrong frontend sele
     function Invoke-WebRequest { return @{ StatusCode = 200 } }
     Assert ((Get-AttndioServiceState $services[0]) -eq 'READY') 'Did not accept HTTP 200.'
     Assert ((Get-AttndioServiceState $services[0] @{ HasExited = $true }) -eq 'FAILED') 'Ignored an exited worker.'
+    function Invoke-WebRequest { param($Uri)
+        Assert ($Uri -eq 'http://127.0.0.1:8092/status') 'Frontend readiness must not render an app page.'
+        return @{ StatusCode = 200; Content = 'packager-status:running' }
+    }
+    Assert ((Get-AttndioServiceState $services[1]) -eq 'READY') 'Did not recognize Metro readiness.'
+    function Invoke-WebRequest { return @{ StatusCode = 200; Content = [Text.Encoding]::UTF8.GetBytes('packager-status:running') } }
+    Assert ((Get-AttndioServiceState $services[1]) -eq 'READY') 'Did not decode a Metro response without Content-Type.'
+    function Invoke-WebRequest { return @{ StatusCode = 200; Content = '<html>Some other server</html>' } }
+    Assert ((Get-AttndioServiceState $services[1]) -eq 'DOWN') 'Accepted an unrelated HTTP server as Metro.'
     function Invoke-WebRequest { throw 'Not listening yet' }
     Assert ((Get-AttndioServiceState $services[0]) -eq 'DOWN') 'Ignored an unavailable service.'
 }

@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "314b79bd4b26dea41ada9029b26b1dbcf0a99ac44996395c5ef462a7bb1735ca",
-    "note": "Reviewed combined dev restart and support diffs: operational route suppression and support startup diagnostics affect only support access; history explanation updated, saved language preferences unchanged."
+    "revision": "0e13e564bfec30abfaae8ee920f79da1bcb0c7b93fc1e6d7acc9b4c6527ff6d0",
+    "note": "Reviewed the local restart readiness fix on top of the existing support review. Metro status is checked without rendering an app page and byte responses are decoded on Windows. This changes only developer startup/status reporting and requires no further customer guide changes."
   }
 }

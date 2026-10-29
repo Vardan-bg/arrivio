@@ -112,7 +112,11 @@ ID is read from `supabase/config.toml`; renaming that ID would select different
 Docker containers/volumes and is not part of a branding change.
 
 The launcher shows four startup stages, per-service colored HTTP readiness and
-the last log lines when startup fails. In a normal console it then offers a menu:
+the last log lines when startup fails. Backend readiness uses `/health`; frontend
+readiness uses Metro's `/status` response, without triggering a cold page render.
+The frontend status is labeled Metro: it proves the development server is ready,
+while the browser still builds/loads the requested page. In a normal console it
+then offers a menu:
 `R` restarts both services, `B` only the backend, `F` only the frontend, `1`/`2`
 show their latest logs, `S` refreshes status and `O` opens the website. Enter the
 letter/number and press Enter. `Q` returns to the regular shell while the servers
