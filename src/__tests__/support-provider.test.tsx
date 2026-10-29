@@ -1,15 +1,18 @@
+import { usePathname } from 'expo-router';
 import { act, render } from '@testing-library/react-native';
 import { SupportProvider } from '@/contexts/support';
 import { useAuth } from '@/contexts/auth';
 import { createSupportSession } from '@/lib/support-session';
 import { useTranslation } from 'react-i18next';
 
+jest.mock('expo-router', () => ({ usePathname: jest.fn(() => '/en') }));
+
 jest.mock('@/contexts/auth', () => ({ useAuth: jest.fn() }));
 jest.mock('react-i18next', () => ({ useTranslation: jest.fn() }));
 jest.mock('@/lib/support-chat', () => ({ supportChat: {} }));
 jest.mock('@/lib/storage', () => ({ storage: {} }));
 jest.mock('@/lib/support-session', () => ({
-  createSupportSession: jest.fn(() => ({ show: jest.fn(), open: jest.fn() })),
+  createSupportSession: jest.fn(() => ({ show: jest.fn(), open: jest.fn(), hide: jest.fn() })),
 }));
 
 const show = jest.mocked(jest.mocked(createSupportSession).mock.results[0].value.show);
@@ -41,6 +44,7 @@ beforeEach(() => {
   show.mockReset().mockResolvedValue(undefined);
   account();
   locale();
+  jest.mocked(usePathname).mockReturnValue('/en');
 });
 
 it(
@@ -135,3 +139,14 @@ it(
     expect(show).toHaveBeenCalledTimes(1);
   }),
 );
+
+it('hides support on operator routes and restores it after leaving', async () => {
+  jest.mocked(usePathname).mockReturnValue('/en/operator/queues/id');
+  const ui = await render(<SupportProvider />);
+  const hide = jest.mocked(createSupportSession).mock.results[0].value.hide;
+  expect(hide).toHaveBeenCalled();
+  expect(show).not.toHaveBeenCalled();
+  jest.mocked(usePathname).mockReturnValue('/en/owner');
+  await ui.rerender(<SupportProvider />);
+  expect(show).toHaveBeenCalledWith('account-a', 'en');
+});

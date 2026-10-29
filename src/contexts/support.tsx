@@ -4,6 +4,8 @@ import { supportChat } from '@/lib/support-chat';
 import { createSupportSession } from '@/lib/support-session';
 import { storage } from '@/lib/storage';
 import { useTranslation } from 'react-i18next';
+import { usePathname } from 'expo-router';
+import { supportEnabledOnRoute } from '@/lib/support-route';
 
 const session = createSupportSession(supportChat, storage);
 const SupportContext = createContext<((locale: string) => Promise<void>) | null>(null);
@@ -13,7 +15,12 @@ export function SupportProvider({ children }: PropsWithChildren) {
   const { i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const accountId = user?.id ?? null;
+  const enabled = supportEnabledOnRoute(usePathname());
   useEffect(() => {
+    if (!enabled) {
+      session.hide();
+      return;
+    }
     if (isLoading) return;
     let cancelled = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -30,10 +37,12 @@ export function SupportProvider({ children }: PropsWithChildren) {
       cancelled = true;
       if (retry) clearTimeout(retry);
     };
-  }, [accountId, isLoading, locale]);
+  }, [accountId, isLoading, locale, enabled]);
 
   return (
-    <SupportContext.Provider value={(locale) => session.open(accountId, locale)}>
+    <SupportContext.Provider
+      value={(locale) => (enabled ? session.open(accountId, locale) : Promise.resolve())}
+    >
       {children}
     </SupportContext.Provider>
   );

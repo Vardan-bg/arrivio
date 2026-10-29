@@ -58,12 +58,12 @@
       "note": "Verified the support fallback still explicitly answers that free and paid plans exist, while distinguishing the user and owner catalogs. The full backend run exposed the missing explicit wording; prices, rounding and payment behavior are unchanged."
     },
     "support-language": {
-      "revision": "c9322bcf49cd260cf7e23d90c2090c8db9091abdf18534367415b3c15cf13aa8",
-      "note": "Reviewed shared account synchronizer change and credential detection used by language helpers; initial/saved language and explicit language-switch semantics are unchanged."
+      "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
+      "note": "Reviewed merged synchronization stop and resume; saved language preference behavior remains unchanged."
     },
     "support-history": {
-      "revision": "778dae2ca1977f78abef818eb06aff52ddda89ea552c4e73c95af471281056c7",
-      "note": "Reviewed stable account history and email prefill against post-await role context checks and bounded same-account startup retries; account switching still clears identity and histories remain separate."
+      "revision": "9f292ba868cb0db003474cb87b33380b446e2204fc239b60d1df4abe18e4eb29",
+      "note": "Reviewed merged support visibility: operator and monitor pages hide chat, customer and owner pages restore account history. Sources reflect route control."
     },
     "editorial-events": {
       "revision": "bf6f8ca2dfaf6919661b522cad43dc7a546732e59e790c659d59e17c3bafe380",
@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "cf791b63157ddfb0208154cd8de1f182c867db0a8367a620570e913841b97a7f",
-    "note": "Reviewed local restart launcher and console helper, including suppressed HTTP progress. Only developer startup, status, log access and keyboard isolation change; customer workflows, guides and bot activation are unaffected."
+    "revision": "314b79bd4b26dea41ada9029b26b1dbcf0a99ac44996395c5ef462a7bb1735ca",
+    "note": "Reviewed combined dev restart and support diffs: operational route suppression and support startup diagnostics affect only support access; history explanation updated, saved language preferences unchanged."
   }
 }

@@ -75,10 +75,23 @@ export function createSupportAccountSync(adapter: Adapter) {
       await inFlight;
     } finally {
       inFlight = undefined;
-      if (revision !== expectedRevision && (account || adapter.setLanguageToken)) void refresh();
+      if (
+        revision !== expectedRevision &&
+        account !== undefined &&
+        (account || adapter.setLanguageToken)
+      )
+        void refresh();
     }
   }
   return {
+    stop() {
+      revision++;
+      identityRevision++;
+      identityRequest = undefined;
+      if (timer) clearInterval(timer);
+      timer = undefined;
+      account = undefined;
+    },
     identity,
     refresh,
     start(accountId: string | null, appLocale = locale) {

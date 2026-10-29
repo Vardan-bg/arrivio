@@ -29,6 +29,9 @@
         "src/lib/support-chat.web.ts",
         "src/lib/support-chat.ts",
         "src/lib/support-session.ts",
+      "src/lib/support-route.ts",
+      "src/contexts/support.tsx",
+      "src/components/support-bubble.tsx",
         "supabase/migrations/20261105000400_support_chat_identities.sql"
       ],
       "steps": [
@@ -36,7 +39,7 @@
           "text": "Sign in to the same account on each device to continue the same support conversation. Signing out disconnects that account's chat from the device without deleting its remote history. Signing back in restores it. Switching to another account switches to that account's own chat history. For signed-in accounts, the account email is supplied to support automatically so you do not need to enter it again."
         },
         {
-          "text": "Anonymous chat stays on that browser or device. Separate histories created before account-based chat continuity was added are not automatically combined. Refresh an older web page to load the current support integration."
+          "text": "Anonymous chat stays on that browser or device. Separate histories created before account-based chat continuity was added are not automatically combined. Refresh an older web page to load the current support integration. Support chat is hidden on operator and monitor pages, including their sign-in pages. Open a customer or owner page to access support; returning there restores the account conversation."
         }
       ],
       "outcome": "The same signed-in account restores its support conversation across devices.",

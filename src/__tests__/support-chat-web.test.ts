@@ -101,3 +101,29 @@ it('does not open another anonymous chat if account history cannot be loaded', a
   supportChat.syncAccount(null);
   supportChat.reset();
 });
+
+it('closes and hides loaded chat when entering an operational screen', () => {
+  jest.clearAllMocks();
+  supportChat.hide();
+  expect(Crisp.chat.close).toHaveBeenCalledTimes(1);
+  expect(Crisp.chat.hide).toHaveBeenCalledTimes(1);
+});
+
+it('does not reappear if identity resolves after the route hides support', async () => {
+  let resolve!: (value: { token: string }) => void;
+  jest.mocked(apiFetch).mockImplementation((path) =>
+    path.endsWith('/identity')
+      ? new Promise((done) => {
+          resolve = done;
+        })
+      : Promise.resolve({ token: 'context' }),
+  );
+  supportChat.syncAccount('late-account');
+  const pending = supportChat.show('en');
+  supportChat.hide();
+  jest.clearAllMocks();
+  resolve({ token: 'private-account-continuity-token' });
+  await expect(pending).rejects.toThrow('support_unavailable');
+  expect(Crisp.chat.show).not.toHaveBeenCalled();
+  expect(Crisp.load).not.toHaveBeenCalled();
+});
