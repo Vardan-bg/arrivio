@@ -54,8 +54,8 @@
       "note": "Reviewed the home-page diff and My places entry: region confirmation is nonblocking and changes the public discovery section only; account booking filters, guest management links and historical booking access remain unchanged."
     },
     "pricing-and-plans": {
-      "revision": "b1427c9d5f2be097cd6c5a92d200223811cefc120800dc4f1225d9d450a5c3c7",
-      "note": "Reviewed both catalog kinds, the launch migration and rounding policy: Personal and Pro remain user plans, owner Premium stays separate, both Free plans remain zero, and the UI shows final rounded and standard amounts without claiming an exact percentage. The migration and callback regressions preserve existing paid periods and v1 quotes."
+      "revision": "0ce3dc8ce77b0b233a4bc36f7bf14e8e30d935db31f4504d2764f48146474757",
+      "note": "Verified the support fallback still explicitly answers that free and paid plans exist, while distinguishing the user and owner catalogs. The full backend run exposed the missing explicit wording; prices, rounding and payment behavior are unchanged."
     },
     "support-language": {
       "revision": "c9322bcf49cd260cf7e23d90c2090c8db9091abdf18534367415b3c15cf13aa8",

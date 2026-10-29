@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "sourceRevision": "253f31d9d10a65076852f4686a3591e3ee4739d03a0837723fbc66247cf47df4",
-  "contentRevision": "de9d65e5e98392c797c67d364e8b89fbb26dc4df09e1062a5da4f3c960a845e4",
+  "contentRevision": "a860f4267d6b2bf281ccc0073229a0ed17cd3ccaa8154a2a7daedee639d9a251",
   "coverage": {
     "approvedGuides": 18,
     "discoveredPages": 56
@@ -335,7 +335,7 @@
       "prerequisites": [],
       "steps": [
         {
-          "text": "The app has separate user and owner subscription catalogs, both with a Free plan. Personal and Pro are user plans; Pro adds booking on behalf of clients, client tracking and export. Premium is the owner plan for managing an organization. One account can hold a user subscription and an owner subscription independently; buying Pro does not grant owner or staff access. Sign in and open the Subscription page from the account menu to compare current plans and prices for your personal or business area. A service or event may have its own price; check its page before confirming. The assistant cannot quote a current price or promise that every booking is free."
+          "text": "The app has free and paid subscription plans in separate user and owner catalogs, both with a Free plan. Personal and Pro are user plans; Pro adds booking on behalf of clients, client tracking and export. Premium is the owner plan for managing an organization. One account can hold a user subscription and an owner subscription independently; buying Pro does not grant owner or staff access. Sign in and open the Subscription page from the account menu to compare current plans and prices for your personal or business area. A service or event may have its own price; check its page before confirming. The assistant cannot quote a current price or promise that every booking is free."
         },
         {
           "text": "Confirm your region on your first visit. The app suggests an approximate country and city from your IP; confirm it, use your device location, or choose a city or area on the shared map. A street address is not required. User and owner subscriptions share the last confirmed usage region. Subscription prices are charged in USD; regional prices are rounded to the nearest half dollar. Use the displayed regional and standard prices to compare them. You must confirm a region before paying. Changing the interface language or opening an event in another country does not change your region."
