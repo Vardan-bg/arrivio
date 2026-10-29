@@ -140,7 +140,7 @@ describe('regional subscription screen', () => {
   it('syncs the shared usage region before reading prices and sends the displayed quote', async () => {
     const view = await render(<AccountSubscriptionScreen />);
     expect(await view.findByText('$14.00/month')).toBeTruthy();
-    expect(view.getByText('Regional price · standard $20.00/month')).toBeTruthy();
+    expect(view.queryByText(/standard .*month/)).toBeNull();
     expect(view.getByText('$0.00/month')).toBeTruthy();
     expect(mockLocation.syncRegion.mock.invocationCallOrder[0]).toBeLessThan(
       jest.mocked(getAccountPlans).mock.invocationCallOrder[0],
@@ -183,7 +183,7 @@ describe('regional subscription screen', () => {
     const view = await render(<AccountSubscriptionScreen />);
     expect(await view.findByText('$2.00/month')).toBeTruthy();
     expect(view.getByText('$5.00/month')).toBeTruthy();
-    expect(view.getByText('Regional price · standard $3.00/month')).toBeTruthy();
+    expect(view.queryByText(/standard .*month/)).toBeNull();
     expect(view.queryByText('Business')).toBeNull();
     expect(view.queryByText(/30% regional reduction/)).toBeNull();
     expect(getAccountPlans).toHaveBeenCalledWith('consumer');
@@ -212,7 +212,7 @@ describe('regional subscription screen', () => {
     expect(mockPaySubscription).not.toHaveBeenCalled();
   });
 
-  it('keeps active paid access and explains the next price after a country change', async () => {
+  it('keeps active paid access separate from current catalog prices after a country change', async () => {
     const expiresAt = new Date(Date.now() + 20 * 86400000).toISOString();
     jest.mocked(getAccountSubscription).mockResolvedValue({
       subscription: {
@@ -236,7 +236,7 @@ describe('regional subscription screen', () => {
       .mockResolvedValue({ region: { countryCode: 'US', city: 'Boston', source: 'ip' } });
     const view = await render(<AccountSubscriptionScreen />);
     expect(await view.findByText(/Your Business access stays active until/)).toBeTruthy();
-    expect(view.getByText(/Your next subscription will cost \$20.00\/month/)).toBeTruthy();
+    expect(view.queryByText(/Your next subscription will cost/)).toBeNull();
     expect(view.getByText(/Nothing is charged now and automatic renewal is off/)).toBeTruthy();
     expect(view.queryByLabelText('Upgrade to Premium')).toBeNull();
     expect(view.queryByLabelText('Subscribe again')).toBeNull();
@@ -244,7 +244,7 @@ describe('regional subscription screen', () => {
   });
 
   it.each(['legacy', 'gift'])(
-    'keeps the next-price explanation for an active %s period without a paid snapshot',
+    'keeps the access explanation for an active %s period without a paid snapshot',
     async (period) => {
       const expiresAt = new Date(Date.now() + 20 * 86400000).toISOString();
       jest.mocked(getAccountSubscription).mockResolvedValue({
@@ -273,7 +273,7 @@ describe('regional subscription screen', () => {
       }
       const view = await render(<AccountSubscriptionScreen />);
       expect(await view.findByText(/Your Business access stays active until/)).toBeTruthy();
-      expect(view.getByText(/Your next subscription will cost \$14.00\/month/)).toBeTruthy();
+      expect(view.queryByText(/Your next subscription will cost/)).toBeNull();
       expect(view.getByText(/Nothing is charged now and automatic renewal is off/)).toBeTruthy();
       expect(mockPaySubscription).not.toHaveBeenCalled();
     },

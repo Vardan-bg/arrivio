@@ -10,6 +10,15 @@ import { detectIpRegion } from '@/lib/ip-region';
 import { selectedRegion } from '@/lib/location-region';
 import { storage } from '@/lib/storage';
 
+const mockPush = jest.fn();
+let mockPathname = '/en/owner';
+let mockKindParam: string | undefined;
+jest.mock('expo-router', () => ({
+  router: { push: (...args: unknown[]) => mockPush(...args) },
+  usePathname: () => mockPathname,
+  useGlobalSearchParams: () => ({ kind: mockKindParam }),
+}));
+
 jest.mock('react-i18next', () => {
   const english = jest.requireActual('@/i18n/locales/en.json');
   const t = (key: string, options: Record<string, unknown> = {}) => {
@@ -20,7 +29,10 @@ jest.mock('react-i18next', () => {
   };
   return { useTranslation: () => ({ t, i18n: { resolvedLanguage: 'en' } }) };
 });
-jest.mock('@/contexts/auth', () => ({ useAuth: () => ({ user: { id: 'region-user' } }) }));
+let mockActiveView = 'owner';
+jest.mock('@/contexts/auth', () => ({
+  useAuth: () => ({ user: { id: 'region-user' }, activeView: mockActiveView }),
+}));
 jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
 }));
@@ -103,6 +115,9 @@ const germanIp = {
 describe('shared selected region and change notification', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockActiveView = 'owner';
+    mockPathname = '/en/owner';
+    mockKindParam = undefined;
     jest.mocked(storage.get).mockResolvedValue(null);
     jest.mocked(storage.set).mockResolvedValue(undefined);
     jest.mocked(detectIpRegion).mockResolvedValue(germanIp);
@@ -325,13 +340,69 @@ describe('shared selected region and change notification', () => {
     }));
     await fireEvent.press(view.getByText('Choose France'));
     expect(await view.findByText('Your subscription region has changed')).toBeTruthy();
-    expect(view.getByText(/Your next subscription will cost \$99.00\/month/)).toBeTruthy();
+    expect(view.queryByText(/Your next subscription will cost/)).toBeNull();
+    expect(view.getByText(/See the Subscription page for current prices/)).toBeTruthy();
     expect(view.getByText(/Nothing is charged now and automatic renewal is off/)).toBeTruthy();
     await fireEvent.press(view.getByText('Got it'));
     await fireEvent.press(view.getByText('Sync region'));
     expect(view.queryByText('Your subscription region has changed')).toBeNull();
     expect(setAccountRegion).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ['user', '/en', undefined],
+    ['owner', '/en/owner', undefined],
+    ['owner', '/en/account/subscription', 'owner'],
+    ['user', '/en/account/subscription', 'consumer'],
+  ])(
+    'shows only the %s area subscription on %s and links to its plans',
+    async (area, path, param) => {
+      // Even a saved owner view must not leak into the public user home.
+      mockActiveView = 'owner';
+      mockPathname = path!;
+      mockKindParam = param;
+      const view = await render(
+        <LocationProvider>
+          <Probe />
+        </LocationProvider>,
+      );
+      await fireEvent.press(await view.findByText('Use this region'));
+      await waitFor(() => expect(setAccountRegion).toHaveBeenCalled());
+      jest.mocked(setAccountRegion).mockImplementation(async (input) => ({
+        region: input,
+        notices: [
+          {
+            kind: 'consumer',
+            planName: 'Pro',
+            accessUntil: '2026-11-20T11:08:00Z',
+            nextPrice: 5,
+            currency: 'USD',
+          },
+          {
+            kind: 'owner',
+            planName: 'Premium',
+            accessUntil: '2026-12-13T17:33:00Z',
+            nextPrice: 14,
+            currency: 'USD',
+          },
+        ],
+      }));
+      await fireEvent.press(view.getByText('Choose France'));
+      await view.findByText('Your subscription region has changed');
+      expect(
+        view.getByText(area === 'user' ? /Your Pro access/ : /Your Premium access/),
+      ).toBeTruthy();
+      expect(
+        view.queryByText(area === 'user' ? /Your Premium access/ : /Your Pro access/),
+      ).toBeNull();
+      expect(view.queryByText(/\$[0-9]/)).toBeNull();
+      await fireEvent.press(view.getByText('View subscription plans'));
+      expect(mockPush).toHaveBeenCalledWith(
+        '/en/account/subscription?kind=' + (area === 'user' ? 'consumer' : 'owner'),
+      );
+      expect(view.queryByText('Your subscription region has changed')).toBeNull();
+    },
+  );
 
   it('retains the country-change notice when a city correction queues behind it', async () => {
     jest.mocked(storage.get).mockResolvedValue(
@@ -376,7 +447,8 @@ describe('shared selected region and change notification', () => {
     });
     await waitFor(() => expect(setAccountRegion).toHaveBeenCalledTimes(3));
     expect(await view.findByText('Your subscription region has changed')).toBeTruthy();
-    expect(view.getByText(/Your next subscription will cost \$99.00\/month/)).toBeTruthy();
+    expect(view.queryByText(/Your next subscription will cost/)).toBeNull();
+    expect(view.getByText(/See the Subscription page for current prices/)).toBeTruthy();
   });
 
   it('can retry a failed sync instead of reusing a rejected pending promise forever', async () => {

@@ -715,13 +715,11 @@
     "downgrade": "Switch to Free",
     "regional": {
       "title": "Your region",
-      "hint": "Prices use the country of the region you last selected or detected in the app. You can change it here or on the home page. A city or area is enough; no street address is needed. Personal and Business share this region. Prices are in USD.",
+      "hint": "Subscription prices are recalculated when you change your region. Current prices for the selected region are shown below, in USD. You can change your region here or on the home page. A city or area is enough; no street address is needed.",
       "changedTitle": "Your subscription region has changed",
-      "changed": "Your {{plan}} access stays active until {{date}}. Your next subscription will cost {{price}}/month in the selected region. You can subscribe again when the current period ends. Nothing is charged now and automatic renewal is off.",
       "understood": "Got it",
       "subscribeAgain": "Subscribe again",
       "monthly": "{{price}}/month",
-      "price": "Regional price · standard {{price}}/month",
       "errors": {
         "region_required": "Choose your city or area before subscribing so we can show the right regional price.",
         "subscription_still_active": "This subscription is still active. You can subscribe again after the current period ends.",
@@ -730,7 +728,10 @@
         "invalid_region": "Choose a valid region.",
         "load_failed": "Could not load current prices. Refresh this page to try again.",
         "payment_failed": "Could not start payment. Try again."
-      }
+      },
+      "accessPreserved": "Your {{plan}} access stays active until {{date}}. You can subscribe again when the current period ends. Nothing is charged now and automatic renewal is off.",
+      "viewPlans": "View subscription plans",
+      "pricesUpdated": "Subscription prices have been updated for your selected region. See the Subscription page for current prices."
     },
     "billing": {
       "title": "Billing & renewal",

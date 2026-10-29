@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "0e13e564bfec30abfaae8ee920f79da1bcb0c7b93fc1e6d7acc9b4c6527ff6d0",
-  "contentRevision": "5c8fb7be0bfbffa3c1246371c3fca031c49d1239425d3cc06c7b99a1d8eb55db",
+  "sourceRevision": "46bfd5946c5c2f8c6e1a53211db8580c0d5ac6846f0bfe0d61ea80b99fbc7c4b",
+  "contentRevision": "46cba8ffd142d1db68c63e17efa4f6aa89980b129fdde39734806fe5b47e2cca",
   "coverage": {
     "approvedGuides": 18,
     "discoveredPages": 56
@@ -341,10 +341,10 @@
           "text": "The app has free and paid subscription plans in separate user and owner catalogs, both with a Free plan. Personal and Pro are user plans; Pro adds booking on behalf of clients, client tracking and export. Premium is the owner plan for managing an organization. One account can hold a user subscription and an owner subscription independently; buying Pro does not grant owner or staff access. Sign in and open the Subscription page from the account menu to compare current plans and prices for your personal or business area. A service or event may have its own price; check its page before confirming. The assistant cannot quote a current price or promise that every booking is free."
         },
         {
-          "text": "Confirm your region on your first visit. The app suggests an approximate country and city from your IP; confirm it, use your device location, or choose a city or area on the shared map. A street address is not required. User and owner subscriptions share the last confirmed usage region. Subscription prices are charged in USD; regional prices are rounded to the nearest half dollar. Use the displayed regional and standard prices to compare them. You must confirm a region before paying. Changing the interface language or opening an event in another country does not change your region."
+          "text": "Confirm your region on your first visit. The app suggests an approximate country and city from your IP; confirm it, use your device location, or choose a city or area on the shared map. A street address is not required. User and owner subscriptions share the last confirmed usage region. Subscription prices are charged in USD. Prices are recalculated when the selected region changes; each plan card shows its current price for that region. The interface does not show calculation formulas, regional discounts or a second standard price. You must confirm a region before paying. Changing the interface language or opening an event in another country does not change your region."
         },
         {
-          "text": "You can correct your region from the home page or Subscription page. Changing country preserves the current access end date and does not charge you. An in-app notification explains the end date and the new price for the next subscription. The Subscription page keeps the end date and next regional price visible for active paid-plan access, including older payments and access gifts. You can explicitly subscribe again after the current period ends; automatic renewal is off. A city change within the same country does not repeat the notification."
+          "text": "You can correct your region from the home page or Subscription page. Changing country preserves the current access end date and does not charge you. An in-app notification says prices were updated and links to current plans for the current user or owner area. It shows the preserved access end date only for that area, without quoting future prices or mixing user and owner subscriptions. The Subscription page keeps the end date visible for active paid-plan access, including older payments and access gifts; current prices are shown in the plan cards. You can explicitly subscribe again after the current period ends; automatic renewal is off. A city change within the same country does not repeat the notification."
         },
         {
           "text": "A payment already started keeps its quoted price, even if you change region or the plan price later changes. If the price changes before checkout starts, the app refreshes the prices and asks you to review them and start payment again."

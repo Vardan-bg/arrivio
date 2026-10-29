@@ -178,7 +178,7 @@ export default function AccountSubscriptionScreen() {
   const promoGrantIn = promo?.grant_at ? daysUntil(promo.grant_at, loadedAt) : 0;
   const showPromoBilling = promoState === 'pending' || promoState === 'active';
   // Legacy payments and access gifts have no payment snapshot, but their
-  // existing end date and the next regional price still need to be visible.
+  // existing end date must stay visible independently of current catalog prices.
   const showRenewalExplanation =
     isPaidPlan && !planEnded && planEndsAt && accountRegion?.countryCode;
   const money = new Intl.NumberFormat(i18n.resolvedLanguage ?? 'en', {
@@ -322,13 +322,6 @@ export default function AccountSubscriptionScreen() {
                         })}
                       </ThemedText>
                     </ThemedView>
-                    {isPaid && plan.pricing && plan.pricing.coefficient < 1 ? (
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {t('account.regional.price', {
-                          price: money.format(plan.pricing.baseAmount),
-                        })}
-                      </ThemedText>
-                    ) : null}
                     {plan.description && <ThemedText type="small">{plan.description}</ThemedText>}
                     {/* Commission only exists on owner plans. */}
                     {kind === 'owner' && isPaid && plan.commission_rate != null && (
