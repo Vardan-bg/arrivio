@@ -9,6 +9,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLocation } from '@/contexts/location';
 import { COUNTRIES } from '@/lib/constants/countries';
+import { LocationPicker } from '@/components/location-picker';
 
 /**
  * Compact location control for the top bar.
@@ -19,15 +20,30 @@ import { COUNTRIES } from '@/lib/constants/countries';
  */
 const MAX_CHIP_WIDTH = 264;
 
-export function LocationChip() {
+export function LocationChip({
+  requireSelection = false,
+  labelOverride,
+  startOnMap = false,
+}: {
+  requireSelection?: boolean;
+  labelOverride?: string;
+  startOnMap?: boolean;
+}) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { location, locating, setManualLocation, detectLocation } = useLocation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(requireSelection);
+  const [showMap, setShowMap] = useState(requireSelection || startOnMap);
   const [pickCountry, setPickCountry] = useState<string | null>(null);
 
   const selectedCountry = COUNTRIES.find((c) => c.name === pickCountry) ?? null;
-  const label = locating ? t('common.loading') : `${location.country} / ${location.city}`;
+  const label =
+    labelOverride ??
+    (locating
+      ? t('common.loading')
+      : location.source === 'default'
+        ? t('location.choose')
+        : [location.country, location.city].filter(Boolean).join(' / '));
 
   return (
     <>
@@ -37,6 +53,8 @@ export function LocationChip() {
           setPickCountry(location.country);
           setOpen(true);
         }}
+        accessibilityRole="button"
+        accessibilityLabel={label}
         hitSlop={6}
       >
         <ThemedText type="smallBold" numberOfLines={1} style={styles.chipText}>
@@ -50,6 +68,9 @@ export function LocationChip() {
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
           <ThemedView type="backgroundElement" style={styles.sheet}>
             <ThemedText type="subtitle">{t('location.choose')}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('location.regionHint')}
+            </ThemedText>
 
             {/* Full current location — the chip only shows a truncated form. */}
             <ThemedView style={[styles.current, { borderColor: theme.border }]}>
@@ -57,7 +78,9 @@ export function LocationChip() {
                 {t('location.current')}
               </ThemedText>
               <ThemedText type="smallBold">
-                {location.country} / {location.city}
+                {location.source === 'default'
+                  ? t('location.notSelected')
+                  : [location.country, location.city].filter(Boolean).join(' / ')}
               </ThemedText>
             </ThemedView>
 
@@ -69,27 +92,56 @@ export function LocationChip() {
                 setOpen(false);
               }}
             />
-            <ScrollView style={styles.list}>
-              {(selectedCountry ? selectedCountry.cities : COUNTRIES.map((c) => c.name)).map((name) => (
-                <Pressable
-                  key={name}
-                  style={styles.option}
-                  onPress={() => {
-                    if (selectedCountry) {
-                      setManualLocation(selectedCountry.name, name);
-                      setOpen(false);
-                      setPickCountry(null);
-                    } else {
-                      setPickCountry(name);
-                    }
+            <Button
+              title={t(showMap ? 'location.chooseFromList' : 'location.chooseOnMap')}
+              variant="secondary"
+              onPress={() => setShowMap((value) => !value)}
+            />
+            <ScrollView style={showMap ? styles.mapList : styles.list}>
+              {showMap ? (
+                <LocationPicker
+                  latitude={location.source === 'default' ? null : location.latitude}
+                  longitude={location.source === 'default' ? null : location.longitude}
+                  onLocationSelect={(latitude, longitude, address) => {
+                    if (!address.countryCode) return;
+                    setManualLocation(
+                      address.country,
+                      address.city || address.stateRegion,
+                      address.countryCode,
+                      Math.round(latitude * 100) / 100,
+                      Math.round(longitude * 100) / 100,
+                    );
+                    setOpen(false);
                   }}
-                >
-                  <ThemedText>{name}</ThemedText>
-                </Pressable>
-              ))}
+                />
+              ) : (
+                (selectedCountry ? selectedCountry.cities : COUNTRIES.map((c) => c.name)).map(
+                  (name) => (
+                    <Pressable
+                      key={name}
+                      style={styles.option}
+                      onPress={() => {
+                        if (selectedCountry) {
+                          setManualLocation(selectedCountry.name, name, selectedCountry.code);
+                          setOpen(false);
+                          setPickCountry(null);
+                        } else {
+                          setPickCountry(name);
+                        }
+                      }}
+                    >
+                      <ThemedText>{name}</ThemedText>
+                    </Pressable>
+                  ),
+                )
+              )}
             </ScrollView>
-            {selectedCountry && (
-              <Button title={t('common.back')} variant="ghost" onPress={() => setPickCountry(null)} />
+            {selectedCountry && !showMap && (
+              <Button
+                title={t('common.back')}
+                variant="ghost"
+                onPress={() => setPickCountry(null)}
+              />
             )}
           </ThemedView>
         </View>
@@ -116,8 +168,9 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     backgroundColor: 'rgba(0,0,0,0.4)',
   },
-  sheet: { borderRadius: 12, padding: Spacing.three, gap: Spacing.two },
+  sheet: { borderRadius: 12, padding: Spacing.three, gap: Spacing.two, maxHeight: '90%' },
   current: { borderWidth: 1, borderRadius: 8, padding: Spacing.two, gap: 2 },
   list: { maxHeight: 300 },
+  mapList: { maxHeight: 470 },
   option: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.one },
 });

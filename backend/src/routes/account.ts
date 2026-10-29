@@ -6,6 +6,18 @@ import { config } from '../config';
 import { initPayment } from '../lib/ameria';
 import { getEntitlements, type SubscriptionKind } from '../lib/entitlements';
 import { syncSubscriptionPromotions } from '../lib/subscription-promo';
+import {
+  CHECKOUT_TTL_MINUTES,
+  getAccountRegion,
+  regionChangeNotices,
+  lockSubscriptionAccount,
+} from '../lib/subscription-pricing';
+import {
+  matchesSubscriptionQuote,
+  normalizeBillingCountry,
+  quoteSubscriptionPrice,
+  type SubscriptionPriceQuote,
+} from '../shared/subscription-pricing';
 
 type PlanRow = {
   id: string;
@@ -26,6 +38,7 @@ type SubscriptionRow = {
   flat_fee: number | null;
   started_at: string | null;
   expires_at: string | null;
+  paid_pricing: SubscriptionPriceQuote | null;
 };
 
 const KINDS: SubscriptionKind[] = ['owner', 'consumer'];
@@ -36,8 +49,6 @@ const KINDS: SubscriptionKind[] = ['owner', 'consumer'];
  * `pending` row would lock the account out of that plan forever (409
  * checkout_in_progress).
  */
-const CHECKOUT_TTL_MINUTES = 30;
-
 function parseKind(value: unknown): SubscriptionKind {
   return value === 'consumer' ? 'consumer' : 'owner';
 }
@@ -51,6 +62,7 @@ function freeSubscription(ownerId: string, kind: SubscriptionKind): Subscription
     flat_fee: null,
     started_at: null,
     expires_at: null,
+    paid_pricing: null,
   };
 }
 
@@ -72,9 +84,57 @@ export async function accountRoutes(app: FastifyInstance) {
       const plans = await sql<PlanRow[]>`
         select id, name, kind, price_monthly, commission_rate, flat_fee, feature_list
         from subscription_plans where kind = ${kind} order by sort_order`;
-      return { plans };
+      const region = await getAccountRegion(request.userId);
+      return {
+        plans: plans.map((plan) => {
+          const pricing = quoteSubscriptionPrice(plan.price_monthly, region.countryCode);
+          return {
+            ...plan,
+            base_price_monthly: pricing.baseAmount,
+            price_monthly: pricing.amount,
+            pricing,
+          };
+        }),
+      };
     },
   );
+
+  app.get('/api/account/region', { preHandler: app.requireAuth }, async (request) => ({
+    region: await getAccountRegion(request.userId),
+  }));
+
+  app.put<{
+    Body: { countryCode?: unknown; city?: unknown; source?: unknown; confirmed?: unknown };
+  }>('/api/account/region', { preHandler: app.requireAuth }, async (request, reply) => {
+    if (request.body?.confirmed !== true)
+      return reply.code(400).send({ error: 'region_confirmation_required' });
+    const countryCode = normalizeBillingCountry(request.body?.countryCode);
+    const source = request.body?.source;
+    const city = typeof request.body?.city === 'string' ? request.body.city.trim() || null : null;
+    if (
+      !countryCode ||
+      typeof source !== 'string' ||
+      !['manual', 'gps', 'ip'].includes(source) ||
+      (city && city.length > 120)
+    ) {
+      return reply.code(400).send({ error: 'invalid_region' });
+    }
+    const result = await sql.begin(async (tx) => {
+      await lockSubscriptionAccount(tx, request.userId);
+      const previous = await getAccountRegion(request.userId, tx);
+      await tx`
+          insert into account_regions (owner_id, country_code, city, source)
+          values (${request.userId}, ${countryCode}, ${city}, ${source})
+          on conflict (owner_id) do update set country_code = excluded.country_code,
+            city = excluded.city, source = excluded.source, updated_at = now()`;
+      const notices =
+        previous.countryCode !== countryCode
+          ? await regionChangeNotices(tx, request.userId, countryCode)
+          : [];
+      return { region: { countryCode, city, source }, notices };
+    });
+    return result;
+  });
 
   /**
    * The delayed welcome gift for this account. Also a sync point: opening the
@@ -98,7 +158,11 @@ export async function accountRoutes(app: FastifyInstance) {
       const kind = parseKind(request.query.kind);
       const rows = await sql<SubscriptionRow[]>`
         select * from account_subscriptions where owner_id = ${request.userId} and kind = ${kind}`;
-      if (rows[0]) return { subscription: rows[0], features: (await getEntitlements(request.userId, kind)).features };
+      if (rows[0])
+        return {
+          subscription: rows[0],
+          features: (await getEntitlements(request.userId, kind)).features,
+        };
       const planId = kind === 'consumer' ? 'consumer_free' : 'free';
       const created = await sql<SubscriptionRow[]>`
         insert into account_subscriptions (owner_id, kind, plan_id)
@@ -134,7 +198,8 @@ export async function accountRoutes(app: FastifyInstance) {
           commission_rate = ${plan.commission_rate},
           flat_fee = ${plan.flat_fee},
           started_at = now(),
-          expires_at = null
+          expires_at = null,
+          paid_pricing = null
         where owner_id = ${request.userId} and kind = ${plan.kind}
         returning *`;
       if (!updated[0]) return reply.code(404).send({ error: 'subscription_not_found' });
@@ -143,7 +208,7 @@ export async function accountRoutes(app: FastifyInstance) {
   );
 
   /** Start a paid subscription checkout (hosted pay page). */
-  app.post<{ Body: { planId?: string; platform?: 'web' | 'native' } }>(
+  app.post<{ Body: { planId?: string; platform?: 'web' | 'native'; quote?: unknown } }>(
     '/api/account/subscription/initiate',
     { preHandler: app.requireAuth },
     async (request, reply) => {
@@ -158,35 +223,55 @@ export async function accountRoutes(app: FastifyInstance) {
       if (!KINDS.includes(plan.kind as SubscriptionKind)) {
         return reply.code(400).send({ error: 'invalid_plan_kind' });
       }
-      const amount = Number(plan.price_monthly ?? 0);
-      if (amount <= 0) return reply.code(400).send({ error: 'plan_is_free' });
+      if (Number(plan.price_monthly ?? 0) <= 0)
+        return reply.code(400).send({ error: 'plan_is_free' });
 
       // Expire abandoned checkouts first: only a checkout still inside its
       // window counts as in-progress, so a dropped redirect never dead-locks
       // the plan. `processing` is included so a crashed callback can't stick.
-      const cutoff = new Date(Date.now() - CHECKOUT_TTL_MINUTES * 60000);
-      await sql`
+      const checkout = await sql.begin(async (tx) => {
+        await lockSubscriptionAccount(tx, request.userId);
+        const region = await getAccountRegion(request.userId, tx);
+        if (!region.countryCode) return { error: 'region_required' };
+        const [active] = await tx`select plan_id from account_subscriptions
+          where owner_id = ${request.userId} and kind = ${plan.kind}
+            and plan_id = ${planId} and expires_at > now()`;
+        if (active) return { error: 'subscription_still_active' };
+        const pricing = quoteSubscriptionPrice(plan.price_monthly, region.countryCode);
+        if (!matchesSubscriptionQuote(request.body?.quote, pricing)) {
+          return { error: 'subscription_price_changed' };
+        }
+        const cutoff = new Date(Date.now() - CHECKOUT_TTL_MINUTES * 60000);
+        await tx`
         update payment_intents set status = 'failed', error = 'Checkout expired', updated_at = now()
         where user_id = ${request.userId} and plan_id = ${planId} and queue_id is null
           and status in ('pending', 'processing') and created_at < ${cutoff}`;
-      const pending = await sql`
+        const pending = await tx`
         select id from payment_intents
         where user_id = ${request.userId} and plan_id = ${planId} and queue_id is null
           and status in ('pending', 'processing')
         order by created_at desc limit 1`;
-      if (pending[0]) return reply.code(409).send({ error: 'checkout_in_progress' });
+        if (pending[0]) return { error: 'checkout_in_progress' };
 
-      const orderIdRows = await sql`select nextval('ameria_order_id_seq')::bigint as v`;
-      const orderId = Number(orderIdRows[0].v);
-      const intent = (await sql`
+        const orderIdRows = await tx`select nextval('ameria_order_id_seq')::bigint as v`;
+        const orderId = Number(orderIdRows[0].v);
+        const intent = (
+          await tx`
         insert into payment_intents
-          (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, status)
+          (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, status,
+           pricing_base_amount, pricing_coefficient, billing_country_code, pricing_version)
         values
           (${request.userId}, ${planId}, ${plan.kind},
-           ${platform === 'native' ? 'native' : 'web'}, ${amount}, 'USD', ${orderId}, 'pending')
-        returning id`)[0] as { id: string };
+           ${platform === 'native' ? 'native' : 'web'}, ${pricing.amount}, ${pricing.currency}, ${orderId}, 'pending',
+           ${pricing.baseAmount}, ${pricing.coefficient}, ${pricing.countryCode}, ${pricing.version})
+        returning id`
+        )[0] as { id: string };
+        return { intent, orderId, pricing };
+      });
+      if ('error' in checkout) return reply.code(409).send({ error: checkout.error });
+      const { intent, orderId, pricing } = checkout;
       const init = await initPayment({
-        amount,
+        amount: pricing.amount,
         currency: 'USD',
         orderId,
         description: 'attnd.io subscription',
@@ -198,12 +283,12 @@ export async function accountRoutes(app: FastifyInstance) {
         return reply.code(502).send({ error: init.error });
       }
       await sql`update payment_intents set payment_id = ${init.paymentId} where id = ${intent.id}`;
-      return { orderId, redirectUrl: init.redirectUrl };
+      return { orderId, redirectUrl: init.redirectUrl, pricing };
     },
   );
 
   /** Dev-only mock subscription (PAYMENT_PROVIDER=mock), no bank call. */
-  app.post<{ Body: { planId?: string } }>(
+  app.post<{ Body: { planId?: string; quote?: unknown } }>(
     '/api/account/subscription/mock-pay',
     { preHandler: app.requireAuth },
     async (request, reply) => {
@@ -220,28 +305,44 @@ export async function accountRoutes(app: FastifyInstance) {
       if (!KINDS.includes(plan.kind as SubscriptionKind)) {
         return reply.code(400).send({ error: 'invalid_plan_kind' });
       }
-      const amount = Number(plan.price_monthly ?? 0);
+      if (Number(plan.price_monthly ?? 0) <= 0)
+        return reply.code(400).send({ error: 'plan_is_free' });
       const now = new Date();
       const end = new Date(now.getTime() + 30 * 86400000);
-      const updated = await sql.begin(async (tx) => {
+      const result = await sql.begin(async (tx) => {
+        await lockSubscriptionAccount(tx, request.userId);
+        const region = await getAccountRegion(request.userId, tx);
+        if (!region.countryCode) return { error: 'region_required' };
+        const [active] = await tx`select plan_id from account_subscriptions
+          where owner_id = ${request.userId} and kind = ${plan.kind}
+            and plan_id = ${planId} and expires_at > now()`;
+        if (active) return { error: 'subscription_still_active' };
+        const pricing = quoteSubscriptionPrice(plan.price_monthly, region.countryCode);
+        if (!matchesSubscriptionQuote(request.body?.quote, pricing)) {
+          return { error: 'subscription_price_changed' };
+        }
         const rows = await tx<SubscriptionRow[]>`
           update account_subscriptions set
             plan_id = ${planId},
             commission_rate = ${plan.commission_rate},
             flat_fee = ${plan.flat_fee},
             started_at = ${now.toISOString()},
-            expires_at = ${end.toISOString()}
+            expires_at = ${end.toISOString()},
+            paid_pricing = ${tx.json(pricing)}
           where owner_id = ${request.userId} and kind = ${plan.kind}
           returning *`;
         await tx`
           insert into payment_intents
-            (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, payment_id, status)
+            (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, payment_id, status,
+             pricing_base_amount, pricing_coefficient, billing_country_code, pricing_version)
           values
-            (${request.userId}, ${planId}, ${plan.kind}, 'web', ${amount}, 'USD',
-             ${crypto.randomInt(1000000, 9999999)}, 'mock_' || gen_random_uuid()::text, 'completed')`;
-        return rows[0];
+            (${request.userId}, ${planId}, ${plan.kind}, 'web', ${pricing.amount}, ${pricing.currency},
+             ${crypto.randomInt(1000000, 9999999)}, 'mock_' || gen_random_uuid()::text, 'completed',
+             ${pricing.baseAmount}, ${pricing.coefficient}, ${pricing.countryCode}, ${pricing.version})`;
+        return { subscription: rows[0], pricing };
       });
-      return { success: true, subscription: updated };
+      if ('error' in result) return reply.code(409).send({ error: result.error });
+      return { success: true, ...result };
     },
   );
 }

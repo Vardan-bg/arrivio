@@ -5,6 +5,7 @@ import { config } from '../config';
 import { bookTicketTx, type TicketRow } from '../lib/booking';
 import { calculateFeesStatic } from '../lib/fees';
 import { getPaymentDetails, initPayment, refundPayment } from '../lib/ameria';
+import { lockSubscriptionAccount } from '../lib/subscription-pricing';
 
 type IntentStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
@@ -26,9 +27,17 @@ type PaymentIntentRow = {
   status: IntentStatus;
   ticket_id: string | null;
   error: string | null;
+  billing_country_code: string | null;
+  pricing_version: string | null;
+  pricing_base_amount: number | null;
+  pricing_coefficient: number | null;
 };
 
-function appRedirect(intent: PaymentIntentRow, status: 'success' | 'failed', error?: string): string {
+function appRedirect(
+  intent: PaymentIntentRow,
+  status: 'success' | 'failed',
+  error?: string,
+): string {
   const params = new URLSearchParams({ status, orderId: String(intent.order_id) });
   if (intent.queue_id) params.set('queueId', intent.queue_id);
   if (intent.ticket_id) params.set('ticketId', intent.ticket_id);
@@ -51,7 +60,9 @@ function appRedirect(intent: PaymentIntentRow, status: 'success' | 'failed', err
  * H3: fees come from the queue owner's account subscription, so personal
  * (org-less) queues get the same rates as the rest of the account.
  */
-async function accountRates(ownerId: string | null): Promise<{ commissionRate: number; flatFee: number }> {
+async function accountRates(
+  ownerId: string | null,
+): Promise<{ commissionRate: number; flatFee: number }> {
   if (!ownerId) return { commissionRate: 0.03, flatFee: 0.5 };
   const rows = await sql<{ commission_rate: number | null; flat_fee: number | null }[]>`
     select commission_rate, flat_fee from account_subscriptions
@@ -203,7 +214,11 @@ export async function paymentRoutes(app: FastifyInstance) {
         select * from payment_intents where id = ${intent.id}`;
       const done = refreshed[0];
       return reply.redirect(
-        appRedirect(done ?? intent, done?.status === 'completed' ? 'success' : 'failed', done?.error ?? undefined),
+        appRedirect(
+          done ?? intent,
+          done?.status === 'completed' ? 'success' : 'failed',
+          done?.error ?? undefined,
+        ),
       );
     }
 
@@ -259,21 +274,35 @@ export async function paymentRoutes(app: FastifyInstance) {
       }
       try {
         await sql.begin(async (tx) => {
+          await lockSubscriptionAccount(tx, payerUserId);
           const now = new Date();
           const end = new Date(now.getTime() + 30 * 86400000);
           const kind = current.subscription_kind === 'consumer' ? 'consumer' : 'owner';
           await tx`
             insert into account_subscriptions
-              (owner_id, kind, plan_id, commission_rate, flat_fee, started_at, expires_at)
+              (owner_id, kind, plan_id, commission_rate, flat_fee, started_at, expires_at, paid_pricing)
             values
               (${current.user_id}, ${kind}, ${current.plan_id},
-               ${plan.commission_rate}, ${plan.flat_fee}, ${now.toISOString()}, ${end.toISOString()})
+               ${plan.commission_rate}, ${plan.flat_fee}, ${now.toISOString()}, ${end.toISOString()},
+               ${
+                 current.pricing_version
+                   ? tx.json({
+                       countryCode: current.billing_country_code,
+                       coefficient: Number(current.pricing_coefficient),
+                       version: current.pricing_version,
+                       baseAmount: Number(current.pricing_base_amount),
+                       amount: Number(current.amount),
+                       currency: current.currency,
+                     })
+                   : null
+               })
             on conflict (owner_id, kind) do update set
               plan_id = excluded.plan_id,
               commission_rate = excluded.commission_rate,
               flat_fee = excluded.flat_fee,
               started_at = excluded.started_at,
-              expires_at = excluded.expires_at`;
+              expires_at = excluded.expires_at,
+              paid_pricing = excluded.paid_pricing`;
           await tx`
             update payment_intents set status = 'completed', payment_id = ${paymentId}, updated_at = now()
             where id = ${current.id}`;
@@ -290,8 +319,11 @@ export async function paymentRoutes(app: FastifyInstance) {
 
     // Ticket payment finalize.
     const rates = await accountRates(
-      (await sql<{ owner_id: string }[]>`select owner_id from queues where id = ${current.queue_id}`)[0]
-        ?.owner_id ?? null,
+      (
+        await sql<
+          { owner_id: string }[]
+        >`select owner_id from queues where id = ${current.queue_id}`
+      )[0]?.owner_id ?? null,
     );
     const { platformFee, orgPayout } = calculateFeesStatic(
       Number(current.amount),
@@ -335,9 +367,7 @@ export async function paymentRoutes(app: FastifyInstance) {
       const refund = await refundPayment(paymentId, Number(current.amount)).catch(() => null);
       const note = refund && refund.ok ? 'Payment was refunded.' : 'Contact support for a refund.';
       await sql`update payment_intents set status = 'failed', error = ${finalized.error} where id = ${current.id}`;
-      return reply.redirect(
-        appRedirect(current, 'failed', `${finalized.error} ${note}`),
-      );
+      return reply.redirect(appRedirect(current, 'failed', `${finalized.error} ${note}`));
     }
 
     const doneRows = await sql<PaymentIntentRow[]>`
@@ -367,14 +397,16 @@ export async function paymentRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: 'queueId is required' });
     }
 
-    const queueRows = await sql<{
-      organization_id: string | null;
-      owner_id: string;
-      is_paid: boolean;
-      ticket_price: number | null;
-      currency: string;
-      status: string;
-    }[]>`
+    const queueRows = await sql<
+      {
+        organization_id: string | null;
+        owner_id: string;
+        is_paid: boolean;
+        ticket_price: number | null;
+        currency: string;
+        status: string;
+      }[]
+    >`
       select organization_id, owner_id, is_paid, ticket_price, currency, status
       from queues where id = ${queueId}`;
     const queue = queueRows[0];
@@ -387,7 +419,11 @@ export async function paymentRoutes(app: FastifyInstance) {
 
     const rates = await accountRates(queue.owner_id);
     const amount = Number(queue.ticket_price);
-    const { platformFee, orgPayout } = calculateFeesStatic(amount, rates.commissionRate, rates.flatFee);
+    const { platformFee, orgPayout } = calculateFeesStatic(
+      amount,
+      rates.commissionRate,
+      rates.flatFee,
+    );
 
     try {
       const booked = await sql.begin(async (tx) => {
@@ -433,14 +469,14 @@ export async function paymentRoutes(app: FastifyInstance) {
       if (!intent || intent.user_id !== request.userId) {
         return reply.code(404).send({ error: 'Not found' });
       }
-    return {
-      status: intent.status,
-      ticketId: intent.ticket_id,
-      queueId: intent.queue_id,
-      orgId: intent.org_id,
-      planId: intent.plan_id,
-      error: intent.error,
-    };
+      return {
+        status: intent.status,
+        ticketId: intent.ticket_id,
+        queueId: intent.queue_id,
+        orgId: intent.org_id,
+        planId: intent.plan_id,
+        error: intent.error,
+      };
     },
   );
 

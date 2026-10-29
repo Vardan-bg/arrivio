@@ -3,26 +3,37 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
 import * as Location from 'expo-location';
 
 import { storage } from '@/lib/storage';
+import { useAuth } from '@/contexts/auth';
+import { getAccountRegion, setAccountRegion } from '@/lib/api/account';
+import { COUNTRIES } from '@/lib/constants/countries';
+import { selectedRegion } from '@/lib/location-region';
+import { reverseGeocode } from '@/lib/geocode';
+import type { RegionChangeNotice } from '@/lib/subscription-pricing';
+import { detectIpRegion } from '@/lib/ip-region';
 
 export type UserLocation = {
   country: string;
+  countryCode?: string | null;
   city: string;
   latitude: number | null;
   longitude: number | null;
-  source: 'gps' | 'manual' | 'default';
+  source: 'gps' | 'manual' | 'ip' | 'default';
+  detectedAt?: number;
+  confirmed?: boolean;
 };
 
 const DEFAULT_LOCATION: UserLocation = {
-  country: 'Armenia',
-  city: 'Yerevan',
-  latitude: 40.1792,
-  longitude: 44.4991,
+  country: '',
+  city: '',
+  latitude: null,
+  longitude: null,
   source: 'default',
 };
 
@@ -31,71 +42,249 @@ const STORAGE_KEY = '@attndio/manual_location';
 type LocationContextValue = {
   location: UserLocation;
   locating: boolean;
-  setManualLocation: (country: string, city: string) => void;
+  setManualLocation: (
+    country: string,
+    city: string,
+    countryCode?: string,
+    latitude?: number,
+    longitude?: number,
+  ) => void;
   detectLocation: () => Promise<void>;
+  confirmRegion: () => void;
+  regionConfirmed: boolean;
+  syncRegion: () => Promise<void>;
+  regionNotices: RegionChangeNotice[];
+  dismissRegionNotices: () => void;
 };
 
 const LocationContext = createContext<LocationContextValue | null>(null);
 
 export function LocationProvider({ children }: PropsWithChildren) {
+  const { user } = useAuth();
   const [location, setLocation] = useState<UserLocation>(DEFAULT_LOCATION);
   const [locating, setLocating] = useState(true);
+  const [noticeBatch, setNoticeBatch] = useState<{
+    userId: string;
+    notices: RegionChangeNotice[];
+  } | null>(null);
+  const regionNotices = noticeBatch?.userId === user?.id ? (noticeBatch?.notices ?? []) : [];
+  const currentUser = useRef(user?.id);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const lastSynced = useRef('');
+  const pending = useRef<{ key: string; promise: Promise<void> } | null>(null);
+  const selectionRevision = useRef(0);
+  useEffect(() => {
+    currentUser.current = user?.id;
+    lastSynced.current = '';
+  }, [user?.id]);
 
   const detectLocation = useCallback(async () => {
+    const revision = ++selectionRevision.current;
     setLocating(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        setLocation((prev) => (prev.source === 'manual' ? prev : DEFAULT_LOCATION));
-        setLocating(false);
         return;
       }
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
       const { latitude, longitude } = pos.coords;
-      let country = DEFAULT_LOCATION.country;
-      let city = DEFAULT_LOCATION.city;
+      let country = '';
+      let countryCode = '';
+      let city = '';
       try {
         const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
+        countryCode = place?.isoCountryCode ?? '';
         if (place?.country) country = place.country;
         if (place?.city) city = place.city;
         else if (place?.region) city = place.region;
       } catch {}
-      setLocation({ country, city, latitude, longitude, source: 'gps' });
+      if (!countryCode) {
+        const place = await reverseGeocode(latitude, longitude, 'en');
+        countryCode = place?.countryCode ?? '';
+        country = place?.country ?? country;
+        city = place?.city || place?.stateRegion || city;
+      }
+      // A failed reverse lookup must never price a foreign GPS fix as Armenia.
+      const next: UserLocation = {
+        country,
+        countryCode,
+        city,
+        latitude: Math.round(latitude * 100) / 100,
+        longitude: Math.round(longitude * 100) / 100,
+        source: 'gps',
+        confirmed: true,
+      };
+      if (revision === selectionRevision.current && selectedRegion(next)) {
+        setLocation(next);
+        void storage.set(STORAGE_KEY, JSON.stringify(next));
+      }
     } catch {
-      setLocation((prev) => (prev.source === 'manual' ? prev : DEFAULT_LOCATION));
+      // Retain the last chosen region on permission, network or GPS failure.
+    } finally {
+      if (revision === selectionRevision.current) setLocating(false);
     }
-    setLocating(false);
   }, []);
 
   useEffect(() => {
     (async () => {
+      let previousIp: UserLocation | null = null;
       try {
         const saved = await storage.get(STORAGE_KEY);
         if (saved) {
           const parsed = JSON.parse(saved);
-          setLocation({
-            country: parsed.country,
-            city: parsed.city,
-            latitude: parsed.latitude ?? null,
-            longitude: parsed.longitude ?? null,
-            source: 'manual',
-          });
+          const candidate: UserLocation = {
+            ...parsed,
+            source: ['manual', 'gps', 'ip'].includes(parsed.source) ? parsed.source : 'manual',
+          };
+          const age = Date.now() - (candidate.detectedAt ?? 0);
+          const freshIp = candidate.source !== 'ip' || (age >= 0 && age < 6 * 3600000);
+          if (candidate.source === 'ip') previousIp = candidate;
+          if (
+            typeof candidate.country === 'string' &&
+            typeof candidate.city === 'string' &&
+            selectedRegion({ ...candidate, confirmed: true }) &&
+            freshIp
+          ) {
+            if (selectionRevision.current === 0)
+              setLocation({
+                country: parsed.country,
+                countryCode: parsed.countryCode,
+                city: parsed.city,
+                latitude: parsed.latitude ?? null,
+                longitude: parsed.longitude ?? null,
+                source: candidate.source,
+                detectedAt: candidate.detectedAt,
+                confirmed: candidate.source === 'ip' ? candidate.confirmed === true : true,
+              });
+            setLocating(false);
+            return;
+          }
         }
       } catch {}
+      const ipRegion = await detectIpRegion();
+      if (selectionRevision.current !== 0) {
+        setLocating(false);
+        return;
+      }
+      if (ipRegion) {
+        const next = {
+          ...ipRegion,
+          confirmed:
+            previousIp?.confirmed === true && previousIp.countryCode === ipRegion.countryCode,
+        };
+        setLocation(next);
+        void storage.set(STORAGE_KEY, JSON.stringify(next));
+        setLocating(false);
+        return;
+      }
+      // GPS is requested only by an explicit button in the first-visit prompt.
       setLocating(false);
     })();
-  }, []);
+  }, [detectLocation]);
 
-  const setManualLocation = useCallback((country: string, city: string) => {
-    const loc: UserLocation = { country, city, latitude: null, longitude: null, source: 'manual' };
-    setLocation(loc);
-    void storage.set(STORAGE_KEY, JSON.stringify(loc));
-  }, []);
+  const setManualLocation = useCallback(
+    (
+      country: string,
+      city: string,
+      countryCode?: string,
+      latitude?: number,
+      longitude?: number,
+    ) => {
+      selectionRevision.current += 1;
+      setLocating(false);
+      const loc: UserLocation = {
+        country,
+        countryCode,
+        city,
+        latitude: latitude ?? null,
+        longitude: longitude ?? null,
+        source: 'manual',
+        confirmed: true,
+      };
+      setLocation(loc);
+      void storage.set(STORAGE_KEY, JSON.stringify(loc));
+    },
+    [],
+  );
+
+  const confirmRegion = useCallback(() => {
+    const next = { ...location, confirmed: true };
+    if (!selectedRegion(next)) return;
+    selectionRevision.current += 1;
+    setLocation(next);
+    void storage.set(STORAGE_KEY, JSON.stringify(next));
+  }, [location]);
+
+  const syncRegion = useCallback((): Promise<void> => {
+    const userId = user?.id;
+    if (!userId) return Promise.resolve();
+    const selection = selectedRegion(location);
+    const key = `${userId}:${JSON.stringify(selection)}`;
+    if (pending.current?.key === key) return pending.current.promise;
+    if (!pending.current && lastSynced.current === key) return Promise.resolve();
+    const promise = queue.current
+      .catch(() => {})
+      .then(async () => {
+        if (currentUser.current !== userId) return;
+        if (selection) {
+          const response = await setAccountRegion(selection);
+          if (currentUser.current !== userId) return;
+          if (response.notices.length && pending.current?.key === key) {
+            setNoticeBatch({ userId, notices: response.notices });
+          }
+        } else {
+          const { region } = await getAccountRegion();
+          if (currentUser.current !== userId) return;
+          if (region.countryCode) {
+            const country =
+              COUNTRIES.find((entry) => entry.code === region.countryCode)?.name ??
+              region.countryCode;
+            setLocation((previous) =>
+              previous.source === 'default'
+                ? {
+                    country,
+                    countryCode: region.countryCode,
+                    city: region.city ?? '',
+                    latitude: null,
+                    longitude: null,
+                    source: region.source ?? 'manual',
+                    confirmed: true,
+                  }
+                : previous,
+            );
+          }
+        }
+        lastSynced.current = key;
+      });
+    queue.current = promise;
+    pending.current = { key, promise };
+    const clearPending = () => {
+      if (pending.current?.promise === promise) pending.current = null;
+    };
+    void promise.then(clearPending, clearPending);
+    return promise;
+  }, [location, user?.id]);
+
+  useEffect(() => {
+    if (!locating) void syncRegion().catch(() => {});
+  }, [locating, syncRegion]);
 
   return (
-    <LocationContext.Provider value={{ location, locating, setManualLocation, detectLocation }}>
+    <LocationContext.Provider
+      value={{
+        location,
+        locating,
+        setManualLocation,
+        detectLocation,
+        confirmRegion,
+        regionConfirmed: selectedRegion(location) !== null,
+        syncRegion,
+        regionNotices,
+        dismissRegionNotices: () => setNoticeBatch(null),
+      }}
+    >
       {children}
     </LocationContext.Provider>
   );

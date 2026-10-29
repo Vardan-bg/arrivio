@@ -13,6 +13,7 @@ export const tenantContract = {
     'editorial_event_sources',
     'editorial_runs',
     'account_subscriptions',
+    'account_regions',
     'ai_jobs',
     'attendance_checkin_events',
     'attendance_announcements',

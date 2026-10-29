@@ -190,6 +190,7 @@ export async function syncSubscriptionPromotions(
                 plan_id = ${free.id},
                 commission_rate = ${free.commission_rate},
                 flat_fee = ${free.flat_fee},
+                paid_pricing = null,
                 started_at = null,
                 expires_at = null
               where owner_id = ${userId} and kind = ${kind}
@@ -258,7 +259,8 @@ export async function syncSubscriptionPromotions(
           commission_rate = excluded.commission_rate,
           flat_fee = excluded.flat_fee,
           started_at = excluded.started_at,
-          expires_at = excluded.expires_at
+          expires_at = excluded.expires_at,
+          paid_pricing = null
         where account_subscriptions.plan_id = ${freePlanId(kind)}
            or account_subscriptions.expires_at <= ${now.toISOString()}
         returning owner_id`;

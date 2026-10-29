@@ -47,7 +47,8 @@ export default function UserDashboard() {
   const { user } = useAuth();
   const [tab, setTab] = useState<HomeTab>('browse');
   const [refreshKey, setRefreshKey] = useState(0);
-  const { location } = useLocation();
+  const { location, regionConfirmed } = useLocation();
+  const nearby = regionConfirmed && location.latitude != null && location.longitude != null;
   // Prerendered discovery feed (build cache during SSG, serialized payload on
   // hydration) so the static home has real content; the client effect below
   // then refines it with the user's location.
@@ -76,17 +77,22 @@ export default function UserDashboard() {
   const loadBrowse = useCallback(async () => {
     const requestId = ++eventsRequestRef.current;
     const [serviceRows, today, popular] = await Promise.all([
-      getDiscoverServices(location.latitude, location.longitude, 10, locale).catch(() => []),
-      loadEvents('today').catch(() => []),
+      getDiscoverServices(
+        nearby ? location.latitude : null,
+        nearby ? location.longitude : null,
+        10,
+        locale,
+      ).catch(() => null),
+      regionConfirmed ? loadEvents('today').catch(() => []) : Promise.resolve([]),
       // K5: worldwide most-attended events (no city filter, by registration count).
-      getOccurrenceFeed({ sort: 'popular', limit: 10, locale }).catch(() => []),
+      getOccurrenceFeed({ sort: 'popular', limit: 10, locale }).catch(() => null),
     ]);
     let range: FeedRange = 'today';
     let rows = today;
     let any = today.length > 0;
     // Cold start: fall back to the next non-empty segment so the first event
     // is visible without the user hunting through tabs.
-    if (rows.length === 0) {
+    if (regionConfirmed && rows.length === 0) {
       const weekend = await loadEvents('weekend').catch(() => []);
       any = any || weekend.length > 0;
       if (weekend.length > 0) {
@@ -101,15 +107,16 @@ export default function UserDashboard() {
         }
       }
     }
-    setServices(serviceRows);
+    // Keep the crawlable exported cards if the runtime API is unavailable.
+    if (serviceRows !== null) setServices(serviceRows);
     setFeedReady(true);
     // A segment tap that happened while this load was in flight wins.
     if (eventsRequestRef.current !== requestId) return;
     setEvents(rows);
     setFeedRange(range);
     setEventsAvailable(any);
-    setPopularEvents(popular);
-  }, [loadEvents, location.latitude, location.longitude, locale]);
+    if (popular !== null) setPopularEvents(popular);
+  }, [loadEvents, location.latitude, location.longitude, locale, nearby, regionConfirmed]);
 
   useFocusEffect(
     useCallback(() => {
@@ -221,17 +228,26 @@ export default function UserDashboard() {
             </View>
           )}
 
-          {feedReady && eventsAvailable && (
+          {feedReady && (regionConfirmed ? eventsAvailable : popularEvents.length > 0) && (
             <View style={styles.section}>
-              <ThemedText style={styles.sectionTitle}>{t('home.happeningSoon')}</ThemedText>
-              <SegmentedControl
-                options={FEED_RANGES.map((r) => ({ value: r.value, label: t(r.labelKey) }))}
-                value={feedRange}
-                onChange={(value) => void switchFeedRange(value as FeedRange)}
-              />
-              {events.length > 0 ? (
+              <ThemedText style={styles.sectionTitle}>
+                {t(regionConfirmed ? 'home.happeningSoon' : 'home.mostAttended')}
+              </ThemedText>
+              {!regionConfirmed ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('home.worldwideEvents')}
+                </ThemedText>
+              ) : null}
+              {regionConfirmed ? (
+                <SegmentedControl
+                  options={FEED_RANGES.map((r) => ({ value: r.value, label: t(r.labelKey) }))}
+                  value={feedRange}
+                  onChange={(value) => void switchFeedRange(value as FeedRange)}
+                />
+              ) : null}
+              {(regionConfirmed ? events : popularEvents).length > 0 ? (
                 <RecordGrid view={view} minItemWidth={300} gap={Spacing.two}>
-                  {events.map((event) => (
+                  {(regionConfirmed ? events : popularEvents).map((event) => (
                     <EventCard
                       key={event.id}
                       occurrence={event}
@@ -249,7 +265,7 @@ export default function UserDashboard() {
           )}
 
           <EditorialFeed locale={locale} />
-          {feedReady && popularEvents.length > 0 && (
+          {feedReady && regionConfirmed && popularEvents.length > 0 && (
             <View style={styles.section}>
               <ThemedText style={styles.sectionTitle}>{t('home.mostAttended')}</ThemedText>
               <RecordGrid view={view} minItemWidth={300} gap={Spacing.two}>
@@ -267,7 +283,9 @@ export default function UserDashboard() {
 
           {feedReady && (
             <View style={styles.section}>
-              <ThemedText style={styles.sectionTitle}>{t('home.bookNearby')}</ThemedText>
+              <ThemedText style={styles.sectionTitle}>
+                {t(nearby ? 'home.bookNearby' : 'home.bookServices')}
+              </ThemedText>
               {services.length > 0 ? (
                 <RecordGrid view={view} minItemWidth={320} maxColumns={4} gap={Spacing.two}>
                   {services.map((service) => (
@@ -280,7 +298,7 @@ export default function UserDashboard() {
                 </RecordGrid>
               ) : (
                 <ThemedText type="small" themeColor="textSecondary">
-                  {t('home.noServices')}
+                  {t(nearby ? 'home.noServices' : 'home.noServicesAvailable')}
                 </ThemedText>
               )}
             </View>

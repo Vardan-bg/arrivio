@@ -221,6 +221,9 @@
     "happeningSoon": "Happening soon",
     "mostAttended": "Most attended",
     "bookNearby": "Book nearby",
+    "bookServices": "Book a service",
+    "worldwideEvents": "Popular events from the public catalog. Confirm your region to personalize nearby services.",
+    "noServicesAvailable": "No services available yet.",
     "today": "Today",
     "thisWeekend": "This weekend",
     "upcoming": "Upcoming",
@@ -710,6 +713,25 @@
     "subscriptionDesc": "Applies to every queue in your account.",
     "currentPlan": "Current plan",
     "downgrade": "Switch to Free",
+    "regional": {
+      "title": "Your region",
+      "hint": "Prices use the country of the region you last selected or detected in the app. You can change it here or on the home page. A city or area is enough; no street address is needed. Personal and Business share this region. Prices are in USD.",
+      "changedTitle": "Your subscription region has changed",
+      "changed": "Your {{plan}} access stays active until {{date}}. Your next subscription will cost {{price}}/month in the selected region. You can subscribe again when the current period ends. Nothing is charged now and automatic renewal is off.",
+      "understood": "Got it",
+      "subscribeAgain": "Subscribe again",
+      "monthly": "{{price}}/month",
+      "discount": "{{percent}}% regional reduction · standard {{price}}/month",
+      "errors": {
+        "region_required": "Choose your city or area before subscribing so we can show the right regional price.",
+        "subscription_still_active": "This subscription is still active. You can subscribe again after the current period ends.",
+        "checkout_in_progress": "A payment is already in progress. Finish it or retry that plan after 30 minutes.",
+        "subscription_price_changed": "The price has changed. Review the updated prices and try again.",
+        "invalid_region": "Choose a valid region.",
+        "load_failed": "Could not load current prices. Refresh this page to try again.",
+        "payment_failed": "Could not start payment. Try again."
+      }
+    },
     "billing": {
       "title": "Billing & renewal",
       "free": "Free plan — no payment, nothing to renew.",
@@ -1158,6 +1180,14 @@
     "newGlobalAssignmentPlaceholder": "New global assignment name"
   },
   "location": {
+    "confirmTitle": "Confirm your region",
+    "confirmSuggestion": "Your approximate region is {{region}}. Confirm it, use your location or choose another area. A street address is not needed.",
+    "confirmMissing": "We could not detect your region. Use your location or choose your city or area on the map. Public listings are available while you choose.",
+    "confirm": "Use this region",
+    "regionHint": "Your IP can suggest an approximate region. Correct it by choosing your city or area. A street address is not needed.",
+    "notSelected": "No region selected",
+    "chooseOnMap": "Choose on map",
+    "chooseFromList": "Choose country and city",
     "choose": "Choose location",
     "current": "Current location",
     "useGps": "Use my current location"

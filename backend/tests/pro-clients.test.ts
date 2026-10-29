@@ -8,6 +8,7 @@ import {
   createQueue,
   createUser,
   getApp,
+  selectRegion,
   fixtureToken,
 } from './helpers';
 import { sql } from '../src/db';
@@ -29,6 +30,7 @@ async function pro(email: string): Promise<{ id: string; token: string }> {
   ids.userIds.push(u.id);
   const token = fixtureToken(u.email);
   const app = await getApp();
+  await selectRegion(token);
   const res = await app.inject({
     method: 'POST',
     url: '/api/account/subscription/mock-pay',

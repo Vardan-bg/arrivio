@@ -9,6 +9,7 @@ import {
   createQueue,
   createUser,
   getApp,
+  selectRegion,
 } from './helpers';
 import { sql } from '../src/db';
 import { runFreedSlotPass } from '../src/lib/freedSlots';
@@ -48,6 +49,7 @@ async function premium(email: string): Promise<{ id: string; token: string }> {
   ids.userIds.push(u.id);
   const token = u.token;
   const app = await getApp();
+  await selectRegion(token);
   const res = await app.inject({
     method: 'POST',
     url: '/api/account/subscription/mock-pay',

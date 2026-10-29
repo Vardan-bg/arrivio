@@ -35,6 +35,7 @@ type OccurrenceRow = {
   ends_at: string;
   timezone: string;
   capacity: number | null;
+  going_count: number;
   queues_with_content: {
     category: string;
     latitude: number | null;
@@ -141,11 +142,19 @@ type RawDiscovery = {
   orgs: OrgRow[];
   tickets: { queue_id: string }[];
   occRows: OccurrenceRow[];
-  registrations: { occurrence_id: string }[];
 };
 
 async function fetchRawDiscovery(): Promise<RawDiscovery> {
-  const [queues, orgs, tickets, occRows, registrations] = await Promise.all([
+  const occurrenceQuery = {
+    select:
+      'id,queue_id,starts_at,ends_at,timezone,capacity,going_count,queues_with_content!inner(category,latitude,longitude,cover_image_url,default_locale,translations,organization_translations,organization_default_locale)',
+    status: 'eq.active',
+    ends_at: `gt.${new Date().toISOString()}`,
+    'queues_with_content.mode': 'eq.attendance',
+    'queues_with_content.status': 'eq.active',
+    'queues_with_content.visibility': 'eq.listed',
+  };
+  const [queues, orgs, tickets, soonRows, popularRows] = await Promise.all([
     restGet<QueueRow[]>('queues_with_content', {
       select:
         'id,category,mode,cover_image_url,latitude,longitude,organization_id,default_locale,translations,organization_translations,organization_default_locale,created_at',
@@ -166,23 +175,21 @@ async function fetchRawDiscovery(): Promise<RawDiscovery> {
       limit: '10000',
     }),
     restGet<OccurrenceRow[]>('attendance_occurrences', {
-      select:
-        'id,queue_id,starts_at,ends_at,timezone,capacity,queues_with_content!inner(category,latitude,longitude,cover_image_url,default_locale,translations,organization_translations,organization_default_locale)',
-      status: 'eq.active',
-      ends_at: `gt.${new Date().toISOString()}`,
-      'queues_with_content.mode': 'eq.attendance',
-      'queues_with_content.status': 'eq.active',
-      'queues_with_content.visibility': 'eq.listed',
+      ...occurrenceQuery,
       order: 'starts_at.asc',
       limit: '500',
     }),
-    restGet<{ occurrence_id: string }[]>('attendance_registrations', {
-      select: 'occurrence_id',
-      rsvp_status: 'eq.going',
-      limit: '20000',
+    // Global popularity must not be limited to the first 500 chronological
+    // dates or inferred from private RSVP rows invisible to anonymous export.
+    restGet<OccurrenceRow[]>('attendance_occurrences', {
+      ...occurrenceQuery,
+      order: 'going_count.desc,starts_at.asc',
+      limit: '10',
     }),
   ]);
-  return { queues, orgs, tickets, occRows, registrations };
+  const occRows = [...new Map([...soonRows, ...popularRows].map((row) => [row.id, row])).values()]
+    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
+  return { queues, orgs, tickets, occRows };
 }
 
 /** Build every discovery payload for one locale (text resolved per locale). */
@@ -266,8 +273,7 @@ function buildLocale(raw: RawDiscovery, locale: string): void {
   }
 
   const going = new Map<string, number>();
-  for (const r of raw.registrations)
-    going.set(r.occurrence_id, (going.get(r.occurrence_id) ?? 0) + 1);
+  for (const row of raw.occRows) going.set(row.id, Number(row.going_count ?? 0));
   const events = buildOccurrences(raw.occRows, going, locale);
   const popular = [...events].sort((a, b) => b.goingCount - a.goingCount).slice(0, 10);
 

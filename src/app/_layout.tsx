@@ -9,6 +9,8 @@ import { SupportBubble } from '@/components/support-bubble';
 import { LocaleProvider } from '@/contexts/locale';
 import { LoadingBar } from '@/components/loading-bar';
 import { LocationProvider } from '@/contexts/location';
+import { RegionChangeNotification } from '@/components/region-change-notification';
+import { RegionConfirmation } from '@/components/region-confirmation';
 import { ThemeProvider, useThemeContext } from '@/contexts/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { configureForegroundNotifications, useNotificationRouting } from '@/lib/push';
@@ -59,6 +61,8 @@ export default function RootLayout() {
             <LocationProvider>
               <AnimatedSplashOverlay />
               <RootLayoutInner />
+              <RegionConfirmation />
+              <RegionChangeNotification />
               <LoadingBar />
               <SupportBubble />
             </LocationProvider>

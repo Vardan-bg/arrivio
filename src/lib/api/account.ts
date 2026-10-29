@@ -1,4 +1,9 @@
 import { apiFetch } from '@/lib/api-client';
+import type {
+  AccountRegion,
+  RegionChangeNotice,
+  SubscriptionPriceQuote,
+} from '@/lib/subscription-pricing';
 
 /**
  * Account-level subscription (H1+). Subscriptions are split by product kind:
@@ -16,6 +21,7 @@ export type AccountSubscription = {
   flat_fee: number | null;
   started_at: string | null;
   expires_at: string | null;
+  paid_pricing?: SubscriptionPriceQuote | null;
 };
 
 export type SubscriptionPlan = {
@@ -23,6 +29,9 @@ export type SubscriptionPlan = {
   name: string;
   kind: SubscriptionKind;
   price_monthly: number | string;
+  /** Canonical plan price; price_monthly is the server's regional amount. */
+  base_price_monthly?: number;
+  pricing?: SubscriptionPriceQuote;
   commission_rate: number | null;
   flat_fee: number | null;
   description?: string | null;
@@ -62,9 +71,29 @@ export async function getAccountSubscription(
   return { subscription: res.subscription ?? null, features: res.features ?? {} };
 }
 
-export async function getAccountPlans(kind: SubscriptionKind = 'owner'): Promise<SubscriptionPlan[]> {
-  const { plans } = await apiFetch<{ plans: SubscriptionPlan[] }>(`/api/account/plans?kind=${kind}`);
+export async function getAccountPlans(
+  kind: SubscriptionKind = 'owner',
+): Promise<SubscriptionPlan[]> {
+  const { plans } = await apiFetch<{ plans: SubscriptionPlan[] }>(
+    `/api/account/plans?kind=${kind}`,
+  );
   return plans;
+}
+
+export async function getAccountRegion(): Promise<{ region: AccountRegion }> {
+  return apiFetch('/api/account/region');
+}
+
+export async function setAccountRegion(input: {
+  countryCode: string;
+  city: string | null;
+  source: 'gps' | 'manual' | 'ip';
+  confirmed: true;
+}): Promise<{ region: AccountRegion; notices: RegionChangeNotice[] }> {
+  return apiFetch('/api/account/region', {
+    method: 'PUT',
+    body: input,
+  });
 }
 
 /** Current welcome-gift state for the account (one row per product kind). */
@@ -76,7 +105,9 @@ export async function getSubscriptionPromotions(): Promise<SubscriptionPromotion
 }
 
 /** Switch to a free plan (paid plans require a checkout). */
-export async function applyAccountSubscription(planId: string): Promise<AccountSubscription | null> {
+export async function applyAccountSubscription(
+  planId: string,
+): Promise<AccountSubscription | null> {
   const { subscription } = await apiFetch<{ subscription: AccountSubscription }>(
     '/api/account/subscription',
     { method: 'POST', body: { planId } },

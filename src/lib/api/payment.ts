@@ -1,8 +1,9 @@
 import { Platform } from 'react-native';
 
 import { isRedirectProvider } from '@/lib/payment';
-import { apiFetch } from '@/lib/api-client';
+import { ApiError, apiFetch } from '@/lib/api-client';
 import type { AccountSubscription } from '@/lib/api/account';
+import type { SubscriptionPriceQuote } from '@/lib/subscription-pricing';
 import type { Tables } from '@/types/database';
 
 type Ticket = Tables<'tickets'>;
@@ -20,8 +21,9 @@ type Ticket = Tables<'tickets'>;
 /** Start a redirect (vPOS) checkout for a paid account subscription. */
 export async function startSubscriptionRedirect(input: {
   planId: string;
-}): Promise<{ success: boolean; redirectUrl?: string; error?: string }> {
-  const { planId } = input;
+  quote?: SubscriptionPriceQuote;
+}): Promise<{ success: boolean; redirectUrl?: string; error?: string; code?: string }> {
+  const { planId, quote } = input;
   if (!isRedirectProvider()) {
     return { success: false, error: 'Active payment provider is not redirect-based' };
   }
@@ -30,28 +32,42 @@ export async function startSubscriptionRedirect(input: {
       '/api/account/subscription/initiate',
       {
         method: 'POST',
-        body: { planId, platform: Platform.OS === 'web' ? 'web' : 'native' },
+        body: { planId, quote, platform: Platform.OS === 'web' ? 'web' : 'native' },
       },
     );
     return { success: true, redirectUrl: res.redirectUrl };
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : 'Failed to start payment' };
+    return {
+      success: false,
+      error: e instanceof Error ? e.message : 'Failed to start payment',
+      code: e instanceof ApiError ? e.code : undefined,
+    };
   }
 }
 
 /** Mock (sync) provider path for a paid account subscription. */
 export async function mockPaySubscription(input: {
   planId: string;
-}): Promise<{ success: boolean; subscription?: AccountSubscription | null; error?: string }> {
-  const { planId } = input;
+  quote?: SubscriptionPriceQuote;
+}): Promise<{
+  success: boolean;
+  subscription?: AccountSubscription | null;
+  error?: string;
+  code?: string;
+}> {
+  const { planId, quote } = input;
   try {
     const res = await apiFetch<{ success: boolean; subscription: AccountSubscription }>(
       '/api/account/subscription/mock-pay',
-      { method: 'POST', body: { planId } },
+      { method: 'POST', body: { planId, quote } },
     );
     return { success: true, subscription: res.subscription };
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : 'Payment failed' };
+    return {
+      success: false,
+      error: e instanceof Error ? e.message : 'Payment failed',
+      code: e instanceof ApiError ? e.code : undefined,
+    };
   }
 }
 
@@ -94,6 +110,9 @@ export async function completeRedirectBooking(orderId: string): Promise<{
     }
     return { success: false, error: res.error ?? 'Payment failed' };
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : 'Could not confirm payment status' };
+    return {
+      success: false,
+      error: e instanceof Error ? e.message : 'Could not confirm payment status',
+    };
   }
 }

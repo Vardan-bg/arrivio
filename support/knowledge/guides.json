@@ -204,20 +204,38 @@
       "status": "approved",
       "title": "Check current plans and prices",
       "summary": "Point to authoritative current pricing without quoting unverified amounts.",
-      "questions": ["Is this free?", "How much does it cost?"],
-      "keywords": ["free", "price", "pricing", "plans", "cost"],
+      "questions": ["Is this free?", "How much does it cost?", "Why do subscription prices differ by country?", "How do I change my billing country?"],
+      "keywords": ["free", "price", "pricing", "plans", "cost", "regional", "billing", "country"],
       "roles": ["user", "owner", "operator", "admin"],
       "modes": [],
       "platforms": ["web", "ios", "android"],
       "prerequisites": [],
       "sources": [
         "src/app/[locale]/(app)/account/subscription.tsx",
+        "src/components/subscription-region.tsx",
+        "src/components/region-confirmation.tsx",
+        "src/components/region-change-notification.tsx",
+        "src/contexts/location.tsx",
+        "src/lib/location-region.ts",
+        "src/lib/ip-region.ts",
         "src/lib/api/account.ts",
+        "backend/src/routes/account.ts",
+        "backend/src/lib/subscription-pricing.ts",
+        "backend/src/shared/subscription-pricing.ts",
         "backend/src/routes/payments.ts"
       ],
       "steps": [
         {
           "text": "The app has free and paid subscription plans. Sign in and open the Subscription page from the account menu to compare current plans and prices for your personal or business area. A service or event may have its own price; check its page before confirming. The assistant cannot quote a current price or promise that every booking is free."
+        },
+        {
+          "text": "Confirm your region on your first visit. The app suggests an approximate country and city from your IP; confirm it, use your device location, or choose a city or area on the shared map. A street address is not required. Personal and Business share the last confirmed usage region. Subscription prices are charged in USD and may include a regional reduction. You must confirm a region before paying. Changing the interface language or opening an event in another country does not change your region."
+        },
+        {
+          "text": "You can correct your region from the home page or Subscription page. Changing country preserves the current access end date and does not charge you. An in-app notification explains the end date and the new price for the next subscription. The Subscription page also shows this explanation when the current paid period used another country. You can explicitly subscribe again after the current period ends; automatic renewal is off. A city change within the same country does not repeat the notification."
+        },
+        {
+          "text": "A payment already started keeps its quoted price, even if you change region or the plan price later changes. If the price changes before checkout starts, the app refreshes the prices and asks you to review them and start payment again."
         }
       ],
       "outcome": "Use the plan and booking screens for the current price.",
@@ -265,6 +283,10 @@
         "src/i18n/locales/en.json",
         "src/lib/queue-modes.ts",
         "src/components/editorial-feed.tsx",
+        "src/app/[locale]/index.tsx",
+        "src/lib/public/discovery.ts",
+        "src/components/region-confirmation.tsx",
+        "src/contexts/location.tsx",
         "src/app/[locale]/news/[id].tsx"
       ],
       "steps": [
@@ -273,6 +295,9 @@
         },
         {
           "text": "Organizers use it to manage bookings, event registrations and attendance. Staff can help serve booked visitors or check people in."
+        },
+        {
+          "text": "On your first visit, confirm the region suggested from your IP or correct it using device location or the map. A city or area is enough. Public browsing is available while you choose. Without a confirmed region, the home page shows popular events from the worldwide public catalog and general services, rather than claiming they are nearby. The page language follows its URL and does not imply a country."
         },
         {
           "text": "The Curious Observer section contains independent editorial introductions to external events. These pages have no internal price/admission controls, booking, RSVP or attendance passes on attnd.io. Source-supported pricing may appear in the editorial text. Use their source link to confirm details; an editorial event may show only a country."

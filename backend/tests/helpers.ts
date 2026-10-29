@@ -35,6 +35,15 @@ export function auth(token: string): Record<string, string> {
   return { authorization: `Bearer ${token}` };
 }
 
+/** Paid checkout fixtures explicitly choose the same usage region as the UI. */
+export async function selectRegion(token: string, countryCode = 'US'): Promise<void> {
+  const response = await (await getApp()).inject({
+    method: 'PUT', url: '/api/account/region', headers: auth(token),
+    payload: { countryCode, city: null, source: 'manual', confirmed: true },
+  });
+  if (response.statusCode !== 200) throw new Error(`selectRegion failed: ${response.body}`);
+}
+
 /** Fresh database fixture. Registration and login are covered by auth.test.ts. */
 export async function createUser(
   email: string,

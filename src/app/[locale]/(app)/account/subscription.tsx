@@ -1,5 +1,5 @@
 import { lhref } from '@/lib/i18n/href';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,14 +12,18 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { RefreshableScrollView } from '@/components/refreshable';
+import { SubscriptionRegion } from '@/components/subscription-region';
+import { RegionChangeExplanation } from '@/components/region-change-notification';
 import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useAuth } from '@/contexts/auth';
+import { useLocation } from '@/contexts/location';
 import {
   applyAccountSubscription,
   getAccountSubscription,
   getAccountPlans,
+  getAccountRegion,
   getSubscriptionPromotions,
   type AccountSubscription,
   type SubscriptionKind,
@@ -30,6 +34,7 @@ import { getPaymentProviderName } from '@/lib/payment';
 import { openPaymentUrl } from '@/lib/payment/redirect';
 import { formatDateTime } from '@/lib/datetime';
 import { daysUntil, promoPhase } from '@/lib/subscription-promo';
+import type { AccountRegion } from '@/lib/subscription-pricing';
 
 type Plan = Awaited<ReturnType<typeof getAccountPlans>>[number];
 
@@ -40,9 +45,10 @@ type Plan = Awaited<ReturnType<typeof getAccountPlans>>[number];
  * product tabs: each product lives under its own area/route.
  */
 export default function AccountSubscriptionScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const { activeView } = useAuth();
+  const { locating, syncRegion, regionConfirmed } = useLocation();
   const { kind: kindParam } = useLocalSearchParams<{ kind?: string }>();
   const kind: SubscriptionKind =
     kindParam === 'owner' || kindParam === 'consumer'
@@ -52,6 +58,8 @@ export default function AccountSubscriptionScreen() {
         : 'consumer';
   const [subscription, setSubscription] = useState<AccountSubscription | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [accountRegion, setAccountRegion] = useState<AccountRegion | null>(null);
+  const loadRequest = useRef(0);
   const [promotions, setPromotions] = useState<SubscriptionPromotion[]>([]);
   // Captured at load time: React Compiler purity forbids Date.now() in render,
   // and "days left" must be consistent with the data just fetched.
@@ -60,29 +68,44 @@ export default function AccountSubscriptionScreen() {
   const [upgrading, setUpgrading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
+    if (locating) return;
+    const request = ++loadRequest.current;
+    setLoading(true);
+    setError(null);
     // Promo first: that endpoint syncs a due gift into the subscription row, so
     // reading the subscription afterwards avoids showing a stale free plan.
     // A failure there must never block the plan page (old backend / transient).
-    return getSubscriptionPromotions()
-      .catch(() => [] as SubscriptionPromotion[])
-      .then((promoRows) =>
-        Promise.all([getAccountSubscription(kind), getAccountPlans(kind)]).then(
-          ([account, plansData]) => {
-            setSubscription(account.subscription);
-            setPlans(plansData);
-            setPromotions(promoRows);
-            setLoadedAt(Date.now());
-          },
-        ),
-      )
-      .catch(() => {});
-  }, [kind]);
+    try {
+      await syncRegion();
+      const promoRows = await getSubscriptionPromotions().catch(
+        () => [] as SubscriptionPromotion[],
+      );
+      const [account, plansData, regionData] = await Promise.all([
+        getAccountSubscription(kind),
+        getAccountPlans(kind),
+        getAccountRegion(),
+      ]);
+      if (request !== loadRequest.current) return;
+      setSubscription(account.subscription);
+      setPlans(plansData);
+      setAccountRegion(regionData.region);
+      setPromotions(promoRows);
+      setLoadedAt(Date.now());
+    } catch {
+      if (request === loadRequest.current) {
+        setPlans([]);
+        setAccountRegion(null);
+        setError(t('account.regional.errors.load_failed'));
+      }
+    } finally {
+      if (request === loadRequest.current) setLoading(false);
+    }
+  }, [kind, t, locating, syncRegion]);
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
-      void load().finally(() => setLoading(false));
+      void load();
     }, [load]),
   );
 
@@ -101,14 +124,28 @@ export default function AccountSubscriptionScreen() {
     try {
       if (isPaid) {
         if (getPaymentProviderName() === 'mock') {
-          const res = await mockPaySubscription({ planId });
-          if (!res.success) throw new Error(res.error ?? 'Payment failed');
+          const res = await mockPaySubscription({ planId, quote: plan.pricing });
+          if (!res.success) {
+            if (res.code === 'subscription_price_changed') await load();
+            throw new Error(
+              t(`account.regional.errors.${res.code ?? 'payment_failed'}`, {
+                defaultValue: res.error ?? t('account.regional.errors.payment_failed'),
+              }),
+            );
+          }
           if (res.subscription) setSubscription(res.subscription);
           // A paid plan supersedes a pending gift; refresh both in one pass.
           await load();
         } else {
-          const res = await startSubscriptionRedirect({ planId });
-          if (!res.success) throw new Error(res.error ?? 'Payment failed');
+          const res = await startSubscriptionRedirect({ planId, quote: plan.pricing });
+          if (!res.success) {
+            if (res.code === 'subscription_price_changed') await load();
+            throw new Error(
+              t(`account.regional.errors.${res.code ?? 'payment_failed'}`, {
+                defaultValue: res.error ?? t('account.regional.errors.payment_failed'),
+              }),
+            );
+          }
           if (res.redirectUrl) openPaymentUrl(res.redirectUrl);
         }
       } else {
@@ -126,9 +163,7 @@ export default function AccountSubscriptionScreen() {
   // The union of every plan's feature list is the canonical checklist, shown on
   // all cards: ticked on the plans that include it (exact label match), unticked
   // on the free one so the user sees what upgrading adds.
-  const featureList = Array.from(
-    new Set(plans.flatMap((p) => p.feature_list ?? [])),
-  );
+  const featureList = Array.from(new Set(plans.flatMap((p) => p.feature_list ?? [])));
   // Show the plan's display name, never its raw id (`consumer_free`).
   const currentPlan = plans.find((p) => p.id === subscription?.plan_id);
   const currentPlanName = currentPlan?.name ?? subscription?.plan_id ?? '';
@@ -142,11 +177,26 @@ export default function AccountSubscriptionScreen() {
   const promoDaysLeft = promo?.expires_at ? daysUntil(promo.expires_at, loadedAt) : 0;
   const promoGrantIn = promo?.grant_at ? daysUntil(promo.grant_at, loadedAt) : 0;
   const showPromoBilling = promoState === 'pending' || promoState === 'active';
+  const regionChanged =
+    isPaidPlan &&
+    !planEnded &&
+    planEndsAt &&
+    subscription?.paid_pricing &&
+    accountRegion?.countryCode &&
+    subscription.paid_pricing.countryCode !== accountRegion.countryCode;
+  const money = new Intl.NumberFormat(i18n.resolvedLanguage ?? 'en', {
+    style: 'currency',
+    currency: 'USD',
+  });
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('account.subscription') }} />
-      <RefreshableScrollView contentContainerStyle={styles.scroll} refreshing={refreshing} onRefresh={onRefresh}>
+      <RefreshableScrollView
+        contentContainerStyle={styles.scroll}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+      >
         <ThemedText type="title">{t('account.subscription')}</ThemedText>
 
         <ThemedText type="small" themeColor="textSecondary">
@@ -223,6 +273,23 @@ export default function AccountSubscriptionScreen() {
               ) : null}
             </ThemedView>
 
+            {accountRegion ? (
+              <ThemedView style={[styles.billingCard, { borderColor: theme.border }]}>
+                <SubscriptionRegion region={accountRegion} />
+                {regionChanged ? (
+                  <RegionChangeExplanation
+                    notice={{
+                      kind,
+                      planName: currentPlanName,
+                      accessUntil: planEndsAt!,
+                      nextPrice: Number(currentPlan?.price_monthly ?? 0),
+                      currency: 'USD',
+                    }}
+                  />
+                ) : null}
+              </ThemedView>
+            ) : null}
+
             {error ? (
               <ThemedText type="small" style={{ color: theme.danger, marginBottom: Spacing.two }}>
                 {error}
@@ -232,92 +299,108 @@ export default function AccountSubscriptionScreen() {
             <View style={styles.cards}>
               {plans.map((plan) => {
                 const isCurrent = plan.id === subscription?.plan_id;
-              const isPaid = Number(plan.price_monthly ?? 0) > 0;
-              return (
-                <ThemedView
-                  key={plan.id}
-                  style={[
-                    styles.planCard,
-                    {
-                      borderColor: isCurrent
-                        ? theme.primary
-                        : isPaid
-                          ? theme.premium
-                          : theme.border,
-                    },
-                  ]}
-                >
-                  <ThemedView style={styles.planHeader}>
-                    <ThemedView style={styles.planName}>
-                      {isPaid && <AttndioLogo size={20} color={theme.premium} />}
-                      <ThemedText type="subtitle">{plan.name}</ThemedText>
-                    </ThemedView>
-                    <ThemedText type={isPaid ? 'subtitle' : 'smallBold'}>
-                      ${isPaid ? plan.price_monthly : 0}/mo
-                    </ThemedText>
-                  </ThemedView>
-                  {plan.description && <ThemedText type="small">{plan.description}</ThemedText>}
-                  {/* Commission only exists on owner plans. */}
-                  {kind === 'owner' && isPaid && plan.commission_rate != null && (
-                    <ThemedText type="small">
-                      {t('org.commissionRate', {
-                        rate: (Number(plan.commission_rate) * 100).toFixed(0),
-                        fee: Number(plan.flat_fee ?? 0).toFixed(2),
-                      })}
-                    </ThemedText>
-                  )}
-
-                  <ThemedView style={styles.featureList}>
-                    {featureList.map((f, i) => {
-                      const included = (plan.feature_list ?? []).includes(f);
-                      return (
-                        <View key={i} style={styles.featureRow}>
-                          <View
-                            style={[
-                              styles.checkBox,
-                              included
-                                ? { borderColor: theme.premium, backgroundColor: theme.premium }
-                                : { borderColor: theme.border },
-                            ]}
-                          >
-                            {included && <Check size={11} color={theme.textOnPrimary} />}
-                          </View>
-                          <ThemedText
-                            type="small"
-                            themeColor={included ? undefined : 'textSecondary'}
-                            style={styles.featureText}
-                          >
-                            {f}
-                          </ThemedText>
-                        </View>
-                      );
-                    })}
-                  </ThemedView>
-
-                  {!isCurrent ? (
-                    isPaid ? (
-                      <PremiumButton
-                        title={t('org.upgrade')}
-                        loading={upgrading}
-                        disabled={upgrading}
-                        fullWidth
-                        onPress={() => handleUpgrade(plan.id)}
-                      />
-                    ) : (
-                      <Button
-                        title={t('account.downgrade')}
-                        disabled={upgrading}
-                        onPress={() => handleUpgrade(plan.id)}
-                      />
-                    )
-                  ) : (
-                    <ThemedView style={[styles.currentBadge, { backgroundColor: theme.primary }]}>
-                      <ThemedText type="smallBold" style={{ color: theme.textOnPrimary }}>
-                        {t('account.currentPlan')}
+                const isPaid = Number(plan.price_monthly ?? 0) > 0;
+                return (
+                  <ThemedView
+                    key={plan.id}
+                    style={[
+                      styles.planCard,
+                      {
+                        borderColor: isCurrent
+                          ? theme.primary
+                          : isPaid
+                            ? theme.premium
+                            : theme.border,
+                      },
+                    ]}
+                  >
+                    <ThemedView style={styles.planHeader}>
+                      <ThemedView style={styles.planName}>
+                        {isPaid && <AttndioLogo size={20} color={theme.premium} />}
+                        <ThemedText type="subtitle">{plan.name}</ThemedText>
+                      </ThemedView>
+                      <ThemedText type={isPaid ? 'subtitle' : 'smallBold'}>
+                        {t('account.regional.monthly', {
+                          price: money.format(Number(plan.price_monthly ?? 0)),
+                        })}
                       </ThemedText>
                     </ThemedView>
-                  )}
-                </ThemedView>
+                    {isPaid && plan.pricing && plan.pricing.coefficient < 1 ? (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {t('account.regional.discount', {
+                          percent: Math.round((1 - plan.pricing.coefficient) * 100),
+                          price: money.format(plan.pricing.baseAmount),
+                        })}
+                      </ThemedText>
+                    ) : null}
+                    {plan.description && <ThemedText type="small">{plan.description}</ThemedText>}
+                    {/* Commission only exists on owner plans. */}
+                    {kind === 'owner' && isPaid && plan.commission_rate != null && (
+                      <ThemedText type="small">
+                        {t('org.commissionRate', {
+                          rate: (Number(plan.commission_rate) * 100).toFixed(0),
+                          fee: Number(plan.flat_fee ?? 0).toFixed(2),
+                        })}
+                      </ThemedText>
+                    )}
+
+                    <ThemedView style={styles.featureList}>
+                      {featureList.map((f, i) => {
+                        const included = (plan.feature_list ?? []).includes(f);
+                        return (
+                          <View key={i} style={styles.featureRow}>
+                            <View
+                              style={[
+                                styles.checkBox,
+                                included
+                                  ? { borderColor: theme.premium, backgroundColor: theme.premium }
+                                  : { borderColor: theme.border },
+                              ]}
+                            >
+                              {included && <Check size={11} color={theme.textOnPrimary} />}
+                            </View>
+                            <ThemedText
+                              type="small"
+                              themeColor={included ? undefined : 'textSecondary'}
+                              style={styles.featureText}
+                            >
+                              {f}
+                            </ThemedText>
+                          </View>
+                        );
+                      })}
+                    </ThemedView>
+
+                    {!isCurrent || (isPaid && planEnded) ? (
+                      isPaid ? (
+                        <PremiumButton
+                          title={t(
+                            isCurrent && planEnded
+                              ? 'account.regional.subscribeAgain'
+                              : 'org.upgrade',
+                          )}
+                          loading={upgrading}
+                          disabled={
+                            upgrading || !accountRegion?.countryCode || !regionConfirmed || locating
+                          }
+                          fullWidth
+                          onPress={() => handleUpgrade(plan.id)}
+                        />
+                      ) : (
+                        <Button
+                          title={t('account.downgrade')}
+                          disabled={upgrading}
+                          onPress={() => handleUpgrade(plan.id)}
+                        />
+                      )
+                    ) : (
+                      <ThemedView style={[styles.currentBadge, { backgroundColor: theme.primary }]}>
+                        <ThemedText type="smallBold" style={{ color: theme.textOnPrimary }}>
+                          {t('account.currentPlan')}
+                        </ThemedText>
+                      </ThemedView>
+                    )}
+                  </ThemedView>
                 );
               })}
             </View>
@@ -336,7 +419,12 @@ export default function AccountSubscriptionScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  center: { justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
+  center: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.four,
+  },
   scroll: { padding: Spacing.four, gap: Spacing.two, ...contentColumn() },
   // Plans flow side by side when each has room, and stack when the text/screen
   // gets tight (flexBasis is the minimum comfortable card width).

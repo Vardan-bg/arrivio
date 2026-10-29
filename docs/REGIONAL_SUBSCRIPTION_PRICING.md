@@ -1,0 +1,141 @@
+# Regional subscription pricing and region confirmation
+
+Each subscription_plans row retains one canonical monthly USD price and its
+existing features. One confirmed usage region applies to Personal and Business.
+There are no region-specific plans or subscription rows.
+
+## Initial price policy
+
+| Country income group                               | Coefficient | Examples                 |
+| -------------------------------------------------- | ----------: | ------------------------ |
+| High income, unclassified, or absent quote country |        1.00 | US, Germany, Russia      |
+| Upper middle income                                |        0.70 | Armenia, Georgia, Brazil |
+| Lower middle income                                |        0.50 | India, Egypt, Nigeria    |
+| Low income                                         |        0.35 | Ethiopia, Rwanda         |
+
+Groups use a reviewed snapshot of the
+[World Bank FY27 classification](https://datahelpdesk.worldbank.org/knowledgebase/articles/906519-world-bank-country-and-lending-groups),
+reviewed 2026-10-29. Coefficients are our product policy, not World Bank
+recommendations, purchasing-power estimates, or exchange rates.
+
+Policy lives in backend/src/shared/subscription-pricing.ts. Bump
+SUBSCRIPTION_PRICING_VERSION after changing a coefficient or country assignment.
+The backend calculates integer cents times integer basis points, rounds half up
+once, keeps Free at zero, and gives positive prices a one-cent minimum.
+For Armenia: $99.00 becomes $69.30, $4.99 becomes $3.49, $9.99 becomes $6.99.
+Currency stays USD. Features, commissions and subscription duration do not change.
+
+## First visit and last confirmed usage region
+
+- LocationProvider starts without a geographic fallback. There is no implicit
+  Armenia/Yerevan region.
+- On the first visit, an HTTPS request from the browser/device to ipwho.is
+  suggests an approximate country and city. It sends no app token or referrer;
+  the app does not retain the IP. Approximate coordinates are rounded to two
+  decimal places locally; account-region APIs retain no coordinates or street.
+- RegionConfirmation shows a compact nonblocking card on every first landing.
+  The visitor explicitly accepts the suggestion, requests device geolocation,
+  or chooses a city/area using the shared LocationChip map. Public browsing
+  remains available. GPS permission is requested only after pressing its button.
+- An IP suggestion is not a confirmed region. It cannot personalize nearby
+  services, update the account price region, or enable checkout until accepted.
+  Manual selection and an explicit successful GPS selection confirm the region.
+- The cache lasts six hours for IP detection. Saved manual/GPS choices retain
+  precedence. A refreshed IP suggestion in a different country needs confirmation
+  again; a late response never overwrites a newer manual selection.
+- IP failure, rate limiting, malformed responses or a five-second timeout leave
+  the location unknown and retain the map/GPS choices.
+- Confirmed country/city/source are synchronized to account_regions on use and
+  before loading subscription prices. The backend requires confirmed=true.
+  RLS denies direct client table access. A locale, event country, IP header or
+  URL query is not a price input.
+- The shared picker works on the home page and Subscription page. There is no
+  separate billing-country dropdown or permanent country lock.
+
+[IP service documentation](https://ipwhois.io/documentation) currently permits
+commercial use of its free HTTPS/CORS endpoint and documents a 1,000/day shared
+domain limit for browser requests. Detection is a best-effort suggestion with a
+manual fallback; it does not establish residency or detect VPN abuse. No new
+runtime library, API key, paid service or automatic purchase is introduced.
+
+## Paid periods and region-change notifications
+
+Changing country never shortens access, recalculates an existing payment or
+creates a charge. The backend returns one in-app notice for each active paid
+product (including temporary access gifts) when the confirmed country changes.
+It includes the unchanged access end date and the price of the next subscription.
+A same-country city correction or repeated synchronization produces no new notice.
+
+RegionChangeNotification explains the change immediately. The Subscription
+page keeps an explanation while its current paid_pricing snapshot uses another
+country. It states that access continues to the existing end date, the next
+payment uses the new regional price, and automatic renewal is off.
+
+After expiry, Subscribe again permits an explicit purchase at the current
+region price. Both checkout routes refuse early repurchase of the same active
+plan, avoiding an accidental replacement of remaining paid days. No recurring
+billing is introduced. Free switches and new gifts clear paid_pricing.
+
+## Checkout snapshots
+
+GET /api/account/plans keeps plan IDs and returns regional price_monthly,
+canonical base_price_monthly and a pricing quote. Both hosted and mock checkouts
+recalculate it on the server. A region must already be confirmed.
+
+New clients echo the displayed quote. Any changed amount, country, coefficient,
+version or currency returns 409 subscription_price_changed before an intent is
+created or the bank is called; the page refreshes and requires another explicit
+payment action. Clients may omit a quote, but never supply the charged amount.
+
+Each intent freezes amount, currency, pricing_base_amount, pricing_coefficient,
+billing_country_code and pricing_version. The bank callback verifies the saved
+amount and stores that quote as account_subscriptions.paid_pricing. Later
+country, catalog or policy changes do not rewrite it. Repeated callbacks remain
+idempotent. Legacy intents without metadata still complete at their saved amount.
+
+Region updates and checkout starts serialize on the profile row. A country can
+change while an older checkout is pending: that checkout still buys its original
+quote, while subsequent purchases use the latest confirmed region. Duplicate
+checkout prevention and the existing 30-minute abandoned-checkout retry remain.
+
+## Public pages and search crawlers
+
+Every localized URL exports the same public catalog for all visitors to that
+URL. Language does not imply a country. Static rendering does not request IP,
+GPS or browser storage and does not render the first-visit card. The card after
+hydration is nonblocking and never replaces public content or links.
+
+Without a confirmed region, home leads with worldwide popular events, ranked
+by public going_count, and general service cards. It does not lead with the
+nearest dates or claim geographic proximity. The export separately queries the
+top popular occurrences, including ones outside the first chronological batch;
+it never reads private RSVP rows to infer popularity. Per-locale entity text
+and crawlable links remain available without JavaScript. Runtime API failures
+preserve already exported cards. Nearby service ranking activates only after
+confirmation; date segments remain available for confirmed visitors.
+
+There is no crawler detection, IP-based redirect, geographic robots rule or
+special bot content. The robot's IP identifies its own network, not a future
+reader. Google recommends separate language URLs and warns about relying on
+IP-adaptive content:
+[Google Search Central](https://developers.google.com/search/docs/specialty/international/locale-adaptive-pages).
+
+## Rollout and rollback
+
+Apply 20261107000100_regional_subscription_pricing.sql before the backend, then
+ship the client. The migration adds account_regions, nullable payment snapshots
+and nullable paid_pricing. Existing plans, access dates and payment amounts stay
+unchanged. Older clients without a confirmed account region must update to
+confirm it before checkout; they cannot be charged silently at an assumed price.
+
+New English labels are bundled. Other UI languages follow the existing
+admin-managed draft/publish process and English fallback until published.
+
+For rollback, restore the prior client/backend together and retain the added
+schema/data. Old callbacks still use saved intent amounts. Do not drop metadata
+while a deployed version may read it.
+
+Implementation applies the migration only to local Docker Postgres. Integration
+tests use a stubbed bank, and the browser proof uses mock payment with external
+delivery disabled. Hosted migration, merchant verification and production
+deployment remain separate release work.

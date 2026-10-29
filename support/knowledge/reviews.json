@@ -26,16 +26,16 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "358172972bcdf753de4904ad15e95af99e24a672c7e150b2cbf596e21be7a599",
-      "note": "Reviewed public editorial behavior after label and manual-search changes: independent articles still have no internal admission controls, bookings, passes or organizer account. No changes to the product overview are needed."
+      "revision": "9e0d42efcb62355056e563c20082efe4bc17885110214804e42d041de2600c1a",
+      "note": "Reviewed selection concurrency fixes: the latest confirmed manual region wins over older GPS/network results. First-visit confirmation remains nonblocking and public locale pages still lead with worldwide popular events."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
       "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
     },
     "app-roles": {
-      "revision": "ae91866f55aa7467902066e443f950f50b375fce2d5a70f3c32d0db2a9fb4c33",
-      "note": "Reviewed editorial admin APIs and workspace access: articles remain platform-admin publications, without organization ownership or a creation-wizard mode. No role guide change needed."
+      "revision": "fd266403d1d24d727bf9885fc7a02156caa319aaaf34e1223fa3682275cf680e",
+      "note": "Reviewed account/shared-region changes and first-visit prompt. Customer, owner, operator and editorial roles and permissions remain unchanged; one region applies to both paid product kinds."
     },
     "account-and-booking": {
       "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
@@ -50,12 +50,12 @@
       "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
     },
     "find-my-bookings": {
-      "revision": "75cfcf1e346871ecc7a1922dce63317009fc2fb8b2adfe5904b5ac5922ba9f1e",
-      "note": "Reviewed editorial calendar links and immutable public articles; they still create no booking, RSVP or entry in My bookings."
+      "revision": "dfa3f4c5b368a5405e0dac5a4ba96f9c5a7bad34370080facdf39305fdd59037",
+      "note": "Reviewed the home-page diff and My places entry: region confirmation is nonblocking and changes the public discovery section only; account booking filters, guest management links and historical booking access remain unchanged."
     },
     "pricing-and-plans": {
-      "revision": "2124aec3d8ad7ec614a006a2302e7c3c33f25105c5bba45f99fb98fa65776381",
-      "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
+      "revision": "0e7520d431e6b5ed5a044bd524a623cd3df7b6e833c7d3d34de8a363d6db5888",
+      "note": "Verified that late GPS results and pending country writes cannot override the latest manual selection. Regressions failed before the fix and now pass. Confirmed regions, price snapshots, notifications and preserved subscription dates still match the guide."
     },
     "support-language": {
       "revision": "c9322bcf49cd260cf7e23d90c2090c8db9091abdf18534367415b3c15cf13aa8",
@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "47f74dbbcb9c08aebfeeeb794616a8cf44c0c3ba40d889ec6ea72c60eb10b40d",
-    "note": "Reviewed the static export failure: sitemap target validation now accepts directory index files as well as flat HTML, matching the existing dist scanner and discovery manifest writer. This preserves canonical news URLs and other workflow instructions."
+    "revision": "ee413c38db3823829722dc828944f8d6d6580c41cba87b6b07079de525dcc40c",
+    "note": "Reviewed final regional pricing and public discovery, including preserved paid periods, first-visit IP confirmation and latest-selection concurrency fixes. Two regression cases reproduced the failures and pass after the patch; backend full suite passed. Reviewed merged sitemap directory-index validation; role, booking and My places flows remain unchanged."
   }
 }
