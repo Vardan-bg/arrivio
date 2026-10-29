@@ -26,8 +26,8 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "696a5e190e2f89ab5bbdf3f4f3fa573ca26d9e9333f3ab26fadfc47a1948e02a",
-      "note": "Reviewed location prompt dismissal on GPS success and explicit failure feedback with manual fallback; public browsing and discovery behavior remain unchanged."
+      "revision": "bae03a08e1af1d0ec26cb0aa10d354a02ad2aa8a48accb1eedfad5bfc696dab2",
+      "note": "Reviewed editorial country-only rendering and filtering. Native runtimes now fall back to existing country registry names when DisplayNames is unavailable; browsing, location confirmation and attendance workflows remain unchanged."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
@@ -50,8 +50,8 @@
       "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
     },
     "find-my-bookings": {
-      "revision": "dfa3f4c5b368a5405e0dac5a4ba96f9c5a7bad34370080facdf39305fdd59037",
-      "note": "Reviewed the home-page diff and My places entry: region confirmation is nonblocking and changes the public discovery section only; account booking filters, guest management links and historical booking access remain unchanged."
+      "revision": "f41b36a96fd265f68013adcdea1bff183c5e4f7fa8a0ef310d4fe97e4e81d9c3",
+      "note": "Reviewed the country-name compatibility fix in editorial cards and article pages. Editorial picks still create no booking, RSVP or My places entry; the existing guide remains accurate."
     },
     "pricing-and-plans": {
       "revision": "cfae17f0f5719c55ddd2ed9a14c111d794fccfb2a9e682cf4211ac754783b9f0",
@@ -66,8 +66,8 @@
       "note": "Reviewed web SDK lifecycle and regression evidence: the backend supplies the account email, and it is now reapplied on session loaded after restoration. Email state is cleared on reset and never reapplied while hidden or after logout; account isolation is unchanged."
     },
     "editorial-events": {
-      "revision": "bf6f8ca2dfaf6919661b522cad43dc7a546732e59e790c659d59e17c3bafe380",
-      "note": "Checked draft publish transactions, disabled-source exclusion, conservative edition matching, quota bands, source reader and public publication pipeline against regression tests. Updated atomic publish, audit, indexing and UTC upcoming-list behavior; source proposals still do not provide live web search."
+      "revision": "074e5f00ff80632842ed557d1799893a15851921cc5e517154ec3acffb0eca56",
+      "note": "Reviewed the shared country-name fallback across cards, news filtering and article pages. Country-only locations remain supported, existing localized names are retained where available, and import, sources, calendar and registration behavior are unchanged."
     },
     "platform-administration": {
       "revision": "ba580bd425da1e54ddf24b2f894320e6d3f8c7e92c690cb0e3c9cb2bea1bc397",
@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "93a12779360a51bea4207ad606756e88e398961276a7e23d5e675b6ab8554bc9",
-    "note": "Reviewed the product diff: location detection reports blocked or unavailable access, preserves existing choices and keeps the picker open on failure. Billing, account roles, authentication and other workflows are unchanged."
+    "revision": "3ad815bb09bd856f19aad56bfb4d2b97a2c5622fc0b2cf1ae4fed9b1727dea2e",
+    "note": "Reviewed the complete diff: the only product change prevents native editorial render crashes from unavailable Intl.DisplayNames, using existing registry country names. The three affected guides remain accurate; no other workflows or support instructions change."
   }
 }
