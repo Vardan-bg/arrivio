@@ -39,7 +39,14 @@ export type EditorialAdminData = {
     enabled: boolean;
     last_result: string | null;
   }[];
-  events: (EditorialEvent & { warnings: string[] })[];
+  events: (EditorialEvent & {
+    warnings: string[];
+    processing_timings?: {
+      search_ms: number;
+      generation_ms: number;
+      search_shared: boolean;
+    } | null;
+  })[];
   runs: {
     id: string;
     country_code: string;

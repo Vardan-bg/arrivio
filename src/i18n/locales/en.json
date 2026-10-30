@@ -2102,7 +2102,7 @@
   },
   "editorial": {
     "badge": "Editorial pick",
-    "heading": "The Curious Observer",
+    "heading": "Events",
     "unavailable": "This editorial event is unavailable",
     "organizer": "Organizer",
     "independent": "An independent editorial introduction. Confirm event details with the original source.",
@@ -2142,6 +2142,7 @@
       "other": "Other"
     },
     "warnings": {
+      "sparse_facts": "Limited source description",
       "country_only": "Only the country is known",
       "time_unknown": "Exact start time is unknown",
       "single_open_data_source": "Only one open-data source has been checked",
@@ -2283,7 +2284,11 @@
       "sourceScore": "{{country}} / {{language}} · priority {{score}} · useful {{success}} · empty {{failed}}"
     },
     "byline": "By {{name}}",
-    "perspective": "{{name}}’s perspective",
+    "timing": {
+      "values": "Search: {{search}} s · Writing and review: {{generation}} s",
+      "shared": "Search time shared by this batch",
+      "unrecorded": "Processing time was not recorded"
+    },
     "calendarGoogle": "Google Calendar",
     "calendarOutlook": "Outlook",
     "calendarFile": "Download calendar file",
@@ -2335,7 +2340,8 @@
         "published": "Published",
         "draft": "Saved as draft",
         "wrong_country": "Different country",
-        "missing_event_facts": "Insufficient event facts",
+        "missing_event_title": "Missing event title",
+        "missing_event_facts": "Skipped by earlier import rules",
         "missing_country": "Country missing",
         "cancelled": "Source marks this event cancelled",
         "event_component": "Stage or session of a larger event",

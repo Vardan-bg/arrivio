@@ -1,4 +1,10 @@
 import { restGet } from './rest';
+import { primeEditorialPages } from './editorial';
+import type { EditorialEvent } from '@/lib/editorial';
+import {
+  editorialDiscoveryOccurrence,
+  orderDiscoveryOccurrences,
+} from '../../../backend/src/shared/editorial-discovery';
 
 import { resolveEntityContent } from '@/lib/entity-content';
 import { seoDataId } from '@/lib/seo/data-id';
@@ -138,6 +144,7 @@ function buildOccurrences(
 }
 
 type RawDiscovery = {
+  editorial: EditorialEvent[];
   queues: QueueRow[];
   orgs: OrgRow[];
   tickets: { queue_id: string }[];
@@ -154,7 +161,7 @@ async function fetchRawDiscovery(): Promise<RawDiscovery> {
     'queues_with_content.status': 'eq.active',
     'queues_with_content.visibility': 'eq.listed',
   };
-  const [queues, orgs, tickets, soonRows, popularRows] = await Promise.all([
+  const [queues, orgs, tickets, soonRows, popularRows, editorial] = await Promise.all([
     restGet<QueueRow[]>('queues_with_content', {
       select:
         'id,category,mode,cover_image_url,latitude,longitude,organization_id,default_locale,translations,organization_translations,organization_default_locale,created_at',
@@ -186,10 +193,12 @@ async function fetchRawDiscovery(): Promise<RawDiscovery> {
       order: 'going_count.desc,starts_at.asc',
       limit: '10',
     }),
+    primeEditorialPages(),
   ]);
-  const occRows = [...new Map([...soonRows, ...popularRows].map((row) => [row.id, row])).values()]
-    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
-  return { queues, orgs, tickets, occRows };
+  const occRows = [
+    ...new Map([...soonRows, ...popularRows].map((row) => [row.id, row])).values(),
+  ].sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
+  return { queues, orgs, tickets, occRows, editorial };
 }
 
 /** Build every discovery payload for one locale (text resolved per locale). */
@@ -274,8 +283,13 @@ function buildLocale(raw: RawDiscovery, locale: string): void {
 
   const going = new Map<string, number>();
   for (const row of raw.occRows) going.set(row.id, Number(row.going_count ?? 0));
-  const events = buildOccurrences(raw.occRows, going, locale);
-  const popular = [...events].sort((a, b) => b.goingCount - a.goingCount).slice(0, 10);
+  const events: DiscoveryOccurrence[] = orderDiscoveryOccurrences([
+    ...buildOccurrences(raw.occRows, going, locale),
+    ...raw.editorial
+      .map((event) => editorialDiscoveryOccurrence(event, locale))
+      .filter((event) => Date.parse(event.endsAt) >= Date.now()),
+  ]);
+  const popular = orderDiscoveryOccurrences([...events], 'upcoming', 'popular').slice(0, 10);
 
   // Fill each category's events now that they exist.
   for (const category of new Set([...byCategory.keys(), ...events.map((e) => e.category)])) {
@@ -285,7 +299,7 @@ function buildLocale(raw: RawDiscovery, locale: string): void {
     };
     cache.set(`category:${category}:${locale}`, {
       ...feed,
-      events: events.filter((e) => e.category === category),
+      events: events.filter((e) => e.category === category).slice(0, 30),
     } satisfies CategoryFeed);
   }
   for (const [orgId, list] of byOrg) cache.set(`orgqueues:${orgId}:${locale}`, list);
@@ -299,7 +313,12 @@ function buildLocale(raw: RawDiscovery, locale: string): void {
   const upcoming = events.filter((e) => within(e, ranges.upcoming));
   const range: HomeFeed['range'] = today.length ? 'today' : weekend.length ? 'weekend' : 'upcoming';
   const initial = today.length ? today : weekend.length ? weekend : upcoming;
-  cache.set('home:' + locale, { services, popular, events: initial, range } satisfies HomeFeed);
+  cache.set('home:' + locale, {
+    services,
+    popular,
+    events: initial.slice(0, 30),
+    range,
+  } satisfies HomeFeed);
 }
 
 let rawPromise: Promise<RawDiscovery> | null = null;

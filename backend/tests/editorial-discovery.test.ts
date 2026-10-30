@@ -19,6 +19,30 @@ const country = {
 };
 const url = 'https://town.example/events';
 describe('bounded free page discovery', () => {
+  it('extracts known title/date facts from a short page without requiring a description', async () => {
+    const rows = await readEditorialSource(
+      { label: 'Town', url, kind: 'html', country_code: 'GB' },
+      country,
+      'en',
+      '2027-01-01',
+      '2027-07-01',
+      [],
+      async (value) =>
+        value.endsWith('/robots.txt') ? '' : '<h1>Science Fair</h1><p>10 February 2027</p>',
+      async () => ({
+        events: [
+          { title: 'Science Fair', start: '2027-02-10', evidence: { start: '10 February 2027' } },
+        ],
+      }),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      title: 'Science Fair',
+      description: '',
+      start: '2027-02-10',
+      country: 'GB',
+    });
+  });
   it('resolves relative listing links using the final redirected directory URL', async () => {
     const visits: string[] = [];
     const child = 'https://town.example/calendar/events/fair';
@@ -292,7 +316,8 @@ describe('bounded free page discovery', () => {
         },
       );
       expect(events.map((event) => event.title)).toEqual(['Science Fair']);
-      expect(asks).toBe(1);
+      // Short parent pages are inspected too; only source-grounded output survives.
+      expect(asks).toBe(child ? 2 : 1);
     },
   );
   it.each([false, true])(

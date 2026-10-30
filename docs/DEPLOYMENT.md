@@ -948,6 +948,11 @@ target is filled; existing excess publications are retained. A new six-month eve
 window starts with new counters, and old articles and duplicate identities remain.
 Published facts/text are snapshots: there are no automatic reschedule, cancellation
 or venue refreshes and no organizer notifications.
+Article search and writing/review durations are retained in the existing private
+`usage.timings` JSON and shown in Event import. No timing migration is needed. A shared
+search duration belongs to a successful batch; do not sum it across that batch's articles.
+The unified public event feed uses `includeEditorial=true` only from capable clients,
+so an older installed app will not receive editorial IDs as attendance RSVP links.
 
 Manual runs are synchronous HTTP requests and can take longer than ordinary admin
 reads. Set the reverse proxy timeout appropriately for the chosen provider chain;

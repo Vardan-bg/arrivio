@@ -298,6 +298,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
       sort?: string;
       period?: string;
       offset?: string;
+      includeEditorial?: string;
       locale?: string;
     };
   }>('/api/attendance/occurrences', async (request, reply) => {
@@ -325,6 +326,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
     const occurrences = await listOccurrences({
       period: period === 'past' ? 'past' : 'upcoming',
       offset: parsedOffset,
+      includeEditorial: request.query.includeEditorial === 'true',
       category,
       city,
       from,

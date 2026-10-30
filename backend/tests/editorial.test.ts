@@ -47,8 +47,8 @@ const generated = {
   translations: {
     en: {
       title: 'Orbit Science Forum',
-      sentences: ['A forum brings astronomy researchers together.'],
-      audience: 'Astronomy researchers',
+      sentences: ['I am curious about this forum for astronomy researchers.'],
+      audience: 'I would recommend it to astronomy researchers.',
       why: 'I find this focus on astronomy intriguing.',
     },
     hy: {
@@ -320,6 +320,11 @@ describe('editorial publication and admin boundary', () => {
     expect(new Date(event.published_at).getTime()).toBeGreaterThanOrEqual(start);
     expect(event.facts.description).toBe('');
     expect(event.facts).not.toHaveProperty('latitude');
+    expect(event.usage.timings).toMatchObject({
+      search_ms: 0,
+      search_shared: false,
+      generation_ms: expect.any(Number),
+    });
     expect(
       (
         await runEditorialImport({
@@ -332,6 +337,21 @@ describe('editorial publication and admin boundary', () => {
     await sql`update editorial_events set status='disabled' where id=${result.eventId!}`;
     expect((await runEditorialImport({ country: 'ZX', facts: facts() })).status).toBe('skipped');
     expect(ai.chatWithProvider).toHaveBeenCalledTimes(2);
+  });
+  it('writes an event with an empty source description and exposes its timing only to admins', async () => {
+    const result = await runEditorialImport({
+      country: 'ZX',
+      facts: { ...facts(), description: '' },
+    });
+    expect(result.status).toBe('published');
+    const [event] =
+      await sql`select warnings,usage from editorial_events where id=${result.eventId!}`;
+    expect(event.warnings).toContain('sparse_facts');
+    expect(event.usage.timings.generation_ms).toBeGreaterThanOrEqual(0);
+    const response = await (
+      await getApp()
+    ).inject({ method: 'GET', url: '/api/admin/editorial/events', headers: auth(token) });
+    expect(response.json().events[0].processing_timings).toEqual(event.usage.timings);
   });
   it('advances to the following non-overlapping six-month window', async () => {
     const first = await currentEditorialCycle('2026-01-31');
@@ -366,7 +386,7 @@ describe('editorial publication and admin boundary', () => {
         translations: {
           en: {
             ...generated.translations.en,
-            sentences: ['A forum.', 'A varied program.'],
+            sentences: ['I am curious about this forum.', 'I expect a varied program.'],
             highlights: 'Historic places',
           },
         },
@@ -393,6 +413,31 @@ describe('editorial publication and admin boundary', () => {
     expect(
       JSON.parse(vi.mocked(ai.chatWithProvider).mock.calls[0][1].messages[1].content).sparseSource,
     ).toBe(true);
+  });
+  it('repairs an impersonal introduction even when a model would approve its facts', async () => {
+    vi.mocked(ai.chatWithProvider).mockResolvedValueOnce({
+      ...output(),
+      json: {
+        ...generated,
+        translations: {
+          ...generated.translations,
+          en: {
+            ...generated.translations.en,
+            sentences: ['The forum brings researchers together.'],
+          },
+        },
+      },
+    });
+    const result = await runEditorialImport({ country: 'ZX', facts: facts() });
+    expect(result.status).toBe('published');
+    const calls = vi.mocked(ai.chatWithProvider).mock.calls;
+    expect(calls).toHaveLength(3);
+    expect(calls[1][1].messages[1].content).toContain('first person');
+    expect(calls[0][1].messages[0].content).toContain('VOICE CHECKLIST');
+    expect(calls[0][1].messages[0].content).toContain('Bad:');
+    expect(calls[0][1].messages[0].content).toContain(
+      'Good (only a title, country and date are known)',
+    );
   });
   it('gives the bounded repair attempt the specific schema validation failure', async () => {
     vi.mocked(ai.chatWithProvider).mockResolvedValueOnce({
@@ -641,6 +686,9 @@ describe('editorial publication and admin boundary', () => {
       };
     });
     expect((await runEditorialImport({ country: 'ZX' })).accepted).toBe(12);
+    const timings =
+      await sql`select usage->'timings' as timings from editorial_events where scope=${config.jobScope}`;
+    expect(timings.every((row) => row.timings.search_shared === true)).toBe(true);
     expect(ai.chatWithProvider).toHaveBeenCalledTimes(24);
     expect(await sql`select id from editorial_runs where scope=${config.jobScope}`).toHaveLength(1);
     expect(

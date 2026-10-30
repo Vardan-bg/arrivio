@@ -31,7 +31,7 @@ export async function editorialRoutes(app: FastifyInstance) {
       editorialCountries(cycle.id),
       sql`select id,label,url,kind,country_code,language_code,enabled,last_result,last_checked_at from editorial_sources where scope=${config.jobScope} order by kind,label`,
       sql`select id,provider,model,enabled,priority from editorial_providers where scope=${config.jobScope} order by priority,id`,
-      sql`select id,country_code,facts,category,topic,translations,status,warnings,published_at,updated_at from editorial_events where scope=${config.jobScope} and merged_into is null order by created_at desc limit 100`,
+      sql`select id,country_code,facts,category,topic,translations,status,warnings,published_at,updated_at,usage->'timings' as processing_timings from editorial_events where scope=${config.jobScope} and merged_into is null order by created_at desc limit 100`,
       sql`select id,country_code,language_code,preview,status,event_id,accepted_count,reason,started_at,finished_at from editorial_runs where scope=${config.jobScope} order by started_at desc limit 30`,
       sql`select source_id,country_code,language_code,score,successes,failures from editorial_source_scores where scope=${config.jobScope} order by score desc limit 500`,
       sql`select l.code,l.enabled,(r.published_version=r.version) as published from languages l left join language_resources r on r.code=l.code order by l.sort_order`,
@@ -72,7 +72,7 @@ export async function editorialRoutes(app: FastifyInstance) {
     async (request) => {
       const { q = '', status = 'all', offset = 0, limit = 20 } = request.query;
       const rows =
-        await sql`select id,country_code,facts,category,topic,translations,status,warnings,published_at,updated_at,count(*) over()::int as total
+        await sql`select id,country_code,facts,category,topic,translations,status,warnings,published_at,updated_at,usage->'timings' as processing_timings,count(*) over()::int as total
       from editorial_events where scope=${config.jobScope} and merged_into is null
       and (${status}='all' or (${status}='attention' and cardinality(warnings)>0) or status=${status})
       and (${q}='' or facts->>'title' ilike ${'%' + q + '%'} or translations->'en'->>'title' ilike ${'%' + q + '%'})

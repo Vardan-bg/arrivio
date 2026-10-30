@@ -221,6 +221,13 @@ export async function generateEditorial(
         });
         phase = 'editorial_invalid_output';
         const generated = validateEditorial(result.json, locales);
+        // English is always generated; do not rely on a model's own style verdict alone.
+        if (!/\b(?:I|me|my|mine)\b/i.test(generated.translations.en?.sentences.join(' ') ?? '')) {
+          rejectedAssertions = [
+            'Rewrite the introduction itself in the first person. In English use I or my naturally (for example I am curious about). Do not leave an impersonal introduction and put the first person only in why. Preserve the known facts and apply the same author voice naturally to every translation.',
+          ];
+          throw new Error('missing_first_person_introduction');
+        }
         // A short open-data label is not enough evidence for route/program highlights.
         if (
           sparseSource &&
@@ -229,7 +236,7 @@ export async function generateEditorial(
           )
         ) {
           rejectedAssertions = [
-            'Sparse source: write exactly ONE factual sentence per language, paraphrasing only the supplied description. Omit highlights. Do not infer a route, program or landscapes from the country. Keep the separate first-person author opinion.',
+            'Sparse source: write exactly ONE factual sentence per language, using only the known title, country, date and any supplied description, in the author’s first person. Omit highlights. Do not infer a route, program or landscapes. Continue with the first-person opinion and recommendation.',
           ];
           throw new Error('sparse_source_expansion');
         }
@@ -395,6 +402,8 @@ export async function runEditorialImport(
     allowDuplicate?: boolean;
     decisionId?: string;
     manual?: boolean;
+    /** Optional bound for a deliberate manual batch; previews still stop after one candidate. */
+    maxArticles?: number;
   } = {},
 ): Promise<EditorialRunResult> {
   const conn = await sql.reserve(),
@@ -455,9 +464,12 @@ export async function runEditorialImport(
     await sql`insert into editorial_country_attempts(scope,cycle_id,country_code,language_code) values(${scope()},${cycle.id},${country.code},${language}) on conflict(scope,cycle_id,country_code,language_code) do update set last_attempted_at=now()`;
     await sql`update editorial_runs set status='failed',reason='interrupted',finished_at=now() where scope=${scope()} and status='running' and started_at<now()-interval '20 minutes'`;
     const eventIds: string[] = [];
+    let searchMs = 0;
     // Stop paying for new copy once this country's target is filled.
     // Existing publications, including any earlier overshoot, are retained.
-    const maxEvents = options.preview ? 1 : country.quota - country.published_count;
+    const maxEvents = options.preview
+      ? 1
+      : Math.min(country.quota - country.published_count, options.maxArticles ?? Infinity);
     let checked = 0,
       generationCandidates = 0,
       sourceFailed = false;
@@ -488,7 +500,13 @@ export async function runEditorialImport(
       }
       try {
         generationCandidates++;
+        const writingStarted = performance.now();
         const outcome = await generateEditorial(facts, locales, providers);
+        const timings = {
+          search_ms: Math.round(searchMs),
+          generation_ms: Math.round(performance.now() - writingStarted),
+          search_shared: false,
+        };
         const id = randomUUID();
         let publish = false;
         await sql.begin(async (tx) => {
@@ -501,13 +519,17 @@ export async function runEditorialImport(
           publish =
             !options.preview && (options.manual === true || latest.enabled) && current.enabled;
           await tx`insert into editorial_events(id,scope,country_code,cycle_id,facts,category,topic,translations,status,warnings,provider,model,usage,verified,published_at,is_indexable)
-            values(${id},${scope()},${country.code},${cycle.id},${tx.json({ ...facts, description: '' } as never)},${outcome.generated.category},${outcome.generated.topic},${tx.json(outcome.generated.translations as never)},${publish ? 'published' : 'draft'},${[...candidateWarnings(facts), ...(duplicate ? ['manual_duplicate_override'] : [])]},${outcome.provider},${outcome.model},${tx.json(outcome.usage as never)},true,${publish ? new Date() : null},${latest.indexing_enabled})`;
+            values(${id},${scope()},${country.code},${cycle.id},${tx.json({ ...facts, description: '' } as never)},${outcome.generated.category},${outcome.generated.topic},${tx.json(outcome.generated.translations as never)},${publish ? 'published' : 'draft'},${[...candidateWarnings(facts), ...(duplicate ? ['manual_duplicate_override'] : [])]},${outcome.provider},${outcome.model},${tx.json({ ...outcome.usage, timings } as never)},true,${publish ? new Date() : null},${latest.indexing_enabled})`;
           for (const marker of identityMarkers(facts))
             await tx`insert into editorial_identities(scope,marker,event_id) values(${scope()},${marker},${id}) on conflict do nothing`;
           await tx`insert into editorial_event_sources(event_id,url,source_id,raw_facts) values(${id},${normalizedUrl(facts.sourceUrl)},${facts.sourceId ?? null},${tx.json(facts as never)})`;
           if (options.decisionId)
             await tx`update editorial_decisions set event_id=${id} where id=${options.decisionId} and scope=${scope()} and event_id is null`;
           // Publication, accepted audit and durable progress must commit together.
+          if (eventIds.length) {
+            // Only successful articles share the search cost, not rejected candidates in a listing.
+            await tx`update editorial_events set usage=jsonb_set(usage,'{timings,search_shared}','true') where id=any(${[...eventIds, id]})`;
+          }
           await decision(
             runId!,
             facts,
@@ -552,15 +574,21 @@ export async function runEditorialImport(
         if (disabledSources.has(normalizedUrl(source.url))) return false;
         let usable = false;
         try {
-          const readSource = (candidate: DiscoverySource) =>
-            readEditorialSource(
-              candidate,
-              country,
-              language,
-              cycle.starts_on,
-              cycle.ends_on,
-              providers,
-            );
+          const readSource = async (candidate: DiscoverySource) => {
+            const started = performance.now();
+            try {
+              return await readEditorialSource(
+                candidate,
+                country,
+                language,
+                cycle.starts_on,
+                cycle.ends_on,
+                providers,
+              );
+            } finally {
+              searchMs += performance.now() - started;
+            }
+          };
           const homepage = new URL('/', source.url).href;
           let batch: EditorialFacts[];
           try {
@@ -606,6 +634,7 @@ export async function runEditorialImport(
       }
       if (!eventIds.length && !exhausted()) {
         try {
+          const started = performance.now();
           const suggestions = await suggestEditorialSources(
             country,
             language,
@@ -613,7 +642,9 @@ export async function runEditorialImport(
             cycle.ends_on,
             savedSources.map((s) => s.url),
             providers,
-          );
+          ).finally(() => {
+            searchMs += performance.now() - started;
+          });
           for (const source of suggestions) {
             await trySource(source);
             if (eventIds.length || exhausted()) break;

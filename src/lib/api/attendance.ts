@@ -161,7 +161,9 @@ export async function getPublicQueueOccurrences(
 
 export type DiscoveryOccurrence = {
   id: string;
-  queueId: string;
+  queueId: string | null;
+  editorialId?: string;
+  dateOnly?: boolean;
   queueName: string;
   description: string | null;
   category: string;
@@ -197,6 +199,7 @@ export async function getOccurrenceFeed(
   params: OccurrenceFeedParams = {},
 ): Promise<DiscoveryOccurrence[]> {
   const query = new URLSearchParams();
+  query.set('includeEditorial', 'true');
   if (params.period) query.set('period', params.period);
   if (params.offset != null) query.set('offset', String(params.offset));
   if (params.category) query.set('category', params.category);

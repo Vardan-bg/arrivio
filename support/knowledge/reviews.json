@@ -14,8 +14,8 @@
       "note": "Verified management entry, editor controls, separate draft save and publish, and static website rebuild distinction against the editor and publication code."
     },
     "change-attendance-reminders": {
-      "revision": "3be758a5fa9f932a30ef3ce09d17b7df2770182f47e4d9b5e16aca7aaa429ac8",
-      "note": "Verified reminder editing requires an active future date; started dates expose read-only delivery diagnostics in QueueOccurrencesSection."
+      "revision": "ae5271304c7047dbcc987ab48615708307a5c7063de1ed5f21267c879e17e6a1",
+      "note": "Reviewed the attendance route diff: only public discovery opts into editorial display records. Reminder configuration, recipients and delivery routes are unchanged; external articles create no registrations or notices."
     },
     "send-attendance-update": {
       "revision": "cc936f7338e7ac0fc0db3b7c8f2ee714b800a8e180d9332db4dc56f4f0921c64",
@@ -26,16 +26,16 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "74a686c6cbe143100d2e17e25ff842287a543f6ff62af7be11c0db45c4859f9e",
-      "note": "Reviewed location selection description against LocationChip: map, country/city and GPS behavior preserved; only the full dialog scroll area changes."
+      "revision": "25dcbc8651442082f7dcc1265f2c2547f8b02c6a7f3350151ca333f27277cf8d",
+      "note": "Reviewed the final public event presentation and wording: all articles use common cards and filters, without the Curious Observer block. Older audit decisions have a historical-rule label; public workflows stay as documented."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
       "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
     },
     "app-roles": {
-      "revision": "d22d43388e86605decbb315806d0d945793fd56d284d1e15dd11a2118bcd620d",
-      "note": "Reviewed role paragraphs: the new payment-area view is platform-admin-only in both UI and API; owners and organization reviewers remain excluded. Existing role explanations remain correct."
+      "revision": "bc8794680d948cf44dc9efcf9e390210cb5cf79c691e61349e21bf93df0ea6b2",
+      "note": "Reviewed final labels and first-person formatting. Editorial articles remain admin-authored, separate from organizer creation and registration roles; no role instructions changed."
     },
     "account-and-booking": {
       "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
@@ -50,8 +50,8 @@
       "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
     },
     "find-my-bookings": {
-      "revision": "f41b36a96fd265f68013adcdea1bff183c5e4f7fa8a0ef310d4fe97e4e81d9c3",
-      "note": "Reviewed merged native country-name fallback and My places guidance: editorial pages still create no booking, RSVP or My places entry; account booking navigation is unchanged."
+      "revision": "86a45a326ad2113b5c508bcf19f25ad00469d3aa75c4dce2087da74e7d3d4cf9",
+      "note": "Reviewed attendance discovery changes: external editorial display records have no queue and cannot create RSVP or appear as personal registrations. Existing booking and My places instructions remain accurate."
     },
     "pricing-and-plans": {
       "revision": "ae152229eec8f3ffc965c7aa3b7549217d19fcc79ce879100ce32192304239cc",
@@ -66,8 +66,8 @@
       "note": "Reviewed web SDK lifecycle and regression evidence: the backend supplies the account email, and it is now reapplied on session loaded after restoration. Email state is cleared on reset and never reapplied while hidden or after logout; account isolation is unchanged."
     },
     "editorial-events": {
-      "revision": "074e5f00ff80632842ed557d1799893a15851921cc5e517154ec3acffb0eca56",
-      "note": "Reviewed main's country formatter, editorial cards/list/detail changes and native fallback tests. They preserve editorial facts, country-only locations, source links and all publishing behavior described by this guide."
+      "revision": "ce44dab332060ce78f04667eba1aa92912d554b633cd1bc080ff58d937d2dbfa",
+      "note": "Verified final code and focused regressions: short plain pages and empty descriptions are attempted using grounded title/date/country; the whole narrative is first person and rendered without line breaks or perspective labels. The voice checklist reaches the provider. Per-article timings are private and a search is shared only by multiple successful articles. Prior minimum-facts decisions keep historical labels."
     },
     "platform-administration": {
       "revision": "181a718b894bb7840019c07769a00330e06dd6809566f3e6d39f21eadbd1ad53",
@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "62d355efca54253169866db97d90bb2f464c466a91d00518db67d471a5cc6ef7",
-    "note": "Reviewed popup diff: one bounded scroll area contains heading, current region, GPS errors, controls, map/list and Back. No other product workflows change."
+    "revision": "88e656aacb61a74cb56696489f6d7865d3d48150151f13fad67036d5bb3102b2",
+    "note": "Reviewed final discovery, generation, presentation, timing and compatibility changes. External articles use normal discovery but never create attendance actions; old clients retain attendance-only data. Published text remains immutable. Short-source best effort does not invent missing dates or titles. Legacy audit wording and whitespace normalization match the updated guide. Uncommitted payment work in main is preserved."
   }
 }

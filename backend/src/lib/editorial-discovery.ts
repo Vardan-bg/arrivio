@@ -206,8 +206,6 @@ export function extractedEventFacts(
       typeof e.title !== 'string' ||
       e.title.length > 300 ||
       !has(e.title) ||
-      typeof e.description !== 'string' ||
-      !has(e.description) ||
       typeof e.start !== 'string' ||
       !sourceDateIsValid(e.start) ||
       !has(proof?.start) ||
@@ -236,7 +234,7 @@ export function extractedEventFacts(
     return [
       {
         title: e.title.trim(),
-        description: e.description.trim().slice(0, 4000),
+        description: has(e.description) ? String(e.description).trim().slice(0, 4000) : '',
         start:
           e.start.length > 10 && !String(proof?.start).includes(e.start)
             ? e.start.slice(0, 10)
@@ -306,25 +304,24 @@ export async function readEditorialSource(
   if (structuredEvents.length) return structuredEvents;
   const links = editorialPageLinks(html, pageUrl);
   const text = editorialPageText(html);
-  const data =
-    text.length < 100
-      ? {}
-      : await ask(
-          providers,
-          EXTRACT_EVENTS_PROMPT,
-          {
-            text,
-            links,
-            pageUrl,
-            country: country.code,
-            countryScoped:
-              source.country_code === country.code && source.allow_country_fallback !== false,
-            language,
-            startsOn,
-            endsOn,
-          },
-          6000,
-        );
+  const data = !text.trim()
+    ? {}
+    : await ask(
+        providers,
+        EXTRACT_EVENTS_PROMPT,
+        {
+          text,
+          links,
+          pageUrl,
+          country: country.code,
+          countryScoped:
+            source.country_code === country.code && source.allow_country_fallback !== false,
+          language,
+          startsOn,
+          endsOn,
+        },
+        6000,
+      );
   const events = eligible(
     extractedEventFacts(
       data,
@@ -384,7 +381,7 @@ export async function readEditorialSource(
     if (childEvents.length) return childEvents;
     const childText = editorialPageText(body),
       childLinks = editorialPageLinks(body, url);
-    if (childText.length < 100) continue;
+    if (!childText.trim()) continue;
     const extracted = eligible(
       extractedEventFacts(
         await ask(

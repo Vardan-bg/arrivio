@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { sql } from '../src/db';
+import { config } from '../src/config';
 import {
   auth,
   cleanupFixture,
@@ -177,6 +178,60 @@ describe('attendance discovery feed', () => {
     expect(row.startsAt).toBe(startsAt.toISOString());
   });
 
+  it('mixes editorial and attendance events before filtering and pagination without creating attendance actions', async () => {
+    const city = `Editorial-${config.jobScope}`;
+    const editorialIds: string[] = [];
+    await sql`update queue_translations set city=${city} where queue_id=${queueId} and locale='en'`;
+    try {
+      for (const status of ['published', 'draft', 'disabled']) {
+        const [row] =
+          await sql`insert into editorial_events(scope,country_code,facts,category,translations,status,published_at,verified)
+          values(${config.jobScope},'AM',${sql.json({
+            title: 'My festival',
+            description: '',
+            country: 'AM',
+            city,
+            start: new Date(startsAt.getTime() - 3600_000).toISOString(),
+            sourceUrl: 'https://example.org/fair',
+            officialUrl: 'https://example.org/fair',
+          })},
+            'festival',${sql.json({ en: { title: 'My festival', sentences: ['I am curious about this festival.'] }, es: { title: 'Mi festival', sentences: ['Me interesa este festival.'] } })},${status},now(),true) returning id`;
+        editorialIds.push(row.id);
+      }
+      const query = `?includeEditorial=true&category=community&city=${encodeURIComponent(city)}&limit=1`;
+      expect((await feed(query.replace('includeEditorial=true&', ''))).occurrences[0]?.id).toBe(
+        occurrenceId,
+      );
+      const first = await feed(query);
+      expect(first.occurrences[0]).toMatchObject({
+        id: editorialIds[0],
+        editorialId: editorialIds[0],
+        queueId: null,
+        category: 'community',
+        latitude: null,
+        longitude: null,
+      });
+      expect((await feed(query + '&offset=1')).occurrences[0]?.id).toBe(occurrenceId);
+      expect((await feed(query + '&locale=es')).occurrences[0]?.queueName).toBe('Mi festival');
+      expect((await feed(query.replace('community', 'sports'))).occurrences).toEqual([]);
+      expect((await feed(query + '&from=' + startsAt.toISOString())).occurrences[0]?.id).toBe(
+        occurrenceId,
+      );
+      const result = await (
+        await getApp()
+      ).inject({
+        method: 'POST',
+        url: `/api/attendance/occurrences/${editorialIds[0]}/rsvp`,
+        payload: { rsvpStatus: 'going', firstName: 'Guest', email: 'guest@example.test' },
+      });
+      expect(result.statusCode).toBe(404);
+    } finally {
+      await sql`update queue_translations set city='Yerevan' where queue_id=${queueId} and locale='en'`;
+      await sql`delete from editorial_events where id=any(${editorialIds})`;
+      await sql`delete from discovery_changes where entity_id=any(${editorialIds})`;
+    }
+  });
+
   it('localizes queue and organization names to the requested locale', async () => {
     const ru = await feed('?locale=ru');
     const row = ru.occurrences.find((o) => o.id === occurrenceId)!;
@@ -195,13 +250,18 @@ describe('attendance discovery feed', () => {
     const result = await feed('?period=past&category=community&city=Yerevan');
     expect(result.occurrences.map((o) => o.id)).toContain(pastOccurrenceId);
     expect(result.occurrences.map((o) => o.id)).not.toContain(occurrenceId);
-    expect(result.occurrences.every((o) => new Date(String(o.endsAt)).getTime() < Date.now())).toBe(true);
+    expect(result.occurrences.every((o) => new Date(String(o.endsAt)).getTime() < Date.now())).toBe(
+      true,
+    );
     const first = await feed('?period=past&category=community&limit=1');
     const second = await feed('?period=past&category=community&limit=1&offset=1');
     expect(second.occurrences.map((o) => o.id)).not.toContain(first.occurrences[0]?.id);
     const app = await getApp();
     for (const query of ['period=all', 'offset=-1', 'offset=1.5', 'offset=nope']) {
-      const response = await app.inject({ method: 'GET', url: `/api/attendance/occurrences?${query}` });
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/attendance/occurrences?${query}`,
+      });
       expect(response.statusCode).toBe(400);
     }
   });
@@ -293,9 +353,9 @@ describe('attendance discovery feed', () => {
       headers: auth(outsider.token),
     });
     expect(
-      (
-        others.json() as { registrations: Array<{ occurrence: { id: string } }> }
-      ).registrations.map((r) => r.occurrence.id),
+      (others.json() as { registrations: Array<{ occurrence: { id: string } }> }).registrations.map(
+        (r) => r.occurrence.id,
+      ),
     ).not.toContain(occurrenceId);
 
     // Cancelled registrations stay in the list; the client groups them.
@@ -316,7 +376,8 @@ describe('attendance discovery feed', () => {
     expect(afterRow?.rsvpStatus).toBe('cancelled');
   });
 
-  it('keeps direct-link (organization-less) events reachable end-to-end', async () => {    const app = await getApp();
+  it('keeps direct-link (organization-less) events reachable end-to-end', async () => {
+    const app = await getApp();
     const rsvp = await app.inject({
       method: 'POST',
       url: `/api/attendance/occurrences/${orglessOccurrenceId}/rsvp`,

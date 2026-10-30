@@ -1,4 +1,11 @@
 import { APP_SCHEME } from '../shared/brand';
+import {
+  editorialDiscoveryOccurrence,
+  editorialDiscoveryCategory,
+  EDITORIAL_DISCOVERY_CATEGORIES,
+  orderDiscoveryOccurrences,
+} from '../shared/editorial-discovery';
+import type { EditorialEvent } from '../shared/editorial';
 import { ATTENDANCE_CODE_ALPHABET, ATTENDANCE_CODE_LENGTH } from '../shared/attendance-code';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type postgres from 'postgres';
@@ -801,7 +808,9 @@ export async function listPublicQueueOccurrences(
 
 export type DiscoveryOccurrence = {
   id: string;
-  queueId: string;
+  queueId: string | null;
+  editorialId?: string;
+  dateOnly?: boolean;
   queueName: string;
   description: string | null;
   category: string;
@@ -820,6 +829,8 @@ export type DiscoveryOccurrence = {
 };
 
 export type OccurrenceFeedFilters = {
+  /** Opt in only when the client understands editorial links and hidden attendance controls. */
+  includeEditorial?: boolean;
   period?: 'upcoming' | 'past';
   offset?: number;
   category?: string;
@@ -835,6 +846,7 @@ export type OccurrenceFeedFilters = {
 
 type DiscoveryOccurrenceDbRow = OccurrenceTranslationColumns & {
   id: string;
+  featured: boolean;
   queue_id: string;
   category: string;
   latitude: number | null;
@@ -908,6 +920,7 @@ export async function listOccurrences(
 
   const rows = await sql<DiscoveryOccurrenceDbRow[]>`
     select ao.id, ao.queue_id, q.category, q.latitude, q.longitude, q.cover_image_url,
+           coalesce(q.featured_until > now(),false) as featured,
            q.translations, q.default_locale,
            q.organization_translations, q.organization_default_locale,
            ao.starts_at, ao.ends_at, ao.timezone, ao.capacity, ao.going_count
@@ -924,8 +937,40 @@ export async function listOccurrences(
       ${fromClause}
       ${toClause}
     ${orderClause}
-    limit ${limit} offset ${offset}`;
-  return rows.map((row) => mapDiscoveryOccurrence(row, filters.locale));
+    limit ${filters.includeEditorial ? limit + offset : limit} offset ${filters.includeEditorial ? 0 : offset}`;
+  if (!filters.includeEditorial)
+    return rows.map((row) => mapDiscoveryOccurrence(row, filters.locale));
+  const editorialCategories = Object.keys(EDITORIAL_DISCOVERY_CATEGORIES).filter(
+    (category) => editorialDiscoveryCategory(category) === filters.category,
+  );
+  const editorial = await sql<EditorialEvent[]>`
+    with e as (
+      select id,country_code,facts,category,topic,translations,status,published_at,updated_at,
+        (facts->>'start')::timestamptz as starts_at,
+        case when length(coalesce(facts->>'end',facts->>'start'))=10
+          then ((coalesce(facts->>'end',facts->>'start')::date+1)::timestamp at time zone 'UTC')
+          else coalesce(facts->>'end',facts->>'start')::timestamptz end as ends_at
+      from editorial_events where status='published' and merged_into is null
+    ) select * from e where true
+      ${filters.period === 'past' ? sql`and ends_at < now()` : sql`and ends_at >= now()`}
+      ${filters.category ? sql`and category=any(${editorialCategories})` : sql``}
+      ${filters.city ? sql`and facts->>'city'=${filters.city}` : sql``}
+      ${fromDate && Number.isFinite(fromDate.getTime()) ? sql`and starts_at>=${fromDate.toISOString()}` : sql``}
+      ${toDate && Number.isFinite(toDate.getTime()) ? sql`and starts_at<${toDate.toISOString()}` : sql``}
+      order by starts_at ${filters.period === 'past' ? sql`desc` : sql`asc`},id ${filters.period === 'past' ? sql`desc` : sql`asc`}
+      limit ${limit + offset}`;
+  // Merge before pagination, so neither event source can fill a page ahead of the other.
+  return orderDiscoveryOccurrences(
+    [
+      ...rows.map((row) => ({
+        ...mapDiscoveryOccurrence(row, filters.locale),
+        featured: row.featured,
+      })),
+      ...editorial.map((event) => editorialDiscoveryOccurrence(event, filters.locale ?? 'en')),
+    ],
+    filters.period,
+    filters.sort,
+  ).slice(offset, offset + limit);
 }
 
 export type MyAttendanceRegistration = {

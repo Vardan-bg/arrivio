@@ -75,6 +75,29 @@ it('prerenders event-only categories as flat events and keeps attendance out of 
         organizations_with_content: [
           { id: 'mixed', default_locale: 'en', translations: translation('Center') },
         ],
+        editorial_events: [
+          {
+            id: 'editorial',
+            country_code: 'US',
+            facts: {
+              title: 'Fair',
+              description: '',
+              country: 'US',
+              start: '2099-06-01',
+              sourceUrl: 'https://example.org/fair',
+              officialUrl: 'https://example.org/fair',
+            },
+            category: 'festival',
+            topic: 'science',
+            status: 'published',
+            published_at: '2026-10-30T12:00:00Z',
+            updated_at: '2026-10-30T12:00:00Z',
+            translations: {
+              en: { title: 'My fair', sentences: ['I am curious about this fair.'] },
+              es: { title: 'Mi feria', sentences: ['Me interesa esta feria.'] },
+            },
+          },
+        ],
         tickets: [],
         attendance_registrations: [],
         attendance_occurrences:
@@ -113,10 +136,19 @@ it('prerenders event-only categories as flat events and keeps attendance out of 
   await primePublicDiscovery(['en', 'es']);
   const events = readCachedDiscovery<CategoryFeed>('category:community:en');
   expect(events?.orgs).toEqual([]);
-  expect(events?.events.map((e) => e.id)).toEqual(['occ', 'popular']);
+  expect(events?.events.map((e) => e.id)).toEqual(['occ', 'editorial', 'popular']);
+  expect(events?.events[1]).toMatchObject({
+    editorialId: 'editorial',
+    queueId: null,
+    dateOnly: true,
+  });
+  expect(readCachedDiscovery<CategoryFeed>('category:community:es')?.events[1].queueName).toBe(
+    'Mi feria',
+  );
   expect(readCachedDiscovery<HomeFeed>('home:en')?.popular.map((e) => e.id)).toEqual([
     'popular',
     'occ',
+    'editorial',
   ]);
   expect(readCachedDiscovery<HomeFeed>('home:es')?.popular[0].queueName).toBe('ES Popular concert');
   expect(restGet.mock.calls.some(([table]) => table === 'attendance_registrations')).toBe(false);

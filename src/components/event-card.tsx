@@ -8,6 +8,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { DiscoveryOccurrence } from '@/lib/api/attendance';
+import { editorialCountryName, formatEditorialDate } from '@/lib/editorial';
 
 function formatWhen(iso: string, locale: string): string {
   return new Date(iso).toLocaleString(locale, {
@@ -30,12 +31,18 @@ type EventCardProps = {
 export function EventCard({ occurrence, href, locale }: EventCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const venue = occurrence.city ?? occurrence.address;
+  const venue =
+    occurrence.city ??
+    occurrence.address ??
+    (occurrence.country ? editorialCountryName(occurrence.country, locale) : null);
+  const when = occurrence.dateOnly
+    ? formatEditorialDate(occurrence.startsAt.slice(0, 10), locale)
+    : formatWhen(occurrence.startsAt, locale);
 
   return (
     <PublicLink
-      href={href}
-      label={`${occurrence.queueName}, ${formatWhen(occurrence.startsAt, locale)}`}
+      href={occurrence.editorialId ? `/${locale}/news/${occurrence.editorialId}` : href}
+      label={`${occurrence.queueName}, ${when}`}
     >
       <ThemedView style={[styles.card, { borderColor: theme.border }]}>
         <EntityCover
@@ -49,35 +56,37 @@ export function EventCard({ occurrence, href, locale }: EventCardProps) {
             {occurrence.queueName}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {formatWhen(occurrence.startsAt, locale)}
+            {when}
           </ThemedText>
           {venue ? (
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
               {venue}
             </ThemedText>
           ) : null}
-          <View style={styles.metaRow}>
-            <ThemedText
-              type="small"
-              themeColor="textSecondary"
-              numberOfLines={1}
-              style={styles.org}
-            >
-              {occurrence.organizationName}
-            </ThemedText>
-            <View style={styles.chips}>
-              <View style={[styles.chip, { borderColor: theme.border }]}>
-                <ThemedText type="small">{t('home.free')}</ThemedText>
-              </View>
-              {occurrence.goingCount > 0 && (
+          {!occurrence.editorialId ? (
+            <View style={styles.metaRow}>
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                numberOfLines={1}
+                style={styles.org}
+              >
+                {occurrence.organizationName}
+              </ThemedText>
+              <View style={styles.chips}>
                 <View style={[styles.chip, { borderColor: theme.border }]}>
-                  <ThemedText type="small">
-                    {t('home.going', { count: occurrence.goingCount })}
-                  </ThemedText>
+                  <ThemedText type="small">{t('home.free')}</ThemedText>
                 </View>
-              )}
+                {occurrence.goingCount > 0 && (
+                  <View style={[styles.chip, { borderColor: theme.border }]}>
+                    <ThemedText type="small">
+                      {t('home.going', { count: occurrence.goingCount })}
+                    </ThemedText>
+                  </View>
+                )}
+              </View>
             </View>
-          </View>
+          ) : null}
         </View>
       </ThemedView>
     </PublicLink>
@@ -94,7 +103,12 @@ const styles = StyleSheet.create({
   },
   cover: { width: 104, height: 104, borderRadius: Spacing.two },
   body: { flex: 1, gap: Spacing.half, justifyContent: 'center' },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.half },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    marginTop: Spacing.half,
+  },
   org: { flexShrink: 1 },
   chips: { flexDirection: 'row', gap: Spacing.one, marginLeft: 'auto' },
   chip: {

@@ -79,13 +79,13 @@ export default function EditorialIndex() {
     }
   }
   return (
-    <PublicShell title={t('editorial.heading')}>
+    <PublicShell title={t('home.events')}>
       <SeoHead
         meta={generateSeo({
           entity: {
             kind: 'static',
             path: '/news',
-            name: t('editorial.heading'),
+            name: t('home.events'),
             description: t('editorial.independent'),
           },
           locale,

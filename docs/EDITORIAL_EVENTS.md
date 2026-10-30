@@ -5,6 +5,10 @@ queue, RSVP, booking, pass, organizer delivery or coordinates. Internal price/fr
 controls are absent; source-supported pricing can appear in prose. Existing category
 illustrations replace third-party posters. Byline and Article JSON-LD author:
 **Tanchez V.** The external Event is the subject, not an authored organization.
+They use the same event cards, home sections, date/category/city filters and pagination
+as attendance events. The public card has no special editorial label, price chip or
+participant count. New clients opt into these display-only records with
+`includeEditorial=true`; older clients keep the attendance-only response and links.
 
 ## Six-month search cycles
 
@@ -74,13 +78,25 @@ snapshots, matching article/source/date, criterion and available overlap evidenc
 Admins can disable/restore a linked article or explicitly request one draft despite
 a duplicate decision. Overrides obey hard eligibility and are idempotent per decision.
 
-The Curious Observer writes 1–3 main sentences, then a first-person opinion/audience
-suggestion in each selected language. English instructions are adapted directly to
-the requested languages. Sparse facts allow one factual sentence and no invented
-highlights. Local phrase checks compare source wording and same-language opinions
+Tanchez V. writes the introduction itself in the first person, followed naturally by
+personal observations and a reader recommendation in one continuous paragraph.
+There is no perspective heading, field labels or repeated author name in the prose.
+The prompt includes a first-person checklist and good/bad examples for all requested
+languages. English introductions also have a deterministic first-person check before
+the model review; implicit first-person grammar is valid in other languages.
+Short or empty source descriptions are accepted when a title, country and date are
+known, with a limited-source marker. Missing facts are not invented. Local phrase checks compare source wording and same-language opinions
 within the last 20 published articles, including CJK text. Recent openings are supplied to the writer. A separate
 configured model checks factual claims when available. These are not a web-wide
 plagiarism guarantee or a guarantee against all model mistakes.
+
+Each new article stores `usage.timings` with search milliseconds and generation
+milliseconds (including translations, retries and review). The admin article list and
+detail view expose only these measurements, not the private provider usage object.
+If one successful batch produces several articles, their common search time is marked
+as shared; writing time is measured separately for each article. Failed searches remain
+in the run journal. Older articles show that timing was not recorded; no estimates
+are backfilled. This uses existing private JSON storage and requires no new migration.
 
 Drafts are editable. **Published facts, text, dates and venue are immutable and are
 not automatically rechecked**, including reschedules and cancellations. Visibility

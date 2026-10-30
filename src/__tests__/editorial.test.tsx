@@ -2,6 +2,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AdminEditorial } from '@/components/admin-editorial';
 import { EditorialContent } from '@/components/editorial-content';
 import { EditorialCard } from '@/components/editorial-card';
+import { EditorialProcessingTimes } from '@/components/editorial-processing-times';
 import EditorialEventPage from '@/app/[locale]/news/[id]';
 import { editorialCalendar, type EditorialEvent } from '@/lib/editorial';
 import { editorialSeo } from '@/lib/seo/editorial';
@@ -43,7 +44,11 @@ jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'View' }));
 jest.mock('@/lib/public/rest', () => ({ restGet: jest.fn(), restGetAll: jest.fn() }));
 jest.mock('react-i18next', () => {
   const t = (key: string, args?: Record<string, unknown>) =>
-    key === 'editorial.admin.estimate' ? `${args?.days} days, ${args?.count} remaining` : key;
+    key === 'editorial.admin.estimate'
+      ? `${args?.days} days, ${args?.count} remaining`
+      : key === 'editorial.timing.values'
+        ? `Search: ${args?.search} s · Writing: ${args?.generation} s`
+        : key;
   return { useTranslation: () => ({ t }) };
 });
 
@@ -122,25 +127,29 @@ it('renders localized editorial copy and omits missing fields, prices and all at
   expect(card.getByText('Foro de ciencia')).toBeTruthy();
   expect(card.queryByText(/free|paid|RSVP|home.going/i)).toBeNull();
   const content = await render(<EditorialContent event={event} locale="en" />);
-  expect(content.getByText('Researchers gather to discuss astronomy.')).toBeTruthy();
+  expect(content.getByText('Researchers gather to discuss astronomy. Researchers.')).toBeTruthy();
   expect(content.queryByText('editorial.fields.importance')).toBeNull();
+  expect(content.queryByText('editorial.perspective')).toBeNull();
 });
-it.each(['card', 'article'])('renders a country-only %s without Intl.DisplayNames', async (surface) => {
-  const descriptor = Object.getOwnPropertyDescriptor(Intl, 'DisplayNames')!;
-  Object.defineProperty(Intl, 'DisplayNames', { ...descriptor, value: undefined });
-  jest.mocked(restGet).mockResolvedValue([event]);
-  try {
-    const view = await render(
-      surface === 'card' ? <EditorialCard event={event} locale="es" /> : <EditorialEventPage />,
-    );
-    expect(await view.findByText('Armenia')).toBeTruthy();
-    expect(
-      view.getByText(surface === 'card' ? 'Foro de ciencia' : event.translations.es.sentences[0]),
-    ).toBeTruthy();
-  } finally {
-    Object.defineProperty(Intl, 'DisplayNames', descriptor);
-  }
-});
+it.each(['card', 'article'])(
+  'renders a country-only %s without Intl.DisplayNames',
+  async (surface) => {
+    const descriptor = Object.getOwnPropertyDescriptor(Intl, 'DisplayNames')!;
+    Object.defineProperty(Intl, 'DisplayNames', { ...descriptor, value: undefined });
+    jest.mocked(restGet).mockResolvedValue([event]);
+    try {
+      const view = await render(
+        surface === 'card' ? <EditorialCard event={event} locale="es" /> : <EditorialEventPage />,
+      );
+      expect(await view.findByText('Armenia')).toBeTruthy();
+      expect(
+        view.getByText(surface === 'card' ? 'Foro de ciencia' : event.translations.es.sentences[0]),
+      ).toBeTruthy();
+    } finally {
+      Object.defineProperty(Intl, 'DisplayNames', descriptor);
+    }
+  },
+);
 it('keeps connection forms out of the overview and opens them only when requested', async () => {
   jest.mocked(getEditorialAdmin).mockResolvedValue({
     settings: { enabled: false, use_system_models: true, daily_limit: 2, daily_attempt_limit: 8 },
@@ -377,4 +386,35 @@ it('initially selects the newest six publications from ID-ordered primed pages',
     rows[3].id,
     rows[2].id,
   ]);
+});
+it('renders the first-person introduction and reflection as one paragraph without field headings', async () => {
+  const copy = {
+    ...event,
+    translations: {
+      en: {
+        title: 'Science Forum',
+        sentences: ['I am drawn to this forum.'],
+        why: '\n I like its astronomy\nfocus. \n',
+        audience: 'I would recommend it to curious readers.',
+      },
+    },
+  };
+  const view = await render(<EditorialContent event={copy} locale="en" />);
+  expect(
+    view.getByText(
+      'I am drawn to this forum. I like its astronomy focus. I would recommend it to curious readers.',
+    ),
+  ).toBeTruthy();
+  expect(view.queryByText(/perspective|editorial.fields/)).toBeNull();
+});
+it('shows recorded timings and identifies a shared batch without inventing old measurements', async () => {
+  const view = await render(
+    <EditorialProcessingTimes
+      timings={{ search_ms: 1250, generation_ms: 25400, search_shared: true }}
+    />,
+  );
+  expect(view.getByText(/Search: 1.3 s · Writing: 25.4 s/)).toBeTruthy();
+  expect(view.getByText(/editorial.timing.shared/)).toBeTruthy();
+  await view.rerender(<EditorialProcessingTimes timings={null} />);
+  expect(view.getByText('editorial.timing.unrecorded')).toBeTruthy();
 });

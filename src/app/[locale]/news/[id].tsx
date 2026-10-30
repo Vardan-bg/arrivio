@@ -69,9 +69,6 @@ export default function EditorialEventPage() {
         <>
           <SeoHead meta={editorialSeo(event, locale, availableLocales())} />
           <SeoData cacheKey={`editorial:${id}`} data={event} />
-          <ThemedText type="small" themeColor="textSecondary">
-            {t('editorial.badge')}
-          </ThemedText>
           <EditorialContent event={event} locale={locale} />
           <ThemedText>{formatEditorialDate(event.facts.start, locale)}</ThemedText>
           <ThemedText>

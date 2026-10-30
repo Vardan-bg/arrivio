@@ -18,6 +18,7 @@ import { ThemedView } from './themed-view';
 import { ExternalLink } from './external-link';
 import { AdminEditorialJournal } from './admin-editorial-journal';
 import { EditorialContent } from './editorial-content';
+import { EditorialProcessingTimes } from './editorial-processing-times';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 import {
@@ -1035,6 +1036,7 @@ export function AdminEditorial() {
                       {data.countries.find((c) => c.code === event.country_code)?.name} ·{' '}
                       {formatEditorialDate(event.facts.start, 'en')}
                     </ThemedText>
+                    <EditorialProcessingTimes timings={event.processing_timings} />
                     {event.warnings.length ? (
                       <ThemedText type="small" themeColor="textSecondary">
                         {t('editorial.ui.attentionCount', { count: event.warnings.length })}
@@ -1080,6 +1082,7 @@ export function AdminEditorial() {
                   />
                 }
               >
+                <EditorialProcessingTimes timings={editing.processing_timings} />
                 {editing.warnings.length ? (
                   <View style={styles.warning}>
                     <ThemedText type="smallBold">{t('editorial.admin.attention')}</ThemedText>
