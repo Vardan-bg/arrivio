@@ -12,7 +12,11 @@ import { initialEditorialFeed, listEditorial } from '@/lib/public/editorial';
 import { generateSeo } from '@/lib/seo/generator';
 import { availableLocales } from '@/lib/seo/available-locales';
 import { Spacing } from '@/constants/theme';
-import { EDITORIAL_COUNTRY_CODES, type EditorialEvent } from '@/lib/editorial';
+import {
+  EDITORIAL_COUNTRY_CODES,
+  editorialCountryName,
+  type EditorialEvent,
+} from '@/lib/editorial';
 
 export default function EditorialIndex() {
   const { locale = 'en' } = useLocalSearchParams<{ locale: string }>();
@@ -22,7 +26,6 @@ export default function EditorialIndex() {
   );
   const [country, setCountry] = useState('');
   const [countryName, setCountryName] = useState('');
-  const names = new Intl.DisplayNames([locale], { type: 'region' });
   const [city, setCity] = useState('');
   const [category, setCategory] = useState('');
   const [topic, setTopic] = useState('');
@@ -101,7 +104,7 @@ export default function EditorialIndex() {
         />
         {countryName && !country
           ? EDITORIAL_COUNTRY_CODES.filter((code) =>
-              (names.of(code) ?? code)
+              editorialCountryName(code, locale)
                 .toLocaleLowerCase(locale)
                 .includes(countryName.toLocaleLowerCase(locale)),
             )
@@ -110,10 +113,10 @@ export default function EditorialIndex() {
                 <Button
                   key={code}
                   variant="ghost"
-                  title={names.of(code) ?? code}
+                  title={editorialCountryName(code, locale)}
                   onPress={() => {
                     setCountry(code);
-                    setCountryName(names.of(code) ?? code);
+                    setCountryName(editorialCountryName(code, locale));
                   }}
                 />
               ))

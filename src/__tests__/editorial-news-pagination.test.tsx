@@ -94,6 +94,27 @@ beforeEach(() => {
   mockLocale = 'en';
 });
 
+it('searches and selects a country without Intl.DisplayNames on native', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(Intl, 'DisplayNames')!;
+  Object.defineProperty(Intl, 'DisplayNames', { ...descriptor, value: undefined });
+  jest.mocked(listEditorial).mockResolvedValue([]);
+  try {
+    const view = await render(<EditorialIndex />);
+    await view.findByText('editorial.empty');
+    await fireEvent.changeText(view.getByLabelText('editorial.country'), 'Armen');
+    await fireEvent.press(view.getByRole('button', { name: 'Armenia' }));
+    expect(view.getByLabelText('editorial.country').props.value).toBe('Armenia');
+    await fireEvent.press(view.getByText('editorial.filter'));
+    await waitFor(() =>
+      expect(listEditorial).toHaveBeenLastCalledWith(
+        expect.objectContaining({ country: 'AM' }),
+      ),
+    );
+  } finally {
+    Object.defineProperty(Intl, 'DisplayNames', descriptor);
+  }
+});
+
 it.each(['filter', 'locale'])('ignores old pagination after the %s changes', async (change) => {
   let resolveOld!: (rows: EditorialEvent[]) => void;
   const pendingOld = new Promise<EditorialEvent[]>((resolve) => {

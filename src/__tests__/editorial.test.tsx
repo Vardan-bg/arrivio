@@ -2,6 +2,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AdminEditorial } from '@/components/admin-editorial';
 import { EditorialContent } from '@/components/editorial-content';
 import { EditorialCard } from '@/components/editorial-card';
+import EditorialEventPage from '@/app/[locale]/news/[id]';
 import { editorialCalendar, type EditorialEvent } from '@/lib/editorial';
 import { editorialSeo } from '@/lib/seo/editorial';
 import { getEditorialAdmin, getEditorialEvents, editorialAdminWrite } from '@/lib/api/editorial';
@@ -18,6 +19,15 @@ jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
 }));
 jest.mock('@/components/entity-cover', () => ({ EntityCover: () => null }));
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => ({ id: '00000000-0000-4000-8000-000000000001', locale: 'es' }),
+}));
+jest.mock('@/components/public/public-shell', () => ({
+  PublicShell: ({ children }: { children: React.ReactNode }) => children,
+}));
+jest.mock('@/components/seo-head', () => ({ SeoHead: () => null, SeoData: () => null }));
+jest.mock('@/components/no-index-head', () => ({ NoIndexHead: () => null }));
+jest.mock('@/lib/seo/available-locales', () => ({ availableLocales: () => ['en', 'es'] }));
 jest.mock('@/components/public-link', () => ({
   PublicLink: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -114,6 +124,22 @@ it('renders localized editorial copy and omits missing fields, prices and all at
   const content = await render(<EditorialContent event={event} locale="en" />);
   expect(content.getByText('Researchers gather to discuss astronomy.')).toBeTruthy();
   expect(content.queryByText('editorial.fields.importance')).toBeNull();
+});
+it.each(['card', 'article'])('renders a country-only %s without Intl.DisplayNames', async (surface) => {
+  const descriptor = Object.getOwnPropertyDescriptor(Intl, 'DisplayNames')!;
+  Object.defineProperty(Intl, 'DisplayNames', { ...descriptor, value: undefined });
+  jest.mocked(restGet).mockResolvedValue([event]);
+  try {
+    const view = await render(
+      surface === 'card' ? <EditorialCard event={event} locale="es" /> : <EditorialEventPage />,
+    );
+    expect(await view.findByText('Armenia')).toBeTruthy();
+    expect(
+      view.getByText(surface === 'card' ? 'Foro de ciencia' : event.translations.es.sentences[0]),
+    ).toBeTruthy();
+  } finally {
+    Object.defineProperty(Intl, 'DisplayNames', descriptor);
+  }
 });
 it('keeps connection forms out of the overview and opens them only when requested', async () => {
   jest.mocked(getEditorialAdmin).mockResolvedValue({

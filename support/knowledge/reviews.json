@@ -26,8 +26,8 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "1f67dd10fd7591b23775b6f7a5d3abb6d084edba647305ee351002d03414b611",
-      "note": "Reviewed overview paragraphs after English admin labels and shared Refresh label were added. Booking, events, editorial discovery and onboarding behavior remain unchanged; no overview copy adjustment is needed."
+      "revision": "73ca8f3702e49f2fd31c15ede9290661354c4ec1de79dfcc7317c7630597316e",
+      "note": "Reviewed combined payment/admin additions and main's defensive country-name formatting. Country-only editorial locations remain readable on native runtimes without DisplayNames; discovery, onboarding and booking claims remain accurate."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
@@ -50,8 +50,8 @@
       "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
     },
     "find-my-bookings": {
-      "revision": "dfa3f4c5b368a5405e0dac5a4ba96f9c5a7bad34370080facdf39305fdd59037",
-      "note": "Reviewed the home-page diff and My places entry: region confirmation is nonblocking and changes the public discovery section only; account booking filters, guest management links and historical booking access remain unchanged."
+      "revision": "f41b36a96fd265f68013adcdea1bff183c5e4f7fa8a0ef310d4fe97e4e81d9c3",
+      "note": "Reviewed merged native country-name fallback and My places guidance: editorial pages still create no booking, RSVP or My places entry; account booking navigation is unchanged."
     },
     "pricing-and-plans": {
       "revision": "2b07139ee5c482f69e24595c471d7ae5548825bf723ac44b83cd69334beef287",
@@ -66,8 +66,8 @@
       "note": "Reviewed web SDK lifecycle and regression evidence: the backend supplies the account email, and it is now reapplied on session loaded after restoration. Email state is cleared on reset and never reapplied while hidden or after logout; account isolation is unchanged."
     },
     "editorial-events": {
-      "revision": "bf6f8ca2dfaf6919661b522cad43dc7a546732e59e790c659d59e17c3bafe380",
-      "note": "Checked draft publish transactions, disabled-source exclusion, conservative edition matching, quota bands, source reader and public publication pipeline against regression tests. Updated atomic publish, audit, indexing and UTC upcoming-list behavior; source proposals still do not provide live web search."
+      "revision": "074e5f00ff80632842ed557d1799893a15851921cc5e517154ec3acffb0eca56",
+      "note": "Reviewed main's country formatter, editorial cards/list/detail changes and native fallback tests. They preserve editorial facts, country-only locations, source links and all publishing behavior described by this guide."
     },
     "platform-administration": {
       "revision": "181a718b894bb7840019c07769a00330e06dd6809566f3e6d39f21eadbd1ad53",
@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "d0eaf8906623edc215f3322ddd9c644983a367c87464108daad379d19822a938",
-    "note": "Reviewed admin-only read view end to end, including location-area/current-vs-checkout distinctions, country evidence, simulated records, bounded history, stale response protection and absence of raw provider IDs/errors. No payment amounts, captures, refunds, regions or billing-country records are modified. Temporary preview configuration restored."
+    "revision": "ed1fc3653963d45648470383815b9bfadbd8aeed615228e6f11a6c9c618f4b04",
+    "note": "Reviewed the merged main country-name fix alongside completed regional payments and admin location-area details. No code conflicts or cross-feature behavior changes; regenerated the combined support bundle with explicit guide reviews."
   }
 }

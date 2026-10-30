@@ -4,7 +4,12 @@ import { PublicLink } from './public-link';
 import { EntityCover } from './entity-cover';
 import { ThemedText } from './themed-text';
 import { editorialCoverCategory } from './editorial-content';
-import { editorialText, formatEditorialDate, type EditorialEvent } from '@/lib/editorial';
+import {
+  editorialCountryName,
+  editorialText,
+  formatEditorialDate,
+  type EditorialEvent,
+} from '@/lib/editorial';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 
@@ -38,8 +43,7 @@ export function EditorialCard({ event, locale }: { event: EditorialEvent; locale
           </ThemedText>
           <ThemedText type="small">{formatEditorialDate(event.facts.start, locale)}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {event.facts.city ??
-              new Intl.DisplayNames([locale], { type: 'region' }).of(event.country_code)}
+            {event.facts.city ?? editorialCountryName(event.country_code, locale)}
           </ThemedText>
         </View>
       </View>

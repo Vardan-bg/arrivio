@@ -12,6 +12,7 @@ import { NoIndexHead } from '@/components/no-index-head';
 import {
   editorialCalendar,
   editorialCalendarLink,
+  editorialCountryName,
   editorialText,
   formatEditorialDate,
   type EditorialEvent,
@@ -77,7 +78,7 @@ export default function EditorialEventPage() {
             {[
               event.facts.address,
               event.facts.city,
-              new Intl.DisplayNames([locale], { type: 'region' }).of(event.country_code),
+              editorialCountryName(event.country_code, locale),
             ]
               .filter(Boolean)
               .join(', ')}
