@@ -26,16 +26,16 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "696a5e190e2f89ab5bbdf3f4f3fa573ca26d9e9333f3ab26fadfc47a1948e02a",
-      "note": "Reviewed location prompt dismissal on GPS success and explicit failure feedback with manual fallback; public browsing and discovery behavior remain unchanged."
+      "revision": "1f67dd10fd7591b23775b6f7a5d3abb6d084edba647305ee351002d03414b611",
+      "note": "Reviewed overview paragraphs after English admin labels and shared Refresh label were added. Booking, events, editorial discovery and onboarding behavior remain unchanged; no overview copy adjustment is needed."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
       "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
     },
     "app-roles": {
-      "revision": "aa5212aeec54ed5ba4044f94d9849961ffc904ffad4cdc7e4f3945c9b12843ff",
-      "note": "Reviewed the English resource diff: only GPS error messages were added; customer, owner, operator and admin role guidance is unchanged."
+      "revision": "d22d43388e86605decbb315806d0d945793fd56d284d1e15dd11a2118bcd620d",
+      "note": "Reviewed role paragraphs: the new payment-area view is platform-admin-only in both UI and API; owners and organization reviewers remain excluded. Existing role explanations remain correct."
     },
     "account-and-booking": {
       "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
@@ -54,8 +54,8 @@
       "note": "Reviewed the home-page diff and My places entry: region confirmation is nonblocking and changes the public discovery section only; account booking filters, guest management links and historical booking access remain unchanged."
     },
     "pricing-and-plans": {
-      "revision": "cfae17f0f5719c55ddd2ed9a14c111d794fccfb2a9e682cf4211ac754783b9f0",
-      "note": "Reviewed device-location success and failure feedback, manual selection, and unchanged bank-derived billing prices against the location components, provider and account pricing code."
+      "revision": "2b07139ee5c482f69e24595c471d7ae5548825bf723ac44b83cd69334beef287",
+      "note": "Reviewed two-stage hold disclosure, bank-country-only comparison, capture/reversal/refund reconciliation, mismatch choices and legacy quotes against implementation, passing backend/client tests and isolated browser proof. Updated explanation and cited new lifecycle owners/migration."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
@@ -70,12 +70,12 @@
       "note": "Checked draft publish transactions, disabled-source exclusion, conservative edition matching, quota bands, source reader and public publication pipeline against regression tests. Updated atomic publish, audit, indexing and UTC upcoming-list behavior; source proposals still do not provide live web search."
     },
     "platform-administration": {
-      "revision": "ba580bd425da1e54ddf24b2f894320e6d3f8c7e92c690cb0e3c9cb2bea1bc397",
-      "note": "Verified dashboard path navigation, Event import controls and atomic global indexing switch. Embedded Search indexing no longer exposes an inert Languages tab; Languages remains its own workspace section. Existing instructions remain accurate."
+      "revision": "181a718b894bb7840019c07769a00330e06dd6809566f3e6d39f21eadbd1ad53",
+      "note": "Reviewed new Users > Payment details against admin-gated SQL endpoint, safe bounded history and current location-area fields. Added billing-address limitation, mock evidence, pending/confirmed outcomes and read-only behavior. Verified desktop and phone browser render and permission/pagination regressions."
     }
   },
   "product": {
-    "revision": "93a12779360a51bea4207ad606756e88e398961276a7e23d5e675b6ab8554bc9",
-    "note": "Reviewed the product diff: location detection reports blocked or unavailable access, preserves existing choices and keeps the picker open on failure. Billing, account roles, authentication and other workflows are unchanged."
+    "revision": "d0eaf8906623edc215f3322ddd9c644983a367c87464108daad379d19822a938",
+    "note": "Reviewed admin-only read view end to end, including location-area/current-vs-checkout distinctions, country evidence, simulated records, bounded history, stale response protection and absence of raw provider IDs/errors. No payment amounts, captures, refunds, regions or billing-country records are modified. Temporary preview configuration restored."
   }
 }

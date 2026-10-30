@@ -32,7 +32,12 @@ export async function startSubscriptionRedirect(input: {
       '/api/account/subscription/initiate',
       {
         method: 'POST',
-        body: { planId, quote, platform: Platform.OS === 'web' ? 'web' : 'native' },
+        body: {
+          planId,
+          quote,
+          holdConsent: quote ? { amount: quote.baseAmount, currency: quote.currency } : undefined,
+          platform: Platform.OS === 'web' ? 'web' : 'native',
+        },
       },
     );
     return { success: true, redirectUrl: res.redirectUrl };
@@ -82,6 +87,12 @@ export async function completeRedirectBooking(orderId: string): Promise<{
   orgId?: string | null;
   planId?: string | null;
   error?: string;
+  pending?: boolean;
+  code?: string | null;
+  issuerCountry?: string | null;
+  selectedCountry?: string | null;
+  holdReleased?: boolean;
+  twoStep?: boolean;
 }> {
   if (!isRedirectProvider()) {
     return { success: false, error: 'Active payment provider is not redirect-based' };
@@ -89,7 +100,12 @@ export async function completeRedirectBooking(orderId: string): Promise<{
 
   try {
     const res = await apiFetch<{
-      status: 'pending' | 'processing' | 'completed' | 'failed';
+      status: 'pending' | 'processing' | 'authorized' | 'completed' | 'failed';
+      code?: string | null;
+      issuerCountry?: string | null;
+      selectedCountry?: string | null;
+      holdReleased?: boolean;
+      twoStep?: boolean;
       ticketId: string | null;
       queueId: string | null;
       orgId: string | null;
@@ -105,13 +121,20 @@ export async function completeRedirectBooking(orderId: string): Promise<{
         return { success: true, ticket: { id: res.ticketId, queue_id: res.queueId! } as Ticket };
       }
     }
-    if (res.status === 'pending' || res.status === 'processing') {
-      return { success: false, error: 'Payment is still being processed. Check back shortly.' };
-    }
-    return { success: false, error: res.error ?? 'Payment failed' };
+    return {
+      success: false,
+      pending: res.status !== 'failed',
+      code: res.code,
+      issuerCountry: res.issuerCountry,
+      selectedCountry: res.selectedCountry,
+      holdReleased: res.holdReleased,
+      twoStep: res.twoStep,
+      error: res.error ?? 'Payment failed',
+    };
   } catch (e) {
     return {
       success: false,
+      pending: true,
       error: e instanceof Error ? e.message : 'Could not confirm payment status',
     };
   }

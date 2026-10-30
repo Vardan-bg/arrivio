@@ -185,3 +185,42 @@ export async function updateAdminPromotion(
 export async function deleteAdminPromotion(id: string): Promise<void> {
   await apiFetch<{ success: boolean }>(`/api/admin/promotions/${id}`, { method: 'DELETE' });
 }
+
+/** Country evidence only: the payment provider does not supply a billing address. */
+export type AdminUserPayments = {
+  user: { id: string; email: string | null };
+  location: {
+    country_code: string;
+    city: string | null;
+    source: 'manual' | 'gps' | 'ip';
+    updated_at: string;
+  } | null;
+  bankCountry: { country_code: string; source: 'ameria' | 'mock'; verified_at: string } | null;
+  payments: AdminPaymentRow[];
+  total: number;
+};
+export type AdminPaymentRow = {
+  id: string;
+  order_id: number;
+  plan_name: string | null;
+  kind: string | null;
+  status: 'pending' | 'processing' | 'authorized' | 'completed' | 'failed';
+  payment_flow: 'single' | 'two_step';
+  agreed_amount: number;
+  authorized_amount: number | null;
+  currency: string;
+  selected_country: string | null;
+  issuer_country: string | null;
+  created_at: string;
+  expires_at: string | null;
+  capture_requested_at: string | null;
+  cancel_requested_at: string | null;
+  refund_requested_at: string | null;
+  confirmed_at: string | null;
+  released_at: string | null;
+};
+export function getAdminUserPayments(userId: string, offset = 0, limit = 10) {
+  return apiFetch<AdminUserPayments>(
+    `/api/admin/users/${encodeURIComponent(userId)}/payments?limit=${limit}&offset=${offset}`,
+  );
+}

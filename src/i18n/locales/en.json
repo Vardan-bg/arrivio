@@ -145,6 +145,7 @@
     "unknownMetrics": "External visibility is unknown until observations are recorded."
   },
   "common": {
+    "refresh": "Refresh",
     "appName": "attnd.io",
     "loading": "Loading…",
     "settings": "Settings",
@@ -722,6 +723,8 @@
         "subscription_still_active": "This subscription is still active. You can subscribe again after the current period ends.",
         "checkout_in_progress": "A payment is already in progress. Finish it or retry that plan after 30 minutes.",
         "subscription_price_changed": "The price has changed. Review the updated prices and try again.",
+        "hold_consent_required": "Review the temporary hold amount and start checkout again.",
+        "two_step_sandbox_override": "Bank checkout is unavailable with the fixed test amount. Use the mock checkout for local testing.",
         "invalid_region": "Choose a valid region.",
         "load_failed": "Could not load current plans. Refresh this page to try again.",
         "payment_failed": "Could not start payment. Try again."
@@ -885,6 +888,55 @@
     "disconnected": "The bot connection is not active. This setting will apply when it connects.",
     "loadFailed": "Could not load the bot setting. Try again.",
     "saveFailed": "Could not confirm the change. The current setting has been checked again; retry if needed."
+  },
+  "adminPayments": {
+    "open": "Payment details",
+    "hide": "Hide payment details",
+    "title": "Payment country and location area",
+    "addressUnavailable": "Billing address: not provided by Ameria. The bank country identifies the card issuer; it does not verify the user’s home or billing address.",
+    "selectedCountry": "Current selected country",
+    "area": "Current city / area",
+    "locationSource": "Location source",
+    "locationUpdated": "Location last updated",
+    "bankCountry": "Saved account bank country",
+    "bankSource": "Bank country evidence",
+    "verifiedAt": "Bank country recorded",
+    "match": "Selected country matches the saved bank country",
+    "mismatch": "Countries differ",
+    "notAvailable": "Not available",
+    "loadFailed": "Could not load payment details. Try refreshing.",
+    "history": "Subscription payment history",
+    "historyHint": "The area above is current. The countries below are snapshots from each checkout.",
+    "empty": "No subscription payments for this user.",
+    "unknownPlan": "Subscription",
+    "order": "Order",
+    "created": "Started",
+    "agreedPrice": "Agreed price",
+    "maximumHold": "Maximum temporary hold",
+    "selectedAtCheckout": "Country selected at checkout",
+    "cardBank": "Card issuer country",
+    "collectedAt": "Collection confirmed",
+    "releasedAt": "Reversal / refund confirmed",
+    "page": "{{from}}–{{to}} of {{total}} payments",
+    "source": {
+      "manual": "Chosen by user",
+      "gps": "Device location",
+      "ip": "IP suggestion confirmed by user",
+      "ameria": "Confirmed from a bank payment",
+      "mock": "Simulated bank record (development)"
+    },
+    "stage": {
+      "pending": "Awaiting bank",
+      "processing": "Processing",
+      "authorized": "Authorized hold",
+      "completed": "Completed",
+      "failed": "Not completed",
+      "released": "Reversal / refund confirmed",
+      "refundPending": "Refund awaiting confirmation",
+      "releasePending": "Hold release awaiting confirmation",
+      "collected": "Collection confirmed",
+      "collectionPending": "Collection awaiting confirmation"
+    }
   },
   "adminDash": {
     "title": "Platform dashboard",
@@ -1373,7 +1425,21 @@
     "declined": "Payment was not completed.",
     "callbackMissing": "Missing payment information. Please contact support.",
     "callbackUnknown": "Could not confirm the payment. Please contact support.",
-    "callbackUnsupported": "Payment confirmation is not available in mock mode."
+    "callbackUnsupported": "Payment confirmation is not available in mock mode.",
+    "twoStep": {
+      "holdConsent": "Your bank will temporarily hold up to {{hold}}. We collect {{price}} only if your card bank’s country matches your chosen country. Otherwise we release the hold. Released holds can take time to disappear.",
+      "processing": "Checking your payment",
+      "processingHint": "We are checking the bank result. Please do not start another payment.",
+      "mismatchTitle": "Your countries do not match",
+      "mismatch": "Your chosen country is {{selected}}; your card was issued by a bank in {{bank}}. The bank country does not verify your home or billing address. Correct your country of use, use a matching card, or contact support.",
+      "released": "We have confirmed the hold reversal with the bank. Your bank may still show it as pending until it releases the reserved funds.",
+      "releasePending": "We are checking the hold release. Do not start another payment until this is confirmed.",
+      "refundPending": "The bank collected the payment unexpectedly. We are checking its refund. Contact support if you need help.",
+      "releasedFailure": "The purchase was not completed and the bank confirmed the reversal or refund. Reserved funds may take time to become available.",
+      "reviewRequired": "We could not confirm the payment outcome yet. Contact support before trying another payment.",
+      "changeCountry": "Change country of use",
+      "tryAgain": "Review prices and try again"
+    }
   },
   "translations": {
     "title": "Content language",

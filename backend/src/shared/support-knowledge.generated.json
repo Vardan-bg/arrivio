@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "93a12779360a51bea4207ad606756e88e398961276a7e23d5e675b6ab8554bc9",
-  "contentRevision": "06db2da308d3f635b4e72c424a66fbc74169afd479006e0dfe3326eb08b1f5a4",
+  "sourceRevision": "d0eaf8906623edc215f3322ddd9c644983a367c87464108daad379d19822a938",
+  "contentRevision": "9539fa7e142e5cbb94ac978b94940e76cad3dac8f2d77b4663167bd2afb75cd8",
   "coverage": {
     "approvedGuides": 18,
     "discoveredPages": 56
@@ -341,16 +341,16 @@
           "text": "The app has free and paid subscription plans in separate user and owner catalogs, both with a Free plan. Personal and Pro are user plans; Pro adds booking on behalf of clients, client tracking and export. Premium is the owner plan for managing an organization. One account can hold a user subscription and an owner subscription independently; buying Pro does not grant owner or staff access. Sign in and open the Subscription page from the account menu to compare current plans and prices for your personal or business area. A service or event may have its own price; check its page before confirming. The assistant cannot quote a current price or promise that every booking is free."
         },
         {
-          "text": "Choose your city or area on your first visit to set up event filters, maps and recommendations. The app suggests a location from your IP; confirm it, use device location or choose an area on the map. A street address is not required. A successful device lookup closes the location prompt or picker. If location access is blocked, unavailable on the current page, or the region lookup fails, the app explains the failure and lets you confirm the suggestion or choose your country and city instead. The picker stays open after a failed lookup. Browser device location requires HTTPS or localhost. The location prompt is hidden on sign-in and registration pages so it does not cover the forms. If the location is still unconfirmed, the prompt returns after leaving those pages. Complete this location before subscribing. You can change it on the home page or Subscription page. Location and interface language do not determine subscription prices."
+          "text": "Choose your city or area on your first visit to set up event filters, maps and recommendations. The app suggests a location from your IP; confirm it, use device location or choose an area on the map. A street address is not required. A successful device lookup closes the location prompt or picker. If location access is blocked, unavailable on the current page, or the region lookup fails, the app explains the failure and lets you confirm the suggestion or choose your country and city instead. The picker stays open after a failed lookup. Browser device location requires HTTPS or localhost. The location prompt is hidden on sign-in and registration pages so it does not cover the forms. If the location is still unconfirmed, the prompt returns after leaving those pages. Complete this location before subscribing. You can change it on the home page or Subscription page. Until a bank-confirmed country exists, the confirmed country is also used for subscription prices. Interface language does not determine prices."
         },
         {
-          "text": "The Subscription page shows one current price for each plan in USD and the end date of active access, including older payments and gifts. Changing your selected location does not change subscription prices, charge you, or display a subscription-region notification. You can explicitly subscribe again after the current period ends; automatic renewal is off."
+          "text": "The Subscription page shows one current price for each plan in USD and the end date of active access, including older payments and gifts. Before bank confirmation, changing your selected country updates new subscription quotes. Once a bank country is established, location changes do not change prices. Location changes never charge you, alter an existing paid period or display a subscription-region notification. You can explicitly subscribe again after the current period ends; automatic renewal is off."
         },
         {
-          "text": "A payment already started keeps its quoted price, even if you change region or the plan price later changes. If the price changes before checkout starts, the app refreshes the prices and asks you to review them and start payment again."
+          "text": "A payment already started keeps its agreed maximum hold and regional quote even if you change region or catalog prices later change. The bank may temporarily reserve the base plan price, which is disclosed before checkout; the app collects only the agreed regional amount after verifying the bank country and payment. If the price no longer matches the accepted quote, the hold is released and the customer must review prices before a new purchase."
         },
         {
-          "text": "The account country used for subscription prices is established once from the first successful server-verified bank payment that returns a valid issuer country. It is shared by user and owner subscriptions. Until it is established, prices use the standard catalog. The payment that establishes the country retains its accepted quote; the country applies to subsequent quotes. Missing bank country data does not infer a country from the map or currency. A later card does not automatically change an established country. Self-service changes are not available; support must review requests, and the assistant must not claim a country has been changed."
+          "text": "Before bank confirmation, prices use the confirmed country from the shared location prompt. Without confirmation, the Subscription page may preview prices using automatic country detection; without either, it shows standard prices. Checkout requires a confirmed region. Two-stage bank checkout compares the card issuer country with the chosen country. The issuer country does not prove residence or a billing address. A match allows collection of the accepted regional amount and establishes the first bank country for subsequent user and owner quotes. A mismatch or missing country cancels the purchase and releases the hold after bank verification. Once release is confirmed, the mismatch screen offers country correction, reviewing prices and trying a new purchase, or contacting support. A released hold can remain pending at the issuing bank. A later card or location change does not replace an established bank country; support must review requests to change it. The assistant cannot change bank country or promise that money is already available."
         }
       ],
       "outcome": "Use the plan and booking screens for the current price.",
@@ -359,20 +359,24 @@
       "labels": {},
       "evidence": [
         "backend/src/lib/ameria.ts",
+        "backend/src/lib/subscription-payments.ts",
         "backend/src/lib/subscription-pricing.ts",
         "backend/src/routes/account.ts",
         "backend/src/routes/payments.ts",
         "backend/src/shared/subscription-pricing.ts",
         "src/app/[locale]/(app)/account/subscription.tsx",
+        "src/app/[locale]/(app)/payment/callback.tsx",
         "src/components/location-chip.tsx",
         "src/components/region-confirmation.tsx",
         "src/components/subscription-region.tsx",
         "src/contexts/location.tsx",
         "src/lib/api/account.ts",
+        "src/lib/api/payment.ts",
         "src/lib/ip-region.ts",
         "src/lib/location-region.ts",
         "supabase/migrations/20261107000200_launch_subscription_prices.sql",
-        "supabase/migrations/20261107000300_bank_billing_country.sql"
+        "supabase/migrations/20261107000300_bank_billing_country.sql",
+        "supabase/migrations/20261107000400_subscription_authorizations.sql"
       ]
     },
     {
@@ -1056,7 +1060,8 @@
         "Where are the admin tools?",
         "Where did Search indexing go?",
         "How do I find Event import?",
-        "Where can I manage languages?"
+        "Where can I manage languages?",
+        "Where can an admin check a user’s payment country and location area?"
       ],
       "title": "Platform dashboard and administrator tools",
       "summary": "Find platform, editorial, search and language administration in one workspace.",
@@ -1068,7 +1073,10 @@
         "indexing",
         "languages",
         "event import",
-        "navigation"
+        "navigation",
+        "payment country",
+        "billing address",
+        "location area"
       ],
       "roles": [
         "admin"
@@ -1091,6 +1099,9 @@
         },
         {
           "text": "Event import has focused tabs for Overview, Articles, Countries, Sources, AI connections and Decision journal. Start with Generate one draft in Overview, then review it in Articles. Optional AI-key and source forms open only after choosing Add. Enable automatic search and publication controls scheduled searches over successive six-month windows. Run one search performs one manual publishing attempt without switching on the schedule; Generate one draft creates at most one private test article. Manual actions work while automatic search is off and count toward the daily attempt allowance."
+        },
+        {
+          "text": "In Users, search for an account and open Payment details on its card. The read-only view shows the current selected country and city or area, location source and update time, and the saved bank country with its evidence source and recorded time. Ameria does not provide a billing address here; card issuer country does not verify residence or an address. Mock bank records are clearly identified as simulated development evidence. Paginated subscription history shows the agreed price, maximum temporary hold, checkout country snapshots, and whether collection, release or refund is pending or confirmed. The area shown above the history is current, not a historical address. Only platform admins can access this view; organization owners and organization reviewers do not have permission. The view does not edit billing countries, capture money, issue refunds or expose raw bank credentials or error responses."
         }
       ],
       "outcome": "Use the platform workspace section matching the task.",
@@ -1101,15 +1112,18 @@
       ],
       "labels": {},
       "evidence": [
+        "backend/src/routes/admin.ts",
         "src/app/[locale]/(app)/admin/[section].tsx",
         "src/app/[locale]/(app)/admin/index.tsx",
         "src/components/admin-language-manager.tsx",
         "src/components/admin-org-review.tsx",
         "src/components/admin-search-tools.tsx",
+        "src/components/admin-user-payment-details.tsx",
         "src/components/admin-workspace.tsx",
         "src/components/header-right.tsx",
         "src/components/platform-admin-page.tsx",
-        "src/lib/admin-routes.ts"
+        "src/lib/admin-routes.ts",
+        "src/lib/api/admin.ts"
       ]
     }
   ]

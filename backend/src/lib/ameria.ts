@@ -33,6 +33,9 @@ type VposDetailsResponse = {
   OrderID?: number | string;
   OrderStatus?: number | string;
   PaymentState?: string;
+  ApprovedAmount?: number;
+  DepositedAmount?: number;
+  RefundedAmount?: number;
   ResponseCode?: string;
   ResponseMessage?: string;
 };
@@ -45,6 +48,7 @@ type VposActionResponse = {
 async function post<T>(path: string, body: Record<string, unknown>): Promise<T> {
   const url = `${config.ameria.baseUrl}/api/VPOS${path}`;
   const res = await fetch(url, {
+    signal: AbortSignal.timeout(10000),
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -115,6 +119,13 @@ export async function initPayment(input: InitPaymentInput): Promise<InitPaymentR
 
 export type PaymentDetails = {
   paid: boolean;
+  authorized?: boolean;
+  reversed?: boolean;
+  refunded?: boolean;
+  orderStatus?: number;
+  approvedAmount?: number;
+  depositedAmount?: number;
+  refundedAmount?: number;
   amount?: number;
   currency?: string;
   orderId?: number;
@@ -134,6 +145,15 @@ export async function getPaymentDetails(paymentId: string): Promise<PaymentDetai
     res.ResponseCode === '00' && (orderStatus === 2 || res.PaymentState === 'payment_deposited');
   return {
     paid,
+    authorized:
+      res.ResponseCode === '00' && (orderStatus === 1 || res.PaymentState === 'payment_approved'),
+    reversed:
+      res.ResponseCode === '00' && (orderStatus === 3 || res.PaymentState === 'payment_reversed'),
+    refunded: res.ResponseCode === '00' && orderStatus === 4,
+    orderStatus: Number.isInteger(orderStatus) ? orderStatus : undefined,
+    approvedAmount: res.ApprovedAmount,
+    depositedAmount: res.DepositedAmount,
+    refundedAmount: res.RefundedAmount,
     // Only explicit valid ISO alpha-2 issuer data is accepted. No IP/currency/name fallback.
     issuerCountry: normalizeBillingCountry(res.BankInfo?.BankCountryCode),
     amount: res.Amount,
@@ -163,5 +183,35 @@ export async function refundPayment(paymentId: string, amount: number): Promise<
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Capture an existing authorization. A caller must persist its attempt before calling. */
+export async function confirmPayment(paymentId: string, amount: number): Promise<RefundResult> {
+  return paymentAction('/ConfirmPayment', paymentId, amount);
+}
+
+/** Release an authorization; this does not refund an already captured payment. */
+export async function cancelPayment(paymentId: string): Promise<RefundResult> {
+  return paymentAction('/CancelPayment', paymentId);
+}
+
+async function paymentAction(
+  path: string,
+  paymentId: string,
+  amount?: number,
+): Promise<RefundResult> {
+  try {
+    const result = await post<VposActionResponse>(path, {
+      PaymentID: paymentId,
+      Username: config.ameria.username,
+      Password: config.ameria.password,
+      ...(amount === undefined ? {} : { Amount: amount }),
+    });
+    return result.ResponseCode === '00'
+      ? { ok: true }
+      : { ok: false, error: 'Bank action was not confirmed' };
+  } catch {
+    return { ok: false, error: 'Bank action outcome is unknown' };
   }
 }

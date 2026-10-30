@@ -231,71 +231,75 @@ The current backend requires the three merchant variables at startup even when
 payments are not exercised; do not copy test credentials into a live deployment
 just to satisfy that check.
 
-#### Bank country verification before enabling subscription payments
+#### Two-stage subscription payments and bank country
 
-Subscription pricing uses the first server-verified issuer country from
-`GetPaymentDetails.BankInfo.BankCountryCode`, independently of the location selected
-for event filters, maps and recommendations. The account-wide country is stored in
-`account_billing_countries`, shared by user and owner plans. There is no user-facing
-country-change endpoint or form yet. Later cards and location changes do not replace
-an established Ameria country; future support requests will define that workflow.
+New subscription checkouts assume this Ameria merchant client is configured by the
+bank for **two-stage** payments. This is a merchant setting, not a request toggle;
+do not infer undocumented PaymentServiceType values. Drain existing one-stage
+checkouts before switching that client. Frozen ticket payments are not enabled.
 
-Before the first verified country exists, the catalog and checkout use standard
-prices. The first payment always retains the exact quote accepted before redirecting
-to the bank. Its issuer country affects subsequent quotes only. An existing paid
-period, gift, legacy checkout or historical price snapshot is never repriced or used
-as evidence of an issuer country. Do not backfill billing countries from map choices,
-IP addresses, currencies, billing addresses or old regional price snapshots.
+The catalog prefers an established bank country, then the confirmed account region,
+then a detected-country display hint. A hint never confirms the region. Checkout
+requires confirmation and explicit consent to the **base-price temporary hold**,
+shown separately from the regional price. An Armenian Personal example holds up to
+USD 3 and collects USD 2 after verification. The server checks the consent, freezes
+the chosen country, base amount and regional quote, and sends the base amount to
+InitPayment. Changing location or catalog data cannot increase a saved quote.
 
-The official online API schema includes `BankInfo`, but the supplied vPOS 3.1 PDF
-omits it. Field presence, format and availability must be verified for the actual
-merchant connection, rather than inferred from sample responses:
+The server reads GetPaymentDetails using the saved payment ID. It verifies order,
+currency and amount; OrderStatus 1/payment_approved is authorization, while
+2/payment_deposited is collection. BankInfo.BankCountryCode identifies the **card
+issuer country**, not residence or a street/billing address. Normalize valid ISO
+alpha-2 codes only; absent, numeric or invalid values never become bank evidence.
 
-1. Ask Ameria to confirm that `BankInfo` describes the card issuer (not the acquiring
-   bank), and is enabled for this merchant in test and production.
-2. Read `GetPaymentDetails` for an existing approved test transaction. Check only
-   whether the object is populated and the country value is valid. Repeat with
-   an approved foreign-card test case; test cards can return artificial data.
-3. Confirm that `BankCountryCode` is ISO 3166-1 alpha-2, such as `AM` or `IN`.
-   The implementation normalizes case/whitespace and rejects unknown, numeric,
-   alpha-3 or absent codes. If the gateway uses another format, add and test an
-   explicit conversion before launch; never guess from a name, IP or currency.
-4. Verify that payment ID comes from the saved intent and the returned order,
-   amount and currency match it. A successful subscription callback then records
-   only country, verification time, provider and intent reference. Do not log or
-   retain raw bank responses, PAN, cardholder data or merchant credentials.
-5. Exercise first purchase, repeated callback, a changed discovery location and
-   a subsequent card from another country. The first accepted quote stays intact;
-   the first verified country stays fixed and applies to both plan catalogs.
-6. Exercise missing/invalid `BankInfo`. The paid purchase is honored at its accepted
-   amount, no country is inferred, and unverified accounts continue to receive
-   standard quotes. A later valid payment can establish the country. Missing
-   fields must be resolved with Ameria before relying on regional pricing at launch.
-7. Confirm the production response during an approved acceptance transaction;
-   do not create an unapproved live charge merely to test the field.
+For an authorized payment:
+- Matching selected and pricing countries: compute the regional price from the
+  saved base, require it to match the accepted quote and be no higher than the hold,
+  then persist capture_requested_at **before** ConfirmPayment. Re-read bank status
+  and verify the deposited amount before granting subscription access.
+- Country mismatch, unavailable country, changed price, invalid hold, deleted
+  account or expiry: persist cancellation intent, call CancelPayment, and verify
+  reversal before marking the hold released. The mismatch screen offers the shared
+  country picker, a fresh price review/purchase, and support. It never calls an
+  issuer-country mismatch a billing-address mismatch.
+- An established account bank country remains fixed; a later card does not silently
+  replace it. Support must review any request to change that record.
 
-The current flow uses single-stage payments; no extra authorization or automatic
-refund is introduced for country verification. Two-stage payments require separate
-bank permission. Availability of issuer data after authorization and before capture
-would need its own acceptance test before implementing a future first-purchase
-recalculation. The current implementation never changes an amount after consent.
+A durable worker runs at startup and every 15 seconds, serializing with callbacks
+through committed leases. It discovers abandoned checkouts and releases outstanding
+holds after the 30-minute checkout deadline. An uncertain capture is **not sent
+again**: poll status, fulfill a verified deposit, or cancel an authorization still
+outstanding at expiry. A cancelled hold is not a settled-charge refund.
 
-`PAYMENT_PROVIDER=mock` simulates a US issuer and labels evidence `source=mock`;
-map selections never act as mock bank evidence. Production pricing ignores mock
-evidence, and a real verified payment may replace it. An Ameria record is never
-replaced automatically. Apply migration `20261107000300_bank_billing_country.sql`
-before deploying readers/writers. Rollback can retain the new table without data
-loss; do not revert to location-based pricing as a substitute for bank verification.
-No hosted migration, bank permission or production transaction is performed by
-local tests.
+If a merchant unexpectedly collects the maximum in one stage, or money is collected
+without a deliverable subscription, request RefundPayment once and reconcile its
+outcome. Unknown refund results stay visible for support; never blindly repeat a
+refund. A database error after capture is reconciled as fulfillment, not an assumed
+refund. Reversal/refund messaging requires bank confirmation. Issuers control when
+pending holds disappear. The admin stuck-payment signal includes authorization and
+processing states. No bank response, PAN, billing address or credentials are logged.
 
-A card issuer's country is not a residential/billing address. This API integration
-does not receive a customer's street billing address or verify residence. This
-change adds no address form. Tax, invoice and merchant-contract address requirements
-must be confirmed separately for the operating business before launch.
+Migration: apply 20261107000400_subscription_authorizations.sql after the prior
+bank-country migration. Old rows default to payment_flow=single and keep their
+accepted-quote finalization path, including old rounding snapshots. An unexpected
+legacy authorization is released rather than stranded. New starts explicitly use
+two_step. Deploy without overlapping old checkout servers after the merchant mode
+switch; older servers do not know how to recover new holds. To roll back, stop new
+starts, drain/reconcile all outstanding two-step intents, and retain audit columns.
+No destructive down migration is required.
+
+AMERIA_TEST_OVERRIDE=true fixes payments to 10 AMD and cannot verify USD holds;
+new bank checkout rejects that combination. Use mock checkout for ordinary local
+UI development. The two-step automated suites mock Ameria and use local Docker
+Postgres; they do not create bank transactions. Before production, exercise the
+merchant connection's approval, BankInfo availability before capture, partial
+capture, reversal and ambiguous network outcomes. This implementation assumes the
+requested two-stage authority; it does not enable the merchant setting at Ameria.
 
 References: [Ameria GetPaymentDetails](https://servicestest.ameriabank.am/VPOS/Help/Api/POST-api-VPOS-GetPaymentDetails),
-[Steam's explanation of billing information](https://help.steampowered.com/en/faqs/view/54EA-F51E-A18E-ED99).
+[ConfirmPayment](https://servicestest.ameriabank.am/VPOS/Help/Api/POST-api-VPOS-ConfirmPayment),
+[CancelPayment](https://servicestest.ameriabank.am/VPOS/Help/Api/POST-api-VPOS-CancelPayment),
+[RefundPayment](https://servicestest.ameriabank.am/VPOS/Help/Api/POST-api-VPOS-RefundPayment).
 
 ### Translation and AI providers
 

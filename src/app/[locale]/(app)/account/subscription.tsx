@@ -33,6 +33,7 @@ import { getPaymentProviderName } from '@/lib/payment';
 import { openPaymentUrl } from '@/lib/payment/redirect';
 import { formatDateTime } from '@/lib/datetime';
 import { daysUntil, promoPhase } from '@/lib/subscription-promo';
+import { selectedRegion } from '@/lib/location-region';
 import type { AccountRegion } from '@/lib/subscription-pricing';
 
 type Plan = Awaited<ReturnType<typeof getAccountPlans>>[number];
@@ -47,7 +48,9 @@ export default function AccountSubscriptionScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const { activeView } = useAuth();
-  const { locating, syncRegion, regionConfirmed } = useLocation();
+  const { location, locating, syncRegion, regionConfirmed } = useLocation();
+  // An IP suggestion may preview prices without confirming or saving the region.
+  const countryHint = selectedRegion({ ...location, confirmed: true })?.countryCode;
   const { kind: kindParam } = useLocalSearchParams<{ kind?: string }>();
   const kind: SubscriptionKind =
     kindParam === 'owner' || kindParam === 'consumer'
@@ -82,7 +85,7 @@ export default function AccountSubscriptionScreen() {
       );
       const [account, plansData, regionData] = await Promise.all([
         getAccountSubscription(kind),
-        getAccountPlans(kind),
+        countryHint ? getAccountPlans(kind, countryHint) : getAccountPlans(kind),
         getAccountRegion(),
       ]);
       if (request !== loadRequest.current) return;
@@ -100,7 +103,7 @@ export default function AccountSubscriptionScreen() {
     } finally {
       if (request === loadRequest.current) setLoading(false);
     }
-  }, [kind, t, locating, syncRegion]);
+  }, [kind, t, locating, syncRegion, countryHint]);
 
   useFocusEffect(
     useCallback(() => {
@@ -306,6 +309,20 @@ export default function AccountSubscriptionScreen() {
                         })}
                       </ThemedText>
                     </ThemedView>
+                    {isPaid && getPaymentProviderName() !== 'mock' && (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {t('payment.twoStep.holdConsent', {
+                          hold: money.format(
+                            Number(
+                              plan.pricing?.baseAmount ??
+                                plan.base_price_monthly ??
+                                plan.price_monthly,
+                            ),
+                          ),
+                          price: money.format(Number(plan.price_monthly)),
+                        })}
+                      </ThemedText>
+                    )}
                     {plan.description && <ThemedText type="small">{plan.description}</ThemedText>}
                     {/* Commission only exists on owner plans. */}
                     {kind === 'owner' && isPaid && plan.commission_rate != null && (

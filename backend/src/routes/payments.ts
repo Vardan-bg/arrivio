@@ -5,37 +5,15 @@ import { config } from '../config';
 import { bookTicketTx, type TicketRow } from '../lib/booking';
 import { calculateFeesStatic } from '../lib/fees';
 import { getPaymentDetails, initPayment, refundPayment } from '../lib/ameria';
-import { lockSubscriptionAccount, recordBillingCountry } from '../lib/subscription-pricing';
-
-type IntentStatus = 'pending' | 'processing' | 'completed' | 'failed';
-
-type PaymentIntentRow = {
-  id: string;
-  user_id: string | null;
-  queue_id: string | null;
-  org_id: string | null;
-  plan_id: string | null;
-  subscription_kind: string | null;
-  assignment_id: string | null;
-  slot_start: string | null;
-  slot_end: string | null;
-  platform: string;
-  amount: number;
-  currency: string;
-  order_id: number;
-  payment_id: string | null;
-  status: IntentStatus;
-  ticket_id: string | null;
-  error: string | null;
-  billing_country_code: string | null;
-  pricing_version: string | null;
-  pricing_base_amount: number | null;
-  pricing_coefficient: number | null;
-};
+import {
+  finalizeSubscriptionPayment,
+  reconcileSubscriptionPayment,
+  type PaymentIntentRow,
+} from '../lib/subscription-payments';
 
 function appRedirect(
   intent: PaymentIntentRow,
-  status: 'success' | 'failed',
+  status: 'success' | 'failed' | 'processing',
   error?: string,
 ): string {
   const params = new URLSearchParams({ status, orderId: String(intent.order_id) });
@@ -188,6 +166,23 @@ export async function paymentRoutes(app: FastifyInstance) {
       return reply.code(404).send({ error: 'Unknown payment' });
     }
 
+    if (intent.payment_flow === 'two_step' && intent.plan_id && !intent.queue_id) {
+      await reconcileSubscriptionPayment(intent.id);
+      const [latest] = await sql<
+        PaymentIntentRow[]
+      >`select * from payment_intents where id = ${intent.id}`;
+      return reply.redirect(
+        appRedirect(
+          latest ?? intent,
+          latest?.status === 'completed'
+            ? 'success'
+            : latest?.status === 'failed'
+              ? 'failed'
+              : 'processing',
+        ),
+      );
+    }
+
     // Idempotency: bank/user can hit the BackURL more than once.
     if (intent.status === 'completed') {
       return reply.redirect(appRedirect(intent, 'success'));
@@ -252,6 +247,26 @@ export async function paymentRoutes(app: FastifyInstance) {
       await sql`update payment_intents set status = 'failed', error = 'Payment identity mismatch' where id = ${current.id}`;
       return reply.redirect(appRedirect(current, 'failed', 'Payment identity mismatch'));
     }
+    if (
+      details.authorized &&
+      current.plan_id &&
+      !current.queue_id &&
+      details.amount != null &&
+      Number.isFinite(Number(details.amount)) &&
+      Number(details.amount) > 0
+    ) {
+      // A bank mode change must not strand a legacy checkout's unexpected hold.
+      await sql`update payment_intents set payment_flow = 'two_step', authorized_amount = ${Number(current.amount)},
+        expires_at = now(), cancel_requested_at = now(), error = 'legacy_hold_released'
+        where id = ${current.id}`;
+      await reconcileSubscriptionPayment(current.id);
+      const [latest] = await sql<
+        PaymentIntentRow[]
+      >`select * from payment_intents where id = ${current.id}`;
+      return reply.redirect(
+        appRedirect(latest ?? current, latest?.status === 'failed' ? 'failed' : 'processing'),
+      );
+    }
     if (!details.paid) {
       await sql`update payment_intents set status = 'failed', error = ${details.state} where id = ${current.id}`;
       return reply.redirect(appRedirect(current, 'failed', 'Payment not completed'));
@@ -291,57 +306,16 @@ export async function paymentRoutes(app: FastifyInstance) {
         return reply.redirect(appRedirect(current, 'failed', 'Invalid plan'));
       }
       try {
-        await sql.begin(async (tx) => {
-          await lockSubscriptionAccount(tx, payerUserId);
-          // Retain the accepted quote for this period. Bank country only affects future quotes.
-          // Missing/invalid issuer data grants no regional price on subsequent purchases.
-          if (
-            details.orderId === Number(current.order_id) &&
-            details.amount != null &&
-            Math.abs(Number(details.amount) - Number(current.amount)) <= 0.005 &&
-            details.currency != null &&
-            !config.ameria.testOverride
-          ) {
-            await recordBillingCountry(
-              tx,
-              payerUserId,
-              details.issuerCountry ?? null,
-              'ameria',
-              current.id,
-            );
-          }
-          const now = new Date();
-          const end = new Date(now.getTime() + 30 * 86400000);
-          const kind = current.subscription_kind === 'consumer' ? 'consumer' : 'owner';
-          await tx`
-            insert into account_subscriptions
-              (owner_id, kind, plan_id, commission_rate, flat_fee, started_at, expires_at, paid_pricing)
-            values
-              (${current.user_id}, ${kind}, ${current.plan_id},
-               ${plan.commission_rate}, ${plan.flat_fee}, ${now.toISOString()}, ${end.toISOString()},
-               ${
-                 current.pricing_version
-                   ? tx.json({
-                       countryCode: current.billing_country_code,
-                       coefficient: Number(current.pricing_coefficient),
-                       version: current.pricing_version,
-                       baseAmount: Number(current.pricing_base_amount),
-                       amount: Number(current.amount),
-                       currency: current.currency,
-                     })
-                   : null
-               })
-            on conflict (owner_id, kind) do update set
-              plan_id = excluded.plan_id,
-              commission_rate = excluded.commission_rate,
-              flat_fee = excluded.flat_fee,
-              started_at = excluded.started_at,
-              expires_at = excluded.expires_at,
-              paid_pricing = excluded.paid_pricing`;
-          await tx`
-            update payment_intents set status = 'completed', payment_id = ${paymentId}, updated_at = now()
-            where id = ${current.id}`;
-        });
+        const verified =
+          details.orderId === Number(current.order_id) &&
+          details.amount != null &&
+          Math.abs(Number(details.amount) - Number(current.amount)) <= 0.005 &&
+          details.currency != null &&
+          !config.ameria.testOverride;
+        await finalizeSubscriptionPayment(
+          current,
+          verified ? (details.issuerCountry ?? null) : null,
+        );
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         await sql`update payment_intents set status = 'failed', error = ${msg} where id = ${current.id}`;
@@ -506,6 +480,11 @@ export async function paymentRoutes(app: FastifyInstance) {
       }
       return {
         status: intent.status,
+        twoStep: intent.payment_flow === 'two_step',
+        code: intent.payment_flow === 'two_step' ? intent.error : null,
+        issuerCountry: intent.issuer_country,
+        selectedCountry: intent.location_country_code,
+        holdReleased: !!intent.released_at,
         ticketId: intent.ticket_id,
         queueId: intent.queue_id,
         orgId: intent.org_id,

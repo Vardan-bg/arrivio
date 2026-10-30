@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getPaymentDetails } from '../src/lib/ameria';
+import { cancelPayment, confirmPayment, getPaymentDetails } from '../src/lib/ameria';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -80,4 +80,56 @@ describe('Ameria issuer country parsing', () => {
       expect((await getPaymentDetails('test-payment')).issuerCountry).toBeNull();
     },
   );
+});
+
+describe('Ameria authorization actions', () => {
+  it.each([
+    [1, 'payment_approved', true, false, false],
+    [2, 'payment_deposited', false, true, false],
+    [3, 'payment_reversed', false, false, true],
+  ])(
+    'distinguishes authorization, deposit and reversal: %s',
+    async (OrderStatus, PaymentState, authorized, paid, reversed) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response(
+              JSON.stringify({
+                ResponseCode: '00',
+                OrderStatus,
+                PaymentState,
+                ApprovedAmount: 3,
+                DepositedAmount: 2,
+                RefundedAmount: 0,
+              }),
+            ),
+        ),
+      );
+      expect(await getPaymentDetails('payment')).toMatchObject({
+        authorized,
+        paid,
+        reversed,
+        approvedAmount: 3,
+        depositedAmount: 2,
+        refundedAmount: 0,
+      });
+    },
+  );
+  it('captures the requested amount and releases without sending an amount', async () => {
+    const fetch = vi.fn(
+      async (_url: string, _options?: RequestInit) =>
+        new Response(JSON.stringify({ ResponseCode: '00' })),
+    );
+    vi.stubGlobal('fetch', fetch);
+    expect(await confirmPayment('payment', 2)).toEqual({ ok: true });
+    expect(await cancelPayment('payment')).toEqual({ ok: true });
+    expect(fetch.mock.calls[0]?.[0]).toContain('/ConfirmPayment');
+    expect(
+      JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string),
+    ).toMatchObject({ PaymentID: 'payment', Amount: 2 });
+    expect(
+      JSON.parse((fetch.mock.calls[1] as unknown as [string, RequestInit])[1].body as string),
+    ).not.toHaveProperty('Amount');
+  });
 });

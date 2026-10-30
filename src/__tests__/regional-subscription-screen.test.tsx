@@ -7,9 +7,11 @@ import {
   getAccountRegion,
   getSubscriptionPromotions,
 } from '@/lib/api/account';
-import { mockPaySubscription } from '@/lib/api/payment';
+import { mockPaySubscription, startSubscriptionRedirect } from '@/lib/api/payment';
+import type { UserLocation } from '@/contexts/location';
 import type { SubscriptionPriceQuote } from '@/lib/subscription-pricing';
 
+let mockProvider = 'mock';
 let mockSubscriptionKind: 'owner' | 'consumer' = 'owner';
 
 jest.mock('react-i18next', () => {
@@ -26,6 +28,13 @@ jest.mock('@/hooks/use-theme', () => ({
 }));
 jest.mock('@/contexts/auth', () => ({ useAuth: () => ({ activeView: 'owner' }) }));
 const mockLocation = {
+  location: {
+    country: '',
+    city: '',
+    source: 'default',
+    latitude: null,
+    longitude: null,
+  } as UserLocation,
   locating: false,
   regionConfirmed: true,
   syncRegion: jest.fn(async () => {}),
@@ -81,7 +90,7 @@ jest.mock('@/lib/api/payment', () => ({
   mockPaySubscription: jest.fn(),
   startSubscriptionRedirect: jest.fn(),
 }));
-jest.mock('@/lib/payment', () => ({ getPaymentProviderName: () => 'mock' }));
+jest.mock('@/lib/payment', () => ({ getPaymentProviderName: () => mockProvider }));
 jest.mock('@/lib/payment/redirect', () => ({ openPaymentUrl: jest.fn() }));
 
 const quote: SubscriptionPriceQuote = {
@@ -124,7 +133,16 @@ describe('regional subscription screen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockSubscriptionKind = 'owner';
+    mockProvider = 'mock';
     mockLocation.locating = false;
+    mockLocation.regionConfirmed = true;
+    mockLocation.location = {
+      country: '',
+      city: '',
+      source: 'default',
+      latitude: null,
+      longitude: null,
+    };
     mockLocation.syncRegion.mockResolvedValue(undefined);
     jest.mocked(getSubscriptionPromotions).mockResolvedValue([]);
     jest.mocked(getAccountSubscription).mockResolvedValue({ subscription: account, features: {} });
@@ -198,6 +216,27 @@ describe('regional subscription screen', () => {
       }),
     );
     await waitFor(() => expect(getAccountPlans).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows the IP-based preview while confirmation and checkout remain pending', async () => {
+    mockLocation.location = {
+      country: 'Armenia',
+      countryCode: 'AM',
+      city: 'Yerevan',
+      source: 'ip',
+      confirmed: false,
+      latitude: null,
+      longitude: null,
+    };
+    mockLocation.regionConfirmed = false;
+    jest
+      .mocked(getAccountRegion)
+      .mockResolvedValue({ region: { countryCode: null, city: null, source: null } });
+    const view = await render(<AccountSubscriptionScreen />);
+    expect(await view.findByText('$14.00/month')).toBeTruthy();
+    expect(getAccountPlans).toHaveBeenCalledWith('owner', 'AM');
+    await fireEvent.press(view.getByLabelText('Upgrade to Premium'));
+    expect(mockPaySubscription).not.toHaveBeenCalled();
   });
 
   it('requires a confirmed region before checkout without opening a subscription-only dialog', async () => {
@@ -336,5 +375,17 @@ describe('regional subscription screen', () => {
       await view.findByText('Could not load current plans. Refresh this page to try again.'),
     ).toBeTruthy();
     expect(view.queryByLabelText('Upgrade to Premium')).toBeNull();
+  });
+  it('discloses the maximum hold and agreed regional collection amount before opening Ameria', async () => {
+    mockProvider = 'ameria';
+    jest
+      .mocked(startSubscriptionRedirect)
+      .mockResolvedValue({ success: true, redirectUrl: 'https://bank.test/pay' });
+    const view = await render(<AccountSubscriptionScreen />);
+    expect(await view.findByText(/temporarily hold up to \$20.00.*collect \$14.00/)).toBeTruthy();
+    await fireEvent.press(view.getByLabelText('Upgrade to Premium'));
+    await waitFor(() =>
+      expect(startSubscriptionRedirect).toHaveBeenCalledWith({ planId: 'premium', quote }),
+    );
   });
 });

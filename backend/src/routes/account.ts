@@ -9,7 +9,7 @@ import { syncSubscriptionPromotions } from '../lib/subscription-promo';
 import {
   CHECKOUT_TTL_MINUTES,
   getAccountRegion,
-  getBillingCountry,
+  getSubscriptionPricingCountry,
   recordBillingCountry,
   lockSubscriptionAccount,
 } from '../lib/subscription-pricing';
@@ -77,7 +77,7 @@ function freeSubscription(ownerId: string, kind: SubscriptionKind): Subscription
  */
 export async function accountRoutes(app: FastifyInstance) {
   /** List the plans of one kind (drives the plan cards + paywall CTA). */
-  app.get<{ Querystring: { kind?: string } }>(
+  app.get<{ Querystring: { kind?: string; detectedCountry?: string } }>(
     '/api/account/plans',
     { preHandler: app.requireAuth },
     async (request) => {
@@ -85,7 +85,11 @@ export async function accountRoutes(app: FastifyInstance) {
       const plans = await sql<PlanRow[]>`
         select id, name, kind, price_monthly, commission_rate, flat_fee, feature_list
         from subscription_plans where kind = ${kind} order by sort_order`;
-      const country = await getBillingCountry(request.userId);
+      const country = await getSubscriptionPricingCountry(
+        request.userId,
+        sql,
+        request.query.detectedCountry,
+      );
       return {
         plans: plans.map((plan) => {
           const pricing = quoteSubscriptionPrice(plan.price_monthly, country);
@@ -127,7 +131,7 @@ export async function accountRoutes(app: FastifyInstance) {
           values (${request.userId}, ${countryCode}, ${city}, ${source})
           on conflict (owner_id) do update set country_code = excluded.country_code,
             city = excluded.city, source = excluded.source, updated_at = now()`;
-      // Keep the response shape for older clients; location changes never affect billing.
+      // Keep the response shape for older clients; bank-confirmed pricing and paid periods stay unchanged.
       return { region: { countryCode, city, source }, notices: [] };
     });
     return result;
@@ -205,12 +209,21 @@ export async function accountRoutes(app: FastifyInstance) {
   );
 
   /** Start a paid subscription checkout (hosted pay page). */
-  app.post<{ Body: { planId?: string; platform?: 'web' | 'native'; quote?: unknown } }>(
+  app.post<{
+    Body: {
+      planId?: string;
+      platform?: 'web' | 'native';
+      quote?: unknown;
+      holdConsent?: { amount?: unknown; currency?: unknown };
+    };
+  }>(
     '/api/account/subscription/initiate',
     { preHandler: app.requireAuth },
     async (request, reply) => {
       const planId = request.body?.planId;
       const platform = request.body?.platform ?? 'web';
+      if (config.ameria.testOverride)
+        return reply.code(409).send({ error: 'two_step_sandbox_override' });
       if (!planId) return reply.code(400).send({ error: 'plan_required' });
       const plans = await sql<PlanRow[]>`
         select id, name, kind, price_monthly, commission_rate, flat_fee
@@ -230,7 +243,7 @@ export async function accountRoutes(app: FastifyInstance) {
         await lockSubscriptionAccount(tx, request.userId);
         const region = await getAccountRegion(request.userId, tx);
         if (!region.countryCode) return { error: 'region_required' };
-        const country = await getBillingCountry(request.userId, tx);
+        const country = await getSubscriptionPricingCountry(request.userId, tx);
         const [active] = await tx`select plan_id from account_subscriptions
           where owner_id = ${request.userId} and kind = ${plan.kind}
             and plan_id = ${planId} and expires_at > now()`;
@@ -239,15 +252,20 @@ export async function accountRoutes(app: FastifyInstance) {
         if (!matchesSubscriptionQuote(request.body?.quote, pricing)) {
           return { error: 'subscription_price_changed' };
         }
+        if (
+          request.body?.holdConsent?.amount !== pricing.baseAmount ||
+          request.body?.holdConsent?.currency !== pricing.currency
+        )
+          return { error: 'hold_consent_required' };
         const cutoff = new Date(Date.now() - CHECKOUT_TTL_MINUTES * 60000);
         await tx`
         update payment_intents set status = 'failed', error = 'Checkout expired', updated_at = now()
         where user_id = ${request.userId} and plan_id = ${planId} and queue_id is null
-          and status in ('pending', 'processing') and created_at < ${cutoff}`;
+          and payment_flow = 'single' and status in ('pending', 'processing') and created_at < ${cutoff}`;
         const pending = await tx`
         select id from payment_intents
         where user_id = ${request.userId} and plan_id = ${planId} and queue_id is null
-          and status in ('pending', 'processing')
+          and status in ('pending', 'processing', 'authorized')
         order by created_at desc limit 1`;
         if (pending[0]) return { error: 'checkout_in_progress' };
 
@@ -257,11 +275,13 @@ export async function accountRoutes(app: FastifyInstance) {
           await tx`
         insert into payment_intents
           (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, status,
-           pricing_base_amount, pricing_coefficient, billing_country_code, pricing_version)
+           pricing_base_amount, pricing_coefficient, billing_country_code, pricing_version,
+           payment_flow, authorized_amount, location_country_code, expires_at)
         values
           (${request.userId}, ${planId}, ${plan.kind},
            ${platform === 'native' ? 'native' : 'web'}, ${pricing.amount}, ${pricing.currency}, ${orderId}, 'pending',
-           ${pricing.baseAmount}, ${pricing.coefficient}, ${pricing.countryCode}, ${pricing.version})
+           ${pricing.baseAmount}, ${pricing.coefficient}, ${pricing.countryCode}, ${pricing.version},
+           'two_step', ${pricing.baseAmount}, ${region.countryCode}, ${new Date(Date.now() + CHECKOUT_TTL_MINUTES * 60000)})
         returning id`
         )[0] as { id: string };
         return { intent, orderId, pricing };
@@ -269,7 +289,7 @@ export async function accountRoutes(app: FastifyInstance) {
       if ('error' in checkout) return reply.code(409).send({ error: checkout.error });
       const { intent, orderId, pricing } = checkout;
       const init = await initPayment({
-        amount: pricing.amount,
+        amount: pricing.baseAmount,
         currency: 'USD',
         orderId,
         description: 'attnd.io subscription',
@@ -311,7 +331,7 @@ export async function accountRoutes(app: FastifyInstance) {
         await lockSubscriptionAccount(tx, request.userId);
         const region = await getAccountRegion(request.userId, tx);
         if (!region.countryCode) return { error: 'region_required' };
-        const country = await getBillingCountry(request.userId, tx);
+        const country = await getSubscriptionPricingCountry(request.userId, tx);
         const [active] = await tx`select plan_id from account_subscriptions
           where owner_id = ${request.userId} and kind = ${plan.kind}
             and plan_id = ${planId} and expires_at > now()`;

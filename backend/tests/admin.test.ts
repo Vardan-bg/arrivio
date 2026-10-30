@@ -79,7 +79,14 @@ describe('platform admin console', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json() as {
       days: number;
-      series: { date: string; users: number; orgs: number; queues: number; bookings: number; rsvps: number }[];
+      series: {
+        date: string;
+        users: number;
+        orgs: number;
+        queues: number;
+        bookings: number;
+        rsvps: number;
+      }[];
       totals: {
         users: number;
         orgs: number;
@@ -104,12 +111,22 @@ describe('platform admin console', () => {
     // strictly increasing, every metric a non-negative number.
     expect(body.series).toHaveLength(7);
     expect(body.series.every((p, i) => i === 0 || p.date > body.series[i - 1].date)).toBe(true);
-    expect(body.series.every((p) => p.users >= 0 && p.orgs >= 0 && p.queues >= 0 && p.bookings >= 0 && p.rsvps >= 0)).toBe(true);
+    expect(
+      body.series.every(
+        (p) => p.users >= 0 && p.orgs >= 0 && p.queues >= 0 && p.bookings >= 0 && p.rsvps >= 0,
+      ),
+    ).toBe(true);
     expect(body.totals.users).toBeGreaterThanOrEqual(1);
     expect(body.totals.orgs).toBeGreaterThanOrEqual(1);
     expect(body.subscriptions.some((s) => s.plan_id === 'free')).toBe(true);
     expect(body.subscriptions.some((s) => s.plan_id === 'consumer_free')).toBe(true);
-    for (const key of ['stuck_payments', 'failed_notifications', 'notification_backlog', 'email_failures', 'unstaffed_queues'] as const) {
+    for (const key of [
+      'stuck_payments',
+      'failed_notifications',
+      'notification_backlog',
+      'email_failures',
+      'unstaffed_queues',
+    ] as const) {
       expect(Number.isInteger(body.signals[key])).toBe(true);
       expect(body.signals[key]).toBeGreaterThanOrEqual(0);
     }
@@ -133,7 +150,8 @@ describe('platform admin console', () => {
       url: '/api/admin/dashboard',
       headers: auth(adminToken),
     });
-    const beforeCount = (before.json() as { signals: { stuck_payments: number } }).signals.stuck_payments;
+    const beforeCount = (before.json() as { signals: { stuck_payments: number } }).signals
+      .stuck_payments;
 
     const queue = await createQueue(orgId, adminId, { name: 'Stuck queue', mode: 'queue' });
     ids.queueIds.push(queue.id);
@@ -144,20 +162,32 @@ describe('platform admin console', () => {
       returning id`;
     ids.intentIds.push(stuck.id);
     // A fresh pending intent is not stuck yet.
-    const [freshOrder] = await sql<{ v: string }[]>`select nextval('ameria_order_id_seq')::bigint as v`;
+    const [freshOrder] = await sql<
+      { v: string }[]
+    >`select nextval('ameria_order_id_seq')::bigint as v`;
     const [fresh] = await sql<{ id: string }[]>`
       insert into payment_intents (queue_id, user_id, slot_start, platform, amount, currency, status, order_id)
       values (${queue.id}, ${adminId}, now() + interval '1 day', 'web', 10, 'USD', 'pending', ${Number(freshOrder.v)})
       returning id`;
     ids.intentIds.push(fresh.id);
 
+    // Unresolved authorization/recovery states must remain visible to operations.
+    for (const state of ['authorized', 'processing']) {
+      const [next] = await sql<{ v: string }[]>`select nextval('ameria_order_id_seq')::bigint as v`;
+      const [held] = await sql<{ id: string }[]>`insert into payment_intents
+        (queue_id,user_id,platform,amount,currency,status,order_id,created_at)
+        values (${queue.id},${adminId},'web',10,'USD',${state},${Number(next.v)},now()-interval '2 hours') returning id`;
+      ids.intentIds.push(held.id);
+    }
+
     const after = await app.inject({
       method: 'GET',
       url: '/api/admin/dashboard',
       headers: auth(adminToken),
     });
-    const afterCount = (after.json() as { signals: { stuck_payments: number } }).signals.stuck_payments;
-    expect(afterCount).toBe(beforeCount + 1);
+    const afterCount = (after.json() as { signals: { stuck_payments: number } }).signals
+      .stuck_payments;
+    expect(afterCount).toBe(beforeCount + 3);
   });
 
   it('counts active queues without an operator as unstaffed', async () => {
@@ -167,7 +197,8 @@ describe('platform admin console', () => {
       url: '/api/admin/dashboard',
       headers: auth(adminToken),
     });
-    const beforeCount = (before.json() as { signals: { unstaffed_queues: number } }).signals.unstaffed_queues;
+    const beforeCount = (before.json() as { signals: { unstaffed_queues: number } }).signals
+      .unstaffed_queues;
 
     // Walk-in queues can be active without staff (only booking queues are
     // guarded by the activation trigger), so this is the unstaffed case.
@@ -179,7 +210,8 @@ describe('platform admin console', () => {
       url: '/api/admin/dashboard',
       headers: auth(adminToken),
     });
-    const afterCount = (after.json() as { signals: { unstaffed_queues: number } }).signals.unstaffed_queues;
+    const afterCount = (after.json() as { signals: { unstaffed_queues: number } }).signals
+      .unstaffed_queues;
     expect(afterCount).toBe(beforeCount + 1);
 
     const list = await app.inject({
@@ -204,10 +236,18 @@ describe('platform admin console', () => {
       headers: auth(adminToken),
     });
     expect(hit.statusCode).toBe(200);
-    const found = (hit.json() as {
-      users: { id: string; email: string; ticket_count: number; active_tickets: number; is_admin: boolean }[];
-      total: number;
-    }).users;
+    const found = (
+      hit.json() as {
+        users: {
+          id: string;
+          email: string;
+          ticket_count: number;
+          active_tickets: number;
+          is_admin: boolean;
+        }[];
+        total: number;
+      }
+    ).users;
     const row = found.find((u) => u.id === user.id);
     expect(row?.email).toBe(needle);
     expect(row?.ticket_count).toBe(0);
@@ -233,9 +273,16 @@ describe('platform admin console', () => {
 
   it('lists queues with status filter, search and staffed flag', async () => {
     const app = await getApp();
-    const active = await createQueue(orgId, adminId, { name: 'Active console queue', mode: 'queue' });
+    const active = await createQueue(orgId, adminId, {
+      name: 'Active console queue',
+      mode: 'queue',
+    });
     ids.queueIds.push(active.id);
-    const paused = await createQueue(orgId, adminId, { name: 'Paused console queue', mode: 'queue', status: 'paused' });
+    const paused = await createQueue(orgId, adminId, {
+      name: 'Paused console queue',
+      mode: 'queue',
+      status: 'paused',
+    });
     ids.queueIds.push(paused.id);
 
     const byStatus = await app.inject({
@@ -282,9 +329,11 @@ describe('platform admin console', () => {
       url: `/api/admin/queues?q=${encodeURIComponent('Owner link queue')}`,
       headers: auth(adminToken),
     });
-    const rows = (res.json() as {
-      queues: { id: string; owner_email: string; active_tickets: number; staffed: boolean }[];
-    }).queues;
+    const rows = (
+      res.json() as {
+        queues: { id: string; owner_email: string; active_tickets: number; staffed: boolean }[];
+      }
+    ).queues;
     const row = rows.find((q) => q.id === queue.id);
     expect(row?.owner_email).toBe(adminEmail);
     expect(row?.active_tickets).toBeGreaterThanOrEqual(1);

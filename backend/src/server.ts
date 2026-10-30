@@ -1,3 +1,7 @@
+import {
+  startSubscriptionPaymentScheduler,
+  stopSubscriptionPaymentScheduler,
+} from './lib/subscription-payments';
 import { buildApp } from './app';
 import { config } from './config';
 import { sql } from './db';
@@ -9,6 +13,7 @@ import { startEditorialScheduler, stopEditorialScheduler } from './lib/editorial
 async function main() {
   const app = await buildApp();
 
+  startSubscriptionPaymentScheduler(app.log);
   startReminderScheduler(app.log);
   app.log.info({ offsets: config.reminderOffsetsMinutes }, 'reminder scheduler started');
 
@@ -21,6 +26,7 @@ async function main() {
 
   const shutdown = async (signal: string) => {
     app.log.info({ signal }, 'shutting down');
+    stopSubscriptionPaymentScheduler();
     stopReminderScheduler();
     stopFreedSlotScheduler();
     stopAiJobScheduler();

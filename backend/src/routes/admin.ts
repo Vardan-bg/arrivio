@@ -164,7 +164,7 @@ export async function adminRoutes(app: FastifyInstance) {
         sql<SignalsRow[]>`
           select
             (select count(*)::int from payment_intents
-              where status = 'pending' and created_at < now() - interval '1 hour') as stuck_payments,
+              where status in ('pending', 'processing', 'authorized') and created_at < now() - interval '1 hour') as stuck_payments,
             (select count(*)::int from notifications
               where status = 'failed' and created_at >= now() - interval '7 days') as failed_notifications,
             (select count(*)::int from notifications
@@ -230,6 +230,54 @@ export async function adminRoutes(app: FastifyInstance) {
     const total = (rows[0] as { total_count?: number } | undefined)?.total_count ?? 0;
     return { users: rows, total };
   });
+
+  /** Read-only payment-country evidence and bounded history. No provider credentials or raw errors. */
+  app.get<{ Params: { userId: string }; Querystring: { limit?: string; offset?: string } }>(
+    '/api/admin/users/:userId/payments',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const denied = await denyNonAdmin(request, reply);
+      if (denied) return denied;
+      const userId = request.params.userId;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId))
+        return reply.code(400).send({ error: 'invalid_user_id' });
+      const limitInput = Number(request.query.limit ?? 10);
+      const offset = Number(request.query.offset ?? 0);
+      if (
+        !Number.isInteger(limitInput) ||
+        limitInput < 1 ||
+        !Number.isInteger(offset) ||
+        offset < 0 ||
+        offset > 100000
+      )
+        return reply.code(400).send({ error: 'invalid_pagination' });
+      const limit = Math.min(limitInput, 50);
+      const [user] = await sql`select id, email from auth.users where id = ${userId}`;
+      if (!user) return reply.code(404).send({ error: 'user_not_found' });
+      const [location, bank, payments, counts] = await Promise.all([
+        sql`select country_code, city, source, updated_at from account_regions where owner_id=${userId}`,
+        sql`select country_code, source, verified_at from account_billing_countries where owner_id=${userId}`,
+        sql`select pi.id, pi.order_id, plan.name as plan_name, pi.subscription_kind as kind,
+          pi.status, pi.payment_flow, pi.amount::float8 as agreed_amount,
+          pi.authorized_amount::float8 as authorized_amount, pi.currency,
+          pi.location_country_code as selected_country, pi.issuer_country,
+          pi.created_at, pi.expires_at, pi.capture_requested_at, pi.cancel_requested_at,
+          pi.refund_requested_at, pi.confirmed_at, pi.released_at
+          from payment_intents pi left join subscription_plans plan on plan.id=pi.plan_id
+          where pi.user_id=${userId} and pi.plan_id is not null and pi.queue_id is null
+          order by pi.created_at desc, pi.id desc limit ${limit} offset ${offset}`,
+        sql`select count(*)::int as total from payment_intents
+          where user_id=${userId} and plan_id is not null and queue_id is null`,
+      ]);
+      return {
+        user,
+        location: location[0] ?? null,
+        bankCountry: bank[0] ?? null,
+        payments,
+        total: counts[0].total,
+      };
+    },
+  );
 
   /** Queue list by status for moderation: who owns it, is it staffed, load. */
   app.get<{
@@ -312,11 +360,7 @@ export async function adminRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: 'invalid_delay' });
       }
       const durationDays = Number(body.durationDays ?? 50);
-      if (
-        !Number.isInteger(durationDays) ||
-        durationDays < 1 ||
-        durationDays > PROMO_MAX_DAYS
-      ) {
+      if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > PROMO_MAX_DAYS) {
         return reply.code(400).send({ error: 'invalid_duration' });
       }
       const title = promoText(body.title);
@@ -385,11 +429,7 @@ export async function adminRoutes(app: FastifyInstance) {
       }
       const durationDays =
         body.durationDays === undefined ? existing.duration_days : Number(body.durationDays);
-      if (
-        !Number.isInteger(durationDays) ||
-        durationDays < 1 ||
-        durationDays > PROMO_MAX_DAYS
-      ) {
+      if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > PROMO_MAX_DAYS) {
         return reply.code(400).send({ error: 'invalid_duration' });
       }
       const title = body.title === undefined ? existing.title : promoText(body.title);

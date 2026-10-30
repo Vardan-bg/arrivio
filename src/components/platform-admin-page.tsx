@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, Stack, useFocusEffect, usePathname, router } from 'expo-router';
 
+import { AdminUserPaymentDetails } from '@/components/admin-user-payment-details';
 import { AdminPromotions } from '@/components/admin-promotions';
 import { AdminEditorial } from '@/components/admin-editorial';
 import { AdminSupportBots } from '@/components/admin-support-bots';
@@ -353,6 +354,7 @@ export default function PlatformAdminPage({ section: tab }: { section: AdminSect
                           active: row.active_tickets,
                         })}
                       </ThemedText>
+                      <AdminUserPaymentDetails userId={row.id} />
                     </ThemedView>
                   ))}
                   <View style={styles.pagination}>

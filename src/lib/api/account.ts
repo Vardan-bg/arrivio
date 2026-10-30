@@ -73,9 +73,10 @@ export async function getAccountSubscription(
 
 export async function getAccountPlans(
   kind: SubscriptionKind = 'owner',
+  detectedCountry?: string,
 ): Promise<SubscriptionPlan[]> {
   const { plans } = await apiFetch<{ plans: SubscriptionPlan[] }>(
-    `/api/account/plans?kind=${kind}`,
+    `/api/account/plans?kind=${kind}${detectedCountry ? `&detectedCountry=${encodeURIComponent(detectedCountry)}` : ''}`,
   );
   return plans;
 }
