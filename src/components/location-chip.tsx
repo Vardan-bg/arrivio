@@ -67,87 +67,89 @@ export function LocationChip({
         <View style={styles.overlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
           <ThemedView type="backgroundElement" style={styles.sheet}>
-            <ThemedText type="subtitle">{t('location.choose')}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('location.regionHint')}
-            </ThemedText>
-
-            {/* Full current location — the chip only shows a truncated form. */}
-            <ThemedView style={[styles.current, { borderColor: theme.border }]}>
+            <ScrollView testID="location-dialog-scroll" contentContainerStyle={styles.content}>
+              <ThemedText type="subtitle">{t('location.choose')}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                {t('location.current')}
+                {t('location.regionHint')}
               </ThemedText>
-              <ThemedText type="smallBold">
-                {location.source === 'default'
-                  ? t('location.notSelected')
-                  : [location.country, location.city].filter(Boolean).join(' / ')}
-              </ThemedText>
-            </ThemedView>
 
-            <Button
-              title={t('location.useGps')}
-              variant="secondary"
-              loading={locating}
-              onPress={async () => {
-                if (await detectLocation()) setOpen(false);
-              }}
-            />
-            {locationError ? (
-              <ThemedText type="small" accessibilityRole="alert">
-                {t(`location.gpsError.${locationError}`)}
-              </ThemedText>
-            ) : null}
-            <Button
-              title={t(showMap ? 'location.chooseFromList' : 'location.chooseOnMap')}
-              variant="secondary"
-              onPress={() => setShowMap((value) => !value)}
-            />
-            <ScrollView style={showMap ? styles.mapList : styles.list}>
-              {showMap ? (
-                <LocationPicker
-                  latitude={location.source === 'default' ? null : location.latitude}
-                  longitude={location.source === 'default' ? null : location.longitude}
-                  onLocationSelect={(latitude, longitude, address) => {
-                    if (!address.countryCode) return;
-                    setManualLocation(
-                      address.country,
-                      address.city || address.stateRegion,
-                      address.countryCode,
-                      Math.round(latitude * 100) / 100,
-                      Math.round(longitude * 100) / 100,
-                    );
-                    setOpen(false);
-                  }}
+              {/* Full current location — the chip only shows a truncated form. */}
+              <ThemedView style={[styles.current, { borderColor: theme.border }]}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('location.current')}
+                </ThemedText>
+                <ThemedText type="smallBold">
+                  {location.source === 'default'
+                    ? t('location.notSelected')
+                    : [location.country, location.city].filter(Boolean).join(' / ')}
+                </ThemedText>
+              </ThemedView>
+
+              <Button
+                title={t('location.useGps')}
+                variant="secondary"
+                loading={locating}
+                onPress={async () => {
+                  if (await detectLocation()) setOpen(false);
+                }}
+              />
+              {locationError ? (
+                <ThemedText type="small" accessibilityRole="alert">
+                  {t(`location.gpsError.${locationError}`)}
+                </ThemedText>
+              ) : null}
+              <Button
+                title={t(showMap ? 'location.chooseFromList' : 'location.chooseOnMap')}
+                variant="secondary"
+                onPress={() => setShowMap((value) => !value)}
+              />
+              <View>
+                {showMap ? (
+                  <LocationPicker
+                    latitude={location.source === 'default' ? null : location.latitude}
+                    longitude={location.source === 'default' ? null : location.longitude}
+                    onLocationSelect={(latitude, longitude, address) => {
+                      if (!address.countryCode) return;
+                      setManualLocation(
+                        address.country,
+                        address.city || address.stateRegion,
+                        address.countryCode,
+                        Math.round(latitude * 100) / 100,
+                        Math.round(longitude * 100) / 100,
+                      );
+                      setOpen(false);
+                    }}
+                  />
+                ) : (
+                  (selectedCountry ? selectedCountry.cities : COUNTRIES.map((c) => c.name)).map(
+                    (name) => (
+                      <Pressable
+                        key={name}
+                        style={styles.option}
+                        onPress={() => {
+                          if (selectedCountry) {
+                            setManualLocation(selectedCountry.name, name, selectedCountry.code);
+                            setOpen(false);
+                            setPickCountry(null);
+                          } else {
+                            setPickCountry(name);
+                          }
+                        }}
+                      >
+                        <ThemedText>{name}</ThemedText>
+                      </Pressable>
+                    ),
+                  )
+                )}
+              </View>
+              {selectedCountry && !showMap && (
+                <Button
+                  title={t('common.back')}
+                  variant="ghost"
+                  onPress={() => setPickCountry(null)}
                 />
-              ) : (
-                (selectedCountry ? selectedCountry.cities : COUNTRIES.map((c) => c.name)).map(
-                  (name) => (
-                    <Pressable
-                      key={name}
-                      style={styles.option}
-                      onPress={() => {
-                        if (selectedCountry) {
-                          setManualLocation(selectedCountry.name, name, selectedCountry.code);
-                          setOpen(false);
-                          setPickCountry(null);
-                        } else {
-                          setPickCountry(name);
-                        }
-                      }}
-                    >
-                      <ThemedText>{name}</ThemedText>
-                    </Pressable>
-                  ),
-                )
               )}
             </ScrollView>
-            {selectedCountry && !showMap && (
-              <Button
-                title={t('common.back')}
-                variant="ghost"
-                onPress={() => setPickCountry(null)}
-              />
-            )}
           </ThemedView>
         </View>
       </Modal>
@@ -173,9 +175,8 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     backgroundColor: 'rgba(0,0,0,0.4)',
   },
-  sheet: { borderRadius: 12, padding: Spacing.three, gap: Spacing.two, maxHeight: '90%' },
+  sheet: { borderRadius: 12, overflow: 'hidden', maxHeight: '90%' },
+  content: { padding: Spacing.three, gap: Spacing.two },
   current: { borderWidth: 1, borderRadius: 8, padding: Spacing.two, gap: 2 },
-  list: { maxHeight: 300 },
-  mapList: { maxHeight: 470 },
   option: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.one },
 });

@@ -26,8 +26,8 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "73ca8f3702e49f2fd31c15ede9290661354c4ec1de79dfcc7317c7630597316e",
-      "note": "Reviewed combined payment/admin additions and main's defensive country-name formatting. Country-only editorial locations remain readable on native runtimes without DisplayNames; discovery, onboarding and booking claims remain accurate."
+      "revision": "74a686c6cbe143100d2e17e25ff842287a543f6ff62af7be11c0db45c4859f9e",
+      "note": "Reviewed location selection description against LocationChip: map, country/city and GPS behavior preserved; only the full dialog scroll area changes."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
@@ -54,8 +54,8 @@
       "note": "Reviewed merged native country-name fallback and My places guidance: editorial pages still create no booking, RSVP or My places entry; account booking navigation is unchanged."
     },
     "pricing-and-plans": {
-      "revision": "2b07139ee5c482f69e24595c471d7ae5548825bf723ac44b83cd69334beef287",
-      "note": "Reviewed two-stage hold disclosure, bank-country-only comparison, capture/reversal/refund reconciliation, mismatch choices and legacy quotes against implementation, passing backend/client tests and isolated browser proof. Updated explanation and cited new lifecycle owners/migration."
+      "revision": "ae152229eec8f3ffc965c7aa3b7549217d19fcc79ce879100ce32192304239cc",
+      "note": "Reviewed location popup scrolling: region selection, confirmation and pricing rules remain the same; the entire popup now scrolls together."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
@@ -75,7 +75,7 @@
     }
   },
   "product": {
-    "revision": "ed1fc3653963d45648470383815b9bfadbd8aeed615228e6f11a6c9c618f4b04",
-    "note": "Reviewed the merged main country-name fix alongside completed regional payments and admin location-area details. No code conflicts or cross-feature behavior changes; regenerated the combined support bundle with explicit guide reviews."
+    "revision": "62d355efca54253169866db97d90bb2f464c466a91d00518db67d471a5cc6ef7",
+    "note": "Reviewed popup diff: one bounded scroll area contains heading, current region, GPS errors, controls, map/list and Back. No other product workflows change."
   }
 }

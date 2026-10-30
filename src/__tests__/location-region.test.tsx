@@ -252,15 +252,13 @@ describe('shared selected region and change notification', () => {
   });
 
   it('closes the first-visit prompt after GPS resolves a valid region', async () => {
-    jest
-      .mocked(Location.reverseGeocodeAsync)
-      .mockResolvedValueOnce([
-        {
-          isoCountryCode: 'AM',
-          country: 'Armenia',
-          city: 'Yerevan',
-        } as Location.LocationGeocodedAddress,
-      ]);
+    jest.mocked(Location.reverseGeocodeAsync).mockResolvedValueOnce([
+      {
+        isoCountryCode: 'AM',
+        country: 'Armenia',
+        city: 'Yerevan',
+      } as Location.LocationGeocodedAddress,
+    ]);
     const view = await render(
       <LocationProvider>
         <Probe />
@@ -319,6 +317,29 @@ describe('shared selected region and change notification', () => {
     }
   });
 
+  it('scrolls all dialog content together in map and list modes', async () => {
+    const view = await render(
+      <LocationProvider>
+        <LocationChip startOnMap />
+      </LocationProvider>,
+    );
+    await fireEvent.press(await view.findByText('Germany / Berlin'));
+    const scroll = view.getByTestId('location-dialog-scroll');
+    const expectInsideScroll = (node: typeof scroll) => {
+      let parent = node.parent;
+      while (parent && parent !== scroll) parent = parent.parent;
+      expect(parent).toBe(scroll);
+    };
+    expect(view.getAllByTestId('location-dialog-scroll')).toHaveLength(1);
+    expectInsideScroll(view.getByText('Choose location'));
+    expectInsideScroll(view.getByText('Use my current location'));
+    expectInsideScroll(view.getByText('Use Paris area'));
+    await fireEvent.press(view.getByText('Choose country and city'));
+    expect(view.getAllByTestId('location-dialog-scroll')).toHaveLength(1);
+    expectInsideScroll(view.getByText('Berlin'));
+    expectInsideScroll(view.getByText('Back'));
+  });
+
   it('keeps the location picker open after failure and closes it after a successful GPS retry', async () => {
     jest
       .mocked(Location.requestForegroundPermissionsAsync)
@@ -332,15 +353,13 @@ describe('shared selected region and change notification', () => {
     await fireEvent.press(view.getByText('Use my current location'));
     expect(await view.findByText(/Location access is blocked/)).toBeTruthy();
     expect(view.getByText('Choose location')).toBeTruthy();
-    jest
-      .mocked(Location.reverseGeocodeAsync)
-      .mockResolvedValueOnce([
-        {
-          isoCountryCode: 'AM',
-          country: 'Armenia',
-          city: 'Yerevan',
-        } as Location.LocationGeocodedAddress,
-      ]);
+    jest.mocked(Location.reverseGeocodeAsync).mockResolvedValueOnce([
+      {
+        isoCountryCode: 'AM',
+        country: 'Armenia',
+        city: 'Yerevan',
+      } as Location.LocationGeocodedAddress,
+    ]);
     await fireEvent.press(view.getByText('Use my current location'));
     await waitFor(() => expect(view.queryByText('Choose location')).toBeNull());
     expect(view.getByText('Armenia / Yerevan')).toBeTruthy();
