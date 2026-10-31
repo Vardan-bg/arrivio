@@ -1,5 +1,7 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sql } from '../db';
+import { lockSubscriptionAccount } from '../lib/subscription-pricing';
+import { normalizeBillingCountry } from '../shared/subscription-pricing';
 import { isAdmin } from '../lib/orgs';
 
 /**
@@ -7,8 +9,8 @@ import { isAdmin } from '../lib/orgs';
  * Admin-only (`profiles.is_admin`) — the org-review surface stays
  * `is_admin || is_reviewer`, but these are platform-wide reads.
  *
- * Everything is read-only aggregation over existing tables: no migrations, no
- * writes, no background jobs.
+ * Console reads aggregate existing records. Payment-country corrections and
+ * promotion management are explicit, admin-only mutations.
  */
 
 const QUEUE_STATUSES = ['active', 'paused', 'closed'] as const;
@@ -210,6 +212,8 @@ export async function adminRoutes(app: FastifyInstance) {
 
     const rows = await sql`
       select u.id, u.email, u.created_at,
+        ar.country_code as location_country_code, ar.city as location_area,
+        bc.country_code as payment_country_code, bc.source as payment_country_source,
         p.first_name, p.last_name, p.locale,
         p.is_admin, p.is_reviewer, p.is_queue_owner, p.is_operator,
         (select count(*)::int from tickets t where t.user_id = u.id) as ticket_count,
@@ -221,6 +225,8 @@ export async function adminRoutes(app: FastifyInstance) {
         count(*) over()::int as total_count
       from auth.users u
       left join profiles p on p.id = u.id
+      left join account_regions ar on ar.owner_id = u.id
+      left join account_billing_countries bc on bc.owner_id = u.id
       where (${search}::text is null
         or u.email ilike '%' || ${search} || '%'
         or p.first_name ilike '%' || ${search} || '%'
@@ -230,6 +236,51 @@ export async function adminRoutes(app: FastifyInstance) {
     const total = (rows[0] as { total_count?: number } | undefined)?.total_count ?? 0;
     return { users: rows, total };
   });
+
+  /** Audited correction; uses the same account mutex as checkout and bank finalization. */
+  app.patch<{
+    Params: { userId: string };
+    Body: { countryCode?: unknown; expectedCountryCode?: unknown; reason?: unknown };
+  }>(
+    '/api/admin/users/:userId/payment-country',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const denied = await denyNonAdmin(request, reply);
+      if (denied) return denied;
+      const userId = request.params.userId;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId))
+        return reply.code(400).send({ error: 'invalid_user_id' });
+      const country = normalizeBillingCountry(request.body?.countryCode);
+      const expected = request.body?.expectedCountryCode;
+      const expectedCode = expected === null ? null : normalizeBillingCountry(expected);
+      const reason = typeof request.body?.reason === 'string' ? request.body.reason.trim() : '';
+      if (!country || (expected !== null && !expectedCode) || !reason || reason.length > 500)
+        return reply.code(400).send({ error: 'invalid_country_correction' });
+      const result = await sql.begin(async (tx) => {
+        await lockSubscriptionAccount(tx, userId);
+        const [profile] = await tx`select id from profiles where id=${userId}`;
+        if (!profile) return { error: 'user_not_found', status: 404 };
+        const [current] =
+          await tx`select country_code,source,verified_at from account_billing_countries where owner_id=${userId}`;
+        if ((current?.country_code ?? null) !== expectedCode)
+          return { error: 'payment_country_changed', status: 409 };
+        if (current?.country_code === country) return { bankCountry: current, changed: false };
+        const [pending] =
+          await tx`select id from payment_intents where user_id=${userId} and plan_id is not null
+          and queue_id is null and status in ('pending','processing','authorized') limit 1`;
+        if (pending) return { error: 'payment_in_progress', status: 409 };
+        await tx`insert into account_billing_country_changes(owner_id,actor_id,previous_country_code,previous_source,country_code,reason)
+          values(${userId},${request.userId},${current?.country_code ?? null},${current?.source ?? null},${country},${reason})`;
+        const [bankCountry] =
+          await tx`insert into account_billing_countries(owner_id,country_code,source,verified_at)
+          values(${userId},${country},'admin',now()) on conflict(owner_id) do update set country_code=excluded.country_code,
+          source='admin',payment_intent_id=null,verified_at=now() returning country_code,source,verified_at`;
+        return { bankCountry, changed: true };
+      });
+      if ('error' in result) return reply.code(result.status!).send({ error: result.error });
+      return result;
+    },
+  );
 
   /** Read-only payment-country evidence and bounded history. No provider credentials or raw errors. */
   app.get<{ Params: { userId: string }; Querystring: { limit?: string; offset?: string } }>(
@@ -254,7 +305,7 @@ export async function adminRoutes(app: FastifyInstance) {
       const limit = Math.min(limitInput, 50);
       const [user] = await sql`select id, email from auth.users where id = ${userId}`;
       if (!user) return reply.code(404).send({ error: 'user_not_found' });
-      const [location, bank, payments, counts] = await Promise.all([
+      const [location, bank, payments, counts, changes] = await Promise.all([
         sql`select country_code, city, source, updated_at from account_regions where owner_id=${userId}`,
         sql`select country_code, source, verified_at from account_billing_countries where owner_id=${userId}`,
         sql`select pi.id, pi.order_id, plan.name as plan_name, pi.subscription_kind as kind,
@@ -268,11 +319,14 @@ export async function adminRoutes(app: FastifyInstance) {
           order by pi.created_at desc, pi.id desc limit ${limit} offset ${offset}`,
         sql`select count(*)::int as total from payment_intents
           where user_id=${userId} and plan_id is not null and queue_id is null`,
+        sql`select previous_country_code, country_code, reason, changed_at from account_billing_country_changes
+          where owner_id=${userId} order by changed_at desc, id desc limit 1`,
       ]);
       return {
         user,
         location: location[0] ?? null,
         bankCountry: bank[0] ?? null,
+        lastCountryChange: changes[0] ?? null,
         payments,
         total: counts[0].total,
       };

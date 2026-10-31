@@ -30,6 +30,7 @@ import {
 import {
   EDITORIAL_FIELDS,
   editorialAttemptEstimate,
+  editorialIsOutdated,
   halfYearEnd,
   formatEditorialDate,
   type EditorialCountry,
@@ -1037,6 +1038,11 @@ export function AdminEditorial() {
                       {formatEditorialDate(event.facts.start, 'en')}
                     </ThemedText>
                     <EditorialProcessingTimes timings={event.processing_timings} />
+                    {event.warnings.includes('outdated') || editorialIsOutdated(event) ? (
+                      <ThemedText type="smallBold" themeColor="warning">
+                        {t('editorial.outdated')}
+                      </ThemedText>
+                    ) : null}
                     {event.warnings.length ? (
                       <ThemedText type="small" themeColor="textSecondary">
                         {t('editorial.ui.attentionCount', { count: event.warnings.length })}
@@ -1083,6 +1089,11 @@ export function AdminEditorial() {
                 }
               >
                 <EditorialProcessingTimes timings={editing.processing_timings} />
+                {editorialIsOutdated(editing) && !editing.warnings.includes('outdated') ? (
+                  <ThemedText type="smallBold" themeColor="warning">
+                    {t('editorial.outdated')}
+                  </ThemedText>
+                ) : null}
                 {editing.warnings.length ? (
                   <View style={styles.warning}>
                     <ThemedText type="smallBold">{t('editorial.admin.attention')}</ThemedText>

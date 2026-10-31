@@ -6,6 +6,7 @@ import { EditorialProcessingTimes } from '@/components/editorial-processing-time
 import EditorialEventPage from '@/app/[locale]/news/[id]';
 import {
   editorialCalendar,
+  editorialIsOutdated,
   editorialLocation,
   editorialNarrativeSentences,
   normalizeEditorialSentence,
@@ -137,6 +138,20 @@ it('renders localized editorial copy and omits missing fields, prices and all at
   expect(content.getByText('Researchers gather to discuss astronomy. Researchers.')).toBeTruthy();
   expect(content.queryByText('editorial.fields.importance')).toBeNull();
   expect(content.queryByText('editorial.perspective')).toBeNull();
+});
+it('treats date-only events as current through their day and timed events by their end', () => {
+  const dateOnly = {
+    ...event,
+    facts: { ...event.facts, start: '2026-10-30', end: '2026-10-30' },
+  };
+  expect(editorialIsOutdated(dateOnly, new Date('2026-10-30T23:59:00Z'))).toBe(false);
+  expect(editorialIsOutdated(dateOnly, new Date('2026-10-31T00:00:00Z'))).toBe(true);
+  const timed = {
+    ...event,
+    facts: { ...event.facts, start: '2026-10-30T10:00:00Z', end: '2026-10-31T10:00:00Z' },
+  };
+  expect(editorialIsOutdated(timed, new Date('2026-10-31T09:59:00Z'))).toBe(false);
+  expect(editorialIsOutdated(timed, new Date('2026-10-31T10:01:00Z'))).toBe(true);
 });
 it('uses translated editorial address and city in the feed, calendar and SEO', () => {
   const localized = {
@@ -300,6 +315,34 @@ it('loads the searchable article library and saves edits while preserving other 
       'PATCH',
     ),
   );
+});
+it('marks a past draft as outdated in the admin library before publication', async () => {
+  jest.mocked(getEditorialAdmin).mockResolvedValue({
+    settings: { enabled: false, use_system_models: true, daily_limit: 2, daily_attempt_limit: 8 },
+    countries: [],
+    providers: [],
+    sources: [],
+    events: [],
+    runs: [],
+    providerOptions: ['groq'],
+  });
+  jest.mocked(getEditorialEvents).mockResolvedValue({
+    events: [
+      {
+        ...event,
+        facts: { ...event.facts, start: '2026-10-30', end: '2026-10-30' },
+        status: 'draft',
+        published_at: null,
+        warnings: [],
+      },
+    ],
+    total: 1,
+  });
+  const view = await render(<AdminEditorial />);
+  await view.findByText('editorial.ui.schedule');
+  await fireEvent.press(view.getByText('editorial.ui.tabs.library'));
+  await view.findByText('Science Forum');
+  expect(view.getByText('editorial.outdated')).toBeTruthy();
 });
 it('publishes visible draft edits in one request while preserving other language versions', async () => {
   jest.mocked(getEditorialAdmin).mockResolvedValue({

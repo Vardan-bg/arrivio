@@ -898,10 +898,10 @@
     "area": "Current city / area",
     "locationSource": "Location source",
     "locationUpdated": "Location last updated",
-    "bankCountry": "Saved account bank country",
-    "bankSource": "Bank country evidence",
-    "verifiedAt": "Bank country recorded",
-    "match": "Selected country matches the saved bank country",
+    "bankCountry": "Saved payment country",
+    "bankSource": "Payment country source",
+    "verifiedAt": "Payment country recorded",
+    "match": "Selected country matches the payment country",
     "mismatch": "Countries differ",
     "notAvailable": "Not available",
     "loadFailed": "Could not load payment details. Try refreshing.",
@@ -923,7 +923,8 @@
       "gps": "Device location",
       "ip": "IP suggestion confirmed by user",
       "ameria": "Confirmed from a bank payment",
-      "mock": "Simulated bank record (development)"
+      "mock": "Simulated bank record (development)",
+      "admin": "Set by a platform administrator"
     },
     "stage": {
       "pending": "Awaiting bank",
@@ -936,7 +937,17 @@
       "releasePending": "Hold release awaiting confirmation",
       "collected": "Collection confirmed",
       "collectionPending": "Collection awaiting confirmation"
-    }
+    },
+    "locationTag": "Location: {{code}}",
+    "paymentTag": "Payment: {{code}}",
+    "editCountry": "Edit payment country",
+    "countryCode": "Payment country code (e.g. AM)",
+    "correctionReason": "Reason for correction",
+    "saveCountry": "Save payment country",
+    "editHint": "This correction changes future subscription quotes. Existing paid access and location area stay unchanged. Bank country checks still apply at checkout.",
+    "editPending": "Resolve the user’s pending payments or holds before changing the payment country.",
+    "editStale": "The payment country changed while you were editing. Refresh the details and review it again.",
+    "editFailed": "Could not save the payment country. Try again."
   },
   "adminDash": {
     "title": "Platform dashboard",
@@ -2103,6 +2114,7 @@
   "editorial": {
     "badge": "Events",
     "heading": "Events",
+    "outdated": "Outdated",
     "unavailable": "This editorial event is unavailable",
     "organizer": "Organizer",
     "independent": "An independent editorial introduction. Confirm event details with the original source.",
@@ -2148,6 +2160,7 @@
       "country_only": "Only the country is known",
       "time_unknown": "Exact start time is unknown",
       "single_open_data_source": "Only one open-data source has been checked",
+      "outdated": "Event date has passed (published manually)",
       "possible_duplicate": "Possible related event",
       "source_changed": "Source details changed",
       "recheck_unavailable": "Source could not be rechecked",

@@ -60,7 +60,7 @@ it('loads only when opened and distinguishes current area, bank evidence and a p
   expect(getAdminUserPayments).not.toHaveBeenCalled();
   await fireEvent.press(view.getByText('Payment details'));
   expect(await view.findByText('Current city / area: Yerevan / Kentron')).toBeTruthy();
-  expect(view.getByText(/Saved account bank country: United States/)).toBeTruthy();
+  expect(view.getByText(/Saved payment country: United States/)).toBeTruthy();
   expect(view.getByText(/Billing address: not provided by Ameria/)).toBeTruthy();
   expect(view.getByText(/Agreed price: \$2.00/)).toBeTruthy();
   expect(view.getByText(/Maximum temporary hold: \$3.00/)).toBeTruthy();
@@ -79,19 +79,19 @@ it('paginates and refreshes instead of loading an unbounded history', async () =
   await waitFor(() => expect(getAdminUserPayments).toHaveBeenCalledTimes(3));
 });
 it('shows missing data and identifies mock bank evidence', async () => {
-  jest
-    .mocked(getAdminUserPayments)
-    .mockResolvedValue({
-      ...result,
-      location: null,
-      bankCountry: { ...result.bankCountry!, source: 'mock' },
-      payments: [],
-      total: 0,
-    });
+  jest.mocked(getAdminUserPayments).mockResolvedValue({
+    ...result,
+    location: null,
+    bankCountry: { ...result.bankCountry!, source: 'mock' },
+    payments: [],
+    total: 0,
+  });
   const view = await render(<AdminUserPaymentDetails userId="a" />);
   await fireEvent.press(view.getByText('Payment details'));
   expect(await view.findByText('Current city / area: Not available')).toBeTruthy();
-  expect(view.getByText('Bank country evidence: Simulated bank record (development)')).toBeTruthy();
+  expect(
+    view.getByText('Payment country source: Simulated bank record (development)'),
+  ).toBeTruthy();
   expect(view.getByText('No subscription payments for this user.')).toBeTruthy();
   expect(view.queryByText('Countries differ')).toBeNull();
 });

@@ -23,15 +23,15 @@ export async function getAccountRegion(userId: string, tx: ISql = sql): Promise<
   };
 }
 
-/** Bank evidence is independent of discovery location. No row means not yet verified. */
+/** Saved payment country comes from bank evidence or an audited admin correction. */
 export async function getBillingCountry(userId: string, tx: ISql = sql): Promise<string | null> {
   const [row] = await tx<{ country_code: string }[]>`
     select country_code from account_billing_countries where owner_id = ${userId}
-      and (source = 'ameria' or ${config.paymentProvider === 'mock'})`;
+      and (source in ('ameria', 'admin') or ${config.paymentProvider === 'mock'})`;
   return row?.country_code ?? null;
 }
 
-/** Bank evidence wins; until available use the confirmed region, then a display-only hint.
+/** Saved payment country wins; otherwise use the confirmed region, then a display-only hint.
  * Checkout never supplies a hint: it still requires a confirmed account region.
  */
 export async function getSubscriptionPricingCountry(

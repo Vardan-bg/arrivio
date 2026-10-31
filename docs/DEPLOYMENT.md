@@ -286,7 +286,10 @@ legacy authorization is released rather than stranded. New starts explicitly use
 two_step. Deploy without overlapping old checkout servers after the merchant mode
 switch; older servers do not know how to recover new holds. To roll back, stop new
 starts, drain/reconcile all outstanding two-step intents, and retain audit columns.
-No destructive down migration is required.
+No destructive down migration is required. Admin correction additionally requires
+20261107000500_admin_payment_country.sql. Apply it before the new admin reader/writer.
+Before rolling back to code without source=admin support, explicitly reconcile
+admin-sourced countries; retain the correction audit.
 
 AMERIA_TEST_OVERRIDE=true fixes payments to 10 AMD and cannot verify USD holds;
 new bank checkout rejects that combination. Use mock checkout for ordinary local

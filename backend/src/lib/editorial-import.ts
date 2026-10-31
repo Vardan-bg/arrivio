@@ -802,16 +802,17 @@ export async function publishEditorialDraft(
         { raw_facts: EditorialFacts }[]
       >`select raw_facts from editorial_event_sources where event_id=${id} limit 1`;
       const cycle = await currentEditorialCycle();
-      if (
-        event.cycle_id !== cycle.id ||
-        !source ||
-        candidateRejection(
-          { ...source.raw_facts, ...event.facts, description: source.raw_facts.description },
-          new Date(),
-          cycle.ends_on,
-        )
-      )
-        return 'ineligible';
+      const rejection =
+        event.cycle_id !== cycle.id || !source
+          ? 'ineligible'
+          : candidateRejection(
+              { ...source.raw_facts, ...event.facts, description: source.raw_facts.description },
+              new Date(),
+              cycle.ends_on,
+            );
+      // An admin may deliberately publish an event whose date has passed; it stays marked outdated.
+      if (rejection && rejection !== 'past') return 'ineligible';
+      const outdated = rejection === 'past';
       const [country] =
         await tx`select enabled from editorial_countries where code=${event.country_code} for update`;
       if (!country?.enabled) return 'cycle_complete';
@@ -826,7 +827,9 @@ export async function publishEditorialDraft(
       );
       if (!generated.translations.en) throw new Error('english_required');
       // Hold the row until the visible edits and publication commit together.
-      await tx`update editorial_events set translations=${tx.json(generated.translations as never)},category=${generated.category},topic=${generated.topic},status='published',published_at=now(),updated_at=now() where id=${id}`;
+      await tx`update editorial_events set translations=${tx.json(generated.translations as never)},category=${generated.category},topic=${generated.topic},status='published',published_at=now(),updated_at=now(),
+        warnings=case when ${outdated} and not ('outdated'=any(warnings)) then array_append(warnings,'outdated') else warnings end
+        where id=${id}`;
       return null;
     });
   } finally {

@@ -15,7 +15,7 @@
     },
     "change-attendance-reminders": {
       "revision": "ae5271304c7047dbcc987ab48615708307a5c7063de1ed5f21267c879e17e6a1",
-      "note": "Reviewed the attendance route diff: only public discovery opts into editorial display records. Reminder configuration, recipients and delivery routes are unchanged; external articles create no registrations or notices."
+      "note": "Reviewed the merged attendance diff: only public discovery opts into editorial display records; reminders, recipients and delivery are unchanged, and external articles create no registrations or notices."
     },
     "send-attendance-update": {
       "revision": "cc936f7338e7ac0fc0db3b7c8f2ee714b800a8e180d9332db4dc56f4f0921c64",
@@ -26,16 +26,16 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "8d4d8f7db3c57c1b7856482e9d9c4074fdba8a41075ca4a3f66e64b2b35f4877",
-      "note": "Reviewed localized editorial location rendering. Public event discovery, filters and external-event limitations are unchanged; only address and city now follow the article language."
+      "revision": "8f2b40dd1624d83d5f4692b242ab2daf1e1a1addef9b0e68dfb80acd2fe4e9e6",
+      "note": "Reviewed the final public behavior: outdated editorial content has no public badge and no attendance actions; admin warning markers are not exposed in public cards or pages."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
       "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
     },
     "app-roles": {
-      "revision": "b18e80eb798f5f9205bf45f7a19bc2a6a0520ee51736d6a2adf43e1d35ef5c52",
-      "note": "Reviewed editorial location translation. Independent articles remain admin-managed, belong to no organizer account and are not an ordinary creation option; role behavior is unchanged."
+      "revision": "69f94d40716192e2baf903e6402e6c1553a899a70db502dfde9d11b09c744b58",
+      "note": "Reviewed the manual publish exception. Only platform admins can publish editorial drafts, including deliberately outdated ones; customer, owner, operator and reviewer permissions are unchanged."
     },
     "account-and-booking": {
       "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
@@ -51,11 +51,11 @@
     },
     "find-my-bookings": {
       "revision": "0d4b626d0f96dbf0451e0c453389b31174b61bd10bf4291999de358946e75c2b",
-      "note": "Reviewed editorial location translation. External articles still create no booking, RSVP, ticket or My places entry; user records are unaffected."
+      "note": "Reviewed the admin-only outdated marker. Past editorial articles still create no booking, RSVP, ticket or My places entry; public article/card behavior is unchanged."
     },
     "pricing-and-plans": {
-      "revision": "ae152229eec8f3ffc965c7aa3b7549217d19fcc79ce879100ce32192304239cc",
-      "note": "Reviewed location popup scrolling: region selection, confirmation and pricing rules remain the same; the entire popup now scrolls together."
+      "revision": "af42596354a509729ab4e772d15f3a50dee9cb7b4c218f3c51c98d00899c1d7b",
+      "note": "Reviewed the popup scroll change alongside the existing reviewed payment-country guide updates. The whole popup scrolls; location confirmation, GPS failures and subscription pricing behavior remain unchanged."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
@@ -66,16 +66,16 @@
       "note": "Reviewed web SDK lifecycle and regression evidence: the backend supplies the account email, and it is now reapplied on session loaded after restoration. Email state is cleared on reset and never reapplied while hidden or after logout; account isolation is unchanged."
     },
     "editorial-events": {
-      "revision": "56a79a9e87822228a2552ef6696d3597eca0306a6952a7181eaf1ce23c9a6e1c",
-      "note": "Reviewed the final editorial contract, calendar/feed/SEO location and title behavior, punctuation normalization, and public event-card integration. Verified translated Hindi title/address, stable source URLs, and legacy 2–3 sentence composition; regression tests cover detail pages, punctuation, calendar descriptions and country-only cards."
+      "revision": "f700598e39a7074490c39a2e1211dcd0f7bf8c48fe1d84e7d054507ade1d18ff",
+      "note": "Verified the final admin-only outdated treatment: past drafts show Outdated in the admin library and editor before publish, manual publish adds the persisted outdated marker, and no public Outdated label is rendered. Other eligibility failures still block publication."
     },
     "platform-administration": {
-      "revision": "181a718b894bb7840019c07769a00330e06dd6809566f3e6d39f21eadbd1ad53",
-      "note": "Reviewed new Users > Payment details against admin-gated SQL endpoint, safe bounded history and current location-area fields. Added billing-address limitation, mock evidence, pending/confirmed outcomes and read-only behavior. Verified desktop and phone browser render and permission/pagination regressions."
+      "revision": "61d0e2daef236a86137e7e6cc5bc35ad8499cfb55b8bbc64450092f5f94793a6",
+      "note": "Reviewed always-visible Location/Payment tags, missing-country dashes, explicit correction form, admin permissions, reason/audit, stale-edit handling and tag refresh. Browser proof covered save payload and phone layout with isolated API responses; DB regressions covered real persistence."
     }
   },
   "product": {
-    "revision": "b4dd8269bc0986eeaa7acf1bf5e6d55b4d816ab1bc665421b4b557b7b511e9db",
-    "note": "Reviewed final editorial, shared topbar and UI-locale changes plus the source-discovery fix. Booking, attendance registration, payment and admin permissions are unchanged outside the reviewed editorial path."
+    "revision": "71d0388a1e5a3c70987ddcac0c344c59da4e8f8d6cb66d43d19f8b2b1a5eb395",
+    "note": "Reviewed the admin-only outdated-label correction. Public editorial pages and cards are unchanged; only the admin can see the outdated draft/published marker and choose to publish."
   }
 }

@@ -122,8 +122,11 @@ in the run journal. Older articles show that timing was not recorded; no estimat
 are backfilled. This uses existing private JSON storage and requires no new migration.
 
 Drafts are editable. **Published facts, text, dates and venue are immutable and are
-not automatically rechecked**, including reschedules and cancellations. Visibility
-and indexing remain admin controls. No publication-rights verification is claimed.
+not automatically rechecked**, including reschedules and cancellations. An admin may
+explicitly publish a past draft: it receives an `outdated` warning marker and an
+admin-only Outdated label, while all other hard eligibility failures still block publication.
+Visibility and indexing remain admin controls. No publication-rights verification is
+claimed.
 
 ## Languages
 

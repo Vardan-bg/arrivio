@@ -213,6 +213,13 @@ export function editorialLocation(event: EditorialEvent, locale: string) {
   };
 }
 
+/** True once the event has finished; date-only ends stay current through that whole day. */
+export function editorialIsOutdated(event: EditorialEvent, now = new Date()): boolean {
+  const end = event.facts.end ?? event.facts.start;
+  if (end.length === 10) return end < now.toISOString().slice(0, 10);
+  return Date.parse(end) < now.getTime();
+}
+
 /** Date-only values stay date-only: never turn unknown local time into midnight UTC. */
 export function formatEditorialDate(value: string, locale: string): string {
   return new Date(`${value.slice(0, 10)}T12:00:00Z`).toLocaleDateString(locale, {

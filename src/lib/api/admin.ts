@@ -73,6 +73,10 @@ export type AdminUserRow = {
   is_reviewer: boolean | null;
   is_queue_owner: boolean | null;
   is_operator: boolean | null;
+  location_country_code: string | null;
+  location_area: string | null;
+  payment_country_code: string | null;
+  payment_country_source: 'ameria' | 'mock' | 'admin' | null;
   ticket_count: number;
   active_tickets: number;
   org_name: string | null;
@@ -195,7 +199,17 @@ export type AdminUserPayments = {
     source: 'manual' | 'gps' | 'ip';
     updated_at: string;
   } | null;
-  bankCountry: { country_code: string; source: 'ameria' | 'mock'; verified_at: string } | null;
+  bankCountry: {
+    country_code: string;
+    source: 'ameria' | 'mock' | 'admin';
+    verified_at: string;
+  } | null;
+  lastCountryChange?: {
+    previous_country_code: string | null;
+    country_code: string;
+    reason: string;
+    changed_at: string;
+  } | null;
   payments: AdminPaymentRow[];
   total: number;
 };
@@ -222,5 +236,15 @@ export type AdminPaymentRow = {
 export function getAdminUserPayments(userId: string, offset = 0, limit = 10) {
   return apiFetch<AdminUserPayments>(
     `/api/admin/users/${encodeURIComponent(userId)}/payments?limit=${limit}&offset=${offset}`,
+  );
+}
+
+export function updateAdminUserPaymentCountry(
+  userId: string,
+  input: { countryCode: string; expectedCountryCode: string | null; reason: string },
+) {
+  return apiFetch<{ bankCountry: NonNullable<AdminUserPayments['bankCountry']>; changed: boolean }>(
+    `/api/admin/users/${encodeURIComponent(userId)}/payment-country`,
+    { method: 'PATCH', body: input },
   );
 }

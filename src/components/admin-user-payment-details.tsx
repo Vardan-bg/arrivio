@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
+import { AdminPaymentCountryEditor } from '@/components/admin-payment-country-editor';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -22,7 +23,13 @@ function paymentStage(row: AdminPaymentRow) {
   return row.status;
 }
 
-export function AdminUserPaymentDetails({ userId }: { userId: string }) {
+export function AdminUserPaymentDetails({
+  userId,
+  onCountryUpdated,
+}: {
+  userId: string;
+  onCountryUpdated?: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const [expanded, setExpanded] = useState(false);
@@ -125,7 +132,7 @@ export function AdminUserPaymentDetails({ userId }: { userId: string }) {
                 label={t('adminPayments.verifiedAt')}
                 value={date(data.bankCountry?.verified_at)}
               />
-              {data.bankCountry?.source === 'ameria' && data.location && (
+              {data.bankCountry && data.bankCountry.source !== 'mock' && data.location && (
                 <ThemedText
                   type="smallBold"
                   style={{
@@ -142,6 +149,20 @@ export function AdminUserPaymentDetails({ userId }: { userId: string }) {
                   )}
                 </ThemedText>
               )}
+              {data.lastCountryChange && (
+                <Field
+                  label={t('adminPayments.correctionReason')}
+                  value={data.lastCountryChange.reason}
+                />
+              )}
+              <AdminPaymentCountryEditor
+                userId={userId}
+                currentCountry={data.bankCountry?.country_code ?? null}
+                onSaved={() => {
+                  refresh();
+                  onCountryUpdated?.();
+                }}
+              />
               <ThemedText type="smallBold">{t('adminPayments.history')}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 {t('adminPayments.historyHint')}

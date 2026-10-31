@@ -429,6 +429,25 @@ describe('editorial publication and admin boundary', () => {
     expect((await runEditorialImport({ country: 'ZX', facts: facts() })).status).toBe('skipped');
     expect(ai.chatWithProvider).toHaveBeenCalledTimes(2);
   });
+  it('lets an admin publish a past draft with an outdated marker', async () => {
+    const result = await runEditorialImport({ preview: true, country: 'ZX', facts: facts() });
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    await sql`update editorial_events set facts = facts || ${sql.json({ start: yesterday, end: yesterday })} where id=${result.eventId!}`;
+    const response = await (
+      await getApp()
+    ).inject({
+      method: 'PATCH',
+      url: `/api/admin/editorial/events/${result.eventId!}`,
+      headers: auth(token),
+      payload: { status: 'published' },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    const [event] =
+      await sql`select status,published_at,warnings from editorial_events where id=${result.eventId!}`;
+    expect(event.status).toBe('published');
+    expect(event.published_at).not.toBeNull();
+    expect(event.warnings).toContain('outdated');
+  });
   it('writes an event with an empty source description and exposes its timing only to admins', async () => {
     const result = await runEditorialImport({
       country: 'ZX',
