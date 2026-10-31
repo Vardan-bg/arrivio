@@ -12,6 +12,7 @@ import {
   LifeBuoy,
   List,
   Megaphone,
+  Tag,
   Users,
   ChevronDown,
 } from 'lucide-react-native';
@@ -45,6 +46,7 @@ const navigation = [
     group: 'operations',
     items: [
       { id: 'promotions', icon: Megaphone },
+      { id: 'pricing', icon: Tag },
       { id: 'support', icon: LifeBuoy },
     ],
   },

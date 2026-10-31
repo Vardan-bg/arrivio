@@ -16,6 +16,7 @@ import { config } from '../config';
 import { BASE_URLS, chatWithProvider, resolveAiProviders, type AiProvider } from './ai';
 import { encryptSecret, decryptSecret } from './attendance-secrets';
 import { translateTexts } from './textTranslate';
+import { reportHeartbeat } from './heartbeat';
 import {
   candidateRejection,
   candidateWarnings,
@@ -745,6 +746,7 @@ export function startEditorialScheduler(log: FastifyBaseLogger) {
     if (active) return;
     active = true;
     void (async () => {
+      let failed = false;
       try {
         const settings = await editorialSettings();
         if (!settings.enabled) return;
@@ -762,8 +764,10 @@ export function startEditorialScheduler(log: FastifyBaseLogger) {
             'editorial discovery attempt',
           );
       } catch {
+        failed = true;
         log.warn('editorial discovery unavailable');
       } finally {
+        reportHeartbeat('editorial', failed ? 'fail' : 'ok');
         active = false;
       }
     })();

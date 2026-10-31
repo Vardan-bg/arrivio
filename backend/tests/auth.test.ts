@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 
 import { auth, cleanupFixture, closeApp, registerUser, getApp, login } from './helpers';
 import { sql } from '../src/db';
+import { POLICY_VERSIONS } from '../src/shared/legal';
 
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
 
@@ -58,7 +59,13 @@ describe('auth', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/auth/signup',
-      payload: { email, password },
+      payload: {
+        email,
+        password,
+        acceptedTerms: true,
+        termsVersion: POLICY_VERSIONS.terms,
+        privacyVersion: POLICY_VERSIONS.privacy,
+      },
     });
     expect(res.statusCode).toBe(409);
   });

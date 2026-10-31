@@ -4,6 +4,7 @@ import { emailConfigured, formatInZone } from './email';
 import { emailCopy, normalizeEmailLocale } from './email-copy';
 import { dispatchNotification } from './notify';
 import { dispatchAttendancePending } from './attendance-delivery';
+import { reportHeartbeat } from './heartbeat';
 
 /**
  * Booking reminders (J1).
@@ -198,8 +199,10 @@ export function startReminderScheduler(log: {
       if (result.enqueued || result.sent || result.failed) {
         log.info(result, 'reminder pass');
       }
+      reportHeartbeat('reminders');
     } catch (error) {
       log.warn({ error }, 'reminder pass failed');
+      reportHeartbeat('reminders', 'fail');
     }
   };
   timer = setInterval(() => void tick(), TICK_MS);

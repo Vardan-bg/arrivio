@@ -9,6 +9,7 @@ import { AttndioLogo } from '@/components/attndio-logo';
 import { HeaderLeft } from '@/components/header-left';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
 import { LocationChip } from '@/components/location-chip';
+import { StoreBadges } from '@/components/store-badges';
 import { NoIndexHead } from '@/components/no-index-head';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -82,6 +83,7 @@ export default function AppLayout() {
             >
               <HeaderLeft />
               {showsLocationChip(pathname) && <LocationChip />}
+              {showsLocationChip(pathname) && <StoreBadges variant="compact" />}
             </View>
           ),
         }}
@@ -112,6 +114,10 @@ export default function AppLayout() {
         <Stack.Screen
           name="account/subscription"
           options={{ title: t('account.subscription'), headerBackTitle: t('common.back') }}
+        />
+        <Stack.Screen
+          name="account/security"
+          options={{ title: t('account.security.title'), headerBackTitle: t('common.back') }}
         />
         <Stack.Screen
           name="user/watches"

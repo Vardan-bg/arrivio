@@ -442,6 +442,72 @@ export function monitorCredentialsEmail(input: MonitorCredentialsInput): Mail {
   };
 }
 
+export type PasswordResetInput = {
+  to: string | null;
+  locale?: string | null;
+  resetUrl: string;
+};
+
+export function passwordResetEmail(input: PasswordResetInput): Mail {
+  const copy = emailCopy(input.locale);
+  return {
+    to: input.to,
+    subject: copy.passwordResetSubject,
+    ...renderEmail({
+      locale: input.locale,
+      heading: copy.passwordResetHeading,
+      preview: copy.passwordResetSubject,
+      paragraphs: [copy.passwordResetBody],
+      action: { url: input.resetUrl, label: copy.resetPassword },
+      note: copy.passwordResetExpiry,
+    }),
+  };
+}
+
+export type PasswordChangedInput = {
+  to: string | null;
+  locale?: string | null;
+};
+
+export function passwordChangedEmail(input: PasswordChangedInput): Mail {
+  const copy = emailCopy(input.locale);
+  return {
+    to: input.to,
+    subject: copy.passwordChangedSubject,
+    ...renderEmail({
+      locale: input.locale,
+      heading: copy.passwordChangedHeading,
+      preview: copy.passwordChangedSubject,
+      paragraphs: [copy.passwordChangedBody],
+      note: copy.passwordChangedIgnore,
+    }),
+  };
+}
+
+export type AccountDeletedInput = {
+  to: string | null;
+  locale?: string | null;
+  hadPaidSubscription: boolean;
+};
+
+export function accountDeletedEmail(input: AccountDeletedInput): Mail {
+  const copy = emailCopy(input.locale);
+  return {
+    to: input.to,
+    subject: copy.accountDeletedSubject,
+    ...renderEmail({
+      locale: input.locale,
+      heading: copy.accountDeletedHeading,
+      preview: copy.accountDeletedSubject,
+      paragraphs: [
+        copy.accountDeletedBody,
+        ...(input.hadPaidSubscription ? [copy.accountDeletedPaid] : []),
+      ],
+      note: copy.accountDeletedContact,
+    }),
+  };
+}
+
 export type NotificationEmailInput = {
   to: string;
   /** Recipient locale (`profiles.locale`); the title/content are built in the

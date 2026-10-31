@@ -248,3 +248,114 @@ export function updateAdminUserPaymentCountry(
     { method: 'PATCH', body: input },
   );
 }
+
+export type AdminPricingBand = {
+  id: string;
+  label: string;
+  coefficient: number;
+  isDefault: boolean;
+  sortOrder: number;
+};
+
+export type AdminPricingOverride = {
+  id: string;
+  planId: string;
+  countryCode: string | null;
+  amount: number;
+  label: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  enabled: boolean;
+};
+
+export type AdminPricingDiscount = {
+  id: string;
+  code: string;
+  label: string | null;
+  kind: 'percent' | 'amount';
+  value: number;
+  planId: string | null;
+  subscriptionKind: 'owner' | 'consumer' | null;
+  countryCodes: string[];
+  startsAt: string | null;
+  endsAt: string | null;
+  maxRedemptions: number | null;
+  priority: number;
+  enabled: boolean;
+  redemptions: number;
+  createdAt: string;
+};
+
+export type AdminPricing = {
+  version: string;
+  discountsEnabled: boolean;
+  bands: AdminPricingBand[];
+  countryBands: Record<string, string>;
+  overrides: AdminPricingOverride[];
+  discounts: AdminPricingDiscount[];
+  plans: { id: string; name: string; kind: string; price_monthly: number | string }[];
+};
+
+export function getAdminPricing() {
+  return apiFetch<AdminPricing>('/api/admin/pricing');
+}
+
+export function saveAdminPricingBands(input: {
+  bands: AdminPricingBand[];
+  countryBands: Record<string, string>;
+}) {
+  return apiFetch<{ ok: boolean; version: string }>('/api/admin/pricing/bands', {
+    method: 'PUT',
+    body: input,
+  });
+}
+
+export function createAdminPricingOverride(input: Record<string, unknown>) {
+  return apiFetch<{ id: string }>('/api/admin/pricing/overrides', {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function updateAdminPricingOverride(id: string, input: Record<string, unknown>) {
+  return apiFetch<{ ok: boolean }>(`/api/admin/pricing/overrides/${id}`, {
+    method: 'PATCH',
+    body: input,
+  });
+}
+
+export function deleteAdminPricingOverride(id: string) {
+  return apiFetch<{ ok: boolean }>(`/api/admin/pricing/overrides/${id}`, { method: 'DELETE' });
+}
+
+export function updateAdminPricingConfig(input: { discountsEnabled: boolean }) {
+  return apiFetch<{ ok: boolean; version: string }>('/api/admin/pricing/config', {
+    method: 'PATCH',
+    body: input,
+  });
+}
+
+export function createAdminPricingDiscount(input: Record<string, unknown>) {
+  return apiFetch<{ id: string }>('/api/admin/pricing/discounts', {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function updateAdminPricingDiscount(id: string, input: Record<string, unknown>) {
+  return apiFetch<{ ok: boolean }>(`/api/admin/pricing/discounts/${id}`, {
+    method: 'PATCH',
+    body: input,
+  });
+}
+
+export function deleteAdminPricingDiscount(id: string) {
+  return apiFetch<{ ok: boolean }>(`/api/admin/pricing/discounts/${id}`, { method: 'DELETE' });
+}
+
+export function saveAdminPricingPlans(plans: { id: string; priceMonthly: number }[]) {
+  return apiFetch<{ ok: boolean; version: string }>('/api/admin/pricing/plans', {
+    method: 'PUT',
+    body: { plans },
+  });
+}

@@ -187,7 +187,34 @@
     "errInvalidCredentials": "Incorrect email or password.",
     "errEmailTaken": "That email is already registered. Try signing in instead.",
     "errPasswordTooShort": "Password must be at least 6 characters.",
-    "checkEmail": "Check your email to confirm your account before signing in."
+    "checkEmail": "Check your email to confirm your account before signing in.",
+    "forgotPassword": "Forgot password?",
+    "forgotTitle": "Reset your password",
+    "forgotBody": "Enter the email address for your attnd.io account. If an account exists, we will send a single-use link that expires in 60 minutes.",
+    "sendResetLink": "Send reset link",
+    "forgotSent": "Check your email",
+    "forgotSentHint": "If an account exists for that address, a reset link is on its way. The link expires in 60 minutes and can be used once.",
+    "backToSignIn": "Back to sign in",
+    "resetTitle": "Choose a new password",
+    "resetBody": "Enter a new password for your account. The reset link can be used only once.",
+    "resetPassword": "Set new password",
+    "resetDone": "Your password has been changed. Sign in with the new password.",
+    "resetExpiry": "The link expires 60 minutes after it was requested.",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "accountDeleted": "Your account was deleted. You can create a new account or sign in with another one.",
+    "termsAgree": "I agree to the Terms of Service and Privacy Policy.",
+    "termsLink": "Terms",
+    "privacyLink": "Privacy",
+    "registrationLink": "Registration policy",
+    "errTermsRequired": "Accept the Terms and Privacy Policy to create an account.",
+    "errSessionExpired": "Your session expired. Sign in again.",
+    "errPasswordMismatch": "The passwords do not match.",
+    "errPasswordUnchanged": "Choose a password different from the current one.",
+    "errConfirmationMismatch": "Type the account email exactly to confirm deletion.",
+    "errInvalidToken": "This reset link is invalid or has expired. Request a new one.",
+    "errRateLimited": "Too many attempts. Wait a few minutes and try again.",
+    "errAdminDelete": "Admin and reviewer accounts must be deleted by the platform team. Contact support."
   },
   "role": {
     "owner": "Owner",
@@ -260,6 +287,13 @@
     "addQueue": "Add queue",
     "planFree": "Free",
     "planPremium": "Premium"
+  },
+  "store": {
+    "getApp": "Get the app",
+    "googlePlay": "Google Play",
+    "appStore": "App Store",
+    "getOnAndroid": "Get it on Google Play",
+    "getOnIos": "Download on the App Store"
   },
   "attendance": {
     "capacity": "Capacity: {{count}}",
@@ -726,8 +760,10 @@
         "hold_consent_required": "Review the temporary hold amount and start checkout again.",
         "two_step_sandbox_override": "Bank checkout is unavailable with the fixed test amount. Use the mock checkout for local testing.",
         "invalid_region": "Choose a valid region.",
+        "payments_unavailable": "Paid plans are not available yet. Please try again later.",
         "load_failed": "Could not load current plans. Refresh this page to try again.",
-        "payment_failed": "Could not start payment. Try again."
+        "payment_failed": "Could not start payment. Try again.",
+        "discount_limit_reached": "This discount has reached its limit. Review the updated price and try again."
       }
     },
     "billing": {
@@ -749,14 +785,39 @@
       "consumer": "Personal"
     },
     "kindDesc": {
-      "owner": "For organizations: unlimited queues, lower commission, analytics.",
+      "owner": "For organizations: queues, events, analytics and team tools.",
       "consumer": "For you: personal best-time windows, reminders, and freed-slot alerts."
+    },
+    "payments": {
+      "unavailableTitle": "Subscriptions are not available yet — coming soon",
+      "unavailableBody": "Paid plans cannot be started right now. The free plan stays fully usable in the meantime."
+    },
+    "security": {
+      "title": "Account security",
+      "subtitle": "Change your password or permanently delete your account.",
+      "changePassword": "Change password",
+      "changePasswordHint": "Changing your password invalidates other API sessions; other devices sign in again on their next app start.",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "savePassword": "Save new password",
+      "passwordChanged": "Password changed. Other API sessions were invalidated.",
+      "deleteTitle": "Delete account",
+      "deleteBody": "This permanently deletes your account and profile. Bookings you made with other organizers stay with them and show as a deleted user.",
+      "deleteOwnerWarning": "You own an organization. Deleting your account also deletes the organization, its queues and events, and bookings made in those queues. Export anything you need first.",
+      "deleteRetention": "Payment and financial records, fraud-prevention records and a minimal consent/deletion audit may be kept as described in the Privacy Policy. Active paid periods are not refunded.",
+      "deletePassword": "Current password",
+      "deleteConfirmation": "Type {{email}} to confirm",
+      "deleteButton": "Permanently delete account"
+    },
+    "discounts": {
+      "priceBreakdown": "List {{list}} · you save {{saved}}"
     }
   },
   "features": {
     "title": "Subscription features",
     "subtitle": "What the attnd.io Personal and Business plans include.",
-    "seoDescription": "attnd.io subscription plans: smart reminders, freed-slot alerts, analytics, lower fees and team tools.",
+    "seoDescription": "attnd.io subscription plans: smart reminders, freed-slot alerts, analytics and team tools.",
     "learnMore": "What's included",
     "readDetails": "Read details about what's inside",
     "cta": "See plans",
@@ -767,7 +828,7 @@
       "q2": "Is attnd.io free?",
       "a2": "Yes. Browsing, booking a slot and creating a queue are free. The Personal and Business plans are optional and unlock extra features.",
       "q3": "What do the Personal and Business plans include?",
-      "a3": "Personal adds a time forecast for your visit, booking reminders and freed-slot alerts. Business adds unlimited queues, analytics, team tools and lower commission rates.",
+      "a3": "Personal adds a time forecast for your visit, booking reminders and freed-slot alerts. Business adds unlimited queues, analytics, team tools and a reduced commission rate for when ticket payments are enabled.",
       "q4": "Do I pay for tickets through attnd.io?",
       "a4": "No. If a queue is paid, you pay the organizer at the venue. attnd.io does not process ticket payments."
     },
@@ -799,7 +860,7 @@
     "owner": {
       "title": "Business",
       "intro": "For organizations that run queues.",
-      "seoDescription": "attnd.io Business: unlimited queues, analytics, team and operator tools, and lower per-ticket fees.",
+      "seoDescription": "attnd.io Business: unlimited queues, analytics, and team and operator tools.",
       "unlimitedQueues": {
         "title": "Unlimited queues",
         "desc": "Run as many queues and services as you need."
@@ -809,8 +870,8 @@
         "desc": "Volume, revenue, check-in rate and per-operator workload."
       },
       "rates": {
-        "title": "Lower commission",
-        "desc": "Reduced commission and flat fee on paid queues."
+        "title": "Reduced commission rate",
+        "desc": "A lower commission and flat fee for paid queues when ticket payments are enabled. attnd.io does not currently process ticket payments."
       },
       "team": {
         "title": "Operators & assignments",
@@ -1184,7 +1245,7 @@
     "subscription": "Subscription",
     "upgrade": "Upgrade to Premium",
     "currentPlan": "Current plan: {{plan}}",
-    "commissionRate": "Commission: {{rate}}% + ${{fee}}/ticket",
+    "commissionRate": "Commission rate: {{rate}}% + ${{fee}}/ticket (applies when ticket payments are enabled)",
     "analytics": "Analytics",
     "analyticsFreeTitle": "Dashboard",
     "analyticsPremiumTitle": "Premium Analytics",
@@ -2395,7 +2456,8 @@
       "languages": "Languages",
       "discovery": "Discovery health",
       "promotions": "Promotions",
-      "support": "Support bots"
+      "support": "Support bots",
+      "pricing": "Pricing"
     },
     "hints": {
       "overview": "A clear view of activity, subscriptions and platform health.",
@@ -2407,8 +2469,353 @@
       "languages": "Manage interface languages, translations and publishing.",
       "discovery": "Check crawler access and search discovery signals.",
       "promotions": "Manage subscription offers and campaigns.",
-      "support": "Configure the platform’s support assistants."
+      "support": "Configure the platform’s support assistants.",
+      "pricing": "Control regional prices, fixed overrides and discount codes."
     },
     "switchSection": "Change admin section"
+  },
+  "legal": {
+    "title": "Legal & privacy",
+    "summary": "The rules, policies and data practices that apply when you use attnd.io as a customer, organizer or operator.",
+    "effective": "Effective {{date}}",
+    "operatorTitle": "Operator",
+    "contactLine": "Contact: {{email}}",
+    "governingLaw": "Governing law: {{jurisdiction}}",
+    "otherDocuments": "Other documents",
+    "allDocuments": "All legal documents",
+    "openDocument": "Read the document",
+    "authoritativeNote": "Translations are provided for convenience. If a translated version differs from the English version, the English version prevails to the extent permitted by law.",
+    "accountDeletion": {
+      "title": "Account deletion"
+    },
+    "docs": {
+      "privacy": {
+        "title": "Privacy Policy",
+        "summary": "What data attnd.io collects, why, who processes it, how long it is kept and how to exercise your rights.",
+        "sections": {
+          "s1": {
+            "heading": "Scope and controller",
+            "body": "{{entity}} (\"attnd.io\", \"we\", \"us\") operates the attnd.io app and website. This Privacy Policy explains how we handle personal data when you create an account, book a service, reserve a place at an event, join a queue, manage an organization, subscribe to a paid plan or contact support.\n\nFor account, billing and platform data, {{entity}} is the controller. For attendee and booking data collected by an organizer, the organizer is a separate controller and decides why and how that data is used. Organizers must provide their own privacy notice to their customers.\n\nContact: {{email}}."
+          },
+          "s2": {
+            "heading": "Data we collect",
+            "body": "Account data: name, email address, password hash, interface language, account roles (customer, business owner, operator, reviewer or administrator), optional phone number and avatar, and the policies you accepted.\n\nBooking and queue data: the services, time slots, ticket or confirmation codes, queue position, status, check-in and cancellation history, and the organization you interacted with.\n\nAttendance and RSVP data: your RSVP status, guest name, email and phone number when you register as a guest, check-in status, and a manage/recovery credential stored as a hash or encrypted value.\n\nOrganization content: the organization profile, queues, events, service descriptions, opening hours, addresses, coordinates, images, page-builder content and translations that organizers submit.\n\nPayment and subscription data: plan, billing period, amount, currency, payment status, order identifiers, the card issuer country returned by the payment provider, discount code and redemption status. Card numbers and security codes are entered on the payment provider's page and are not stored by attnd.io.\n\nRegion data: the country and city you confirm, and how you supplied it (manual choice, device location or IP suggestion). We do not store a street address or precise coordinates as your account region.\n\nDevice and technical data: push notification token, app version, platform, language, IP address, user agent, request path, response status and timestamps. Application request logs omit URL query values and authorization headers.\n\nSupport data: messages you send through the in-app support chat or support assistant, the account context needed to answer, and support conversation identifiers."
+          },
+          "s3": {
+            "heading": "Data we do not collect",
+            "body": "We do not use advertising networks, sell personal data, or build cross-site behavioural advertising profiles.\n\nWe do not collect precise device location in the background. Device location is used only when you choose the location picker or grant permission for a region suggestion.\n\nWe do not store full card numbers, card security codes or your bank password. Those are handled by the payment provider."
+          },
+          "s4": {
+            "heading": "Why we use data and legal bases",
+            "body": "We use data to create and secure accounts; provide bookings, queues, events and check-in; show organizations and events; process subscriptions and payments; send confirmations, reminders and lifecycle notices; provide support; translate content; prevent fraud, abuse and overloading; diagnose errors; comply with law; and improve the product.\n\nDepending on your location, the legal bases are performance of a contract (providing the service you asked for), legitimate interests (security, fraud prevention, service improvement, and communicating about a booking), consent (optional location, optional support chat, optional marketing if offered), and legal obligation (tax, accounting and lawful requests).\n\nYou can withdraw consent at any time without affecting processing that already happened. Where we rely on legitimate interests, you may object as described below."
+          },
+          "s5": {
+            "heading": "Region, location and regional pricing",
+            "body": "We use your confirmed country and city to show nearby organizations and events, set maps and discovery filters, and calculate a regional subscription price. An IP address can suggest an approximate region; you can correct it. On mobile, a map picker may use the device's location when you ask it to.\n\nFor paid subscriptions, the payment provider reports the card issuer country. That country, together with your confirmed country of use, is used to apply the regional price and to detect a mismatch. A mismatch may cause the payment to be refused or reviewed. The issuer country is not a billing address and does not verify your home address.\n\nMaps and geocoding use OpenStreetMap/Nominatim, and on native devices the system map provider (Apple Maps or Google Maps). IP region suggestions use ipwho.is."
+          },
+          "s6": {
+            "heading": "Sharing and processors",
+            "body": "We share data only as needed to run the service:\n\n• Supabase — database, file storage and authentication infrastructure.\n• Ameria Bank — hosted card payment processing and payment status.\n• Resend — transactional email delivery (confirmations, reminders, security messages).\n• Crisp — optional in-app support chat.\n• AI model providers configured by the operator (for example Google, Groq, OpenRouter, Cloudflare, Mistral, Cohere, NVIDIA or Z.ai) — translating organization content and interface text, and answering support questions. We send only the text needed for the task and do not send passwords or payment credentials.\n• OpenStreetMap/Nominatim and the native map provider — address lookup and map display.\n• ipwho.is — approximate region from an IP address.\n• Expo — push notification delivery.\n\nOrganizers receive the attendee and booking data for their own queues and events. We may also disclose data to professional advisers, authorities or a successor in a merger or acquisition when required or permitted by law, and to protect rights, safety and the integrity of the service.\n\nWe do not share personal data with advertisers."
+          },
+          "s7": {
+            "heading": "International transfers",
+            "body": "Our processors may store or process data in countries other than yours. Where required, we use contractual safeguards such as standard contractual clauses and rely on the processors' security and data-processing terms. Contact us if you want more information about the safeguards for a specific transfer."
+          },
+          "s8": {
+            "heading": "Retention",
+            "body": "Account and profile data is kept while your account exists and is deleted when you delete the account, subject to the exceptions below.\n\nOrganization, queue and event content is kept while the organization or listing exists. Booking, ticket and RSVP records are kept by the organizer's account for as long as needed to run the service and handle disputes. If a customer deletes their account, the booking remains with the organizer but the direct account reference is replaced with a deleted-user marker.\n\nPayment and financial records may be kept after account deletion where needed for accounting, tax, fraud prevention, chargeback handling or legal claims. The user reference is removed where possible.\n\nPassword reset tokens expire after 60 minutes and cannot be reused. Email delivery logs are used for delivery diagnostics and rate limiting and are deleted when the addressed account is deleted. Consent audit records keep the policy versions, time and a one-way email hash. Deletion audit records keep a timestamp and the one-way hash, not the email address.\n\nSupport conversations are retained by Crisp under its settings and our support process. Backups may retain deleted data for a limited rotation period and are not used for any other purpose."
+          },
+          "s9": {
+            "heading": "Your rights and choices",
+            "body": "Depending on where you live, you may have the right to access your personal data, correct it, delete it, restrict or object to certain processing, receive a portable copy, and withdraw consent. You can change your region, language, theme and notification choices in the app.\n\nYou can delete your account in the app: open Settings (the gear icon) → Account security → Delete account. The Account deletion policy explains what is deleted and what is kept.\n\nTo exercise another right, contact {{email}}. We may need to verify your identity before acting. You may also complain to your local data-protection authority. We do not discriminate against you for exercising a privacy right."
+          },
+          "s10": {
+            "heading": "Security",
+            "body": "We use HTTPS, hashed passwords (bcrypt), hashed reset and check-in secrets, access controls, least-privilege backend access review, and redaction of sensitive values from application logs. Payment card data stays with the payment provider.\n\nNo system is completely secure. If you believe your account or a credential has been compromised, change your password, sign out other sessions where available, and contact support immediately."
+          },
+          "s11": {
+            "heading": "Children",
+            "body": "attnd.io is not intended for children under {{minAge}}. We do not knowingly collect personal data from children under that age. If you believe a child has created an account, contact {{email}} so we can delete it."
+          },
+          "s12": {
+            "heading": "Changes and contact",
+            "body": "We may update this policy when the product, vendors or law changes. Material changes will be announced in the app or by email before they take effect where required. The effective date at the top of this page shows the current version.\n\nQuestions, requests and complaints: {{email}}. If you are in the European Economic Area, the United Kingdom or another region with a supervisory authority, you may also contact your local authority."
+          }
+        }
+      },
+      "terms": {
+        "title": "Terms of Service",
+        "summary": "The agreement between you and attnd.io for accounts, bookings, events, subscriptions, acceptable use and liability.",
+        "sections": {
+          "s1": {
+            "heading": "Acceptance",
+            "body": "These Terms of Service are a binding agreement between you and {{entity}} for the attnd.io app, website and related services. By creating an account, using the service or completing a paid subscription, you agree to these Terms, the Privacy Policy, the Registration Policy and, for paid plans, the Subscription & Pricing Policy.\n\nIf you do not agree, do not use the service. If you use attnd.io for a business or organization, you confirm that you have authority to bind that organization."
+          },
+          "s2": {
+            "heading": "Eligibility and capacity",
+            "body": "You must be at least {{minAge}} years old and legally able to enter into a contract. If the law where you live requires a higher age or a guardian's consent, you may use attnd.io only with that consent.\n\nWe may refuse, suspend or withdraw access where we cannot lawfully provide the service, where required by law, or where an account creates a security, fraud or abuse risk."
+          },
+          "s3": {
+            "heading": "Accounts and registration",
+            "body": "You must provide accurate registration information, keep it current, and use only an account you are authorized to use. One person or organization may not maintain multiple accounts to evade limits, bans or discount restrictions.\n\nYou are responsible for your password and for activity under your account. Do not share credentials. Tell us promptly if you suspect unauthorized access. Monitor and operator credentials issued for an entrance console must be protected and rotated if compromised.\n\nThe Registration Policy explains account types, business review, consent records and deletion in more detail."
+          },
+          "s4": {
+            "heading": "Organizations, queues and events",
+            "body": "Business owners may create an organization, queues, services, events, opening hours, locations, capacity, booking rules and public content. You are responsible for the legality, accuracy and completeness of that content, for the services you offer, for any licence or permit, and for honouring bookings you accept.\n\nOrganizations are reviewed before their listings become publicly discoverable. We may request changes, reject a listing, or remove content that is misleading, unlawful or harmful.\n\nYou must not use attendee data for purposes the attendee did not expect, and you must provide your own privacy notice where the law requires one."
+          },
+          "s5": {
+            "heading": "Bookings, RSVPs and the organizer relationship",
+            "body": "A booking or RSVP creates a relationship between you and the organizer, not with attnd.io. The organizer is responsible for the service, venue, schedule, capacity, cancellation, admission, safety and any refund for the booking.\n\nWe provide the technical tools to publish availability, record a booking or RSVP, issue a confirmation, send reminders and check people in. We do not guarantee that an organizer will honour a booking, that an event will take place, or that a queue will run on time.\n\nIf an organizer cancels a date or changes a location, we may send you a notice using the contact details you provided."
+          },
+          "s6": {
+            "heading": "Paid queues and venue payments",
+            "body": "An organizer may mark a queue or service as paid and show a ticket price. That price is set and collected by the organizer at the venue. attnd.io does not process ticket payments, does not hold ticket funds, and is not responsible for a ticket refund, chargeback or payment dispute between you and the organizer.\n\nAny amount shown in the app for a paid queue is informational. Pay the organizer using the method they provide at the venue and ask them for a receipt."
+          },
+          "s7": {
+            "heading": "Subscriptions, prices and discounts",
+            "body": "Paid Personal and Business plans are optional. The price shown at checkout is the amount collected for the billing period. Prices are in US dollars unless the checkout says otherwise. A billing period is 30 days from a successful payment.\n\nRegional prices are based on your confirmed country of use and, for card payments, the issuer country reported by the payment provider. If those countries differ, the payment may be refused or reviewed. Your bank may apply its own conversion or foreign-transaction fee.\n\nWe may change catalog prices, regional coefficients, country assignments and promotional prices at any time for future purchases. A paid period you already bought is not repriced. If the price changes while a checkout is open, the payment may be refused so you can review the new amount.\n\nDiscount codes are optional offers. Unless the code says otherwise: one code per purchase, no combination with another code, valid only for the stated plan, product, country and time window, subject to total and per-account limits, no cash value, and not retroactive. A first-purchase-only code requires that you have not completed a purchase of that product before. We may correct, withdraw or refuse a code that is misused."
+          },
+          "s8": {
+            "heading": "Billing, authorization and refunds",
+            "body": "For card payments we may place a temporary hold up to the larger of the catalog price and the regional list price. The final captured amount is the price shown after any discount. If the purchase does not complete, we cancel or release the hold, but your bank may take time to show the release.\n\nPaid periods are prepaid. Except where required by law or for a verified duplicate or unauthorized charge, payments are non-refundable, including unused time after a downgrade or account deletion. If you believe you were charged in error, contact {{email}} promptly with the order details; we will investigate and, if the charge is confirmed as an error, refund it.\n\nYou are responsible for any taxes that apply unless the checkout states otherwise. We may suspend paid features while a payment is pending, failed or under review."
+          },
+          "s9": {
+            "heading": "Acceptable use",
+            "body": "You must not: break the law; commit fraud; impersonate another person or organization; scrape, crawl or overload the service; probe, bypass or defeat security or rate limits; reverse engineer the service except where the law allows it; upload malware; send spam; publish hateful, harassing, infringing or deceptive content; collect attendee data for unrelated marketing; or resell the service without written permission.\n\nWe may remove content, limit features or suspend an account that creates a security, legal, fraud or abuse risk."
+          },
+          "s10": {
+            "heading": "Your content and intellectual property",
+            "body": "You keep ownership of the content you submit. You grant us a worldwide, non-exclusive, royalty-free licence to host, store, reproduce, display, translate and distribute that content only as needed to operate, secure, support and promote the service. You confirm that you have the rights needed to grant this licence.\n\nThe attnd.io name, logo, software, design and documentation belong to us or our licensors. You may not use our marks without written permission."
+          },
+          "s11": {
+            "heading": "Availability, changes and third-party services",
+            "body": "We may modify, suspend or discontinue features, and we do not guarantee uninterrupted or error-free service. Maintenance, network problems, payment-provider outages, email delivery and app-store rules can affect availability.\n\nThe service relies on third parties such as Supabase, Ameria, Resend, Crisp, AI providers, map providers and Expo. Their terms and availability may affect the service. Links to third-party sites are provided for convenience and are governed by those third parties' terms."
+          },
+          "s12": {
+            "heading": "Suspension, termination and deletion",
+            "body": "You may stop using the service at any time and delete your account in Settings → Account security. Deletion is immediate for the account and its content, subject to the retention described in the Privacy Policy and Account deletion policy.\n\nWe may suspend or terminate access for a material breach, fraud, non-payment, legal requirement or serious risk to other users or the service. Where reasonable, we will explain the reason and give you a chance to respond."
+          },
+          "s13": {
+            "heading": "Disclaimers, liability, governing law and contact",
+            "body": "To the maximum extent permitted by law, the service is provided \"as is\" and \"as available\". We are not responsible for an organizer's acts or omissions, the quality or safety of a service or event, a venue payment, or a cancellation by an organizer.\n\nWe are not liable for indirect, incidental, special or consequential loss, loss of profit, goodwill or data, to the extent the law allows us to exclude it. Our aggregate liability for a claim relating to the service is limited to the greater of the amounts you paid us in the 12 months before the event giving rise to the claim or the minimum amount required by law.\n\nNothing in these Terms excludes liability that cannot lawfully be excluded, or your mandatory consumer rights.\n\nThese Terms are governed by the laws of {{jurisdiction}}, and its courts have jurisdiction, without affecting mandatory protections available where you live.\n\nContact: {{email}}."
+          }
+        }
+      },
+      "cookies": {
+        "title": "Cookie & Storage Notice",
+        "summary": "The small amount of browser storage attnd.io uses, why it is needed, and the optional support chat and payment redirect.",
+        "sections": {
+          "s1": {
+            "heading": "What this notice covers",
+            "body": "This notice explains cookies, local storage and similar technologies used by the attnd.io website and web app. It does not cover the native iOS or Android app, which stores preferences in the device's app storage, or third-party sites you open from attnd.io."
+          },
+          "s2": {
+            "heading": "Strictly necessary storage",
+            "body": "We use browser local storage for:\n\n• your sign-in token, so you stay signed in;\n• your selected interface language and theme;\n• your active area (customer, owner or operator) and list/grid view preference;\n• short-lived recovery state needed by the app.\n\nThese are required for the service to work and are not used for advertising. Clearing site data signs you out and resets preferences."
+          },
+          "s3": {
+            "heading": "Optional support chat (Crisp)",
+            "body": "The support chat is provided by Crisp. The chat is loaded only when you choose to open support. Crisp may set cookies or local storage to keep the conversation, remember the session and prevent abuse. If you do not open the chat, those support cookies are not created by attnd.io.\n\nCrisp's own privacy and cookie terms apply to the chat service. Do not send passwords, card numbers, recovery codes or other secrets in chat."
+          },
+          "s4": {
+            "heading": "Payments (Ameria)",
+            "body": "When you start a paid subscription, you are redirected to Ameria Bank's hosted payment page. Ameria may set its own cookies to secure the payment session and prevent fraud. Those cookies are controlled by Ameria and are governed by its terms. attnd.io does not receive or store your card number or security code."
+          },
+          "s5": {
+            "heading": "No advertising or third-party analytics",
+            "body": "attnd.io does not use advertising cookies, cross-site tracking pixels or third-party analytics cookies. Product metrics are computed from our own database and do not rely on tracking you across other websites."
+          },
+          "s6": {
+            "heading": "Managing storage",
+            "body": "You can clear or block cookies and site data in your browser settings. Blocking strictly necessary storage may prevent sign-in or other features from working. To avoid Crisp storage, do not open the support chat. To end a payment session, return to attnd.io or close the payment page."
+          },
+          "s7": {
+            "heading": "Changes and contact",
+            "body": "We will update this notice if we add a new category of storage or a new optional service. The effective date shows the current version. Questions: {{email}}."
+          }
+        }
+      },
+      "registration": {
+        "title": "Registration & Account Policy",
+        "summary": "Who can register, what each account type can do, how business review and consent work, and what happens when an account is closed.",
+        "sections": {
+          "s1": {
+            "heading": "Who may register",
+            "body": "You may register if you are at least {{minAge}} and legally able to enter into a contract. You must provide a valid email address you control and accurate account details. One account is for one person or one organization; do not create accounts to evade limits, suspensions or discount rules."
+          },
+          "s2": {
+            "heading": "Account types",
+            "body": "Customer account: browse organizations and events, book a service, join a queue, RSVP, manage your bookings and optionally subscribe to a Personal plan.\n\nBusiness owner account: an account with an organization, queues/events, team and analytics tools, and optionally a Business plan. The organization is created automatically when the owner role is activated.\n\nOperator account: an invited team member who serves queues and manages tickets for an organization. Operators do not own the organization.\n\nMonitor account: a turnstile/entrance-console account created by an owner for check-in or printing. Its password is shown once and emailed to the owner; it is not stored in plain text.\n\nReviewer and administrator accounts are internal and are not available through public registration."
+          },
+          "s3": {
+            "heading": "Accurate information",
+            "body": "Use your real name or the legal name of your organization. Do not impersonate another person, business or venue. Organization names, categories, addresses, contact details, descriptions, prices and event details must be accurate and kept current.\n\nWe may ask for evidence of identity, authority or business details during review. False or misleading information can lead to rejection, suspension or deletion."
+          },
+          "s4": {
+            "heading": "One account, one organization",
+            "body": "An account can hold one organization. Creating multiple organizations under one account is not supported; contact support if your structure genuinely requires more than one. Organizations cannot be transferred to another account self-service."
+          },
+          "s5": {
+            "heading": "Business verification and publishing",
+            "body": "A new organization starts as a draft. To make its queues and events publicly discoverable, the owner submits it for review with the required organization details and at least one queue. Reviewers may confirm, reject or ask for changes.\n\nPublic discovery is a privilege, not an automatic right. We may remove a listing that is misleading, unlawful, inactive or harmful. Review decisions do not create a partnership, endorsement or guarantee of quality."
+          },
+          "s6": {
+            "heading": "Credentials and session security",
+            "body": "Choose a password of at least six characters (longer is strongly recommended) and do not reuse it. Keep monitor and operator credentials confidential. Sign out on shared devices. You are responsible for activity performed with your credentials until you tell us they are compromised.\n\nPassword reset links are single-use and expire after 60 minutes. Changing or resetting a password invalidates other API sessions; another device is asked to sign in again the next time it starts. Never send a password, recovery link or check-in code to anyone, including someone claiming to be support."
+          },
+          "s7": {
+            "heading": "Consent, policies and versions",
+            "body": "Registration requires you to accept the Terms of Service and Privacy Policy. We record the document versions, the time and a one-way hash of your email. If the policies change materially, we may ask you to accept the new version before continuing to use paid or business features.\n\nYou can withdraw consent by deleting your account. Withdrawal does not affect processing that was lawful before withdrawal, or data we must keep by law."
+          },
+          "s8": {
+            "heading": "Region and regional pricing",
+            "body": "You may set a country and city for discovery, maps and recommendations. A paid checkout requires a confirmed region. Your region, together with the card issuer country reported by the payment provider, determines the regional subscription price.\n\nA region is not a billing address and does not verify your identity. You can change it in the app or at checkout. A paid period already bought keeps the price and country snapshot it was bought with."
+          },
+          "s9": {
+            "heading": "Operational and marketing messages",
+            "body": "We send operational messages needed for the service: account security, booking and RSVP confirmations, reminders, cancellations, waitlist promotions, invitations and monitor credentials. These are part of the service and cannot be switched off while you keep the relevant booking or account.\n\nCreating an account does not opt you into marketing. If we offer marketing messages, they will require a separate opt-in and can be withdrawn at any time."
+          },
+          "s10": {
+            "heading": "Suspension, deletion and contact",
+            "body": "You can delete your account at any time in Settings → Account security. Owners should export any data they need first: deleting an owner account also deletes the organization and its queues and events.\n\nWe may suspend or delete an account for a material breach, fraud, legal requirement or serious risk to other users or the service. Where reasonable, we will explain the reason.\n\nQuestions about registration: {{email}}."
+          }
+        }
+      },
+      "subscriptions": {
+        "title": "Subscription & Pricing Policy",
+        "summary": "How Personal and Business plans, regional prices, discounts, authorization holds, cancellation and refunds work.",
+        "sections": {
+          "s1": {
+            "heading": "Plans and billing periods",
+            "body": "attnd.io offers free plans and optional paid Personal and Business plans. A paid plan gives the features listed on the subscription screen for a prepaid period of 30 days from a successful payment. The plan name, price and included features are shown before you pay.\n\nA free plan remains available. Paid features stop when the paid period ends unless you start a new purchase."
+          },
+          "s2": {
+            "heading": "Regional prices",
+            "body": "Catalog prices are listed in US dollars. The price you see may be adjusted for your region using country groups maintained by the operator. Checkout uses your confirmed country of use and, once a card has been verified, the issuer country reported by the payment provider. If the two countries differ, the payment may be refused or reviewed.\n\nRegional pricing is a product policy, not an exchange-rate service. Your bank may add a conversion or foreign-transaction fee. We do not use your interface language or an unconfirmed IP suggestion to set a paid price."
+          },
+          "s3": {
+            "heading": "Discounts and promo codes",
+            "body": "We may offer discount codes from time to time. Unless the code's own terms say otherwise:\n\n• only one code can be used per purchase and codes cannot be combined;\n• a code may be limited to a plan, product, country, time window, total number of uses or number of uses per account;\n• a first-purchase code requires that you have not completed a purchase of that product before;\n• a code has no cash value, cannot be exchanged and is not retroactive;\n• we may correct, withdraw or refuse a code that is misused, duplicated or obtained fraudulently.\n\nA discount reduces the amount collected for the current purchase. It does not change the list price or create an ongoing entitlement."
+          },
+          "s4": {
+            "heading": "Price changes",
+            "body": "We may change catalog prices, regional groups, country assignments, fixed country prices and promotional offers at any time. A change applies to future purchases, not to a paid period you already bought.\n\nIf a price changes while a checkout is open, the payment may be refused and you will be asked to review the new price. The checkout always shows the amount that will be collected before you approve it."
+          },
+          "s5": {
+            "heading": "Authorization and capture",
+            "body": "For card payments we use a two-step flow. We may place a temporary authorization hold up to the larger of the catalog price and the regional list price. After the payment provider confirms the card and country checks, the final price after discount is captured.\n\nIf the purchase fails, is cancelled or cannot be confirmed, we cancel or release the hold. Your bank controls how quickly a released hold disappears from your statement."
+          },
+          "s6": {
+            "heading": "No automatic renewal",
+            "body": "Paid plans do not renew automatically. A plan ends at the end of its paid period unless you start a new checkout. We do not store a card for future charges, and we do not charge you again without a new authorization."
+          },
+          "s7": {
+            "heading": "Cancelling or changing plans",
+            "body": "You can switch to a free plan from the subscription screen at any time. A downgrade takes effect immediately and unused paid time is not refunded. You can also simply let the paid period expire; the account then falls back to the free plan.\n\nUpgrading to a different paid plan starts a new purchase. Only one paid plan per product kind (Personal or Business) can be active at a time."
+          },
+          "s8": {
+            "heading": "Refunds",
+            "body": "Paid periods are prepaid and non-refundable except where required by law or for a verified duplicate or unauthorized charge. Deleting an account, downgrading, changing region or not using the service does not create a refund right.\n\nIf you believe a charge is wrong, contact {{email}} promptly with the order identifier. We will investigate with the payment provider and, if the charge is confirmed as an error, refund it to the original payment method."
+          },
+          "s9": {
+            "heading": "Welcome gifts and promotions",
+            "body": "We may grant promotional access to a paid plan, for example a delayed welcome gift. Promotional access has no cash value, does not create a paid subscription or renewal obligation, and ends automatically at the stated time.\n\nWe may change or end a promotion for future participants. A gift already granted runs until its stated expiry unless the account is deleted or the promotion is replaced by a paid purchase."
+          },
+          "s10": {
+            "heading": "Failed payments and taxes",
+            "body": "If a payment is declined, reversed, refunded by the provider or cannot be verified, we do not activate the paid period. You can try again or contact support. Repeated failed or disputed payments may lead to a payment review.\n\nPrices exclude taxes unless the checkout says otherwise. You are responsible for taxes that apply to your purchase, except taxes we are legally required to collect."
+          },
+          "s11": {
+            "heading": "Business plan fees and contact",
+            "body": "Business plans may display a commission rate and a flat fee per ticket. attnd.io does not currently process ticket payments: paid queues are paid to the organizer at the venue, so those rates are not collected through the platform today. If ticket payments are introduced, the applicable rate will be shown before you enable them.\n\nQuestions about a plan, price, discount or charge: {{email}}."
+          }
+        }
+      },
+      "account-deletion": {
+        "title": "Account Deletion Policy",
+        "summary": "How to delete your attnd.io account, what is removed, what organizers keep, and what happens to subscriptions.",
+        "sections": {
+          "s1": {
+            "heading": "How to delete your account",
+            "body": "In the web app or mobile app: sign in → open Settings (the gear icon) → Account security → Delete account. Enter your current password and type your account email to confirm. The deletion is processed immediately after the server verifies both."
+          },
+          "s2": {
+            "heading": "If you cannot sign in",
+            "body": "Use \"Forgot password\" on the sign-in screen to reset your password and then delete the account. If you no longer control the email address, contact {{email}}. We may ask for enough information to verify that you own the account before acting. Never send your password or a recovery link."
+          },
+          "s3": {
+            "heading": "What is deleted",
+            "body": "Deleting your account removes your profile, name, email, optional phone and avatar, language and region preferences, push tokens, active sessions, personal bookings and RSVPs where you are the account holder, slot watches and offers, support links, and the account's access credentials.\n\nIf you own an organization, deletion also removes the organization, its queues and events, its page content, operator and monitor access, and bookings made in those queues. Export anything you need first."
+          },
+          "s4": {
+            "heading": "What is kept",
+            "body": "Bookings and RSVPs you made with other organizers remain with those organizers so they can run their service and keep their records. Your account reference is removed and shows as a deleted user.\n\nWe may keep payment and financial records, invoices, fraud-prevention records and records needed for legal claims, tax or accounting. Consent audit records keep the accepted policy versions, time and a one-way email hash. A minimal deletion audit keeps the time, the one-way hash and whether the account owned an organization or a paid plan.\n\nSupport conversations held by Crisp and ordinary server backups may remain for their own limited retention periods. Email delivery logs addressed to your email are deleted."
+          },
+          "s5": {
+            "heading": "If you own an organization",
+            "body": "An owner account is linked to one organization. Deleting the account deletes that organization and all of its queues and events, including bookings made by customers. Paid periods are not refunded.\n\nIf you need to keep serving customers, do not delete the owner account until you have exported the data you need and communicated a closure to your customers. There is currently no self-service ownership transfer; contact support before deleting if you need to discuss options."
+          },
+          "s6": {
+            "heading": "Subscriptions and payments",
+            "body": "Deleting your account ends any active paid period immediately. Unused time is not refunded, and a pending checkout is failed so it cannot complete against a deleted account.\n\nPayment and financial records may be retained as described above. If you believe a charge is wrong, contact {{email}} before or after deleting; we can still investigate using the order identifier."
+          },
+          "s7": {
+            "heading": "Timing, confirmation and backups",
+            "body": "Deletion takes effect immediately in the live service. We send a confirmation email to the address on the account. Data may remain in encrypted backups for a limited rotation period and is not used for any other purpose.\n\nIf you do not receive the confirmation, check your spam folder and contact support."
+          },
+          "s8": {
+            "heading": "Contact",
+            "body": "Questions about deletion, retention or a request you cannot complete in the app: {{email}}. You can also read the Privacy Policy and Terms of Service for the full data and contract terms."
+          }
+        }
+      }
+    }
+  },
+  "adminPricing": {
+    "title": "Pricing & discounts",
+    "intro": "Control regional price bands, fixed country prices and discount codes without a deploy. Every change creates a new policy version; an open checkout is re-quoted before capture.",
+    "version": "Current policy version: {{version}}",
+    "loadFailed": "Could not load the price policy.",
+    "saveFailed": "Could not save. Check the values and try again.",
+    "savedVersion": "Saved. New policy version: {{version}}",
+    "bandsTitle": "Regional price bands",
+    "bandsHint": "A country belongs to at most one band. Countries not listed use the default band. Coefficients multiply the catalog price (1 = same as catalog).",
+    "defaultBand": "Default",
+    "label": "Label",
+    "countriesPlaceholder": "Comma-separated ISO country codes, e.g. AM, GE, IN",
+    "addBand": "Add band",
+    "saveBands": "Save bands and countries",
+    "remove": "Remove",
+    "overridesTitle": "Fixed price overrides",
+    "overridesHint": "A fixed amount for one plan, optionally limited to one country and a date window. A country row beats a global row. Leave the country empty for all countries.",
+    "countryPlaceholder": "Country (optional)",
+    "amount": "Amount USD",
+    "startsAt": "Start date (e.g. {{date}})",
+    "endsAt": "End date (optional)",
+    "addOverride": "Add override",
+    "allCountries": "all countries",
+    "enable": "Enable",
+    "disable": "Disable",
+    "discountsTitle": "Discount policies",
+    "discountsHint": "Policies apply automatically — customers never enter a code. When several match a quote, the highest priority wins, then the most specific (plan, then product, then country). One policy per purchase.",
+    "discountsEnabled": "Discounts enabled",
+    "discountsEnabledHint": "Turn every discount policy off without deleting them. Open checkouts are re-quoted.",
+    "policyName": "Policy name",
+    "priority": "Priority (higher wins)",
+    "value": "Value",
+    "percent": "Percent",
+    "fixedAmount": "Fixed USD",
+    "bothProducts": "Both products",
+    "consumerProduct": "Personal",
+    "ownerProduct": "Business",
+    "maxRedemptions": "Global max uses (optional)",
+    "addDiscount": "Create policy",
+    "allPlans": "all plans",
+    "enabled": "enabled",
+    "disabled": "disabled",
+    "redemptions": "{{count}} used",
+    "catalogTitle": "Catalog prices",
+    "catalogHint": "Base monthly USD price before regional bands, overrides and discounts. A change applies to future quotes; an open checkout is re-quoted.",
+    "saveCatalog": "Save catalog prices"
   }
 }

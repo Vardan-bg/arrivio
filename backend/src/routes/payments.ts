@@ -5,6 +5,7 @@ import { config } from '../config';
 import { bookTicketTx, type TicketRow } from '../lib/booking';
 import { calculateFeesStatic } from '../lib/fees';
 import { getPaymentDetails, initPayment, refundPayment } from '../lib/ameria';
+import { currentPaymentMode } from '../lib/payment-availability';
 import {
   finalizeSubscriptionPayment,
   reconcileSubscriptionPayment,
@@ -80,6 +81,8 @@ export async function paymentRoutes(app: FastifyInstance) {
       platform?: 'web' | 'native';
     };
   }>('/api/payments/initiate', { preHandler: app.requireAuth }, async (request, reply) => {
+    if (currentPaymentMode() === 'disabled')
+      return reply.code(403).send({ error: 'payments_unavailable' });
     const { queueId, slotStart, slotEnd, assignmentId, platform } = request.body ?? {};
     if (!queueId) {
       return reply.code(400).send({ error: 'queueId is required' });
@@ -397,8 +400,8 @@ export async function paymentRoutes(app: FastifyInstance) {
       slotEnd?: string | null;
     };
   }>('/api/payments/mock-pay', { preHandler: app.requireAuth }, async (request, reply) => {
-    if (config.paymentProvider !== 'mock') {
-      return reply.code(404).send({ error: 'Not found' });
+    if (currentPaymentMode() !== 'mock') {
+      return reply.code(403).send({ error: 'payments_unavailable' });
     }
 
     const { queueId, assignmentId, slotStart, slotEnd } = request.body ?? {};

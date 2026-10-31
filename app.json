@@ -56,6 +56,12 @@
       ],
       "expo-localization",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow attnd.io to use your location to show nearby queues and events."
+        }
+      ],
+      [
         "expo-notifications",
         {
           "icon": "./assets/images/attndio-notification-96.png",

@@ -39,6 +39,14 @@ export default defineConfig({
       // redirected to the owner and the send-log assertions would look at the
       // wrong address. The redirect has its own explicit test.
       EMAIL_SANDBOX_FALLBACK: 'false',
+      // Never send test errors to a real Sentry project or ping live monitors,
+      // even when the developer/CI shell exports production values.
+      SENTRY_DSN: '',
+      HEARTBEAT_URL_REMINDERS: '',
+      HEARTBEAT_URL_FREED_SLOTS: '',
+      HEARTBEAT_URL_SUBSCRIPTION_PAYMENTS: '',
+      HEARTBEAT_URL_AI_JOBS: '',
+      HEARTBEAT_URL_EDITORIAL: '',
     },
   },
 });

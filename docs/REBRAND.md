@@ -99,6 +99,8 @@ Existing kiosk users should select their printer and sign in in the new profile.
 Deploy the web export and matching backend together when enabling discovery.
 The Apple Team ID is not present in the checked-in configuration or this setup;
 iOS Universal Links remain pending until the real team value is supplied.
+`public/_headers` and `npm run verify:deep-links` are ready for local and live
+verification once that value and the Play app-signing fingerprint are available.
 
 ## Local restart command
 
@@ -116,12 +118,18 @@ the last log lines when startup fails. Backend readiness uses `/health`; fronten
 readiness uses Metro's `/status` response, without triggering a cold page render.
 The frontend status is labeled Metro: it proves the development server is ready,
 while the browser still builds/loads the requested page. In a normal console it
-then offers a menu:
+then follows both logs live, prefixing each line with its service (`[backend]`,
+`[frontend]`, `[frontend:err]`): `1`/`2`/`3` switch between backend, frontend and
+both, `R`/`B`/`F` restart both or one service, and `Q` (or Escape) returns to the
+command panel. ANSI color codes and `\r` progress redraws are collapsed so Metro's
+bundling output stays readable; a log recreated by a restart resets the read offset.
+The panel offers
 `R` restarts both services, `B` only the backend, `F` only the frontend, `1`/`2`
-show their latest logs, `S` refreshes status and `O` opens the website. Enter the
-letter/number and press Enter. `Q` returns to the regular shell while the servers
-keep running. Hidden workers receive empty redirected stdin so Expo/tsx cannot
-consume input intended for the menu or the shell.
+show their latest logs, `S` refreshes status, `O` opens the website and `L` returns
+to the live view. Enter the letter/number and press Enter. `Q` returns to the
+regular shell while the servers keep running. Hidden workers receive empty
+redirected stdin so Expo/tsx cannot consume input intended for the live view, the
+panel or the shell.
 
 Use `-Target backend` or `-Target frontend` to restart only that service on the
 first launch. Use `-NoInteractive` for a one-shot restart that returns immediately

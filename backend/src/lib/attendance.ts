@@ -17,6 +17,7 @@ import { config } from '../config';
 import { getStaffRole } from './tickets';
 import { decryptSecret, encryptSecret } from './attendance-secrets';
 import { normalizeEmailLocale } from './email-copy';
+import { normalizeStorageUrl } from './storage-url';
 import { resolveTranslationContent } from './translations';
 
 /** View JSON columns that let a reader resolve an occurrence's text. */
@@ -284,7 +285,7 @@ function mapOccurrence(row: OccurrenceDbRow, locale?: string | null): Attendance
     queueName: text.queueName,
     description: text.description,
     category: row.category,
-    coverImageUrl: row.cover_image_url,
+    coverImageUrl: normalizeStorageUrl(row.cover_image_url),
     isPaid: row.is_paid,
     ticketPrice: row.ticket_price == null ? null : Number(row.ticket_price),
     currency: row.currency,
@@ -876,7 +877,7 @@ function mapDiscoveryOccurrence(
     country: text.country,
     latitude: row.latitude,
     longitude: row.longitude,
-    coverImageUrl: row.cover_image_url,
+    coverImageUrl: normalizeStorageUrl(row.cover_image_url),
     startsAt: new Date(row.starts_at).toISOString(),
     endsAt: new Date(row.ends_at).toISOString(),
     timezone: row.timezone,
@@ -1034,7 +1035,7 @@ export async function listMyRegistrations(
         queueName: text.queueName,
         queueCategory: row.category,
         organizationName: text.organizationName,
-        coverImageUrl: row.cover_image_url,
+        coverImageUrl: normalizeStorageUrl(row.cover_image_url),
         city: text.city,
         address: text.address,
         startsAt: new Date(row.starts_at).toISOString(),
@@ -1133,7 +1134,7 @@ export async function getRegistration(
     queueName: text.queueName,
     description: text.description,
     category: row.category,
-    coverImageUrl: row.cover_image_url,
+    coverImageUrl: normalizeStorageUrl(row.cover_image_url),
     address: text.address,
     city: text.city,
     country: text.country,

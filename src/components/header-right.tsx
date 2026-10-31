@@ -9,7 +9,9 @@ import {
   LogOut,
   Monitor,
   Moon,
+  Scale,
   Settings,
+  ShieldCheck,
   Sparkles,
   Sun,
   Users,
@@ -253,6 +255,32 @@ export function HeaderRight() {
                   <View style={styles.menuItemLeft}>
                     <Sparkles size={14} color={theme.text} />
                     <ThemedText>{t('account.subscription')}</ThemedText>
+                  </View>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    close();
+                    router.push(`${lhref('')}/account/security` as any);
+                  }}
+                  style={styles.menuItem}
+                >
+                  <View style={styles.menuItemLeft}>
+                    <ShieldCheck size={14} color={theme.text} />
+                    <ThemedText>{t('account.security.title')}</ThemedText>
+                  </View>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    close();
+                    router.push(`${lhref('')}/legal` as any);
+                  }}
+                  style={styles.menuItem}
+                >
+                  <View style={styles.menuItemLeft}>
+                    <Scale size={14} color={theme.text} />
+                    <ThemedText>{t('legal.title')}</ThemedText>
                   </View>
                 </Pressable>
                 <View style={[styles.divider, { backgroundColor: theme.border }]} />

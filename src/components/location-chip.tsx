@@ -14,9 +14,10 @@ import { LocationPicker } from '@/components/location-picker';
 /**
  * Compact location control for the top bar.
  *
- * Long country/city names must not widen the header, so the label truncates
- * with an ellipsis and its width is capped. The full value (and the picker) is
- * shown in the dialog that opens on tap.
+ * The chip shows only the country (the city is still used for discovery); the
+ * full country/city value and the picker live in the dialog that opens on tap.
+ * Long country names must not widen the header, so the label truncates with an
+ * ellipsis and its width is capped.
  */
 const MAX_CHIP_WIDTH = 264;
 
@@ -43,7 +44,7 @@ export function LocationChip({
       ? t('common.loading')
       : location.source === 'default'
         ? t('location.choose')
-        : [location.country, location.city].filter(Boolean).join(' / '));
+        : location.country || location.city);
 
   return (
     <>

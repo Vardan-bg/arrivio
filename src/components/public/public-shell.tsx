@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { AttndioLogo } from '@/components/attndio-logo';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
+import { LegalFooter } from '@/components/legal-footer';
 import { PublicLink } from '@/components/public-link';
 import { Spacing, contentColumn, MaxWideWidth } from '@/constants/theme';
 import { lhref } from '@/lib/i18n/href';
@@ -62,6 +63,7 @@ export function PublicShell({
           ))}
         {!hideTitle && description ? <ThemedText>{description}</ThemedText> : null}
         {children}
+        <LegalFooter locale={locale} />
       </ScrollView>
     </ThemedView>
   );

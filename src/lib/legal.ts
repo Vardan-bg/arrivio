@@ -1,0 +1,15 @@
+export {
+  COOKIE_VERSION,
+  LEGAL_CONTACT_EMAIL,
+  LEGAL_DOCUMENTS,
+  LEGAL_EFFECTIVE_DATE,
+  LEGAL_ENTITY_ADDRESS,
+  LEGAL_ENTITY_NAME,
+  LEGAL_JURISDICTION,
+  LEGAL_MIN_AGE,
+  POLICY_VERSIONS,
+  PRIVACY_VERSION,
+  TERMS_VERSION,
+  type LegalDocumentId,
+  type PolicyKind,
+} from '../../backend/src/shared/legal';

@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { AttndioLogo } from '@/components/attndio-logo';
+import { LegalFooter } from '@/components/legal-footer';
 import { PublicLink } from '@/components/public-link';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
@@ -85,6 +86,7 @@ export default function FeaturesHubScreen() {
             </View>
           ))}
         </ThemedView>
+        <LegalFooter locale={locale} />
       </ScrollView>
     </SafeAreaView>
   );

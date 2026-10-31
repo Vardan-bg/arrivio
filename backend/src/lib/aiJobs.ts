@@ -14,6 +14,7 @@ import { getOrgRole, isAdmin } from './orgs';
 import { getStaffRole } from './tickets';
 import { loadLocaleTranslationCache, saveLocaleTranslationCache } from './translationCache';
 import { translateTexts } from './textTranslate';
+import { reportHeartbeat } from './heartbeat';
 import { readEnglishLocale, type LocaleJson } from './translate';
 import {
   applyAiTranslation,
@@ -796,8 +797,10 @@ export function startAiJobScheduler(log: FastifyBaseLogger): void {
     passRunning = true;
     try {
       await runAiJobPass(log);
+      reportHeartbeat('aiJobs');
     } catch (err) {
       log.error({ err }, 'ai job pass failed');
+      reportHeartbeat('aiJobs', 'fail');
     } finally {
       passRunning = false;
       if (passQueued) {

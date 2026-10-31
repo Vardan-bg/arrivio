@@ -1,8 +1,8 @@
 import { rebrandUiResources } from '@/lib/brand';
 import i18n, { supportedLanguages } from '@/i18n';
 import { storage } from '@/lib/storage';
+import { SUPABASE_URL } from '@/lib/supabase-url';
 
-const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const MANIFEST_KEY = 'attndio.i18n.manifest';
 const CACHE_PREFIX = 'attndio.i18n.';
 const MANIFEST_TTL_MS = 60 * 1000;

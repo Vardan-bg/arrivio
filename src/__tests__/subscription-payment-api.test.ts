@@ -15,8 +15,15 @@ it('sends the displayed maximum-hold consent separately from the regional quote'
     coefficient: 0.7,
     version: 'regional-2026-10-v2',
     baseAmount: 3,
+    listAmount: 2,
     amount: 2,
     currency: 'USD' as const,
+    holdAmount: 3,
+    priceSource: 'band' as const,
+    priceSourceLabel: null,
+    discountAmount: 0,
+    discountCode: null,
+    discountLabel: null,
   };
   await startSubscriptionRedirect({ planId: 'consumer_premium', quote });
   expect(apiFetch).toHaveBeenCalledWith(

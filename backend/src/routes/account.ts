@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { sql } from '../db';
 import { config } from '../config';
 import { initPayment } from '../lib/ameria';
+import { currentPaymentMode, paymentsAvailable } from '../lib/payment-availability';
 import { getEntitlements, type SubscriptionKind } from '../lib/entitlements';
 import { syncSubscriptionPromotions } from '../lib/subscription-promo';
 import {
@@ -14,9 +15,18 @@ import {
   lockSubscriptionAccount,
 } from '../lib/subscription-pricing';
 import {
+  completeDiscountRedemption,
+  loadDiscountPolicies,
+  loadSubscriptionPricingConfig,
+  releaseDiscountRedemption,
+  reserveDiscount,
+} from '../lib/subscription-price-config';
+import {
   matchesSubscriptionQuote,
   normalizeBillingCountry,
-  quoteSubscriptionPrice,
+  quoteSubscriptionPriceWithConfig,
+  selectSubscriptionDiscount,
+  type SubscriptionDiscount,
   type SubscriptionPriceQuote,
 } from '../shared/subscription-pricing';
 
@@ -77,32 +87,69 @@ function freeSubscription(ownerId: string, kind: SubscriptionKind): Subscription
  */
 export async function accountRoutes(app: FastifyInstance) {
   /** List the plans of one kind (drives the plan cards + paywall CTA). */
-  app.get<{ Querystring: { kind?: string; detectedCountry?: string } }>(
-    '/api/account/plans',
-    { preHandler: app.requireAuth },
-    async (request) => {
-      const kind = parseKind(request.query.kind);
-      const plans = await sql<PlanRow[]>`
-        select id, name, kind, price_monthly, commission_rate, flat_fee, feature_list
-        from subscription_plans where kind = ${kind} order by sort_order`;
-      const country = await getSubscriptionPricingCountry(
-        request.userId,
-        sql,
-        request.query.detectedCountry,
+  app.get<{
+    Querystring: { kind?: string; detectedCountry?: string };
+  }>('/api/account/plans', { preHandler: app.requireAuth }, async (request) => {
+    const kind = parseKind(request.query.kind);
+    const plans = await sql<PlanRow[]>`
+      select id, name, kind, price_monthly, commission_rate, flat_fee, feature_list
+      from subscription_plans where kind = ${kind} order by sort_order`;
+    const country = await getSubscriptionPricingCountry(
+      request.userId,
+      sql,
+      request.query.detectedCountry,
+    );
+    const config = await loadSubscriptionPricingConfig(sql);
+    const policies = await loadDiscountPolicies(sql);
+
+    // Discounts are automatic policies: the best matching one is applied to
+    // each plan's quote, so the customer never enters a code.
+    let appliedDiscount: SubscriptionDiscount | null = null;
+    const quoted = [];
+    for (const plan of plans) {
+      const base = quoteSubscriptionPriceWithConfig({
+        planId: plan.id,
+        basePrice: plan.price_monthly,
+        country,
+        config,
+      });
+      const discount = selectSubscriptionDiscount(
+        policies,
+        { planId: plan.id, kind, country },
+        base.listAmount,
+        { discountsEnabled: config.discountsEnabled },
       );
-      return {
-        plans: plans.map((plan) => {
-          const pricing = quoteSubscriptionPrice(plan.price_monthly, country);
-          return {
-            ...plan,
-            base_price_monthly: pricing.baseAmount,
-            price_monthly: pricing.amount,
-            pricing,
-          };
-        }),
-      };
-    },
-  );
+      const pricing = discount
+        ? quoteSubscriptionPriceWithConfig({
+            planId: plan.id,
+            basePrice: plan.price_monthly,
+            country,
+            config,
+            discount,
+          })
+        : base;
+      if (discount && !appliedDiscount) appliedDiscount = discount;
+      quoted.push({
+        ...plan,
+        base_price_monthly: pricing.baseAmount,
+        price_monthly: pricing.amount,
+        pricing,
+      });
+    }
+    return {
+      plans: quoted,
+      discount: appliedDiscount
+        ? {
+            code: appliedDiscount.code,
+            label: appliedDiscount.label,
+            kind: appliedDiscount.kind,
+            value: appliedDiscount.value,
+          }
+        : null,
+      // Kept for older clients; policies are applied automatically now.
+      discountError: null,
+    };
+  });
 
   app.get('/api/account/region', { preHandler: app.requireAuth }, async (request) => ({
     region: await getAccountRegion(request.userId),
@@ -157,12 +204,16 @@ export async function accountRoutes(app: FastifyInstance) {
     { preHandler: app.requireAuth },
     async (request) => {
       const kind = parseKind(request.query.kind);
+      // The client uses this to show "coming soon" instead of a dead CTA when
+      // the deployment is free-only (`PAYMENT_PROVIDER=disabled`).
+      const payments = { available: paymentsAvailable(), provider: currentPaymentMode() };
       const rows = await sql<SubscriptionRow[]>`
         select * from account_subscriptions where owner_id = ${request.userId} and kind = ${kind}`;
       if (rows[0])
         return {
           subscription: rows[0],
           features: (await getEntitlements(request.userId, kind)).features,
+          payments,
         };
       const planId = kind === 'consumer' ? 'consumer_free' : 'free';
       const created = await sql<SubscriptionRow[]>`
@@ -171,7 +222,11 @@ export async function accountRoutes(app: FastifyInstance) {
         on conflict (owner_id, kind) do update set updated_at = now()
         returning *`;
       const subscription = created[0] ?? freeSubscription(request.userId, kind);
-      return { subscription, features: (await getEntitlements(request.userId, kind)).features };
+      return {
+        subscription,
+        features: (await getEntitlements(request.userId, kind)).features,
+        payments,
+      };
     },
   );
 
@@ -222,6 +277,10 @@ export async function accountRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const planId = request.body?.planId;
       const platform = request.body?.platform ?? 'web';
+      // Free-only launch: no checkout may start, including a hand-made request
+      // or a stale client that still renders the paid CTA.
+      if (currentPaymentMode() === 'disabled')
+        return reply.code(403).send({ error: 'payments_unavailable' });
       if (config.ameria.testOverride)
         return reply.code(409).send({ error: 'two_step_sandbox_override' });
       if (!planId) return reply.code(400).send({ error: 'plan_required' });
@@ -239,57 +298,107 @@ export async function accountRoutes(app: FastifyInstance) {
       // Expire abandoned checkouts first: only a checkout still inside its
       // window counts as in-progress, so a dropped redirect never dead-locks
       // the plan. `processing` is included so a crashed callback can't stick.
-      const checkout = await sql.begin(async (tx) => {
-        await lockSubscriptionAccount(tx, request.userId);
-        const region = await getAccountRegion(request.userId, tx);
-        if (!region.countryCode) return { error: 'region_required' };
-        const country = await getSubscriptionPricingCountry(request.userId, tx);
-        const [active] = await tx`select plan_id from account_subscriptions
-          where owner_id = ${request.userId} and kind = ${plan.kind}
-            and plan_id = ${planId} and expires_at > now()`;
-        if (active) return { error: 'subscription_still_active' };
-        const pricing = quoteSubscriptionPrice(plan.price_monthly, country);
-        if (!matchesSubscriptionQuote(request.body?.quote, pricing)) {
-          return { error: 'subscription_price_changed' };
-        }
-        if (
-          request.body?.holdConsent?.amount !== pricing.baseAmount ||
-          request.body?.holdConsent?.currency !== pricing.currency
-        )
-          return { error: 'hold_consent_required' };
-        const cutoff = new Date(Date.now() - CHECKOUT_TTL_MINUTES * 60000);
-        await tx`
-        update payment_intents set status = 'failed', error = 'Checkout expired', updated_at = now()
-        where user_id = ${request.userId} and plan_id = ${planId} and queue_id is null
-          and payment_flow = 'single' and status in ('pending', 'processing') and created_at < ${cutoff}`;
-        const pending = await tx`
-        select id from payment_intents
-        where user_id = ${request.userId} and plan_id = ${planId} and queue_id is null
-          and status in ('pending', 'processing', 'authorized')
-        order by created_at desc limit 1`;
-        if (pending[0]) return { error: 'checkout_in_progress' };
+      const checkout = await sql
+        .begin(async (tx) => {
+          await lockSubscriptionAccount(tx, request.userId);
+          const region = await getAccountRegion(request.userId, tx);
+          if (!region.countryCode) return { error: 'region_required' };
+          const country = await getSubscriptionPricingCountry(request.userId, tx);
+          const [active] = await tx`select plan_id from account_subscriptions
+            where owner_id = ${request.userId} and kind = ${plan.kind}
+              and plan_id = ${planId} and expires_at > now()`;
+          if (active) return { error: 'subscription_still_active' };
+          const config = await loadSubscriptionPricingConfig(tx);
+          const policies = await loadDiscountPolicies(tx);
+          const base = quoteSubscriptionPriceWithConfig({
+            planId,
+            basePrice: plan.price_monthly,
+            country,
+            config,
+          });
+          const eligibleDiscount = selectSubscriptionDiscount(
+            policies,
+            { planId, kind: plan.kind as 'owner' | 'consumer', country },
+            base.listAmount,
+            { discountsEnabled: config.discountsEnabled },
+          );
+          const pricing = eligibleDiscount
+            ? quoteSubscriptionPriceWithConfig({
+                planId,
+                basePrice: plan.price_monthly,
+                country,
+                config,
+                discount: eligibleDiscount,
+              })
+            : base;
+          if (!matchesSubscriptionQuote(request.body?.quote, pricing)) {
+            return { error: 'subscription_price_changed' };
+          }
+          if (
+            request.body?.holdConsent?.amount !== pricing.holdAmount ||
+            request.body?.holdConsent?.currency !== pricing.currency
+          )
+            return { error: 'hold_consent_required' };
+          const cutoff = new Date(Date.now() - CHECKOUT_TTL_MINUTES * 60000);
+          const expired = await tx<{ id: string }[]>`
+          update payment_intents set status = 'failed', error = 'Checkout expired', updated_at = now()
+          where user_id = ${request.userId} and plan_id = ${planId} and queue_id is null
+            and payment_flow = 'single' and status in ('pending', 'processing')
+            and created_at < ${cutoff}
+          returning id`;
+          const pending = await tx`
+          select id from payment_intents
+          where user_id = ${request.userId} and plan_id = ${planId} and queue_id is null
+            and status in ('pending', 'processing', 'authorized')
+          order by created_at desc limit 1`;
+          if (pending[0]) return { error: 'checkout_in_progress' };
 
-        const orderIdRows = await tx`select nextval('ameria_order_id_seq')::bigint as v`;
-        const orderId = Number(orderIdRows[0].v);
-        const intent = (
-          await tx`
-        insert into payment_intents
-          (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, status,
-           pricing_base_amount, pricing_coefficient, billing_country_code, pricing_version,
-           payment_flow, authorized_amount, location_country_code, expires_at)
-        values
-          (${request.userId}, ${planId}, ${plan.kind},
-           ${platform === 'native' ? 'native' : 'web'}, ${pricing.amount}, ${pricing.currency}, ${orderId}, 'pending',
-           ${pricing.baseAmount}, ${pricing.coefficient}, ${pricing.countryCode}, ${pricing.version},
-           'two_step', ${pricing.baseAmount}, ${region.countryCode}, ${new Date(Date.now() + CHECKOUT_TTL_MINUTES * 60000)})
-        returning id`
-        )[0] as { id: string };
-        return { intent, orderId, pricing };
-      });
-      if ('error' in checkout) return reply.code(409).send({ error: checkout.error });
+          const orderIdRows = await tx`select nextval('ameria_order_id_seq')::bigint as v`;
+          const orderId = Number(orderIdRows[0].v);
+          const intent = (
+            await tx`
+          insert into payment_intents
+            (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, status,
+             pricing_base_amount, pricing_coefficient, billing_country_code, pricing_version,
+             pricing_list_amount, pricing_source, discount_id, discount_code, discount_amount,
+             payment_flow, authorized_amount, location_country_code, expires_at)
+          values
+            (${request.userId}, ${planId}, ${plan.kind},
+             ${platform === 'native' ? 'native' : 'web'}, ${pricing.amount}, ${pricing.currency}, ${orderId}, 'pending',
+             ${pricing.baseAmount}, ${pricing.coefficient}, ${pricing.countryCode}, ${pricing.version},
+             ${pricing.listAmount}, ${pricing.priceSource},
+             ${eligibleDiscount?.id ?? null}, ${pricing.discountCode},
+             ${pricing.discountCode ? pricing.discountAmount : null},
+             'two_step', ${pricing.holdAmount}, ${region.countryCode}, ${new Date(Date.now() + CHECKOUT_TTL_MINUTES * 60000)})
+          returning id`
+          )[0] as { id: string };
+          if (eligibleDiscount) {
+            // Throws (and rolls the transaction back) if another checkout took
+            // the last global use between the quote and this lock.
+            await reserveDiscount(tx, {
+              discount: eligibleDiscount,
+              userId: request.userId,
+              intentId: intent.id,
+              amount: pricing.discountAmount,
+            });
+          }
+          for (const row of expired) await releaseDiscountRedemption(tx, row.id);
+          return { intent, orderId, pricing };
+        })
+        .catch((error: unknown) => {
+          if ((error as Error).message === 'discount_limit_reached') {
+            return { error: 'discount_limit_reached' as const };
+          }
+          throw error;
+        });
+      if ('error' in checkout) {
+        const code = checkout.error ?? 'checkout_failed';
+        const status = code.startsWith('discount_') ? 400 : 409;
+        return reply.code(status).send({ error: code });
+      }
       const { intent, orderId, pricing } = checkout;
       const init = await initPayment({
-        amount: pricing.baseAmount,
+        amount: pricing.holdAmount,
         currency: 'USD',
         orderId,
         description: 'attnd.io subscription',
@@ -297,7 +406,10 @@ export async function accountRoutes(app: FastifyInstance) {
         opaque: intent.id,
       });
       if (!init.ok) {
-        await sql`update payment_intents set status = 'failed', error = ${init.error} where id = ${intent.id}`;
+        await sql.begin(async (tx) => {
+          await tx`update payment_intents set status = 'failed', error = ${init.error} where id = ${intent.id}`;
+          await releaseDiscountRedemption(tx, intent.id);
+        });
         return reply.code(502).send({ error: init.error });
       }
       await sql`update payment_intents set payment_id = ${init.paymentId} where id = ${intent.id}`;
@@ -310,8 +422,8 @@ export async function accountRoutes(app: FastifyInstance) {
     '/api/account/subscription/mock-pay',
     { preHandler: app.requireAuth },
     async (request, reply) => {
-      if (config.paymentProvider !== 'mock') {
-        return reply.code(404).send({ error: 'Not found' });
+      if (currentPaymentMode() !== 'mock') {
+        return reply.code(403).send({ error: 'payments_unavailable' });
       }
       const planId = request.body?.planId;
       if (!planId) return reply.code(400).send({ error: 'plan_required' });
@@ -327,20 +439,43 @@ export async function accountRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: 'plan_is_free' });
       const now = new Date();
       const end = new Date(now.getTime() + 30 * 86400000);
-      const result = await sql.begin(async (tx) => {
-        await lockSubscriptionAccount(tx, request.userId);
-        const region = await getAccountRegion(request.userId, tx);
-        if (!region.countryCode) return { error: 'region_required' };
-        const country = await getSubscriptionPricingCountry(request.userId, tx);
-        const [active] = await tx`select plan_id from account_subscriptions
+      const result = await sql
+        .begin(async (tx) => {
+          await lockSubscriptionAccount(tx, request.userId);
+          const region = await getAccountRegion(request.userId, tx);
+          if (!region.countryCode) return { error: 'region_required' };
+          const country = await getSubscriptionPricingCountry(request.userId, tx);
+          const [active] = await tx`select plan_id from account_subscriptions
           where owner_id = ${request.userId} and kind = ${plan.kind}
             and plan_id = ${planId} and expires_at > now()`;
-        if (active) return { error: 'subscription_still_active' };
-        const pricing = quoteSubscriptionPrice(plan.price_monthly, country);
-        if (!matchesSubscriptionQuote(request.body?.quote, pricing)) {
-          return { error: 'subscription_price_changed' };
-        }
-        const rows = await tx<SubscriptionRow[]>`
+          if (active) return { error: 'subscription_still_active' };
+          const config = await loadSubscriptionPricingConfig(tx);
+          const policies = await loadDiscountPolicies(tx);
+          const base = quoteSubscriptionPriceWithConfig({
+            planId,
+            basePrice: plan.price_monthly,
+            country,
+            config,
+          });
+          const eligibleDiscount = selectSubscriptionDiscount(
+            policies,
+            { planId, kind: plan.kind as 'owner' | 'consumer', country },
+            base.listAmount,
+            { discountsEnabled: config.discountsEnabled },
+          );
+          const pricing = eligibleDiscount
+            ? quoteSubscriptionPriceWithConfig({
+                planId,
+                basePrice: plan.price_monthly,
+                country,
+                config,
+                discount: eligibleDiscount,
+              })
+            : base;
+          if (!matchesSubscriptionQuote(request.body?.quote, pricing)) {
+            return { error: 'subscription_price_changed' };
+          }
+          const rows = await tx<SubscriptionRow[]>`
           update account_subscriptions set
             plan_id = ${planId},
             commission_rate = ${plan.commission_rate},
@@ -350,19 +485,44 @@ export async function accountRoutes(app: FastifyInstance) {
             paid_pricing = ${tx.json(pricing)}
           where owner_id = ${request.userId} and kind = ${plan.kind}
           returning *`;
-        const [intent] = await tx<{ id: string }[]>`
+          const [intent] = await tx<{ id: string }[]>`
           insert into payment_intents
             (user_id, plan_id, subscription_kind, platform, amount, currency, order_id, payment_id, status,
-             pricing_base_amount, pricing_coefficient, billing_country_code, pricing_version)
+             pricing_base_amount, pricing_coefficient, billing_country_code, pricing_version,
+             pricing_list_amount, pricing_source, discount_id, discount_code, discount_amount)
           values
             (${request.userId}, ${planId}, ${plan.kind}, 'web', ${pricing.amount}, ${pricing.currency},
              ${crypto.randomInt(1000000, 9999999)}, 'mock_' || gen_random_uuid()::text, 'completed',
-             ${pricing.baseAmount}, ${pricing.coefficient}, ${pricing.countryCode}, ${pricing.version}) returning id`;
-        // The mock gateway simulates a US issuer, never the user's map selection.
-        await recordBillingCountry(tx, request.userId, 'US', 'mock', intent.id);
-        return { subscription: rows[0], pricing };
-      });
-      if ('error' in result) return reply.code(409).send({ error: result.error });
+             ${pricing.baseAmount}, ${pricing.coefficient}, ${pricing.countryCode}, ${pricing.version},
+             ${pricing.listAmount}, ${pricing.priceSource},
+             ${eligibleDiscount?.id ?? null}, ${pricing.discountCode},
+             ${pricing.discountCode ? pricing.discountAmount : null}) returning id`;
+          if (eligibleDiscount) {
+            // Throws (and rolls the transaction back) if the global cap was
+            // consumed by a concurrent checkout.
+            await reserveDiscount(tx, {
+              discount: eligibleDiscount,
+              userId: request.userId,
+              intentId: intent.id,
+              amount: pricing.discountAmount,
+            });
+            await completeDiscountRedemption(tx, intent.id);
+          }
+          // The mock gateway simulates a US issuer, never the user's map selection.
+          await recordBillingCountry(tx, request.userId, 'US', 'mock', intent.id);
+          return { subscription: rows[0], pricing };
+        })
+        .catch((error: unknown) => {
+          if ((error as Error).message === 'discount_limit_reached') {
+            return { error: 'discount_limit_reached' as const };
+          }
+          throw error;
+        });
+      if ('error' in result) {
+        const code = result.error ?? 'checkout_failed';
+        const status = code.startsWith('discount_') ? 400 : 409;
+        return reply.code(status).send({ error: code });
+      }
       return { success: true, ...result };
     },
   );

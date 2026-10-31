@@ -4,6 +4,7 @@ import { emailConfigured, operatorInvitationEmail, sendMail } from '../lib/email
 import { webUrl } from '../lib/urls';
 import { getStaffRole } from '../lib/tickets';
 import { getOrgRole } from '../lib/orgs';
+import { consumeRateLimit, sendRateLimited } from '../lib/rate-limit';
 
 async function staffOnQueue(queueId: string, userId: string): Promise<boolean> {
   return (await getStaffRole(queueId, userId)) !== null;
@@ -461,6 +462,10 @@ export async function operatorRoutes(app: FastifyInstance) {
     '/api/invitations/redeem',
     { preHandler: app.requireAuth },
     async (request, reply) => {
+      const ipLimit = consumeRateLimit(`invite-redeem:ip:${request.ip}`, 60, 60 * 60_000);
+      if (!ipLimit.ok) return sendRateLimited(reply, ipLimit.retryAfter);
+      const userLimit = consumeRateLimit(`invite-redeem:user:${request.userId}`, 20, 60 * 60_000);
+      if (!userLimit.ok) return sendRateLimited(reply, userLimit.retryAfter);
       const token = request.body?.token?.trim();
       if (!token) {
         return reply.code(400).send({ error: 'token is required' });

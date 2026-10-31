@@ -1,7 +1,7 @@
 # attnd.io
 
 Cross-platform queue / event-booking / attendance app. One codebase (Expo Router:
-iOS + Android + Web + installable PWA). International from day one (i18n, multi-region).
+iOS + Android + Web). International from day one (i18n, multi-region).
 
 - **Frontend** — Expo Router (React Native + React Native Web), TypeScript strict.
 - **Backend** — Node.js / Fastify 5 → PostgreSQL (Supabase-hosted), own package under `backend/`.
@@ -15,10 +15,10 @@ iOS + Android + Web + installable PWA). International from day one (i18n, multi-
 | Node.js | ≥ 22 (tested on 24.11.1) |
 | npm | 11.x (frontend) |
 | pnpm | latest (backend) |
-| Expo SDK | 57 (`expo ~57.0.6`) |
+| Expo SDK | 57 (`expo ~57.0.31`) |
 | React | 19.2.3 |
-| React Native | 0.86.0 |
-| Expo Router | ~57.0.6 |
+| React Native | 0.86.3 |
+| Expo Router | ~57.0.29 |
 | TypeScript | ~6.0.3 (strict) |
 | Fastify | ^5.4 (backend) |
 | PostgreSQL | Supabase-hosted |
@@ -62,6 +62,53 @@ npm start                # terminal 2: Metro on :8081 (Expo Go)
   `node scripts/switch-env.mjs local <host>` for Tailscale / the emulator's
   `10.0.2.2`), then `npm start`.
 - No local stack? `npm run env:hosted` points both sides at the hosted project.
+
+---
+
+## Dev build on real hosts (browser + phone)
+
+Use this when you want the **Metro dev build** (hot reload) at `attnd.io` in the
+browser and on the phone, instead of `localhost:8081`.
+
+One-time prerequisites: Docker Desktop, `supabase start`, Tailscale on the PC
+and phone. If you have not used the host imitation before, run
+`npm run prodlike:certs` and `npm run prodlike:hosts` once (UAC) so
+`attnd.io`/`api.attnd.io` map to this PC and the browser trusts the local CA.
+
+```powershell
+npm run env:local       # local data plane (backend/.env.local)
+npm run dev:host:tls    # dev backend + Metro + HTTPS edge; prints URLs and a QR
+```
+
+Open:
+
+- **Browser:** `https://attnd.io/en` — this is the **dev** build while
+  `dev:host:tls` is running (the production-like static proxy is stopped).
+- **Phone browser:** `https://pc.tail45dfdb.ts.net/en` (Tailscale).
+- **Phone app:** a development build, then scan the QR printed by the command
+  (or use the printed `exp+attndio://…` URL). Expo Go can use the HTTP profile
+  `npm run dev:host` at `exp://pc.tail45dfdb.ts.net:8092`, but native Crisp
+  requires a development build.
+
+Both browser and phone use the **same** Metro/backend/local Supabase. The dev
+proxy routes `/api` and `/ws` to Fastify, `/rest`, `/storage`, `/auth` and
+`/realtime` to local Supabase, and everything else to Metro. The app resolves
+API/Supabase from the page origin on dev web; the native app uses the Tailscale
+host. No duplicate Metro is needed.
+
+```powershell
+npm run dev:host:stop   # stop dev backend/Metro/HTTPS edge (does not restart prod-like)
+npm run prodlike:backend
+npm run prodlike:serve  # after dev:host:stop, switch attnd.io back to the static build
+```
+
+`scripts/restart-attndio.ps1` (no arguments) now starts the same real-host dev
+stack as `npm run dev:host:tls`; use `-RealHost:$false` for the old
+localhost-only restart panel.
+
+The generated env files `.env.development.local` and
+`backend/.env.development.local` are gitignored. Full details and
+troubleshooting: [`docs/DEV_HOST.md`](docs/DEV_HOST.md).
 
 ---
 
@@ -150,7 +197,7 @@ Key backend-only vars (never ship to the client):
 
 | Var | Meaning |
 |---|---|
-| `DATABASE_URL` | PostgreSQL connection (service-level; backend bypasses RLS and enforces authz itself) |
+| `DATABASE_URL` | PostgreSQL connection (service-level; backend bypasses RLS and enforces authz itself). Must use Direct Connection/Session Pooler on port `5432`, not the Transaction Pooler (`6543`) — `LISTEN/NOTIFY` needs a persistent session |
 | `SUPABASE_JWT_SECRET` | Supabase JWT secret (verifies user tokens) |
 | `AUTH_JWT_SECRET` | Signs app-issued tokens (defaults to `SUPABASE_JWT_SECRET`) |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | GoTrue admin API (monitor accounts) |

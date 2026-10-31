@@ -26,6 +26,7 @@ import {
 } from '../lib/attendance';
 import { getStaffRole } from '../lib/tickets';
 import { getPublishedAttendancePage } from '../lib/attendance-page';
+import { consumeRateLimit, sendRateLimited } from '../lib/rate-limit';
 
 type OccurrenceBody = {
   startsAt?: string;
@@ -387,8 +388,21 @@ export async function attendanceRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Body: RsvpBody }>(
     '/api/attendance/occurrences/:id/rsvp',
     async (request, reply) => {
+      const ipLimit = consumeRateLimit(`rsvp:ip:${request.ip}`, 120, 60 * 60_000);
+      if (!ipLimit.ok) return sendRateLimited(reply, ipLimit.retryAfter);
       const userId = await optionalUserId(request);
       const body = request.body ?? {};
+      // Guests have no account, so the email address is the identity key.
+      // Signed-in users are keyed by account id instead of a shared NAT IP.
+      const identity = userId
+        ? `user:${userId}`
+        : body.email?.trim()
+          ? `email:${body.email.trim().toLowerCase()}`
+          : '';
+      if (identity) {
+        const identityLimit = consumeRateLimit(`rsvp:${identity}`, 10, 60 * 60_000);
+        if (!identityLimit.ok) return sendRateLimited(reply, identityLimit.retryAfter);
+      }
       const result = await rsvp(request.params.id, {
         userId,
         rsvpStatus: body.rsvpStatus,
@@ -409,6 +423,8 @@ export async function attendanceRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Body: TokenBody; Querystring: TokenQuery }>(
     '/api/attendance/registrations/:id/cancel',
     async (request, reply) => {
+      const ipLimit = consumeRateLimit(`attendance-cancel:ip:${request.ip}`, 60, 60 * 60_000);
+      if (!ipLimit.ok) return sendRateLimited(reply, ipLimit.retryAfter);
       const userId = await optionalUserId(request);
       const manageToken = request.body?.manageToken ?? request.query.manageToken;
       const result = await cancelRegistration(request.params.id, userId, manageToken);

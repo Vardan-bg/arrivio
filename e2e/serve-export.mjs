@@ -41,7 +41,12 @@ createServer((request, response) => {
     for (const candidate of [path, `${path}.html`, resolve(path, 'index.html')]) {
       try {
         if (!statSync(candidate).isFile()) continue;
-        response.setHeader('Content-Type', types[extname(candidate)] ?? 'application/octet-stream');
+        response.setHeader(
+          'Content-Type',
+          candidate.endsWith('apple-app-site-association')
+            ? 'application/json'
+            : (types[extname(candidate)] ?? 'application/octet-stream'),
+        );
         response.end(readFileSync(candidate));
         return;
       } catch {

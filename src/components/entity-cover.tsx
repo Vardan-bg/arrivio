@@ -5,6 +5,7 @@ import type { ImageProps, ImageStyle } from 'expo-image';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { getCategoryOrDefault } from '@/lib/constants/categories';
+import { normalizeStorageUrl } from '@/lib/storage-url';
 
 /**
  * Cover size → how large the placeholder glyph reads. The art is vector
@@ -45,10 +46,11 @@ export function EntityCover({
   contentFit = 'cover',
   contentPosition,
 }: EntityCoverProps) {
-  if (uri) {
+  const resolvedUri = normalizeStorageUrl(uri);
+  if (resolvedUri) {
     return (
       <Image
-        source={{ uri }}
+        source={{ uri: resolvedUri }}
         style={style as StyleProp<ImageStyle>}
         contentFit={contentFit}
         contentPosition={contentPosition}

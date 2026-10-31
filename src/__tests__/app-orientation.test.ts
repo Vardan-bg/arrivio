@@ -1,6 +1,9 @@
 import type { ExpoConfig } from '@expo/config-types';
 
-const config = jest.requireActual<ExpoConfig>('../../app.config.js');
+const app = jest.requireActual<{ expo: ExpoConfig }>('../../app.json');
+const resolveConfig =
+  jest.requireActual<(input: { config: ExpoConfig }) => ExpoConfig>('../../app.config.js');
+const config = resolveConfig({ config: app.expo });
 const { setAndroidOrientation } = jest.requireActual<
   typeof import('@expo/config-plugins/build/android/Orientation')
 >('@expo/config-plugins/build/android/Orientation');

@@ -7,6 +7,7 @@ import { formatInZone } from './email';
 import { bookTicketTx } from './booking';
 import { getEntitlements } from './entitlements';
 import { dispatchNotification } from './notify';
+import { reportHeartbeat } from './heartbeat';
 
 /**
  * Freed-slot alerts + subscriber range picker (J3), scoped to a **service**.
@@ -1125,8 +1126,10 @@ export function startFreedSlotScheduler(log: {
       ) {
         log.info(result, 'freed-slot pass');
       }
+      reportHeartbeat('freedSlots');
     } catch (error) {
       log.warn({ error }, 'freed-slot pass failed');
+      reportHeartbeat('freedSlots', 'fail');
     } finally {
       running = false;
       if (queued) {

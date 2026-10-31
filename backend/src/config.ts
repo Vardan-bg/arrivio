@@ -1,14 +1,69 @@
+import { existsSync, readFileSync } from 'node:fs';
 import dotenv from 'dotenv';
 
-// Captured before dotenv so a programmatic value (tests set a unique JOB_SCOPE)
-// wins even though `.env.local` is loaded with `override: true`.
+// Captured before dotenv so a programmatic value (tests set a unique JOB_SCOPE,
+// production hosts inject env from their secret store) always wins.
 const envJobScope = process.env.JOB_SCOPE;
 
-// Base config, then an optional per-machine override (gitignored). `.env.local`
-// is how a developer points the backend/tests at the local Docker DB without
-// touching the committed `.env`.
-dotenv.config();
-dotenv.config({ path: '.env.local', override: true });
+// Load exactly the environment intended for this mode. Precedence: process
+// environment > files (later files win).
+//
+// - development/test: `.env` + `.env.local` + an optional `ENV_FILE` overlay
+//   (later wins; used by the dev-host profile)
+// - production: `.env.production.local` (or `ENV_FILE`) ONLY. `.env` is a
+//   developer file and `.env.local` is a per-machine override; neither may
+//   leak into a production process. A host that injects env directly simply
+//   has no files; the platform values still win.
+//
+// The previous `dotenv.config({ override: true })` load order made a stale
+// `.env.local` silently override production settings. Explicit file selection
+// is what keeps the dev workflow and the deployable plane independent.
+const nodeEnv = process.env.NODE_ENV;
+const explicitEnvFile = process.env.ENV_FILE?.trim();
+// The compiled entry is the production container/machine. Never silently load
+// developer env files there because NODE_ENV was forgotten.
+const compiledEntry = /(?:^|[\\/])dist[\\/]server\.js$/.test(process.argv[1] ?? '');
+if (compiledEntry && !nodeEnv) {
+  throw new Error('NODE_ENV is not set; start the compiled server with NODE_ENV=production.');
+}
+const production = nodeEnv === 'production';
+const filesToLoad = production
+  ? [explicitEnvFile || '.env.production.local']
+  : ['.env', '.env.local', explicitEnvFile];
+export const envFiles: string[] = [];
+
+for (const file of filesToLoad) {
+  if (file && existsSync(file) && !envFiles.includes(file)) envFiles.push(file);
+}
+
+const fromFiles: Record<string, string> = {};
+for (const file of envFiles) {
+  Object.assign(fromFiles, dotenv.parse(readFileSync(file)));
+}
+for (const [key, value] of Object.entries(fromFiles)) {
+  if (process.env[key] === undefined) process.env[key] = value;
+}
+
+/**
+ * Fastify `trustProxy` accepts a hop count, a boolean or a proxy-addr list.
+ * Parsing stays explicit so `TRUST_PROXY=1` means "one trusted hop", not the
+ * string "1". `true` (trust every hop) is refused in production by
+ * `assertProductionConfig`, because a directly exposed API would then accept a
+ * spoofed `X-Forwarded-For` and rate limits would key on attacker input.
+ */
+function parseTrustProxy(raw: string | undefined): boolean | number | string[] | undefined {
+  const value = raw?.trim();
+  if (!value) return undefined;
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  if (/^\d+$/.test(value)) return Number(value);
+  return value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
+const trustProxyRaw = process.env.TRUST_PROXY;
 
 function required(name: string): string {
   const value = process.env[name];
@@ -22,11 +77,24 @@ function optional(name: string, fallback: string): string {
   return process.env[name] || fallback;
 }
 
+// Read early so the Ameria credential requirement can depend on the mode: a
+// free-only (`disabled`) launch must not need fake bank credentials to boot.
+const paymentProviderEnv = optional('PAYMENT_PROVIDER', 'ameria').trim().toLowerCase();
+
 export const config = {
   port: Number(optional('PORT', '3000')),
   host: optional('HOST', '0.0.0.0'),
   publicApiUrl: optional('PUBLIC_API_URL', 'http://localhost:3000').replace(/\/$/, ''),
   corsOrigin: optional('CORS_ORIGIN', '*'),
+  /** Behind Cloudflare/nginx set the hop count (usually `1`) or proxy CIDRs;
+   *  `false` means the API is directly exposed. Required explicitly in
+   *  production: request.ip feeds the auth/RSVP rate limits. */
+  trustProxy: parseTrustProxy(trustProxyRaw),
+  trustProxyConfigured: trustProxyRaw !== undefined,
+  /** Max JSON body; the Fastify default is 1 MiB, which is too small for a
+   *  bulk editorial import on some deployments. Keep the default unless a
+   *  trusted admin flow needs more. */
+  bodyLimitBytes: Number(optional('BODY_LIMIT_BYTES', String(1024 * 1024))),
 
   appWebUrl: optional('APP_WEB_URL', 'http://localhost:8081').replace(/\/$/, ''),
   appDeepLinkScheme: optional('APP_DEEP_LINK_SCHEME', 'attndio'),
@@ -90,6 +158,29 @@ export const config = {
    *  'noop' never sends. Switch to a real provider when one is chosen. */
   sms: {
     provider: optional('SMS_PROVIDER', 'noop'),
+  },
+
+  /** Error tracking (Sentry). All values are BACKEND ONLY: the DSN is a write
+   *  key, not a public client key, and event content is scrubbed before send. */
+  sentry: {
+    dsn: optional('SENTRY_DSN', ''),
+    environment: optional('SENTRY_ENVIRONMENT', nodeEnv || 'development'),
+    release: optional('SENTRY_RELEASE', ''),
+    /** Fraction of transactions sampled; errors are always captured. */
+    tracesSampleRate: Number(optional('SENTRY_TRACES_SAMPLE_RATE', '0')),
+  },
+
+  /** Uptime/cron monitor URLs (Better Stack or UptimeRobot heartbeats). One URL
+   *  per scheduler; empty disables reporting for that worker. */
+  heartbeats: {
+    minIntervalMs: Number(optional('HEARTBEAT_MIN_INTERVAL_MS', '60000')),
+    urls: {
+      reminders: optional('HEARTBEAT_URL_REMINDERS', ''),
+      freedSlots: optional('HEARTBEAT_URL_FREED_SLOTS', ''),
+      subscriptionPayments: optional('HEARTBEAT_URL_SUBSCRIPTION_PAYMENTS', ''),
+      aiJobs: optional('HEARTBEAT_URL_AI_JOBS', ''),
+      editorial: optional('HEARTBEAT_URL_EDITORIAL', ''),
+    },
   },
   /** Shared AI layer (translation today; chat and other purposes later).
    *  Providers are OpenAI-compatible chat endpoints; only providers with an
@@ -253,13 +344,26 @@ export const config = {
     process.env.AUTH_JWT_SECRET ?? process.env.SUPABASE_JWT_SECRET ?? '',
   ),
 
-  /** 'ameria' (default, production) or 'mock' (dev; enables /api/payments/mock-pay). */
-  paymentProvider: optional('PAYMENT_PROVIDER', 'ameria'),
+  /** 'ameria' (live bank), 'mock' (dev/tests only; refused in production) or
+   *  'disabled' (free-only launch; paid checkout returns payments_unavailable). */
+  paymentProvider: paymentProviderEnv,
 
   ameria: {
-    clientId: required('AMERIA_VPOS_CLIENT_ID'),
-    username: required('AMERIA_VPOS_USERNAME'),
-    password: required('AMERIA_VPOS_PASSWORD'),
+    // Only the live bank mode needs merchant credentials; mock/disabled must
+    // boot without them (never copy sandbox credentials into production just
+    // to satisfy a startup check).
+    clientId:
+      paymentProviderEnv === 'ameria'
+        ? required('AMERIA_VPOS_CLIENT_ID')
+        : optional('AMERIA_VPOS_CLIENT_ID', ''),
+    username:
+      paymentProviderEnv === 'ameria'
+        ? required('AMERIA_VPOS_USERNAME')
+        : optional('AMERIA_VPOS_USERNAME', ''),
+    password:
+      paymentProviderEnv === 'ameria'
+        ? required('AMERIA_VPOS_PASSWORD')
+        : optional('AMERIA_VPOS_PASSWORD', ''),
     baseUrl: optional('AMERIA_VPOS_BASE_URL', 'https://servicestest.ameriabank.am/VPOS').replace(
       /\/$/,
       '',

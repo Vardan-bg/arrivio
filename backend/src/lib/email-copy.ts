@@ -67,6 +67,23 @@ export type EmailCopy = {
   freedSlotTitle: (v: { queue: string }) => string;
   freedSlotAuto: (v: { time: string }) => string;
   freedSlotManual: (v: { time: string; windowMinutes: number }) => string;
+  /** Password reset */
+  passwordResetSubject: string;
+  passwordResetHeading: string;
+  passwordResetBody: string;
+  passwordResetExpiry: string;
+  resetPassword: string;
+  /** Password changed */
+  passwordChangedSubject: string;
+  passwordChangedHeading: string;
+  passwordChangedBody: string;
+  passwordChangedIgnore: string;
+  /** Account deleted */
+  accountDeletedSubject: string;
+  accountDeletedHeading: string;
+  accountDeletedBody: string;
+  accountDeletedPaid: string;
+  accountDeletedContact: string;
 };
 
 const EN: EmailCopy = {
@@ -118,6 +135,27 @@ const EN: EmailCopy = {
   freedSlotAuto: (v) => `A slot at ${v.time} opened and was claimed for you.`,
   freedSlotManual: (v) =>
     `A slot at ${v.time} opened. Claim it before ${v.windowMinutes} minutes pass.`,
+  passwordResetSubject: 'Reset your attnd.io password',
+  passwordResetHeading: 'Reset your password',
+  passwordResetBody:
+    'We received a request to reset the password for your attnd.io account. Choose a new password using the button below.',
+  passwordResetExpiry:
+    'This link expires in 60 minutes and can be used once. If you did not request it, ignore this email — your password will not change.',
+  resetPassword: 'Choose a new password',
+  passwordChangedSubject: 'Your attnd.io password was changed',
+  passwordChangedHeading: 'Password changed',
+  passwordChangedBody:
+    'Your attnd.io password was changed. Other API sessions were invalidated.',
+  passwordChangedIgnore:
+    'If you did not make this change, reset your password immediately and contact support.',
+  accountDeletedSubject: 'Your attnd.io account was deleted',
+  accountDeletedHeading: 'Account deleted',
+  accountDeletedBody:
+    'Your attnd.io account and its profile were deleted. Bookings you made with organizers are kept by those organizers as described in the Privacy Policy.',
+  accountDeletedPaid:
+    'Any paid subscription period ends immediately and is not refunded.',
+  accountDeletedContact:
+    'If you did not ask for this deletion, contact support immediately.',
 };
 
 const ES: EmailCopy = {
@@ -170,6 +208,27 @@ const ES: EmailCopy = {
   freedSlotAuto: (v) => `Se liberó un espacio a las ${v.time} y fue reservado para ti.`,
   freedSlotManual: (v) =>
     `Se liberó un espacio a las ${v.time}. Resérvalo antes de que pasen ${v.windowMinutes} minutos.`,
+  passwordResetSubject: 'Restablece tu contraseña de attnd.io',
+  passwordResetHeading: 'Restablece tu contraseña',
+  passwordResetBody:
+    'Recibimos una solicitud para restablecer la contraseña de tu cuenta de attnd.io. Elige una nueva contraseña con el botón de abajo.',
+  passwordResetExpiry:
+    'Este enlace caduca en 60 minutos y solo se puede usar una vez. Si no lo solicitaste, ignora este correo: tu contraseña no cambiará.',
+  resetPassword: 'Elegir una nueva contraseña',
+  passwordChangedSubject: 'Tu contraseña de attnd.io cambió',
+  passwordChangedHeading: 'Contraseña cambiada',
+  passwordChangedBody:
+    'Tu contraseña de attnd.io cambió. Se invalidaron las demás sesiones de la API.',
+  passwordChangedIgnore:
+    'Si no hiciste este cambio, restablece tu contraseña de inmediato y contacta con soporte.',
+  accountDeletedSubject: 'Tu cuenta de attnd.io fue eliminada',
+  accountDeletedHeading: 'Cuenta eliminada',
+  accountDeletedBody:
+    'Tu cuenta de attnd.io y su perfil fueron eliminados. Los organizadores conservan las reservas que hiciste con ellos, como se describe en la Política de Privacidad.',
+  accountDeletedPaid:
+    'Cualquier período de suscripción de pago termina de inmediato y no se reembolsa.',
+  accountDeletedContact:
+    'Si no pediste esta eliminación, contacta con soporte de inmediato.',
 };
 
 const RU: EmailCopy = {
@@ -221,6 +280,27 @@ const RU: EmailCopy = {
   freedSlotAuto: (v) => `Слот в ${v.time} освободился и занят за вас.`,
   freedSlotManual: (v) =>
     `Слот в ${v.time} освободился. Заберите его в течение ${v.windowMinutes} минут.`,
+  passwordResetSubject: 'Сброс пароля attnd.io',
+  passwordResetHeading: 'Сброс пароля',
+  passwordResetBody:
+    'Мы получили запрос на сброс пароля для вашей учётной записи attnd.io. Выберите новый пароль по кнопке ниже.',
+  passwordResetExpiry:
+    'Ссылка действует 60 минут и может быть использована один раз. Если вы не запрашивали сброс, просто проигнорируйте письмо — пароль не изменится.',
+  resetPassword: 'Выбрать новый пароль',
+  passwordChangedSubject: 'Пароль attnd.io изменён',
+  passwordChangedHeading: 'Пароль изменён',
+  passwordChangedBody:
+    'Пароль attnd.io изменён. Остальные сеансы API аннулированы.',
+  passwordChangedIgnore:
+    'Если это были не вы, немедленно сбросьте пароль и свяжитесь с поддержкой.',
+  accountDeletedSubject: 'Ваша учётная запись attnd.io удалена',
+  accountDeletedHeading: 'Учётная запись удалена',
+  accountDeletedBody:
+    'Ваша учётная запись attnd.io и профиль удалены. Организаторы сохраняют сделанные вами бронирования, как описано в Политике конфиденциальности.',
+  accountDeletedPaid:
+    'Оплаченный период подписки заканчивается сразу и не возвращается.',
+  accountDeletedContact:
+    'Если вы не запрашивали удаление, немедленно свяжитесь с поддержкой.',
 };
 
 const HY: EmailCopy = {
@@ -271,6 +351,27 @@ const HY: EmailCopy = {
   freedSlotTitle: (v) => `${v.queue} — տեղ ազատվեց`,
   freedSlotAuto: (v) => `${v.time}-ին ազատվեց տեղ և զբաղեցվեց ձեր համար։`,
   freedSlotManual: (v) => `${v.time}-ին ազատվեց տեղ։ Վերցրեք ${v.windowMinutes} րոպեի ընթացքում։`,
+  passwordResetSubject: 'Վերականգնեք attnd.io-ի գաղտնաբառը',
+  passwordResetHeading: 'Գաղտնաբառի վերականգնում',
+  passwordResetBody:
+    'Մենք ստացել ենք ձեր attnd.io հաշվի գաղտնաբառը վերականգնելու հարցում։ Նոր գաղտնաբառ ընտրեք ստորև նշված կոճակով։',
+  passwordResetExpiry:
+    'Հղումը գործում է 60 րոպե և օգտագործվում է մեկ անգամ։ Եթե դուք չեք հարցում ուղարկել, անտեսեք այս նամակը՝ գաղտնաբառը չի փոխվի։',
+  resetPassword: 'Ընտրել նոր գաղտնաբառ',
+  passwordChangedSubject: 'Ձեր attnd.io գաղտնաբառը փոխվել է',
+  passwordChangedHeading: 'Գաղտնաբառը փոխվեց',
+  passwordChangedBody:
+    'Ձեր attnd.io գաղտնաբառը փոխվել է։ API-ի մյուս նստաշրջանները չեղարկվել են։',
+  passwordChangedIgnore:
+    'Եթե այս փոփոխությունը դուք չեք կատարել, անմիջապես վերականգնեք գաղտնաբառը և դիմեք աջակցությանը։',
+  accountDeletedSubject: 'Ձեր attnd.io հաշիվը ջնջվել է',
+  accountDeletedHeading: 'Հաշիվը ջնջված է',
+  accountDeletedBody:
+    'Ձեր attnd.io հաշիվը և պրոֆիլը ջնջվել են։ Կազմակերպիչները պահպանում են ձեր կատարած ամրագրումները՝ ինչպես նկարագրված է Գաղտնիության քաղաքականությունում։',
+  accountDeletedPaid:
+    'Վճարովի բաժանորդագրության ցանկացած ժամկետ ավարտվում է անմիջապես և չի վերադարձվում։',
+  accountDeletedContact:
+    'Եթե այս ջնջումը դուք չեք խնդրել, անմիջապես դիմեք աջակցությանը։',
 };
 
 const DICTIONARIES: Record<string, EmailCopy> = { en: EN, es: ES, ru: RU, hy: HY };

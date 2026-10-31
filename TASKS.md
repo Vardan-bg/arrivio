@@ -279,6 +279,31 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
   - Backend: replace the JS `toISOString()` bucketing in `routes/analytics.ts` with SQL
     (`created_at AT TIME ZONE q.timezone`). Exact queries to re-check at implementation time.
   - Related, separate: booking slots in `book.tsx` are built from device-local hours — same root cause.
+- [ ] **I13 — Knowledge-base content guard (nothing internal reaches the AI/Crisp)**
+  - **Finding (audited 2026-11-01): no content guard exists.** `scripts/support-knowledge.mjs`
+    validates schema, ids, source existence and review hashes only. Nothing rejects internal
+    data in authored text (`title`/`summary`/`steps`/`cautions`/`questions`): internal host
+    names/URLs, admin-only routes or behavior, env var names, emails, IPs, staff-only
+    diagnostics. Confirmed by inspection: current `guides.json` text has no URLs, emails or
+    paths, but the only thing stopping a future entry from leaking is the reviewer.
+  - **What is already safe (do not regress):** `backend/src/lib/support-bot.ts` builds provider
+    prompts from an explicit field map that omits `evidence`; `supportBotInfo` returns only
+    `id`/`title`/`summary`; `renderGuide` picks `{id,title,locale,prerequisites,steps,outcome,
+    cautions}`; `crispReplyText` renders text + resolved hrefs only. Visitor-side protection is
+    `containsSupportSecret` (`support-intent.ts`) plus history filtering — it does NOT scan guide
+    content. Internal metadata by design: `sources` in `guides.json` and `evidence` in
+    `backend/src/shared/support-knowledge.generated.json` (repo-relative paths; shipped inside
+    the backend image but never sent to the provider or Crisp).
+  - **Task:** add a fail-closed scan to `knowledge:check` (and `prepareKnowledge`, so
+    `build`/`review`/staged pre-commit all hit it) rejecting internal patterns in AI-bound
+    fields: `http(s)://` and `www.` unless an allowlisted public `attnd.io` origin, email
+    addresses, IPv4/IPv6 literals, `backend/…`/`src/…`/`supabase/…`/`scripts/…` paths, env-var
+    names (`\b[A-Z][A-Z0-9_]{4,}\b`), and infrastructure/provider names (Resend, Ameria,
+    Crisp, Supabase, service keys). Decide whether `evidence` may stay in the shipped bundle or
+    should be stripped at build time.
+  - Acceptance: unit cases in `scripts/support-knowledge.test.mjs` for each rejected pattern
+    plus a positive case proving ordinary user-facing prose still passes; `npm run check` green
+    with all 19 guides; document the rule in `support/knowledge/README.md`.
 
 ---
 
@@ -435,6 +460,21 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
     Client 123 / backend 219 green; tsc + eslint clean.
   - **Not done:** watch queue names use the source locale (unchanged from the Alerts screen) —
     a localized watch read was left out of scope.
+- [ ] **J9 — Subscription promise & clarity audit** ★★★★★ / medium
+  - Review **every** plan row (`subscription_plans`: consumer free/premium/pro, owner free/premium)
+    end to end: what each `feature_list` line *promises*, whether that promise is **true** in the
+    code today (feature flag enforced? gated path exists? works on native + web?), and how well it
+    is presented/explained on the subscription screen, the features page and the legal
+    subscriptions page (en + es).
+  - Known suspects to confirm, not assume: retired feature copy (`forecast_basic` /
+    `forecast_personal` "Personal forecast windows" — the drift line is gone, the live slot-delay
+    dots are free and ungated), the docs statement "Current subscriptions do not grant access"
+    (`docs/DEPLOYMENT.md`), commission wording that only applies if ticket payments exist, and the
+    union checklist that repeats Personal items on Pro.
+  - Deliverable: one matrix (plan × advertised feature → enforceable? gate location → verdict
+    true / overstated / dead), then fix or remove every untrue line, rewrite the copy so each tier
+    says plainly what it unlocks and what it does not, and add/extend a regression test that pins
+    each advertised feature to a real entitlement check.
 - **J6 — Account-wide entitlement** (not a feature to sell): premium applies to the *person*
   everywhere, which is exactly why the subscription is account-scoped, not per queue.
 - Free (do not sell): personal archive/receipts (J7), family profiles (J8) — they improve
@@ -551,6 +591,59 @@ the public SEO surface is done too (see §K/§L). Remaining is product work, hos
 - **Public surface:** the public tree (`src/app/[locale]/**`) is now genuinely anonymous
   (AGENTS.md → Conventions), so the old "no anonymous route yet" caveat no longer applies to
   the SEO pages. Booking/watch are action pages and are `noindex`.
+
+## O — Launch readiness (production go-live)
+
+**Detailed, session-sized specs: [`docs/LAUNCH_READINESS_TASKS.md`](./docs/LAUNCH_READINESS_TASKS.md).**
+Do one task per session; do not combine. Product backlog stays in §F–N above.
+
+- [ ] **O1 — Public origin, DNS, TLS, email DNS.** `attnd.io` is NXDOMAIN today.
+- [ ] **O2 — Production Supabase project + data plane.** All 64 migrations,
+  `supabase/local/extras.sql`, buckets, reference data, first admin.
+- [ ] **O3 — Clean-room migration replay + tenant/RLS proof.** Local history is
+  46 recorded vs 64 files; prove from empty twice on a scratch project.
+- [ ] **O4 — Production env + fail-closed guards.** No `.env.local`, no
+  localhost/Tailscale API, no `mock` payment; fail the build/startup instead.
+- [ ] **O5 — Backend production hosting.** Docker, HTTPS, WebSocket, session-mode
+  DB, health, graceful shutdown, proxy timeouts, runbook.
+- [ ] **O6 — Scheduler/worker deployment mode.** One replica or leader lock;
+  reminders/freed slots/attendance/AI/editorial must not duplicate.
+- [ ] **O7 — Payment availability + mock guard.** Production cannot use mock;
+  clear "not available yet" UI; free-only or live Ameria decision.
+- [ ] **O8 — Transactional email production.** Verify Resend domain, disable
+  sandbox fallback, test all templates to real recipients.
+- [ ] **O9 — Legal pages + store links.** Privacy, terms, cookies, support,
+  linked from signup/auth/footer and store listings. *In-app pages, links,
+  SSG/sitemap and the fact-check sheet (`docs/LEGAL_REVIEW.md`) are implemented;
+  human legal review, final entity/contact values and store URLs remain.*
+- [ ] **O10 — Account lifecycle.** Self-service deletion, password reset/change,
+  signup consent, store reviewer notes. *API, screens and regression tests are
+  implemented; real-inbox reset depends on O8 and owner-deletion consequences
+  need product sign-off.*
+- [ ] **O11 — Auth/API security hardening.** App layer done: sliding-window
+  limits (login/signup/reset/invite/RSVP), strict CORS allowlist, security
+  headers (API + `dist/_headers`), `TRUST_PROXY`/body limits, hashed failed-login
+  audit. Remaining: Cloudflare WAF/bot rules and the deployed-host header scan.
+- [ ] **O12 — Observability, backups, restore drill.** Sentry + uptime/cron
+  monitoring, Supabase alerts, tested restore with the encryption key.
+- [ ] **O13 — CI: manual first, then minimal automation.** PR checks, main build
+  artifact, manual deploy; full backend integration nightly/manual.
+- [ ] **O14 — Web hosting + static/SEO contract.** Cloudflare Pages/alternative,
+  production `dist`, shell/redirects/`_headers`, GSC/Bing sitemap.
+- [~] **O15 — Deep links + `.well-known` production proof.** Local prep done:
+  `public/_headers`, `verify:deep-links`, tests. Still blocked on the real Apple
+  Team ID, Play app-signing SHA-256, live validators and device handoff.
+- [x] **O16 — Expo SDK 57 tooling upgrade.** Patches only, `expo-asset`,
+  RN 0.86.3, `expo-doctor` 21/21. *Dependency/config scope done; native device
+  boot remains in O17.*
+- [ ] **O17 — Native production build/device/store.** EAS build, push/camera/
+  maps/printing/deep-link matrix, store listings.
+- [ ] **O18 — E2E expansion.** Booking→cancel, operator, monitor, admin guards,
+  payment/reset/deletion flows.
+- [x] **O19 — PWA de-scope.** Removed installable-PWA claims; no manifest/service
+  worker.
+- [ ] **O20 — First admin bootstrap + production smoke + support config.**
+  Admin SQL, smoke script, Crisp production env, knowledge publish.
 
 ## Open decisions summary
 

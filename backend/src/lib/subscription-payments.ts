@@ -1,9 +1,18 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { sql } from '../db';
 import { config } from '../config';
+import { reportHeartbeat } from './heartbeat';
 import { cancelPayment, confirmPayment, getPaymentDetails, refundPayment } from './ameria';
 import { lockSubscriptionAccount, recordBillingCountry } from './subscription-pricing';
-import { normalizeBillingCountry, quoteSubscriptionPrice } from '../shared/subscription-pricing';
+import {
+  completeDiscountRedemption,
+  loadSubscriptionPricingConfig,
+  releaseDiscountRedemption,
+} from './subscription-price-config';
+import {
+  normalizeBillingCountry,
+  quoteSubscriptionPriceWithConfig,
+} from '../shared/subscription-pricing';
 
 export type PaymentIntentRow = {
   id: string;
@@ -27,6 +36,11 @@ export type PaymentIntentRow = {
   pricing_version: string | null;
   pricing_base_amount: number | null;
   pricing_coefficient: number | null;
+  pricing_list_amount: number | null;
+  pricing_source: string | null;
+  discount_id: string | null;
+  discount_code: string | null;
+  discount_amount: number | null;
   payment_flow: 'single' | 'two_step';
   authorized_amount: number | null;
   location_country_code: string | null;
@@ -58,6 +72,8 @@ export async function finalizeSubscriptionPayment(
     const now = new Date();
     const end = new Date(now.getTime() + 30 * 86400000);
     const kind = current.subscription_kind === 'consumer' ? 'consumer' : 'owner';
+    const listAmount = Number(current.pricing_list_amount ?? current.amount);
+    const regionalSnapshot = current.pricing_list_amount != null;
     const snapshot = current.pricing_version
       ? {
           countryCode: current.billing_country_code,
@@ -66,8 +82,24 @@ export async function finalizeSubscriptionPayment(
           baseAmount: Number(current.pricing_base_amount),
           amount: Number(current.amount),
           currency: current.currency,
+          // Legacy pre-discount intents must keep their six-field snapshot.
+          ...(regionalSnapshot
+            ? {
+                listAmount,
+                holdAmount: Math.max(Number(current.pricing_base_amount), listAmount),
+                priceSource: (current.pricing_source ?? 'band') as
+                  | 'standard'
+                  | 'band'
+                  | 'override',
+                priceSourceLabel: null,
+                discountAmount: Number(current.discount_amount ?? 0),
+                discountCode: current.discount_code,
+                discountLabel: null,
+              }
+            : {}),
         }
       : null;
+    await completeDiscountRedemption(tx, current.id);
     await tx`insert into account_subscriptions
       (owner_id, kind, plan_id, commission_rate, flat_fee, started_at, expires_at, paid_pricing)
       values (${userId}, ${kind}, ${current.plan_id}, ${plan.commission_rate}, ${plan.flat_fee},
@@ -121,8 +153,11 @@ export async function reconcileSubscriptionPayment(id: string): Promise<void> {
         Number(details.refundedAmount) > 0 &&
         Number(details.refundedAmount) >= Number(details.depositedAmount ?? details.amount))
     ) {
-      await sql`update payment_intents set status = 'failed', released_at = now(),
-        error = coalesce(error, 'hold_released'), updated_at = now() where id = ${id}`;
+      await sql.begin(async (tx) => {
+        await tx`update payment_intents set status = 'failed', released_at = now(),
+          error = coalesce(error, 'hold_released'), updated_at = now() where id = ${id}`;
+        await releaseDiscountRedemption(tx, id);
+      });
       return;
     }
     if (details.paid) {
@@ -148,8 +183,11 @@ export async function reconcileSubscriptionPayment(id: string): Promise<void> {
       // A one-step merchant misconfiguration must not silently collect the maximum hold.
       if (!Number.isFinite(Number(deposited)) || Number(deposited) <= 0) return;
       if (Number(details.refundedAmount ?? 0) >= Number(deposited)) {
-        await sql`update payment_intents set status = 'failed', released_at = now(),
-          error = coalesce(error, 'payment_refunded'), updated_at = now() where id = ${id}`;
+        await sql.begin(async (tx) => {
+          await tx`update payment_intents set status = 'failed', released_at = now(),
+            error = coalesce(error, 'payment_refunded'), updated_at = now() where id = ${id}`;
+          await releaseDiscountRedemption(tx, id);
+        });
         return;
       }
       if (!intent.refund_requested_at) {
@@ -164,7 +202,10 @@ export async function reconcileSubscriptionPayment(id: string): Promise<void> {
       return;
     }
     if (details.orderStatus === 6) {
-      await sql`update payment_intents set status = 'failed', error = 'payment_declined', updated_at = now() where id = ${id}`;
+      await sql.begin(async (tx) => {
+        await tx`update payment_intents set status = 'failed', error = 'payment_declined', updated_at = now() where id = ${id}`;
+        await releaseDiscountRedemption(tx, id);
+      });
       return;
     }
     const expired = !intent.expires_at || new Date(intent.expires_at).getTime() <= Date.now();
@@ -186,10 +227,20 @@ export async function reconcileSubscriptionPayment(id: string): Promise<void> {
                 ? 'hold_amount_mismatch'
                 : null;
     if (!reason && issuer) {
-      const final = quoteSubscriptionPrice(intent.pricing_base_amount, issuer);
+      const config = await loadSubscriptionPricingConfig(sql);
+      const currentQuote = quoteSubscriptionPriceWithConfig({
+        planId: intent.plan_id ?? '',
+        basePrice: intent.pricing_base_amount,
+        country: issuer,
+        config,
+      });
+      // With a discount, `amount` is below the list price; compare the current
+      // policy against the snapshotted list price, then the stored final charge.
+      const expectedList = Number(intent.pricing_list_amount ?? intent.amount);
       if (
-        !equalMoney(final.amount, intent.amount) ||
-        Number(final.amount) > Number(intent.authorized_amount)
+        !equalMoney(currentQuote.listAmount, expectedList) ||
+        Number(intent.amount) > Number(expectedList) ||
+        Number(intent.amount) > Number(intent.authorized_amount)
       )
         reason = 'subscription_price_changed';
     }
@@ -206,7 +257,10 @@ export async function reconcileSubscriptionPayment(id: string): Promise<void> {
             Number(released.refundedAmount) > 0 &&
             Number(released.refundedAmount) >= Number(released.depositedAmount ?? released.amount)))
       ) {
-        await sql`update payment_intents set status = 'failed', released_at = now(), updated_at = now() where id = ${id}`;
+        await sql.begin(async (tx) => {
+          await tx`update payment_intents set status = 'failed', released_at = now(), updated_at = now() where id = ${id}`;
+          await releaseDiscountRedemption(tx, id);
+        });
       }
       return;
     }
@@ -251,12 +305,18 @@ let timer: ReturnType<typeof setInterval> | null = null;
 let running = false;
 export function startSubscriptionPaymentScheduler(log: FastifyBaseLogger) {
   const run = async () => {
-    if (running || config.paymentProvider !== 'ameria') return;
+    if (running) return;
+    if (config.paymentProvider !== 'ameria') {
+      reportHeartbeat('subscriptionPayments');
+      return;
+    }
     running = true;
     try {
       await sweepSubscriptionPayments();
+      reportHeartbeat('subscriptionPayments');
     } catch {
       log.error('Subscription payment reconciliation failed');
+      reportHeartbeat('subscriptionPayments', 'fail');
     } finally {
       running = false;
     }

@@ -1,3 +1,4 @@
+import { API_URL } from '@/lib/api-url';
 import { beginRequest, endRequest } from '@/lib/net-activity';
 import { getToken } from '@/lib/token-store';
 
@@ -7,8 +8,6 @@ import { getToken } from '@/lib/token-store';
  * Business-critical operations (payments, booking writes) go through here,
  * not through PostgREST.
  */
-const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
-
 export class ApiError extends Error {
   status: number;
   path: string;

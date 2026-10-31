@@ -12,6 +12,15 @@ const AUTH_ERROR_KEYS: Record<string, string> = {
   invalid_credentials: 'auth.errInvalidCredentials',
   password_too_short: 'auth.errPasswordTooShort',
   email_and_password_required: 'auth.errRequired',
+  password_required: 'auth.errRequired',
+  password_unchanged: 'auth.errPasswordUnchanged',
+  terms_required: 'auth.errTermsRequired',
+  terms_version_mismatch: 'auth.errTermsRequired',
+  session_expired: 'auth.errSessionExpired',
+  confirmation_mismatch: 'auth.errConfirmationMismatch',
+  invalid_token: 'auth.errInvalidToken',
+  rate_limited: 'auth.errRateLimited',
+  admin_account_requires_support: 'auth.errAdminDelete',
 };
 
 /**

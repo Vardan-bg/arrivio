@@ -1,13 +1,14 @@
 # attnd.io
 
 Cross-platform queue / event-booking / attendance app. One codebase (Expo
-Router: iOS + Android + Web + installable PWA). International from day one
-(i18n, multi-region).
+Router: iOS + Android + Web). International from day one (i18n, multi-region).
+The web build is a static site with no service worker or web app manifest; it
+is not an installable PWA.
 
 ## Stack
 
 - **App**: Expo Router (React Native + React Native Web), TypeScript strict.
-  SDK 57, React 19, RN 0.86, New Architecture.
+  SDK 57, React 19, RN 0.86.3, New Architecture.
 - **Styling**: NativeWind (Tailwind classes via `className`). Config:
   `tailwind.config.js`, `babel.config.js`, `metro.config.js`. Content glob
   covers `src/**/*.{js,jsx,ts,tsx}`.
@@ -334,6 +335,129 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
   inspection, ad-hoc SQL, and `generate_typescript_types`.
 
 ## Session work
+
+### Auth/API abuse hardening (O11, 2026-11-01)
+
+- **Rate limits** (`backend/src/lib/rate-limit.ts`) cover login, signup,
+  email-exists, password reset/change, account deletion (existing) plus
+  `POST /api/invitations/redeem` and guest RSVP/cancel. Keys combine
+  `request.ip` with the account/email identity; `sendRateLimited` returns `429`
+  with `retryAfter` in the body and a `Retry-After` header. The in-process
+  bucket is per replica; the Cloudflare WAF rules in `docs/DEPLOYMENT.md` are
+  the edge layer for a scaled deployment.
+- **`TRUST_PROXY` is mandatory in production** (hop count, CIDR list, or
+  `false`; `true` is refused). `BODY_LIMIT_BYTES` (default 1 MiB) is passed to
+  Fastify. Both are checked in `production-config.ts` and documented in
+  `backend/.env.production.example`.
+- **CORS** stays an exact allowlist (`CORS_ORIGIN=*` fails startup); only
+  Accept/Authorization/Content-Type/X-Requested-With are allowed headers.
+  `buildApp` takes a `corsOrigin` test seam so the rejection path is tested.
+- **API headers** (`backend/src/plugins/security-headers.ts`): restrictive CSP,
+  nosniff, frame denial, referrer, permissions, COOP/CORP, production HSTS, and
+  `Cache-Control: no-store` for auth/account/invitation/registration paths.
+- **Static headers**: `generate-web-seo.mjs` writes `dist/_headers` with HSTS,
+  CSP, frame/referrer/permissions/COOP. It **merges `public/_headers`** — do not
+  overwrite the file outright or the AASA/assetlinks `application/json` rules
+  disappear. CSP allows the Expo inline scripts/styles, API + Supabase
+  http/ws origins, ipwho.is, CARTO map style/tiles, flag icons and Crisp
+  (including the relay socket). An HTTP preview keeps http/ws origins and omits
+  `upgrade-insecure-requests`. Rebuild after changing API/Supabase origins.
+- **Failed logins** log `auth.login_failed` with reason, hashed email and IP —
+  never the password, token or raw email. Request logging already strips query
+  strings and headers.
+- **Limiter gotcha:** each bucket prunes against its own window. A global sweep
+  using the caller's (shorter) window would reset an hour-long signup bucket
+  whenever a 15-minute login request ran the prune after 15 minutes — covered by
+  `backend/tests/rate-limit.test.ts`.
+- Regression: `backend/tests/security.test.ts` (8), `rate-limit.test.ts` (4),
+  `production-config.test.ts` (26), `src/__tests__/generate-web-seo.test.ts`;
+  full client 933 / backend 1061 green. Live checks: dev `/health` headers,
+  static build loads under the CSP with only the expected foreign-origin CORS
+  rejection on the `:8443` preview.
+- **Still external:** Cloudflare WAF/bot rules for `/api/auth/*`,
+  `/api/invitations/redeem`, RSVP and the API overall, plus the deployed-host
+  header scan. `npm run knowledge:check` is red for unrelated in-flight slices
+  (reset-password, account-deletion, pricing, attendance reminders, editorial);
+  review those guides deliberately — do not refresh stamps.
+
+### Observability: Sentry, health probes, worker heartbeats (2026-11-01)
+
+- **Sentry app + API.** `src/lib/sentry.ts` initialises at root-layout module
+  scope and wraps the root component; no `EXPO_PUBLIC_SENTRY_DSN` = strict
+  no-op (including SSG export/Jest). `backend/src/lib/sentry.ts` initialises
+  before Fastify, registers `fastifyIntegration` (5xx/unhandled route errors) and
+  captures unhandled rejections/exceptions; `flushSentry()` runs on shutdown.
+  `@sentry/react-native` 7.x is added by `expo install` and the
+  `@sentry/react-native/expo` plugin (org/project from `SENTRY_ORG`/
+  `SENTRY_PROJECT`) is in `app.config.js`.
+- **PII.** `backend/src/shared/observability.ts` is shared by both SDKs. The
+  app sets `sendDefaultPii: false`; the API pins Sentry v11's restrictive
+  `dataCollection` (v11 defaults collect more than v10). Events then lose
+  `user`, request headers/cookies/body, query strings, emails, bearer tokens and
+  JWTs. Do not add `Sentry.setUser`.
+- **Fail-closed.** A production backend without `SENTRY_DSN` refuses to start
+  (`productionConfigIssues`). Tests pin `SENTRY_DSN=''` and heartbeat URLs empty
+  in `backend/tests/vitest.config.ts`.
+- **Health.** `/health` is DB readiness (503 on Postgres failure, used by
+  uptime monitors); `/health/live` is process-only. Both are covered by the
+  security-headers test.
+- **Worker heartbeats.** `backend/src/lib/heartbeat-core.ts` (pure, throttled,
+  injectable fetch) + `heartbeat.ts` (config). Reminders/attendance delivery,
+  freed slots, subscription payments, AI jobs and the editorial importer ping
+  `HEARTBEAT_URL_*` after a successful tick and `<url>/fail` on error. Empty
+  values disable reporting.
+- **Live-proven 2026-11-01 (EU org `attndio`).** Created `attndio-app` +
+  `attndio-api`. A real Fastify 500 produced `ATTNDIO-API-1`; a real Playwright
+  error in the exported web bundle produced `ATTNDIO-APP-1` (`sentry.javascript.react-native/7.11.0`
+  envelopes, both HTTP 200). Stored events kept `environment`/`release` tags,
+  rendered `[email] token=[redacted]`, and had no IP with `user.geo = {}`.
+- **GeoIP is server-side.** Sentry extracts country/city from the ingest IP even
+  with IP storage off. Both projects need `scrubIPAddresses: true` and the
+  Advanced Data Scrubbing rule `[Remove] [Anything] from [$user.geo.**]`
+  (`relayPiiConfig`), already applied. Without it, `user.geo` is populated.
+- Regression: `backend/tests/observability.test.ts` (scrubber + heartbeat),
+  `backend/tests/sentry-config.test.ts` (restrictive v11 `dataCollection`), the
+  Sentry-DSN case in `production-config.test.ts`, and
+  `src/__tests__/observability.test.ts` (client no-op + shared scrubber). Setup,
+  monitor targets, backups/PITR and the restore drill are in
+  `docs/DEPLOYMENT.md` → "Observability, alerting and recovery"; O12 status is
+  updated in `docs/LAUNCH_READINESS_TASKS.md`. Still external: alert rules,
+  uptime/heartbeat monitors, backups and the first restore drill.
+- **Concurrency note:** the auth/rate-limit thread was writing the same worktree
+  at the same time; it was stopped before finishing. Its uncommitted
+  rate-limit/security-header changes remain and are untangled from this slice.
+
+### PWA de-scope, deep-link local prep, Expo 57 patches (2026-10-31)
+
+- **PWA is de-scoped.** `README.md` and `AGENTS.md` no longer claim installable
+  PWA support. The web export is a static site with no manifest or service
+  worker; do not add either without a new product decision.
+- **Deep links, local half done.** `public/_headers` serves AASA and
+  `assetlinks.json` as `application/json` on Cloudflare Pages/Netlify.
+  `scripts/lib/deep-links.mjs` + `scripts/verify-deep-links.mjs` validate the
+  files and Content-Type locally (`npm run verify:deep-links`); live mode
+  (`npm run verify:deep-links -- --url https://attnd.io`) fails on placeholders,
+  redirects or a non-JSON Content-Type. `scripts/tests/deep-links.test.mjs` is
+  wired into `npm run check`. The E2E static server now mirrors the AASA
+  Content-Type. **Still blocked externally:** EAS has no Apple team/iOS
+  credentials, and no Play app exists, so the real Apple Team ID and Play
+  app-signing SHA-256 cannot be filled from this repo.
+- **Expo SDK 57 patches only.** `expo` 57.0.31, RN 0.86.3, aligned Expo packages,
+  `expo-asset`, `@types/jest` 29.5.14, `jest-expo` 57.0.6,
+  `@react-native/jest-preset` 0.86.3 (explicit, otherwise npm ERESOLVE).
+  `app.config.js` now uses Expo's `({ config }) => ...` function form; the
+  `expo-location` plugin has an iOS when-in-use string. `expo-doctor` is 21/21.
+- Regression: `scripts/tests/deep-links.test.mjs`, `src/__tests__/brand.test.ts`,
+  `npm run check`, `npx expo-doctor`, `npm run build:web`.
+
+### Legal pages, account lifecycle, pricing control (2026-10-31)
+
+- **Legal pages**: locale-prefixed public routes `/[locale]/legal/{privacy,terms,cookies,registration,subscriptions,account-deletion}` + hub, rendered from `en.json` through one `LegalDocument` component. Linked from signup/sign-in, the account menu, public shells, home and features footers; registered for static export/sitemap. Operator/contact/jurisdiction come from `EXPO_PUBLIC_LEGAL_*`; fact-check/open questions in `docs/LEGAL_REVIEW.md`. Human legal review is still required.
+- **Signup consent is enforced** (`acceptedTerms` + current `POLICY_VERSIONS`), recorded in `account_consents` with a one-way email hash. Changing a policy version intentionally breaks old clients until they update.
+- **Account lifecycle**: `POST /api/auth/password-reset/request|confirm` (single-use SHA-256 token, 60 min, generic responses, rate-limited), `POST /api/auth/password/change`, `POST /api/account/delete` (password + typed email, blocks admin/reviewer, fails open intents, deletes `email_log`, preserves customer financial history with null user). `profiles.token_version` + JWT `ver` invalidate other sessions on password change/reset (10 s per-process cache in `session-version.ts`). Screens: `(auth)/forgot-password`, `(auth)/reset-password`, `(app)/account/security`; sign-out lands on sign-in with `?deleted=1`.
+- **Pricing is data, not code.** `subscription_price_bands` + country map, `subscription_price_overrides` (fixed price, country/window), `subscription_discounts` (percent/fixed, plan/product/country/date/uses, first-purchase), redemption reservations, and a trigger-bumped `subscription_pricing_config.version`. Quotes store `pricing_list_amount`, `pricing_source`, discount snapshot; reconciliation re-quotes the list price and refuses capture if the policy changed. Admin tab **Pricing**: catalog prices, bands/countries, overrides, codes. `subscription_plans` feature lists now qualify the commission as applying only when ticket payments are enabled; the platform does not collect it today.
+- **Gotchas**: quota/limit checks run again under a discount advisory lock at reservation; stale `reserved` rows are released after 1 h; a used discount cannot be deleted (disable it) but payment snapshots keep code/amount; a fixed discount >= list price returns `discount_not_applicable` instead of a 1-cent charge; old clients that send only the six original quote fields still match (only provided fields are compared).
+- Regression: `backend/tests/account-lifecycle.test.ts`, `subscription-pricing-control.test.ts`, `regional-subscriptions.test.ts`; client `legal-documents.test.ts`, `regional-subscription-screen.test.tsx`.
 
 ### Attendance operational updates and recovery privacy (2026-10-19)
 
@@ -894,8 +1018,9 @@ config + `.well-known`; **`build:web` origin guard** (refuses a localhost/missin
 
 **Left:** hosting + Google Search Console; `SearchAction`; `ImageObject` dimensions;
 `priceRange`/`sameAs`; ShareRow on queue/org pages; native share sheet; event QR; fill
-the Apple Team ID + Play App Signing SHA-256; `.well-known` Content-Type entry for the
-host. Full list: `TASKS.md` §L.
+the Apple Team ID + Play App Signing SHA-256 and run the live deep-link verifier.
+`public/_headers` and `npm run verify:deep-links` now cover the local Content-Type
+proof. Full list: `TASKS.md` §L.
 
 **Gotchas to keep:** the exported HTML comes from each page's **SSG preview branch**
 (`if (!entity && publicEntity)`) — links/metadata must live there, not only in the

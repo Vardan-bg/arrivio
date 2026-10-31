@@ -13,8 +13,12 @@ import { RegionConfirmation } from '@/components/region-confirmation';
 import { ThemeProvider, useThemeContext } from '@/contexts/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { configureForegroundNotifications, useNotificationRouting } from '@/lib/push';
+import { initClientSentry, wrapRootLayout } from '@/lib/sentry';
 import '@/global.css';
 import '@/i18n';
+
+// Runs at module scope, before the root component mounts. No DSN = no-op.
+initClientSentry();
 
 // Native splash is hidden by the animated overlay once the app is ready. On web
 // there is no native splash and nothing hides it, so preventing auto-hide would
@@ -51,7 +55,7 @@ function RootLayoutInner() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   return (
     <ThemeProvider>
       <AuthProvider>
@@ -70,3 +74,5 @@ export default function RootLayout() {
     </ThemeProvider>
   );
 }
+
+export default wrapRootLayout(RootLayout);

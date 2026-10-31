@@ -125,15 +125,24 @@ onto a Firebase key can break Firebase services. See
 [Maps security guidance](https://developers.google.com/maps/api-security-best-practices)
 and [Firebase Android setup](https://firebase.google.com/docs/android/setup).
 
-App-link proof files are public, not secrets. Before domain launch:
+App-link proof files are public, not secrets. `public/_headers` is committed
+with the `application/json` Content-Type for both files. Before domain launch:
 
 - `public/.well-known/assetlinks.json` now contains the new EAS keystore SHA-256
   for direct APKs. Add the Play app-signing SHA-256 before distributing through
   Play; it is a separate certificate. The Android package must match.
 - Replace `REPLACE_WITH_APPLE_TEAM_ID` in
   `public/.well-known/apple-app-site-association` with the actual Apple Team ID.
+  EAS has no Apple team or iOS credentials for this project; the value must come
+  from the Apple Developer portal.
 - Serve both files over HTTPS from `attnd.io/.well-known/` as JSON, without
-  authentication or SPA fallback; verify installed-app links after deployment.
+  authentication, redirects or SPA fallback. `public/_headers` covers
+  Cloudflare Pages/Netlify; other hosts need the equivalent rule.
+- Local harness: `npm run verify:deep-links` serves `public/` with the same
+  Content-Type and validates both files. It reports the missing Apple Team ID
+  and single Android fingerprint as blockers/warnings. After deployment run
+  `npm run verify:deep-links -- --url https://attnd.io`; a live run fails on
+  placeholders or a wrong Content-Type.
 
 ### Apple and store credentials (when distributing iOS / publishing to stores)
 
@@ -156,7 +165,7 @@ and [FCM V1 setup](https://docs.expo.dev/push-notifications/fcm-credentials/).
 
 | Variable / setting | Production requirement |
 | --- | --- |
-| `DATABASE_URL` | Hosted Postgres connection and password, backend only; confirm TLS and pooler mode supported by the database client |
+| `DATABASE_URL` | Hosted Postgres connection and password, backend only; must use the **Direct Connection** or **Session Pooler** (port `5432`), never the Transaction Pooler (port `6543`) — see below; confirm TLS |
 | `SUPABASE_URL` | Same hosted project as the client, not the local Docker URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Backend admin/Storage credential; never use it as the public client key |
 | `SUPABASE_JWT_SECRET` | Required by current backend config; legacy HS256 verification/signing compatibility |
@@ -164,6 +173,16 @@ and [FCM V1 setup](https://docs.expo.dev/push-notifications/fcm-credentials/).
 | `AUTH_JWT_SECRET` | App-issued token signing secret; currently falls back to `SUPABASE_JWT_SECRET` |
 | `ATTENDANCE_ENCRYPTION_KEY` | Stable encryption input for stored attendance/recovery and delivery secrets; currently falls back to auth/Supabase secret |
 | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Public hosted client configuration, also required by web CI/SSG; RLS remains essential |
+| `CORS_ORIGIN` | Exact comma-separated HTTPS web origins; `*` fails the production startup guard |
+| `TRUST_PROXY` | Required explicitly: proxy hop count (usually `1`) or CIDRs behind an edge, `false` for direct exposure; `true` is refused. `request.ip` drives auth/RSVP rate limits |
+| `BODY_LIMIT_BYTES` | Max JSON body (default `1048576`); do not raise it for public routes |
+
+**Production must use a Direct Connection or the Session Pooler (port `5432`),
+not the Transaction Pooler (port `6543`).** The backend uses `LISTEN/NOTIFY`
+(realtime ticket signals, freed-slot and AI-job wake-ups), prepared statements
+and session-level advisory locks, all of which require a persistent session that
+transaction pooling cannot provide. A `DATABASE_URL` pointing at `:6543` can
+appear to work for plain queries while realtime events silently stop arriving.
 
 This app issues its own JWTs and also accesses Supabase PostgREST. Do not randomly
 change `AUTH_JWT_SECRET` independently: verification in Fastify and acceptance by
@@ -213,6 +232,24 @@ exists, so setting a non-noop value does not implement SMS delivery.
 
 ### Payments: Ameriabank vPOS
 
+**Launch mode is explicit (`PAYMENT_PROVIDER`).**
+
+- `ameria` — live checkout; requires the merchant credentials below and the
+  bank's two-stage activation.
+- `disabled` — free-only launch. Plans stay visible; the app shows
+  "Subscriptions are not available yet — coming soon" and no paid CTA can
+  start checkout. Every subscription checkout (`/api/account/subscription/
+  initiate`, mock checkout) returns `403 { error: "payments_unavailable" }`.
+  Use this until Ameria activation is complete.
+- `mock` — local dev/tests only. **A process with `NODE_ENV=production` refuses
+  to start when `PAYMENT_PROVIDER=mock`**, so a deployed backend can never hand
+  out paid plans for free. The mock endpoints also return
+  `403 payments_unavailable` whenever the mode is not `mock` (no misleading
+  404). Pair production with client `EXPO_PUBLIC_PAYMENT_PROVIDER=vpos-live`.
+
+Ticket payments remain frozen/informational in every mode; paid queues are
+paid at the venue.
+
 Store `AMERIA_VPOS_CLIENT_ID`, `AMERIA_VPOS_USERNAME` and
 `AMERIA_VPOS_PASSWORD` only on the backend. Obtain live merchant credentials and
 the approved callback/domain configuration from Ameriabank; sandbox credentials
@@ -227,9 +264,9 @@ unapproved real charge.
 `APP_WEB_URL=https://attnd.io`, `APP_DEEP_LINK_SCHEME=attndio`, and
 `EXPO_PUBLIC_API_URL` must point at that same intended backend. Set `CORS_ORIGIN`
 to the permitted web origins rather than copying the development `*` default.
-The current backend requires the three merchant variables at startup even when
-payments are not exercised; do not copy test credentials into a live deployment
-just to satisfy that check.
+The three merchant variables are required only when `PAYMENT_PROVIDER=ameria`.
+A free-only launch (`PAYMENT_PROVIDER=disabled`) boots without them, so never
+copy test credentials into a live deployment just to satisfy a startup check.
 
 #### Two-stage subscription payments and bank country
 
@@ -371,6 +408,13 @@ account permissions rather than only the existence of variable names:
 5. Keep a credential inventory in the password manager: provider/project, owner,
    purpose, restrictions, storage location, expiry and rotation date. Never put values
    in this document, screenshots, logs, tickets or committed credential files.
+6. Run the release gate `npm run test:all`: knowledge freshness, the script
+   suites (production env, deep links, knowledge), typecheck, lint, client jest
+   and backend vitest. For any product change, review the affected support
+   guides, run `npm run knowledge:review -- --guide=<id>` and
+   `npm run knowledge:review -- --product`, then `npm run knowledge:build`;
+   commit code, guide reviews and the generated bundle together. Never refresh
+   review stamps to make the gate green.
 
 For ordinary provider keys, create a replacement, apply restrictions, update the
 appropriate host/EAS/CI store, rebuild or restart the affected consumer, verify,
@@ -378,6 +422,225 @@ then revoke the old key. For a confirmed leak, revoke promptly and recover deliv
 Do not treat JWT/encryption or signing-key changes as ordinary API-key replacement:
 they can invalidate sessions, strand ciphertext or prevent application updates.
 Coordinate those migrations and preserve recovery material before revocation.
+
+## Observability, alerting and recovery
+
+This section is the operational half of the deployment: how a broken production
+is noticed and how it is recovered. Code support is in place; creating the two
+Sentry projects, the uptime monitors and the backup policy are account-level
+actions performed once per production plane.
+
+### Sentry: app and API projects
+
+Create **two** Sentry projects so releases, quotas and ownership stay separate:
+
+| Project | Consumer | Key variables |
+| --- | --- | --- |
+| app | Expo native + web bundle | `EXPO_PUBLIC_SENTRY_DSN`, `EXPO_PUBLIC_SENTRY_ENVIRONMENT`, `EXPO_PUBLIC_SENTRY_RELEASE`, `EXPO_PUBLIC_SENTRY_TRACES_SAMPLE_RATE`; build-only `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_URL`, `SENTRY_AUTH_TOKEN` |
+| api | Fastify backend | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`, `SENTRY_TRACES_SAMPLE_RATE` |
+
+`EXPO_PUBLIC_*` values are public write keys (they ship in the JS bundle). The
+backend DSN and the Sentry auth token are secrets and live only in the backend
+host/EAS secret store, never in a committed file.
+
+Behavior implemented in this repository:
+
+- The app initialises the SDK at the root layout (`src/lib/sentry.ts`) and wraps
+  the root component. With no DSN it is a strict no-op, including during the
+  static export and Jest.
+- The API initialises before Fastify is constructed (`backend/src/lib/sentry.ts`)
+  and registers `fastifyIntegration` so unhandled route errors and 5xx responses
+  are captured. Unhandled rejections/exceptions are captured in
+  `backend/src/server.ts`, and queued events are flushed on shutdown.
+- **PII**: the app uses `sendDefaultPii: false`; the API pins Sentry v11's
+  restrictive `dataCollection` (no user info, cookies, headers, bodies,
+  database/GenAI payloads) because v11's defaults collect more than v10 did.
+  Both SDKs also run the shared `backend/src/shared/observability.ts` scrubber,
+  which removes user identity, request headers/cookies/bodies, query strings,
+  emails, bearer tokens and JWT shapes from messages. Do not add
+  `Sentry.setUser` or attach emails/IDs.
+- **Server-side geo scrubbing (required, project setting).** Sentry extracts
+  geo/country/city from the *ingest* IP even when IP storage is disabled
+  (documented behavior), so SDK options alone are not enough. On **both**
+  projects enable *Prevent Storing of IP Addresses* (`scrubIPAddresses`) and add
+  an Advanced Data Scrubbing rule `[Remove] [Anything] from [$user.geo.**]`
+  (API: `relayPiiConfig` with an `anything/remove` rule for `$user.geo.**`).
+  Verified live: the stored event has `user.geo = {}` and no IP.
+- **Env placement.** Client Sentry dev values belong in `.env` (gitignored), not
+  `.env.local`: `npm run env:local|lan|hosted` rewrites `.env.local` and would
+  drop them. Backend values stay in `backend/.env.local` for local dev and in
+  the host secret store for production.
+- The EU organization `attndio` already has the `attndio-app` and `attndio-api`
+  projects. Copy their DSNs from the Sentry project settings into the
+  production stores; the local gitignored env currently holds working keys.
+- `SENTRY_RELEASE`/`EXPO_PUBLIC_SENTRY_RELEASE` must identify the deployed build
+  (git SHA or image tag). Set them in CI/EAS so events resolve to a release.
+- A production backend **fails startup** when `SENTRY_DSN` is empty; this is
+  enforced by `backend/src/lib/production-config.ts`. The production-like
+  rehearsal also runs `NODE_ENV=production`, so it needs a non-empty DSN too
+  (see "Local verification → Production-like rehearsal").
+- Source maps/dSYMs: the `@sentry/react-native/expo` plugin is added by
+  `app.config.js` when `SENTRY_ORG`/`SENTRY_PROJECT` are present. Set
+  `SENTRY_AUTH_TOKEN` in EAS for native builds, and upload the web bundle maps
+  with `npx sentry-expo-upload-sourcemaps dist` after `npm run build:web:prod`
+  (the `sentry-expo-upload-sourcemaps` bin ships with `@sentry/react-native` 7.x).
+- Alert rules to create: new issue in `api` and `app`; error-rate spike above
+  the free-tier noise floor; release regression. Route to the on-call
+  email/phone. Set the project's data retention deliberately (free plan is
+  short; the retention window is the triage window).
+
+Verify: deploy a build with the DSN set, throw a deliberate error behind a
+temporary route or test button, and confirm it appears with the expected
+`environment`, `release` and no PII. Remove the probe afterwards.
+
+### Uptime and cron monitoring (Better Stack or UptimeRobot)
+
+Use one uptime provider. Create these checks:
+
+| Check | Target | Interval | Notes |
+| --- | --- | --- | --- |
+| API readiness | `https://<api>/health` | 60 s | Returns 503 when Postgres is unreachable |
+| API liveness (optional) | `https://<api>/health/live` | 60 s | Process-only; separates process death from DB outage |
+| Public site | `https://<origin>/` | 60 s | Confirms the static host + TLS |
+| Booking smoke | one stable public queue/event page | 5 min | Prefer a dedicated unlisted test entity; avoid production customer data |
+| Authenticated path | one read-only endpoint with a dedicated test account | 15 min | Store the token in the monitor secret store; never use a real user |
+
+`/health` proving the database matters: the process can stay alive while every
+API call fails. `/health` is the alerting probe; `/health/live` is for
+diagnosis.
+
+**Worker heartbeats.** Each in-process scheduler pings a per-worker heartbeat
+URL after a successful tick, and `<url>/fail` after a failed tick. Configure the
+same cadence as the worker interval; the sender throttles pings to
+`HEARTBEAT_MIN_INTERVAL_MS` (default 60 s) so a 5 s job does not flood the
+provider.
+
+| Worker | Env variable | Expected cadence |
+| --- | --- | --- |
+| Reminders + attendance delivery | `HEARTBEAT_URL_REMINDERS` | 60 s |
+| Freed-slot passes + offer expiry | `HEARTBEAT_URL_FREED_SLOTS` | 30 s |
+| Subscription payment reconciliation | `HEARTBEAT_URL_SUBSCRIPTION_PAYMENTS` | 15 s (ping each minute) |
+| AI job worker | `HEARTBEAT_URL_AI_JOBS` | 5 s (ping each minute) |
+| Editorial importer | `HEARTBEAT_URL_EDITORIAL` | 5 min |
+
+Empty values disable that worker's reporting. Enable a heartbeat in the
+provider only when the corresponding feature is enabled in this deployment (for
+example, the editorial monitor is useful only when `DISCOVERY_DEPLOY_ENABLED` /
+editorial settings are on). A heartbeat miss must page the same on-call route as
+Sentry.
+
+Better Stack: create a **Heartbeat** monitor per row, set the expected period,
+and copy its URL into the matching backend variable. UptimeRobot: create a
+`HTTP(s)` monitor for the site/API rows; use the provider's cron/heartbeat check
+for the workers. Store monitor credentials (authenticated smoke path) in the
+provider, not in this repository.
+
+### Supabase backups, PITR and restore drill
+
+- Enable daily backups (and PITR if the plan supports it) on the production
+  Supabase project before inviting users. Record the retention window and the
+  billing owner.
+- Back up `ATTENDANCE_ENCRYPTION_KEY` and the auth/JWT secrets outside the
+  database. A restore without the same encryption key leaves attendance and
+  editorial ciphertext unreadable.
+- Alert on Supabase project health, disk, connections and failed backups.
+- **Restore drill** (repeat after the first production backup and at least
+  quarterly): restore the latest backup into a scratch project, apply
+  `supabase/local/extras.sql` if the restore omits cross-schema objects, point a
+  local backend at it, and verify row counts for the critical tables
+  (`profiles`, `organizations`, `queues`, `tickets`, `attendance_*`,
+  `payment_intents`, `email_log`, `language_resources`), a Storage object from
+  each bucket, and one encrypted attendance credential with the production key.
+  Record date, backup timestamp, restore duration (RTO), newest recovered row
+  (RPO) and any failures. Never restore over production.
+
+### Recovery evidence and ownership
+
+Keep the Sentry project owners, uptime monitor owners, on-call rotation and the
+last restore-drill result in the operator runbook/password manager. The O12
+acceptance evidence is: a deliberate test error in both Sentry projects with the
+right release/environment, a forced `/health` failure that alerts, a stopped
+worker that trips its heartbeat, and a dated restore-drill record.
+
+### Observability deployment TODO
+
+Check these off as the live deployment is completed. The first block is already
+done on 2026-11-01; the rest needs the hosting/monitoring accounts.
+
+**Done (Sentry)**
+
+- [x] Create Sentry projects `attndio-app` (React Native/web) and `attndio-api`
+      (Node/Fastify) in EU org `attndio`.
+- [x] Wire both SDKs (root layout + Fastify), with `environment`/`release` tags.
+- [x] Verify live delivery: API issue `ATTNDIO-API-1`, app issue
+      `ATTNDIO-APP-1`; envelopes returned HTTP 200.
+- [x] PII + GeoIP: `dataCollection` restricted (API), `sendDefaultPii: false`
+      (app), `scrubIPAddresses=true`, and the `$user.geo.**` removal rule on both
+      projects. Stored events show `[email] token=[redacted]`, no IP,
+      `user.geo = {}`.
+- [ ] Review, then resolve/delete the two smoke issues (`ATTNDIO-API-1`,
+      `ATTNDIO-APP-1`) in the Sentry projects.
+
+**Sentry alerts and releases**
+
+- [ ] Create alert rules in **both** projects: new issue, error-rate spike, and
+      release regression. Route them to the on-call email/Slack.
+- [ ] Decide and record alert ownership + on-call rotation in the runbook.
+- [ ] Set `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_URL`, `SENTRY_AUTH_TOKEN` in
+      EAS for native builds (auth token is a secret, never committed).
+- [ ] Set `EXPO_PUBLIC_SENTRY_RELEASE`/`SENTRY_RELEASE` to the deployed git SHA
+      or image tag in CI/EAS; confirm the tag appears on a production event.
+- [ ] Upload native source maps/dSYMs and verify a symbolicated native stack
+      trace (not just a JS trace).
+- [ ] After `npm run build:web:prod`, upload web maps with
+      `npx sentry-expo-upload-sourcemaps dist` and verify a stack trace.
+- [ ] Set `SENTRY_DSN` on the production API host and `EXPO_PUBLIC_SENTRY_DSN`
+      in the production web/EAS build; confirm the backend refuses to boot
+      without the API DSN.
+
+**Uptime checks (Better Stack or UptimeRobot)**
+
+- [ ] API readiness: `https://<api>/health`, 60 s, alerts on 503.
+- [ ] API liveness: `https://<api>/health/live`, 60 s (optional, for diagnosis).
+- [ ] Public site: `https://<origin>/`, 60 s (host + TLS).
+- [ ] Booking smoke: one stable public queue/event page, 5 min, dedicated
+      unlisted test entity.
+- [ ] Authenticated read-only path with a dedicated test account, 15 min; token
+      stored in the monitor provider, not this repo.
+- [ ] Force one `/health` failure (or stop Postgres briefly) and confirm an
+      alert fires; record who received it.
+
+**Worker heartbeats**
+
+- [ ] Create a heartbeat monitor per enabled worker and set the URL:
+      `HEARTBEAT_URL_REMINDERS`, `HEARTBEAT_URL_FREED_SLOTS`,
+      `HEARTBEAT_URL_SUBSCRIPTION_PAYMENTS`, `HEARTBEAT_URL_AI_JOBS`,
+      `HEARTBEAT_URL_EDITORIAL`.
+- [ ] Match each monitor period to the worker cadence; keep
+      `HEARTBEAT_MIN_INTERVAL_MS=60000` unless the provider needs otherwise.
+- [ ] Stop one worker and confirm its heartbeat trips; restart and confirm it
+      recovers.
+- [ ] Enable the editorial monitor only when the editorial importer is enabled.
+
+**Supabase backups and recovery**
+
+- [ ] Enable daily backups (and PITR if the plan supports it); record retention,
+      billing owner and the backup schedule.
+- [ ] Back up `ATTENDANCE_ENCRYPTION_KEY`, `SUPABASE_JWT_SECRET`/
+      `AUTH_JWT_SECRET` and the service-role key outside the database.
+- [ ] Configure Supabase health, disk, connection and failed-backup alerts.
+- [ ] Run the first restore drill: restore to a scratch project, verify critical
+      table row counts, one Storage object per bucket, and an encrypted
+      attendance credential; record date, backup timestamp, RTO, RPO and
+      failures.
+- [ ] Schedule the next drill (quarterly) and put the result in the runbook.
+
+**Final production proof**
+
+- [ ] Deploy with the real DSNs/releases; send one deliberate production error
+      and confirm environment/release and PII/geo scrubbing on the stored event.
+- [ ] Confirm the uptime monitors and heartbeat monitors are green, then archive
+      the evidence in the runbook.
 
 ## Architecture
 
@@ -540,6 +803,8 @@ dist/
   sitemaps/<locale>.xml
   sitemap.xml
   robots.txt
+  _headers                   # generated security headers + public/_headers rules
+  _redirects                 # copied from public/_redirects
 ```
 
 `app-shell.html` is not linked and is disallowed in `robots.txt`; it is never
@@ -551,6 +816,16 @@ cannot replace a build value with an empty runtime fallback.
 The build also serializes `static_route_indexing` so admin static-page index
 toggles affect the HTML robots meta, not only the sitemap. Changing that state
 requires a rebuild.
+
+`dist/_headers` is generated by `scripts/generate-web-seo.mjs` from two parts:
+the site-wide security block (`/*`) and the path rules committed in
+`public/_headers` (the AASA/assetlinks `application/json` and cache rules).
+Add new path-specific rules to `public/_headers`, never directly to
+`dist/_headers`; the postbuild step merges both so regenerating the file cannot
+drop the deep-link rules. Rebuild after changing the API or Supabase origin so
+the CSP matches the exported bundle. Deploy only the output of `npm run
+build:web`: a raw `expo export` copies `public/_headers` but does not add the
+security block.
 
 ## Host configuration
 
@@ -598,6 +873,25 @@ paths, but new public entity URLs then 404 until the next export. The default
 SPA fallback instead returns 200 and lets Expo Router render its not-found
 screen. Choose deliberately; the default is simpler for an app with dynamic
 links.
+
+`public/_headers` (copied into `dist/_headers`) overrides the Content-Type for
+the extensionless Apple file. Keep it deployed even when the host is not
+Cloudflare:
+
+```text
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600
+  X-Content-Type-Options: nosniff
+
+/.well-known/assetlinks.json
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600
+  X-Content-Type-Options: nosniff
+```
+
+Netlify reads the same file. Vercel does not; add equivalent `headers` entries
+in `vercel.json` before relying on Universal/App Links there.
 
 ### Netlify
 
@@ -654,6 +948,114 @@ of:
 
 If the chosen host has none of these, change the host. Do not add a Fastify
 frontend route to work around it.
+
+## API security: CORS, rate limits and edge rules
+
+Status: the application layer is implemented and tested; the deployment gates
+below (edge rules and live verification) remain open until they are applied to
+the production hosts.
+
+**Application layer (implemented).**
+
+- `CORS_ORIGIN` is an exact comma-separated allowlist. A production start
+  refuses `*`, so a foreign `Origin` gets no `Access-Control-Allow-Origin`.
+  Only `Accept`, `Authorization`, `Content-Type` and `X-Requested-With` are
+  allowed headers.
+- `backend/src/lib/rate-limit.ts` is an in-process sliding window used by login,
+  signup, email-exists, password reset/change, account deletion, invitation
+  redemption and guest RSVP/cancel. Keys combine `request.ip` with the
+  account/email identity; a full bucket returns `429` with `Retry-After`. This
+  is the brute-force backoff; there is deliberately no hard account lockout, so
+  a third party cannot lock a real user out by guessing passwords.
+- `TRUST_PROXY` is required in production. Behind Cloudflare/nginx set the hop
+  count (usually `1`) or the proxy CIDRs; use `false` only when the API is
+  directly exposed. `true` is refused because it trusts a spoofable
+  `X-Forwarded-For`. With trustProxy off, every client shares the edge address
+  and the per-IP buckets become one global bucket.
+- `BODY_LIMIT_BYTES` bounds request bodies (default 1 MiB). Request duration is
+  bounded by the edge/proxy: keep its idle/origin timeout above the slowest
+  legitimate admin call (editorial/manual import) and short enough to cut off
+  abusive connections. Do not raise `BODY_LIMIT_BYTES` for a public route.
+- API responses carry a restrictive CSP plus nosniff, frame denial, referrer,
+  permissions, COOP/CORP and production HSTS; credential-bearing paths are
+  `Cache-Control: no-store`.
+- The static export writes `dist/_headers` (Cloudflare Pages/Netlify format)
+  with HSTS, CSP, `X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`, `Permissions-Policy` and COOP. Vercel needs the same
+  values in `vercel.json`; nginx needs the equivalent `add_header` lines.
+  Rebuild after changing the API/Supabase origins so the CSP matches.
+
+**Edge layer (deployment task).** The in-process limiter is per replica and
+resets on restart; the edge rule protects a scaled or restarted deployment and
+blocks bots before they reach Fastify. On Cloudflare (zone → Security → WAF → Rate limiting rules),
+add rules for the API hostname:
+
+| Rule | Match | Limit |
+| --- | --- | --- |
+| Auth burst | `http.request.uri.path matches "^/api/auth/(login\|signup\|email-exists\|password-reset\|password)"` | 20 requests / 1 min per IP, action block with 60 s retry |
+| Invitation redeem | `http.request.uri.path eq "/api/invitations/redeem"` | 10 requests / 1 min per IP |
+| Guest RSVP | `http.request.uri.path matches "^/api/attendance/occurrences/.*/(rsvp\|cancel)$"` | 30 requests / 1 min per IP |
+| API overall | host = API, `http.request.uri.path matches "^/api/"` | 300 requests / 1 min per IP (tune from real traffic) |
+
+Enable Bot Fight Mode (or Super Bot Fight Mode on paid plans) for the API host
+and the site, and keep a WAF managed-ruleset deployment. A user-agent string is
+spoofable: never turn a UA-only match into an allowlist. Exclude the bank
+callback (`/api/payments/ameria/callback`) from challenge/bot actions so a
+payment is never blocked. Do not challenge static asset paths or the sitemap.
+
+### Before public signups (deployment gates)
+
+The application layer is implemented and covered by
+`backend/tests/security.test.ts`, `backend/tests/rate-limit.test.ts` and
+`src/__tests__/generate-web-seo.test.ts`. The remaining work is configuration
+and proof on the deployed hosts:
+
+- [ ] `TRUST_PROXY` matches the real edge shape. Confirm a request through the
+  edge logs the client IP (not the edge IP) and that a forged
+  `X-Forwarded-For` from a direct client cannot change the bucket key.
+- [ ] `BODY_LIMIT_BYTES` reviewed against the largest legitimate admin request.
+- [ ] Cloudflare rate-limit rules in the table above are active; Bot Fight Mode
+  (or Super Bot Fight Mode) is on; `/api/payments/ameria/callback` is excluded.
+- [ ] After a build, `dist/_headers` contains both the `/*` security block and
+  the `public/_headers` AASA/assetlinks rules; the host applies them (a proxy or
+  WAF must not strip them).
+- [ ] A login burst from outside the origin returns `429` with a `Retry-After`
+  header and body hint.
+- [ ] A request with a foreign `Origin` receives no
+  `Access-Control-Allow-Origin`; the configured origin does.
+- [ ] A header scan (securityheaders.com or `curl -sI`) shows HSTS, CSP,
+  nosniff, frame denial, referrer and permissions policies on both the site and
+  the API; the site CSP includes the production API/Supabase origins and no
+  `localhost`/private host.
+- [ ] A failed login logs `auth.login_failed` with a hashed email and client IP
+  only; the password, token, raw email, query string and Authorization header
+  are absent.
+- [ ] No secret or provider credential appears in API error bodies or logs.
+
+Quick checks (replace the hosts with the deployed ones):
+
+```sh
+# Burst: expect 429 + Retry-After after the application/edge limit
+for i in $(seq 1 60); do
+  curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.attnd.io/api/auth/login \
+    -H 'Content-Type: application/json' -d '{"email":"burst@example.invalid","password":"wrong"}'
+done
+
+# CORS: no ACAO for the foreign origin, ACAO for the real one
+curl -sI -H 'Origin: https://evil.example' https://api.attnd.io/health
+curl -sI -H 'Origin: https://attnd.io' https://api.attnd.io/health
+
+# Headers: site and API
+curl -sI https://attnd.io/en
+curl -sI https://api.attnd.io/health
+
+# Deep links: the merged _headers must keep JSON content type
+curl -sI https://attnd.io/.well-known/apple-app-site-association
+```
+
+The in-process limiter is per replica. If the API is scaled horizontally or
+restarted frequently, the Cloudflare rules are the authoritative limit; keep
+both enabled rather than relying on only one layer.
 
 ## 404 behavior and caching
 
@@ -747,6 +1149,14 @@ execution only after the CI build and atomic deploy are verified.
 - [ ] Google Search Console verifies the domain and accepts the sitemap index.
 - [ ] Discovery worker reports pending/building/failed/deployed state to the admin; Fastify never runs the build.
 - [ ] Rollback uses the host’s atomic previous deployment; no partial deploy is left serving stale HTML.
+- [ ] `npm run test:all` is green (typecheck, lint, client jest, backend vitest).
+- [ ] Auth/API security gates pass: Cloudflare rate-limit/bot rules active, login burst returns `429`, a foreign `Origin` is rejected, the deployed site/API header scan passes, and failed-login logs contain no credentials (see "API security").
+- [ ] `npm run knowledge:check` is green after deliberate guide reviews and `npm run knowledge:build`; code, reviews and the generated bundle are in the same commit.
+- [ ] App and API Sentry projects receive a deliberate test error with the correct environment/release and no PII (see "Observability, alerting and recovery").
+- [ ] Uptime checks cover `https://<api>/health`, the public home page and one read-only authenticated path; a forced DB outage alerts.
+- [ ] Every enabled worker has a heartbeat monitor; stopping the worker trips it.
+- [ ] Supabase backups/PITR are enabled, the encryption key is backed up, and a dated restore drill is recorded.
+- [ ] Sentry, uptime and Supabase alert ownership/on-call routing is written in the runbook.
 
 ## Maintaining this setup (for future humans and AI agents)
 
@@ -801,6 +1211,23 @@ Then open both a prerendered page (e.g. `/en/queues/<id>`) and a client-only
 page (e.g. `/en/owner/queues/<id>`), refresh both, and switch locale. The
 client-only page must render the app without a React hydration error, and the
 prerendered page must still contain real content in the HTML source.
+
+### Production-like rehearsal
+
+`docs/PRODUCTION_REHEARSAL.md` reproduces the production URL shape locally
+(HTTPS hosts, static site, API and Supabase through one edge). That backend runs
+with `NODE_ENV=production`, so its overlay must pass the full production gate:
+
+- `TRUST_PROXY=1` — the rehearsal edge is one proxy hop and appends
+  `X-Forwarded-For`; without it every rate-limit bucket keys on the proxy.
+- `BODY_LIMIT_BYTES` set deliberately (default 1 MiB).
+- `SENTRY_DSN` non-empty — the backend refuses to start in production without
+  error reporting. Use a dedicated staging/test Sentry project (or accept that
+  deliberate errors in the rehearsal reach that project); an empty DSN cannot
+  boot. The same applies to any local `NODE_ENV=production` run.
+- After the build, request the site and confirm `dist/_headers` is applied: the
+  CSP must allow the configured API/Supabase origins (http/ws for an HTTP
+  preview, and no `upgrade-insecure-requests` on a plain-HTTP preview).
 
 ## Native app deployment: push notifications
 
@@ -865,9 +1292,12 @@ never hardcode a host. Dev uses the Tailscale web origin
 (`http://pc.tail45dfdb.ts.net:8081`). Production must use the public HTTPS
 origin (`https://attnd.io`) so iOS Universal Links / Android App Links open
 the installed app and fall back to the web page. That requires the `.well-known`
-files (Apple Team ID, Play SHA-256), the host's AASA `Content-Type` rule, and a
-native build with the domain associated. Do not use `attndio://` in email —
-mail clients do not reliably link custom schemes. See `TASKS.md` → Deep links.
+files (Apple Team ID, Play SHA-256), `public/_headers` (or the host's equivalent
+AASA `Content-Type` rule), and a native build with the domain associated. Run
+`npm run verify:deep-links -- --url https://attnd.io` after deployment; it
+fails on placeholders, redirects, a non-JSON Content-Type, or a package mismatch.
+Do not use `attndio://` in email — mail clients do not reliably link custom
+schemes. See `TASKS.md` → Deep links.
 
 ## Editorial event import: release and operations
 
@@ -903,10 +1333,12 @@ to hosted Supabase. Do not expose the new app code before the schema is present.
 Only approved public article columns are readable through PostgREST. Credentials,
 drafts, source snapshots and decision/attempt records remain backend-admin data.
 
-Use a **direct or session-mode database connection**. The importer holds a
+Use a **direct or session-mode database connection** on port `5432`, never the
+transaction pooler on port `6543`. The importer holds a
 session-level advisory lock while external requests run; the backend also uses
-prepared statements and LISTEN. Transaction pooling does not preserve the required
-session state. See [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres#transaction-mode-limitations).
+prepared statements and LISTEN/NOTIFY. Transaction pooling does not preserve the
+required session state, so realtime events stop firing. See
+[Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres#transaction-mode-limitations).
 Budget connections per backend replica: the application pool is configured with
 `max: 10`, and an active import reserves a connection for its scope lock.
 

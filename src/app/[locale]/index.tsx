@@ -2,7 +2,7 @@ import { lhref } from '@/lib/i18n/href';
 import { SeoData, SeoHead } from '@/components/seo-head';
 import { generateSeo } from '@/lib/seo/generator';
 import { availableLocales } from '@/lib/seo/available-locales';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import { EventCard } from '@/components/event-card';
 import { PublicLink } from '@/components/public-link';
 import { MyPlacesList } from '@/components/my-places';
 import { HomeNavigation, type HomeTab } from '@/components/home-navigation';
+import { LegalFooter } from '@/components/legal-footer';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { RecordGrid } from '@/components/record-grid';
 import { SegmentedControl } from '@/components/segmented-control';
@@ -30,6 +31,11 @@ import { getDiscoverServices, type ServiceDiscoverItem } from '@/lib/api/browse'
 import { readInitialDiscovery, type HomeFeed } from '@/lib/public/discovery';
 import { feedRanges } from '@/lib/discovery';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
+import {
+  getDesktopWebSnapshot,
+  resolveHomeCategoryLayout,
+  subscribeDesktopWeb,
+} from '@/lib/home-category-layout';
 
 type FeedRange = 'today' | 'weekend' | 'upcoming';
 
@@ -61,6 +67,16 @@ export default function UserDashboard() {
   const [feedRange, setFeedRange] = useState<FeedRange>(initialFeed?.range ?? 'today');
   const [feedReady, setFeedReady] = useState(initialFeed != null);
   const [showAllCats, setShowAllCats] = useState(false);
+  // The static export renders before the viewport is known, so the server
+  // snapshot is "desktop" (fully expanded, every category link in the HTML);
+  // after hydration the media query applies the real viewport. No post-mount
+  // setState: React Compiler rejects direct setState in an effect.
+  const desktopWeb = useSyncExternalStore(subscribeDesktopWeb, getDesktopWebSnapshot, () => true);
+  const categoryLayout = resolveHomeCategoryLayout({
+    isWeb: Platform.OS === 'web',
+    desktopWeb,
+    showAll: showAllCats,
+  });
   const [view, setView] = useRecordsView('recordsView.home');
   const [refreshing, setRefreshing] = useState(false);
   const eventsRequestRef = useRef(0);
@@ -194,9 +210,11 @@ export default function UserDashboard() {
           {user && <SubscriptionPromoBanner kind="consumer" />}
 
           <View style={styles.catBlock}>
-            {/* Web has no familiar horizontal-scroll gesture, so show the
-                wrapped grid there; phones keep the compact scrollable row. */}
-            {showAllCats || Platform.OS === 'web' ? (
+            {/* Native and tablet/phone-sized web views get the compact
+                scrollable row with a toggle; only desktop web shows the fully
+                wrapped grid (no familiar horizontal gesture there is worth
+                collapsing on a wide screen). */}
+            {categoryLayout.expanded ? (
               <View style={styles.chipWrap}>{QUEUE_CATEGORIES.map(renderCategoryChip)}</View>
             ) : (
               <ScrollView
@@ -207,7 +225,7 @@ export default function UserDashboard() {
                 {QUEUE_CATEGORIES.map(renderCategoryChip)}
               </ScrollView>
             )}
-            {Platform.OS !== 'web' && (
+            {categoryLayout.showToggle && (
               <Pressable style={styles.catToggle} onPress={() => setShowAllCats((open) => !open)}>
                 <ThemedText type="small" themeColor="primary">
                   {t(showAllCats ? 'home.showFewerCategories' : 'home.showAllCategories')}
@@ -301,6 +319,7 @@ export default function UserDashboard() {
               )}
             </View>
           )}
+          <LegalFooter locale={locale} />
         </RefreshableScrollView>
       ) : (
         <MyPlacesList key={refreshKey} locale={locale} />

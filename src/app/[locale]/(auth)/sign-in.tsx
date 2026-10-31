@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LegalFooter } from '@/components/legal-footer';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -17,9 +18,16 @@ import { router, useLocalSearchParams } from 'expo-router';
 export default function SignInScreen() {
   const { t } = useTranslation();
   const { signIn } = useAuth();
-  const { error: urlError, redirect } = useLocalSearchParams<{
+  const {
+    error: urlError,
+    redirect,
+    deleted,
+    locale,
+  } = useLocalSearchParams<{
     error?: string;
     redirect?: string;
+    deleted?: string;
+    locale?: string;
   }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -57,6 +65,10 @@ export default function SignInScreen() {
       <ThemedView style={styles.inner}>
         <ThemedText type="title">{t('auth.signIn')}</ThemedText>
 
+        {deleted === '1' ? (
+          <ThemedText type="small">{t('auth.accountDeleted')}</ThemedText>
+        ) : null}
+
         <ThemedInput
           style={styles.input}
           placeholder={t('auth.email')}
@@ -92,6 +104,10 @@ export default function SignInScreen() {
           loading={loading}
         />
 
+        <Pressable onPress={() => router.push(lhref('/forgot-password') as any)}>
+          <ThemedText type="link">{t('auth.forgotPassword')}</ThemedText>
+        </Pressable>
+
         <Pressable
           onPress={() =>
             router.push(
@@ -112,6 +128,7 @@ export default function SignInScreen() {
             {t('role.adminAccess')}
           </ThemedText>
         </ThemedText>
+        <LegalFooter locale={locale} />
       </ThemedView>
     </SafeAreaView>
   );

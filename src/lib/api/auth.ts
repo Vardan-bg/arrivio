@@ -24,8 +24,41 @@ export async function signup(params: {
   lastName?: string;
   isOwner?: boolean;
   isOperator?: boolean;
+  acceptedTerms: boolean;
+  termsVersion: string;
+  privacyVersion: string;
 }): Promise<AuthResponse> {
   return apiFetch<AuthResponse>('/api/auth/signup', { method: 'POST', body: params });
+}
+
+/** Always resolves for a well-formed address; never reveals whether it exists. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  await apiFetch('/api/auth/password-reset/request', { method: 'POST', body: { email } });
+}
+
+export async function confirmPasswordReset(token: string, password: string): Promise<void> {
+  await apiFetch('/api/auth/password-reset/confirm', {
+    method: 'POST',
+    body: { token, password },
+  });
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<string> {
+  const { token } = await apiFetch<{ token: string }>('/api/auth/password/change', {
+    method: 'POST',
+    body: { currentPassword, newPassword },
+  });
+  return token;
+}
+
+export async function deleteAccount(password: string, confirmation: string): Promise<void> {
+  await apiFetch('/api/account/delete', {
+    method: 'POST',
+    body: { password, confirmation },
+  });
 }
 
 export async function me(): Promise<{ user: AuthUser; profile: AuthProfile }> {

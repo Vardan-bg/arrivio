@@ -5,6 +5,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { ConsentCheckbox } from '@/components/consent-checkbox';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -17,19 +18,27 @@ import { authErrorMessage } from '@/lib/auth-utils';
 export default function SignUpScreen() {
   const { t } = useTranslation();
   const { signUp } = useAuth();
-  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
+  const { redirect, locale } = useLocalSearchParams<{ redirect?: string; locale?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSignUp() {
-    if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
+    if (!email.trim() || !password.trim()) {
+      setError(t('auth.errRequired'));
+      return;
+    }
+    if (!acceptedTerms) {
+      setError(t('auth.errTermsRequired'));
+      return;
+    }
     setLoading(true);
     setError(null);
-    const { error } = await signUp(email, password, firstName, lastName);
+    const { error } = await signUp(email, password, firstName, lastName, false, false, acceptedTerms);
     if (error) setError(authErrorMessage(error, t));
     else router.replace((safeRedirectPath(redirect) ?? lhref('/')) as any);
     setLoading(false);
@@ -64,9 +73,21 @@ export default function SignUpScreen() {
           secureTextEntry
         />
 
+        <ConsentCheckbox
+          value={acceptedTerms}
+          onChange={setAcceptedTerms}
+          disabled={loading}
+          locale={locale}
+        />
+
         {error && <ThemedText style={styles.error}>{error}</ThemedText>}
 
-        <Button title={loading ? t('common.loading') : t('auth.signUp')} onPress={handleSignUp} loading={loading} />
+        <Button
+          title={loading ? t('common.loading') : t('auth.signUp')}
+          onPress={handleSignUp}
+          loading={loading}
+          disabled={loading || !acceptedTerms}
+        />
 
         <Pressable
           onPress={() =>
@@ -81,7 +102,8 @@ export default function SignUpScreen() {
         <ThemedText type="small" style={styles.businessText}>
           {t('role.runningBusiness')}
           <ThemedText type="linkPrimary" onPress={() => router.push(lhref('/owner/register') as any)}>
-            {' '}{t('role.registerAsOwner')}
+            {' '}
+            {t('role.registerAsOwner')}
           </ThemedText>
         </ThemedText>
       </ThemedView>

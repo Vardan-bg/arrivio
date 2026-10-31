@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { cleanupFixture, closeApp, createOrg, createQueue, createUser, getApp, fixtureToken, auth, selectRegion } from './helpers';
 import { sql } from '../src/db';
+import { config } from '../src/config';
 
 // The initiate route talks to the bank; stub it so the guard logic is tested
 // without a network call.
@@ -69,6 +70,50 @@ describe('account subscription (H1-H3)', () => {
     });
     expect(res.statusCode).toBe(400);
     expect((res.json() as { error: string }).error).toBe('payment_required');
+  });
+
+  it('free-only launch advertises unavailability and refuses every paid checkout', async () => {
+    const app = await getApp();
+    const original = config.paymentProvider;
+    try {
+      (config as { paymentProvider: string }).paymentProvider = 'disabled';
+
+      const read = await app.inject({
+        method: 'GET',
+        url: '/api/account/subscription',
+        headers: auth(ownerToken),
+      });
+      expect(read.statusCode).toBe(200);
+      expect((read.json() as { payments: { available: boolean; provider: string } }).payments).toEqual(
+        { available: false, provider: 'disabled' },
+      );
+
+      for (const [method, url] of [
+        ['POST', '/api/account/subscription/mock-pay'],
+        ['POST', '/api/account/subscription/initiate'],
+        ['POST', '/api/payments/mock-pay'],
+      ] as const) {
+        const res = await app.inject({
+          method,
+          url,
+          payload: { planId: 'premium', queueId: paidQueueId },
+          headers: auth(ownerToken),
+        });
+        expect(res.statusCode, `${url}: ${res.body}`).toBe(403);
+        expect((res.json() as { error: string }).error).toBe('payments_unavailable');
+      }
+
+      // Downgrading to the free plan must keep working (nothing to pay).
+      const free = await app.inject({
+        method: 'POST',
+        url: '/api/account/subscription',
+        payload: { planId: 'free' },
+        headers: auth(ownerToken),
+      });
+      expect(free.statusCode).toBe(200);
+    } finally {
+      (config as { paymentProvider: string }).paymentProvider = original;
+    }
   });
 
   it('mock checkout upgrades the account and applies premium rates to its queues', async () => {

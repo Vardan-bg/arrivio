@@ -1,12 +1,12 @@
 import { Platform } from 'react-native';
 
+import { SUPABASE_URL } from '@/lib/supabase-url';
 import { getToken } from '@/lib/token-store';
 
 const BUCKET = 'queue-covers';
 const MAX_WIDTH = 1600;
 const JPEG_QUALITY = 0.8;
 
-const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
 /**

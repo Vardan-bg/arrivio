@@ -7,6 +7,7 @@ import type {
 } from '@/lib/public/entities';
 import { SITE_URL, localizedUrl } from '@/lib/seo/site';
 import { publicHttpUrl } from '@/lib/discoverability';
+import { normalizeStorageUrl } from '@/lib/storage-url';
 
 const SITE_NAME = 'attnd.io';
 
@@ -14,8 +15,9 @@ const SITE_NAME = 'attnd.io';
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-default.png`;
 
 function imageObject(url: string | null | undefined, caption?: string): JsonLd | undefined {
-  if (!url) return undefined;
-  return { '@type': 'ImageObject', url, ...(caption ? { caption } : {}) };
+  const resolved = normalizeStorageUrl(url);
+  if (!resolved) return undefined;
+  return { '@type': 'ImageObject', url: resolved, ...(caption ? { caption } : {}) };
 }
 
 function postalAddress(source: {

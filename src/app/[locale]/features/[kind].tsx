@@ -6,6 +6,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 
 import { AttndioLogo } from '@/components/attndio-logo';
 import { Button } from '@/components/button';
+import { LegalFooter } from '@/components/legal-footer';
 import { PublicLink } from '@/components/public-link';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
@@ -92,6 +93,7 @@ export default function FeaturesKindScreen() {
             <ThemedText type="linkPrimary">{t(`features.${other}.title`)}</ThemedText>
           </PublicLink>
         </View>
+        <LegalFooter locale={locale} />
       </ScrollView>
     </SafeAreaView>
   );

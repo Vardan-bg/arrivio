@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { WS_URL } from '@/lib/api-url';
 import { getToken } from '@/lib/token-store';
-
-const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 /** One owner-authorized org signal covers shared workers, shifts and other queues. */
 export function useOperationsRealtimeSignal(orgId: string | undefined, onSignal: () => void) {
   const handler = useRef(onSignal);
@@ -24,7 +23,7 @@ export function useOperationsRealtimeSignal(orgId: string | undefined, onSignal:
     const connect = () => {
       if (stopped) return;
       try {
-        ws = new WebSocket(`${API_URL.replace(/^http/, 'ws')}/ws`);
+        ws = new WebSocket(WS_URL);
       } catch {
         retry = setTimeout(connect, 3000);
         return;

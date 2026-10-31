@@ -16,6 +16,8 @@ import { storage } from '@/lib/storage';
 import { getToken, setToken } from '@/lib/token-store';
 import { registerForPush, unregisterPush } from '@/lib/push';
 import {
+  changePassword as apiChangePassword,
+  deleteAccount as apiDeleteAccount,
   login as apiLogin,
   signup as apiSignup,
   me as apiMe,
@@ -24,6 +26,7 @@ import {
 } from '@/lib/api/auth';
 import type { Tables } from '@/types/database';
 import { availableRolesFor } from '@/lib/role-dashboards';
+import { POLICY_VERSIONS } from '@/lib/legal';
 
 type Profile = Tables<'profiles'>;
 
@@ -54,7 +57,10 @@ type AuthContextValue = {
     lastName?: string,
     isOwner?: boolean,
     isOperator?: boolean,
+    acceptedTerms?: boolean,
   ) => Promise<{ error: Error | null }>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  deleteAccount: (password: string, confirmation: string) => Promise<void>;
   signOut: (dest?: string) => Promise<void>;
 };
 
@@ -190,8 +196,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     lastName?: string,
     isOwner?: boolean,
     isOperator?: boolean,
+    acceptedTerms = false,
   ) {
     try {
+      if (!acceptedTerms) throw new Error('terms_required');
       const res = await apiSignup({
         email,
         password,
@@ -199,6 +207,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
         lastName,
         isOwner,
         isOperator,
+        acceptedTerms,
+        termsVersion: POLICY_VERSIONS.terms,
+        privacyVersion: POLICY_VERSIONS.privacy,
       });
       await setToken(res.token);
       setUser(res.user);
@@ -209,6 +220,28 @@ export function AuthProvider({ children }: PropsWithChildren) {
     } catch (e) {
       return { error: e as Error };
     }
+  }
+
+  async function changePassword(currentPassword: string, newPassword: string) {
+    const token = await apiChangePassword(currentPassword, newPassword);
+    await setToken(token);
+  }
+
+  async function deleteAccount(password: string, confirmation: string) {
+    await apiDeleteAccount(password, confirmation);
+    await unregisterPush();
+    await setToken(null);
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      // ignore
+    }
+    setUser(null);
+    setProfile(null);
+    setMonitorQueueId(null);
+    setActiveView('user');
+    pendingSavedRole.current = null;
+    void storage.remove('activeView');
   }
 
   async function signOut(dest?: string) {
@@ -259,6 +292,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
         refreshProfile,
         signIn,
         signUp,
+        changePassword,
+        deleteAccount,
         signOut,
       }}
     >

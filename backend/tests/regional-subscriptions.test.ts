@@ -191,7 +191,17 @@ describe('regional subscription checkout and region changes', () => {
     await setCountry('US');
     for (const kind of ['owner', 'consumer']) {
       for (const plan of await plans(kind)) {
-        expect(plan.pricing).toEqual(quoteSubscriptionPrice(plan.base_price_monthly, 'AM'));
+        const legacy = quoteSubscriptionPrice(plan.base_price_monthly, 'AM');
+        expect(plan.pricing).toMatchObject({
+          countryCode: legacy.countryCode,
+          coefficient: legacy.coefficient,
+          baseAmount: legacy.baseAmount,
+          listAmount: legacy.listAmount,
+          amount: legacy.amount,
+          currency: 'USD',
+          holdAmount: legacy.holdAmount,
+        });
+        expect(plan.pricing.version).toMatch(/^(db-|regional-)/);
         expect(plan.price_monthly).toBe(plan.pricing.amount);
       }
     }
@@ -404,7 +414,11 @@ describe('regional subscription checkout and region changes', () => {
     await setCountry('AM');
     const { orderId } = (await legacyPurchase(planId)).json();
     // Reproduce an intent saved by the previous backend before this rollout.
-    await sql`update payment_intents set amount = 6.99, billing_country_code = 'AM', pricing_coefficient = 0.7, pricing_version = 'regional-2026-10-v1' where user_id = ${user.id}`;
+    await sql`update payment_intents set amount = 6.99, billing_country_code = 'AM',
+      pricing_coefficient = 0.7, pricing_version = 'regional-2026-10-v1',
+      pricing_list_amount = null, pricing_source = null, discount_id = null,
+      discount_code = null, discount_amount = null
+      where user_id = ${user.id}`;
     await sql`update subscription_plans set price_monthly = 20 where id = ${planId}`;
     await setCountry('US');
     vi.mocked(initPayment).mockClear();

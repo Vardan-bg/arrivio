@@ -9,6 +9,7 @@ import { Redirect, Stack, useFocusEffect, usePathname, router } from 'expo-route
 import { AdminUserCountryTags } from '@/components/admin-user-country-tags';
 import { AdminUserPaymentDetails } from '@/components/admin-user-payment-details';
 import { AdminPromotions } from '@/components/admin-promotions';
+import { AdminPricing } from '@/components/admin-pricing';
 import { AdminEditorial } from '@/components/admin-editorial';
 import { AdminSupportBots } from '@/components/admin-support-bots';
 import { BarChart } from '@/components/bar-chart';
@@ -477,6 +478,7 @@ export default function PlatformAdminPage({ section: tab }: { section: AdminSect
               )}
 
               {tab === 'promotions' && <AdminPromotions />}
+              {tab === 'pricing' && <AdminPricing />}
               {tab === 'editorial' && <AdminEditorial />}
               {tab === 'discovery' ? <AdminDiscoveryPanel /> : null}
               {tab === 'support' ? <AdminSupportBots /> : null}

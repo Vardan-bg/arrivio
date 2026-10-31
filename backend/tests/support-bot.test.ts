@@ -290,8 +290,11 @@ it('answers common factual questions without inventing account rules or refusing
     /Cancel booking/,
   );
   expect((await supportBotReply({ message: 'how do I reset my password?', context })).text).toMatch(
-    /no self-service password reset/,
+    /Forgot password|single-use link/i,
   );
+  expect(
+    (await supportBotReply({ message: 'how do I delete my account?', context })).text,
+  ).toMatch(/Account security|Delete account/i);
   expect((await supportBotReply({ message: 'where do I find my tickets?', context })).text).toMatch(
     /My places/,
   );

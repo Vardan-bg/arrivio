@@ -18,6 +18,7 @@ import {
   DEFAULT_OG_IMAGE,
 } from '@/lib/seo/jsonld';
 import { localizedPath, localizedUrl } from '@/lib/seo/site';
+import { normalizeStorageUrl } from '@/lib/storage-url';
 import { staticRouteIndexable } from '@/lib/seo/route-indexability';
 import type { JsonLd, SeoMeta } from '@/lib/seo/types';
 import { discoveryLocales } from '@/lib/discoverability';
@@ -301,7 +302,7 @@ function ogImageFor(entity: SeoEntity): OgImage {
       : entity.kind === 'event'
         ? entity.event.queues?.cover_image_url
         : null;
-  const cover = ogImageUrl(raw);
+  const cover = ogImageUrl(normalizeStorageUrl(raw));
   // Storage covers are resized by Supabase's render endpoint, so their size is
   // known; an external cover keeps its own (unknown) size.
   if (cover) return isOgSized(cover) ? { url: cover, ...OG_IMAGE_SIZE } : { url: cover };

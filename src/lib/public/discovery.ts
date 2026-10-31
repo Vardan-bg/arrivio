@@ -7,6 +7,7 @@ import {
 } from '../../../backend/src/shared/editorial-discovery';
 
 import { resolveEntityContent } from '@/lib/entity-content';
+import { normalizeStorageUrl } from '@/lib/storage-url';
 import { seoDataId } from '@/lib/seo/data-id';
 import type { DiscoveryOccurrence } from '@/lib/api/attendance';
 import type { OrgWithDistance, ServiceDiscoverItem } from '@/lib/api/browse';
@@ -133,7 +134,7 @@ function buildOccurrences(
         country: text.country,
         latitude: q.latitude,
         longitude: q.longitude,
-        coverImageUrl: q.cover_image_url,
+        coverImageUrl: normalizeStorageUrl(q.cover_image_url),
         startsAt: new Date(r.starts_at).toISOString(),
         endsAt: new Date(r.ends_at).toISOString(),
         timezone: r.timezone,
@@ -232,7 +233,7 @@ function buildLocale(raw: RawDiscovery, locale: string): void {
         name: text.name ?? '',
         description: text.description,
         category: q.category,
-        coverImageUrl: q.cover_image_url,
+        coverImageUrl: normalizeStorageUrl(q.cover_image_url),
         organizationName: q.organization_id ? (orgName.get(q.organization_id) ?? null) : null,
         city: text.city,
         latitude: q.latitude,

@@ -35,7 +35,7 @@ export async function startSubscriptionRedirect(input: {
         body: {
           planId,
           quote,
-          holdConsent: quote ? { amount: quote.baseAmount, currency: quote.currency } : undefined,
+          holdConsent: quote ? { amount: quote.holdAmount, currency: quote.currency } : undefined,
           platform: Platform.OS === 'web' ? 'web' : 'native',
         },
       },

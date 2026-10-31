@@ -22,6 +22,31 @@ const occurrence = {
 
 afterEach(() => vi.clearAllMocks());
 
+describe('push delivery state', () => {
+  it('marks a noop push as skipped, never sent', async () => {
+    const push = config.push as { provider: string };
+    const previous = push.provider;
+    push.provider = 'noop';
+    try {
+      sqlMock.mockResolvedValueOnce([]);
+      await expect(
+        dispatchNotification({
+          id: 'push-1',
+          user_id: 'user-1',
+          channel: 'push',
+          title: 'Reminder',
+          content: 'Your booking is soon',
+          ticket_id: null,
+          type: 'booking_reminder',
+          data: {},
+        }),
+      ).resolves.toBe('skipped');
+    } finally {
+      push.provider = previous;
+    }
+  });
+});
+
 describe('lifecycle email destinations', () => {
   it.each(['occurrence_cancelled', 'waitlist_promoted'])(
     'links %s to the event date',

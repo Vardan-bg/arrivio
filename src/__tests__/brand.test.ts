@@ -55,7 +55,9 @@ it.each([
 });
 
 it('inherits the linked EAS project through the dynamic Expo config', () => {
-  const config = jest.requireActual('../../app.config.js');
+  const appJson = JSON.parse(readFileSync(join(process.cwd(), 'app.json'), 'utf8'));
+  const resolveConfig = jest.requireActual('../../app.config.js');
+  const config = resolveConfig({ config: appJson.expo });
   expect(config.slug).toBe('attndio');
   expect(config.extra.eas.projectId).toBe('df0a99cb-dcc5-4a7a-9ac9-04b16ed5249c');
 });

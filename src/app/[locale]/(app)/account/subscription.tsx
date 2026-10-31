@@ -21,11 +21,13 @@ import { useLocation } from '@/contexts/location';
 import {
   applyAccountSubscription,
   getAccountSubscription,
-  getAccountPlans,
+  getAccountPlansWithDiscount,
   getAccountRegion,
   getSubscriptionPromotions,
   type AccountSubscription,
+  type PaymentsAvailability,
   type SubscriptionKind,
+  type SubscriptionPlan,
   type SubscriptionPromotion,
 } from '@/lib/api/account';
 import { startSubscriptionRedirect, mockPaySubscription } from '@/lib/api/payment';
@@ -36,7 +38,7 @@ import { daysUntil, promoPhase } from '@/lib/subscription-promo';
 import { selectedRegion } from '@/lib/location-region';
 import type { AccountRegion } from '@/lib/subscription-pricing';
 
-type Plan = Awaited<ReturnType<typeof getAccountPlans>>[number];
+type Plan = SubscriptionPlan;
 
 /**
  * The product this page sells follows the area the user is in — user area →
@@ -61,6 +63,11 @@ export default function AccountSubscriptionScreen() {
   const [subscription, setSubscription] = useState<AccountSubscription | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [accountRegion, setAccountRegion] = useState<AccountRegion | null>(null);
+  // Optimistic default: an older backend without the field keeps the CTA live.
+  const [payments, setPayments] = useState<PaymentsAvailability>({
+    available: true,
+    provider: 'ameria',
+  });
   const loadRequest = useRef(0);
   const [promotions, setPromotions] = useState<SubscriptionPromotion[]>([]);
   // Captured at load time: React Compiler purity forbids Date.now() in render,
@@ -83,14 +90,15 @@ export default function AccountSubscriptionScreen() {
       const promoRows = await getSubscriptionPromotions().catch(
         () => [] as SubscriptionPromotion[],
       );
-      const [account, plansData, regionData] = await Promise.all([
+      const [account, quoteResult, regionData] = await Promise.all([
         getAccountSubscription(kind),
-        countryHint ? getAccountPlans(kind, countryHint) : getAccountPlans(kind),
+        getAccountPlansWithDiscount(kind, countryHint),
         getAccountRegion(),
       ]);
       if (request !== loadRequest.current) return;
       setSubscription(account.subscription);
-      setPlans(plansData);
+      setPayments(account.payments ?? { available: true, provider: 'ameria' });
+      setPlans(quoteResult.plans);
       setAccountRegion(regionData.region);
       setPromotions(promoRows);
       setLoadedAt(Date.now());
@@ -123,10 +131,18 @@ export default function AccountSubscriptionScreen() {
     }
     const isPaid = Number(plan.price_monthly ?? 0) > 0;
 
+    if (isPaid && !payments.available) {
+      setUpgrading(false);
+      return;
+    }
+
     try {
       if (isPaid) {
         if (getPaymentProviderName() === 'mock') {
-          const res = await mockPaySubscription({ planId, quote: plan.pricing });
+          const res = await mockPaySubscription({
+            planId,
+            quote: plan.pricing,
+          });
           if (!res.success) {
             if (res.code === 'subscription_price_changed') await load();
             throw new Error(
@@ -139,7 +155,10 @@ export default function AccountSubscriptionScreen() {
           // A paid plan supersedes a pending gift; refresh both in one pass.
           await load();
         } else {
-          const res = await startSubscriptionRedirect({ planId, quote: plan.pricing });
+          const res = await startSubscriptionRedirect({
+            planId,
+            quote: plan.pricing,
+          });
           if (!res.success) {
             if (res.code === 'subscription_price_changed') await load();
             throw new Error(
@@ -204,6 +223,20 @@ export default function AccountSubscriptionScreen() {
           </ThemedView>
         ) : (
           <>
+            {!payments.available ? (
+              <ThemedView
+                style={[
+                  styles.noticeCard,
+                  { borderColor: theme.premium, backgroundColor: theme.premiumSoft },
+                ]}
+              >
+                <ThemedText type="smallBold">{t('account.payments.unavailableTitle')}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('account.payments.unavailableBody')}
+                </ThemedText>
+              </ThemedView>
+            ) : null}
+
             <ThemedText type="small" style={{ marginBottom: Spacing.two }}>
               {t('org.currentPlan', { plan: currentPlanName })}
             </ThemedText>
@@ -309,12 +342,20 @@ export default function AccountSubscriptionScreen() {
                         })}
                       </ThemedText>
                     </ThemedView>
-                    {isPaid && getPaymentProviderName() !== 'mock' && (
+                    {isPaid && plan.pricing && plan.pricing.discountAmount > 0 ? (
+                      <ThemedText type="small" style={{ color: theme.success }}>
+                        {t('account.discounts.priceBreakdown', {
+                          list: money.format(plan.pricing.listAmount),
+                          saved: money.format(plan.pricing.discountAmount),
+                        })}
+                      </ThemedText>
+                    ) : null}
+                    {isPaid && payments.available && getPaymentProviderName() !== 'mock' && (
                       <ThemedText type="small" themeColor="textSecondary">
                         {t('payment.twoStep.holdConsent', {
                           hold: money.format(
                             Number(
-                              plan.pricing?.baseAmount ??
+                              plan.pricing?.holdAmount ??
                                 plan.base_price_monthly ??
                                 plan.price_monthly,
                             ),
@@ -371,7 +412,11 @@ export default function AccountSubscriptionScreen() {
                           )}
                           loading={upgrading}
                           disabled={
-                            upgrading || !accountRegion?.countryCode || !regionConfirmed || locating
+                            upgrading ||
+                            !payments.available ||
+                            !accountRegion?.countryCode ||
+                            !regionConfirmed ||
+                            locating
                           }
                           fullWidth
                           onPress={() => handleUpgrade(plan.id)}
@@ -416,6 +461,13 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
   },
   scroll: { padding: Spacing.four, gap: Spacing.two, ...contentColumn() },
+  noticeCard: {
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+    padding: Spacing.three,
+    gap: Spacing.one,
+    marginBottom: Spacing.two,
+  },
   // Plans flow side by side when each has room, and stack when the text/screen
   // gets tight (flexBasis is the minimum comfortable card width).
   billingCard: {

@@ -9,9 +9,28 @@ import { startReminderScheduler, stopReminderScheduler } from './lib/reminders';
 import { startFreedSlotScheduler, stopFreedSlotScheduler } from './lib/freedSlots';
 import { startAiJobScheduler, stopAiJobScheduler } from './lib/aiJobs';
 import { startEditorialScheduler, stopEditorialScheduler } from './lib/editorial-import';
+import { captureException, flushSentry, sentryEnabled } from './lib/sentry';
 
 async function main() {
   const app = await buildApp();
+
+  const heartbeatWorkers = Object.entries(config.heartbeats.urls)
+    .filter(([, url]) => Boolean(url))
+    .map(([worker]) => worker);
+  app.log.info(
+    { sentry: sentryEnabled(), heartbeatWorkers },
+    'observability configured',
+  );
+
+  process.on('unhandledRejection', (reason) => {
+    app.log.error({ err: reason }, 'unhandled rejection');
+    captureException(reason);
+  });
+  process.on('uncaughtException', (error) => {
+    app.log.error({ err: error }, 'uncaught exception');
+    captureException(error);
+    void flushSentry().finally(() => process.exit(1));
+  });
 
   startSubscriptionPaymentScheduler(app.log);
   startReminderScheduler(app.log);
@@ -32,6 +51,7 @@ async function main() {
     stopAiJobScheduler();
     stopEditorialScheduler();
     await app.close();
+    await flushSentry();
     await sql.end();
     process.exit(0);
   };

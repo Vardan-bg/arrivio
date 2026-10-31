@@ -129,6 +129,12 @@ export async function dispatchNotification(row: {
   const data = notificationData(row.data);
 
   if (row.channel === 'push') {
+    // `noop` is a dev/CI provider. It must not be recorded as a delivered
+    // notification just because sendPush returns success without sending.
+    if (config.push.provider === 'noop') {
+      await mark(row.id, 'skipped', 'push provider disabled');
+      return 'skipped';
+    }
     const tokens = await sql<{ token: string }[]>`
       select token from device_tokens where user_id = ${row.user_id}`;
     if (tokens.length === 0) {

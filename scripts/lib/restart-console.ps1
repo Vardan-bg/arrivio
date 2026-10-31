@@ -59,6 +59,147 @@ function Show-AttndioLogs {
     }
 }
 
+function Get-AttndioLogFiles {
+    param([ValidateSet('both', 'backend', 'frontend')][string]$Target = 'both', [string]$LogRoot)
+    $roles = if ($Target -eq 'both') { @('backend', 'frontend') } else { @($Target) }
+    foreach ($role in $roles) {
+        [pscustomobject]@{ Role = $role; Stream = 'out'; Path = Join-Path $LogRoot "$role-restart.log" }
+        [pscustomobject]@{ Role = $role; Stream = 'err'; Path = Join-Path $LogRoot "$role-restart.err.log" }
+    }
+}
+
+function Get-AttndioLogLength {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return [long]0 }
+    return [long](Get-Item -LiteralPath $Path).Length
+}
+
+function ConvertTo-AttndioVisibleLine {
+    param([string]$Line)
+    # Expo/Metro colorize output and redraw progress lines with \r; keep the last state only.
+    $clean = [regex]::Replace($Line, "$([char]27)\[[0-9;?]*[ -/]*[@-~]", '')
+    if ($clean.EndsWith("`r")) { $clean = $clean.Substring(0, $clean.Length - 1) }
+    $lastReturn = $clean.LastIndexOf("`r")
+    if ($lastReturn -ge 0) { $clean = $clean.Substring($lastReturn + 1) }
+    return $clean.TrimEnd()
+}
+
+function Get-AttndioLogAppend {
+    param([string]$Path, [long]$Offset, [string]$Carry = '')
+    $result = [pscustomobject]@{ Lines = @(); Offset = [long]0; Carry = ''; Truncated = $false }
+    $length = Get-AttndioLogLength $Path
+    if ($length -lt $Offset) {
+        # Start-Process recreates the redirected log on restart, so offsets expire at truncation.
+        $Offset = [long]0
+        $Carry = ''
+        $result.Truncated = $true
+    }
+    if ($length -eq $Offset) {
+        $result.Offset = $Offset
+        $result.Carry = $Carry
+        return $result
+    }
+    $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+    try {
+        [void]$stream.Seek($Offset, [IO.SeekOrigin]::Begin)
+        $buffer = New-Object byte[] ([int]($length - $Offset))
+        $read = $stream.Read($buffer, 0, $buffer.Length)
+    } finally { $stream.Dispose() }
+    $parts = ($Carry + [Text.Encoding]::UTF8.GetString($buffer, 0, $read)) -split "`n"
+    $carryOut = $parts[$parts.Count - 1]
+    $lines = @()
+    for ($index = 0; $index -lt $parts.Count - 1; $index++) {
+        $line = ConvertTo-AttndioVisibleLine $parts[$index]
+        if ($line) { $lines += $line }
+    }
+    # A progress line that never terminates must not grow without bound.
+    if ($carryOut.Length -gt 8192) {
+        $line = ConvertTo-AttndioVisibleLine $carryOut
+        if ($line) { $lines += $line }
+        $carryOut = ''
+    }
+    $result.Lines = $lines
+    $result.Offset = $Offset + $read
+    $result.Carry = $carryOut
+    return $result
+}
+
+function Write-AttndioLogLine {
+    param($File, [string]$Line)
+    $tag = if ($File.Stream -eq 'err') { "[$($File.Role):err]" } else { "[$($File.Role)]" }
+    $color = if ($File.Stream -eq 'err') { 'DarkYellow' } else { 'Gray' }
+    Write-Host ('{0} {1}' -f $tag.PadRight(15), $Line) -ForegroundColor $color
+}
+
+function Write-AttndioLogSnapshot {
+    param($File, [int]$Tail = 15)
+    # An empty stderr file is the normal case and would only add noise.
+    if ((Get-AttndioLogLength $File.Path) -eq 0) { return }
+    Write-Host ('--- {0} (last {1} lines) ---' -f (Split-Path -Leaf $File.Path), $Tail) -ForegroundColor Cyan
+    foreach ($line in @(Get-Content -LiteralPath $File.Path -Tail $Tail)) {
+        $visible = ConvertTo-AttndioVisibleLine $line
+        if ($visible) { Write-AttndioLogLine $File $visible }
+    }
+}
+
+function Show-AttndioLogLive {
+    param(
+        # Follows the service logs live; the panel stays one key away.
+        [ValidateSet('both', 'backend', 'frontend')][string]$Target = 'both',
+        [string]$LogRoot,
+        [scriptblock]$Restart,
+        [ValidateRange(50, 5000)][int]$PollMilliseconds = 400,
+        [scriptblock]$KeySource = {
+            try { if ([Console]::KeyAvailable) { [Console]::ReadKey($true) } } catch { $null }
+        }
+    )
+    $state = @{}
+    $current = $Target
+    $header = $true
+    while ($true) {
+        if ($header) {
+            $scope = if ($current -eq 'both') { 'backend + frontend' } else { $current }
+            Write-Host ''
+            Write-Host "--- live logs: $scope ---" -ForegroundColor Cyan
+            Write-Host '  1 backend   2 frontend   3 both   R restart all   B restart backend   F restart frontend' -ForegroundColor DarkGray
+            Write-Host '  Q back to panel (servers keep running)' -ForegroundColor DarkGray
+            $header = $false
+        }
+        foreach ($file in @(Get-AttndioLogFiles $current $LogRoot)) {
+            if (-not $state.ContainsKey($file.Path)) {
+                Write-AttndioLogSnapshot $file
+                $state[$file.Path] = @{ Offset = (Get-AttndioLogLength $file.Path); Carry = '' }
+                continue
+            }
+            $entry = $state[$file.Path]
+            $update = Get-AttndioLogAppend -Path $file.Path -Offset $entry.Offset -Carry $entry.Carry
+            $entry.Offset = $update.Offset
+            $entry.Carry = $update.Carry
+            if ($update.Truncated) {
+                Write-Host ('--- {0} was recreated ---' -f (Split-Path -Leaf $file.Path)) -ForegroundColor DarkGray
+            }
+            foreach ($line in $update.Lines) { Write-AttndioLogLine $file $line }
+        }
+        Start-Sleep -Milliseconds $PollMilliseconds
+        $key = & $KeySource
+        if ($null -eq $key) { continue }
+        if ($key.Key -eq 'Escape') { return 'panel' }
+        switch ($([string]$key.KeyChar).ToLowerInvariant()) {
+            '1' { $current = 'backend'; $header = $true }
+            '2' { $current = 'frontend'; $header = $true }
+            '3' { $current = 'both'; $header = $true }
+            'q' { return 'panel' }
+            { $_ -in 'r', 'b', 'f' } {
+                $selection = switch ($_) { 'r' { 'both' } 'b' { 'backend' } 'f' { 'frontend' } }
+                $state = @{}
+                if ($Restart) { try { & $Restart $selection } catch { Write-Host $_.Exception.Message -ForegroundColor Red } }
+                $current = $selection
+                $header = $true
+            }
+        }
+    }
+}
+
 function Wait-AttndioServices {
     param([object[]]$Services, [hashtable]$Processes, [string]$LogRoot,
         [ValidateRange(0, 600)][int]$TimeoutSeconds = 120,
@@ -108,11 +249,11 @@ function Show-AttndioDashboard {
         }
         Write-Host "`n  R  Restart both     B  Restart backend    F  Restart frontend"
         Write-Host '  1  Backend logs     2  Frontend logs      S  Refresh status'
-        Write-Host '  O  Open website    Q  Exit panel (servers keep running)'
+        Write-Host '  O  Open website    L  Live logs        Q  Exit panel (servers keep running)'
         Write-Host "  Logs: $LogRoot"
         Write-Host "`nSelect a command and press Enter." -ForegroundColor Yellow
         $command = Read-Host 'attnd.io'
-        if ($null -eq $command -or $command -eq 'q') { return }
+        if ($null -eq $command) { return 'exit' }
         try {
             switch ($command.Trim().ToLowerInvariant()) {
                 'r' { & $Restart 'both' }
@@ -122,8 +263,9 @@ function Show-AttndioDashboard {
                 '2' { Show-AttndioLogs 'frontend' $LogRoot }
                 's' { }
                 'o' { Start-Process 'http://localhost:8092/en' }
-                'q' { return }
-                default { Write-Host 'Choose R, B, F, 1, 2, S, O or Q.' -ForegroundColor Yellow }
+                'l' { return 'follow' }
+                'q' { return 'exit' }
+                default { Write-Host 'Choose R, B, F, 1, 2, S, O, L or Q.' -ForegroundColor Yellow }
             }
         } catch { Write-Host $_.Exception.Message -ForegroundColor Red }
     }

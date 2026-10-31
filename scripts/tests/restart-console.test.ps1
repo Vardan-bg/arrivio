@@ -133,9 +133,64 @@ Invoke-Expression $definition.Extent.Text
     function Read-Host { return $script:commands.Dequeue() }
     function Get-AttndioServiceState { return 'READY' }
     function Show-AttndioLogs($Role, $LogRoot) { $script:logs += $Role }
-    Show-AttndioDashboard -LogRoot '.' -Restart { param($selection) $script:restarts += $selection }
+    $action = Show-AttndioDashboard -LogRoot '.' -Restart { param($selection) $script:restarts += $selection }
     Assert (($script:restarts -join ',') -eq 'backend,frontend,both') 'Menu restart commands are incorrect.'
     Assert (($script:logs -join ',') -eq 'backend,frontend') 'Menu log commands are incorrect.'
     Assert ($script:commands.Count -eq 0) 'Menu did not exit with Q.'
+    Assert ($action -eq 'exit') 'Q must close the panel.'
 }
-Write-Host 'PASS: service selection, readiness, failures, stdin isolation, selective restart, preflight and menu.' -ForegroundColor Green
+
+& {
+    $script:commands = [Collections.Generic.Queue[string]]::new()
+    @('l') | ForEach-Object { $script:commands.Enqueue($_) }
+    function Read-Host { return $script:commands.Dequeue() }
+    function Get-AttndioServiceState { return 'READY' }
+    $action = Show-AttndioDashboard -LogRoot '.' -Restart { param($selection) }
+    Assert ($action -eq 'follow') 'L must return to the live log view.'
+}
+
+# Live follower: ANSI/progress cleanup, incremental offsets, truncation, selectable scope.
+& {
+    $logRoot = Join-Path (Split-Path -Parent $scriptsRoot) ('.tmp/restart-log-tests-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $logRoot -Force | Out-Null
+    try {
+        Assert ((Get-AttndioLogFiles 'both' $logRoot).Count -eq 4) 'Both must follow stdout and stderr per service.'
+        Assert (@(Get-AttndioLogFiles 'backend' $logRoot | Where-Object Path -match 'frontend').Count -eq 0) 'Scope filter leaked the other service.'
+        Assert ((ConvertTo-AttndioVisibleLine "$([char]27)[32mBundling$([char]27)[0m 10%") -eq 'Bundling 10%') 'ANSI codes were kept.'
+        Assert ((ConvertTo-AttndioVisibleLine "progress 10%`rprogress 99%") -eq 'progress 99%') 'Progress redraws were not collapsed.'
+        Assert ((ConvertTo-AttndioVisibleLine "plain`r") -eq 'plain') 'CRLF ending was not removed.'
+
+        $log = Join-Path $logRoot 'frontend-restart.log'
+        [IO.File]::WriteAllText($log, "one`ntwo`npar")
+        $first = Get-AttndioLogAppend -Path $log -Offset 0 -Carry ''
+        Assert (($first.Lines -join ',') -eq 'one,two') 'First read must emit complete lines only.'
+        Assert ($first.Carry -eq 'par') 'A partial line must be carried.'
+
+        [IO.File]::AppendAllText($log, "tial`nthird`n")
+        $second = Get-AttndioLogAppend -Path $log -Offset $first.Offset -Carry $first.Carry
+        Assert (($second.Lines -join ',') -eq 'partial,third') 'The carried fragment was not completed.'
+        Assert (-not $second.Truncated) 'A growing log must not report truncation.'
+
+        [IO.File]::WriteAllText($log, "reset`n")
+        $third = Get-AttndioLogAppend -Path $log -Offset $second.Offset -Carry $second.Carry
+        Assert ($third.Truncated -and ($third.Lines -join ',') -eq 'reset') 'A truncated log must restart at offset 0.'
+
+        $missing = Get-AttndioLogAppend -Path (Join-Path $logRoot 'absent.log') -Offset 0 -Carry ''
+        Assert ($missing.Lines.Count -eq 0 -and $missing.Offset -eq 0 -and -not $missing.Truncated) 'A missing log must not throw.'
+
+        $keys = [Collections.Generic.Queue[string]]::new()
+        @('2', 'r', '3', 'q') | ForEach-Object { $keys.Enqueue($_) }
+        $script:restarted = @()
+        $action = Show-AttndioLogLive -Target 'backend' -LogRoot $logRoot -PollMilliseconds 50 `
+            -Restart { param($selection) $script:restarted += $selection } `
+            -KeySource { if ($keys.Count -eq 0) { return $null }; [pscustomobject]@{ Key = 'None'; KeyChar = [char]$keys.Dequeue()[0] } }
+        Assert ($action -eq 'panel') 'Q must return from live logs to the panel.'
+        Assert (($script:restarted -join ',') -eq 'both') 'R must restart both services from the live view.'
+    } finally {
+        $scratchRoot = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $scriptsRoot) '.tmp'))
+        $resolvedLogRoot = [IO.Path]::GetFullPath($logRoot)
+        Assert ($resolvedLogRoot.StartsWith($scratchRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) 'Test cleanup escaped .tmp.'
+        Remove-Item -LiteralPath $logRoot -Recurse -Force
+    }
+}
+Write-Host 'PASS: service selection, readiness, failures, stdin isolation, selective restart, preflight, menu and live logs.' -ForegroundColor Green

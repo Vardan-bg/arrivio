@@ -1,9 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+import { WS_URL } from '@/lib/api-url';
 import { getToken } from '@/lib/token-store';
-
-const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
-const WS_URL = `${API_URL.replace(/^http/, 'ws')}/ws`;
 
 const RECONNECT_MS = 3000;
 

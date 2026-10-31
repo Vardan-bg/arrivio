@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Restarts attnd.io and shows service status with an interactive command menu.
+Restarts attnd.io, then follows the service logs live with a command panel one key away.
 .EXAMPLE
 .\scripts\restart-attndio.ps1 -Target frontend
 .EXAMPLE
@@ -10,7 +10,10 @@ param(
     # backend/frontend are internal foreground workers; use Target to select a restart.
     [ValidateSet('restart', 'backend', 'frontend')][string]$Mode = 'restart',
     [ValidateSet('both', 'backend', 'frontend')][string]$Target = 'both',
-    [switch]$NoInteractive
+    [switch]$NoInteractive,
+    # Default: the real-host dev stack (attnd.io in the browser + Tailscale
+    # phone). Use -RealHost:$false for the legacy localhost-only restart panel.
+    [bool]$RealHost = $true
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,6 +24,13 @@ New-Item -ItemType Directory -Path $logRoot -Force | Out-Null
 . (Join-Path $PSScriptRoot 'lib/restart-console.ps1')
 Set-Location -LiteralPath $projectRoot
 $npmCommand = (Get-Command npm.cmd -ErrorAction Stop).Source
+
+if ($Mode -eq 'restart' -and $RealHost -and $Target -eq 'both') {
+    # One command for the full dev stack: Supabase, Fastify, Metro and the HTTPS
+    # edge for attnd.io + the Tailscale phone host. It prints URLs and a QR.
+    & $npmCommand run dev:host:tls
+    exit $LASTEXITCODE
+}
 
 if ($Mode -eq 'backend') {
     & $npmCommand run backend:dev
@@ -164,6 +174,17 @@ try {
     if (-not $interactive) { exit 1 }
 }
 if ($interactive) {
-    Show-AttndioDashboard -LogRoot $logRoot -Restart { param($selected) Restart-AttndioServers $selected }
+    $restart = { param($selected) Restart-AttndioServers $selected }
+    $view = $Target
+    $panel = $false
+    while ($true) {
+        # Live logs are the default surface; the command panel stays one key away.
+        $action = if ($panel) {
+            Show-AttndioDashboard -LogRoot $logRoot -Restart $restart
+        } else {
+            Show-AttndioLogLive -Target $view -LogRoot $logRoot -Restart $restart
+        }
+        if ($action -eq 'panel') { $panel = $true } elseif ($action -eq 'follow') { $panel = $false } else { break }
+    }
 }
 Write-Host 'Panel closed. Servers keep running; this console is free for commands.' -ForegroundColor Cyan

@@ -38,7 +38,29 @@ export type SubscriptionPlan = {
   feature_list?: string[];
 };
 
+export type AppliedDiscount = {
+  code: string;
+  label: string | null;
+  kind: 'percent' | 'amount';
+  value: number;
+};
+
+export type PlanQuoteResult = {
+  plans: SubscriptionPlan[];
+  discount: AppliedDiscount | null;
+  discountError: string | null;
+};
+
 export type Entitlements = Record<string, boolean>;
+
+/**
+ * Backend payment posture. `disabled` is the free-only launch: plans stay
+ * visible, but paid checkout must not start and the UI explains "coming soon".
+ */
+export type PaymentsAvailability = {
+  available: boolean;
+  provider: 'ameria' | 'mock' | 'disabled';
+};
 
 /**
  * Delayed welcome gift: created on the first app entry, activated on the first
@@ -62,23 +84,51 @@ export type SubscriptionPromotion = {
   cancelled_at: string | null;
 };
 
-export async function getAccountSubscription(
+export async function getAccountSubscription(kind: SubscriptionKind = 'owner'): Promise<{
+  subscription: AccountSubscription | null;
+  features: Entitlements;
+  /** Optional for older backends/callers; absent means payments are available. */
+  payments?: PaymentsAvailability;
+}> {
+  const res = await apiFetch<{
+    subscription: AccountSubscription;
+    features: Entitlements;
+    payments?: PaymentsAvailability;
+  }>(`/api/account/subscription?kind=${kind}`);
+  return {
+    subscription: res.subscription ?? null,
+    features: res.features ?? {},
+    payments: res.payments,
+  };
+}
+
+/**
+ * Plans with the automatic discount policy already applied. Customers never
+ * enter a code; the backend picks the best matching enabled policy.
+ */
+export async function getAccountPlansWithDiscount(
   kind: SubscriptionKind = 'owner',
-): Promise<{ subscription: AccountSubscription | null; features: Entitlements }> {
-  const res = await apiFetch<{ subscription: AccountSubscription; features: Entitlements }>(
-    `/api/account/subscription?kind=${kind}`,
-  );
-  return { subscription: res.subscription ?? null, features: res.features ?? {} };
+  detectedCountry?: string,
+): Promise<PlanQuoteResult> {
+  const params = new URLSearchParams({ kind });
+  if (detectedCountry) params.set('detectedCountry', detectedCountry);
+  const result = await apiFetch<{
+    plans: SubscriptionPlan[];
+    discount?: AppliedDiscount | null;
+    discountError?: string | null;
+  }>(`/api/account/plans?${params.toString()}`);
+  return {
+    plans: result.plans,
+    discount: result.discount ?? null,
+    discountError: result.discountError ?? null,
+  };
 }
 
 export async function getAccountPlans(
   kind: SubscriptionKind = 'owner',
   detectedCountry?: string,
 ): Promise<SubscriptionPlan[]> {
-  const { plans } = await apiFetch<{ plans: SubscriptionPlan[] }>(
-    `/api/account/plans?kind=${kind}${detectedCountry ? `&detectedCountry=${encodeURIComponent(detectedCountry)}` : ''}`,
-  );
-  return plans;
+  return (await getAccountPlansWithDiscount(kind, detectedCountry)).plans;
 }
 
 export async function getAccountRegion(): Promise<{ region: AccountRegion }> {

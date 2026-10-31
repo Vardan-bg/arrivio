@@ -8,6 +8,7 @@ export const ADMIN_SECTIONS = [
   'languages',
   'discovery',
   'promotions',
+  'pricing',
   'support',
 ] as const;
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];

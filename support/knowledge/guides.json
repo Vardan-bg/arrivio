@@ -18,9 +18,18 @@
         "phone",
         "same account"
       ],
-      "roles": ["user", "owner", "operator", "admin"],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
       "modes": [],
-      "platforms": ["web", "ios", "android"],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [],
       "sources": [
         "backend/src/lib/support-chat-identity.ts",
@@ -29,9 +38,9 @@
         "src/lib/support-chat.web.ts",
         "src/lib/support-chat.ts",
         "src/lib/support-session.ts",
-      "src/lib/support-route.ts",
-      "src/contexts/support.tsx",
-      "src/components/support-bubble.tsx",
+        "src/lib/support-route.ts",
+        "src/contexts/support.tsx",
+        "src/components/support-bubble.tsx",
         "supabase/migrations/20261105000400_support_chat_identities.sql"
       ],
       "steps": [
@@ -44,7 +53,9 @@
       ],
       "outcome": "The same signed-in account restores its support conversation across devices.",
       "cautions": [],
-      "related": ["support-language"]
+      "related": [
+        "support-language"
+      ]
     },
     {
       "id": "support-language",
@@ -52,11 +63,29 @@
       "status": "approved",
       "title": "Support chat language",
       "summary": "How the assistant remembers a user's preferred chat language.",
-      "questions": ["How do I change the chat language?", "Why are you replying in this language?"],
-      "keywords": ["language", "chat", "speak", "reply", "preference"],
-      "roles": ["user", "owner", "operator", "admin"],
+      "questions": [
+        "How do I change the chat language?",
+        "Why are you replying in this language?"
+      ],
+      "keywords": [
+        "language",
+        "chat",
+        "speak",
+        "reply",
+        "preference"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
       "modes": [],
-      "platforms": ["web", "ios", "android"],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [],
       "sources": [
         "backend/src/lib/support-language.ts",
@@ -82,11 +111,29 @@
       "status": "approved",
       "title": "Accounts for bookings and guest RSVP",
       "summary": "Distinguish signed-in appointment booking from event guest RSVP.",
-      "questions": ["Do I need an account to book?", "Can I book without signing in?"],
-      "keywords": ["account", "sign in", "guest", "booking", "rsvp"],
-      "roles": ["user", "owner", "operator", "admin"],
+      "questions": [
+        "Do I need an account to book?",
+        "Can I book without signing in?"
+      ],
+      "keywords": [
+        "account",
+        "sign in",
+        "guest",
+        "booking",
+        "rsvp"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
       "modes": [],
-      "platforms": ["web", "ios", "android"],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [],
       "sources": [
         "src/app/[locale]/queues/[id]/book.tsx",
@@ -100,29 +147,136 @@
       ],
       "outcome": "An appointment booking cannot be confirmed anonymously.",
       "cautions": [],
-      "related": ["book-a-ticket"]
+      "related": [
+        "book-a-ticket"
+      ]
     },
     {
       "id": "reset-password",
       "kind": "explanation",
       "status": "approved",
       "title": "Password help",
-      "summary": "Explain the current password recovery limitation without requesting credentials.",
-      "questions": ["How do I reset my password?", "I forgot my password"],
-      "keywords": ["password", "reset", "forgot", "sign in"],
-      "roles": ["user", "owner", "operator", "admin"],
+      "summary": "Request a password reset link, set a new password, or change a password while signed in.",
+      "questions": [
+        "How do I reset my password?",
+        "I forgot my password",
+        "How do I change my password?"
+      ],
+      "keywords": [
+        "password",
+        "reset",
+        "forgot",
+        "change",
+        "sign in",
+        "link"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
       "modes": [],
-      "platforms": ["web", "ios", "android"],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [],
-      "sources": ["src/app/[locale]/(auth)/sign-in.tsx", "src/contexts/auth.tsx"],
+      "sources": [
+        "src/app/[locale]/(auth)/sign-in.tsx",
+        "src/app/[locale]/(auth)/forgot-password.tsx",
+        "src/app/[locale]/(auth)/reset-password.tsx",
+        "src/app/[locale]/(app)/account/security.tsx",
+        "src/contexts/auth.tsx",
+        "src/lib/api/auth.ts",
+        "backend/src/routes/auth.ts",
+        "supabase/migrations/20261108000000_account_lifecycle.sql"
+      ],
       "steps": [
         {
-          "text": "The current sign-in screen has no self-service password reset option. If you cannot sign in because you forgot your password, say human to request help from the support team. Never share your password, authentication codes or recovery links in chat."
+          "text": "On the sign-in screen, choose Forgot password and enter the account email. If an account exists, the app sends a single-use link that expires in 60 minutes. The response is the same whether or not the email exists, so it cannot be used to discover accounts. Check the spam folder before requesting another link; there is a short per-account cooldown and a limited number of requests per hour."
+        },
+        {
+          "text": "Open the link and choose a new password of at least 6 characters. The link can be used once. After a reset, other API sessions are invalidated; another device is asked to sign in again the next time the app starts. If the link is expired or already used, request a new one."
+        },
+        {
+          "text": "A signed-in user can change a password in Settings (the gear icon) → Account security. The current password is required. The same screen offers account deletion. Never share a password, reset link or recovery code with anyone, including someone claiming to be support."
         }
       ],
-      "outcome": "The assistant cannot reset your password or verify account ownership in chat.",
-      "cautions": [],
-      "related": []
+      "outcome": "The person can reset a forgotten password from the sign-in screen or change it while signed in.",
+      "cautions": [
+        "The assistant cannot set a password, verify account ownership, or read a reset link.",
+        "Reset links expire after 60 minutes and work once."
+      ],
+      "related": [
+        "account-deletion"
+      ]
+    },
+    {
+      "id": "account-deletion",
+      "kind": "explanation",
+      "status": "approved",
+      "title": "Delete your account",
+      "summary": "Explain the in-app deletion route, what is removed, what is kept and what happens to paid access.",
+      "questions": [
+        "How do I delete my account?",
+        "Can I delete my data?",
+        "How do I close my account?"
+      ],
+      "keywords": [
+        "delete account",
+        "delete data",
+        "close account",
+        "remove account",
+        "erasure",
+        "privacy"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [],
+      "sources": [
+        "src/app/[locale]/(app)/account/security.tsx",
+        "src/contexts/auth.tsx",
+        "src/lib/api/auth.ts",
+        "src/app/[locale]/legal/account-deletion.tsx",
+        "backend/src/routes/auth.ts",
+        "supabase/migrations/20261108000000_account_lifecycle.sql"
+      ],
+      "steps": [
+        {
+          "text": "Sign in and open Settings (the gear icon) → Account security → Delete account. Enter the current password and type the account email exactly to confirm. The same backend route is used on web, iOS and Android."
+        },
+        {
+          "text": "Deletion is immediate in the live service and a confirmation email is sent. It removes the account, profile, name, email, preferences, push tokens, personal bookings and RSVPs where the account holds them, slot watches and offers, and support links. If the account owns an organization, the organization, its queues and events, and bookings made in those queues are also deleted. Export anything needed first."
+        },
+        {
+          "text": "Some records are kept. Bookings and RSVPs made with other organizers stay with those organizers and show a deleted-user marker. Payment and financial records, fraud-prevention records and legal/tax records may be kept with the account reference removed. The consent audit keeps the policy versions, time and a one-way email hash; a minimal deletion audit keeps a timestamp, hash and whether the account owned an organization or paid plan. Email delivery log rows addressed to the account are deleted. Crisp conversations and encrypted backups may remain for their own limited retention periods."
+        },
+        {
+          "text": "An active paid period ends immediately and is not refunded. A pending checkout is failed so it cannot complete against the deleted account. Admin and reviewer accounts cannot self-delete; the platform team must handle them. If the person cannot sign in, reset the password first, or contact support with enough information to verify ownership."
+        }
+      ],
+      "outcome": "The account and its owned data are deleted; bookings with other organizers and legally required financial records may remain without the account link.",
+      "cautions": [
+        "Deletion cannot be undone.",
+        "Deleting an owner account also deletes the organization, queues, events and bookings in those queues.",
+        "Active paid periods are not refunded."
+      ],
+      "related": [
+        "reset-password",
+        "pricing-and-plans"
+      ]
     },
     {
       "id": "cancel-booking",
@@ -130,11 +284,28 @@
       "status": "approved",
       "title": "Cancel your own booking or RSVP",
       "summary": "Public cancellation instructions without performing a private account action.",
-      "questions": ["Can I cancel my booking?", "How do I cancel my ticket?"],
-      "keywords": ["cancel", "booking", "ticket", "rsvp"],
-      "roles": ["user", "owner", "operator", "admin"],
+      "questions": [
+        "Can I cancel my booking?",
+        "How do I cancel my ticket?"
+      ],
+      "keywords": [
+        "cancel",
+        "booking",
+        "ticket",
+        "rsvp"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
       "modes": [],
-      "platforms": ["web", "ios", "android"],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [],
       "sources": [
         "src/app/[locale]/queues/[id].tsx",
@@ -149,7 +320,9 @@
       ],
       "outcome": "The assistant can explain the steps but cannot cancel for you, check private booking status or promise a refund.",
       "cautions": [],
-      "related": ["find-my-bookings"]
+      "related": [
+        "find-my-bookings"
+      ]
     },
     {
       "id": "find-my-bookings",
@@ -211,7 +384,9 @@
         "Is this free?",
         "How much does it cost?",
         "Why do subscription prices differ by country?",
-        "How do I change my billing country?"
+        "How do I change my billing country?",
+        "Do I need a discount code?",
+        "Can you change a price or add a discount?"
       ],
       "keywords": [
         "free",
@@ -221,7 +396,13 @@
         "cost",
         "regional",
         "billing",
-        "country"
+        "country",
+        "discount",
+        "automatic discount",
+        "code",
+        "promo",
+        "coupon",
+        "override"
       ],
       "roles": [
         "user",
@@ -258,11 +439,18 @@
         "supabase/migrations/20261107000300_bank_billing_country.sql",
         "backend/src/routes/admin.ts",
         "src/components/admin-payment-country-editor.tsx",
-        "supabase/migrations/20261107000500_admin_payment_country.sql"
+        "supabase/migrations/20261107000500_admin_payment_country.sql",
+        "backend/src/routes/pricing.ts",
+        "backend/src/lib/subscription-price-config.ts",
+        "src/components/admin-pricing.tsx",
+        "backend/src/shared/legal.ts",
+        "supabase/migrations/20261108000100_subscription_pricing_control.sql",
+        "supabase/migrations/20261108000400_subscription_discount_policies.sql",
+        "src/app/[locale]/legal/subscriptions.tsx"
       ],
       "steps": [
         {
-          "text": "The app has free and paid subscription plans in separate user and owner catalogs, both with a Free plan. Personal and Pro are user plans; Pro adds booking on behalf of clients, client tracking and export. Premium is the owner plan for managing an organization. One account can hold a user subscription and an owner subscription independently; buying Pro does not grant owner or staff access. Sign in and open the Subscription page from the account menu to compare current plans and prices for your personal or business area. A service or event may have its own price; check its page before confirming. The assistant cannot quote a current price or promise that every booking is free."
+          "text": "The app has free and paid subscription plans in separate user and owner catalogs, both with a Free plan. Personal and Pro are user plans; Pro adds booking on behalf of clients, client tracking and export. Premium is the owner plan for managing an organization. One account can hold a user subscription and an owner subscription independently; buying Pro does not grant owner or staff access. Sign in and open the Subscription page from the account menu to compare current plans and prices for your personal or business area. A service or event may have its own price; check its page before confirming. Paid subscriptions may not be available yet during launch: the Subscription page then shows a coming-soon notice and the paid checkout buttons are disabled, while the free plan stays fully usable. The assistant cannot quote a current price or promise that every booking is free."
         },
         {
           "text": "Choose your city or area on your first visit to set up event filters, maps and recommendations. The app suggests a location from your IP; confirm it, use device location or choose an area on the map. A street address is not required. A successful device lookup closes the location prompt or picker. If location access is blocked, unavailable on the current page, or the region lookup fails, the app explains the failure and lets you confirm the suggestion or choose your country and city instead. The picker stays open after a failed lookup. Browser device location requires HTTPS or localhost. The location prompt is hidden on sign-in and registration pages so it does not cover the forms. If the location is still unconfirmed, the prompt returns after leaving those pages. Complete this location before subscribing. You can change it on the home page or Subscription page. Until a bank-confirmed country exists, the confirmed country is also used for subscription prices. Interface language does not determine prices."
@@ -271,10 +459,16 @@
           "text": "The Subscription page shows one current price for each plan in USD and the end date of active access, including older payments and gifts. Before bank confirmation, changing your selected country updates new subscription quotes. Once a bank country is established, location changes do not change prices. Location changes never charge you, alter an existing paid period or display a subscription-region notification. You can explicitly subscribe again after the current period ends; automatic renewal is off."
         },
         {
-          "text": "A payment already started keeps its agreed maximum hold and regional quote even if you change region or catalog prices later change. The bank may temporarily reserve the base plan price, which is disclosed before checkout; the app collects only the agreed regional amount after verifying the bank country and payment. If the price no longer matches the accepted quote, the hold is released and the customer must review prices before a new purchase."
+          "text": "A payment already started keeps its agreed maximum hold and regional quote even if the region or catalog prices change later. The bank may temporarily reserve the disclosed maximum hold, which is the larger of the catalog price and the regional list price; the app collects only the agreed regional amount after verifying the bank country and payment. If the price no longer matches the accepted quote, the hold is released and the customer must review prices before a new purchase."
         },
         {
           "text": "Before bank confirmation, prices use the confirmed country from the shared location prompt. Without confirmation, the Subscription page may preview prices using automatic country detection; without either, it shows standard prices. Checkout requires a confirmed region. Two-stage bank checkout compares the card issuer country with the chosen country. The issuer country does not prove residence or a billing address. A match allows collection of the accepted regional amount and establishes the first bank country for subsequent user and owner quotes. A mismatch or missing country cancels the purchase and releases the hold after bank verification. Once release is confirmed, the mismatch screen offers country correction, reviewing prices and trying a new purchase, or contacting support. A released hold can remain pending at the issuing bank. A later card or location change does not replace an established bank country; support must review requests to change it. The assistant cannot change bank country or promise that money is already available."
+        },
+        {
+          "text": "Discounts are automatic policies, so you never type a code. When a policy matches your quote, the plan card shows the discounted amount and the amount saved. Policies may target a plan, Personal or Business, one or more countries and a start/end window. Only one policy applies per purchase and policies are never combined; when several match, the highest priority wins, then the most specific match (plan, then product, then country). A policy may also have an optional global usage cap. A fixed discount larger than a plan price does not apply to that plan and never becomes a one-cent charge."
+        },
+        {
+          "text": "Platform admins can change catalog prices, regional bands and country assignments, fixed country/plan overrides, and automatic discount policies in Settings → Platform dashboard → Pricing. A single switch disables every discount policy without deleting them. A policy can be enabled, disabled or removed; policies with redemptions cannot be deleted, so disable them instead. A change applies to future quotes, not to an already paid period. An open checkout is re-quoted and may be refused so the person can review the new amount."
         }
       ],
       "outcome": "Use the plan and booking screens for the current price.",
@@ -374,11 +568,23 @@
         "rsvp",
         "walk-in"
       ],
-      "roles": ["user", "owner", "operator", "admin"],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
       "modes": [],
-      "platforms": ["web", "ios", "android"],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [],
-      "sources": ["src/lib/queue-modes.ts", "src/app/[locale]/(app)/queues/create.tsx"],
+      "sources": [
+        "src/lib/queue-modes.ts",
+        "src/app/[locale]/(app)/queues/create.tsx"
+      ],
       "steps": [
         {
           "text": "Use Scheduled Booking when visitors need a service at a particular date and time. Visitors choose a service and available time slot, and the organizer manages the booking schedule."
@@ -392,7 +598,10 @@
       ],
       "outcome": "Are you organizing timed appointments or an event with attendees?",
       "cautions": [],
-      "related": ["create-booking-or-event", "book-a-ticket"]
+      "related": [
+        "create-booking-or-event",
+        "book-a-ticket"
+      ]
     },
     {
       "id": "app-roles",
@@ -475,9 +684,18 @@
         "appointment",
         "slot"
       ],
-      "roles": ["user", "owner", "operator", "admin"],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
       "modes": [],
-      "platforms": ["web", "ios", "android"],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [
         "Sign in to book a ticket. You can book for yourself even if your account also has an owner or operator role."
       ],
@@ -521,10 +739,23 @@
       "status": "approved",
       "title": "Create a booking page or attendance event",
       "summary": "Choose a mode and complete the owner creation wizard.",
-      "keywords": ["create", "booking", "event", "new", "wizard", "attendance"],
-      "roles": ["owner"],
+      "keywords": [
+        "create",
+        "booking",
+        "event",
+        "new",
+        "wizard",
+        "attendance"
+      ],
+      "roles": [
+        "owner"
+      ],
       "modes": [],
-      "platforms": ["web", "ios", "android"],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [
         "Sign in with an account that has the owner role and open its owner dashboard."
       ],
@@ -535,7 +766,10 @@
         "src/lib/queue-modes.ts"
       ],
       "steps": [
-        { "text": "Open the owner dashboard.", "route": "src/app/[locale]/(app)/owner/index.tsx" },
+        {
+          "text": "Open the owner dashboard.",
+          "route": "src/app/[locale]/(app)/owner/index.tsx"
+        },
         {
           "text": "Choose {label:queue.create}.",
           "route": "src/app/[locale]/(app)/queues/create.tsx"
@@ -546,25 +780,46 @@
         {
           "text": "Complete the details and schedule steps. Booking uses opening hours and slot settings; attendance uses event dates and times."
         },
-        { "text": "Review the details and sharing options, then choose {label:queue.create}." }
+        {
+          "text": "Review the details and sharing options, then choose {label:queue.create}."
+        }
       ],
       "outcome": "A successful creation opens the new item's management page.",
       "cautions": [
         "The legacy walk-in queue mode is not offered by this wizard.",
         "A newly created booking starts paused and needs a staffed service before activation. Attendance starts active."
       ],
-      "related": ["find-management-page", "publish-attendance-page"]
+      "related": [
+        "find-management-page",
+        "publish-attendance-page"
+      ]
     },
     {
       "id": "find-management-page",
       "status": "approved",
       "title": "Find an event or booking's management page",
       "summary": "Open an item from the owner dashboard and find its available management tools.",
-      "keywords": ["manage", "management", "edit", "settings", "find", "page", "dashboard"],
-      "roles": ["owner"],
+      "keywords": [
+        "manage",
+        "management",
+        "edit",
+        "settings",
+        "find",
+        "page",
+        "dashboard"
+      ],
+      "roles": [
+        "owner"
+      ],
       "modes": [],
-      "platforms": ["web", "ios", "android"],
-      "prerequisites": ["Sign in as the owner of the item you want to manage."],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Sign in as the owner of the item you want to manage."
+      ],
       "sources": [
         "src/app/[locale]/(app)/owner/index.tsx",
         "src/app/[locale]/(app)/owner/_layout.tsx",
@@ -601,11 +856,30 @@
       "status": "approved",
       "title": "Design and publish an attendance RSVP page",
       "summary": "Open the event's page builder, preview the layout, and publish it.",
-      "keywords": ["page", "builder", "design", "publish", "layout", "rsvp", "draft", "preview"],
-      "roles": ["owner"],
-      "modes": ["attendance"],
-      "platforms": ["web", "ios", "android"],
-      "prerequisites": ["Sign in as the event owner and select an attendance event."],
+      "keywords": [
+        "page",
+        "builder",
+        "design",
+        "publish",
+        "layout",
+        "rsvp",
+        "draft",
+        "preview"
+      ],
+      "roles": [
+        "owner"
+      ],
+      "modes": [
+        "attendance"
+      ],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Sign in as the event owner and select an attendance event."
+      ],
       "sources": [
         "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx",
         "src/app/[locale]/(app)/owner/queues/[id]/page.tsx",
@@ -629,7 +903,9 @@
         {
           "text": "Inspect {label:attendancePage.preview}, including the {label:attendancePage.phone} view. {label:common.save} retains a draft."
         },
-        { "text": "Choose {label:attendancePage.publish} to make the design live in the app." }
+        {
+          "text": "Choose {label:attendancePage.publish} to make the design live in the app."
+        }
       ],
       "outcome": "A successful publication makes the published page design available in the running app.",
       "cautions": [
@@ -637,7 +913,9 @@
         "Existing static website snapshots change with the next website build and deployment.",
         "Dragging is a web interaction; use the visible movement controls on native devices."
       ],
-      "related": ["find-management-page"]
+      "related": [
+        "find-management-page"
+      ]
     },
     {
       "id": "change-attendance-reminders",
@@ -653,9 +931,17 @@
         "disable",
         "settings"
       ],
-      "roles": ["owner"],
-      "modes": ["attendance"],
-      "platforms": ["web", "ios", "android"],
+      "roles": [
+        "owner"
+      ],
+      "modes": [
+        "attendance"
+      ],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [
         "Sign in as the event owner and choose an active attendance date that has not started."
       ],
@@ -687,7 +973,10 @@
         "Reminders target confirmed attendees. Turning reminders off does not disable change or cancellation notices.",
         "A scheduled or queued message is not proof that an email was delivered."
       ],
-      "related": ["find-management-page", "send-attendance-update"]
+      "related": [
+        "find-management-page",
+        "send-attendance-update"
+      ]
     },
     {
       "id": "send-attendance-update",
@@ -704,9 +993,17 @@
         "email",
         "audience"
       ],
-      "roles": ["owner"],
-      "modes": ["attendance"],
-      "platforms": ["web", "ios", "android"],
+      "roles": [
+        "owner"
+      ],
+      "modes": [
+        "attendance"
+      ],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
       "prerequisites": [
         "Sign in as the event owner and choose an active attendance date that has not started."
       ],
@@ -743,7 +1040,10 @@
         "A preview expires after 15 minutes or an event change. New registrations are not added to an old preview; cancelled registrations are excluded at send time.",
         "A test needs the owner's account email. Never ask for account credentials or RSVP recovery links."
       ],
-      "related": ["find-management-page", "change-attendance-reminders"]
+      "related": [
+        "find-management-page",
+        "change-attendance-reminders"
+      ]
     },
     {
       "id": "editorial-events",
@@ -821,13 +1121,14 @@
       "kind": "explanation",
       "status": "approved",
       "title": "Platform dashboard and administrator tools",
-      "summary": "Find platform, editorial, search and language administration in one workspace.",
+      "summary": "Find platform, editorial, pricing, search and language administration in one workspace.",
       "questions": [
         "Where are the admin tools?",
         "Where did Search indexing go?",
         "How do I find Event import?",
         "Where can I manage languages?",
-        "Where can an admin check a user’s payment country and location area?"
+        "Where can an admin check a user’s payment country and location area?",
+        "Where do I change subscription prices or discount policies?"
       ],
       "keywords": [
         "platform dashboard",
@@ -839,7 +1140,11 @@
         "navigation",
         "payment country",
         "billing address",
-        "location area"
+        "location area",
+        "pricing",
+        "discount",
+        "price",
+        "promotion"
       ],
       "roles": [
         "admin"
@@ -868,11 +1173,14 @@
         "src/components/admin-user-country-tags.tsx",
         "supabase/migrations/20261107000500_admin_payment_country.sql",
         "src/lib/api/admin.ts",
+        "src/components/admin-pricing.tsx",
+        "backend/src/routes/pricing.ts",
+        "supabase/migrations/20261108000400_subscription_discount_policies.sql",
         "backend/src/routes/admin.ts"
       ],
       "steps": [
         {
-          "text": "Open Settings and choose Platform dashboard. All platform administration is grouped in this workspace: Overview, Users, Queues & events, Organizations, Event import, Search indexing, Languages, Discovery health, Promotions and Support bots. A desktop sidebar shows the groups; on smaller screens use the current-section selector to open the section menu."
+          "text": "Open Settings and choose Platform dashboard. All platform administration is grouped in this workspace: Overview, Users, Queues & events, Organizations, Event import, Search indexing, Languages, Discovery health, Promotions, Pricing and Support bots. A desktop sidebar shows the groups; on smaller screens use the current-section selector to open the section menu."
         },
         {
           "text": "Search indexing contains existing indexing controls plus a separate Editorial articles category, individual article switches and a common switch for existing articles and the default for future imports. Search indexing changes reach static HTML and sitemaps only after the next build/deployment. Languages contains the existing language-generation and publishing tools; switching dashboard sections retains the opened language manager. Each section has a direct address, such as /admin/editorial, /admin/languages and /admin/indexing. Obsolete Search indexing and Discovery health routes have been removed without bookmark redirects. Organization reviewers retain their existing organization-review route; the full platform workspace is admin-only."
@@ -882,6 +1190,9 @@
         },
         {
           "text": "In Users, search for an account and open Payment details on its card. The view shows the current selected country and city or area, location source and update time, and the saved payment country with its source and recorded time. Ameria does not provide a billing address here; card issuer country does not verify residence or an address. Mock bank records are clearly identified as simulated development evidence. Paginated subscription history shows the agreed price, maximum temporary hold, checkout country snapshots, and whether collection, release or refund is pending or confirmed. The area shown above the history is current, not a historical address. Only platform admins can access this view; organization owners and organization reviewers do not have permission. Each user card shows Location and Payment country-code tags in that order, even while details are closed; a missing country uses a dash. In Payment details, a platform admin can choose Edit payment country, enter a supported two-letter code and a reason, then explicitly save. Corrections are marked as set by an administrator and audit the old country, new country, actor and reason. They affect future quotes without changing the current location area or paid access; bank checks still apply at checkout. Pending payments or holds block corrections, and competing edits require refreshing rather than overwriting the newer value. The view cannot capture money or issue refunds and does not expose raw provider credentials or error responses."
+        },
+        {
+          "text": "Pricing controls catalog prices, regional price bands and country assignments, fixed country/plan overrides, and automatic discount policies. Customers never enter a discount code. A master switch disables every policy at once; each policy can also be enabled or disabled on its own, and a policy with redemptions cannot be deleted. A policy targets a plan, product, country list and date window, may carry an optional global usage cap, and uses priority plus specificity to decide which one wins. Every change creates a new policy version and applies to future quotes; an open checkout is re-quoted before capture. A fixed discount larger than a plan price does not apply to that plan."
         }
       ],
       "outcome": "Use the platform workspace section matching the task.",

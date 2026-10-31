@@ -9,15 +9,19 @@ import {
   assertSitemapTargets,
   buildLocaleEntries,
   createAppShell,
+  headersFile,
   injectSeoLangs,
   injectStaticIndexing,
   localized,
+  normalizeStorageUrl,
+  normalizeStorageUrls,
   pruneArtifacts,
   robotsTxt,
   rest,
   scanDist,
   sitemapIndexXml,
   sitemapXml,
+  webSecurityHeaders,
 } from '../../scripts/generate-web-seo.mjs';
 
 function fixture(): string {
@@ -54,6 +58,30 @@ describe('generate-web-seo', () => {
       global.fetch = previousFetch;
     }
   });
+  it('rewrites stored Storage origins to the deployed Supabase project', () => {
+    const project = 'https://supabase.attnd.io';
+    expect(
+      normalizeStorageUrls(
+        '{"cover":"http://pc.tail45dfdb.ts.net:54321/storage/v1/object/public/queue-covers/a/b.jpg"}',
+        project,
+      ),
+    ).toBe('{"cover":"https://supabase.attnd.io/storage/v1/object/public/queue-covers/a/b.jpg"}');
+    expect(
+      normalizeStorageUrls(
+        '<img src="https://old-ref.supabase.co/storage/v1/object/sign/x.jpg?token=1">',
+        project,
+      ),
+    ).toBe('<img src="https://supabase.attnd.io/storage/v1/object/sign/x.jpg?token=1">');
+    expect(normalizeStorageUrls('<img src="/storage/v1/object/public/x.jpg">', project)).toBe(
+      '<img src="https://supabase.attnd.io/storage/v1/object/public/x.jpg">',
+    );
+    // Non-storage URLs are not rewritten.
+    expect(normalizeStorageUrls('<img src="https://cdn.example/x.jpg">', project)).toBe(
+      '<img src="https://cdn.example/x.jpg">',
+    );
+    expect(normalizeStorageUrl(null, project)).toBeNull();
+  });
+
   it('localizes paths under the site origin', () => {
     expect(localized('en', '/')).toBe(`${SITE}/en`);
     expect(localized('fr', '/browse/food')).toBe(`${SITE}/fr/browse/food`);
@@ -298,5 +326,46 @@ describe('generate-web-seo', () => {
     expect(txt).toContain('Disallow: /+not-found');
     expect(txt).toContain('Disallow: /app-shell');
     expect(txt).toContain(`Sitemap: ${SITE}/sitemap.xml`);
+  });
+
+  it('renders deployable security headers without localhost origins', () => {
+    const headers = webSecurityHeaders({
+      EXPO_PUBLIC_API_URL: 'https://api.attnd.io',
+      EXPO_PUBLIC_SUPABASE_URL: 'https://project.supabase.co',
+    });
+    const values = Object.fromEntries(headers);
+    expect(values['Strict-Transport-Security']).toContain('max-age=31536000');
+    expect(values['X-Content-Type-Options']).toBe('nosniff');
+    expect(values['X-Frame-Options']).toBe('DENY');
+    expect(values['Content-Security-Policy']).toContain("frame-ancestors 'none'");
+    expect(values['Content-Security-Policy']).toContain('https://api.attnd.io');
+    expect(values['Content-Security-Policy']).toContain('wss://project.supabase.co');
+    expect(values['Content-Security-Policy']).toContain('https://*.ingest.sentry.io');
+    expect(values['Content-Security-Policy']).not.toContain('localhost');
+    // Web geolocation and QR scanning are same-origin app features.
+    expect(values['Permissions-Policy']).toContain('geolocation=(self)');
+    expect(values['Permissions-Policy']).toContain('camera=(self)');
+
+    const file = headersFile(headers);
+    expect(file.startsWith('/*\n')).toBe(true);
+    expect(file).toContain('  Content-Security-Policy: ');
+    expect(file).toContain('  Strict-Transport-Security: ');
+
+    // Path-specific rules from public/_headers (AASA/assetlinks) must survive.
+    const merged = headersFile(headers, '/.well-known/apple-app-site-association\n  Content-Type: application/json\n');
+    expect(merged).toContain('Content-Type: application/json');
+    expect(merged).toContain('  Content-Security-Policy: ');
+
+    // A local http preview must not upgrade its API calls to https.
+    const local = Object.fromEntries(
+      webSecurityHeaders({
+        EXPO_PUBLIC_SITE_URL: 'http://localhost:8081',
+        EXPO_PUBLIC_API_URL: 'http://pc:3000',
+        EXPO_PUBLIC_SUPABASE_URL: 'http://pc:54321',
+      }),
+    );
+    expect(local['Content-Security-Policy']).toContain('http://pc:3000');
+    expect(local['Content-Security-Policy']).toContain('ws://pc:54321');
+    expect(local['Content-Security-Policy']).not.toContain('upgrade-insecure-requests');
   });
 });

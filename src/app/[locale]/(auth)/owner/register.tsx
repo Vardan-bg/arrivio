@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
+import { ConsentCheckbox } from '@/components/consent-checkbox';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -15,18 +16,21 @@ import { authErrorMessage } from '@/lib/auth-utils';
 export default function BusinessRegisterScreen() {
   const { t } = useTranslation();
   const { signUp } = useAuth();
+  const { locale } = useLocalSearchParams<{ locale?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSignUp() {
     if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
+    if (!acceptedTerms) { setError(t('auth.errTermsRequired')); return; }
     setLoading(true);
     setError(null);
-    const { error } = await signUp(email, password, firstName, lastName, true);
+    const { error } = await signUp(email, password, firstName, lastName, true, false, acceptedTerms);
     if (error) setError(authErrorMessage(error, t));
     else router.replace(`${lhref('')}/owner` as any);
     setLoading(false);
@@ -66,9 +70,20 @@ export default function BusinessRegisterScreen() {
           secureTextEntry
         />
 
+        <ConsentCheckbox
+          value={acceptedTerms}
+          onChange={setAcceptedTerms}
+          disabled={loading}
+          locale={locale}
+        />
+
         {error && <ThemedText style={styles.error}>{error}</ThemedText>}
 
-        <Pressable style={styles.button} onPress={handleSignUp} disabled={loading}>
+        <Pressable
+          style={[styles.button, { opacity: acceptedTerms ? 1 : 0.5 }]}
+          onPress={handleSignUp}
+          disabled={loading || !acceptedTerms}
+        >
           <ThemedText style={styles.buttonText}>{loading ? t('common.loading') : t('role.registerAsOwner')}</ThemedText>
         </Pressable>
 

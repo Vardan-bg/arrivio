@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import AccountSubscriptionScreen from '@/app/[locale]/(app)/account/subscription';
 import {
   getAccountPlans,
+  getAccountPlansWithDiscount,
   getAccountSubscription,
   getAccountRegion,
   getSubscriptionPromotions,
@@ -81,6 +82,7 @@ jest.mock('expo-router', () => {
 });
 jest.mock('@/lib/api/account', () => ({
   getAccountPlans: jest.fn(),
+  getAccountPlansWithDiscount: jest.fn(),
   getAccountSubscription: jest.fn(),
   getAccountRegion: jest.fn(),
   getSubscriptionPromotions: jest.fn(),
@@ -98,8 +100,15 @@ const quote: SubscriptionPriceQuote = {
   coefficient: 0.7,
   version: 'regional-2026-10-v2',
   baseAmount: 20,
+  listAmount: 14,
   amount: 14,
   currency: 'USD',
+  holdAmount: 20,
+  priceSource: 'band',
+  priceSourceLabel: null,
+  discountAmount: 0,
+  discountCode: null,
+  discountLabel: null,
 };
 const free = {
   id: 'free',
@@ -148,6 +157,15 @@ describe('regional subscription screen', () => {
     jest.mocked(getAccountSubscription).mockResolvedValue({ subscription: account, features: {} });
     jest.mocked(getAccountPlans).mockResolvedValue([free, premium]);
     jest
+      .mocked(getAccountPlansWithDiscount)
+      .mockImplementation(async (kind, country) => ({
+        plans: country
+          ? await jest.mocked(getAccountPlans)(kind, country)
+          : await jest.mocked(getAccountPlans)(kind),
+        discount: null,
+        discountError: null,
+      }));
+    jest
       .mocked(getAccountRegion)
       .mockResolvedValue({ region: { countryCode: 'AM', city: 'Yerevan', source: 'manual' } });
     jest
@@ -171,6 +189,23 @@ describe('regional subscription screen', () => {
       expect(mockPaySubscription).toHaveBeenCalledWith({ planId: 'premium', quote }),
     );
     await waitFor(() => expect(getAccountPlans).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows "coming soon" and disables paid checkout when payments are unavailable', async () => {
+    jest.mocked(getAccountSubscription).mockResolvedValue({
+      subscription: account,
+      features: {},
+      payments: { available: false, provider: 'disabled' },
+    });
+    const view = await render(<AccountSubscriptionScreen />);
+    expect(
+      await view.findByText('Subscriptions are not available yet — coming soon'),
+    ).toBeTruthy();
+    const upgrade = view.getByLabelText('Upgrade to Premium');
+    expect(upgrade).toBeDisabled();
+    await fireEvent.press(upgrade);
+    expect(mockPaySubscription).not.toHaveBeenCalled();
+    expect(startSubscriptionRedirect).not.toHaveBeenCalled();
   });
 
   it('shows the user catalog separately and sends its rounded Personal quote to payment', async () => {

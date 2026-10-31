@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { HeaderLeft } from '@/components/header-left';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
 import { LocationChip } from '@/components/location-chip';
+import { StoreBadges } from '@/components/store-badges';
 import { NoIndexHead } from '@/components/no-index-head';
 import { Spacing } from '@/constants/theme';
 import { useLocale } from '@/contexts/locale';
@@ -80,6 +81,7 @@ export default function LocaleLayout() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: Spacing.three }}>
               <HeaderLeft />
               {isHome ? <LocationChip /> : null}
+              {isHome ? <StoreBadges variant="compact" /> : null}
             </View>
           ),
           headerRight: () => <HeaderLocaleAuth />,

@@ -1,0 +1,49 @@
+import { useTranslation } from 'react-i18next';
+import { StyleSheet, View } from 'react-native';
+
+import { PublicLink } from '@/components/public-link';
+import { StoreBadges } from '@/components/store-badges';
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+import { LEGAL_CONTACT_EMAIL, LEGAL_DOCUMENTS } from '@/lib/legal';
+import { LEGAL_DOC_META } from '@/lib/legal/documents';
+import { lhref } from '@/lib/i18n/href';
+
+/**
+ * Crawlable legal links for public pages and the home feed. Anonymous visitors
+ * must be able to reach the policies without signing in.
+ */
+export function LegalFooter({ locale }: { locale?: string }) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.footer}>
+      <StoreBadges />
+      <View style={styles.links}>
+        {LEGAL_DOCUMENTS.map((id) => {
+          const meta = LEGAL_DOC_META[id];
+          return (
+            <PublicLink key={id} href={lhref(meta.path, locale)} label={t(meta.titleKey)}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t(meta.titleKey)}
+              </ThemedText>
+            </PublicLink>
+          );
+        })}
+      </View>
+      <ThemedText type="small" themeColor="textSecondary">
+        {t('legal.contactLine', { email: LEGAL_CONTACT_EMAIL })}
+      </ThemedText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  footer: {
+    marginTop: Spacing.five,
+    paddingTop: Spacing.four,
+    gap: Spacing.two,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(128,128,128,0.25)',
+  },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+});

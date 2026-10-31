@@ -2,8 +2,6 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const base = require('./app.json');
-
 /**
  * Dynamic app config so EAS environment variables can be resolved at build
  * time. Static app.json does NOT interpolate ${VARS} — using one there made the
@@ -44,33 +42,46 @@ const allowCleartextTraffic =
   buildProfile === 'preview' ||
   (!buildProfile && process.env.NODE_ENV !== 'production');
 
-module.exports = {
-  ...base.expo,
+// Sentry native config (source maps / native crashes). Organization and project
+// are build-time values supplied by EAS/the shell; the auth token is only read
+// by the Sentry CLI and must never be committed or bundled.
+const sentryPlugin = [
+  '@sentry/react-native/expo',
+  {
+    ...(process.env.SENTRY_URL ? { url: process.env.SENTRY_URL } : {}),
+    ...(process.env.SENTRY_ORG ? { organization: process.env.SENTRY_ORG } : {}),
+    ...(process.env.SENTRY_PROJECT ? { project: process.env.SENTRY_PROJECT } : {}),
+  },
+];
+
+module.exports = ({ config }) => ({
+  ...config,
   plugins: [
-    ...base.expo.plugins,
+    ...(config.plugins ?? []),
+    sentryPlugin,
     ['expo-build-properties', { android: { usesCleartextTraffic: allowCleartextTraffic } }],
   ],
   android: {
-    ...base.expo.android,
+    ...config.android,
     googleServicesFile: resolveGoogleServicesFile(),
     ...(googleMapsApiKey
       ? {
           config: {
-            ...(base.expo.android?.config ?? {}),
+            ...(config.android?.config ?? {}),
             googleMaps: { apiKey: googleMapsApiKey },
           },
         }
       : {}),
   },
   ios: {
-    ...base.expo.ios,
+    ...config.ios,
     ...(googleMapsApiKey
       ? {
           config: {
-            ...(base.expo.ios?.config ?? {}),
+            ...(config.ios?.config ?? {}),
             googleMapsApiKey,
           },
         }
       : {}),
   },
-};
+});

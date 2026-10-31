@@ -63,7 +63,7 @@ export function RepeatedCoverImage({
       style={[style, { overflow: 'hidden' }]}
     >
       {tile ? (
-        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} accessible={false}>
+        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
           <Defs>
             <Pattern
               id={patternId}

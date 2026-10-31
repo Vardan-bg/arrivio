@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { localizedOrganization, localizedQueue } from '@/lib/entity-content';
+import { normalizeStorageUrl } from '@/lib/storage-url';
 import type { Organization, Queue } from '@/types/entities';
 
 export type OrgWithDistance = Organization & {
@@ -203,7 +204,7 @@ export async function getDiscoverServices(
     name: q.name ?? '',
     description: q.description,
     category: q.category,
-    coverImageUrl: q.cover_image_url,
+    coverImageUrl: normalizeStorageUrl(q.cover_image_url),
     organizationName: q.organization_name,
     city: q.city,
     latitude: q.latitude,

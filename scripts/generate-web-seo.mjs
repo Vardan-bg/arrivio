@@ -293,6 +293,36 @@ export function injectSeoLangs(html, locales = []) {
     : html.replace(/<\/head>/i, `${script}</head>`);
 }
 
+/**
+ * Point absolute Storage URLs at the configured Supabase project.
+ *
+ * Entity rows store the full public URL returned by the uploader, so data copied
+ * from a dev/staging project keeps that project's origin forever. A deployable
+ * artifact must never carry `http://pc.tail...:54321` (or an old project ref) in
+ * HTML, JSON-LD, OG tags or the inline hydration payload: rewrite only the
+ * origin of `/storage/v1/object|render/...` paths, preserving the bucket path
+ * and any query string. Relative storage paths are expanded too.
+ */
+export function normalizeStorageUrls(html, supabaseUrl = SUPABASE_URL) {
+  if (!supabaseUrl) return html;
+  const base = supabaseUrl.replace(/\/$/, '');
+  return html
+    .replace(
+      /(?:https?:)?\/\/[^\s"'<>\\/]+(\/storage\/v1\/(?:object|render)\/)/g,
+      (_match, path) => `${base}${path}`,
+    )
+    .replace(
+      /(["'(=])(\/storage\/v1\/(?:object|render)\/)/g,
+      (_match, prefix, path) => `${prefix}${base}${path}`,
+    );
+}
+
+/** Normalize a single stored image URL (sitemap image entries). */
+export function normalizeStorageUrl(url, supabaseUrl = SUPABASE_URL) {
+  if (!url || !supabaseUrl) return url;
+  return normalizeStorageUrls(url, supabaseUrl);
+}
+
 /** Inject the build-time static-route robots map into every HTML document. */
 export function injectStaticIndexing(html, indexing = {}) {
   if (Object.keys(indexing).length === 0) return html;
@@ -428,6 +458,97 @@ export function robotsTxt(locales = []) {
   return `User-agent: *\nAllow: /\n${disallow}\n\n${discoveryRobots(crawlerRegistry, disallow, env.DISCOVERY_TRAINING_POLICY ?? 'inherit')}\nSitemap: ${SITE}/sitemap.xml\n`;
 }
 
+function webOrigin(raw) {
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Security headers for the static site, written to `dist/_headers` (Cloudflare
+ * Pages and Netlify read it; Vercel needs the same values in `vercel.json`).
+ *
+ * The CSP keeps the Expo runtime working (inline theme/SEO scripts and
+ * runtime-injected styles) while restricting every network origin to the API,
+ * Supabase, the map style/tiles, flag icons and the optional Crisp chat.
+ * Cover images may be external, so images allow HTTPS broadly; scripts do not.
+ */
+/** @param {Record<string, string | undefined>} [source] */
+export function webSecurityHeaders(source = env) {
+  // An http origin is only possible for a local preview build (the production
+  // build refuses non-HTTPS origins); its CSP still has to allow the same API
+  // and Supabase hosts over http/ws or the preview is broken by the header.
+  const origins = [
+    webOrigin(source.EXPO_PUBLIC_API_URL),
+    webOrigin(source.EXPO_PUBLIC_SUPABASE_URL),
+  ].filter(Boolean);
+  // Only the deployable (HTTPS) build upgrades insecure requests. A local
+  // preview served over HTTP must keep calling its http/ws API and Supabase.
+  const siteOrigin = webOrigin(source.EXPO_PUBLIC_SITE_URL);
+  const secureSite = !siteOrigin || siteOrigin.startsWith('https://');
+  const connect = [
+    ...new Set([
+      "'self'",
+      ...origins,
+      ...origins.map((origin) => origin.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:')),
+      'https://ipwho.is',
+      'https://basemaps.cartocdn.com',
+      'https://*.basemaps.cartocdn.com',
+      'https://client.crisp.chat',
+      'wss://client.crisp.chat',
+      'https://client.relay.crisp.chat',
+      'wss://client.relay.crisp.chat',
+      // Browser Sentry events (the DSN origin varies per organization).
+      'https://*.ingest.sentry.io',
+    ]),
+  ];
+  const csp = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    "script-src 'self' 'unsafe-inline' https://client.crisp.chat",
+    "style-src 'self' 'unsafe-inline' https://client.crisp.chat",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data: https://client.crisp.chat",
+    `connect-src ${connect.join(' ')}`,
+    "worker-src 'self' blob:",
+    "frame-src https://game.crisp.chat",
+    "media-src 'self' blob: https:",
+    "manifest-src 'self'",
+    ...(secureSite ? ['upgrade-insecure-requests'] : []),
+  ].join('; ');
+  return [
+    ['Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload'],
+    ['X-Content-Type-Options', 'nosniff'],
+    ['X-Frame-Options', 'DENY'],
+    ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+    // The app needs camera (QR scanning) and geolocation (region confirmation)
+    // on its own origin; the API response policy can stay fully restrictive.
+    ['Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self), payment=()'],
+    ['Cross-Origin-Opener-Policy', 'same-origin'],
+    ['Content-Security-Policy', csp],
+  ];
+}
+
+/**
+ * Render the Cloudflare Pages / Netlify `_headers` file for the whole site.
+ *
+ * `extraRules` preserves path-specific rules from `public/_headers` (AASA and
+ * assetlinks Content-Type), which Expo copies into `dist/`; replacing the file
+ * with only the `/*` block would silently drop them. Reading the committed
+ * source instead of `dist/` keeps regeneration idempotent.
+ */
+export function headersFile(headers, extraRules = '') {
+  const base = `/*\n${headers.map(([name, value]) => `  ${name}: ${value}`).join('\n')}\n`;
+  const rest = extraRules.trim();
+  return rest ? `${base}\n${rest}\n` : base;
+}
+
 function rewriteHtmlLang(languages) {
   const dirs = readdirSync(DIST).filter((name) => {
     const full = join(DIST, name);
@@ -476,7 +597,10 @@ export async function indexableMeta(read = rest) {
   });
   for (const o of orgs) {
     if (!organizationIndexable(o)) continue;
-    meta.set(`/org/${o.id}`, { lastmod: o.updated_at, images: o.logo_svg ? [o.logo_svg] : [] });
+    meta.set(`/org/${o.id}`, {
+      lastmod: o.updated_at,
+      images: o.logo_svg ? [normalizeStorageUrl(o.logo_svg)] : [],
+    });
   }
 
   // Filters reduce the payload; shared predicates also validate parent policy.
@@ -495,7 +619,7 @@ export async function indexableMeta(read = rest) {
     if (!queueIndexable(q)) continue;
     meta.set(`/queues/${q.id}`, {
       lastmod: q.updated_at,
-      images: q.cover_image_url ? [q.cover_image_url] : [],
+      images: q.cover_image_url ? [normalizeStorageUrl(q.cover_image_url)] : [],
     });
   }
 
@@ -511,7 +635,7 @@ export async function indexableMeta(read = rest) {
     if (!eventIndexable(e) || (e.starts_at && !eventInExportWindow(e))) continue;
     meta.set(`/events/${e.id}`, {
       lastmod: e.updated_at,
-      images: e.queues?.cover_image_url ? [e.queues.cover_image_url] : [],
+      images: e.queues?.cover_image_url ? [normalizeStorageUrl(e.queues.cover_image_url)] : [],
     });
   }
 
@@ -573,7 +697,9 @@ async function main() {
   for (const file of walk(DIST)) {
     if (!file.endsWith('.html')) continue;
     const html = readFileSync(file, 'utf8');
-    const next = injectStaticIndexing(injectSeoLangs(html, buildLocales), staticIndexing);
+    const next = normalizeStorageUrls(
+      injectStaticIndexing(injectSeoLangs(html, buildLocales), staticIndexing),
+    );
     if (next !== html) writeFileSync(file, next);
   }
 
@@ -593,6 +719,14 @@ async function main() {
   }
   writeFileSync(join(DIST, 'sitemap.xml'), sitemapIndexXml(locales, new Date().toISOString()));
   writeFileSync(join(DIST, 'robots.txt'), robotsTxt(buildLocales));
+  const publicHeadersFile = join('public', '_headers');
+  const extraHeaders = existsSync(publicHeadersFile)
+    ? readFileSync(publicHeadersFile, 'utf8')
+    : '';
+  writeFileSync(
+    join(DIST, '_headers'),
+    headersFile(webSecurityHeaders(env), extraHeaders),
+  );
 
   const rewritten = rewriteHtmlLang(languages);
   writeDiscoveryArtifacts(DIST, entries, SITE, {
@@ -600,7 +734,7 @@ async function main() {
     indexNowKey: env.INDEXNOW_KEY,
   });
   console.log(
-    `[seo] pruned ${pruned} artifacts; ${APP_SHELL_FILE} written; locales: ${locales.join(', ')}; ${urlCount} urls across ${locales.length} sitemaps; ${rewritten} html files localized; robots.txt written`,
+    `[seo] pruned ${pruned} artifacts; ${APP_SHELL_FILE} written; locales: ${locales.join(', ')}; ${urlCount} urls across ${locales.length} sitemaps; ${rewritten} html files localized; robots.txt and _headers written`,
   );
 }
 

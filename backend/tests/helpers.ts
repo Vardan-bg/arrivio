@@ -5,6 +5,7 @@ import { buildApp } from '../src/app';
 import { config } from '../src/config';
 import { sql } from '../src/db';
 import { TEST_PASSWORD, TEST_PASSWORD_HASH } from './fixtures/credentials';
+import { POLICY_VERSIONS } from '../src/shared/legal';
 
 export interface TestIds {
   orgIds: string[];
@@ -102,6 +103,9 @@ export async function registerUser(
       password: TEST_PASSWORD,
       isOwner: opts.isOwner ?? false,
       isOperator: opts.isOperator ?? false,
+      acceptedTerms: true,
+      termsVersion: POLICY_VERSIONS.terms,
+      privacyVersion: POLICY_VERSIONS.privacy,
     },
   });
   if (res.statusCode !== 201 && res.statusCode !== 200) {

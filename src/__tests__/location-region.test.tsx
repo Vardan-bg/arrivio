@@ -323,7 +323,7 @@ describe('shared selected region and change notification', () => {
         <LocationChip startOnMap />
       </LocationProvider>,
     );
-    await fireEvent.press(await view.findByText('Germany / Berlin'));
+    await fireEvent.press(await view.findByText('Germany'));
     const scroll = view.getByTestId('location-dialog-scroll');
     const expectInsideScroll = (node: typeof scroll) => {
       let parent = node.parent;
@@ -349,7 +349,7 @@ describe('shared selected region and change notification', () => {
         <LocationChip />
       </LocationProvider>,
     );
-    await fireEvent.press(await view.findByText('Germany / Berlin'));
+    await fireEvent.press(await view.findByText('Germany'));
     await fireEvent.press(view.getByText('Use my current location'));
     expect(await view.findByText(/Location access is blocked/)).toBeTruthy();
     expect(view.getByText('Choose location')).toBeTruthy();
@@ -362,7 +362,7 @@ describe('shared selected region and change notification', () => {
     ]);
     await fireEvent.press(view.getByText('Use my current location'));
     await waitFor(() => expect(view.queryByText('Choose location')).toBeNull());
-    expect(view.getByText('Armenia / Yerevan')).toBeTruthy();
+    expect(view.getByText('Armenia')).toBeTruthy();
   });
 
   it('reuses a fresh IP cache and refreshes an expired one', async () => {
