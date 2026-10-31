@@ -2101,7 +2101,7 @@
     }
   },
   "editorial": {
-    "badge": "Editorial pick",
+    "badge": "Events",
     "heading": "Events",
     "unavailable": "This editorial event is unavailable",
     "organizer": "Organizer",
@@ -2123,7 +2123,9 @@
       "category": "Category",
       "topic": "Topic",
       "why": "Author’s take",
-      "highlights": "Highlights"
+      "highlights": "Highlights",
+      "address": "Address",
+      "city": "City"
     },
     "importance": {
       "low": "Low",

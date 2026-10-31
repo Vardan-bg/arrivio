@@ -4,8 +4,15 @@ import { EditorialContent } from '@/components/editorial-content';
 import { EditorialCard } from '@/components/editorial-card';
 import { EditorialProcessingTimes } from '@/components/editorial-processing-times';
 import EditorialEventPage from '@/app/[locale]/news/[id]';
-import { editorialCalendar, type EditorialEvent } from '@/lib/editorial';
+import {
+  editorialCalendar,
+  editorialLocation,
+  editorialNarrativeSentences,
+  normalizeEditorialSentence,
+  type EditorialEvent,
+} from '@/lib/editorial';
 import { editorialSeo } from '@/lib/seo/editorial';
+import { editorialDiscoveryOccurrence } from '../../backend/src/shared/editorial-discovery';
 import { getEditorialAdmin, getEditorialEvents, editorialAdminWrite } from '@/lib/api/editorial';
 import {
   getEditorial,
@@ -130,6 +137,69 @@ it('renders localized editorial copy and omits missing fields, prices and all at
   expect(content.getByText('Researchers gather to discuss astronomy. Researchers.')).toBeTruthy();
   expect(content.queryByText('editorial.fields.importance')).toBeNull();
   expect(content.queryByText('editorial.perspective')).toBeNull();
+});
+it('uses translated editorial address and city in the feed, calendar and SEO', () => {
+  const localized = {
+    ...event,
+    facts: {
+      ...event.facts,
+      address: '38/5 Sarjapur Rd',
+      city: 'Bengaluru',
+    },
+    translations: {
+      ...event.translations,
+      en: {
+        ...event.translations.en,
+        address: '38/5 सरजापुर रोड',
+        city: 'बेंगलुरु',
+      },
+    },
+  };
+  expect(editorialLocation(localized, 'en')).toEqual({
+    address: '38/5 सरजापुर रोड',
+    city: 'बेंगलुरु',
+  });
+  const occurrence = editorialDiscoveryOccurrence(localized, 'en');
+  expect(occurrence.address).toBe('38/5 सरजापुर रोड');
+  expect(occurrence.city).toBe('बेंगलुरु');
+  expect(editorialCalendar(localized, 'en')).toContain('38/5 सरजापुर रोड');
+  expect(editorialSeo(localized, 'en', ['en']).jsonLd[0]).toMatchObject({
+    about: {
+      location: {
+        address: {
+          streetAddress: '38/5 सरजापुर रोड',
+          addressLocality: 'बेंगलुरु',
+        },
+      },
+    },
+  });
+  expect(
+    editorialLocation(
+      { ...localized, translations: { en: { ...event.translations.en } } },
+      'en',
+    ),
+  ).toEqual({ address: '38/5 Sarjapur Rd', city: 'Bengaluru' });
+});
+it('shows optional editorial details after the description with bold field labels', async () => {
+  const detailed = {
+    ...event,
+    translations: {
+      en: {
+        title: 'Science Forum',
+        sentences: ['I am curious about this astronomy gathering.'],
+        importance: 'high' as const,
+        category: 'Conference programme',
+        topic: 'Astronomy',
+        highlights: 'I would look for the hands-on telescope session.',
+      },
+    },
+  };
+  const view = await render(<EditorialContent event={detailed} locale="en" />);
+  expect(view.getByText(/editorial\.fields\.importance: editorial\.importance\.high/)).toBeTruthy();
+  expect(view.getByText(/editorial\.fields\.category: Conference programme/)).toBeTruthy();
+  expect(view.getByText(/editorial\.fields\.topic: Astronomy/)).toBeTruthy();
+  expect(view.getByText(/editorial\.fields\.highlights: I would look/)).toBeTruthy();
+  expect(view.queryByText('editorial.perspective')).toBeNull();
 });
 it.each(['card', 'article'])(
   'renders a country-only %s without Intl.DisplayNames',
@@ -387,7 +457,7 @@ it('initially selects the newest six publications from ID-ordered primed pages',
     rows[2].id,
   ]);
 });
-it('renders the first-person introduction and reflection as one paragraph without field headings', async () => {
+it('renders the first-person introduction and reflection as one paragraph without a perspective heading', async () => {
   const copy = {
     ...event,
     translations: {
@@ -405,7 +475,8 @@ it('renders the first-person introduction and reflection as one paragraph withou
       'I am drawn to this forum. I like its astronomy focus. I would recommend it to curious readers.',
     ),
   ).toBeTruthy();
-  expect(view.queryByText(/perspective|editorial.fields/)).toBeNull();
+  expect(view.queryByText(/perspective/)).toBeNull();
+  expect(view.queryByText(/editorial\.fields\.(why|audience)/)).toBeNull();
 });
 it('shows recorded timings and identifies a shared batch without inventing old measurements', async () => {
   const view = await render(
@@ -417,4 +488,61 @@ it('shows recorded timings and identifies a shared batch without inventing old m
   expect(view.getByText(/editorial.timing.shared/)).toBeTruthy();
   await view.rerender(<EditorialProcessingTimes timings={null} />);
   expect(view.getByText('editorial.timing.unrecorded')).toBeTruthy();
+});
+
+it('keeps the entire legacy description within three sentences in the page and SEO', async () => {
+  const copy = {
+    ...event,
+    translations: {
+      en: {
+        title: 'Science Forum',
+        sentences: ['I am drawn to this forum.', 'I notice its date.', 'I am curious about it.'],
+        why: 'I like its astronomy focus. I want to know more.',
+        audience: 'I would recommend it to curious readers.',
+        highlights: 'This must not create an extra sentence.',
+      },
+    },
+  };
+  const paragraph =
+    'I am drawn to this forum. I like its astronomy focus. I would recommend it to curious readers.';
+  expect(editorialNarrativeSentences(copy.translations.en)).toHaveLength(3);
+  const view = await render(<EditorialContent event={copy} locale="en" />);
+  expect(view.getByText(paragraph)).toBeTruthy();
+  expect(view.queryByText(/I notice its date/)).toBeNull();
+  expect(
+    view.getByText(/editorial\.fields\.highlights: This must not create an extra sentence/),
+  ).toBeTruthy();
+  expect(editorialSeo(copy, 'en', ['en']).jsonLd[0].description).toBe(paragraph);
+  const calendar = editorialCalendar(copy, 'en').replace(/\r?\n /g, '');
+  expect(calendar).toContain(`DESCRIPTION:${paragraph}`);
+  expect(calendar).not.toContain('This must not create an extra sentence');
+});
+
+it('keeps validated sentence entries readable without native sentence segmentation', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(Intl, 'Segmenter');
+  try {
+    Object.defineProperty(Intl, 'Segmenter', { value: undefined, configurable: true });
+    expect(
+      editorialNarrativeSentences({
+        title: 'Forum',
+        sentences: ['I am curious', 'I would read more.'],
+      }),
+    ).toEqual(['I am curious.', 'I would read more.']);
+  } finally {
+    if (descriptor) Object.defineProperty(Intl, 'Segmenter', descriptor);
+  }
+  expect(
+    editorialNarrativeSentences({ title: 'Forum', sentences: ['I am curious.'] }, 'invalid_locale'),
+  ).toEqual(['I am curious.']);
+  expect(normalizeEditorialSentence('मैं इस मंच पर गौर कर रहा हूँ।.')).toBe(
+    'मैं इस मंच पर गौर कर रहा हूँ।',
+  );
+  expect(normalizeEditorialSentence('یہ ایک واقعہ ہے۔.')).toBe('یہ ایک واقعہ ہے۔');
+  expect(normalizeEditorialSentence('هل هذا حدث؟.')).toBe('هل هذا حدث؟');
+  expect(
+    editorialNarrativeSentences(
+      { title: 'मंच', sentences: ['मैं इस मंच पर गौर कर रहा हूँ।.', 'मुझे यह रोचक लगता है।.'] },
+      'hi',
+    ),
+  ).toEqual(['मैं इस मंच पर गौर कर रहा हूँ।', 'मुझे यह रोचक लगता है।']);
 });

@@ -44,11 +44,15 @@ browser renderer, CAPTCHA bypass or archive dependency is used.
 Up to three ranked existing sources are tried. If none yields an article, the model
 may propose three public local/municipal/news/tourism/calendar/feed addresses. This
 is URL suggestion followed by real HTTP validation, **not a live general search API**.
-Unreadable and JS-only pages are skipped. A proposed page is saved only after it
-yields eligible unique facts. A new unavailable/empty proposed path gets one homepage
-fallback; the working homepage is saved if it yields useful facts. The reader follows
-at most two distinct observed same-origin links, selected from actual page links;
-it never follows invented extraction links. It skips unavailable children and tries
+The model has no live browsing, so these are guesses until the crawler validates them.
+Unreadable, redirecting and JS-only pages are skipped. A proposed page is saved only
+after it yields eligible unique facts. Selected or proposed event-detail URLs are
+reduced to the nearest event-index/calendar section (for example
+`/events/new-year-2026` becomes `/events`); a site root is not assumed to contain
+events. A new unavailable/empty proposed path gets one homepage fallback; the working
+homepage is saved if it yields useful facts. The reader follows at most two distinct
+observed same-origin links, selected from actual page links; it never follows invented
+extraction links. It skips unavailable children and tries
 the next observed link. Ineligible structured records do not block HTML extraction,
 including on child pages and pages with short listing text.
 
@@ -73,19 +77,38 @@ excluded. Whole races are not collapsed into a common season. Shared listing/fee
 URLs do not identify all their events as one edition. Disabled identities remain
 reserved; consolidated aliases remain hidden and disabled.
 
+Raw source facts, including `facts.title`, `facts.address` and `facts.city`, remain
+immutable provenance for source verification, identity markers and duplicate
+matching; they are not the public content fields. Like attendance queue
+translations, each locale's `translations` entry stores its display title, address
+and city alongside the description. Page, cards, SEO and calendar prefer those
+translated values and fall back to the raw source facts for older rows. Titles are
+translated while preserving proper names, numbers and edition year; locations come
+only from the supplied source location, and missing values are never invented.
+
 Decision journal records accepted, duplicate, skipped and failed candidates, source
 snapshots, matching article/source/date, criterion and available overlap evidence.
 Admins can disable/restore a linked article or explicitly request one draft despite
 a duplicate decision. Overrides obey hard eligibility and are idempotent per decision.
 
-Tanchez V. writes the introduction itself in the first person, followed naturally by
-personal observations and a reader recommendation in one continuous paragraph.
-There is no perspective heading, field labels or repeated author name in the prose.
+Tanchez V. writes the complete description in the first person as one continuous
+paragraph of 2–3 sentences total, including personal observations and any reader
+recommendation. This limit covers the whole paragraph, not just the introduction.
+There is no perspective heading, repeated author name or labelled follow-up section
+in the prose. Optional editorial details (significance, category, topic and
+source-grounded highlights) appear after it as compact bold-labelled rows; fields
+that are empty or already covered by the description are omitted.
 The prompt includes a first-person checklist and good/bad examples for all requested
 languages. English introductions also have a deterministic first-person check before
 the model review; implicit first-person grammar is valid in other languages.
+Translated address and city come from the supplied source location (numbers and
+proper names preserved); if the writer omits them, the configured text-translation
+chain fills them without changing the source facts.
 Short or empty source descriptions are accepted when a title, country and date are
-known, with a limited-source marker. Missing facts are not invented. Local phrase checks compare source wording and same-language opinions
+known, with a limited-source marker. They still allow a personal observation without
+forcing a one-sentence date announcement. Missing facts are not invented.
+Older stored introduction/context fields are composed into the same bounded paragraph
+for display and SEO; published source text is not rewritten. Local phrase checks compare source wording and same-language opinions
 within the last 20 published articles, including CJK text. Recent openings are supplied to the writer. A separate
 configured model checks factual claims when available. These are not a web-wide
 plagiarism guarantee or a guarantee against all model mistakes.

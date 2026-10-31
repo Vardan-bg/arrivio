@@ -31,10 +31,12 @@ type EventCardProps = {
 export function EventCard({ occurrence, href, locale }: EventCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const venue =
-    occurrence.city ??
-    occurrence.address ??
-    (occurrence.country ? editorialCountryName(occurrence.country, locale) : null);
+  const country = occurrence.editorialId
+    ? occurrence.country
+      ? editorialCountryName(occurrence.country, locale)
+      : null
+    : occurrence.country;
+  const venue = occurrence.city ?? occurrence.address ?? country;
   const when = occurrence.dateOnly
     ? formatEditorialDate(occurrence.startsAt.slice(0, 10), locale)
     : formatWhen(occurrence.startsAt, locale);

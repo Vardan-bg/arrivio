@@ -21,6 +21,23 @@ export type DiscoverySource = {
   enabled?: boolean;
   allow_country_fallback?: boolean;
 };
+
+const EVENT_INDEX_SEGMENT =
+  /^(?:events?|eventi|eventos|event-calendar|calendar|agenda|what'?s[-_]?on|whats[-_]?on|whatson|diary|programme|program|schedule|afisha|veranstaltungen?|evenements?|événements?)$/iu;
+
+/** Save a reusable event index, not one event detail page; a host root is never assumed to work. */
+export function stableEditorialSourceUrl(value: string): string {
+  const normalized = normalizedUrl(value);
+  const url = new URL(normalized);
+  const segments = url.pathname.split('/').filter(Boolean);
+  const index = segments.findIndex((segment) =>
+    EVENT_INDEX_SEGMENT.test(decodeURIComponent(segment)),
+  );
+  if (index < 0 || index === segments.length - 1) return normalized;
+  const stable = new URL(url.origin);
+  stable.pathname = '/' + segments.slice(0, index + 1).join('/');
+  return normalizedUrl(stable.href);
+}
 const decode = (s: string) =>
   s
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -241,6 +258,7 @@ export function extractedEventFacts(
             : e.start,
         end,
         country,
+        sourceLanguage: language,
         city: has(e.city) ? String(e.city) : undefined,
         address: has(e.address) ? String(e.address) : undefined,
         organizer: has(e.organizer) ? String(e.organizer) : undefined,
@@ -425,7 +443,7 @@ export async function suggestEditorialSources(
 ): Promise<DiscoverySource[]> {
   const value = (await ask(
     providers,
-    `Suggest at most three public HTTPS pages likely to contain future local event information for the given country/language. Municipal calendars, tourism sites, local newspapers, venues, RSS and international event platforms are welcome. Prefer specific event/calendar/feed pages. You do not have live browsing: these are proposals, not verified facts. Never fabricate an event or claim you opened a page. Avoid supplied known URLs, login pages and search engine caches. Return JSON {"sources":[{"label":"short source name","url":"https://..."}]}.`,
+    `Suggest at most three public HTTPS pages likely to contain future local event information for the given country/language. Municipal calendars, tourism sites, local newspapers, venues, RSS and international event platforms are welcome. Prefer a stable event index, calendar, what's-on or feed URL. Never return an individual event detail page. A site root is acceptable only when it links to an event section. You do not have live browsing: these are proposals, not verified facts. Never fabricate an event or claim you opened a page. Avoid supplied known URLs, login pages and search engine caches. Return JSON {"sources":[{"label":"short source name","url":"https://..."}]}.`,
     {
       country: country.name,
       code: country.code,
@@ -439,7 +457,7 @@ export async function suggestEditorialSources(
   return (Array.isArray(value?.sources) ? value.sources : []).slice(0, 3).flatMap((s) => {
     try {
       if (typeof s.url !== 'string') return [];
-      const url = normalizedUrl(s.url);
+      const url = stableEditorialSourceUrl(s.url);
       if (seen.has(url)) return [];
       seen.add(url);
       return [

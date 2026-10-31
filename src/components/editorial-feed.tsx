@@ -24,8 +24,8 @@ export function EditorialFeed({ locale }: { locale: string }) {
   return (
     <View style={{ gap: Spacing.two }}>
       <SeoData cacheKey={`editorial-home:${locale}`} data={events} />
-      <PublicLink href={`/${locale}/news`} label={t('editorial.heading')}>
-        <ThemedText type="subtitle">{t('editorial.heading')}</ThemedText>
+      <PublicLink href={`/${locale}/news`} label={t('home.events')}>
+        <ThemedText type="subtitle">{t('home.events')}</ThemedText>
       </PublicLink>
       {events.map((event) => (
         <EditorialCard key={event.id} event={event} locale={locale} />

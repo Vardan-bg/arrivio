@@ -3,7 +3,11 @@ import {
   suggestEditorialSources,
   type DiscoverySource,
 } from './editorial-discovery';
-import { halfYearEnd, editorialAttemptEstimate } from '../shared/editorial';
+import {
+  halfYearEnd,
+  editorialAttemptEstimate,
+  editorialNarrativeSentences,
+} from '../shared/editorial';
 import { randomUUID, createHash } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { TransactionSql } from 'postgres';
@@ -11,6 +15,7 @@ import { sql } from '../db';
 import { config } from '../config';
 import { BASE_URLS, chatWithProvider, resolveAiProviders, type AiProvider } from './ai';
 import { encryptSecret, decryptSecret } from './attendance-secrets';
+import { translateTexts } from './textTranslate';
 import {
   candidateRejection,
   candidateWarnings,
@@ -166,6 +171,44 @@ async function recordSource(eventId: string, facts: EditorialFacts) {
     values(${scope()},${marker},${eventId}) on conflict do nothing`;
 }
 
+/** Keep the source title in the source language and fill translated titles/locations per locale. */
+export async function localizeEditorialFields(
+  facts: EditorialFacts,
+  generated: GeneratedEditorial,
+  translate: typeof translateTexts = translateTexts,
+): Promise<void> {
+  const sourceLanguage = facts.sourceLanguage ?? 'en';
+  for (const [locale, text] of Object.entries(generated.translations)) {
+    if (locale === sourceLanguage) {
+      text.title = facts.title.trim();
+      for (const field of ['address', 'city'] as const) {
+        if (facts[field]?.trim() && !text[field]?.trim()) text[field] = facts[field]!.trim();
+      }
+      continue;
+    }
+    const missing: ('title' | 'address' | 'city')[] = [];
+    if (facts.title.trim() && text.title.trim() === facts.title.trim()) missing.push('title');
+    for (const field of ['address', 'city'] as const) {
+      if (facts[field]?.trim() && !text[field]?.trim()) missing.push(field);
+    }
+    if (!missing.length) continue;
+    try {
+      const translated = await translate(
+        missing.map((field) => facts[field]!.trim()),
+        sourceLanguage,
+        locale,
+      );
+      if (translated?.values.length === missing.length)
+        missing.forEach((field, index) => {
+          const value = translated.values[index]?.trim();
+          if (value) text[field] = value;
+        });
+    } catch {
+      /* Display falls back to the source facts if translation is unavailable. */
+    }
+  }
+}
+
 export async function generateEditorial(
   facts: EditorialFacts,
   locales: string[],
@@ -222,34 +265,34 @@ export async function generateEditorial(
         phase = 'editorial_invalid_output';
         const generated = validateEditorial(result.json, locales);
         // English is always generated; do not rely on a model's own style verdict alone.
-        if (!/\b(?:I|me|my|mine)\b/i.test(generated.translations.en?.sentences.join(' ') ?? '')) {
+        if (!/\b(?:I|me|my|mine)\b/i.test(generated.translations.en?.sentences[0] ?? '')) {
           rejectedAssertions = [
             'Rewrite the introduction itself in the first person. In English use I or my naturally (for example I am curious about). Do not leave an impersonal introduction and put the first person only in why. Preserve the known facts and apply the same author voice naturally to every translation.',
           ];
           throw new Error('missing_first_person_introduction');
         }
         // A short open-data label is not enough evidence for route/program highlights.
-        if (
-          sparseSource &&
-          Object.values(generated.translations).some(
-            (text) => text.sentences.length !== 1 || text.highlights,
-          )
-        ) {
+        if (sparseSource && Object.values(generated.translations).some((text) => text.highlights)) {
           rejectedAssertions = [
-            'Sparse source: write exactly ONE factual sentence per language, using only the known title, country, date and any supplied description, in the author’s first person. Omit highlights. Do not infer a route, program or landscapes. Continue with the first-person opinion and recommendation.',
+            'Sparse source: write a complete first-person paragraph of 2–3 sentences using only the known title, country, date and any supplied description, plus your personal reflection or recommendation. Omit highlights. Do not infer a route, program or landscapes.',
           ];
           throw new Error('sparse_source_expansion');
         }
-        if (
-          Object.values(generated.translations).some(
-            (text) => !text.why?.trim() || !text.audience?.trim(),
-          )
-        ) {
-          rejectedAssertions = [
-            'Always add a short first-person author opinion in why and an audience suggestion in every requested language. These are editorial judgments, not source facts.',
-          ];
-          throw new Error('missing_editorial_context');
+        for (const [locale, text] of Object.entries(generated.translations)) {
+          const narrative = editorialNarrativeSentences(text, locale);
+          if (narrative.length < 2) {
+            rejectedAssertions = [
+              'Write 2–3 sentences TOTAL for the complete description: a first-person introduction and a personal reflection or reader recommendation. Put the whole paragraph in sentences; do not return only a date announcement. Sparse facts still allow a personal reaction without inventing details.',
+            ];
+            throw new Error('missing_editorial_context');
+          }
+          text.sentences = narrative;
+          // Accept legacy model responses, but store one complete narrative for new articles.
+          delete text.why;
+          delete text.audience;
+          delete text.highlights;
         }
+        await localizeEditorialFields(facts, generated);
         const copyOverlap = sparseSource
           ? 0
           : Math.max(
@@ -260,9 +303,11 @@ export async function generateEditorial(
         const repeatedOpinion = Object.entries(generated.translations).some(([locale, text]) =>
           recent.some(
             (row) =>
-              text.why &&
-              row.translations[locale]?.why &&
-              editorialTextOverlap(text.why, row.translations[locale].why!, 3) >= 0.8,
+              editorialTextOverlap(
+                text.sentences[1] ?? '',
+                row.translations[locale]?.why ?? row.translations[locale]?.sentences[1] ?? '',
+                3,
+              ) >= 0.8,
           ),
         );
         if (copyOverlap >= 0.8 || repeatedOpinion) {
@@ -328,7 +373,7 @@ export async function generateEditorial(
           )
         ) {
           rejectedAssertions = [
-            `Fix the JSON validation failure: ${error.message}. Use the exact requested locales, enum values and field types. Every intro array entry must contain only one sentence. Always include audience and first-person why.`,
+            `Fix the JSON validation failure: ${error.message}. Use the exact requested locales, enum values and field types. Return the WHOLE description as 2–3 first-person sentences, one sentence per array entry, including the personal reflection/recommendation.`,
           ];
         }
         /* never expose provider response bodies or keys in run logs */

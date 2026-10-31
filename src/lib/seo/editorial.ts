@@ -1,17 +1,25 @@
-import { EDITORIAL_AUTHOR, editorialText, type EditorialEvent } from '@/lib/editorial';
+import {
+  EDITORIAL_AUTHOR,
+  editorialLocation,
+  editorialText,
+  editorialNarrativeSentences,
+  type EditorialEvent,
+} from '@/lib/editorial';
 import { generateSeo } from './generator';
 import { localizedUrl } from './site';
 import type { SeoMeta } from './types';
 
 export function editorialSeo(event: EditorialEvent, locale: string, exported: string[]): SeoMeta {
   const text = editorialText(event, locale);
+  const location = editorialLocation(event, locale);
+  const description = editorialNarrativeSentences(text, locale).join(' ');
   const path = `/news/${event.id}`;
   const locales = Object.keys(event.translations).filter((l) =>
     (exported.length ? exported : ['en']).includes(l),
   );
   const canonical = localizedUrl(locales.includes(locale) ? locale : 'en', path);
   const meta = generateSeo({
-    entity: { kind: 'static', path, name: text.title, description: text.sentences.join(' ') },
+    entity: { kind: 'static', path, name: text.title, description },
     locale,
     availableLocales: exported,
   });
@@ -34,7 +42,7 @@ export function editorialSeo(event: EditorialEvent, locale: string, exported: st
         '@context': 'https://schema.org',
         '@type': 'Article',
         headline: text.title,
-        description: text.sentences.join(' '),
+        description,
         url: canonical,
         inLanguage: locale,
         datePublished: event.published_at,
@@ -48,12 +56,12 @@ export function editorialSeo(event: EditorialEvent, locale: string, exported: st
           ...(event.facts.end ? { endDate: event.facts.end } : {}),
           location: {
             '@type': 'Place',
-            name: event.facts.address ?? event.facts.city ?? event.facts.country,
+            name: location.address ?? location.city ?? event.facts.country,
             address: {
               '@type': 'PostalAddress',
               addressCountry: event.country_code,
-              ...(event.facts.city ? { addressLocality: event.facts.city } : {}),
-              ...(event.facts.address ? { streetAddress: event.facts.address } : {}),
+              ...(location.city ? { addressLocality: location.city } : {}),
+              ...(location.address ? { streetAddress: location.address } : {}),
             },
           },
           sameAs: event.facts.officialUrl,

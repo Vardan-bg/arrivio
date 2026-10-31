@@ -1,4 +1,9 @@
-import { editorialText, type EditorialEvent } from './editorial';
+import {
+  editorialLocation,
+  editorialText,
+  editorialNarrativeSentences,
+  type EditorialEvent,
+} from './editorial';
 
 export const EDITORIAL_DISCOVERY_CATEGORIES: Record<string, string> = {
   conference: 'business',
@@ -16,17 +21,18 @@ export const editorialDiscoveryCategory = (category: string) =>
 /** Display-only occurrence: no queue, capacity or attendance actions are created. */
 export function editorialDiscoveryOccurrence(event: EditorialEvent, locale = 'en') {
   const text = editorialText(event, locale);
+  const location = editorialLocation(event, locale);
   const end = event.facts.end ?? event.facts.start;
   return {
     id: event.id,
     editorialId: event.id,
     queueId: null,
     queueName: text.title,
-    description: text.sentences.join(' '),
+    description: editorialNarrativeSentences(text, locale).join(' '),
     category: editorialDiscoveryCategory(event.category),
     organizationName: '',
-    address: event.facts.address ?? null,
-    city: event.facts.city ?? null,
+    address: location.address,
+    city: location.city,
     country: event.country_code,
     latitude: null,
     longitude: null,

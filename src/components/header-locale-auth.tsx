@@ -1,6 +1,7 @@
 import { signInHref } from '@/lib/auth-redirect';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 import { LocaleMenu } from '@/components/locale-menu';
 import { HeaderRight } from '@/components/header-right';
@@ -13,6 +14,7 @@ import { useAuth } from '@/contexts/auth';
  * followed by the user menu (signed in) or a Sign in button (anonymous).
  */
 export function HeaderLocaleAuth() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const pathname = usePathname();
   return (
@@ -26,7 +28,7 @@ export function HeaderLocaleAuth() {
           style={styles.signIn}
           accessibilityRole="button"
         >
-          <ThemedText type="linkPrimary">Sign in</ThemedText>
+          <ThemedText type="linkPrimary">{t('auth.signIn')}</ThemedText>
         </Pressable>
       )}
     </View>

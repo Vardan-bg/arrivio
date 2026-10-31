@@ -13,7 +13,7 @@ import {
   editorialCountries,
   editorialPace,
 } from '../lib/editorial-import';
-import { normalizedUrl } from '../lib/editorial-content';
+import { stableEditorialSourceUrl } from '../lib/editorial-discovery';
 
 const uuid = { type: 'string', format: 'uuid' } as const;
 export async function editorialRoutes(app: FastifyInstance) {
@@ -256,7 +256,7 @@ export async function editorialRoutes(app: FastifyInstance) {
     },
     async (request, reply) => {
       try {
-        const url = normalizedUrl(request.body.url);
+        const url = stableEditorialSourceUrl(request.body.url);
         if (request.body.country) {
           const [country] =
             await sql`select code from editorial_countries where code=${request.body.country}`;

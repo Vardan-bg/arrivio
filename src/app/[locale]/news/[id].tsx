@@ -13,6 +13,7 @@ import {
   editorialCalendar,
   editorialCalendarLink,
   editorialCountryName,
+  editorialLocation,
   editorialText,
   formatEditorialDate,
   type EditorialEvent,
@@ -50,6 +51,7 @@ export default function EditorialEventPage() {
     };
   }, [id]);
   const text = event ? editorialText(event, locale) : null;
+  const location = event ? editorialLocation(event, locale) : null;
   function calendar() {
     if (!event) return;
     const content = editorialCalendar(event, locale);
@@ -72,11 +74,7 @@ export default function EditorialEventPage() {
           <EditorialContent event={event} locale={locale} />
           <ThemedText>{formatEditorialDate(event.facts.start, locale)}</ThemedText>
           <ThemedText>
-            {[
-              event.facts.address,
-              event.facts.city,
-              editorialCountryName(event.country_code, locale),
-            ]
+            {[location?.address, location?.city, editorialCountryName(event.country_code, locale)]
               .filter(Boolean)
               .join(', ')}
           </ThemedText>

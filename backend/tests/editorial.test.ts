@@ -9,7 +9,6 @@ import {
   halfYearEnd,
   editorialAttemptEstimate,
   editorialEstimate,
-  editorialCalendar,
   type EditorialFacts,
 } from '../src/shared/editorial';
 import {
@@ -27,6 +26,7 @@ import {
   refreshEditorialPublication,
   findEditorialDuplicate,
   generateEditorial,
+  localizeEditorialFields,
   currentEditorialCycle,
 } from '../src/lib/editorial-import';
 import { getApp, closeApp, createUser, auth } from './helpers';
@@ -68,6 +68,22 @@ const output = () => ({
 });
 
 describe('editorial contracts', () => {
+  it('stores a reusable event index instead of an individual event detail page', () => {
+    expect(
+      discovery.stableEditorialSourceUrl(
+        'https://www.london.gov.uk/events/london-new-years-eve-2026',
+      ),
+    ).toBe('https://www.london.gov.uk/events');
+    expect(discovery.stableEditorialSourceUrl('https://example.org/whats-on/one-festival')).toBe(
+      'https://example.org/whats-on',
+    );
+    expect(discovery.stableEditorialSourceUrl('https://www.eventbrite.com/d/usa/events')).toBe(
+      'https://www.eventbrite.com/d/usa/events',
+    );
+    expect(discovery.stableEditorialSourceUrl('https://example.org/')).toBe(
+      'https://example.org/',
+    );
+  });
   it('keeps a named edition across a cross-year reschedule without merging the next edition', () => {
     const previous = { ...facts(), title: '2026 Global Science Forum', start: '2026-12-30' };
     const moved = { ...previous, start: '2027-01-07' };
@@ -206,6 +222,50 @@ describe('editorial contracts', () => {
     expect(child.events).toHaveLength(1);
     expect(candidateRejection(child.events[0])).toBe('event_component');
   });
+  it('localizes source address and city without overwriting existing translations', async () => {
+    const generatedCopy = {
+      category: 'conference',
+      topic: 'astronomy',
+      translations: {
+        en: { title: 'Orbit Science Forum', sentences: ['I am curious about this forum.'] },
+        hi: {
+          title: 'Orbit Science Forum',
+          sentences: ['मैं इस मंच पर गौर कर रहा हूँ।'],
+          city: 'पहले से',
+        },
+      },
+    };
+    const translate = vi.fn(async (texts: string[], _from: string, to: string) => ({
+      values: texts.map((value) => `${to}:${value}`),
+      provider: 'google' as const,
+      model: 'translate-api',
+    }));
+    await localizeEditorialFields(
+      {
+        ...facts(),
+        address: '38/5 Sarjapur Rd',
+        city: 'Bengaluru',
+        sourceLanguage: 'en',
+      },
+      generatedCopy,
+      translate,
+    );
+    expect(generatedCopy.translations.en).toMatchObject({
+      title: 'Orbit Science Forum',
+      address: '38/5 Sarjapur Rd',
+      city: 'Bengaluru',
+    });
+    expect(generatedCopy.translations.hi).toMatchObject({
+      title: 'hi:Orbit Science Forum',
+      address: 'hi:38/5 Sarjapur Rd',
+      city: 'पहले से',
+    });
+    expect(translate).toHaveBeenCalledWith(
+      ['Orbit Science Forum', '38/5 Sarjapur Rd'],
+      'en',
+      'hi',
+    );
+  });
   it('validates description shape and allows price/admission prose without creating internal pricing fields', () => {
     expect(validateEditorial(generated, ['en', 'hy']).translations.hy).toBeDefined();
     const bad = (text: unknown) => ({ ...generated, translations: { en: text } });
@@ -232,6 +292,37 @@ describe('editorial contracts', () => {
         'en',
       ]),
     ).toThrow();
+    const localized = validateEditorial(
+      {
+        ...generated,
+        translations: {
+          hi: { title: 'मंच', sentences: ['मैं इस मंच पर गौर कर रहा हूँ।.', 'मुझे यह रोचक लगता है।.'] },
+        },
+      },
+      ['hi'],
+    );
+    expect(localized.translations.hi.sentences).toEqual([
+      'मैं इस मंच पर गौर कर रहा हूँ।',
+      'मुझे यह रोचक लगता है।',
+    ]);
+    const located = validateEditorial(
+      {
+        ...generated,
+        translations: {
+          hi: {
+            title: 'मंच',
+            sentences: ['मैं इस मंच पर गौर कर रहा हूँ।'],
+            address: '38/5 सरजापुर रोड',
+            city: 'बेंगलुरु',
+          },
+        },
+      },
+      ['hi'],
+    );
+    expect(located.translations.hi).toMatchObject({
+      address: '38/5 सरजापुर रोड',
+      city: 'बेंगलुरु',
+    });
   });
   it('blocks private source addresses and obeys the most specific robots group', () => {
     for (const ip of [
@@ -404,10 +495,10 @@ describe('editorial publication and admin boundary', () => {
       ['en'],
       [provider, { ...provider, model: 'reviewer' }],
     );
-    expect(outcome.generated.translations.en.sentences).toHaveLength(1);
+    expect(outcome.generated.translations.en.sentences).toHaveLength(3);
     expect(ai.chatWithProvider).toHaveBeenCalledTimes(3);
     expect(vi.mocked(ai.chatWithProvider).mock.calls[1][1].messages[1].content).toContain(
-      'exactly ONE factual sentence',
+      '2–3 sentences',
     );
     expect(vi.mocked(ai.chatWithProvider).mock.calls[2][0].model).toBe('reviewer');
     expect(
@@ -434,6 +525,11 @@ describe('editorial publication and admin boundary', () => {
     expect(calls).toHaveLength(3);
     expect(calls[1][1].messages[1].content).toContain('first person');
     expect(calls[0][1].messages[0].content).toContain('VOICE CHECKLIST');
+    expect(calls[0][1].messages[0].content).toContain('2–3 sentences TOTAL');
+    expect(calls[0][1].messages[0].content).toContain('Translate the official title');
+    expect(calls[0][1].messages[0].content).toContain('address and city fields');
+    expect(calls[0][1].messages[0].content).toContain('do NOT return separate why');
+    expect(calls[0][1].messages[0].content).not.toContain('exactly ONE introduction sentence');
     expect(calls[0][1].messages[0].content).toContain('Bad:');
     expect(calls[0][1].messages[0].content).toContain(
       'Good (only a title, country and date are known)',
@@ -455,7 +551,8 @@ describe('editorial publication and admin boundary', () => {
       model: 'writer',
     };
     const outcome = await generateEditorial(facts(), ['en'], [provider]);
-    expect(outcome.generated.translations.en.why).toBeTruthy();
+    expect(outcome.generated.translations.en.sentences).toHaveLength(3);
+    expect(outcome.generated.translations.en.why).toBeUndefined();
     expect(vi.mocked(ai.chatWithProvider).mock.calls[1][1].messages[1].content).toContain(
       'invalid_importance',
     );
@@ -481,7 +578,7 @@ describe('editorial publication and admin boundary', () => {
         { ...provider, model: 'available-reviewer' },
       ],
     );
-    expect(result.generated.translations.en.why).toBeTruthy();
+    expect(result.generated.translations.en.sentences).toHaveLength(3);
     expect(ai.chatWithProvider).toHaveBeenCalledTimes(3);
     expect(vi.mocked(ai.chatWithProvider).mock.calls[2][0].model).toBe('available-reviewer');
   });

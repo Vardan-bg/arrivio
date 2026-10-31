@@ -7,6 +7,8 @@ export const EDITORIAL_FIELDS = [
   'topic',
   'highlights',
   'why',
+  'address',
+  'city',
 ] as const;
 export type EditorialText = {
   title: string;
@@ -17,11 +19,48 @@ export type EditorialText = {
   topic?: string;
   why?: string;
   highlights?: string;
+  address?: string;
+  city?: string;
 };
+
+/** Remove a western full stop accidentally attached after localized terminal punctuation. */
+export function normalizeEditorialSentence(value: string): string {
+  return value
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/([।۔؟。！？])(?:\.+)$/u, '$1');
+}
+
+/** One visible paragraph; legacy context fields do not create extra sections or exceed three sentences. */
+export function editorialNarrativeSentences(text: EditorialText, locale = 'en'): string[] {
+  const split = (value?: string): string[] => {
+    const clean = normalizeEditorialSentence(value ?? '');
+    if (!clean) return [];
+    let parts = [clean];
+    if (typeof Intl.Segmenter === 'function') {
+      try {
+        parts = [...new Intl.Segmenter(locale, { granularity: 'sentence' }).segment(clean)]
+          .map((part) => part.segment.trim())
+          .filter(Boolean);
+      } catch {
+        /* Unknown locale: keep the already validated sentence readable. */
+      }
+    }
+    return parts.map((part) =>
+      /[.!?։\u0964\u06D4\u061F。！？]$/u.test(part) ? part : part + '.',
+    );
+  };
+  const context = [split(text.why)[0], split(text.audience)[0]].filter((part): part is string =>
+    Boolean(part),
+  );
+  return [...text.sentences.flatMap(split).slice(0, 3 - context.length), ...context].slice(0, 3);
+}
 export type EditorialFacts = {
   title: string;
   description: string;
   country: string;
+  /** Actual page/listing language when known; used to translate location fields. */
+  sourceLanguage?: string;
   city?: string;
   address?: string;
   organizer?: string;
@@ -123,7 +162,8 @@ export function editorialCalendarLink(
         .toISOString()
         .slice(0, 10)
     : rawEnd;
-  const location = [event.facts.address, event.facts.city, event.facts.country]
+  const translated = editorialLocation(event, locale);
+  const location = [translated.address, translated.city, event.facts.country]
     .filter(Boolean)
     .join(', ');
   if (provider === 'google') {
@@ -140,7 +180,7 @@ export function editorialCalendarLink(
         action: 'TEMPLATE',
         text: text.title,
         dates: compact(start) + '/' + compact(end),
-        details: text.sentences.join(' ') + '\n' + event.facts.officialUrl,
+        details: editorialNarrativeSentences(text, locale).join(' ') + '\n' + event.facts.officialUrl,
         location,
       })
     );
@@ -154,7 +194,7 @@ export function editorialCalendarLink(
       startdt: start,
       enddt: end,
       allday: String(allDay),
-      body: text.sentences.join(' ') + '\n' + event.facts.officialUrl,
+      body: editorialNarrativeSentences(text, locale).join(' ') + '\n' + event.facts.officialUrl,
       location,
     })
   );
@@ -162,6 +202,15 @@ export function editorialCalendarLink(
 
 export function editorialText(event: EditorialEvent, locale: string): EditorialText {
   return event.translations[locale] ?? event.translations.en;
+}
+
+/** Display location uses the locale's translated fields, with raw source facts for legacy rows. */
+export function editorialLocation(event: EditorialEvent, locale: string) {
+  const text = editorialText(event, locale);
+  return {
+    address: text.address?.trim() || event.facts.address?.trim() || null,
+    city: text.city?.trim() || event.facts.city?.trim() || null,
+  };
 }
 
 /** Date-only values stay date-only: never turn unknown local time into midnight UTC. */
@@ -185,6 +234,7 @@ export function editorialCalendar(event: EditorialEvent, locale: string): string
           .replace(/[-:]/g, '')
           .replace(/\.\d{3}Z$/, 'Z')}`;
   const text = editorialText(event, locale);
+  const location = editorialLocation(event, locale);
   const rawEnd = event.facts.end;
   const end =
     event.facts.start.length === 10
@@ -210,8 +260,8 @@ export function editorialCalendar(event: EditorialEvent, locale: string): string
     date('DTSTART', event.facts.start),
     ...(endLine ? [endLine] : []),
     `SUMMARY:${escape(text.title)}`,
-    `DESCRIPTION:${escape(text.sentences.join(' '))}`,
-    `LOCATION:${escape([event.facts.address, event.facts.city, event.facts.country].filter(Boolean).join(', '))}`,
+    `DESCRIPTION:${escape(editorialNarrativeSentences(text, locale).join(' '))}`,
+    `LOCATION:${escape([location.address, location.city, event.facts.country].filter(Boolean).join(', '))}`,
     `URL:${escape(event.facts.officialUrl)}`,
     'END:VEVENT',
     'END:VCALENDAR',

@@ -172,9 +172,9 @@ export function LocaleProvider({ children }: PropsWithChildren) {
   const setLocale = useCallback(
     (code: string, options?: { persist?: boolean }) => {
       // On web the URL prefix is the user's explicit locale and outranks the
-      // device/persisted default; on native there is no address bar, so the
-      // provider's resolution stays authoritative.
-      if (Platform.OS === 'web') explicitRef.current = true;
+      // device/persisted default. A persisted selection is equally explicit on
+      // native, so a late device/manifest resolution must never overwrite it.
+      if (Platform.OS === 'web' || options?.persist) explicitRef.current = true;
       // A DB language without bundled/published strings is not usable as a UI
       // locale; normalize and fall back instead of showing English at its URL.
       const normalized = normalizeLocale(code, runtimeLocales) ?? DEFAULT_LOCALE;
