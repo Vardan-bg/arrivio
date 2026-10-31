@@ -150,6 +150,7 @@ describe('account subscription (H1-H3)', () => {
 
   it('expires an abandoned checkout so the plan can be retried', async () => {
     const app = await getApp();
+    const [plan] = await sql`select price_monthly from subscription_plans where id='premium'`;
     const orderId = Number((await sql<{ v: string }[]>`select nextval('ameria_order_id_seq')::bigint as v`)[0].v);
     await sql`
       insert into payment_intents
@@ -160,7 +161,10 @@ describe('account subscription (H1-H3)', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/account/subscription/initiate',
-      payload: { planId: 'premium' },
+      payload: {
+        planId: 'premium',
+        holdConsent: { amount: Number(plan.price_monthly), currency: 'USD' },
+      },
       headers: auth(ownerToken),
     });
     expect(res.statusCode, res.body).toBe(200);
@@ -173,6 +177,7 @@ describe('account subscription (H1-H3)', () => {
 
   it('still blocks a fresh checkout in progress', async () => {
     const app = await getApp();
+    const [plan] = await sql`select price_monthly from subscription_plans where id='premium'`;
     const orderId = Number((await sql<{ v: string }[]>`select nextval('ameria_order_id_seq')::bigint as v`)[0].v);
     await sql`
       insert into payment_intents
@@ -183,7 +188,10 @@ describe('account subscription (H1-H3)', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/account/subscription/initiate',
-      payload: { planId: 'premium' },
+      payload: {
+        planId: 'premium',
+        holdConsent: { amount: Number(plan.price_monthly), currency: 'USD' },
+      },
       headers: auth(ownerToken),
     });
     expect(res.statusCode).toBe(409);

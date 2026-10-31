@@ -14,6 +14,7 @@ export const tenantContract = {
     'editorial_runs',
     'account_subscriptions',
     'account_regions',
+    'account_billing_countries',
     'ai_jobs',
     'attendance_checkin_events',
     'attendance_announcements',
