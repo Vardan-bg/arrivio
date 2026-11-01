@@ -42,8 +42,8 @@
       "note": "Verified appointment sign-in against booking confirmation and authenticated ticket endpoint; removed redundant clarification."
     },
     "reset-password": {
-      "revision": "9ebd373a45786903d33575c2dce8a18cb3f89f4ea0567c96108bbf32c1709823",
-      "note": "Reviewed sign-in, forgot-password, reset and account-security screens plus backend reset tokens, rate limits and API session versioning; guide matches the single-use 60-minute link and change-password flow."
+      "revision": "a899222fc2e9619c8eba2af8319c42f5cbd8d95de61ba36c33e5f99fd5a067ec",
+      "note": "Re-read after the signup metadata fix in backend/src/routes/auth.ts (jsonb value instead of a pre-serialized string). Reset request/confirm, the 60-minute single-use token, per-IP and per-email limits, session invalidation via token_version and the signed-in change-password flow are unchanged."
     },
     "cancel-booking": {
       "revision": "18328ec6b275c6e483d80ce34ccb2eab94f9370704979717fc996971f27042e7",
@@ -62,8 +62,8 @@
       "note": "Reviewed merged synchronization stop and resume; saved language preference behavior remains unchanged."
     },
     "support-history": {
-      "revision": "11ae4618a96c6e907666f81139dd22da3401664c05354bac71c6b04cdebf3c93",
-      "note": "Reviewed web SDK lifecycle and regression evidence: the backend supplies the account email, and it is now reapplied on session loaded after restoration. Email state is cleared on reset and never reapplied while hidden or after logout; account isolation is unchanged."
+      "revision": "dca4b458a7ca7a6c9ebf74b8555b9f6b9c8733dcb2eb3769c89e4f28b55153cb",
+      "note": "Re-read after the native chat failure-classification change: only the thrown reason codes differ (Expo Go, missing module, restart required). Account continuity token, automatic email prefill and session reset behavior are untouched, so the explanation still matches."
     },
     "editorial-events": {
       "revision": "6600329a93676f57e6fe14444c109bd30ba53faa01556817b7643e10173e6c80",
@@ -74,12 +74,12 @@
       "note": "Re-verified after formatting-only changes; the admin Pricing policy controls and guide text are unchanged."
     },
     "account-deletion": {
-      "revision": "3f62780d8dd25f25c71787f3d33fe282539af4ec6d81f874dc64670201d430c0",
-      "note": "Reviewed deletion route, account-lifecycle migration, owner cascade, financial-history retention, consent audit and support identity retention; guide matches the web/native flow and the no-refund policy."
+      "revision": "28f49ba3279ee9b4efeba6940b2a12751a6fd4c1a4101a4730bea43d9d6c554b",
+      "note": "Re-read after the signup metadata fix. Deletion still requires the password plus the typed account email, refuses admin and reviewer accounts, deletes email_log, keeps financial rows with a null user reference and cancels the subscription without refund. Copy unchanged."
     }
   },
   "product": {
-    "revision": "0793e489f554aba0b0021ae364aa810ad5d647314b87b9af2aac80fee1eab068",
-    "note": "Reviewed the launch-readiness slice: production env guards, account lifecycle, legal pages, payments-disabled UI, observability, rate limits, pricing controls and support knowledge; affected guides reviewed and bundle to be rebuilt."
+    "revision": "b6d94594a1a764d5d5efef33b15e9c17cfccf00afd39085f1cc148a55e2d3558",
+    "note": "Reviewed the pushed slice: signup raw_user_meta_data stored as jsonb (names were previously null), freed-slot claim now acts on the offered slot that arrives after load, support chat reports real failure reasons and shows them in development builds, dev-host documentation. No explained product behavior changed; support-history, reset-password and account-deletion were re-read against the code."
   }
 }
