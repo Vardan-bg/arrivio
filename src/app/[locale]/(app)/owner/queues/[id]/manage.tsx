@@ -33,6 +33,8 @@ import { SOUND_NAMES, playCallSound } from '@/lib/sound';
 
 import { PremiumButton } from '@/components/premium';
 import { getQueueById, updateQueue, duplicateQueue, type MonitorTheme } from '@/lib/api/queues';
+import { copyText } from '@/lib/clipboard';
+import { queueShortUrl } from '@/lib/public-url';
 import { getQueueAssignments, getOrgAssignments } from '@/lib/api/queue-assignments';
 import { getMyOrganization } from '@/lib/api/organizations';
 import { queueMutationError } from '@/lib/queue-errors';
@@ -116,6 +118,8 @@ export default function QueueManageScreen() {
   const trRef = useRef<TranslationEditorHandle>(null);
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<string>('listed');
+  const [publicCode, setPublicCode] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [myOrg, setMyOrg] = useState<Organization | null>(null);
   const [scopeBusy, setScopeBusy] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
@@ -170,6 +174,7 @@ export default function QueueManageScreen() {
       setCoverUrl(q.cover_image_url ?? null);
       setOrganizationId(q.organization_id ?? null);
       setVisibility(q.visibility ?? 'listed');
+      setPublicCode(q.public_code ?? null);
       setCapacity(q.capacity ? String(q.capacity) : '');
       setIsPaid(q.is_paid ?? false);
       setTicketPrice(q.ticket_price == null ? '' : String(q.ticket_price));
@@ -291,6 +296,14 @@ export default function QueueManageScreen() {
     }
   }
 
+  async function handleCopyPublicLink() {
+    if (!publicCode) return;
+    const ok = await copyText(queueShortUrl(publicCode));
+    if (!ok) return;
+    setLinkCopied(true);
+    setTimeout(() => setLinkCopied(false), 1500);
+  }
+
   async function handleDuplicate() {
     if (!id) return;
     setDuplicating(true);
@@ -395,6 +408,13 @@ export default function QueueManageScreen() {
             onPress={() => router.push(`${lhref('')}/owner/queues/${id}/operators` as any)}
           />
           {!modeCfg.occurrences && <DiscoverabilityLink kind="queue" id={id} />}
+          {!organizationId && !modeCfg.occurrences && (
+            <Button
+              title={t('org.analytics')}
+              variant="secondary"
+              onPress={() => router.push(`${lhref('')}/owner/analytics` as any)}
+            />
+          )}
           {modeCfg.operationsRoom && (
             <PremiumButton
               title={t('operations.room.title')}
@@ -620,6 +640,20 @@ export default function QueueManageScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           {visibility === 'listed' ? t('queue.visListed') : t('queue.visUnlisted')}
         </ThemedText>
+        {visibility === 'unlisted' && (
+          <>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('queue.unlistedPublicHint')}
+            </ThemedText>
+            {publicCode && (
+              <Button
+                title={linkCopied ? t('queue.manage.linkCopied') : t('queue.copyPublicLink')}
+                variant="secondary"
+                onPress={handleCopyPublicLink}
+              />
+            )}
+          </>
+        )}
         {!organizationId && myOrg && (
           <Button
             title={scopeBusy ? t('common.saving') : t('queue.attachToOrg', { name: myOrg.name })}

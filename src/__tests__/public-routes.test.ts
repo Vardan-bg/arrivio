@@ -120,6 +120,7 @@ describe('public route SEO coverage', () => {
 it('internal preview, verification and queue operator routes emit noindex in every rendered branch', () => {
   for (const route of [
     'operations-preview.tsx',
+    'q/[code].tsx',
     'verify/[queueId]/[code].tsx',
     'queues/[id]/operator.tsx',
     'queues/[id]/operator/sign-in.tsx',

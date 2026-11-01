@@ -155,7 +155,7 @@ export async function createOrg(token: string, name: string): Promise<string> {
 }
 
 export async function createQueue(
-  orgId: string,
+  orgId: string | null,
   ownerId: string,
   opts: {
     mode?: string;
@@ -165,21 +165,26 @@ export async function createQueue(
     price?: number;
     currency?: string;
     capacity?: number;
+    visibility?: 'listed' | 'unlisted';
+    /** Override the organization explicitly (null creates a direct-link queue). */
+    organizationId?: string | null;
   } = { name: 'q' },
 ): Promise<{ id: string }> {
   const mode = opts.mode ?? 'queue';
   const status = opts.status ?? 'active';
+  const organizationId = opts.organizationId === undefined ? orgId : opts.organizationId;
   // A booking queue can only be active with a staffed service (DB trigger), so
   // create it paused, add a service + operator, then activate it. Text is the
   // source-locale translation row (translation rows are the only authored store).
   const queue = await sql.begin(async (tx) => {
     const [row] = await tx<{ id: string }[]>`
-      insert into queues (organization_id, owner_id, mode, status, is_paid, ticket_price, currency, capacity)
+      insert into queues (organization_id, owner_id, mode, status, visibility, is_paid, ticket_price, currency, capacity)
       values (
-        ${orgId},
+        ${organizationId},
         ${ownerId},
         ${mode},
         ${mode === 'booking' && status === 'active' ? 'paused' : status},
+        ${opts.visibility ?? (organizationId ? 'listed' : 'unlisted')},
         ${opts.isPaid ?? false},
         ${opts.price ?? null},
         ${opts.currency ?? 'USD'},

@@ -2,40 +2,40 @@
   "schemaVersion": 1,
   "guides": {
     "create-booking-or-event": {
-      "revision": "f3ddcf2ecef885d324c51e7a40ef4fd83181a2a2adfb4dd90d1277ed96f425e3",
-      "note": "Verified the owner wizard end-to-end. The location map now starts at the confirmed region instead of a world placeholder; the wizard steps, pause/staffed-service caution and outcome are unchanged."
+      "revision": "d208c98f489cb6583614e57ea3ddfce13e7b02dfcd912a6b04eb98964912302a",
+      "note": "Reviewed: the owner dashboard Analytics entry is now shown only when the account has at least one booking/queue with ticket flow; the creation wizard, scope choices and steps are unchanged."
     },
     "find-management-page": {
-      "revision": "b306ab5965de0981aadf1509b8da79756667f6be0b9860f444e51002f185a61a",
-      "note": "Verified dashboard card redirect and management tools against owner screens; attendance has no Operations Room or service assignments."
+      "revision": "d5eaa603ba6b89b75a7c9e170e44f71e95fab49f4f331c202ec0671c44791171",
+      "note": "Verified the final management header: Analytics for direct-link ticket queues, hidden for attendance; unlisted queues explain the public link and offer Copy public link. Navigation is unchanged."
     },
     "publish-attendance-page": {
-      "revision": "43079f23c078dcfb26d1f1b01bf974112c0c904c44ea0ff4c28d97cbe24514f9",
-      "note": "Verified management entry, editor controls, separate draft save and publish, and static website rebuild distinction against the editor and publication code."
+      "revision": "2a9269987441666246eea2d7924a515fbaa9f3d4114c87d9d89ded85e5b2ff3f",
+      "note": "Reviewed the final management page: attendance never shows ticket Analytics; the copy action in Scope & visibility does not affect the page builder, draft or publish."
     },
     "change-attendance-reminders": {
-      "revision": "6a7866bafd9c074bea2ea854a09cd017c0dce139305a05cb579f94b41759a5cc",
-      "note": "Reviewed the attendance messages panel, reminder settings, read-only state after start and delivery status; guide matches the implemented owner flow."
+      "revision": "6f9d49bea9993b5c472272212944fd52746e85a388b82b1c2510dfbbe07ce05e",
+      "note": "Reviewed the final management page: the reminders panel is unchanged and the new analytics/copy actions do not alter settings or delivery."
     },
     "send-attendance-update": {
-      "revision": "cc936f7338e7ac0fc0db3b7c8f2ee714b800a8e180d9332db4dc56f4f0921c64",
-      "note": "Verified the UI hides the update composer once the date starts, despite the backend accepting ongoing dates; all send, preview and test distinctions remain accurate."
+      "revision": "03bbb30cbcff94daa86d24a7a8484337eb31ddbf93c6312186f5217c6e37f8f1",
+      "note": "Reviewed the final management page: the update composer and recipients/delivery behavior are unchanged; only analytics/copy-link entries were added."
     },
     "book-a-ticket": {
       "revision": "f7dd1552916e20b1aa36ac1db12c035cead7cdc144a7f763649e6b771751808a",
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "93ad4273feb2b0b35a3a1ecee42b6b2bfbfd02a929f525c9f2c9d608b5c6f797",
-      "note": "Reviewed: auth tabs, the signed-in panel and the business-tools hint changed; product overview facts are unchanged."
+      "revision": "72d3f280192cef1100497bf14a174af0a3cf52a9f0a008b263de59daa131686c",
+      "note": "Reviewed: only plural ticket-count copy changed in en.json; the public overview, discovery and region behavior are unchanged."
     },
     "booking-and-attendance": {
       "revision": "72200044ddd2a8a16e3ee6601f5947572e1c89058c964dc22a32eae36907cc76",
       "note": "Reviewed the queue-create and queue-mode changes; booking/attendance guidance and legacy walk-in caution remain accurate."
     },
     "app-roles": {
-      "revision": "c9c254013fdb898f705cd8b832a7aea8c6915f159fd3b720a5abab6d7afff4b7",
-      "note": "Reviewed: the Personal/Business tabs, signed-in panel and business sign-up social intent are new; role rules and dashboards are unchanged."
+      "revision": "742d2d8ec0a3f7dd3f3a573e5a7cfdce03788b27c0b0232337587eed0c8fcf22",
+      "note": "Reviewed: only plural ticket-count copy changed in en.json; role rules and dashboards are unchanged."
     },
     "account-and-booking": {
       "revision": "e78e6030b3da7aead17698178a2f092ca0a45fcc1da0b063453817ffd65c3a7e",
@@ -76,10 +76,14 @@
     "account-deletion": {
       "revision": "ee8b7940ca6077f55ea2065151074b589c7b326f837249fa4ae1773774405b3e",
       "note": "Reviewed: completeOAuth can apply the owner-signup intent on the same account; deletion behavior and its typed confirmation are unchanged."
+    },
+    "view-analytics": {
+      "revision": "abb4ac45aacb841a52bbbf95a5819a07e3ae441b748ebea3f77e270384db18c6",
+      "note": "Reviewed the final report component: failed silent refreshes keep the last good report; first-load failures show not found. Scope, gates and period behavior are unchanged."
     }
   },
   "product": {
-    "revision": "22242740c37701d805d5c7fb8294535ff65029434dbaf90ce3d090463b6996f2",
-    "note": "Reviewed the diff: backend-only observability change (Pino warn/error forwarding to Sentry plus log scrubbing). No user-facing workflow, UI label, pricing or support answer changes; no guide is affected."
+    "revision": "0b3b9e9cc975a1492576d8e5f00010885f0559df472cd1fc0c52d49accb1ad27",
+    "note": "Reviewed the final G6/G8/G9 diff: account analytics with owned-org isolation and refresh-safe error handling, listing-only visibility with sharing clarity, and the immutable short alias. Guides updated; other workflows unaffected."
   }
 }

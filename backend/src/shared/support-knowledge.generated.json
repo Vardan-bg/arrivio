@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "22242740c37701d805d5c7fb8294535ff65029434dbaf90ce3d090463b6996f2",
-  "contentRevision": "9354f175eeea04b912261aac0f484dfbcf981c7fae8fcd8d3539a9cb1a3664e4",
+  "sourceRevision": "0b3b9e9cc975a1492576d8e5f00010885f0559df472cd1fc0c52d49accb1ad27",
+  "contentRevision": "61db5f501e4e255b487ae1089d834be4954086a171385e25506bfbece32f582c",
   "coverage": {
-    "approvedGuides": 19,
-    "discoveredPages": 69
+    "approvedGuides": 20,
+    "discoveredPages": 71
   },
   "guides": [
     {
@@ -860,19 +860,28 @@
         },
         {
           "text": "Use the available tools at the top, or expand the relevant details or schedule section. Save changes where the section requires it."
+        },
+        {
+          "text": "A queue without an organization also offers Analytics for the account report. When the queue is unlisted, Scope & visibility explains that the link is public and offers Copy public link.",
+          "path": "/[locale]/owner/queues/[id]/manage"
         }
       ],
       "outcome": "You are on the management page for the item you selected.",
       "cautions": [
         "Attendance provides a page builder, event dates and a roster. It has no Operations Room or service assignments.",
-        "A direct management link needs the item's actual ID; ask the owner to select the item if its ID is unknown."
+        "A direct management link needs the item's actual ID; ask the owner to select the item if its ID is unknown.",
+        "An unlisted queue is not private: anyone holding its link or QR code can open the active page. Unlisted only removes it from browse, search and search engines."
       ],
       "related": [
         "publish-attendance-page",
         "change-attendance-reminders",
-        "send-attendance-update"
+        "send-attendance-update",
+        "view-analytics"
       ],
-      "labels": {},
+      "labels": {
+        "org.analytics": "Analytics",
+        "queue.copyPublicLink": "Copy public link"
+      },
       "evidence": [
         "src/app/[locale]/(app)/owner/_layout.tsx",
         "src/app/[locale]/(app)/owner/index.tsx",
@@ -1250,6 +1259,76 @@
         "src/lib/api/admin.ts",
         "supabase/migrations/20261107000500_admin_payment_country.sql",
         "supabase/migrations/20261108000400_subscription_discount_policies.sql"
+      ]
+    },
+    {
+      "id": "view-analytics",
+      "title": "View queue analytics",
+      "summary": "Open the account or organization report and read ticket volume, completion and operator workload.",
+      "locale": "en",
+      "keywords": [
+        "analytics",
+        "report",
+        "statistics",
+        "stats",
+        "dashboard",
+        "tickets",
+        "completion",
+        "workload",
+        "direct link"
+      ],
+      "roles": [
+        "owner"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Sign in as the owner of the queues you want to review."
+      ],
+      "steps": [
+        {
+          "text": "Open the owner dashboard and choose Analytics. The entry appears when the account has at least one booking or queue with ticket flow.",
+          "path": "/[locale]/owner"
+        },
+        {
+          "text": "Choose the reporting period. The account report covers every queue the account owns, including queues that have no organization and are reachable only by link or QR code."
+        },
+        {
+          "text": "Read the free dashboard: queue counts, ticket status totals and the busiest queues for the selected period."
+        },
+        {
+          "text": "With a Business plan that includes premium analytics, the report adds revenue, the daily trend, and per-queue service and operator workload.",
+          "path": "/[locale]/owner/analytics"
+        },
+        {
+          "text": "To scope the report to one organization, open that organization's page and choose Analytics there instead.",
+          "path": "/[locale]/organizations/[id]/analytics"
+        }
+      ],
+      "outcome": "You see ticket activity for the selected scope and period.",
+      "cautions": [
+        "Premium analytics needs the account's Business plan; the free dashboard remains available without it.",
+        "Attendance dates are roster-based and are not included in this ticket report; use the event's roster for attendance numbers.",
+        "The report excludes other accounts' queues, even when their links are public by design."
+      ],
+      "related": [
+        "find-management-page",
+        "create-booking-or-event"
+      ],
+      "labels": {
+        "org.analytics": "Analytics"
+      },
+      "evidence": [
+        "backend/src/routes/analytics.ts",
+        "src/app/[locale]/(app)/organizations/[id]/analytics/index.tsx",
+        "src/app/[locale]/(app)/owner/analytics.tsx",
+        "src/app/[locale]/(app)/owner/index.tsx",
+        "src/components/analytics-report.tsx",
+        "src/lib/api/analytics.ts"
       ]
     }
   ]

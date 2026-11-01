@@ -838,17 +838,23 @@
         },
         {
           "text": "Use the available tools at the top, or expand the relevant details or schedule section. Save changes where the section requires it."
+        },
+        {
+          "text": "A queue without an organization also offers {label:org.analytics} for the account report. When the queue is unlisted, Scope & visibility explains that the link is public and offers {label:queue.copyPublicLink}.",
+          "route": "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx"
         }
       ],
       "outcome": "You are on the management page for the item you selected.",
       "cautions": [
         "Attendance provides a page builder, event dates and a roster. It has no Operations Room or service assignments.",
-        "A direct management link needs the item's actual ID; ask the owner to select the item if its ID is unknown."
+        "A direct management link needs the item's actual ID; ask the owner to select the item if its ID is unknown.",
+        "An unlisted queue is not private: anyone holding its link or QR code can open the active page. Unlisted only removes it from browse, search and search engines."
       ],
       "related": [
         "publish-attendance-page",
         "change-attendance-reminders",
-        "send-attendance-update"
+        "send-attendance-update",
+        "view-analytics"
       ]
     },
     {
@@ -1200,6 +1206,73 @@
       "related": [
         "editorial-events",
         "app-roles"
+      ]
+    },
+    {
+      "id": "view-analytics",
+      "status": "approved",
+      "title": "View queue analytics",
+      "summary": "Open the account or organization report and read ticket volume, completion and operator workload.",
+      "keywords": [
+        "analytics",
+        "report",
+        "statistics",
+        "stats",
+        "dashboard",
+        "tickets",
+        "completion",
+        "workload",
+        "direct link"
+      ],
+      "roles": [
+        "owner"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Sign in as the owner of the queues you want to review."
+      ],
+      "sources": [
+        "src/app/[locale]/(app)/owner/index.tsx",
+        "src/app/[locale]/(app)/owner/analytics.tsx",
+        "src/app/[locale]/(app)/organizations/[id]/analytics/index.tsx",
+        "src/components/analytics-report.tsx",
+        "src/lib/api/analytics.ts",
+        "backend/src/routes/analytics.ts"
+      ],
+      "steps": [
+        {
+          "text": "Open the owner dashboard and choose {label:org.analytics}. The entry appears when the account has at least one booking or queue with ticket flow.",
+          "route": "src/app/[locale]/(app)/owner/index.tsx"
+        },
+        {
+          "text": "Choose the reporting period. The account report covers every queue the account owns, including queues that have no organization and are reachable only by link or QR code."
+        },
+        {
+          "text": "Read the free dashboard: queue counts, ticket status totals and the busiest queues for the selected period."
+        },
+        {
+          "text": "With a Business plan that includes premium analytics, the report adds revenue, the daily trend, and per-queue service and operator workload.",
+          "route": "src/app/[locale]/(app)/owner/analytics.tsx"
+        },
+        {
+          "text": "To scope the report to one organization, open that organization's page and choose {label:org.analytics} there instead.",
+          "route": "src/app/[locale]/(app)/organizations/[id]/analytics/index.tsx"
+        }
+      ],
+      "outcome": "You see ticket activity for the selected scope and period.",
+      "cautions": [
+        "Premium analytics needs the account's Business plan; the free dashboard remains available without it.",
+        "Attendance dates are roster-based and are not included in this ticket report; use the event's roster for attendance numbers.",
+        "The report excludes other accounts' queues, even when their links are public by design."
+      ],
+      "related": [
+        "find-management-page",
+        "create-booking-or-event"
       ]
     }
   ]

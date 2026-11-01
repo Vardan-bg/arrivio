@@ -76,6 +76,23 @@ export async function getQueueById(id: string, locale?: string): Promise<Queue |
   return data ? localizedQueue(data, locale) : null;
 }
 
+/**
+ * Resolve a short public alias (G9) to the canonical queue id. The alias is an
+ * alternative to the UUID in copied/printed links; it carries no extra access
+ * (RLS still decides whether the queue is readable). Invalid aliases never
+ * reach PostgREST.
+ */
+export async function getQueueIdByPublicCode(publicCode: string): Promise<string | null> {
+  const code = publicCode.trim().toLowerCase();
+  if (!/^q-[0-9a-f]{4,32}$/.test(code)) return null;
+  const { data } = await supabase
+    .from('queues_with_content')
+    .select('id')
+    .eq('public_code', code)
+    .maybeSingle();
+  return data?.id ?? null;
+}
+
 export async function getMyQueues(ownerId: string, locale?: string): Promise<Queue[]> {
   const { data } = await supabase
     .from('queues_with_content')

@@ -166,6 +166,11 @@ full shared schema to the user directly.
   tree (home, browse, org, queue, event, features — crawlable and prerendered per locale);
   `src/app/[locale]/(app)/**` is the gated app for signed-in users. On a public page
   "not signed in" means an anonymous visitor (the header shows a Sign in button).
+- **Queue visibility is not access control.** `queues.visibility='unlisted'` (every
+  direct-link queue) means "not in browse/search/SEO", not "private": an `active`
+  unlisted queue stays readable by id and by `public_code`, by design (G8). SWEO
+  filters use `visibility`; RLS uses `status='active'` plus staff/admin. Do not
+  "fix" that by hiding active unlisted rows — the shared link/QR is the product.
 - **Git worktrees: edit in exactly one place.** Topic work happens in a worktree
   (`git worktree add ../arrivio-<topic> -b <branch>`) and reaches `main` only by
   merging from it. Rules learned the hard way:
@@ -342,6 +347,35 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
   error events, never logs.
 
 ## Session work
+
+### Personal queues: account analytics, visibility contract, short alias (2026-11-01)
+
+Closed the G6/G8/G9 tails for queues without an organization.
+
+- **G6 — analytics scope is the account.** New
+  `GET /api/account/analytics/{free,premium}` report every queue the account owns,
+  including direct-link queues; organization endpoints remain the org-only subset.
+  The analytics builders are shared in `backend/src/routes/analytics.ts`; premium
+  still gates on the account plan (`analytics_premium`). `AnalyticsReport` is one
+  component used by `/organizations/[id]/analytics` and the new `/owner/analytics`,
+  linked from the owner dashboard and a direct-link queue's management header. The
+  free view now shows ticket totals and top queues, and 0..1 rates render as real
+  percentages. Invalid `period` values return 400 instead of silently meaning all time.
+- **G8 — decided listing-only.** An active unlisted queue stays readable by id (and
+  short alias); browse/search/SEO only filter listings. The management screen states
+  that unlisted is not an access restriction and copies the public link.
+  `backend/tests/queue-visibility.test.ts` proves the anon read by id/alias and that a
+  paused queue is not exposed, so a future RLS "tightening" fails loudly.
+- **G9 — short public alias.** Migration `20261110000000_queue_public_code.sql` adds
+  an immutable, unique `queues.public_code` (`q-` + 12 hex derived from the UUID),
+  backfills and exposes it on `queues_with_content` via the established
+  `security_invoker` wrapper. `/<locale>/q/<code>` resolves the alias and redirects
+  to `/queues/<uuid>`; it is noindex and client-resolved (no alias pages in the
+  static export). The UUID remains canonical for SEO/sitemap/analytics.
+- Regression: `backend/tests/account-analytics.test.ts` (scope, isolation, premium
+  gate, invalid period), `queue-visibility.test.ts` (anon id/alias, non-active,
+  immutability), `src/__tests__/analytics-and-short-links.test.ts` (endpoints,
+  percentage, alias resolution/URL) and the updated `public-routes` noindex list.
 
 ### Backend logs in Sentry via Pino (2026-11-01)
 

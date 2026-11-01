@@ -1703,6 +1703,7 @@ account_subscriptions: {
           monitor_theme: string
           organization_id: string | null
           owner_id: string
+          public_code: string
           slot_duration: number | null
           status: Database["public"]["Enums"]["queue_status"]
           ticket_price: number | null
@@ -1733,6 +1734,7 @@ account_subscriptions: {
           monitor_theme?: string
           organization_id?: string | null
           owner_id: string
+          public_code?: string
           slot_duration?: number | null
           status?: Database["public"]["Enums"]["queue_status"]
           ticket_price?: number | null
@@ -1763,6 +1765,7 @@ account_subscriptions: {
           monitor_theme?: string
           organization_id?: string | null
           owner_id?: string
+          public_code?: string
           slot_duration?: number | null
           status?: Database["public"]["Enums"]["queue_status"]
           ticket_price?: number | null
@@ -2303,6 +2306,7 @@ account_subscriptions: {
           organization_translations: Json | null
           owner_id: string | null
           postcode: string | null
+          public_code: string | null
           slot_duration: number | null
           state_region: string | null
           status: Database["public"]["Enums"]["queue_status"] | null

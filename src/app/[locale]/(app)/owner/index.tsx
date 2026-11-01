@@ -255,7 +255,16 @@ export default function OwnerDashboard() {
             <ThemedText type="small" themeColor="textSecondary">{t('home.welcome')}</ThemedText>
             <ThemedText style={styles.greeting}>{profile?.first_name || t('role.owner')}</ThemedText>
           </View>
-          <Button title={t('queue.create')} onPress={() => router.push(`${lhref('')}/queues/create` as any)} />
+          <View style={styles.headerActions}>
+            {queues.some((q) => q.mode !== 'attendance') && (
+              <Button
+                title={t('org.analytics')}
+                variant="secondary"
+                onPress={() => router.push(`${lhref('')}/owner/analytics` as any)}
+              />
+            )}
+            <Button title={t('queue.create')} onPress={() => router.push(`${lhref('')}/queues/create` as any)} />
+          </View>
         </View>
 
         <View style={styles.statsRow}>
@@ -345,6 +354,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.two, padding: Spacing.four },
   list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
+  headerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   greetingBlock: { flexShrink: 1, gap: Spacing.half },
   greeting: { fontSize: 22, fontWeight: '700', lineHeight: 28 },
   statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
