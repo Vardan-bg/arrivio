@@ -158,6 +158,34 @@ PKCE); the legacy bot-token `hash` flow is gone.
   or production build (`npm run start:client`); on Expo Go the browser opens and
   the app never receives the callback.
 
+## Local HTTPS tunnel (ngrok)
+
+The local backend can expose one HTTPS origin to every provider and to a
+phone/dev-client, which is the only way to test Apple/LinkedIn locally (they
+reject `http://localhost`) and to let a phone receive the callback:
+
+1. Start the agent (free static domain; the tunnel dies with the machine):
+   ```sh
+   ngrok http 3000 --url=kilogram-acorn-sphinx.ngrok-free.dev
+   ```
+2. In `backend/.env.local`:
+   ```dotenv
+   OAUTH_CALLBACK_BASE_URL=https://kilogram-acorn-sphinx.ngrok-free.dev
+   ```
+3. Register that exact callback in each provider dashboard (Google redirect
+   URI, Telegram Login Widget allowed URLs, LinkedIn redirect URL, Apple return
+   URL when it exists):
+   `https://kilogram-acorn-sphinx.ngrok-free.dev/api/auth/oauth/<provider>/callback`
+4. Restart the backend (config is read at startup) and reload the app (the
+   provider list is cached per session). The app's own API origin can stay on
+   the LAN/Tailscale host — only the callback base needs the tunnel.
+
+The free plan shows a one-time browser warning per browser session on the
+callback URL. "Visit Site" keeps the full URL (including `code`/`state`), so the
+flow continues; verify it if a callback ever looks like it lost its query.
+Server-to-server requests (provider token exchange, Crisp webhooks) do not see
+the warning. If the tunnel answers `ERR_NGROK_3200`, the agent is not running.
+
 ## Manual verification (local plane)
 
 1. `npm run env:local`, `npm run backend:dev`, `npm run start:client`.
