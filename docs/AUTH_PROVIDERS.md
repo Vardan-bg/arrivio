@@ -42,6 +42,27 @@ URLs, history, referrers or logs.
   security screen offers "Forgot password" to set one; deletion works without a
   password.
 
+### Accounts without email
+
+Telegram never returns an email, and Apple can hide it behind a private relay
+address that is only sent on the first consent. Such an account has
+`profiles.email = null` and `auth.users.email = null`. This is supported, not a
+crash: sign-in, bookings, RSVPs, push notifications, support chat and deletion
+all work. What degrades:
+
+- no email reminders/receipts/confirmations (the outbox marks them
+  `missing_recipient`; push stays the only channel);
+- no email-based password recovery (there is no address to send to);
+- Apple/Google/LinkedIn sign-in with a verified address will **not** attach to
+  this account — email linking needs a confirmed address, so it creates or joins
+  whichever account owns that email instead;
+- support cannot identify the person by email.
+
+Owner registration always uses email/password, so a business account cannot end
+up in this state. For consumers the proper fix is a follow-up "add and verify an
+email" action in Account security; until then, treat social-only accounts as
+push-first. Their deletion confirms with `delete` instead of an address.
+
 ## Configuration
 
 All values are **backend only** (`.env` locally, the host's secret store in

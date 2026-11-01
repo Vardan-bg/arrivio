@@ -1,15 +1,14 @@
 import { lhref } from '@/lib/i18n/href';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { AuthScreen } from '@/components/auth-screen';
+import { Button } from '@/components/button';
 import { ConsentCheckbox } from '@/components/consent-checkbox';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { authErrorMessage } from '@/lib/auth-utils';
 
@@ -26,8 +25,14 @@ export default function BusinessRegisterScreen() {
   const [loading, setLoading] = useState(false);
 
   async function handleSignUp() {
-    if (!email.trim() || !password.trim()) { setError(t('auth.errRequired')); return; }
-    if (!acceptedTerms) { setError(t('auth.errTermsRequired')); return; }
+    if (!email.trim() || !password.trim()) {
+      setError(t('auth.errRequired'));
+      return;
+    }
+    if (!acceptedTerms) {
+      setError(t('auth.errTermsRequired'));
+      return;
+    }
     setLoading(true);
     setError(null);
     const { error } = await signUp(email, password, firstName, lastName, true, false, acceptedTerms);
@@ -37,73 +42,68 @@ export default function BusinessRegisterScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ThemedView style={styles.inner}>
-        <Pressable onPress={() => router.back()}>
-          <ThemedText type="link">{t('common.back')}</ThemedText>
-        </Pressable>
+    <AuthScreen title={t('role.registerAsOwner')} subtitle={t('role.ownerHint')} back>
+      <ThemedInput
+        label={t('common.firstName')}
+        placeholder={t('common.firstName')}
+        value={firstName}
+        onChangeText={setFirstName}
+        autoComplete="given-name"
+        textContentType="givenName"
+      />
+      <ThemedInput
+        label={t('common.lastName')}
+        placeholder={t('common.lastName')}
+        value={lastName}
+        onChangeText={setLastName}
+        autoComplete="family-name"
+        textContentType="familyName"
+      />
+      <ThemedInput
+        label={t('auth.email')}
+        placeholder={t('auth.email')}
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        keyboardType="email-address"
+        autoComplete="email"
+        textContentType="emailAddress"
+        autoCorrect={false}
+      />
+      <ThemedInput
+        label={t('auth.password')}
+        placeholder={t('auth.password')}
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="new-password"
+        textContentType="newPassword"
+      />
 
-        <ThemedText type="title">{t('role.registerAsOwner')}</ThemedText>
-        <ThemedText type="small">{t('role.ownerHint')}</ThemedText>
+      <ConsentCheckbox
+        value={acceptedTerms}
+        onChange={setAcceptedTerms}
+        disabled={loading}
+        locale={locale}
+      />
 
-        <ThemedInput
-          placeholder={t('common.firstName') ?? 'First name'}
-          value={firstName}
-          onChangeText={setFirstName}
-        />
-        <ThemedInput
-          placeholder={t('common.lastName') ?? 'Last name'}
-          value={lastName}
-          onChangeText={setLastName}
-        />
-        <ThemedInput
-          placeholder={t('auth.email')}
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-        />
-        <ThemedInput
-          placeholder={t('auth.password')}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
+      {error ? (
+        <ThemedText type="small" themeColor="danger">
+          {error}
+        </ThemedText>
+      ) : null}
 
-        <ConsentCheckbox
-          value={acceptedTerms}
-          onChange={setAcceptedTerms}
-          disabled={loading}
-          locale={locale}
-        />
+      <Button
+        title={loading ? t('common.loading') : t('role.registerAsOwner')}
+        onPress={handleSignUp}
+        loading={loading}
+        disabled={loading || !acceptedTerms}
+        fullWidth
+      />
 
-        {error && <ThemedText style={styles.error}>{error}</ThemedText>}
-
-        <Pressable
-          style={[styles.button, { opacity: acceptedTerms ? 1 : 0.5 }]}
-          onPress={handleSignUp}
-          disabled={loading || !acceptedTerms}
-        >
-          <ThemedText style={styles.buttonText}>{loading ? t('common.loading') : t('role.registerAsOwner')}</ThemedText>
-        </Pressable>
-
-        <Pressable onPress={() => router.push(lhref('/owner/sign-in') as any)}>
-          <ThemedText type="linkPrimary">{t('auth.signIn')}</ThemedText>
-        </Pressable>
-      </ThemedView>
-    </SafeAreaView>
+      <Pressable onPress={() => router.push(lhref('/owner/sign-in') as any)}>
+        <ThemedText type="linkPrimary">{t('auth.signIn')}</ThemedText>
+      </Pressable>
+    </AuthScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center' },
-  inner: { paddingHorizontal: Spacing.four, gap: Spacing.three },
-  button: {
-    backgroundColor: '#333',
-    padding: Spacing.two,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  error: { color: 'red' },
-});

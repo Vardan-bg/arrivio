@@ -1,13 +1,12 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, type TextInput } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { type TextInput } from 'react-native';
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { AuthScreen } from '@/components/auth-screen';
 import { ThemedInput } from '@/components/themed-input';
+import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
@@ -74,83 +73,70 @@ export default function MonitorSignInScreen() {
 
   if (pageLoading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <ThemedView style={styles.center}>
-          <ThemedText>{t('common.loading')}</ThemedText>
-        </ThemedView>
-      </SafeAreaView>
+      <AuthScreen title={t('monitor.signIn')} compact>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('common.loading')}
+        </ThemedText>
+      </AuthScreen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ThemedView style={styles.form}>
-        {queue && (
-          <ThemedText type="small" themeColor="textSecondary">
-            {t(`queue.modeName.${queue.mode}`)}
-          </ThemedText>
-        )}
-        <ThemedText type="title">
-          {queue?.name ? `“${queue.name}”` : t('monitor.signIn')}
+    <AuthScreen
+      title={queue?.name ? `“${queue.name}”` : t('monitor.signIn')}
+      subtitle={t('monitor.signInHint')}
+      compact
+    >
+      {queue ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {t(`queue.modeName.${queue.mode}`)}
         </ThemedText>
-        <ThemedText type="small">{t('monitor.signInHint')}</ThemedText>
+      ) : null}
 
-        <ThemedInput
-          label={t('auth.email')}
-          accessibilityLabel={t('auth.email')}
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-        />
-        <ThemedInput
-          ref={passwordRef}
-          label={t('auth.password')}
-          accessibilityLabel={t('auth.password')}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          returnKeyType="go"
-          onSubmitEditing={() => void handleSignIn()}
-        />
+      <ThemedInput
+        label={t('auth.email')}
+        accessibilityLabel={t('auth.email')}
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        keyboardType="email-address"
+        autoComplete="username"
+        textContentType="username"
+        autoCorrect={false}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+      />
+      <ThemedInput
+        ref={passwordRef}
+        label={t('auth.password')}
+        accessibilityLabel={t('auth.password')}
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        onSubmitEditing={() => void handleSignIn()}
+      />
 
-        {error && (
-          <ThemedText type="small" style={{ color: 'red' }}>
-            {error}
-          </ThemedText>
-        )}
+      {error ? (
+        <ThemedText type="small" themeColor="danger">
+          {error}
+        </ThemedText>
+      ) : null}
 
-        <Button
-          title={loading ? t('common.loading') : t('auth.signIn')}
-          onPress={handleSignIn}
-          loading={loading}
-          disabled={!email.trim() || !password.trim()}
-        />
-      </ThemedView>
-    </SafeAreaView>
+      <Button
+        title={loading ? t('common.loading') : t('auth.signIn')}
+        onPress={handleSignIn}
+        loading={loading}
+        disabled={!email.trim() || !password.trim()}
+        fullWidth
+      />
+
+      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.one }}>
+        {t('monitor.queueAccountOnly')}
+      </ThemedText>
+    </AuthScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center' },
-  center: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: Spacing.three,
-    padding: Spacing.four,
-  },
-  form: {
-    width: '100%',
-    maxWidth: 460,
-    alignSelf: 'center',
-    padding: Spacing.four,
-    gap: Spacing.three,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
-    borderColor: 'rgba(128,128,128,0.28)',
-  },
-});

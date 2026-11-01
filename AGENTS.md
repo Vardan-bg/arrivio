@@ -396,6 +396,24 @@ the session token; there is no Supabase Auth usage here).
   bundle updated (`account-deletion`, `reset-password`, `app-overview`,
   `app-roles` + product).
 
+### Auth screens redesign (2026-11-01)
+
+- Shared `AuthScreen` (`src/components/auth-screen.tsx`): SafeAreaView +
+  KeyboardAvoidingView + ScrollView, so every form scrolls on short screens and
+  the keyboard never hides the CTA/legal footer; on web ≥900px it pairs the form
+  card with a brand/aside column instead of a narrow centered box.
+- Applied to customer sign-in/sign-up, owner sign-in/register, operator
+  sign-in, monitor sign-in, forgot/reset password. Labels, the shared `Button`
+  and theme tokens replace the old hardcoded colors; owner sign-in is now
+  "Business sign-in"; owner/operator screens offer social sign-in with a role
+  redirect (`/owner`, `/operator`). The sign-in email keeps
+  `autoComplete="username"` (password-manager test depends on it); new-account
+  forms use `autoComplete="email"`.
+- No-email accounts (Telegram, hidden Apple relay) are supported: push is the
+  only reminder channel, no email password recovery, deletion confirms with
+  `delete`. Documented in `docs/AUTH_PROVIDERS.md` → "Accounts without email";
+  an add-and-verify-email action in Account security is the follow-up.
+
 ### Auth/API abuse hardening (O11, 2026-11-01)
 
 - **Rate limits** (`backend/src/lib/rate-limit.ts`) cover login, signup,

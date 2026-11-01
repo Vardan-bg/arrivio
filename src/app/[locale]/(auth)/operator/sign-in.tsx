@@ -1,16 +1,16 @@
 import { lhref } from '@/lib/i18n/href';
 import { monitorRedirectPath } from '@/lib/auth-redirect';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, type TextInput } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { Pressable, type TextInput } from 'react-native';
 
+import { AuthScreen } from '@/components/auth-screen';
+import { Button } from '@/components/button';
+import { SocialAuthButtons } from '@/components/social-auth-buttons';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
-import { authErrorMessage } from '@/lib/auth-utils';
+import { authErrorCodeMessage, authErrorMessage } from '@/lib/auth-utils';
 import { router, useLocalSearchParams } from 'expo-router';
 
 export default function OperatorSignInScreen() {
@@ -22,6 +22,9 @@ export default function OperatorSignInScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const passwordRef = useRef<TextInput | null>(null);
+  const operatorHome = queueId
+    ? `${lhref('')}/operator/queues/${queueId}`
+    : `${lhref('')}/operator`;
 
   async function handleSignIn() {
     if (loading) return;
@@ -40,9 +43,7 @@ export default function OperatorSignInScreen() {
     if (monitorQueueId) {
       router.replace(monitorRedirectPath(monitorQueueId) as any);
     } else if (profile?.is_operator) {
-      router.replace(
-        (queueId ? `${lhref('')}/operator/queues/${queueId}` : `${lhref('')}/operator`) as any,
-      );
+      router.replace(operatorHome as any);
     } else {
       setError(t('role.operatorOnly'));
     }
@@ -50,74 +51,56 @@ export default function OperatorSignInScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ThemedView style={styles.inner}>
-        <Pressable onPress={() => router.back()}>
-          <ThemedText type="link">{t('common.back')}</ThemedText>
-        </Pressable>
+    <AuthScreen title={t('role.operator')} subtitle={t('role.operatorSignInHint')} back>
+      <ThemedInput
+        label={t('auth.email')}
+        placeholder={t('auth.email')}
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        keyboardType="email-address"
+        autoComplete="username"
+        textContentType="username"
+        autoCorrect={false}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+      />
+      <ThemedInput
+        ref={passwordRef}
+        label={t('auth.password')}
+        placeholder={t('auth.password')}
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        onSubmitEditing={() => void handleSignIn()}
+      />
 
-        <ThemedText type="title">{t('role.operator')}</ThemedText>
-        <ThemedText type="small">{t('role.operatorSignInHint')}</ThemedText>
+      {error ? (
+        <ThemedText type="small" themeColor="danger">
+          {error}
+        </ThemedText>
+      ) : null}
 
-        <ThemedInput
-          style={styles.input}
-          placeholder={t('auth.email')}
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-        />
-        <ThemedInput
-          ref={passwordRef}
-          style={styles.input}
-          placeholder={t('auth.password')}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          returnKeyType="go"
-          onSubmitEditing={() => void handleSignIn()}
-        />
+      <Button
+        title={loading ? t('common.loading') : t('auth.signIn')}
+        onPress={handleSignIn}
+        loading={loading}
+        fullWidth
+      />
 
-        {error && <ThemedText style={styles.error}>{error}</ThemedText>}
+      <SocialAuthButtons
+        redirect={operatorHome}
+        disabled={loading}
+        onError={(code) => setError(authErrorCodeMessage(code, t))}
+      />
 
-        <Pressable style={styles.button} onPress={handleSignIn} disabled={loading}>
-          <ThemedText style={styles.buttonText}>
-            {loading ? t('common.loading') : t('auth.signIn')}
-          </ThemedText>
-        </Pressable>
-      </ThemedView>
-    </SafeAreaView>
+      <Pressable onPress={() => router.push(lhref('/forgot-password') as any)}>
+        <ThemedText type="link">{t('auth.forgotPassword')}</ThemedText>
+      </Pressable>
+    </AuthScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center' },
-  inner: {
-    width: '100%',
-    maxWidth: 460,
-    alignSelf: 'center',
-    padding: Spacing.four,
-    gap: Spacing.three,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
-    borderColor: 'rgba(128,128,128,0.28)',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: 'rgba(128,128,128,0.45)',
-    borderRadius: 8,
-    padding: Spacing.two,
-    fontSize: 16,
-  },
-  button: {
-    backgroundColor: '#333',
-    padding: Spacing.two,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  error: { color: 'red' },
-});

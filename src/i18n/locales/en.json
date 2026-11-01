@@ -179,6 +179,13 @@
   "auth": {
     "signIn": "Sign in",
     "signUp": "Create account",
+    "signInSubtitle": "Book, manage or check in with one account.",
+    "signUpSubtitle": "One account for bookings, events and business tools.",
+    "asideTitle": "One account for every role",
+    "asideBody": "Use the same account to book a visit, RSVP to an event, run your business or check people in.",
+    "asidePoint1": "Live queue position and reminders",
+    "asidePoint2": "Event registration and QR check-in",
+    "asidePoint3": "Business dashboard for owners and staff",
     "signOut": "Sign out",
     "email": "Email",
     "password": "Password",
@@ -238,10 +245,10 @@
     "ownerHint": "Create and manage organizations, queues, and events. Invite operators to help run your business.",
     "operatorOnly": "This account is not an operator.",
     "operatorSignInHint": "Sign in with your operator account to manage and serve queues.",
-    "adminAccess": "Admin / Owner access",
+    "adminAccess": "Business sign-in",
     "adminHint": "Sign in with an account that has owner or admin privileges to manage your organizations and queues.",
     "runningBusiness": "Running a business?",
-    "adminAccessQuestion": "Admin / Owner?"
+    "adminAccessQuestion": "Manage an organization?"
   },
   "home": {
     "welcome": "Welcome",

@@ -26,24 +26,24 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "dcb89bc0c5f3b86b924f5474390cf8cb2c0d44ae83ef1e29b5123db802f7db43",
-      "note": "Reviewed the location-context and event-page changes; the overview facts about booking, events, region setup and editorial articles remain accurate."
+      "revision": "78921bfa513b6e2f3608d3c91353b19122b8e954839833de21fa6f18d7c70ab3",
+      "note": "Reviewed: only new auth subtitles/aside copy in en.json; product facts, flows and roles are unchanged."
     },
     "booking-and-attendance": {
       "revision": "72200044ddd2a8a16e3ee6601f5947572e1c89058c964dc22a32eae36907cc76",
       "note": "Reviewed the queue-create and queue-mode changes; booking/attendance guidance and legacy walk-in caution remain accurate."
     },
     "app-roles": {
-      "revision": "85a4e1e940cc0791755e78456631b0dd18395b4947eae6ab0dacc4413dc02d01",
-      "note": "Reviewed: social sign-in adds a way to authenticate but does not change roles or their boundaries; only en.json labels changed for this guide."
+      "revision": "ae962aa811442ce7298e04c1f94eeba797571ebadc610fb45cffe1dd9c9b24f3",
+      "note": "Reviewed: auth screens now present one account across roles and add social sign-in to the owner/operator sign-in; role rules and dashboards are unchanged."
     },
     "account-and-booking": {
       "revision": "e78e6030b3da7aead17698178a2f092ca0a45fcc1da0b063453817ffd65c3a7e",
       "note": "Reviewed the attendance event page changes; guest RSVP still needs no account and appointment booking still needs sign-in."
     },
     "reset-password": {
-      "revision": "d519b00a44b23d23ad52f61585f522eb8b463d0c883e28f06ea0209bd8d75973",
-      "note": "Reviewed the social sign-in change: password reset and change behavior is unchanged; the security screen now explains that social accounts may have no password and points them to Forgot password."
+      "revision": "41e4727dc7cf8efad7e32f8c8c70c82266d91e7f878f7b4b62db03808941dd3f",
+      "note": "Reviewed: the sign-in, forgot-password and reset-password screens now use the shared scrollable AuthScreen and labeled inputs; the reset flow, token handling and copy are unchanged."
     },
     "cancel-booking": {
       "revision": "b252c3a7e4df30a30f28670e65b239277cd687ed3b2ee30c914362ad9509b44e",
@@ -79,7 +79,7 @@
     }
   },
   "product": {
-    "revision": "dd003e433327113fb26f46d462bd277479746e91a5d6f7ecbb0d97bd6524b963",
-    "note": "Reviewed the Telegram Login switch from the legacy bot-token hash flow to standard OpenID Connect (PKCE, id_token via oauth.telegram.org JWKS), the new OAUTH_TELEGRAM_CLIENT_ID/CLIENT_SECRET config, and the env/docs updates. Google and LinkedIn credentials are configured with one client per provider; Apple remains unconfigured with a plan in the deployment doc. No booking, queue, attendance, pricing or admin behavior changed."
+    "revision": "480e4af73fae85dbe2c8a44aece33fba470a07834b26c221cdb07177d6d266b9",
+    "note": "Reviewed the auth UI slice: shared scrollable AuthScreen with a desktop aside, labeled inputs, shared Button and theme colors across customer, owner, operator, monitor and password-recovery screens; no auth data, booking, queue, attendance, pricing or admin behavior changed. No-email social accounts documented."
   }
 }

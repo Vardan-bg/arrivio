@@ -1,14 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { AuthScreen } from '@/components/auth-screen';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
-import { Spacing } from '@/constants/theme';
 import { confirmPasswordReset } from '@/lib/api/auth';
 import { authErrorMessage } from '@/lib/auth-utils';
 import { lhref } from '@/lib/i18n/href';
@@ -53,66 +50,55 @@ export default function ResetPasswordScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ThemedView style={styles.inner}>
-        <ThemedText type="title">{t('auth.resetTitle')}</ThemedText>
-        {done ? (
-          <>
-            <ThemedText>{t('auth.resetDone')}</ThemedText>
-            <Button
-              title={t('auth.backToSignIn')}
-              onPress={() => router.replace(lhref('/sign-in') as never)}
-            />
-          </>
-        ) : (
-          <>
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('auth.resetBody')}
+    <AuthScreen title={t('auth.resetTitle')} subtitle={t('auth.resetBody')}>
+      {done ? (
+        <>
+          <ThemedText>{t('auth.resetDone')}</ThemedText>
+          <Button
+            title={t('auth.backToSignIn')}
+            onPress={() => router.replace(lhref('/sign-in') as never)}
+            fullWidth
+          />
+        </>
+      ) : (
+        <>
+          <ThemedInput
+            label={t('auth.newPassword')}
+            placeholder={t('auth.newPassword')}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="new-password"
+            textContentType="newPassword"
+          />
+          <ThemedInput
+            label={t('auth.confirmPassword')}
+            placeholder={t('auth.confirmPassword')}
+            value={confirm}
+            onChangeText={setConfirm}
+            secureTextEntry
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="go"
+            onSubmitEditing={() => void handleSubmit()}
+          />
+          {error ? (
+            <ThemedText type="small" themeColor="danger">
+              {error}
             </ThemedText>
-            <ThemedInput
-              placeholder={t('auth.newPassword')}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="new-password"
-              textContentType="newPassword"
-            />
-            <ThemedInput
-              placeholder={t('auth.confirmPassword')}
-              value={confirm}
-              onChangeText={setConfirm}
-              secureTextEntry
-              autoComplete="new-password"
-              textContentType="newPassword"
-            />
-            {error && <ThemedText style={styles.error}>{error}</ThemedText>}
-            <Button
-              title={loading ? t('common.loading') : t('auth.resetPassword')}
-              onPress={handleSubmit}
-              loading={loading}
-              disabled={loading}
-            />
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('auth.resetExpiry')}
-            </ThemedText>
-          </>
-        )}
-      </ThemedView>
-    </SafeAreaView>
+          ) : null}
+          <Button
+            title={loading ? t('common.loading') : t('auth.resetPassword')}
+            onPress={handleSubmit}
+            loading={loading}
+            disabled={loading}
+            fullWidth
+          />
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('auth.resetExpiry')}
+          </ThemedText>
+        </>
+      )}
+    </AuthScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center' },
-  inner: {
-    width: '100%',
-    maxWidth: 460,
-    alignSelf: 'center',
-    padding: Spacing.four,
-    gap: Spacing.three,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
-    borderColor: 'rgba(128,128,128,0.28)',
-  },
-  error: { color: 'red' },
-});

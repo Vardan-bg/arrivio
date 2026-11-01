@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable } from 'react-native';
 import { router } from 'expo-router';
 
+import { AuthScreen } from '@/components/auth-screen';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
-import { Spacing } from '@/constants/theme';
 import { requestPasswordReset } from '@/lib/api/auth';
 import { authErrorMessage } from '@/lib/auth-utils';
 import { lhref } from '@/lib/i18n/href';
@@ -39,62 +37,51 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ThemedView style={styles.inner}>
-        <ThemedText type="title">{t('auth.forgotTitle')}</ThemedText>
-        {sent ? (
-          <>
-            <ThemedText>{t('auth.forgotSent')}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('auth.forgotSentHint')}
+    <AuthScreen title={t('auth.forgotTitle')} subtitle={t('auth.forgotBody')}>
+      {sent ? (
+        <>
+          <ThemedText>{t('auth.forgotSent')}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('auth.forgotSentHint')}
+          </ThemedText>
+          <Button
+            title={t('auth.backToSignIn')}
+            onPress={() => router.replace(lhref('/sign-in') as never)}
+            fullWidth
+          />
+        </>
+      ) : (
+        <>
+          <ThemedInput
+            label={t('auth.email')}
+            placeholder={t('auth.email')}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            autoComplete="email"
+            textContentType="emailAddress"
+            autoCorrect={false}
+            returnKeyType="go"
+            onSubmitEditing={() => void handleSubmit()}
+          />
+          {error ? (
+            <ThemedText type="small" themeColor="danger">
+              {error}
             </ThemedText>
-            <Button
-              title={t('auth.backToSignIn')}
-              onPress={() => router.replace(lhref('/sign-in') as never)}
-            />
-          </>
-        ) : (
-          <>
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('auth.forgotBody')}
-            </ThemedText>
-            <ThemedInput
-              placeholder={t('auth.email')}
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              autoComplete="email"
-              textContentType="emailAddress"
-            />
-            {error && <ThemedText style={styles.error}>{error}</ThemedText>}
-            <Button
-              title={loading ? t('common.loading') : t('auth.sendResetLink')}
-              onPress={handleSubmit}
-              loading={loading}
-              disabled={loading}
-            />
-            <Pressable onPress={() => router.replace(lhref('/sign-in') as never)}>
-              <ThemedText type="link">{t('auth.backToSignIn')}</ThemedText>
-            </Pressable>
-          </>
-        )}
-      </ThemedView>
-    </SafeAreaView>
+          ) : null}
+          <Button
+            title={loading ? t('common.loading') : t('auth.sendResetLink')}
+            onPress={handleSubmit}
+            loading={loading}
+            disabled={loading}
+            fullWidth
+          />
+          <Pressable onPress={() => router.replace(lhref('/sign-in') as never)}>
+            <ThemedText type="link">{t('auth.backToSignIn')}</ThemedText>
+          </Pressable>
+        </>
+      )}
+    </AuthScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center' },
-  inner: {
-    width: '100%',
-    maxWidth: 460,
-    alignSelf: 'center',
-    padding: Spacing.four,
-    gap: Spacing.three,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
-    borderColor: 'rgba(128,128,128,0.28)',
-  },
-  error: { color: 'red' },
-});
