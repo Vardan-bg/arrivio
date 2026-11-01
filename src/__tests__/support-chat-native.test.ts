@@ -22,11 +22,11 @@ afterEach(() => jest.useRealTimers());
 
 it('shows a native bubble without the SDK and rejects Expo Go and builds missing Crisp safely', async () => {
   await supportChat.show('en');
-  await expect(supportChat.open('en')).rejects.toThrow('support_build_required');
+  await expect(supportChat.open('en')).rejects.toThrow('support_build_required:expo-go');
   expect(sdk.configure).not.toHaveBeenCalled();
   Object.assign(Constants, { appOwnership: null });
   jest.mocked(requireOptionalNativeModule).mockReturnValue(null);
-  await expect(supportChat.open('en')).rejects.toThrow('support_build_required');
+  await expect(supportChat.open('en')).rejects.toThrow('support_build_required:no-native-module');
   expect(requireOptionalNativeModule).toHaveBeenCalledWith('ExpoCrispSdk');
   expect(sdk.configure).not.toHaveBeenCalled();
   jest.mocked(requireOptionalNativeModule).mockReturnValue({} as never);

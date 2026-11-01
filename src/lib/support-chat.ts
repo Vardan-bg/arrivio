@@ -7,6 +7,23 @@ import { supportVisitorId } from '@/lib/support-visitor';
 let sdk: typeof import('crisp-sdk-react-native') | undefined;
 let needsReset = false;
 let activeIdentity: string | null | undefined;
+
+/**
+ * The Crisp Android SDK keeps strong references to the event/logger bridges of
+ * the first module instance that registered them, and `removeLogger` does not
+ * exist. After a JS reload that bridge points at the previous runtime, whose
+ * expo module registry is already empty, so the first native call can fail with:
+ *   IllegalArgumentException: Cannot create an event emitter for module class
+ *   expo.modules.crispsdk.ExpoCrispSdkModule that isn't present in the module
+ *   registry. Available modules: [].
+ * Whether it does depends on whether the stale bridge already emitted before the
+ * reload, so this is intermittent. A rebuilt app recovers; this maps the cause to
+ * an honest "restart the app" instead of a generic unavailable message.
+ */
+function isStaleNativeModuleError(error: unknown) {
+  return /isn't present in the module registry/i.test((error as Error)?.message ?? '');
+}
+
 const accountSync = createSupportAccountSync({
   sessionId: () => sdk?.getSessionIdentifier() ?? null,
   setToken: (token) => sdk?.setSessionString('attndio-context', token),
@@ -22,17 +39,26 @@ export const supportChat = {
   },
   async open(locale: string) {
     accountSync.setLocale(locale);
-    if (Constants.appOwnership === 'expo') throw new Error('support_build_required');
+    // Reason codes keep the failure diagnosable: the UI shows one localized
+    // sentence, so "chat unavailable" alone cannot tell an Expo Go session
+    // (no native module is possible there) from an installed build that
+    // predates the module or from a failed identity request.
+    if (Constants.appOwnership === 'expo') throw new Error('support_build_required:expo-go');
     if (!sdk) {
       // A development build can predate the dependency too. Probe without
       // invoking Crisp's throwing module loader (which triggers Metro's overlay).
       if (!requireOptionalNativeModule('ExpoCrispSdk')) {
-        throw new Error('support_build_required');
+        throw new Error('support_build_required:no-native-module');
       }
       // Lazy require keeps Expo Go and existing development builds bootable.
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const loaded: typeof import('crisp-sdk-react-native') = require('crisp-sdk-react-native');
-      loaded.configure(CRISP_WEBSITE_ID);
+      try {
+        loaded.configure(CRISP_WEBSITE_ID);
+      } catch (error) {
+        if (isStaleNativeModuleError(error)) throw new Error('support_restart_required');
+        throw error;
+      }
       sdk = loaded;
     }
     const identity = await accountSync.identity();

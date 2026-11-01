@@ -9,5 +9,7 @@ jest.mock('crisp-sdk-react-native', () => {
 
 it('never imports the throwing SDK when an installed development build lacks Crisp', async () => {
   await expect(supportChat.show('en')).resolves.toBeUndefined();
-  await expect(supportChat.open('en')).rejects.toThrow('support_build_required');
+  await expect(supportChat.open('en')).rejects.toThrow(
+    'support_build_required:no-native-module',
+  );
 });

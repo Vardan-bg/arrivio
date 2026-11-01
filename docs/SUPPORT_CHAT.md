@@ -256,6 +256,29 @@ The native adapter probes `ExpoCrispSdk` with `requireOptionalNativeModule` befo
 importing the SDK, avoiding Expo's error overlay in builds that lack the module.
 Native chat uses the device language; web uses the app language at first open.
 
+**Diagnosing "chat could not open" on a device.** The user-facing sentence is the
+same for every failure, so the adapter carries a machine reason, shown under the
+copy in development builds only: `support_build_required:expo-go` (Expo Go can
+never load the native module), `support_build_required:no-native-module` (the
+installed binary predates the dependency), `support_unavailable` (the
+`/api/support/crisp/identity` request failed; signed-out chat never calls it, so a
+`signed-out` failure is always native) and `support_restart_required` (see below).
+
+**Android chat can die after a JS reload (vendor limitation).** Crisp's Android
+SDK keeps strong references to the event/logger bridges of the module instance
+that registered them first and offers no `removeLogger`; expo-modules-core
+destroys the previous runtime's module registry on reload. Whether that breaks
+the next `configure` depends on whether the stale bridge already emitted before
+the reload, so a reload usually works and occasionally fails with
+`IllegalArgumentException: Cannot create an event emitter for module class
+expo.modules.crispsdk.ExpoCrispSdkModule that isn't present in the module
+registry. Available modules: []`. JavaScript cannot unregister those bridges, so
+the adapter maps exactly that cause to `support_restart_required`: restart the
+app. Release builds are unaffected (a launch never reloads JavaScript; an OTA
+update applies on the next process start). Deliberately **not** patched: routing
+the vendor bridges through a static live-module holder would fix it, but it costs
+a `patch-package` dependency plus a native rebuild for a dev-only symptom.
+
 Unsigned-in chat is anonymous. Signed-in chat attaches the verified role/plan
 snapshot described above and restores the account's Crisp history across devices.
 `POST /api/support/crisp/identity` authenticates the app session and returns only

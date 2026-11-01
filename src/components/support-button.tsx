@@ -14,7 +14,7 @@ export function SupportButton() {
   const theme = useTheme();
   const { isLoading } = useAuth();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <View>
@@ -29,21 +29,25 @@ export function SupportButton() {
         loading={busy}
         onPress={async () => {
           setBusy(true);
-          setError(false);
+          setError(null);
           try {
             await open(i18n.resolvedLanguage ?? i18n.language);
-          } catch {
-            setError(true);
+          } catch (cause) {
+            // The localized copy is the same for every failure mode; keep the
+            // machine reason (`support_build_required:expo-go`,
+            // `support_build_required:no-native-module`, `support_unavailable`)
+            // visible in development so a phone test is diagnosable.
+            setError(__DEV__ ? ((cause as Error)?.message ?? 'support_unavailable') : '');
           } finally {
             setBusy(false);
           }
         }}
       />
       <Modal
-        visible={error}
+        visible={error !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setError(false)}
+        onRequestClose={() => setError(null)}
       >
         <View
           style={{
@@ -64,10 +68,15 @@ export function SupportButton() {
             }}
           >
             <ThemedText accessibilityRole="alert">{t('support.unavailable')}</ThemedText>
+            {error ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {error}
+              </ThemedText>
+            ) : null}
             <Button
               title={t('support.close')}
               variant="secondary"
-              onPress={() => setError(false)}
+              onPress={() => setError(null)}
             />
           </View>
         </View>
