@@ -158,33 +158,40 @@ PKCE); the legacy bot-token `hash` flow is gone.
   or production build (`npm run start:client`); on Expo Go the browser opens and
   the app never receives the callback.
 
-## Local HTTPS tunnel (ngrok)
+## Local HTTPS origin (dev host / Tailscale, ngrok fallback)
 
-The local backend can expose one HTTPS origin to every provider and to a
-phone/dev-client, which is the only way to test Apple/LinkedIn locally (they
-reject `http://localhost`) and to let a phone receive the callback:
+OAuth needs an `https` callback that the **device running the browser** can
+reach (the provider only redirects the browser; its servers never call the
+callback). The dev host already gives that: `npm run dev:host` serves
+`https://pc.tail45dfdb.ts.net` with a valid certificate and proxies `/api` to
+`localhost:3000`, so it works for the web app, a phone on the tailnet and
+Apple/LinkedIn (which reject `http://localhost`).
 
-1. Start the agent (free static domain; the tunnel dies with the machine):
-   ```sh
-   ngrok http 3000 --url=kilogram-acorn-sphinx.ngrok-free.dev
-   ```
+1. Start the dev host (`npm run dev:host`) and the backend/Metro.
 2. In `backend/.env.local`:
    ```dotenv
-   OAUTH_CALLBACK_BASE_URL=https://kilogram-acorn-sphinx.ngrok-free.dev
+   APP_WEB_URL=https://pc.tail45dfdb.ts.net
+   OAUTH_CALLBACK_BASE_URL=https://pc.tail45dfdb.ts.net
    ```
 3. Register that exact callback in each provider dashboard (Google redirect
    URI, Telegram Login Widget allowed URLs, LinkedIn redirect URL, Apple return
    URL when it exists):
-   `https://kilogram-acorn-sphinx.ngrok-free.dev/api/auth/oauth/<provider>/callback`
+   `https://pc.tail45dfdb.ts.net/api/auth/oauth/<provider>/callback`
 4. Restart the backend (config is read at startup) and reload the app (the
-   provider list is cached per session). The app's own API origin can stay on
-   the LAN/Tailscale host — only the callback base needs the tunnel.
+   provider list is cached per session). The app returns to `APP_WEB_URL`, so
+   open it at the same origin.
 
-The free plan shows a one-time browser warning per browser session on the
-callback URL. "Visit Site" keeps the full URL (including `code`/`state`), so the
-flow continues; verify it if a callback ever looks like it lost its query.
-Server-to-server requests (provider token exchange, Crisp webhooks) do not see
-the warning. If the tunnel answers `ERR_NGROK_3200`, the agent is not running.
+**Fallback: ngrok** — use it if the dev host/Tailscale is unavailable. Start
+`ngrok http 3000 --url=kilogram-acorn-sphinx.ngrok-free.dev`, set
+`OAUTH_CALLBACK_BASE_URL=https://kilogram-acorn-sphinx.ngrok-free.dev` and
+register that callback too. The free plan shows a one-time browser warning per
+browser session; "Visit Site" keeps the full URL (including `code`/`state`).
+Server-to-server requests (token exchange, Crisp webhooks) do not see it. An
+`ERR_NGROK_3200` answer means the agent is not running.
+
+The app's own API origin can stay on the LAN host; only the callback base and
+`APP_WEB_URL` need the HTTPS origin for the round trip to land where the app is
+open.
 
 ## Manual verification (local plane)
 
