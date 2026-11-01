@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PublicLink } from '@/components/public-link';
 import { OrganizationProfile } from '@/components/public/organization-profile';
+import { ShareRow } from '@/components/share-row';
 import { NoIndexHead } from '@/components/no-index-head';
 import { SeoData, SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
@@ -21,6 +22,7 @@ import {
 } from '@/lib/public/entities';
 import { generateSeo } from '@/lib/seo/generator';
 import { faqJsonLd } from '@/lib/seo/jsonld';
+import { localizedUrl } from '@/lib/seo/site';
 import {
   DiscoveryQuestions,
   publicDiscoveryContent,
@@ -96,6 +98,11 @@ export default function PublicOrganizationPage() {
       <ScrollView contentContainerStyle={styles.content}>
         <OrganizationProfile org={org} locale={locale} />
         <DiscoveryQuestions {...content} />
+        <ShareRow
+          url={localizedUrl(locale, `/org/${org.id}`)}
+          title={text.name}
+          description={text.description}
+        />
         <PublicLink href={lhref('/browse', locale)} label={t('browse.title')}>
           <ThemedText type="linkPrimary">{t('browse.title')}</ThemedText>
         </PublicLink>

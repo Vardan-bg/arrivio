@@ -211,6 +211,46 @@ describe('generateSeo', () => {
     ).toBe(true);
   });
 
+  it('declares structured-data image dimensions when Storage resizes the cover', () => {
+    const original = process.env.EXPO_PUBLIC_SUPABASE_URL;
+    process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://proj.supabase.co';
+    try {
+      jest.isolateModules(() => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const fresh = require('@/lib/seo/generator') as typeof import('@/lib/seo/generator');
+        const meta = fresh.generateSeo({
+          entity: {
+            kind: 'queue',
+            queue: queue({
+              cover_image_url:
+                'https://proj.supabase.co/storage/v1/object/public/queue-covers/u/1.jpg',
+            }),
+          },
+          locale: 'en',
+          availableLocales: AVAILABLE,
+        });
+        const image = meta.jsonLd[0].image as { url: string; width?: number; height?: number };
+        expect(image.url).toBe(
+          'https://proj.supabase.co/storage/v1/render/image/public/queue-covers/u/1.jpg?width=1200&height=630&resize=cover',
+        );
+        expect(image.width).toBe(1200);
+        expect(image.height).toBe(630);
+      });
+    } finally {
+      process.env.EXPO_PUBLIC_SUPABASE_URL = original;
+    }
+
+    // An external cover is not resized, so its own size stays unknown.
+    const external = generateSeo({
+      entity: { kind: 'queue', queue: queue({ cover_image_url: 'https://cdn.example.com/c.jpg' }) },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    const image = external.jsonLd[0].image as { url: string; width?: number };
+    expect(image.url).toBe('https://cdn.example.com/c.jpg');
+    expect(image.width).toBeUndefined();
+  });
+
   it('emits opening hours for a queue (hoursAvailable) and an event place', () => {
     const q = generateSeo({
       entity: { kind: 'queue', queue: queue({ working_hours: HOURS }) },
@@ -289,6 +329,18 @@ describe('generateSeo', () => {
     expect(types).toContain('WebPage');
     expect(types).toContain('WebSite');
     expect(meta.og.image).toBe(`${SITE_URL}/og-default.png`);
+    // The brand card is a real 1200x630 asset, so its node declares the size too.
+    const page = meta.jsonLd.find((n) => n['@type'] === 'WebPage');
+    expect(page?.primaryImageOfPage).toEqual({
+      '@type': 'ImageObject',
+      url: `${SITE_URL}/og-default.png`,
+      width: 1200,
+      height: 630,
+    });
+    const site = meta.jsonLd.find((n) => n['@type'] === 'WebSite');
+    const publisher = site?.publisher as { logo: { width?: number; height?: number } };
+    expect(publisher.logo.width).toBe(1200);
+    expect(publisher.logo.height).toBe(630);
   });
 
   it('emits a CollectionPage for a category', () => {

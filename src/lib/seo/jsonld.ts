@@ -7,6 +7,7 @@ import type {
 } from '@/lib/public/entities';
 import { SITE_URL, localizedUrl } from '@/lib/seo/site';
 import { publicHttpUrl } from '@/lib/discoverability';
+import { OG_IMAGE_SIZE, isOgSized, ogImageUrl } from '@/lib/images/variants';
 import { normalizeStorageUrl } from '@/lib/storage-url';
 
 const SITE_NAME = 'attnd.io';
@@ -18,6 +19,24 @@ function imageObject(url: string | null | undefined, caption?: string): JsonLd |
   const resolved = normalizeStorageUrl(url);
   if (!resolved) return undefined;
   return { '@type': 'ImageObject', url: resolved, ...(caption ? { caption } : {}) };
+}
+
+/**
+ * Cover image for structured data. Uses the same Supabase `render/image` crop as
+ * `og:image`, so the 1200x630 size is known and declared; an external cover
+ * keeps its original URL and its (unknown) own size.
+ */
+function coverImageObject(url: string | null | undefined, caption?: string): JsonLd | undefined {
+  const resolved = ogImageUrl(normalizeStorageUrl(url));
+  if (!resolved) return undefined;
+  return {
+    '@type': 'ImageObject',
+    url: resolved,
+    ...(isOgSized(resolved)
+      ? { width: OG_IMAGE_SIZE.width, height: OG_IMAGE_SIZE.height }
+      : {}),
+    ...(caption ? { caption } : {}),
+  };
 }
 
 function postalAddress(source: {
@@ -184,8 +203,8 @@ export function queueJsonLd(
     ...(provider ? { provider } : {}),
     ...(areaServed(text) ? { areaServed: areaServed(text) } : {}),
     ...(hours ? { hoursAvailable: hours } : {}),
-    ...(imageObject(queue.cover_image_url, name)
-      ? { image: imageObject(queue.cover_image_url, name) }
+    ...(coverImageObject(queue.cover_image_url, name)
+      ? { image: coverImageObject(queue.cover_image_url, name) }
       : {}),
     ...(offers(queue, url, locale) ? { offers: offers(queue, url, locale) } : {}),
     inLanguage: locale,
@@ -231,8 +250,8 @@ export function eventJsonLd(
     ...(event.previous_starts_at ? { previousStartDate: event.previous_starts_at } : {}),
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     url: localizedUrl(locale, `/events/${event.id}`),
-    ...(imageObject(q?.cover_image_url, name)
-      ? { image: imageObject(q?.cover_image_url, name) }
+    ...(coverImageObject(q?.cover_image_url, name)
+      ? { image: coverImageObject(q?.cover_image_url, name) }
       : {}),
     ...(place ? { location: place } : {}),
     ...(orgText?.name
@@ -286,7 +305,7 @@ export function webSiteJsonLd(locale: string): JsonLd {
       '@type': 'Organization',
       name: SITE_NAME,
       url: SITE_URL,
-      logo: { '@type': 'ImageObject', url: DEFAULT_OG_IMAGE },
+      logo: { '@type': 'ImageObject', url: DEFAULT_OG_IMAGE, ...OG_IMAGE_SIZE },
     },
   };
 }
@@ -307,6 +326,6 @@ export function webPageJsonLd(
     url: localizedUrl(locale, path),
     inLanguage: locale,
     isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: SITE_URL },
-    primaryImageOfPage: { '@type': 'ImageObject', url: DEFAULT_OG_IMAGE },
+    primaryImageOfPage: { '@type': 'ImageObject', url: DEFAULT_OG_IMAGE, ...OG_IMAGE_SIZE },
   };
 }

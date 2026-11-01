@@ -521,11 +521,16 @@
         "src/components/region-confirmation.tsx",
         "src/components/location-chip.tsx",
         "src/contexts/location.tsx",
-        "src/app/[locale]/news/[id].tsx"
+        "src/app/[locale]/news/[id].tsx",
+        "src/components/share-row.tsx",
+        "src/app/[locale]/events/[id].tsx"
       ],
       "steps": [
         {
           "text": "attnd.io helps people book visits to local services and reserve places at events. For example, you can choose an appointment time at a clinic, salon or office, or RSVP to an event."
+        },
+        {
+          "text": "Public service and organization pages have a Share section with X, Facebook, WhatsApp, Telegram and email, plus Copy link. On a phone, More… opens the system share sheet. Event pages can also show a QR code for the public event link, which is useful on printed posters or at a venue entrance."
         },
         {
           "text": "Organizers use it to manage bookings, event registrations and attendance. Staff can help serve booked visitors or check people in."

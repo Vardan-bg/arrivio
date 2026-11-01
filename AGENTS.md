@@ -348,6 +348,35 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
+### SEO image dimensions + sharing on queue/org/event (2026-11-01)
+
+Closed the local half of `TASKS.md` §L; the hosting/GSC and Apple/Play deep-link items stay
+external.
+
+- **Structured data image size.** `coverImageObject` in `src/lib/seo/jsonld.ts` runs the stored
+  cover through the same `ogImageUrl` 1200×630 Supabase `render/image` crop as `og:image` and
+  declares `width`/`height` **only when the render endpoint produced it** — an external cover
+  keeps its own URL and no size claim. `OG_IMAGE_SIZE` now lives in
+  `src/lib/images/variants.ts` (generator + JSON-LD share it). The brand-card nodes
+  (`WebSite.publisher.logo`, `WebPage.primaryImageOfPage`) declare the real 1200×630 asset too.
+  Note: `variants.ts` reads `EXPO_PUBLIC_SUPABASE_URL` at module scope, so the dimension test
+  uses `jest.isolateModules` with the env set (same pattern as `og-image.test.ts`).
+- **ShareRow everywhere.** The events share card now also renders on the loaded queue page
+  (before the ticket/booking block) and on the org page (after discovery/FAQ). A native-only
+  "More…" chip calls RN `Share.share({ message, url, title })`; web omits it, so SSG and
+  hydration match. The event Share block gained a "Show event QR" toggle that renders the public
+  event URL via `QRCodeDisplay` for posters/at-venue use — the post-RSVP check-in QR is separate.
+- Queue/event SSG preview branches stay as before (crawlable links only); the share/QR controls
+  live in the interactive branches, while the org page (which renders its snapshot directly)
+  includes ShareRow in the prerendered HTML.
+- Regression: `src/__tests__/seo-generator.test.ts` (cover → render URL + 1200/630, external
+  cover keeps no dimensions, brand-card nodes), full client suite 956, `tsc`, `eslint`,
+  `npm run build:web` (local DB). Knowledge: `app-overview` gained a sharing step; the six
+  affected guides + product reviewed; bundle rebuilt.
+- **Local build gotcha:** the LAN/Tailscale Supabase host (`pc.tail45dfdb.ts.net:54321`) fails
+  the SSG fetch with `self-signed certificate in certificate chain`. Build against
+  `EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` (process env overrides `.env.local`).
+
 ### Personal queues: account analytics, visibility contract, short alias (2026-11-01)
 
 Closed the G6/G8/G9 tails for queues without an organization.

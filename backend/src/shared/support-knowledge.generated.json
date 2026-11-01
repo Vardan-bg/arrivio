@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "0b3b9e9cc975a1492576d8e5f00010885f0559df472cd1fc0c52d49accb1ad27",
-  "contentRevision": "61db5f501e4e255b487ae1089d834be4954086a171385e25506bfbece32f582c",
+  "sourceRevision": "a50870308ad089fe0dccdfc7524b95213319b83795a2599b3f56826c323b8de9",
+  "contentRevision": "e0408da34873b369b4c96534acd85d3021fdbcf20e81ec355fcea04179197a23",
   "coverage": {
     "approvedGuides": 20,
     "discoveredPages": 71
@@ -530,6 +530,9 @@
           "text": "attnd.io helps people book visits to local services and reserve places at events. For example, you can choose an appointment time at a clinic, salon or office, or RSVP to an event."
         },
         {
+          "text": "Public service and organization pages have a Share section with X, Facebook, WhatsApp, Telegram and email, plus Copy link. On a phone, More… opens the system share sheet. Event pages can also show a QR code for the public event link, which is useful on printed posters or at a venue entrance."
+        },
+        {
           "text": "Organizers use it to manage bookings, event registrations and attendance. Staff can help serve booked visitors or check people in."
         },
         {
@@ -548,12 +551,14 @@
       ],
       "labels": {},
       "evidence": [
+        "src/app/[locale]/events/[id].tsx",
         "src/app/[locale]/features.tsx",
         "src/app/[locale]/index.tsx",
         "src/app/[locale]/news/[id].tsx",
         "src/components/editorial-feed.tsx",
         "src/components/location-chip.tsx",
         "src/components/region-confirmation.tsx",
+        "src/components/share-row.tsx",
         "src/contexts/location.tsx",
         "src/i18n/locales/en.json",
         "src/lib/public/discovery.ts",

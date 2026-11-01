@@ -1,6 +1,6 @@
 import { organizationIndexable, queueIndexable, eventIndexable } from '@/lib/seo/eligibility';
 import { isRtl } from '@/lib/i18n/languages';
-import { isOgSized, ogImageUrl } from '@/lib/images/variants';
+import { OG_IMAGE_SIZE, isOgSized, ogImageUrl } from '@/lib/images/variants';
 import {
   localizeByName,
   type PublicEvent,
@@ -291,8 +291,6 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
 }
 
 type OgImage = { url: string; width?: number; height?: number };
-
-const OG_IMAGE_SIZE = { width: 1200, height: 630 };
 
 /** Cover-derived image when the entity has one; brand card otherwise. */
 function ogImageFor(entity: SeoEntity): OgImage {

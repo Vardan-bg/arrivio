@@ -376,6 +376,8 @@
     "phoneOptional": "Phone (optional)",
     "confirmed": "Registration confirmed",
     "showQr": "Show this QR code at check-in.",
+    "shareQr": "Show event QR",
+    "scanToOpen": "Scan to open this event.",
     "recoveryCode": "Recovery code",
     "saveCodeHint": "Keep recovery code available if camera scan fails.",
     "eventPast": "This event has already taken place.",
@@ -1391,7 +1393,8 @@
     "title": "Share",
     "email": "Email",
     "copyLink": "Copy link",
-    "copied": "Copied"
+    "copied": "Copied",
+    "more": "More…"
   },
   "monitor": {
     "signInTitle": "Monitor Sign In",

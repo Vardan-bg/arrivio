@@ -778,7 +778,12 @@ fallback, runtime UI localization and social share row landed in the multilingua
   `openingHoursSpecification` only on `Place`, while `hoursAvailable` is `Service`'s own property —
   and as `openingHoursSpecification` on the event's `Place` location. Live: 16/72 queues have
   hours set; the rest emit nothing.
-- **`ImageObject` width/height** for covers — better image indexing.
+- ~~**`ImageObject` width/height**~~ **Done.** Queue and event structured data now use the same
+  1200×630 Supabase `render/image` crop as `og:image` (emitted only when Storage produced it, so
+  an external cover keeps its own URL and no declared size), and the nodes carry
+  `width`/`height`. The brand card nodes (WebPage `primaryImageOfPage`, WebSite publisher logo)
+  declare the real 1200×630 asset size too. `OG_IMAGE_SIZE` lives in
+  `src/lib/images/variants.ts` so generator and JSON-LD cannot drift.
 - **`priceRange`** on orgs/services; **`sameAs`** social profiles (need fields).
 - **Google Search Console**: verify the domain, submit `sitemap.xml`, validate with the Rich
   Results Test. **Prerequisite done:** `build:web` now refuses to export with a localhost/missing
@@ -799,10 +804,17 @@ fallback, runtime UI localization and social share row landed in the multilingua
   Storage-resized cover; an external cover URL keeps its own unknown size) and
   `twitter:card: summary_large_image`. WhatsApp/Telegram cache previews, so a replaced cover needs
   a re-scrape before it shows.
-- Add `ShareRow` to **queue** and **org** pages (events done).
-- **Native system share sheet** ("More…" → `Share.share({ url, message })`) — covers networks with
-  no URL intents (Instagram, TikTok).
-- **Event QR** ("Show QR", `QRCodeDisplay` exists) for offline/at-venue sharing.
+- ~~**ShareRow on queue and org pages**~~ **Done.** The same card used by events now renders on
+  the loaded queue page (next to the booking/ticket block) and on the organization page (after
+  the FAQ/discovery block). The org page is prerendered, so the share card is in the SSG HTML;
+  the queue SSG preview branch stays link-only because the interactive page replaces it once
+  data loads.
+- ~~**Native system share sheet**~~ **Done.** `ShareRow` gained a native-only "More…" chip using
+  React Native's `Share.share({ message, url, title })`, covering networks without a share-URL
+  intent (Instagram, TikTok). Web never renders it (`Platform.OS` check), so SSG/hydration match.
+- ~~**Event QR**~~ **Done.** The event page's Share block has a "Show event QR" toggle that renders
+  the public event URL through `QRCodeDisplay` for printed posters / at-venue sharing. The
+  existing post-RSVP check-in QR is unchanged.
 
 **Deep links (started)**
 - `app.json` has iOS `associatedDomains` (`applinks:attnd.io`) and Android `intentFilters`
@@ -828,10 +840,10 @@ fallback, runtime UI localization and social share row landed in the multilingua
 - `going_count` is trigger-maintained on `attendance_registrations`; the trigger recomputes only
   the row's own occurrence, so an `UPDATE ... SET occurrence_id` (manual SQL — no app path does
   this) would leave the old occurrence stale.
-- Structured data `image` uses the **raw** cover URL while `og:image` uses the Supabase
-  `render/image` 1200×630 crop. Intentional: social cards want the fixed crop, schema/image
-  search wants the original. (If we ever add `ImageObject` width/height, switch this one to the
-  render URL so the dimensions are knowable.)
+- Structured data `image` now uses the same **Supabase `render/image` 1200×630 crop** as
+  `og:image`, with declared `width`/`height`. External covers stay unmodified (their actual size
+  is unknown, so no dimensions are claimed). Schema image search gets a predictable crop instead
+  of an arbitrary original.
 
 ---
 

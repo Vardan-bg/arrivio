@@ -119,6 +119,7 @@ export default function AttendanceEventScreen() {
   const [phone, setPhone] = useState('');
   const [rsvpStatus, setRsvpStatus] = useState<'going' | 'maybe'>('going');
   const [refreshing, setRefreshing] = useState(false);
+  const [showShareQr, setShowShareQr] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -462,11 +463,24 @@ export default function AttendanceEventScreen() {
             )
           }
         />
-        <ShareRow
-          url={localizedUrl(locale, `/events/${occurrence.id}`)}
-          title={occurrence.queueName}
-          description={occurrence.description}
-        />
+        <View style={styles.shareBlock}>
+          <ShareRow
+            url={localizedUrl(locale, `/events/${occurrence.id}`)}
+            title={occurrence.queueName}
+            description={occurrence.description}
+          />
+          <Button
+            title={t('attendance.shareQr')}
+            variant="secondary"
+            onPress={() => setShowShareQr((value) => !value)}
+          />
+          {showShareQr && (
+            <ThemedView style={styles.qrBlock}>
+              <QRCodeDisplay data={localizedUrl(locale, `/events/${occurrence.id}`)} size={220} />
+              <ThemedText type="small">{t('attendance.scanToOpen')}</ThemedText>
+            </ThemedView>
+          )}
+        </View>
         <EntitySeo
           kind="event"
           id={id}
@@ -487,6 +501,7 @@ const styles = StyleSheet.create({
   titleBlock: { gap: Spacing.half },
   choiceRow: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
   qrBlock: { alignItems: 'center', gap: Spacing.one },
+  shareBlock: { gap: Spacing.two },
   recovery: { alignItems: 'center', gap: Spacing.half },
   error: { color: '#b91c1c' },
 });

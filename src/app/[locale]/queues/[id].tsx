@@ -25,6 +25,8 @@ import { registerForPush } from '@/lib/push';
 import { EntitySeo } from '@/components/public/entity-seo';
 import { PublicLink } from '@/components/public-link';
 import { PublicShell } from '@/components/public/public-shell';
+import { ShareRow } from '@/components/share-row';
+import { localizedUrl } from '@/lib/seo/site';
 import {
   localizeByName,
   primeQueuePages,
@@ -343,6 +345,11 @@ export default function UserQueueScreen() {
             />
           </View>
         )}
+        <ShareRow
+          url={localizedUrl(locale, `/queues/${queue.id}`)}
+          title={queue.name ?? ''}
+          description={queue.description}
+        />
         <EntitySeo kind="queue" id={id} locale={locale} showAnswers />
       </RefreshableScrollView>
     </SafeAreaView>

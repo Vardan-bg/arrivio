@@ -50,9 +50,9 @@ AGENTS.md → "Editor AI is draft-only".
 | 8 Translation automation | **done for UI locale files** (`en.json` → any language, published to Storage, K1); AI translation of *entity content* still open |
 
 **Left** (full list in `TASKS.md` §L): hosting + Google Search Console, `SearchAction`,
-`ImageObject` dimensions, `priceRange`/`sameAs`, ShareRow on queue/org pages, native
-share sheet, deep-link Apple Team ID / Play SHA-256, and the `.well-known`
-Content-Type entry for the chosen host.
+`priceRange`/`sameAs`, deep-link Apple Team ID / Play SHA-256, and the `.well-known`
+Content-Type entry for the chosen host. `ImageObject` dimensions, ShareRow on queue/org,
+the native share sheet and the event QR are done.
 
 ---
 

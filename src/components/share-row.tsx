@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { copyText } from '@/lib/clipboard';
-import { Link2, Mail, MessageCircle, Send } from 'lucide-react-native';
+import { Link2, Mail, MessageCircle, Send, Share2 } from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -50,6 +50,19 @@ export function ShareRow({
     setTimeout(() => setCopied(false), 1500);
   }
 
+  /** Native OS sheet — the only path to apps without a share-URL intent. */
+  async function systemShare() {
+    try {
+      await Share.share({
+        message: description ? `${title}\n\n${description}\n\n${url}` : `${title}\n\n${url}`,
+        url,
+        title,
+      });
+    } catch {
+      /* Dismissed, or the platform has no share handler. */
+    }
+  }
+
   function icon(kind?: ShareTarget['icon']) {
     if (kind === 'chat') return <MessageCircle size={14} color={theme.text} />;
     if (kind === 'send') return <Send size={14} color={theme.text} />;
@@ -82,6 +95,16 @@ export function ShareRow({
             {copied ? t('share.copied', 'Copied') : t('share.copyLink', 'Copy link')}
           </ThemedText>
         </Pressable>
+        {Platform.OS !== 'web' && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={systemShare}
+            style={[styles.chip, { borderColor: theme.border }]}
+          >
+            <Share2 size={14} color={theme.text} />
+            <ThemedText type="small">{t('share.more', 'More…')}</ThemedText>
+          </Pressable>
+        )}
       </View>
     </View>
   );
