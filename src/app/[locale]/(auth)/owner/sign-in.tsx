@@ -2,10 +2,11 @@ import { lhref } from '@/lib/i18n/href';
 import { monitorRedirectPath } from '@/lib/auth-redirect';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, type TextInput } from 'react-native';
+import { type TextInput } from 'react-native';
 
-import { AuthScreen } from '@/components/auth-screen';
+import { AuthLinks, AuthScreen, AuthSwitch } from '@/components/auth-screen';
 import { Button } from '@/components/button';
+import { LegalFooter } from '@/components/legal-footer';
 import { SocialAuthButtons } from '@/components/social-auth-buttons';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
@@ -43,9 +44,13 @@ export default function BusinessLoginScreen() {
   }
 
   return (
-    <AuthScreen title={t('role.adminAccess')} subtitle={t('role.adminHint')} back>
+    <AuthScreen
+      title={t('role.adminAccess')}
+      subtitle={t('role.adminHint')}
+      back
+      footer={<LegalFooter compact />}
+    >
       <ThemedInput
-        label={t('auth.email')}
         placeholder={t('auth.email')}
         value={email}
         onChangeText={setEmail}
@@ -60,7 +65,6 @@ export default function BusinessLoginScreen() {
       />
       <ThemedInput
         ref={passwordRef}
-        label={t('auth.password')}
         placeholder={t('auth.password')}
         value={password}
         onChangeText={setPassword}
@@ -90,13 +94,26 @@ export default function BusinessLoginScreen() {
         onError={(code) => setError(authErrorCodeMessage(code, t))}
       />
 
-      <Pressable onPress={() => router.push(lhref('/forgot-password') as any)}>
-        <ThemedText type="link">{t('auth.forgotPassword')}</ThemedText>
-      </Pressable>
+      <AuthLinks
+        items={[
+          {
+            label: t('auth.forgotPassword'),
+            onPress: () => router.push(lhref('/forgot-password') as any),
+          },
+          {
+            label: t('role.registerAsOwner'),
+            onPress: () => router.push(lhref('/owner/register') as any),
+          },
+        ]}
+      />
 
-      <Pressable onPress={() => router.push(lhref('/owner/register') as any)}>
-        <ThemedText type="linkPrimary">{t('role.registerAsOwner')}</ThemedText>
-      </Pressable>
+      <AuthSwitch
+        question={t('auth.personalAccount')}
+        action={{
+          label: t('auth.personalSignIn'),
+          onPress: () => router.push(lhref('/sign-in') as any),
+        }}
+      />
     </AuthScreen>
   );
 }

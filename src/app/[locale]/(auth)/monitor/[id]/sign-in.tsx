@@ -94,7 +94,6 @@ export default function MonitorSignInScreen() {
       ) : null}
 
       <ThemedInput
-        label={t('auth.email')}
         accessibilityLabel={t('auth.email')}
         value={email}
         onChangeText={setEmail}
@@ -109,7 +108,6 @@ export default function MonitorSignInScreen() {
       />
       <ThemedInput
         ref={passwordRef}
-        label={t('auth.password')}
         accessibilityLabel={t('auth.password')}
         value={password}
         onChangeText={setPassword}

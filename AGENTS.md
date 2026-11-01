@@ -400,15 +400,21 @@ the session token; there is no Supabase Auth usage here).
 
 - Shared `AuthScreen` (`src/components/auth-screen.tsx`): SafeAreaView +
   KeyboardAvoidingView + ScrollView, so every form scrolls on short screens and
-  the keyboard never hides the CTA/legal footer; on web ≥900px it pairs the form
-  card with a brand/aside column instead of a narrow centered box.
+  the keyboard never hides the CTA; on web ≥900px it pairs the form card with a
+  brand/aside column instead of a narrow centered box.
+- Compact form rules: placeholders only (no field labels), one row of icon-only
+  social buttons, text actions on one line (`Forgot password? · Create account`)
+  and role switches (`Personal account? Personal sign-in`, `Manage an
+  organization? Business sign-in`) through the shared `AuthLinks`/`AuthSwitch`/
+  `AuthLink` controls. Every auth screen shares the same primary Button, link
+  and social-icon styling; the legal footer is a compact block below the card.
 - Applied to customer sign-in/sign-up, owner sign-in/register, operator
-  sign-in, monitor sign-in, forgot/reset password. Labels, the shared `Button`
-  and theme tokens replace the old hardcoded colors; owner sign-in is now
-  "Business sign-in"; owner/operator screens offer social sign-in with a role
-  redirect (`/owner`, `/operator`). The sign-in email keeps
-  `autoComplete="username"` (password-manager test depends on it); new-account
-  forms use `autoComplete="email"`.
+  sign-in, monitor sign-in, forgot/reset password. Owner sign-in is "Business
+  sign-in", owner registration is titled "Create a business account" with a
+  "Create account" submit, and owner/operator screens offer social sign-in with
+  a role redirect (`/owner`, `/operator`) plus a link back to personal sign-in.
+  The sign-in email keeps `autoComplete="username"` (password-manager test
+  depends on it); new-account forms use `autoComplete="email"`.
 - No-email accounts (Telegram, hidden Apple relay) are supported: push is the
   only reminder channel, no email password recovery, deletion confirms with
   `delete`. Documented in `docs/AUTH_PROVIDERS.md` → "Accounts without email";

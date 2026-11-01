@@ -2,10 +2,11 @@ import { lhref } from '@/lib/i18n/href';
 import { monitorRedirectPath } from '@/lib/auth-redirect';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, type TextInput } from 'react-native';
+import { type TextInput } from 'react-native';
 
-import { AuthScreen } from '@/components/auth-screen';
+import { AuthLinks, AuthScreen, AuthSwitch } from '@/components/auth-screen';
 import { Button } from '@/components/button';
+import { LegalFooter } from '@/components/legal-footer';
 import { SocialAuthButtons } from '@/components/social-auth-buttons';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
@@ -51,9 +52,13 @@ export default function OperatorSignInScreen() {
   }
 
   return (
-    <AuthScreen title={t('role.operator')} subtitle={t('role.operatorSignInHint')} back>
+    <AuthScreen
+      title={t('auth.operatorSignInTitle')}
+      subtitle={t('role.operatorSignInHint')}
+      back
+      footer={<LegalFooter compact />}
+    >
       <ThemedInput
-        label={t('auth.email')}
         placeholder={t('auth.email')}
         value={email}
         onChangeText={setEmail}
@@ -68,7 +73,6 @@ export default function OperatorSignInScreen() {
       />
       <ThemedInput
         ref={passwordRef}
-        label={t('auth.password')}
         placeholder={t('auth.password')}
         value={password}
         onChangeText={setPassword}
@@ -98,9 +102,22 @@ export default function OperatorSignInScreen() {
         onError={(code) => setError(authErrorCodeMessage(code, t))}
       />
 
-      <Pressable onPress={() => router.push(lhref('/forgot-password') as any)}>
-        <ThemedText type="link">{t('auth.forgotPassword')}</ThemedText>
-      </Pressable>
+      <AuthLinks
+        items={[
+          {
+            label: t('auth.forgotPassword'),
+            onPress: () => router.push(lhref('/forgot-password') as any),
+          },
+        ]}
+      />
+
+      <AuthSwitch
+        question={t('auth.personalAccount')}
+        action={{
+          label: t('auth.personalSignIn'),
+          onPress: () => router.push(lhref('/sign-in') as any),
+        }}
+      />
     </AuthScreen>
   );
 }

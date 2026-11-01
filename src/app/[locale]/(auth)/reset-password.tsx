@@ -63,7 +63,6 @@ export default function ResetPasswordScreen() {
       ) : (
         <>
           <ThemedInput
-            label={t('auth.newPassword')}
             placeholder={t('auth.newPassword')}
             value={password}
             onChangeText={setPassword}
@@ -72,7 +71,6 @@ export default function ResetPasswordScreen() {
             textContentType="newPassword"
           />
           <ThemedInput
-            label={t('auth.confirmPassword')}
             placeholder={t('auth.confirmPassword')}
             value={confirm}
             onChangeText={setConfirm}

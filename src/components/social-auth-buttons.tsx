@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { SocialProviderIcon } from '@/components/social-provider-icon';
@@ -18,11 +18,11 @@ const LABEL_KEYS: Record<SocialProvider, string> = {
 };
 
 /**
- * Third-party sign-in buttons. The list comes from the backend, so a provider
- * with no credentials configured is simply not rendered (and cannot be reached
- * by a hand-made URL either). On web the page navigates to the provider; on
- * native the redirect returns a one-time code that the callback screen
- * exchanges for the session.
+ * Compact third-party sign-in: one row of icon buttons, so the auth card does
+ * not grow three full-width rows. The list comes from the backend (providers
+ * without credentials are not rendered and cannot be reached by URL). On web
+ * the page navigates to the provider; on native the redirect returns a one-time
+ * code that the callback screen exchanges for the session.
  */
 export function SocialAuthButtons({
   redirect,
@@ -73,13 +73,9 @@ export function SocialAuthButtons({
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.divider}>
-        <View style={[styles.line, { backgroundColor: theme.border }]} />
-        <ThemedText type="small" themeColor="textSecondary">
-          {t('auth.orContinueWith')}
-        </ThemedText>
-        <View style={[styles.line, { backgroundColor: theme.border }]} />
-      </View>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
+        {t('auth.orContinueWith')}
+      </ThemedText>
 
       <View style={styles.buttons}>
         {providers.map((provider) => (
@@ -95,15 +91,19 @@ export function SocialAuthButtons({
               {
                 borderColor: theme.buttonBorder,
                 backgroundColor: pressed ? theme.buttonPressedBackground : 'transparent',
-                opacity: disabled || (busy && busy !== provider) ? 0.5 : 1,
+                opacity: disabled || (busy && busy !== provider) ? 0.45 : 1,
               },
             ]}
           >
-            <SocialProviderIcon
-              provider={provider}
-              color={provider === 'apple' ? theme.text : undefined}
-            />
-            <ThemedText type="default">{t(LABEL_KEYS[provider])}</ThemedText>
+            {busy === provider ? (
+              <ActivityIndicator size="small" color={theme.textSecondary} />
+            ) : (
+              <SocialProviderIcon
+                provider={provider}
+                size={20}
+                color={provider === 'apple' ? theme.text : undefined}
+              />
+            )}
           </Pressable>
         ))}
       </View>
@@ -116,20 +116,16 @@ export function SocialAuthButtons({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: Spacing.two },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  line: { flex: 1, height: 1 },
-  buttons: { gap: Spacing.two },
+  wrap: { gap: Spacing.two, alignItems: 'center' },
+  label: { textAlign: 'center' },
+  buttons: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.three },
   button: {
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.two,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    minHeight: 44,
   },
-  notice: { textAlign: 'center' },
+  notice: { textAlign: 'center', maxWidth: 360 },
 });

@@ -20,12 +20,9 @@ import { useTheme } from '@/hooks/use-theme';
 
 /**
  * Shared chrome for every auth screen (customer, owner, operator, monitor,
- * password recovery). Fixes the two issues the old per-screen layout had:
- *
- * - the page scrolls and avoids the keyboard, so short screens and long forms
- *   never clip the CTA or the legal footer;
- * - on a wide web window the form card is paired with a brand/aside column, so
- *   the viewport is used instead of one narrow centered box.
+ * password recovery). Scrolling and keyboard handling are baked in so short
+ * screens never clip the CTA, and a wide web window pairs the compact form card
+ * with a brand/aside column instead of one narrow centered box.
  */
 export function AuthScreen({
   title,
@@ -63,9 +60,9 @@ export function AuthScreen({
           <View style={[styles.layout, wide && styles.layoutWide]}>
             {wide ? (
               <View style={styles.aside}>
-                <AttndioLogo size={56} gradient />
+                <AttndioLogo size={44} gradient />
                 <View style={styles.asideText}>
-                  <ThemedText type="title">{t('auth.asideTitle')}</ThemedText>
+                  <ThemedText type="subtitle">{t('auth.asideTitle')}</ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
                     {t('auth.asideBody')}
                   </ThemedText>
@@ -85,32 +82,83 @@ export function AuthScreen({
               </View>
             ) : null}
 
-            <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-              {back ? (
-                <Pressable
-                  onPress={() => router.back()}
-                  accessibilityRole="button"
-                  hitSlop={8}
-                  style={styles.back}
-                >
-                  <ThemedText type="link">{t('common.back')}</ThemedText>
-                </Pressable>
-              ) : null}
-              <View style={styles.header}>
-                <ThemedText type="title">{title}</ThemedText>
-                {subtitle ? (
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {subtitle}
-                  </ThemedText>
+            <View style={styles.column}>
+              <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+                {back ? (
+                  <View style={styles.back}>
+                    <AuthLink label={t('common.back')} onPress={() => router.back()} />
+                  </View>
                 ) : null}
-              </View>
-              <View style={styles.body}>{children}</View>
+                <View style={styles.header}>
+                  <ThemedText type="subtitle">{title}</ThemedText>
+                  {subtitle ? (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {subtitle}
+                    </ThemedText>
+                  ) : null}
+                </View>
+                <View style={styles.body}>{children}</View>
+              </ThemedView>
               {footer ? <View style={styles.footer}>{footer}</View> : null}
-            </ThemedView>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+export type AuthAction = { label: string; onPress: () => void };
+
+/** One compact line of text actions ("Forgot password? · Create account"). */
+export function AuthLinks({ items }: { items: AuthAction[] }) {
+  return (
+    <View style={styles.linksRow}>
+      {items.map((item, index) => (
+        <View key={item.label} style={styles.linkItem}>
+          {index > 0 ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              ·
+            </ThemedText>
+          ) : null}
+          <AuthLink label={item.label} onPress={item.onPress} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Question + action ("Personal account? Personal sign-in"). */
+export function AuthSwitch({
+  question,
+  action,
+}: {
+  question: string;
+  action: AuthAction;
+}) {
+  return (
+    <View style={styles.switchRow}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {question}
+      </ThemedText>
+      <AuthLink label={action.label} onPress={action.onPress} />
+    </View>
+  );
+}
+
+/**
+ * The single text-action control used on auth screens: same size, color and
+ * weight for every secondary action, so "forgot password", "create account"
+ * and the role switch never drift apart.
+ */
+export function AuthLink({ label, onPress }: AuthAction) {
+  const theme = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="link" hitSlop={6}>
+      <ThemedText type="small" style={[styles.link, { color: theme.primary }]}>
+        {label}
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -121,26 +169,27 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.five,
+    paddingTop: Spacing.four,
     // Clears the floating support bubble on phones.
     paddingBottom: Spacing.six,
   },
-  layout: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: Spacing.four },
+  layout: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.four },
   layoutWide: {
-    maxWidth: 1040,
+    maxWidth: 980,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: Spacing.six,
   },
-  aside: { flex: 1, maxWidth: 420, gap: Spacing.three },
-  asideText: { gap: Spacing.two },
-  points: { gap: Spacing.two, marginTop: Spacing.one },
+  aside: { flex: 1, maxWidth: 400, gap: Spacing.two },
+  asideText: { gap: Spacing.one },
+  points: { gap: Spacing.one, marginTop: Spacing.one },
   point: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   dot: { width: 6, height: 6, borderRadius: 3, marginTop: 7 },
   pointText: { flex: 1 },
+  column: { width: '100%', maxWidth: 480, gap: Spacing.three },
   card: {
     width: '100%',
-    maxWidth: 460,
     padding: Spacing.four,
     gap: Spacing.three,
     borderRadius: Spacing.three,
@@ -148,6 +197,25 @@ const styles = StyleSheet.create({
   },
   back: { alignSelf: 'flex-start' },
   header: { gap: Spacing.one },
-  body: { gap: Spacing.three },
-  footer: { gap: Spacing.two, alignItems: 'center' },
+  body: { gap: Spacing.two },
+  footer: { alignItems: 'center' },
+  linksRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    columnGap: Spacing.two,
+    rowGap: Spacing.one,
+    marginTop: Spacing.one,
+  },
+  linkItem: { flexDirection: 'row', alignItems: 'center', columnGap: Spacing.one },
+  switchRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    columnGap: Spacing.one,
+    rowGap: Spacing.one,
+  },
+  link: { fontWeight: '600', lineHeight: 20 },
 });

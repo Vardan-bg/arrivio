@@ -1,12 +1,12 @@
 import { lhref } from '@/lib/i18n/href';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { AuthScreen } from '@/components/auth-screen';
+import { AuthScreen, AuthSwitch } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { ConsentCheckbox } from '@/components/consent-checkbox';
+import { LegalFooter } from '@/components/legal-footer';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { useAuth } from '@/contexts/auth';
@@ -42,9 +42,13 @@ export default function BusinessRegisterScreen() {
   }
 
   return (
-    <AuthScreen title={t('role.registerAsOwner')} subtitle={t('role.ownerHint')} back>
+    <AuthScreen
+      title={t('role.registerAsOwner')}
+      subtitle={t('role.ownerHint')}
+      back
+      footer={<LegalFooter locale={locale} compact />}
+    >
       <ThemedInput
-        label={t('common.firstName')}
         placeholder={t('common.firstName')}
         value={firstName}
         onChangeText={setFirstName}
@@ -52,7 +56,6 @@ export default function BusinessRegisterScreen() {
         textContentType="givenName"
       />
       <ThemedInput
-        label={t('common.lastName')}
         placeholder={t('common.lastName')}
         value={lastName}
         onChangeText={setLastName}
@@ -60,7 +63,6 @@ export default function BusinessRegisterScreen() {
         textContentType="familyName"
       />
       <ThemedInput
-        label={t('auth.email')}
         placeholder={t('auth.email')}
         value={email}
         onChangeText={setEmail}
@@ -71,7 +73,6 @@ export default function BusinessRegisterScreen() {
         autoCorrect={false}
       />
       <ThemedInput
-        label={t('auth.password')}
         placeholder={t('auth.password')}
         value={password}
         onChangeText={setPassword}
@@ -94,16 +95,28 @@ export default function BusinessRegisterScreen() {
       ) : null}
 
       <Button
-        title={loading ? t('common.loading') : t('role.registerAsOwner')}
+        title={loading ? t('common.loading') : t('auth.signUp')}
         onPress={handleSignUp}
         loading={loading}
         disabled={loading || !acceptedTerms}
         fullWidth
       />
 
-      <Pressable onPress={() => router.push(lhref('/owner/sign-in') as any)}>
-        <ThemedText type="linkPrimary">{t('auth.signIn')}</ThemedText>
-      </Pressable>
+      <AuthSwitch
+        question={t('auth.haveAccount')}
+        action={{
+          label: t('auth.signIn'),
+          onPress: () => router.push(lhref('/owner/sign-in') as any),
+        }}
+      />
+
+      <AuthSwitch
+        question={t('auth.personalAccount')}
+        action={{
+          label: t('auth.personalSignUp'),
+          onPress: () => router.push(lhref('/sign-up') as any),
+        }}
+      />
     </AuthScreen>
   );
 }

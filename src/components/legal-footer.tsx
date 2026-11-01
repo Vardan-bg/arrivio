@@ -13,12 +13,12 @@ import { lhref } from '@/lib/i18n/href';
  * Crawlable legal links for public pages and the home feed. Anonymous visitors
  * must be able to reach the policies without signing in.
  */
-export function LegalFooter({ locale }: { locale?: string }) {
+export function LegalFooter({ locale, compact = false }: { locale?: string; compact?: boolean }) {
   const { t } = useTranslation();
   return (
-    <View style={styles.footer}>
-      <StoreBadges />
-      <View style={styles.links}>
+    <View style={[styles.footer, compact && styles.compact]}>
+      {compact ? null : <StoreBadges />}
+      <View style={[styles.links, compact && styles.linksCompact]}>
         {LEGAL_DOCUMENTS.map((id) => {
           const meta = LEGAL_DOC_META[id];
           return (
@@ -45,5 +45,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: 'rgba(128,128,128,0.25)',
   },
+  compact: { marginTop: 0, paddingTop: 0, borderTopWidth: 0, gap: Spacing.one, alignItems: 'center' },
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  linksCompact: {
+    justifyContent: 'center',
+    gap: Spacing.two,
+    rowGap: Spacing.one,
+  },
 });

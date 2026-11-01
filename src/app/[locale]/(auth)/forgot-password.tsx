@@ -53,7 +53,6 @@ export default function ForgotPasswordScreen() {
       ) : (
         <>
           <ThemedInput
-            label={t('auth.email')}
             placeholder={t('auth.email')}
             value={email}
             onChangeText={setEmail}
