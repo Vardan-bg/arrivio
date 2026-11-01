@@ -39,7 +39,8 @@ const THEME_OPTIONS: {
 export function HeaderRight() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { availableRoles, switchView, signOut, activeView, user, profile } = useAuth();
+  const { availableRoles, switchView, signOut, activeView, user, profile, enableOwnerRole } =
+    useAuth();
   const { preference, setPreference } = useThemeContext();
   const [showRoles, setShowRoles] = useState(false);
   const pathname = usePathname();
@@ -239,9 +240,34 @@ export function HeaderRight() {
                         </View>
                       </Pressable>
                     </PremiumLock>
-                    <View style={[styles.divider, { backgroundColor: theme.border }]} />
-                  </>
-                )}
+                <View style={[styles.divider, { backgroundColor: theme.border }]} />
+              </>
+            )}
+            {/* Roles are additive on one account: a customer adds the business
+                role here, no sign-out or second account. */}
+            {user && profile && !profile.is_queue_owner && (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.menuItem}
+                  onPress={() => {
+                    close();
+                    void (async () => {
+                      const result = await enableOwnerRole();
+                      if (!result.error) {
+                        switchView('owner');
+                        router.replace(dashboardForRole('owner') as any);
+                      }
+                    })();
+                  }}
+                >
+                  <View style={styles.menuItemLeft}>
+                    <ThemedText>{t('auth.addBusinessTools')}</ThemedText>
+                  </View>
+                </Pressable>
+                <View style={[styles.divider, { backgroundColor: theme.border }]} />
+              </>
+            )}
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {

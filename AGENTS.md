@@ -408,6 +408,15 @@ the session token; there is no Supabase Auth usage here).
   organization? Business sign-in`) through the shared `AuthLinks`/`AuthSwitch`/
   `AuthLink` controls. Every auth screen shares the same primary Button, link
   and social-icon styling; the legal footer is a compact block below the card.
+- **Role tabs + same-account business role.** Sign-in and sign-up cards carry
+  Personal/Business tabs (`AuthRoleTabs`), and a signed-in visitor sees a panel
+  instead of a form: switch to the app/business dashboard, or add the business
+  role to the *current* account. `POST /api/account/become-owner` only flips
+  `profiles.is_queue_owner` (the `handle_new_queue_owner` trigger creates the
+  draft organization); it is idempotent and can never grant admin/reviewer.
+  `AuthContext.enableOwnerRole` refreshes the profile and switches the view, so
+  no logout or second account is needed. The settings menu offers the same
+  action. Regression: `backend/tests/account-roles.test.ts`.
 - Applied to customer sign-in/sign-up, owner sign-in/register, operator
   sign-in, monitor sign-in, forgot/reset password. Owner sign-in is "Business
   sign-in", owner registration is titled "Create a business account" with a

@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type TextInput } from 'react-native';
 
-import { AuthLinks, AuthScreen, AuthSwitch } from '@/components/auth-screen';
+import { AuthRoleTabs } from '@/components/auth-role-tabs';
+import { AuthLinks, AuthScreen } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { LegalFooter } from '@/components/legal-footer';
+import { SignedInPanel } from '@/components/signed-in-panel';
 import { SocialAuthButtons } from '@/components/social-auth-buttons';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
@@ -16,7 +18,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 export default function SignInScreen() {
   const { t } = useTranslation();
-  const { signIn } = useAuth();
+  const { signIn, user, isLoading } = useAuth();
   const {
     error: urlError,
     redirect,
@@ -59,12 +61,34 @@ export default function SignInScreen() {
     setLoading(false);
   }
 
+  const tabs = <AuthRoleTabs mode="sign-in" business={false} redirect={redirect} />;
+  const chrome = {
+    title: t('auth.signIn'),
+    subtitle: t('auth.signInSubtitle'),
+    tabs,
+    footer: <LegalFooter locale={locale} compact />,
+  };
+
+  if (isLoading) {
+    return (
+      <AuthScreen {...chrome}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('common.loading')}
+        </ThemedText>
+      </AuthScreen>
+    );
+  }
+
+  if (user) {
+    return (
+      <AuthScreen {...chrome}>
+        <SignedInPanel business={false} />
+      </AuthScreen>
+    );
+  }
+
   return (
-    <AuthScreen
-      title={t('auth.signIn')}
-      subtitle={t('auth.signInSubtitle')}
-      footer={<LegalFooter locale={locale} compact />}
-    >
+    <AuthScreen {...chrome}>
       {deleted === '1' ? (
         <ThemedText type="small" themeColor="textSecondary">
           {t('auth.accountDeleted')}
@@ -130,14 +154,6 @@ export default function SignInScreen() {
               ),
           },
         ]}
-      />
-
-      <AuthSwitch
-        question={t('role.adminAccessQuestion')}
-        action={{
-          label: t('role.adminAccess'),
-          onPress: () => router.push(lhref('/owner/sign-in') as any),
-        }}
       />
     </AuthScreen>
   );

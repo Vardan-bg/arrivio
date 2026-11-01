@@ -6,6 +6,7 @@ import { config } from '../config';
 import { initPayment } from '../lib/ameria';
 import { currentPaymentMode, paymentsAvailable } from '../lib/payment-availability';
 import { getEntitlements, type SubscriptionKind } from '../lib/entitlements';
+import { getProfile } from '../lib/auth-session';
 import { syncSubscriptionPromotions } from '../lib/subscription-promo';
 import {
   CHECKOUT_TTL_MINUTES,
@@ -154,6 +155,30 @@ export async function accountRoutes(app: FastifyInstance) {
   app.get('/api/account/region', { preHandler: app.requireAuth }, async (request) => ({
     region: await getAccountRegion(request.userId),
   }));
+
+  /**
+   * Turn the signed-in account into a business account. One account can hold
+   * the customer and owner roles; this only flips `is_queue_owner`, and the
+   * `handle_new_queue_owner` trigger creates the draft organization. Idempotent,
+   * and it can never grant admin/reviewer. No re-login or second account.
+   */
+  app.post(
+    '/api/account/become-owner',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const [before] = await sql<{ is_queue_owner: boolean }[]>`
+        select is_queue_owner from profiles where id = ${request.userId}`;
+      if (!before) return reply.code(404).send({ error: 'profile_not_found' });
+      if (!before.is_queue_owner) {
+        await sql`
+          update profiles set is_queue_owner = true, updated_at = now()
+          where id = ${request.userId}`;
+      }
+      const profile = await getProfile(request.userId);
+      if (!profile) return reply.code(404).send({ error: 'profile_not_found' });
+      return { profile };
+    },
+  );
 
   app.put<{
     Body: { countryCode?: unknown; city?: unknown; source?: unknown; confirmed?: unknown };

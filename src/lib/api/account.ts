@@ -1,4 +1,5 @@
 import { apiFetch } from '@/lib/api-client';
+import type { AuthProfile } from '@/lib/api/auth';
 import type {
   AccountRegion,
   RegionChangeNotice,
@@ -100,6 +101,18 @@ export async function getAccountSubscription(kind: SubscriptionKind = 'owner'): 
     features: res.features ?? {},
     payments: res.payments,
   };
+}
+
+/**
+ * Turn the current account into a business account (idempotent). The backend
+ * only flips `is_queue_owner`; the draft organization is created by a trigger.
+ * The same account keeps its customer role — no second account or re-login.
+ */
+export async function becomeOwner(): Promise<AuthProfile> {
+  const { profile } = await apiFetch<{ profile: AuthProfile }>('/api/account/become-owner', {
+    method: 'POST',
+  });
+  return profile;
 }
 
 /**

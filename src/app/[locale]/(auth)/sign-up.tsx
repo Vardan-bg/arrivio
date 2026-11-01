@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { AuthRoleTabs } from '@/components/auth-role-tabs';
 import { AuthScreen, AuthSwitch } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { ConsentCheckbox } from '@/components/consent-checkbox';
 import { LegalFooter } from '@/components/legal-footer';
+import { SignedInPanel } from '@/components/signed-in-panel';
 import { SocialAuthButtons } from '@/components/social-auth-buttons';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
@@ -16,7 +18,7 @@ import { authErrorCodeMessage, authErrorMessage } from '@/lib/auth-utils';
 
 export default function SignUpScreen() {
   const { t } = useTranslation();
-  const { signUp } = useAuth();
+  const { signUp, user, isLoading } = useAuth();
   const { redirect, locale } = useLocalSearchParams<{ redirect?: string; locale?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,12 +53,34 @@ export default function SignUpScreen() {
     setLoading(false);
   }
 
+  const tabs = <AuthRoleTabs mode="sign-up" business={false} redirect={redirect} />;
+  const chrome = {
+    title: t('auth.signUp'),
+    subtitle: t('auth.signUpSubtitle'),
+    tabs,
+    footer: <LegalFooter locale={locale} compact />,
+  };
+
+  if (isLoading) {
+    return (
+      <AuthScreen {...chrome}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('common.loading')}
+        </ThemedText>
+      </AuthScreen>
+    );
+  }
+
+  if (user) {
+    return (
+      <AuthScreen {...chrome}>
+        <SignedInPanel business={false} />
+      </AuthScreen>
+    );
+  }
+
   return (
-    <AuthScreen
-      title={t('auth.signUp')}
-      subtitle={t('auth.signUpSubtitle')}
-      footer={<LegalFooter locale={locale} compact />}
-    >
+    <AuthScreen {...chrome}>
       <ThemedInput
         placeholder={t('common.firstName')}
         value={firstName}
@@ -128,14 +152,6 @@ export default function SignUpScreen() {
             router.push(
               `${lhref('/sign-in')}${redirect ? `?redirect=${encodeURIComponent(String(redirect))}` : ''}` as any,
             ),
-        }}
-      />
-
-      <AuthSwitch
-        question={t('role.adminAccessQuestion')}
-        action={{
-          label: t('role.registerAsOwner'),
-          onPress: () => router.push(lhref('/owner/register') as any),
         }}
       />
     </AuthScreen>

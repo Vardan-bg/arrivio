@@ -28,6 +28,7 @@ export function AuthScreen({
   title,
   subtitle,
   back,
+  tabs,
   children,
   footer,
   compact = false,
@@ -36,6 +37,8 @@ export function AuthScreen({
   subtitle?: string | null;
   /** Show the back link inside the card (secondary/role screens). */
   back?: boolean;
+  /** Role/mode tabs rendered above the title. */
+  tabs?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   /** Single centered column only (monitor kiosk). */
@@ -84,6 +87,7 @@ export function AuthScreen({
 
             <View style={styles.column}>
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+                {tabs ? <View style={styles.tabsWrap}>{tabs}</View> : null}
                 {back ? (
                   <View style={styles.back}>
                     <AuthLink label={t('common.back')} onPress={() => router.back()} />
@@ -105,6 +109,35 @@ export function AuthScreen({
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+/** Equal-width segmented tabs for the auth card (Personal / Business). */
+export function AuthTabs({
+  tabs,
+}: {
+  tabs: { label: string; active: boolean; onPress: () => void }[];
+}) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.tabs, { borderColor: theme.border }]}>
+      {tabs.map((tab) => (
+        <Pressable
+          key={tab.label}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab.active }}
+          onPress={tab.onPress}
+          style={[
+            styles.tab,
+            tab.active && { backgroundColor: theme.backgroundSelected },
+          ]}
+        >
+          <ThemedText type="small" style={tab.active ? styles.tabActive : undefined}>
+            {tab.label}
+          </ThemedText>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -196,6 +229,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   back: { alignSelf: 'flex-start' },
+  tabsWrap: { marginBottom: Spacing.one },
+  tabs: { flexDirection: 'row', borderWidth: 1, borderRadius: 10, padding: 2, gap: 2 },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 8 },
+  tabActive: { fontWeight: '700' },
   header: { gap: Spacing.one },
   body: { gap: Spacing.two },
   footer: { alignItems: 'center' },

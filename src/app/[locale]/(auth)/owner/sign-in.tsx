@@ -4,9 +4,11 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type TextInput } from 'react-native';
 
+import { AuthRoleTabs } from '@/components/auth-role-tabs';
 import { AuthLinks, AuthScreen, AuthSwitch } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { LegalFooter } from '@/components/legal-footer';
+import { SignedInPanel } from '@/components/signed-in-panel';
 import { SocialAuthButtons } from '@/components/social-auth-buttons';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
@@ -16,7 +18,7 @@ import { router } from 'expo-router';
 
 export default function BusinessLoginScreen() {
   const { t } = useTranslation();
-  const { signIn } = useAuth();
+  const { signIn, user, isLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -43,13 +45,35 @@ export default function BusinessLoginScreen() {
     setLoading(false);
   }
 
+  const tabs = <AuthRoleTabs mode="sign-in" business />;
+  const chrome = {
+    title: t('role.adminAccess'),
+    subtitle: t('role.adminHint'),
+    back: true,
+    tabs,
+    footer: <LegalFooter compact />,
+  };
+
+  if (isLoading) {
+    return (
+      <AuthScreen {...chrome}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('common.loading')}
+        </ThemedText>
+      </AuthScreen>
+    );
+  }
+
+  if (user) {
+    return (
+      <AuthScreen {...chrome}>
+        <SignedInPanel business />
+      </AuthScreen>
+    );
+  }
+
   return (
-    <AuthScreen
-      title={t('role.adminAccess')}
-      subtitle={t('role.adminHint')}
-      back
-      footer={<LegalFooter compact />}
-    >
+    <AuthScreen {...chrome}>
       <ThemedInput
         placeholder={t('auth.email')}
         value={email}
@@ -108,10 +132,10 @@ export default function BusinessLoginScreen() {
       />
 
       <AuthSwitch
-        question={t('auth.personalAccount')}
+        question={t('auth.operatorQuestion')}
         action={{
-          label: t('auth.personalSignIn'),
-          onPress: () => router.push(lhref('/sign-in') as any),
+          label: t('auth.operatorSignIn'),
+          onPress: () => router.push(lhref('/operator/sign-in') as any),
         }}
       />
     </AuthScreen>

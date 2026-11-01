@@ -28,6 +28,7 @@ import {
 import type { Tables } from '@/types/database';
 import { availableRolesFor } from '@/lib/role-dashboards';
 import { POLICY_VERSIONS } from '@/lib/legal';
+import { becomeOwner as apiBecomeOwner } from '@/lib/api/account';
 
 type Profile = Tables<'profiles'> & { has_password?: boolean };
 
@@ -67,6 +68,8 @@ type AuthContextValue = {
     monitorQueueId: string | null;
     redirect: string;
   }>;
+  /** Add the business role to the signed-in account (no re-login). */
+  enableOwnerRole: () => Promise<{ error: Error | null; profile: AuthProfile | null }>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   deleteAccount: (password: string, confirmation: string) => Promise<void>;
   signOut: (dest?: string) => Promise<void>;
@@ -260,6 +263,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }
 
+  /**
+   * Give the current account the business role. The backend creates the draft
+   * organization through a trigger; the customer role stays, so switching views
+   * later needs no new login and no second account.
+   */
+  async function enableOwnerRole() {
+    try {
+      const p = await apiBecomeOwner();
+      setProfile(toProfile(p));
+      setActiveView('owner');
+      void storage.set('activeView', 'owner');
+      return { error: null, profile: p };
+    } catch (e) {
+      return { error: e as Error, profile: null };
+    }
+  }
+
   async function changePassword(currentPassword: string, newPassword: string) {
     const token = await apiChangePassword(currentPassword, newPassword);
     await setToken(token);
@@ -331,6 +351,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         signIn,
         signUp,
         completeOAuth,
+        enableOwnerRole,
         changePassword,
         deleteAccount,
         signOut,
