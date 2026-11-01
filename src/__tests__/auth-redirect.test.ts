@@ -4,6 +4,8 @@ import {
   monitorRedirectPath,
   safeRedirectPath,
   signInHref,
+  splitAuthIntent,
+  withAuthIntent,
 } from '@/lib/auth-redirect';
 
 describe('sign-in redirect', () => {
@@ -43,5 +45,17 @@ describe('sign-in redirect', () => {
     expect(monitorEmailMatchesQueue('QM-26F9F585@ARRIVIO.APP', queueId)).toBe(true);
     expect(monitorEmailMatchesQueue('qm-other@attnd.io', queueId)).toBe(false);
     expect(monitorEmailMatchesQueue(null, queueId)).toBe(false);
+  });
+
+  it('carries the OAuth signup intent without leaking it into navigation', () => {
+    const marked = withAuthIntent('/en/owner', 'owner-signup');
+    expect(marked).toBe('/en/owner?intent=owner-signup');
+    expect(splitAuthIntent(marked)).toEqual({ path: '/en/owner', intent: 'owner-signup' });
+    expect(splitAuthIntent('/en/owner?tab=1&intent=owner-signup')).toEqual({
+      path: '/en/owner?tab=1',
+      intent: 'owner-signup',
+    });
+    expect(splitAuthIntent('/en/owner')).toEqual({ path: '/en/owner', intent: null });
+    expect(splitAuthIntent(undefined)).toEqual({ path: '/', intent: null });
   });
 });

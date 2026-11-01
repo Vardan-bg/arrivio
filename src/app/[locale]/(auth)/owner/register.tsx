@@ -9,10 +9,12 @@ import { Button } from '@/components/button';
 import { ConsentCheckbox } from '@/components/consent-checkbox';
 import { LegalFooter } from '@/components/legal-footer';
 import { SignedInPanel } from '@/components/signed-in-panel';
+import { SocialAuthButtons } from '@/components/social-auth-buttons';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { useAuth } from '@/contexts/auth';
-import { authErrorMessage } from '@/lib/auth-utils';
+import { withAuthIntent } from '@/lib/auth-redirect';
+import { authErrorCodeMessage, authErrorMessage } from '@/lib/auth-utils';
 
 export default function BusinessRegisterScreen() {
   const { t } = useTranslation();
@@ -124,6 +126,15 @@ export default function BusinessRegisterScreen() {
         loading={loading}
         disabled={loading || !acceptedTerms}
         fullWidth
+      />
+
+      <SocialAuthButtons
+        redirect={withAuthIntent(lhref('/owner'), 'owner-signup')}
+        locale={locale}
+        disabled={loading || !acceptedTerms}
+        onError={(code) =>
+          setError(acceptedTerms ? authErrorCodeMessage(code, t) : t('auth.errTermsRequired'))
+        }
       />
 
       <AuthSwitch

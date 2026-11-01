@@ -26,24 +26,24 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "978847e2ad3c16ad4c51ce34189572e039a674cbcbb23da7629ce9b4b361aecf",
-      "note": "Reviewed: auth tabs and role activation copy changed; product overview facts are unchanged."
+      "revision": "93ad4273feb2b0b35a3a1ecee42b6b2bfbfd02a929f525c9f2c9d608b5c6f797",
+      "note": "Reviewed: auth tabs, the signed-in panel and the business-tools hint changed; product overview facts are unchanged."
     },
     "booking-and-attendance": {
       "revision": "72200044ddd2a8a16e3ee6601f5947572e1c89058c964dc22a32eae36907cc76",
       "note": "Reviewed the queue-create and queue-mode changes; booking/attendance guidance and legacy walk-in caution remain accurate."
     },
     "app-roles": {
-      "revision": "66c6828dd25ea116b509f2d7d9e9d0e5f0d5c587852f8b963f8b96cfb7450a63",
-      "note": "Reviewed: Personal/Business tabs and same-account role activation are new; role rules, dashboards and permissions are unchanged."
+      "revision": "c9c254013fdb898f705cd8b832a7aea8c6915f159fd3b720a5abab6d7afff4b7",
+      "note": "Reviewed: the Personal/Business tabs, signed-in panel and business sign-up social intent are new; role rules and dashboards are unchanged."
     },
     "account-and-booking": {
       "revision": "e78e6030b3da7aead17698178a2f092ca0a45fcc1da0b063453817ffd65c3a7e",
       "note": "Reviewed the attendance event page changes; guest RSVP still needs no account and appointment booking still needs sign-in."
     },
     "reset-password": {
-      "revision": "38572b1877f11f37fcfb49f78923be3f929200c917fc50e273934c470750cc03",
-      "note": "Reviewed: auth screens now use role tabs and a compact layout; the reset flow, token handling and security screen behavior are unchanged."
+      "revision": "70a0bda73abfc275c2d022f2dbbe515c176380f7f016000fb911cca9c9163e4c",
+      "note": "Reviewed: the auth screens now explain that business tools are added inside the app; password reset/change behavior is unchanged."
     },
     "cancel-booking": {
       "revision": "b252c3a7e4df30a30f28670e65b239277cd687ed3b2ee30c914362ad9509b44e",
@@ -74,12 +74,12 @@
       "note": "Reviewed: the settings menu gained an Add business tools entry for customers; admin/reviewer surfaces are unchanged."
     },
     "account-deletion": {
-      "revision": "e22e29f831880c867223a8e11c52a3d1b734122d3104b9905097561862ecd212",
-      "note": "Reviewed: the auth context gained enableOwnerRole (business role on the same account); deletion still uses the same route and typed confirmation."
+      "revision": "ee8b7940ca6077f55ea2065151074b589c7b326f837249fa4ae1773774405b3e",
+      "note": "Reviewed: completeOAuth can apply the owner-signup intent on the same account; deletion behavior and its typed confirmation are unchanged."
     }
   },
   "product": {
-    "revision": "917fcb103fdb905ec5853f53a95ccea3e6b8f00053bb14e65c2f3bf261c7bf03",
-    "note": "Reviewed the auth tabs and same-account business role: Personal/Business tabs on sign-in and sign-up, signed-in panel with Add business tools (POST /api/account/become-owner, trigger creates the draft org), settings-menu entry, and no logout or second account. No booking, queue, attendance, pricing or admin behavior changed."
+    "revision": "8fdfae6941d29f34e323f87b6b3a7ba56bc984866fb7b75bfc7fb82d3a8fecf2",
+    "note": "Reviewed: social sign-in on the business sign-up (intent=owner-signup upgrades the created/linked account), signed-in auth panel pointing to the in-app Add business tools action, and no duplicate role action on auth pages. No booking, queue, attendance, pricing or admin behavior changed."
   }
 }

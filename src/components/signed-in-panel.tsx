@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
 
@@ -6,21 +5,18 @@ import { AuthSwitch } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { useAuth } from '@/contexts/auth';
-import { authErrorMessage } from '@/lib/auth-utils';
 import { dashboardForRole } from '@/lib/role-dashboards';
 import { lhref } from '@/lib/i18n/href';
 
 /**
  * What an auth screen shows when the visitor is already signed in. Roles are
- * additive on one account: a customer can add the business role here (the
- * backend creates the draft organization) and switch views without signing out
- * or creating a second account.
+ * additive on one account, but the action lives inside the app (settings menu →
+ * Add business tools), so the auth card only explains it and offers the matching
+ * dashboard. No logout or second account.
  */
 export function SignedInPanel({ business }: { business: boolean }) {
   const { t } = useTranslation();
-  const { user, profile, switchView, signOut, enableOwnerRole } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { user, profile, switchView, signOut } = useAuth();
 
   if (!user) return null;
   const isOwner = profile?.is_queue_owner === true;
@@ -31,15 +27,6 @@ export function SignedInPanel({ business }: { business: boolean }) {
     router.replace(dashboardForRole(role) as never);
   }
 
-  async function activate() {
-    setBusy(true);
-    setError(null);
-    const result = await enableOwnerRole();
-    setBusy(false);
-    if (result.error) setError(authErrorMessage(result.error, t));
-    else router.replace(dashboardForRole('owner') as never);
-  }
-
   return (
     <>
       <ThemedText type="small">{t('auth.signedInAs', { who })}</ThemedText>
@@ -47,20 +34,9 @@ export function SignedInPanel({ business }: { business: boolean }) {
       {business && !isOwner ? (
         <>
           <ThemedText type="small" themeColor="textSecondary">
-            {t('auth.addBusinessToolsBody')}
+            {t('auth.businessInsideApp')}
           </ThemedText>
-          {error ? (
-            <ThemedText type="small" themeColor="danger">
-              {error}
-            </ThemedText>
-          ) : null}
-          <Button
-            title={t('auth.addBusinessTools')}
-            onPress={activate}
-            loading={busy}
-            disabled={busy}
-            fullWidth
-          />
+          <Button title={t('auth.openApp')} onPress={() => openView('user')} fullWidth />
         </>
       ) : (
         <Button

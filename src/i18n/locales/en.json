@@ -191,7 +191,7 @@
     "openApp": "Open app",
     "openBusiness": "Open business dashboard",
     "addBusinessTools": "Add business tools",
-    "addBusinessToolsBody": "Use this account for your business too. We'll create a draft organization — no new login needed.",
+    "businessInsideApp": "To use this account for business, open the app menu (gear icon) and choose “Add business tools”.",
     "notYou": "Not you?",
     "useAnotherAccount": "Use another account",
     "haveAccount": "Already have an account?",

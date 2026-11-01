@@ -29,6 +29,7 @@ import type { Tables } from '@/types/database';
 import { availableRolesFor } from '@/lib/role-dashboards';
 import { POLICY_VERSIONS } from '@/lib/legal';
 import { becomeOwner as apiBecomeOwner } from '@/lib/api/account';
+import { splitAuthIntent } from '@/lib/auth-redirect';
 
 type Profile = Tables<'profiles'> & { has_password?: boolean };
 
@@ -244,15 +245,28 @@ export function AuthProvider({ children }: PropsWithChildren) {
     try {
       const res = await exchangeOAuthCode(code);
       await setToken(res.token);
-      const monitorQueueId = await detectMonitor(res.profile.email);
+      const { path: redirect, intent } = splitAuthIntent(res.redirect);
+      let profile = res.profile;
+      // Signing up from the Business tab must land in the business dashboard.
+      // The role stays on the same account; a failure here must not block the
+      // sign-in (the in-app menu action can retry).
+      if (intent === 'owner-signup' && !profile.is_queue_owner) {
+        try {
+          profile = await apiBecomeOwner();
+        } catch {
+          // keep the customer account
+        }
+      }
+      const monitorQueueId = await detectMonitor(profile.email);
       setUser(res.user);
-      setProfile(toProfile(res.profile));
+      setProfile(toProfile(profile));
       if (!monitorQueueId) {
-        setActiveView('user');
-        void storage.set('activeView', 'user');
+        const view = profile.is_queue_owner && intent === 'owner-signup' ? 'owner' : 'user';
+        setActiveView(view);
+        void storage.set('activeView', view);
       }
       void registerForPush(res.token);
-      return { error: null, profile: res.profile, monitorQueueId, redirect: res.redirect };
+      return { error: null, profile, monitorQueueId, redirect };
     } catch (e) {
       return {
         error: e as Error,
