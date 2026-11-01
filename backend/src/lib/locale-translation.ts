@@ -12,6 +12,7 @@ import {
   placeholdersMatch,
   rehydrateLocale,
   scriptIssue,
+  sourceEchoIssue,
   type LocaleJson,
   type LocaleLeaf,
 } from './translate';
@@ -87,6 +88,13 @@ export async function translateLocaleFile(
   const has = (leaf: LocaleLeaf) => typeof checkpoint.values[pathKey(leaf.path)] === 'string';
   const ensureNotStopped = async () => {
     if (await options.shouldStop?.()) throw new LocaleTranslationCancelled('cancelled by user');
+  };
+  // The final content gate for every provider path: an English echo must never
+  // become a draft (Latin-script locales have no per-string script check).
+  const finish = (file: LocaleJson) => {
+    const echo = sourceEchoIssue(source, file);
+    if (echo) throw new Error(`untranslated locale: ${echo}`);
+    return file;
   };
   const saveProgress = async (progress: LocaleChunkProgress) => {
     try {
@@ -189,7 +197,7 @@ export async function translateLocaleFile(
     currentTranslator = null;
     await textProgress();
     return {
-      file: rehydrateLocale(source, new Map(Object.entries(checkpoint.values))),
+      file: finish(rehydrateLocale(source, new Map(Object.entries(checkpoint.values)))),
       provider: lastTranslator?.provider ?? null,
       model: lastTranslator?.model ?? null,
       usage: null,
@@ -480,7 +488,7 @@ export async function translateLocaleFile(
     );
   }
   return {
-    file: rehydrateLocale(source, new Map(Object.entries(checkpoint.values))),
+    file: finish(rehydrateLocale(source, new Map(Object.entries(checkpoint.values)))),
     provider: checkpoint.provider ?? null,
     model: checkpoint.model ?? null,
     usage,

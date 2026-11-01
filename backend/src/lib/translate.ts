@@ -214,6 +214,32 @@ export function scriptIssue(value: string, locale: string, source = ''): string 
   return null;
 }
 
+/**
+ * True when a "translation" is essentially the English source echoed back.
+ * `scriptIssue` only covers non-Latin locales, so a provider that returns its
+ * input unchanged would otherwise be saved and published as a valid Latin
+ * locale — the UI then renders in English. Short strings (numbers, "OK") are
+ * ignored; a locale is rejected when at least half of its translatable strings
+ * are byte-identical to English.
+ */
+export function sourceEchoIssue(source: LocaleJson, translated: LocaleJson): string | null {
+  const values = new Map(
+    flattenLocale(translated).map((leaf) => [pathString(leaf.path), leaf.value]),
+  );
+  let compared = 0;
+  let identical = 0;
+  for (const leaf of flattenLocale(source)) {
+    if ((leaf.value.match(/\p{L}/gu) ?? []).length < 2) continue;
+    const value = values.get(pathString(leaf.path));
+    if (value === undefined) continue;
+    compared++;
+    if (value === leaf.value) identical++;
+  }
+  if (compared < 10) return null;
+  const ratio = identical / compared;
+  return ratio >= 0.5 ? `${Math.round(ratio * 100)}% of strings are identical to English` : null;
+}
+
 /** Rebuild a locale file from the source plus translated values by path. */
 export function rehydrateLocale(source: LocaleJson, translations: Map<string, string>): LocaleJson {
   const clone = structuredClone(source);

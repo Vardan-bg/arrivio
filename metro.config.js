@@ -25,10 +25,44 @@ config.resolver.blockList = [
   new RegExp(`^${projectPattern}[\\\\/]\\.tmp(?:[\\\\/]|$)`),
 ];
 config.maxWorkers = Math.min(config.maxWorkers ?? 2, 2);
+
+/**
+ * In-memory Metro transform cache.
+ *
+ * A FileStore creates one file per cached transform. On a OneDrive-backed
+ * checkout antivirus/cloud filters keep handles on those files, and a long
+ * session makes Metro fail with `EMFILE: too many open files` (we saw ~78k
+ * files and repeated crashes). Keeping the cache in memory removes that file
+ * handle pressure entirely. The trade-off is a cold transform cache after a
+ * Metro restart; the dev-host already starts with `--clear`, so it lost the
+ * disk cache on every start anyway.
+ *
+ * `EXPO_METRO_CACHE=file|memory` overrides the automatic choice.
+ */
+class MemoryStore {
+  #entries = new Map();
+
+  async get(key) {
+    return this.#entries.get(Buffer.isBuffer(key) ? key.toString('hex') : String(key)) ?? null;
+  }
+
+  async set(key, value) {
+    this.#entries.set(Buffer.isBuffer(key) ? key.toString('hex') : String(key), value);
+  }
+
+  clear() {
+    this.#entries.clear();
+  }
+}
+
+const cacheMode = process.env.EXPO_METRO_CACHE;
+const onOneDrive = /(?:^|[\\/])OneDrive(?:[\\/]|$)/i.test(__dirname);
+const useMemoryCache =
+  cacheMode === 'memory' || (cacheMode !== 'file' && onOneDrive);
 // A --clear in one checkout must not remove another checkout's active cache.
 const checkoutKey = createHash('sha256').update(__dirname).digest('hex').slice(0, 12);
-config.cacheStores = [
-  new FileStore({ root: path.join(os.tmpdir(), `attndio-metro-${checkoutKey}`) }),
-];
+config.cacheStores = useMemoryCache
+  ? [new MemoryStore()]
+  : [new FileStore({ root: path.join(os.tmpdir(), `attndio-metro-${checkoutKey}`) })];
 
 module.exports = withNativeWind(config, { input: './src/global.css' });

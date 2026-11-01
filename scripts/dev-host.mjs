@@ -325,6 +325,7 @@ function startProxy(profile, tlsMaterial) {
       DEV_ATTND_HOST: ATTND_HOST,
       DEV_ATTND_BIND: '127.0.0.1',
       DEV_TAIL_BIND: bind,
+      DEV_METRO_HOST: 'localhost',
       DEV_METRO_PORT: '8092',
       DEV_API_PORT: '3000',
       DEV_SUPABASE_PORT: '54321',
@@ -401,13 +402,18 @@ function startBackend(env) {
   });
 }
 
-function startMetro(env) {
+function startMetro(env, tls) {
   const cli = join(ROOT, 'node_modules', 'expo', 'bin', 'cli');
   if (!existsSync(cli)) throw new Error('Expo CLI is missing; run npm install first');
+  // With TLS the public edge is the proxy, which reaches Metro on loopback.
+  // `--lan` can bind IPv6-only on Windows (the proxy then gets ECONNREFUSED on
+  // 127.0.0.1); `--localhost` keeps the proxy target stable. The HTTP profile
+  // has no proxy, so the phone connects to Metro on the LAN directly.
+  const hostFlag = tls ? '--localhost' : '--lan';
   return spawnLogged(
     'metro',
     process.execPath,
-    [cli, 'start', '--dev-client', '--web', '--lan', '--port', '8092', '--clear'],
+    [cli, 'start', '--dev-client', '--web', hostFlag, '--port', '8092', '--clear'],
     { cwd: ROOT, env },
   );
 }
@@ -532,13 +538,15 @@ async function start({ tls }) {
   console.log(`[dev:host] starting local Supabase/backend/Metro for ${profile.siteUrl} (${host})`);
   killStaleDevProcesses();
   const backendPid = startBackend(env);
-  const metroPid = startMetro(env);
+  const metroPid = startMetro(env, tls);
   console.log(`[dev:host] backend pid ${backendPid}; Metro pid ${metroPid}`);
   await waitFor('Backend', 'http://127.0.0.1:3000/health', async (response) => {
     const body = await response.json();
     return body?.ok === true;
   });
-  await waitFor('Metro', 'http://127.0.0.1:8092/status', async (response) => {
+  // Expo's --localhost can bind ::1 on Windows; probe the same hostname the
+  // proxy uses instead of assuming 127.0.0.1.
+  await waitFor('Metro', tls ? 'http://localhost:8092/status' : 'http://127.0.0.1:8092/status', async (response) => {
     return (await response.text()).trim() === 'packager-status:running';
   });
 

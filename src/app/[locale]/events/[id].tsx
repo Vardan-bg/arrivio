@@ -12,6 +12,10 @@ import {
 import { attendancePageAnswers } from '@/lib/attendance-page-faq';
 import { defaultAttendancePage } from '@/lib/attendance-page';
 import { attendancePageMaxWidth } from '@/lib/attendance-page-layout';
+import {
+  isActiveRegistration,
+  showRegistrationCredentials,
+} from '@/lib/attendance-registration-view';
 import { QRCodeDisplay } from '@/components/qr-code';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { ThemedInput } from '@/components/themed-input';
@@ -321,6 +325,10 @@ export default function AttendanceEventScreen() {
     currency: occurrence.currency,
   };
 
+  const registrationActive = confirmation
+    ? isActiveRegistration(confirmation.registration.rsvpStatus)
+    : false;
+
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: occurrence.queueName }} />
@@ -344,43 +352,51 @@ export default function AttendanceEventScreen() {
           rsvpSlot={
             confirmation ? (
               <View style={{ gap: Spacing.two }}>
-                <ThemedText type="subtitle">{t('attendance.confirmed')}</ThemedText>
+                <ThemedText type="subtitle">
+                  {t(registrationActive ? 'attendance.confirmed' : 'attendance.rsvp.cancelled')}
+                </ThemedText>
                 <ThemedText>
                   {t(`attendance.rsvp.${confirmation.registration.rsvpStatus}`)}
                 </ThemedText>
-                {canRsvp && confirmation.qrData && (
-                  <ThemedView style={styles.qrBlock}>
-                    <QRCodeDisplay data={confirmation.qrData} size={220} />
-                    <ThemedText type="small">{t('attendance.showQr')}</ThemedText>
-                  </ThemedView>
-                )}
-                {canRsvp && confirmation.recoveryCode && (
-                  <ThemedView style={styles.recovery}>
-                    <ThemedText type="small">{t('attendance.recoveryCode')}</ThemedText>
-                    <ThemedText type="title" selectable>
-                      {confirmation.recoveryCode}
-                    </ThemedText>
-                  </ThemedView>
-                )}
-                {canRsvp ? (
+                {showRegistrationCredentials(
+                  canRsvp,
+                  confirmation.registration.rsvpStatus,
+                ) &&
+                  confirmation.qrData && (
+                    <ThemedView style={styles.qrBlock}>
+                      <QRCodeDisplay data={confirmation.qrData} size={220} />
+                      <ThemedText type="small">{t('attendance.showQr')}</ThemedText>
+                    </ThemedView>
+                  )}
+                {showRegistrationCredentials(
+                  canRsvp,
+                  confirmation.registration.rsvpStatus,
+                ) &&
+                  confirmation.recoveryCode && (
+                    <ThemedView style={styles.recovery}>
+                      <ThemedText type="small">{t('attendance.recoveryCode')}</ThemedText>
+                      <ThemedText type="title" selectable>
+                        {confirmation.recoveryCode}
+                      </ThemedText>
+                    </ThemedView>
+                  )}
+                {canRsvp && registrationActive ? (
                   <>
                     <Button
                       title={t('attendance.addCalendar')}
                       variant="secondary"
                       onPress={shareCalendar}
                     />
-                    {confirmation.registration.rsvpStatus !== 'cancelled' && (
-                      <Button
-                        title={t('attendance.cancelRsvp')}
-                        variant="danger"
-                        onPress={handleCancel}
-                      />
-                    )}
+                    <Button
+                      title={t('attendance.cancelRsvp')}
+                      variant="danger"
+                      onPress={handleCancel}
+                    />
                     <ThemedText type="small">{t('attendance.saveCodeHint')}</ThemedText>
                   </>
-                ) : (
+                ) : !canRsvp ? (
                   <ThemedText type="small">{t('attendance.eventPast')}</ThemedText>
-                )}
+                ) : null}
               </View>
             ) : !canRsvp ? (
               <View style={{ gap: Spacing.two }}>

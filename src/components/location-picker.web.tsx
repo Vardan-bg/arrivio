@@ -7,6 +7,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { reverseGeocode } from '@/lib/geocode';
 import type { GeoAddress } from '@/lib/geocode';
+import { mapStart, type MapCenter } from '@/lib/map-start';
 
 const MAP_STYLE =
   'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json';
@@ -26,9 +27,16 @@ type Props = {
   onLocationSelect: (lat: number, lng: number, address: GeoAddress) => void;
   latitude?: number | null;
   longitude?: number | null;
+  /** Center used when no pin exists (e.g., the user's confirmed region). */
+  defaultCenter?: MapCenter | null;
 };
 
-export function LocationPicker({ onLocationSelect, latitude, longitude }: Props) {
+export function LocationPicker({
+  onLocationSelect,
+  latitude,
+  longitude,
+  defaultCenter,
+}: Props) {
   const { t } = useTranslation();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
@@ -36,7 +44,11 @@ export function LocationPicker({ onLocationSelect, latitude, longitude }: Props)
   const selectRef = useRef(onLocationSelect);
   const [pending, setPending] = useState<{ lat: number; lng: number } | null>(null);
   const [applying, setApplying] = useState(false);
-  const [locating, setLocating] = useState(true);
+  const defaultLat = defaultCenter?.latitude ?? null;
+  const defaultLng = defaultCenter?.longitude ?? null;
+  const [locating, setLocating] = useState(
+    latitude == null && longitude == null && defaultLat == null,
+  );
 
   useEffect(() => {
     selectRef.current = onLocationSelect;
@@ -50,11 +62,18 @@ export function LocationPicker({ onLocationSelect, latitude, longitude }: Props)
       const maplibregl = (await import('maplibre-gl')).default;
       if (cancelled || !mapContainerRef.current || mapRef.current) return;
 
+      const start = mapStart(
+        latitude,
+        longitude,
+        defaultLat != null && defaultLng != null
+          ? { latitude: defaultLat, longitude: defaultLng }
+          : null,
+      );
       const map = new maplibregl.Map({
         container: mapContainerRef.current,
         style: MAP_STYLE,
-        center: latitude != null && longitude != null ? [longitude, latitude] : [0, 20],
-        zoom: latitude != null && longitude != null ? 14 : 1.5,
+        center: [start.longitude, start.latitude],
+        zoom: start.zoom,
       });
       map.addControl(new maplibregl.NavigationControl(), 'top-right');
       map.addControl(
@@ -141,7 +160,7 @@ export function LocationPicker({ onLocationSelect, latitude, longitude }: Props)
         markerRef.current = null;
       }
     };
-  }, [latitude, longitude]);
+  }, [latitude, longitude, defaultLat, defaultLng]);
 
   async function handleApply() {
     if (!pending) return;

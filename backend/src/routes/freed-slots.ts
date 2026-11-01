@@ -167,7 +167,9 @@ export async function freedSlotRoutes(app: FastifyInstance) {
     Body: { assignmentId?: string | null; days?: unknown };
   }>(
     '/api/queues/:queueId/day-occupancy',
-    { preHandler: app.requireAuth },
+    // The public booking date grid needs availability before sign-in; this
+    // payload is queue-scoped slot availability and contains no user data.
+    { preHandler: app.optionalAuth },
     async (request, reply) => {
       const days = parseSlots(request.body?.days);
       if (!days) return reply.code(400).send({ error: 'invalid_days' });

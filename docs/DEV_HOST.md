@@ -135,11 +135,12 @@ Verified on both host imitations: Crisp settings load from `client.crisp.chat`,
 
 ## Troubleshooting
 
-- **Metro `EMFILE: too many open files` (Windows/OneDrive):** stop the stack
-  (`npm run dev:host:stop`), delete `%LOCALAPPDATA%\Temp\attndio-metro-*`, then
-  start again. The transform cache accumulates tens of thousands of files; with
-  OneDrive/antivirus open handles it can exhaust the Metro process. A checkout
-  outside OneDrive is the durable fix for long sessions.
+- **Metro `EMFILE: too many open files` (Windows/OneDrive):** a checkout under
+  OneDrive now uses an in-memory transform cache automatically (no
+  `%LOCALAPPDATA%\Temp\attndio-metro-*` files). If it still happens, stop the
+  stack, delete any remaining `attndio-metro-*` directories, and restart. Set
+  `EXPO_METRO_CACHE=file` to opt back into the disk cache on a non-OneDrive
+  checkout; `EXPO_METRO_CACHE=memory` forces memory.
 - **`failed to parse environment file: .env.local (unexpected character '»' in variable name)`:** the file was saved with a UTF-8 BOM. Re-save it without a BOM (Windows PowerShell:
   `[IO.File]::WriteAllText($path, (Get-Content $path -Raw), [Text.UTF8Encoding]::new($false))`).
   The BOM's bytes are read as `»` and break the dev-host env loader.

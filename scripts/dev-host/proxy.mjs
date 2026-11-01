@@ -27,7 +27,13 @@ const ATTND_HOST = process.env.DEV_ATTND_HOST ?? 'attnd.io';
 const TAIL_HOST = process.env.DEV_HOST ?? 'localhost';
 const ATTND_BIND = process.env.DEV_ATTND_BIND ?? '127.0.0.1';
 const TAIL_BIND = process.env.DEV_TAIL_BIND ?? '0.0.0.0';
-const METRO = { host: '127.0.0.1', port: Number(process.env.DEV_METRO_PORT ?? 8092), label: 'Metro' };
+// `localhost` follows the family Metro actually bound (Expo can bind ::1 on
+// Windows with --localhost, while 127.0.0.1 stays closed).
+const METRO = {
+  host: process.env.DEV_METRO_HOST ?? 'localhost',
+  port: Number(process.env.DEV_METRO_PORT ?? 8092),
+  label: 'Metro',
+};
 const API = { host: '127.0.0.1', port: Number(process.env.DEV_API_PORT ?? 3000), label: 'Fastify' };
 const SUPABASE = {
   host: '127.0.0.1',

@@ -8,11 +8,14 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { reverseGeocode } from '@/lib/geocode';
 import type { GeoAddress } from '@/lib/geocode';
+import { mapStart, type MapCenter } from '@/lib/map-start';
 
 type Props = {
   onLocationSelect: (lat: number, lng: number, address: GeoAddress) => void;
   latitude?: number | null;
   longitude?: number | null;
+  /** Center used when no pin exists (e.g., the user's confirmed region). */
+  defaultCenter?: MapCenter | null;
 };
 
 /**
@@ -20,13 +23,19 @@ type Props = {
  * via react-native-maps. Tap to drop a pin (or drag it), then "Use this
  * location" reverse-geocodes it. Web uses `location-picker.web.tsx` (MapLibre).
  */
-export function LocationPicker({ onLocationSelect, latitude, longitude }: Props) {
+export function LocationPicker({
+  onLocationSelect,
+  latitude,
+  longitude,
+  defaultCenter,
+}: Props) {
   const { t } = useTranslation();
   const [pending, setPending] = useState<{ lat: number; lng: number } | null>(null);
   const [applying, setApplying] = useState(false);
 
   const pin =
     pending ?? (latitude != null && longitude != null ? { lat: latitude, lng: longitude } : null);
+  const start = mapStart(pin?.lat, pin?.lng, defaultCenter);
 
   async function handleApply() {
     if (!pending) return;
@@ -43,10 +52,10 @@ export function LocationPicker({ onLocationSelect, latitude, longitude }: Props)
       <MapView
         style={styles.map}
         initialRegion={{
-          latitude: pin?.lat ?? 0,
-          longitude: pin?.lng ?? 20,
-          latitudeDelta: pin ? 0.05 : 90,
-          longitudeDelta: pin ? 0.05 : 90,
+          latitude: start.latitude,
+          longitude: start.longitude,
+          latitudeDelta: start.latitudeDelta,
+          longitudeDelta: start.longitudeDelta,
         }}
         onPress={(event) =>
           setPending({

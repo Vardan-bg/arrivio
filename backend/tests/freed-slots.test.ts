@@ -619,6 +619,26 @@ describe('freed-slot alerts + range picker (J3)', () => {
     expect(days[0].taken).toBe(1);
   }, 60000);
 
+  it('serves day occupancy anonymously for the public booking grid', async () => {
+    const queueId = await newQueue('freed-dayocc-public');
+    const customer = await newCustomer(`dayocc-public-${Date.now()}@attndio.test`);
+    const booked = await book(customer.token, queueId, at(2), at(2.5));
+    expect(booked.statusCode, booked.body).toBe(200);
+
+    const dayStart = new Date(at(2));
+    dayStart.setHours(0, 0, 0, 0);
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/queues/${queueId}/day-occupancy`,
+      payload: { days: [dayStart.toISOString()] },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const days = (res.json() as { days: { day: string; taken: number }[] }).days;
+    expect(days).toHaveLength(1);
+    expect(days[0].taken).toBe(1);
+  }, 60000);
+
   it('hides and expires watches whose range has passed (old alerts)', async () => {
     const queueId = await newQueue('freed-old');
     const watcher = await premium(`old-${Date.now()}@attndio.test`);

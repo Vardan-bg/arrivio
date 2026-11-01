@@ -300,7 +300,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
       { id: 'google', translate: vi.fn(async (texts: string[]) => texts) },
     ]);
     vi.mocked(translateTexts).mockImplementationOnce(async (texts) => ({
-      values: texts,
+      values: texts.map((text) => scriptifyValue(text, 'ա')),
       provider: 'google',
       model: 'translate-api',
     }));
@@ -622,6 +622,39 @@ describe('ui locale translation (K1, AI job queue)', () => {
     expect(job.result.files.fr).toBeTruthy();
     expect(job.result.files.hy).toBeUndefined();
     expect(job.result.errors?.hy).toContain('untranslated Latin words');
+  });
+
+  it('fails a Latin locale that echoes English instead of drafting it', async () => {
+    const app = await getApp();
+    mockedChat.mockImplementation(async ({ input }) => {
+      const { entries } = input as { entries: Record<string, string> };
+      return {
+        json: entries,
+        text: '{}',
+        provider: 'gemini',
+        model: 'test-model',
+        usage: null,
+      };
+    });
+    await sql`delete from language_resources where code = 'es'`;
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/admin/translate-locales',
+      headers: auth(adminToken),
+      payload: { locales: ['es'], force: true },
+    });
+    const { jobId } = res.json() as { jobId: string };
+    await runAiJobPass();
+    const jobRes = await app.inject({
+      method: 'GET',
+      url: `/api/ai/jobs/${jobId}`,
+      headers: auth(adminToken),
+    });
+    const { job } = jobRes.json() as { job: { status: string; error: string | null } };
+    expect(job.status).toBe('failed');
+    expect(job.error).toContain('untranslated locale');
+    const [draft] = await sql`select code from language_resources where code = 'es'`;
+    expect(draft).toBeUndefined();
   });
 
   it('resumes a durable partial locale with its source snapshot after worker restart', async () => {

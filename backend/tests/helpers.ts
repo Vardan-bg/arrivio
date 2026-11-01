@@ -263,7 +263,8 @@ export async function restoreLanguageResources(
     await sql`
       insert into language_resources
         (code, data, version, updated_by, updated_at, published_version, published_at)
-      values (${row.code}, ${sql.json(row.data as never)}, ${row.version}, ${row.updated_by},
+      values (${row.code}, ${sql.json(row.data as never)}, ${row.version},
+              (select id from profiles where id = ${row.updated_by}),
               ${row.updated_at}, ${row.published_version}, ${row.published_at})`;
   }
 }
@@ -301,15 +302,18 @@ const FAKE_TRANSLATION_LETTERS: Record<string, string> = {
 /**
  * A fake AI translation for tests: every Latin letter becomes a letter of the
  * locale's script, so mocked output passes the script guard exactly like a
- * real translation of a non-Latin locale would. Latin locales echo the input.
+ * real translation of a non-Latin locale would. Latin locales get a suffix so
+ * the fake is distinguishable from the untranslated English source.
  */
 export function fakeTranslateEntries(
   locale: string,
   entries: Record<string, string>,
 ): Record<string, string> {
   const letter = FAKE_TRANSLATION_LETTERS[locale];
-  if (!letter) return entries;
   return Object.fromEntries(
-    Object.entries(entries).map(([key, value]) => [key, scriptifyValue(value, letter)]),
+    Object.entries(entries).map(([key, value]) => [
+      key,
+      letter ? scriptifyValue(value, letter) : value ? `${value}·` : value,
+    ]),
   );
 }

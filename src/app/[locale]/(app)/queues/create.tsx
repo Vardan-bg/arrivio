@@ -25,6 +25,7 @@ import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import { useLocale } from '@/contexts/locale';
+import { useOptionalLocation } from '@/contexts/location';
 import { RequireRole } from '@/lib/guards';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
 import { COUNTRIES, getCountry } from '@/lib/constants/countries';
@@ -99,6 +100,7 @@ export default function CreateQueueScreen() {
   const theme = useTheme();
   const { user } = useAuth();
   const { locale, languages } = useLocale();
+  const location = useOptionalLocation()?.location;
   const { orgId } = useLocalSearchParams<{ orgId?: string }>();
   const targetLocales = languages.map((lang) => lang.code).filter((code) => code !== locale);
   // The languages list can be a bundled fallback: only pin a locale the DB knows.
@@ -637,7 +639,14 @@ export default function CreateQueueScreen() {
                   <ThemedInput value={stateRegion} onChangeText={setStateRegion} />
                 </View>
               </View>
-              <LocationPicker onLocationSelect={handleLocationSelect} />
+              <LocationPicker
+                onLocationSelect={handleLocationSelect}
+                defaultCenter={
+                  location?.latitude != null && location.longitude != null
+                    ? { latitude: location.latitude, longitude: location.longitude }
+                    : null
+                }
+              />
             </SectionCard>
 
             {error && (

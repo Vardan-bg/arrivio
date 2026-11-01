@@ -306,3 +306,8 @@ export function useLocation() {
   if (!ctx) throw new Error('useLocation must be used within LocationProvider');
   return ctx;
 }
+
+/** For screens that can render before/without the provider (unit tests). */
+export function useOptionalLocation() {
+  return useContext(LocationContext);
+}

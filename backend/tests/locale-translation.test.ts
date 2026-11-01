@@ -21,6 +21,10 @@ const response = (json: unknown) => ({
   usage: null,
   text: '{}',
 });
+const englishSource = (count = 10) =>
+  Object.fromEntries(
+    Array.from({ length: count }, (_, index) => [`key${index}`, `English sentence ${index}`]),
+  );
 beforeEach(() => {
   vi.resetAllMocks();
   aiConfig.localeChunkMaxChars = 6000;
@@ -432,4 +436,24 @@ it('reports fallback translator attempts without marking a failure as accepted',
   );
   expect(states).toEqual(expect.arrayContaining(['google', 'azure']));
   expect(checkpoint.lastTranslator?.provider).toBe('azure');
+});
+
+it('rejects a Latin locale whose translation is the English source', async () => {
+  const source = englishSource();
+  chat.mockResolvedValue(response(source));
+  await expect(
+    translateLocaleFile(source, 'es', 'Spanish', true, undefined, { values: {} }),
+  ).rejects.toThrow('untranslated locale: 100% of strings are identical to English');
+});
+
+it('rejects an echoed English file from the text-only path', async () => {
+  const source = englishSource();
+  vi.mocked(translateTexts).mockResolvedValue({
+    values: Object.values(source),
+    provider: 'google',
+    model: 'translate-api',
+  });
+  await expect(
+    translateLocaleFile(source, 'es', 'Spanish', false, undefined, { values: {} }),
+  ).rejects.toThrow('untranslated locale');
 });

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guides": {
     "create-booking-or-event": {
-      "revision": "daf939bffd8b7eef3b6928a50d6c8b9e964074239f2ffbe1f536b563043c98f4",
-      "note": "Verified owner entry, wizard mode selection, final creation action and mode-specific initial status against the wizard and mode registry."
+      "revision": "f3ddcf2ecef885d324c51e7a40ef4fd83181a2a2adfb4dd90d1277ed96f425e3",
+      "note": "Verified the owner wizard end-to-end. The location map now starts at the confirmed region instead of a world placeholder; the wizard steps, pause/staffed-service caution and outcome are unchanged."
     },
     "find-management-page": {
       "revision": "b306ab5965de0981aadf1509b8da79756667f6be0b9860f444e51002f185a61a",
@@ -26,36 +26,36 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "aea170a6480e7c2b3f657efe0b1612456910786f5959c45653a3f94bfad0d944",
-      "note": "Reviewed: the only change touching this guide's sources is new optional social sign-in labels in en.json; the product overview and its facts are unchanged."
+      "revision": "dcb89bc0c5f3b86b924f5474390cf8cb2c0d44ae83ef1e29b5123db802f7db43",
+      "note": "Reviewed the location-context and event-page changes; the overview facts about booking, events, region setup and editorial articles remain accurate."
     },
     "booking-and-attendance": {
-      "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
-      "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
+      "revision": "72200044ddd2a8a16e3ee6601f5947572e1c89058c964dc22a32eae36907cc76",
+      "note": "Reviewed the queue-create and queue-mode changes; booking/attendance guidance and legacy walk-in caution remain accurate."
     },
     "app-roles": {
       "revision": "85a4e1e940cc0791755e78456631b0dd18395b4947eae6ab0dacc4413dc02d01",
       "note": "Reviewed: social sign-in adds a way to authenticate but does not change roles or their boundaries; only en.json labels changed for this guide."
     },
     "account-and-booking": {
-      "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
-      "note": "Verified appointment sign-in against booking confirmation and authenticated ticket endpoint; removed redundant clarification."
+      "revision": "e78e6030b3da7aead17698178a2f092ca0a45fcc1da0b063453817ffd65c3a7e",
+      "note": "Reviewed the attendance event page changes; guest RSVP still needs no account and appointment booking still needs sign-in."
     },
     "reset-password": {
       "revision": "d519b00a44b23d23ad52f61585f522eb8b463d0c883e28f06ea0209bd8d75973",
       "note": "Reviewed the social sign-in change: password reset and change behavior is unchanged; the security screen now explains that social accounts may have no password and points them to Forgot password."
     },
     "cancel-booking": {
-      "revision": "18328ec6b275c6e483d80ce34ccb2eab94f9370704979717fc996971f27042e7",
-      "note": "Verified against the referenced current UI and backend; account requirements, navigation and limitations are explicit."
+      "revision": "b252c3a7e4df30a30f28670e65b239277cd687ed3b2ee30c914362ad9509b44e",
+      "note": "Verified in the browser: a cancelled RSVP now hides the QR/recovery pass and calendar actions; the cancellation steps and 'assistant cannot cancel' outcome are unchanged."
     },
     "find-my-bookings": {
       "revision": "59c1d6e06776c81d7e86a672ccd387415144fb71f00ae5760947825dbe158a5e",
       "note": "Re-reviewed after the concurrent hydration-safe home category layout change; My places, tickets and cards are unchanged."
     },
     "pricing-and-plans": {
-      "revision": "436653a1f0df98b1a351dd9284663e84a80a0af728d9166dd5b43cf889f3c8a9",
-      "note": "Reviewed pricing policy tables, automatic discounts, disabled-payment notice, regional quote/hold/capture and admin pricing console; guide matches current launch behavior."
+      "revision": "13d81b82d8b1c41f831f782d661f02b72f19a3643d2c53b44f3a8ba6e407b898",
+      "note": "Reviewed the location-context change; it does not alter plan catalogs, regional pricing, billing-country or checkout guidance."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
@@ -79,7 +79,7 @@
     }
   },
   "product": {
-    "revision": "3020c3a55ea4f087370df027493bc3f946ce62a832757d62a849baec9b2092c0",
-    "note": "Reviewed the social sign-in slice on top of the current main (including the static-export hydration e2e work): provider adapters, JWKS verification with rotation refetch, Telegram top-level redirect, one-time code exchange, verified-email linking, consent for new accounts, passwordless deletion, sign-in/sign-up buttons and the noindex deep-link fallback. No booking, queue, attendance, pricing or admin behavior changed."
+    "revision": "896bc3b87cc7532b2e4629fe39ad550a24b7344de05018d114f52c6b1b45f37a",
+    "note": "Reviewed all uncommitted changes: OneDrive Metro memory cache/dev-host proxy fixes; queue-creation map now centers on the confirmed region; cancelled attendance RSVPs hide QR/recovery credentials; anonymous day-occupancy for the public booking grid; /user redirect; English-echo translation guard; stable discovery date fixture. Existing guide statements remain accurate; the translation guard only prevents an invalid draft from being saved/published."
   }
 }
