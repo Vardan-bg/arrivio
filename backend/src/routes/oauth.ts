@@ -204,19 +204,6 @@ export const oauthRoutes = async (app: FastifyInstance) => {
     }
   }
 
-  // Telegram appends its own query parameters to the configured `return_to`
-  // and does not echo `state`; the state travels as a path segment instead.
-  app.get<{ Params: { state: string } }>(
-    '/api/auth/oauth/telegram/callback/:state',
-    async (request, reply) => {
-      const params: Record<string, string> = {};
-      for (const [key, value] of Object.entries(request.query as Record<string, unknown>)) {
-        if (typeof value === 'string') params[key] = value;
-      }
-      return handleCallback(request, reply, 'telegram', request.params.state, params);
-    },
-  );
-
   app.get<{ Params: { provider: string } }>(
     '/api/auth/oauth/:provider/callback',
     async (request, reply) => {

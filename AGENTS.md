@@ -353,14 +353,17 @@ the session token; there is no Supabase Auth usage here).
   `src/lib/auth-session.ts` (token/profile helpers extracted from `routes/auth.ts`).
   Provider HTTP is plain `fetch`; WIF/JWKS verification is `node:crypto` only (no
   new dependency). Apple's `client_secret` is an ES256 JWT minted and cached in the
-  API from the `.p8` key. Telegram's state travels as a path segment because
-  Telegram does not echo an OAuth `state`.
+  API from the `.p8` key. Telegram Login is standard OIDC (PKCE + id_token/JWKS);
+  BotFather registers the allowed callback URLs.
 - **Config** (backend only, each provider optional; `GET /api/auth/oauth/providers`
   advertises only configured ones): `OAUTH_CALLBACK_BASE_URL` (defaults to
   `PUBLIC_API_URL`), `OAUTH_GOOGLE_*`, `OAUTH_APPLE_{CLIENT_ID,TEAM_ID,KEY_ID,PRIVATE_KEY}`,
-  `OAUTH_TELEGRAM_{BOT_ID,BOT_TOKEN}`, `OAUTH_LINKEDIN_*`. Setup walkthrough:
+  `OAUTH_TELEGRAM_{CLIENT_ID,CLIENT_SECRET}`, `OAUTH_LINKEDIN_*`. Setup walkthrough:
   `docs/AUTH_PROVIDERS.md`. Redirect URI is
-  `<OAUTH_CALLBACK_BASE_URL>/api/auth/oauth/<provider>/callback`.
+  `<OAUTH_CALLBACK_BASE_URL>/api/auth/oauth/<provider>/callback`. One client per
+  provider serves local + live where the provider allows multiple callbacks
+  (Google, Telegram); Apple/LinkedIn need HTTPS and a tunnel for local testing.
+  Apple is still unconfigured (plan in `docs/DEPLOYMENT.md`).
 - **Migration** `20261109000000_oauth_login.sql` (applied locally only):
   `auth_oauth_identities` (RLS on, no policies), `oauth_login_states`,
   `oauth_login_codes`. Nothing public; PostgREST cannot touch them.
@@ -382,11 +385,12 @@ the session token; there is no Supabase Auth usage here).
   sign-in and sign-up; sign-up reuses the existing consent checkbox.
 - **Gotchas**: Expo Go cannot receive the custom scheme, so social sign-in needs a
   dev/production build. Provider credentials and app verification (Apple Services
-  ID domain, Google consent screen, Telegram `/setdomain`, LinkedIn product
-  approval) are still external — no live round trip was run.
+  ID domain, Google consent screen, Telegram Login Widget URLs, LinkedIn product
+  approval) are still external — no live round trip was run yet; Google,
+  Telegram and LinkedIn credentials are now configured in the local env.
 - Regression: `backend/tests/oauth.test.ts` (14: state replay, full Google
   exchange with a locally signed id_token/JWKS, verified/unverified linking,
-  Telegram HMAC/replay/stale `auth_date`, LinkedIn userinfo, passwordless
+  Telegram OIDC PKCE + id_token/audience checks, LinkedIn userinfo, passwordless
   deletion, audience rejection, Apple secret), `src/__tests__/oauth-client.test.ts`
   (4). Backend tsc/eslint + client tsc/eslint/jest green; knowledge reviews and
   bundle updated (`account-deletion`, `reset-password`, `app-overview`,

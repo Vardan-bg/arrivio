@@ -131,11 +131,10 @@ export const config = {
       privateKey: optional('OAUTH_APPLE_PRIVATE_KEY', ''),
     },
     telegram: {
-      /** Numeric bot id and the bot token (hash key). */
-      botId: optional('OAUTH_TELEGRAM_BOT_ID', ''),
-      botToken: optional('OAUTH_TELEGRAM_BOT_TOKEN', ''),
-      /** Reject a callback whose `auth_date` is older than this. */
-      authMaxAgeSeconds: Number(optional('OAUTH_TELEGRAM_AUTH_MAX_AGE_SECONDS', '900')),
+      /** Telegram Login uses OpenID Connect: the Client ID is the bot id and
+       *  the Client Secret comes from BotFather → Login Widget. */
+      clientId: optional('OAUTH_TELEGRAM_CLIENT_ID', ''),
+      clientSecret: optional('OAUTH_TELEGRAM_CLIENT_SECRET', ''),
     },
     linkedin: {
       clientId: optional('OAUTH_LINKEDIN_CLIENT_ID', ''),

@@ -423,6 +423,106 @@ Do not treat JWT/encryption or signing-key changes as ordinary API-key replaceme
 they can invalidate sessions, strand ciphertext or prevent application updates.
 Coordinate those migrations and preserve recovery material before revocation.
 
+### Social sign-in providers
+
+Code: `backend/src/routes/oauth.ts`, `backend/src/lib/oauth/*`,
+`docs/AUTH_PROVIDERS.md`. Each provider is optional and its button appears only
+when the backend advertises it (`GET /api/auth/oauth/providers`), so an empty
+configuration hides the button instead of failing at the provider.
+
+**One app per provider serves both planes where the provider allows it.** Keep
+the same client ID/secret in `backend/.env` (live) and `backend/.env.local`
+(local); only `OAUTH_CALLBACK_BASE_URL` differs (`https://api.attnd.io` vs
+`http://localhost:3000`). Register both callbacks in the provider dashboard:
+
+| Provider | Live callback | Local callback | One app for both? |
+| --- | --- | --- | --- |
+| Google | `https://api.attnd.io/api/auth/oauth/google/callback` | `http://localhost:3000/api/auth/oauth/google/callback` | **Yes** — add both redirect URIs to the same Web client (Google allows `http` for localhost) |
+| LinkedIn | `https://api.attnd.io/api/auth/oauth/linkedin/callback` | none (HTTPS required) | **Partly** — the same app can hold both, but the local callback must be an HTTPS tunnel host; `http://localhost` is not accepted |
+| Apple | `https://api.attnd.io/api/auth/oauth/apple/callback` | none (HTTPS, no localhost/IP) | **Partly** — the same Services ID can hold up to 100 website URLs (10 for individuals); add a tunnel return URL if local testing is required |
+| Telegram | `https://api.attnd.io/api/auth/oauth/telegram/callback` | `http://localhost:3000/api/auth/oauth/telegram/callback` (add it in BotFather if accepted) | **Yes** — Telegram Login is OpenID Connect and BotFather registers a list of allowed URLs on one bot |
+
+Notes that are easy to forget:
+
+- **Google**: the consent screen starts in *Testing* (100 test users). Add the
+  test accounts and, before launch, publish the app; otherwise real users are
+  refused. No JavaScript origin is needed — the exchange is server-side.
+- **Apple**: requires an existing App Store app using Sign in with Apple, a
+  Services ID (the `client_id`), the `.p8` key (downloadable once), the Team ID
+  and the Key ID. Return URLs must be `https` and the domain must be verified in
+  the Services ID configuration.
+- **LinkedIn**: create the app, attach the company page, add the
+  *Sign In with LinkedIn using OpenID Connect* product, then copy the Client ID
+  and **Primary** Client Secret. Redirect URLs are exact-match and HTTPS.
+- **Telegram**: Telegram Login is OIDC. In BotFather → your bot → **Login
+  Widget**, add every allowed redirect URL and copy the **Client ID** (the
+  numeric bot id) and **Client Secret**. There is no `/setdomain` step anymore.
+  Without the exact callback URL in that list Telegram refuses to redirect.
+- `APP_WEB_URL` decides where the browser lands after the callback
+  (`/<locale>/oauth-callback`). Test the round trip at the same origin the app is
+  served from; a phone/dev-client on a LAN host needs an HTTPS tunnel for Google
+  because Google only accepts `http` for `localhost`.
+- After editing env files, **restart the backend** (config is read at startup),
+  then verify `curl -s https://api.attnd.io/api/auth/oauth/providers` lists
+  exactly the intended providers. The app reload is required too: the provider
+  list is cached for the session.
+- Never commit the client secrets. They live only in the gitignored
+  `backend/.env` / `backend/.env.local` locally and in the host's secret store in
+  production. Rotate a leaked secret in the provider dashboard first.
+
+#### Apple: credentials plan (not configured yet)
+
+Apple is the only provider without credentials today; its button stays hidden
+until all four values are present. When the App Store app exists:
+
+1. Paid Apple Developer Program membership (Account Holder or Admin role).
+2. **Certificates, Identifiers & Profiles → Identifiers → + → Services ID**
+   (e.g. `io.attnd.signin`). Enable **Sign in with Apple** → Configure:
+   Primary App ID = the iOS App ID for `com.tanches.attndio`; Domains =
+   `api.attnd.io`; Return URLs =
+   `https://api.attnd.io/api/auth/oauth/apple/callback`. Add a tunnel return URL
+   only if local Apple testing is needed — Apple rejects `http` and localhost.
+3. **Keys → +** → enable Sign in with Apple → download the `.p8` once; record the
+   **Key ID**.
+4. Record the **Team ID** and set
+   `OAUTH_APPLE_{CLIENT_ID,TEAM_ID,KEY_ID,PRIVATE_KEY}` in the host secret store
+   and in `backend/.env.local`. The API mints the ES256 `client_secret` itself.
+5. Verify `/api/auth/oauth/providers` lists `apple`, complete one web sign-in,
+   and confirm the identity and consent rows. Apple requires an App Store app
+   that already uses Sign in with Apple; the Services ID cannot be configured
+   before that app exists.
+
+#### Native login for mobile apps (plan)
+
+The app currently uses `WebBrowser.openAuthSessionAsync` and the same server-side
+code flow on web and native. That is deliberate: provider secrets stay on the
+server, there is one audit surface, and account/consent rules are identical. The
+native-SDK upgrade is a separate slice, not a config change:
+
+1. **Apple**: add `expo-apple-authentication`. The native sheet returns an
+   identity token/authorization code; send the authorization code to a new
+   backend endpoint that reuses the existing Apple exchange and verification.
+   Requires the Sign in with Apple capability on the iOS App ID and a new build.
+2. **Google**: add a native Google Sign-In SDK. It needs the iOS URL scheme
+   (reversed client ID), an Android OAuth client for package
+   `com.tanches.attndio` with the EAS signing SHA-1/SHA-256, and
+   `serverClientId`. The app posts the `idToken` to a new backend endpoint that
+   verifies it through the existing Google JWKS path.
+3. **Telegram**: use the official Telegram Login iOS/Android SDKs, or keep the
+   browser flow. Any native result still goes through a one-time code exchange
+   with the same state/consent rules. LinkedIn has no native SDK: keep the
+   browser flow.
+4. Every native path must keep: a one-time code (never a token) returned to the
+   app, consent recorded only for new accounts, the verified-email linking rule,
+   `/api/auth/me` parity, and tests that stub provider verification without a
+   real device.
+5. Acceptance: real iOS and Android builds sign in with each configured
+   provider; the same provider identity resolves to the same account on
+   web/native; App Store guideline 4.8 and self-service deletion still pass.
+
+Native SDK work adds dependencies and requires native rebuilds, so schedule it
+as its own change with the store checklist.
+
 ## Observability, alerting and recovery
 
 This section is the operational half of the deployment: how a broken production

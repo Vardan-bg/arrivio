@@ -79,7 +79,7 @@
     }
   },
   "product": {
-    "revision": "896bc3b87cc7532b2e4629fe39ad550a24b7344de05018d114f52c6b1b45f37a",
-    "note": "Reviewed all uncommitted changes: OneDrive Metro memory cache/dev-host proxy fixes; queue-creation map now centers on the confirmed region; cancelled attendance RSVPs hide QR/recovery credentials; anonymous day-occupancy for the public booking grid; /user redirect; English-echo translation guard; stable discovery date fixture. Existing guide statements remain accurate; the translation guard only prevents an invalid draft from being saved/published."
+    "revision": "dd003e433327113fb26f46d462bd277479746e91a5d6f7ecbb0d97bd6524b963",
+    "note": "Reviewed the Telegram Login switch from the legacy bot-token hash flow to standard OpenID Connect (PKCE, id_token via oauth.telegram.org JWKS), the new OAUTH_TELEGRAM_CLIENT_ID/CLIENT_SECRET config, and the env/docs updates. Google and LinkedIn credentials are configured with one client per provider; Apple remains unconfigured with a plan in the deployment doc. No booking, queue, attendance, pricing or admin behavior changed."
   }
 }

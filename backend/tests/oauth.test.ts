@@ -5,7 +5,7 @@ import { config } from '../src/config';
 import { sql } from '../src/db';
 import { tokenHash } from '../src/lib/auth-session';
 import { clearJwksCache, decodeJwt } from '../src/lib/oauth/jwt';
-import { appleClientSecret, telegramHashFor } from '../src/lib/oauth/providers';
+import { appleClientSecret } from '../src/lib/oauth/providers';
 import { POLICY_VERSIONS } from '../src/shared/legal';
 import { auth, closeApp, createUser, getApp } from './helpers';
 
@@ -105,10 +105,8 @@ async function startFlow(
   });
   expect(response.statusCode).toBe(302);
   const location = new URL(response.headers.location as string);
-  const state =
-    provider === 'telegram'
-      ? new URL(location.searchParams.get('return_to') as string).pathname.split('/').pop()!
-      : location.searchParams.get('state')!;
+  // Every provider now echoes a standard OAuth `state` (Telegram Login is OIDC).
+  const state = location.searchParams.get('state')!;
   return { state, location };
 }
 
@@ -135,6 +133,26 @@ function googleTokenHandler(claims: Record<string, unknown>) {
     }
     if (url === 'https://oauth2.googleapis.com/token') {
       return jsonResponse({ id_token: signRsa(claims) });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  };
+}
+
+function telegramTokenHandler(claims: Record<string, unknown>) {
+  return (url: string, init?: RequestInit) => {
+    if (url === 'https://oauth.telegram.org/.well-known/jwks.json') {
+      return jsonResponse({ keys: [rsaJwk] });
+    }
+    if (url === 'https://oauth.telegram.org/token') {
+      const headers = new Headers(init?.headers as HeadersInit);
+      expect(headers.get('authorization')).toBe(
+        `Basic ${Buffer.from('123456789:test-telegram-secret').toString('base64')}`,
+      );
+      const body = new URLSearchParams(String(init?.body));
+      expect(body.get('grant_type')).toBe('authorization_code');
+      expect(body.get('redirect_uri')).toContain('/api/auth/oauth/telegram/callback');
+      expect(body.get('code_verifier')).toBeTruthy();
+      return jsonResponse({ access_token: 'telegram-token', id_token: signRsa(claims) });
     }
     throw new Error(`unexpected fetch ${url}`);
   };
@@ -337,24 +355,34 @@ describe('social sign-in', () => {
     expect(Number(count)).toBe(0);
   });
 
-  it('signs in with Telegram (no email) and reuses the identity on the next visit', async () => {
+  it('signs in with Telegram OIDC (no email) and reuses the identity', async () => {
     const telegramId = String(700000000 + Math.floor(Math.random() * 100000));
     const app = await getApp();
+    const claims = {
+      iss: 'https://oauth.telegram.org',
+      aud: '123456789',
+      sub: telegramId,
+      name: 'Tigran OAuth',
+      given_name: 'Tigran',
+      family_name: 'OAuth',
+      preferred_username: 'tigran_oauth',
+      picture: 'https://example.test/telegram.png',
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 300,
+    };
 
     async function telegramCallback() {
-      const { state } = await startFlow('telegram');
-      const data: Record<string, string> = {
-        id: telegramId,
-        first_name: 'Tigran',
-        last_name: 'OAuth',
-        username: 'tigran_oauth',
-        auth_date: String(Math.floor(Date.now() / 1000)),
-      };
-      data.hash = telegramHashFor(data, '123456789:test-bot-token');
-      const query = new URLSearchParams(data).toString();
+      const { state, location } = await startFlow('telegram');
+      // PKCE + OIDC params, no legacy bot-token hash flow.
+      expect(location.origin).toBe('https://oauth.telegram.org');
+      expect(location.searchParams.get('client_id')).toBe('123456789');
+      expect(location.searchParams.get('scope')).toBe('openid profile');
+      expect(location.searchParams.get('code_challenge')).toBeTruthy();
+      expect(location.searchParams.get('code_challenge_method')).toBe('S256');
+      stubFetch(telegramTokenHandler(claims));
       const response = await app.inject({
         method: 'GET',
-        url: `/api/auth/oauth/telegram/callback/${encodeURIComponent(state)}?${query}`,
+        url: `/api/auth/oauth/telegram/callback?state=${encodeURIComponent(state)}&code=telegram-code`,
       });
       expect(response.statusCode).toBe(302);
       const url = new URL(response.headers.location as string);
@@ -378,18 +406,21 @@ describe('social sign-in', () => {
     expect(identities).toEqual([{ provider: 'telegram' }]);
   });
 
-  it('rejects a Telegram callback with a bad hash', async () => {
+  it('rejects a Telegram id_token issued for another client', async () => {
     const app = await getApp();
     const { state } = await startFlow('telegram');
-    const query = new URLSearchParams({
-      id: '700000001',
-      first_name: 'Bad',
-      auth_date: String(Math.floor(Date.now() / 1000)),
-      hash: 'deadbeef',
-    }).toString();
+    stubFetch(
+      telegramTokenHandler({
+        iss: 'https://oauth.telegram.org',
+        aud: '999999999',
+        sub: '700000001',
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 300,
+      }),
+    );
     const response = await app.inject({
       method: 'GET',
-      url: `/api/auth/oauth/telegram/callback/${encodeURIComponent(state)}?${query}`,
+      url: `/api/auth/oauth/telegram/callback?state=${encodeURIComponent(state)}&code=telegram-code`,
     });
     expect(response.statusCode).toBe(302);
     expect(new URL(response.headers.location as string).searchParams.get('error')).toBe(
@@ -489,24 +520,6 @@ describe('social sign-in', () => {
     expect(parts.payload.iss).toBe('TESTTEAM01');
     expect(parts.payload.sub).toBe('app.attndio.test');
     expect(parts.payload.aud).toBe('https://appleid.apple.com');
-  });
-
-  it('rejects a stale Telegram auth_date', async () => {
-    const app = await getApp();
-    const { state } = await startFlow('telegram');
-    const data: Record<string, string> = {
-      id: '700000002',
-      first_name: 'Old',
-      auth_date: String(Math.floor(Date.now() / 1000) - 60 * 60),
-    };
-    data.hash = telegramHashFor(data, '123456789:test-bot-token');
-    const response = await app.inject({
-      method: 'GET',
-      url: `/api/auth/oauth/telegram/callback/${encodeURIComponent(state)}?${new URLSearchParams(data).toString()}`,
-    });
-    expect(new URL(response.headers.location as string).searchParams.get('error')).toBe(
-      'provider_verification_failed',
-    );
   });
 
   it('keeps policy kinds in sync with account_consents', () => {

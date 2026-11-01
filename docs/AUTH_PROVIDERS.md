@@ -61,8 +61,8 @@ OAUTH_APPLE_TEAM_ID=
 OAUTH_APPLE_KEY_ID=
 OAUTH_APPLE_PRIVATE_KEY=      # .p8 contents; \n escapes are accepted
 
-OAUTH_TELEGRAM_BOT_ID=
-OAUTH_TELEGRAM_BOT_TOKEN=
+OAUTH_TELEGRAM_CLIENT_ID=
+OAUTH_TELEGRAM_CLIENT_SECRET=
 
 OAUTH_LINKEDIN_CLIENT_ID=
 OAUTH_LINKEDIN_CLIENT_SECRET=
@@ -74,8 +74,15 @@ Redirect URIs to register (literally, including scheme and host):
 | --- | --- |
 | Google | `https://api.attnd.io/api/auth/oauth/google/callback` |
 | Apple | `https://api.attnd.io/api/auth/oauth/apple/callback` |
-| Telegram | bot login domain `api.attnd.io`; the API builds `https://api.attnd.io/api/auth/oauth/telegram/callback/<state>` |
+| Telegram | `https://api.attnd.io/api/auth/oauth/telegram/callback` (also add the local `http://localhost:3000/...` URL if BotFather accepts it) |
 | LinkedIn | `https://api.attnd.io/api/auth/oauth/linkedin/callback` |
+
+**Local and live share one app where the provider allows it.** Keep the same
+client ID/secret in `backend/.env` and `backend/.env.local`; only
+`OAUTH_CALLBACK_BASE_URL` differs. Google and Telegram accept both callbacks on
+the same client (BotFather registers a list of allowed URLs); Apple and LinkedIn
+require HTTPS (a tunnel for local testing). Full matrix and launch checklist:
+[docs/DEPLOYMENT.md](./DEPLOYMENT.md) → "Social sign-in providers".
 
 ## Provider setup
 
@@ -109,13 +116,22 @@ Redirect URIs to register (literally, including scheme and host):
 
 ### Telegram
 
-1. Talk to **@BotFather** → `/newbot` (or reuse the existing bot). The token has
-   the form `<bot_id>:<secret>`; `OAUTH_TELEGRAM_BOT_ID` is the numeric prefix.
-2. `/setdomain` → choose the bot → `api.attnd.io`. This is the origin Telegram
-   shows on its login page and the only one it accepts for `return_to`.
-3. Set `OAUTH_TELEGRAM_BOT_ID` and `OAUTH_TELEGRAM_BOT_TOKEN`.
-4. The callback verifies Telegram's HMAC `hash` (key = SHA-256 of the bot token)
-   and rejects `auth_date` older than 15 minutes.
+Telegram Login now speaks standard **OpenID Connect** (Authorization Code +
+PKCE); the legacy bot-token `hash` flow is gone.
+
+1. **@BotFather** → your bot → **Login Widget**. Add every **Allowed URL**:
+   `https://api.attnd.io/api/auth/oauth/telegram/callback` and, if you want local
+   testing, `http://localhost:3000/api/auth/oauth/telegram/callback`. One bot can
+   hold both, so no second bot is needed.
+2. In the same section BotFather shows the **Client ID** (the numeric bot id) and
+   the **Client Secret**. Put them in `OAUTH_TELEGRAM_CLIENT_ID` /
+   `OAUTH_TELEGRAM_CLIENT_SECRET`.
+3. The API redirects to `https://oauth.telegram.org/auth` with PKCE, exchanges
+   the code at `https://oauth.telegram.org/token` (HTTP Basic), and verifies the
+   `id_token` against `https://oauth.telegram.org/.well-known/jwks.json`
+   (`iss`/`aud`/`exp`).
+4. Scopes: `openid profile`. Telegram never returns an email, so these accounts
+   have `email = null` (the deletion flow asks them to type `delete`).
 
 ### LinkedIn
 

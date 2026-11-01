@@ -63,7 +63,7 @@ export function providerAvailable(provider: OAuthProvider): boolean {
         nonEmpty(oauth.apple.privateKey)
       );
     case 'telegram':
-      return nonEmpty(oauth.telegram.botId) && nonEmpty(oauth.telegram.botToken);
+      return nonEmpty(oauth.telegram.clientId) && nonEmpty(oauth.telegram.clientSecret);
     case 'linkedin':
       return nonEmpty(oauth.linkedin.clientId) && nonEmpty(oauth.linkedin.clientSecret);
     default:
@@ -76,12 +76,8 @@ export function availableProviders(): OAuthProvider[] {
 }
 
 /** The redirect URI registered in the provider dashboard (must match exactly). */
-export function callbackUrl(provider: OAuthProvider, state: string): string {
-  const base = `${config.oauth.callbackBaseUrl}/api/auth/oauth/${provider}/callback`;
-  // Telegram preserves the configured `return_to` URL and appends its own
-  // query parameters; it does not echo an OAuth `state` parameter. Carrying the
-  // state as a path segment keeps CSRF protection without relying on that.
-  return provider === 'telegram' ? `${base}/${encodeURIComponent(state)}` : base;
+export function callbackUrl(provider: OAuthProvider, _state: string): string {
+  return `${config.oauth.callbackBaseUrl}/api/auth/oauth/${provider}/callback`;
 }
 
 export type AuthorizationStart = {
@@ -137,15 +133,19 @@ export function buildAuthorization(
   }
 
   if (provider === 'telegram') {
-    // Telegram has no PKCE/nonce; `hash` in the callback is the integrity check.
-    // The page runs top-level (no `embed=1`, which is for the widget iframe) and
-    // redirects to `return_to` once the person confirms.
-    const origin = new URL(redirectUri).origin;
+    // Telegram Login speaks standard OpenID Connect now (Authorization Code +
+    // PKCE). BotFather registers the allowed redirect URIs; the same bot can
+    // serve the live and local callbacks if both URLs are added there.
+    const codeVerifier = base64Url(32);
     const url = new URL('https://oauth.telegram.org/auth');
-    url.searchParams.set('bot_id', oauth.telegram.botId);
-    url.searchParams.set('origin', origin);
-    url.searchParams.set('return_to', redirectUri);
-    return { url: url.toString(), codeVerifier: null, nonce: null };
+    url.searchParams.set('client_id', oauth.telegram.clientId);
+    url.searchParams.set('redirect_uri', redirectUri);
+    url.searchParams.set('response_type', 'code');
+    url.searchParams.set('scope', 'openid profile');
+    url.searchParams.set('state', state);
+    url.searchParams.set('code_challenge', pkceChallenge(codeVerifier));
+    url.searchParams.set('code_challenge_method', 'S256');
+    return { url: url.toString(), codeVerifier, nonce: null };
   }
 
   const url = new URL('https://www.linkedin.com/oauth/v2/authorization');
@@ -157,7 +157,11 @@ export function buildAuthorization(
   return { url: url.toString(), codeVerifier: null, nonce: null };
 }
 
-async function postForm(url: string, body: URLSearchParams): Promise<Record<string, unknown>> {
+async function postForm(
+  url: string,
+  body: URLSearchParams,
+  basic?: { username: string; password: string },
+): Promise<Record<string, unknown>> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -165,6 +169,13 @@ async function postForm(url: string, body: URLSearchParams): Promise<Record<stri
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
         Accept: 'application/json',
+        ...(basic
+          ? {
+              Authorization: `Basic ${Buffer.from(
+                `${basic.username}:${basic.password}`,
+              ).toString('base64')}`,
+            }
+          : {}),
       },
       body: body.toString(),
       signal: AbortSignal.timeout(10_000),
@@ -251,48 +262,6 @@ export function appleClientSecret(nowSeconds = Math.floor(Date.now() / 1000)): s
   return secret;
 }
 
-/** Exported for tests: validates Telegram's HMAC `hash` over the callback data. */
-export function telegramHashFor(data: Record<string, string>, botToken: string): string {
-  const checkString = Object.keys(data)
-    .filter((key) => key !== 'hash')
-    .sort()
-    .map((key) => `${key}=${data[key]}`)
-    .join('\n');
-  const secretKey = crypto.createHash('sha256').update(botToken).digest();
-  return crypto.createHmac('sha256', secretKey).update(checkString).digest('hex');
-}
-
-function telegramProfile(params: Record<string, string>): OAuthProfile {
-  const { botToken, authMaxAgeSeconds } = config.oauth.telegram;
-  const provided = params.hash ?? '';
-  const expected = telegramHashFor(params, botToken);
-  const providedBuffer = Buffer.from(provided, 'hex');
-  const expectedBuffer = Buffer.from(expected, 'hex');
-  if (
-    providedBuffer.length !== expectedBuffer.length ||
-    !crypto.timingSafeEqual(providedBuffer, expectedBuffer)
-  ) {
-    throw new OAuthError('provider_verification_failed');
-  }
-  const authDate = Number(params.auth_date);
-  if (!Number.isFinite(authDate) || authDate * 1000 + authMaxAgeSeconds * 1000 < Date.now()) {
-    throw new OAuthError('provider_verification_failed');
-  }
-  const id = asString(params.id);
-  if (!id || !/^\d+$/.test(id)) throw new OAuthError('provider_verification_failed');
-  return {
-    providerUserId: id,
-    // Telegram never reveals an email address.
-    email: null,
-    emailVerified: false,
-    firstName: asString(params.first_name),
-    lastName: asString(params.last_name),
-    displayName: asString(params.username) ?? asString(params.first_name),
-    avatarUrl: asString(params.photo_url),
-    locale: null,
-  };
-}
-
 export type ProviderCallbackInput = {
   params: Record<string, string>;
   redirectUri: string;
@@ -310,9 +279,46 @@ export async function fetchProviderProfile(
 
   if (params.error) throw new OAuthError('access_denied');
   const code = params.code;
-  if (!code && provider !== 'telegram') throw new OAuthError('provider_error');
+  if (!code) throw new OAuthError('provider_error');
 
-  if (provider === 'telegram') return telegramProfile(params);
+  if (provider === 'telegram') {
+    // Telegram Login is OIDC (Authorization Code + PKCE); its id_token carries
+    // the profile and there is no separate userinfo endpoint.
+    const token = await postForm(
+      'https://oauth.telegram.org/token',
+      new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: redirectUri,
+        client_id: oauth.telegram.clientId,
+        ...(input.codeVerifier ? { code_verifier: input.codeVerifier } : {}),
+      }),
+      { username: oauth.telegram.clientId, password: oauth.telegram.clientSecret },
+    );
+    const idToken = asString(token.id_token);
+    if (!idToken) throw new OAuthError('provider_error');
+    const claims = await verifyIdToken(idToken, {
+      jwksUrl: 'https://oauth.telegram.org/.well-known/jwks.json',
+      issuer: 'https://oauth.telegram.org',
+      audience: oauth.telegram.clientId,
+      nonce: input.nonce,
+    }).catch(() => {
+      throw new OAuthError('provider_verification_failed');
+    });
+    const sub = asString(claims.sub);
+    if (!sub) throw new OAuthError('provider_verification_failed');
+    return {
+      providerUserId: sub,
+      // Telegram never reveals an email address.
+      email: null,
+      emailVerified: false,
+      firstName: asString(claims.given_name),
+      lastName: asString(claims.family_name),
+      displayName: asString(claims.name) ?? asString(claims.preferred_username),
+      avatarUrl: asString(claims.picture),
+      locale: null,
+    };
+  }
 
   if (provider === 'google') {
     const token = await postForm(
