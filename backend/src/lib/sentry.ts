@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/node';
 
-import { scrubEvent } from '../shared/observability';
+import { scrubEvent, scrubLog } from '../shared/observability';
 import { config } from '../config';
 
 /**
@@ -56,8 +56,20 @@ export function initSentry(): boolean {
       Sentry.fastifyIntegration({
         shouldHandleError: (_error, _request, reply) => reply.statusCode >= 500,
       }),
+      // Pino is the API's only logger (Fastify's default). Levels are pinned
+      // explicitly: the integration default captures EVERY pino level as a
+      // Sentry Log (one per request), while `error.levels` defaults to `[]`, so
+      // without this block 5xx/worker failures would produce no issues at all.
+      // warn → log, error/fatal → issue, info/debug/trace stay on stdout.
+      Sentry.pinoIntegration({
+        error: { levels: ['error', 'fatal'] },
+        log: { levels: ['warn'] },
+      }),
     ],
     beforeSend: (event) => scrubEvent(event),
+    // `beforeSend` and `dataCollection` do not apply to logs; the scrubber is
+    // the only thing standing between pino bindings and Sentry Logs.
+    beforeSendLog: (log) => scrubLog(log),
   });
 
   initialised = true;

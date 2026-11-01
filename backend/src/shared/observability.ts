@@ -24,6 +24,14 @@ const URL_WITH_QUERY = /(https?:\/\/[^\s"'<>?#]+)[?#][^\s"'<>]*/gi;
 const SENSITIVE_KEY =
   /(password|passwd|secret|token|authorization|cookie|api[-_]?key|dsn|credential|session)/i;
 
+/**
+ * Client network identity. Fastify's request serializer puts `remoteAddress` /
+ * `remotePort` on every log line and `auth.login_failed` logs `ip`; Sentry Logs
+ * are a separate dataset, so `dataCollection` does not remove these.
+ */
+const NETWORK_IDENTITY_KEY =
+  /^(remoteAddress|remotePort|clientIp|clientIP|ip|ipAddress|ip_address|xForwardedFor|x-forwarded-for|forwarded|via)$/i;
+
 /** Remove query strings, credentials and emails from a free-form string. */
 export function scrubString(value: string): string {
   return value
@@ -85,4 +93,42 @@ export function scrubEvent<T extends object>(event: T): T {
   }
 
   return output as T;
+}
+
+/** Drop client network identity from a log attribute tree (keys are removed, not masked). */
+function dropNetworkIdentity(value: unknown, depth = 0): unknown {
+  if (depth > 8) return '[truncated]';
+  if (Array.isArray(value)) return value.map((item) => dropNetworkIdentity(item, depth + 1));
+  if (value && typeof value === 'object') {
+    const output: Record<string, unknown> = {};
+    for (const [key, nested] of Object.entries(value)) {
+      if (NETWORK_IDENTITY_KEY.test(key)) continue;
+      output[key] = dropNetworkIdentity(nested, depth + 1);
+    }
+    return output;
+  }
+  return value;
+}
+
+/**
+ * Sanitize a Sentry Log before transport.
+ *
+ * `beforeSend` never runs for logs and `dataCollection` only governs
+ * events/transactions, so `pinoIntegration` output needs its own pass. Both the
+ * message and every attribute are scrubbed: pino carries the message again as
+ * `msg`, and Fastify's request serializer adds `req.remoteAddress` /
+ * `remotePort` to every line.
+ */
+export function scrubLog<T extends { message?: unknown; attributes?: Record<string, unknown> }>(
+  log: T,
+): T {
+  const attributes = log.attributes
+    ? (dropNetworkIdentity(scrubValue(log.attributes)) as Record<string, unknown>)
+    : log.attributes;
+
+  return {
+    ...log,
+    message: typeof log.message === 'string' ? scrubString(log.message) : log.message,
+    attributes,
+  };
 }

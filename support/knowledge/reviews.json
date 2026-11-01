@@ -79,7 +79,7 @@
     }
   },
   "product": {
-    "revision": "8fdfae6941d29f34e323f87b6b3a7ba56bc984866fb7b75bfc7fb82d3a8fecf2",
-    "note": "Reviewed: social sign-in on the business sign-up (intent=owner-signup upgrades the created/linked account), signed-in auth panel pointing to the in-app Add business tools action, and no duplicate role action on auth pages. No booking, queue, attendance, pricing or admin behavior changed."
+    "revision": "22242740c37701d805d5c7fb8294535ff65029434dbaf90ce3d090463b6996f2",
+    "note": "Reviewed the diff: backend-only observability change (Pino warn/error forwarding to Sentry plus log scrubbing). No user-facing workflow, UI label, pricing or support answer changes; no guide is affected."
   }
 }

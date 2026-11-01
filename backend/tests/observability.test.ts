@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createHeartbeatSender } from '../src/lib/heartbeat-core';
 import {
   scrubEvent,
+  scrubLog,
   scrubString,
   scrubUrl,
   scrubValue,
@@ -73,6 +74,40 @@ describe('observability scrubbing', () => {
     cyclic.self = cyclic;
     expect(() => scrubValue(cyclic)).not.toThrow();
     expect(JSON.stringify(scrubValue(cyclic))).toContain('[truncated]');
+  });
+
+  it('scrubs a structured log message and its pino attributes', () => {
+    const log = scrubLog({
+      level: 'warn',
+      message: 'booking failed for guest@example.com at https://api.attnd.io/x?sig=abc',
+      attributes: {
+        msg: 'booking failed for guest@example.com',
+        token: 'abc123',
+        req: {
+          method: 'POST',
+          url: '/api/tickets/book',
+          remoteAddress: '198.51.100.9',
+          remotePort: 51234,
+        },
+      },
+    });
+
+    expect(log.level).toBe('warn');
+    expect(log.message).toBe('booking failed for [email] at https://api.attnd.io/x');
+    expect(log.attributes?.msg).toBe('booking failed for [email]');
+    expect(log.attributes?.token).toBe('[redacted]');
+    // Network identity is removed, not masked; routing context survives.
+    expect(log.attributes?.req).toEqual({ method: 'POST', url: '/api/tickets/book' });
+    expect(JSON.stringify(log)).not.toContain('guest@example.com');
+    expect(JSON.stringify(log)).not.toContain('198.51.100.9');
+  });
+
+  it('drops bare ip binding keys from a log line', () => {
+    const log = scrubLog({
+      message: 'auth.login_failed',
+      attributes: { ip: '203.0.113.7', emailHash: 'nope', reason: 'bad_password' },
+    });
+    expect(log.attributes).toEqual({ emailHash: 'nope', reason: 'bad_password' });
   });
 });
 

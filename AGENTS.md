@@ -333,8 +333,40 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
   `--project-ref=rovtsngskplyehdcfarr` + `SUPABASE_ACCESS_TOKEN`. Migrations marked
   "applied live" were run through this MCP (`execute_sql`); use it for schema
   inspection, ad-hoc SQL, and `generate_typescript_types`.
+- **sentry** — remote MCP (`https://mcp.sentry.dev/mcp/attndio`, OAuth, org
+  `attndio`; projects `attndio-app` / `attndio-api`). Configured in the **global**
+  `~/.config/opencode/opencode.json`, not this repo's. Use `search_issues` /
+  `search_errors` with `is:unresolved !environment:development` for triage;
+  `search_logs` covers backend `warn` logs (the API ships Pino `warn` via
+  `pinoIntegration`, `error`/`fatal` become issues) — the app still sends only
+  error events, never logs.
 
 ## Session work
+
+### Backend logs in Sentry via Pino (2026-11-01)
+
+Backend keeps Pino as its only logger and now forwards selected levels to
+Sentry (`backend/src/lib/sentry.ts`), so warnings from Resend/AI/realtime/email
+work no longer die in stdout.
+
+- `Sentry.pinoIntegration({ error: { levels: ['error','fatal'] }, log: { levels: ['warn'] } })`.
+  Levels are pinned deliberately: integration defaults are **all** levels as
+  Sentry Logs (one per Fastify request) and **none** as issues.
+- Logs are a separate dataset: `dataCollection`/`beforeSend` never apply to
+  them. `beforeSendLog` runs the new `scrubLog` in
+  `backend/src/shared/observability.ts` — scrubs message + attributes (pino
+  repeats the message as `msg`) and **removes** client network identity
+  (`req.remoteAddress`/`remotePort`, `ip`, `x-forwarded-for`), which
+  `scrubEvent`/`dataCollection` do not cover. Never add `Sentry.setUser`:
+  scope `user.email` is copied into log attributes automatically.
+- Known caveat: a 5xx is captured twice — `fastifyIntegration` and the pino
+  error level (`mechanism auto.log.pino`, `handled: true`). Accept or
+  `pinoIntegration.untrackLogger(app.log)`; `flushSentry()` on shutdown covers
+  the log buffer.
+- `info`/`debug`/`trace` stay on stdout: the API has no file sink or rotation,
+  so "kept on the server" means host log retention.
+- Regression: `backend/tests/sentry-config.test.ts` (pinned levels + log
+  scrubbing), `backend/tests/observability.test.ts` (`scrubLog` units).
 
 ### Social sign-in: Google, Apple, Telegram, LinkedIn (2026-11-01)
 

@@ -559,6 +559,19 @@ Behavior implemented in this repository:
   which removes user identity, request headers/cookies/bodies, query strings,
   emails, bearer tokens and JWT shapes from messages. Do not add
   `Sentry.setUser` or attach emails/IDs.
+- **Backend logs → Sentry Logs (Pino).** The API keeps Pino as its only logger
+  (Fastify's default) and registers `pinoIntegration` with pinned levels:
+  `warn` → a Sentry Log, `error`/`fatal` → an issue, `info`/`debug`/`trace`
+  stay on stdout. Do not drop those level lists — the integration default is
+  *every* level as a log (one line per request) and *no* level as an issue.
+  Logs are a separate dataset from events, so `dataCollection` and
+  `beforeSend` do not apply: `beforeSendLog` runs the shared `scrubLog`, which
+  also removes Fastify's `req.remoteAddress`/`remotePort` and `ip` bindings
+  (raw IPs are PII in log text). Expect duplicate capture of 5xx (once from
+  `fastifyIntegration`, once from the pino error level, marked
+  `auto.log.pino`/`handled`); untrack the Fastify logger if that becomes
+  noisy. `info` is never persisted by the API itself (stdout only) — host log
+  retention is a separate decision.
 - **Server-side geo scrubbing (required, project setting).** Sentry extracts
   geo/country/city from the *ingest* IP even when IP storage is disabled
   (documented behavior), so SDK options alone are not enough. On **both**
