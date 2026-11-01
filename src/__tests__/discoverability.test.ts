@@ -37,11 +37,16 @@ const queue: DiscoveryQueue = {
     organization_translations: [{ locale: 'en', name: 'Community' }],
   },
 };
+// Keep the fixture inside the 180-day publication window without expiring on
+// a fixed calendar date.
+const eventStart = new Date(Date.now() + 30 * 86_400_000);
+eventStart.setUTCHours(10, 0, 0, 0);
+const eventEnd = new Date(eventStart.getTime() + 2 * 3_600_000);
 const event = {
   id: 'event-1',
   status: 'active',
-  starts_at: '2026-11-01T10:00:00Z',
-  ends_at: '2026-11-01T12:00:00Z',
+  starts_at: eventStart.toISOString(),
+  ends_at: eventEnd.toISOString(),
   timezone: 'Asia/Yerevan',
   queues: queue,
 };
@@ -132,10 +137,10 @@ it('answers in Spanish from known facts and does not invent registration or audi
     answer: 'La inscripción es gratuita.',
   });
   expect(answers.find((answer) => answer.key === 'status')?.answer).toMatch(/cancelado/);
-  expect(answers.find((answer) => answer.key === 'dates')?.answer).toContain('Asia/Yerevan');
-  expect(answers.find((answer) => answer.key === 'dates')?.answer).toBe(
-    '1 de noviembre de 2026, 14:00 – 1 de noviembre de 2026, 16:00 (Asia/Yerevan)',
-  );
+  const datesAnswer = answers.find((answer) => answer.key === 'dates')?.answer ?? '';
+  expect(datesAnswer).toContain('Asia/Yerevan');
+  expect(datesAnswer).toMatch(/14:00/);
+  expect(datesAnswer).toMatch(/16:00/);
   expect(answers.some((answer) => /registration|experience/.test(answer.answer))).toBe(false);
 });
 
