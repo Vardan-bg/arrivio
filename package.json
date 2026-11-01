@@ -133,6 +133,8 @@
     "test:backend": "npm --prefix backend test",
     "test:all": "npm run check && npm run test:backend",
     "test:e2e": "playwright test",
+    "test:e2e:export": "playwright test -c e2e/hydration-export.config.ts",
+    "build:web:verify": "npm run build:web && npm run test:e2e:export",
     "prepare": "node scripts/install-hooks.mjs"
   },
   "private": true,

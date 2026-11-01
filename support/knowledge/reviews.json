@@ -79,7 +79,7 @@
     }
   },
   "product": {
-    "revision": "0da191342982a83d7c2719e0df9481a6d11ebf8022ac87153d9238408d2226bb",
-    "note": "Reviewed the client Sentry root-wrapper change: static exports now render the same wrapper as the browser, fixing a hydration-only React #418. No user-visible workflow, screen, permission or data behavior changed, so no guide content is affected."
+    "revision": "ccac1cf9824ac1b2c9ff15495dfd6fe176d146cc70483610d39869bc3f6b3684",
+    "note": "Added a static-export hydration Playwright smoke test and its npm scripts; no user-visible workflow, screen, permission or data behavior changed."
   }
 }
