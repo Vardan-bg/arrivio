@@ -5,6 +5,15 @@ import crypto from 'node:crypto';
 import { config } from '../config';
 import { sql } from '../db';
 import {
+  emailHash,
+  getProfile,
+  normalizeEmail,
+  signToken,
+  tokenHash,
+  type AuthUser,
+  type Profile,
+} from '../lib/auth-session';
+import {
   accountDeletedEmail,
   passwordChangedEmail,
   passwordResetEmail,
@@ -15,59 +24,6 @@ import { consumeRateLimit, sendRateLimited } from '../lib/rate-limit';
 import { bumpTokenVersion, invalidateTokenVersion } from '../lib/session-version';
 import { syncSubscriptionPromotions } from '../lib/subscription-promo';
 import { POLICY_VERSIONS, type PolicyKind } from '../shared/legal';
-
-const AUTH_AUD = 'authenticated';
-const AUTH_ROLE = 'authenticated';
-const TOKEN_TTL_SECONDS = 7 * 24 * 3600;
-
-type AuthUser = {
-  id: string;
-  email: string;
-};
-
-type Profile = {
-  id: string;
-  email: string | null;
-  first_name: string | null;
-  last_name: string | null;
-  is_queue_owner: boolean;
-  is_operator: boolean;
-  is_admin: boolean;
-  is_reviewer: boolean;
-  token_version: number;
-};
-
-function signToken(app: FastifyInstance, userId: string, tokenVersion = 0): string {
-  const now = Math.floor(Date.now() / 1000);
-  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-  const payload = Buffer.from(
-    JSON.stringify({
-      sub: userId,
-      aud: AUTH_AUD,
-      role: AUTH_ROLE,
-      ver: tokenVersion,
-      iat: now,
-      exp: now + TOKEN_TTL_SECONDS,
-    }),
-  ).toString('base64url');
-  const signature = crypto
-    .createHmac('sha256', config.authJwtSecret || config.supabaseJwtSecret)
-    .update(`${header}.${payload}`)
-    .digest('base64url');
-  return `${header}.${payload}.${signature}`;
-}
-
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
-function emailHash(email: string): string {
-  return crypto.createHash('sha256').update(normalizeEmail(email)).digest('hex');
-}
-
-function tokenHash(token: string): string {
-  return crypto.createHash('sha256').update(token).digest('hex');
-}
 
 /** Failed-login audit without the password, token or raw email address. */
 function logLoginFailure(
@@ -390,13 +346,12 @@ export const authRoutes = async (app: FastifyInstance) => {
     async (request, reply) => {
       const password = request.body?.password ?? '';
       const confirmation = request.body?.confirmation?.trim().toLowerCase() ?? '';
-      if (!password) return reply.code(400).send({ error: 'password_required' });
       const limit = consumeRateLimit(`delete:user:${request.userId}`, 5, 60 * 60_000);
       if (!limit.ok) return sendRateLimited(reply, limit.retryAfter);
       const [account] = await sql<
         {
           id: string;
-          email: string;
+          email: string | null;
           encrypted_password: string | null;
           locale: string | null;
           is_admin: boolean;
@@ -414,19 +369,31 @@ export const authRoutes = async (app: FastifyInstance) => {
           ) as had_paid_subscription
         from auth.users u left join profiles p on p.id = u.id
         where u.id = ${request.userId} and u.deleted_at is null`;
-      if (!account?.encrypted_password) {
+      if (!account) {
         return reply.code(404).send({ error: 'account_not_found' });
       }
       if (account.is_admin || account.is_reviewer) {
         return reply.code(403).send({ error: 'admin_account_requires_support' });
       }
-      if (confirmation !== normalizeEmail(account.email)) {
+      // Telegram-only accounts have no email to type. They confirm with the
+      // literal word instead; the client shows the same instruction.
+      const expectedConfirmation = account.email ? normalizeEmail(account.email) : 'delete';
+      if (confirmation !== expectedConfirmation) {
         return reply.code(400).send({ error: 'confirmation_mismatch' });
       }
-      const ok = await bcrypt.compare(password, account.encrypted_password);
-      if (!ok) return reply.code(401).send({ error: 'invalid_credentials' });
+      // Accounts created through a social provider have no password. Typed
+      // email confirmation stays required (App Store rule), but there is no
+      // password to compare — requiring one would make those accounts
+      // undeletable.
+      if (account.encrypted_password) {
+        if (!password) return reply.code(400).send({ error: 'password_required' });
+        const ok = await bcrypt.compare(password, account.encrypted_password);
+        if (!ok) return reply.code(401).send({ error: 'invalid_credentials' });
+      }
 
-      const hashValue = emailHash(account.email);
+      const hashValue = account.email
+        ? emailHash(account.email)
+        : tokenHash(`account:${account.id}`);
       await sql.begin(async (tx) => {
         await tx`select id from profiles where id = ${request.userId} for update`;
         await tx`insert into account_deletions
@@ -442,20 +409,24 @@ export const authRoutes = async (app: FastifyInstance) => {
           where owner_id = ${request.userId} and status = 'reserved'`;
         // The deletion itself is the privacy action: do not keep the mailbox in
         // the send log. Consent audit rows keep only the one-way hash.
-        await tx`delete from email_log where to_address = ${normalizeEmail(account.email)}`;
+        if (account.email) {
+          await tx`delete from email_log where to_address = ${normalizeEmail(account.email)}`;
+        }
         await tx`delete from auth.users where id = ${request.userId}`;
       });
       // The profile is gone, but a cached version could otherwise keep the old
       // token valid for one cache TTL.
       invalidateTokenVersion(request.userId);
-      await sendMail({
-        ...accountDeletedEmail({
-          to: account.email,
-          locale: account.locale,
-          hadPaidSubscription: account.had_paid_subscription,
-        }),
-        kind: 'account_deleted',
-      });
+      if (account.email) {
+        await sendMail({
+          ...accountDeletedEmail({
+            to: account.email,
+            locale: account.locale,
+            hadPaidSubscription: account.had_paid_subscription,
+          }),
+          kind: 'account_deleted',
+        });
+      }
       return { deleted: true };
     },
   );
@@ -476,12 +447,4 @@ async function syncPromo(
   } catch (err) {
     request.log.warn({ err }, 'subscription promo sync failed');
   }
-}
-
-async function getProfile(userId: string): Promise<Profile | null> {
-  const rows = await sql<Profile[]>`
-    select id, email, first_name, last_name, is_queue_owner, is_operator, is_admin,
-      is_reviewer, token_version
-    from profiles where id = ${userId}`;
-  return rows[0] ?? null;
 }

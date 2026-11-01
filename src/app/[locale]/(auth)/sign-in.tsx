@@ -5,13 +5,14 @@ import { Pressable, StyleSheet, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LegalFooter } from '@/components/legal-footer';
+import { SocialAuthButtons } from '@/components/social-auth-buttons';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
-import { authErrorMessage } from '@/lib/auth-utils';
+import { authErrorCodeMessage, authErrorMessage } from '@/lib/auth-utils';
 import { monitorRedirectPath, safeRedirectPath } from '@/lib/auth-redirect';
 import { router, useLocalSearchParams } from 'expo-router';
 
@@ -102,6 +103,13 @@ export default function SignInScreen() {
           title={loading ? t('common.loading') : t('auth.signIn')}
           onPress={handleSignIn}
           loading={loading}
+        />
+
+        <SocialAuthButtons
+          redirect={redirect}
+          locale={locale}
+          disabled={loading}
+          onError={(code) => setError(authErrorCodeMessage(code, t))}
         />
 
         <Pressable onPress={() => router.push(lhref('/forgot-password') as any)}>

@@ -214,7 +214,20 @@
     "errConfirmationMismatch": "Type the account email exactly to confirm deletion.",
     "errInvalidToken": "This reset link is invalid or has expired. Request a new one.",
     "errRateLimited": "Too many attempts. Wait a few minutes and try again.",
-    "errAdminDelete": "Admin and reviewer accounts must be deleted by the platform team. Contact support."
+    "errAdminDelete": "Admin and reviewer accounts must be deleted by the platform team. Contact support.",
+    "orContinueWith": "or continue with",
+    "continueWithGoogle": "Continue with Google",
+    "continueWithApple": "Continue with Apple",
+    "continueWithTelegram": "Continue with Telegram",
+    "continueWithLinkedIn": "Continue with LinkedIn",
+    "socialConsent": "By continuing you agree to the Terms of Service and Privacy Policy.",
+    "oauthCallbackTitle": "Signing you in",
+    "oauthCallbackBody": "Finishing the sign-in with your provider. This takes a moment.",
+    "errProviderUnavailable": "This sign-in method is not available right now.",
+    "errOauthDenied": "The provider did not authorize the sign-in. Try again or use email.",
+    "errOauthFailed": "Signing in with the provider failed. Try again or use email.",
+    "errOauthEmailConflict": "That email already belongs to an account with a password. Sign in with the password instead.",
+    "errOauthExpired": "This sign-in attempt expired. Start again."
   },
   "role": {
     "owner": "Owner",
@@ -808,7 +821,9 @@
       "deleteRetention": "Payment and financial records, fraud-prevention records and a minimal consent/deletion audit may be kept as described in the Privacy Policy. Active paid periods are not refunded.",
       "deletePassword": "Current password",
       "deleteConfirmation": "Type {{email}} to confirm",
-      "deleteButton": "Permanently delete account"
+      "deleteButton": "Permanently delete account",
+      "socialAccountHint": "You signed in with a social provider, so this account has no password yet. Use \"Forgot password\" on the sign-in screen to set one.",
+      "socialDeleteConfirmation": "Type \"delete\" to confirm"
     },
     "discounts": {
       "priceBreakdown": "List {{list}} · you save {{saved}}"

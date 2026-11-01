@@ -47,6 +47,20 @@ export default defineConfig({
       HEARTBEAT_URL_SUBSCRIPTION_PAYMENTS: '',
       HEARTBEAT_URL_AI_JOBS: '',
       HEARTBEAT_URL_EDITORIAL: '',
+      // Social sign-in: deterministic credentials so the provider registry is
+      // populated. No test contacts a real provider — fetch is stubbed per test.
+      // The Apple key is a throwaway P-256 pair generated for these tests only.
+      OAUTH_GOOGLE_CLIENT_ID: 'test-google-client',
+      OAUTH_GOOGLE_CLIENT_SECRET: 'test-google-secret',
+      OAUTH_LINKEDIN_CLIENT_ID: 'test-linkedin-client',
+      OAUTH_LINKEDIN_CLIENT_SECRET: 'test-linkedin-secret',
+      OAUTH_TELEGRAM_BOT_ID: '123456789',
+      OAUTH_TELEGRAM_BOT_TOKEN: '123456789:test-bot-token',
+      OAUTH_APPLE_CLIENT_ID: 'app.attndio.test',
+      OAUTH_APPLE_TEAM_ID: 'TESTTEAM01',
+      OAUTH_APPLE_KEY_ID: 'TESTKEY001',
+      OAUTH_APPLE_PRIVATE_KEY:
+        '-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgYroU40ZAb9XKimof\n41iV88zjYoZUwJjyB5bq0AzXR3OhRANCAATzibCDimTRfRJNoM6vX+Qs2M33PAeJ\nYZQJttOg7/rhRRqkv+60ztmsuqTHNVTb3Py7DckJCv71RzB1i6QTPqrf\n-----END PRIVATE KEY-----\n',
     },
   },
 });

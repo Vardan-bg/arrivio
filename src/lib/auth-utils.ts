@@ -21,7 +21,25 @@ const AUTH_ERROR_KEYS: Record<string, string> = {
   invalid_token: 'auth.errInvalidToken',
   rate_limited: 'auth.errRateLimited',
   admin_account_requires_support: 'auth.errAdminDelete',
+  // Social sign-in
+  provider_not_available: 'auth.errProviderUnavailable',
+  access_denied: 'auth.errOauthDenied',
+  provider_error: 'auth.errOauthFailed',
+  provider_unreachable: 'auth.errOauthFailed',
+  provider_verification_failed: 'auth.errOauthFailed',
+  email_conflict: 'auth.errOauthEmailConflict',
+  invalid_code: 'auth.errOauthExpired',
+  state_expired: 'auth.errOauthExpired',
 };
+
+/** Same mapping, for a bare code coming from a redirect URL. */
+export function authErrorCodeMessage(
+  code: string | null | undefined,
+  t: (key: string) => string,
+): string {
+  if (code && AUTH_ERROR_KEYS[code]) return t(AUTH_ERROR_KEYS[code]);
+  return t('common.error');
+}
 
 /**
  * Maps a raw API error from the auth endpoints to a user-facing, localized

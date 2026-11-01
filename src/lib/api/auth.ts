@@ -10,8 +10,13 @@ export type AuthProfile = {
   is_operator: boolean;
   is_admin: boolean;
   is_reviewer: boolean;
+  /** False for accounts created through a social provider (no password). */
+  has_password?: boolean;
 };
 export type AuthResponse = { token: string; user: AuthUser; profile: AuthProfile };
+
+/** Login result after a social callback; `redirect` is the path saved at start. */
+export type OAuthAuthResponse = AuthResponse & { redirect: string };
 
 export async function login(email: string, password: string): Promise<AuthResponse> {
   return apiFetch<AuthResponse>('/api/auth/login', { method: 'POST', body: { email, password } });
@@ -29,6 +34,17 @@ export async function signup(params: {
   privacyVersion: string;
 }): Promise<AuthResponse> {
   return apiFetch<AuthResponse>('/api/auth/signup', { method: 'POST', body: params });
+}
+
+/**
+ * Exchange the one-time code returned by a social sign-in callback for the
+ * session. The code is single-use and expires in two minutes.
+ */
+export async function exchangeOAuthCode(code: string): Promise<OAuthAuthResponse> {
+  return apiFetch<OAuthAuthResponse>('/api/auth/oauth/exchange', {
+    method: 'POST',
+    body: { code },
+  });
 }
 
 /** Always resolves for a well-formed address; never reveals whether it exists. */

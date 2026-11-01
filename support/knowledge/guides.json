@@ -201,7 +201,7 @@
           "text": "Open the link and choose a new password of at least 6 characters. The link can be used once. After a reset, other API sessions are invalidated; another device is asked to sign in again the next time the app starts. If the link is expired or already used, request a new one."
         },
         {
-          "text": "A signed-in user can change a password in Settings (the gear icon) → Account security. The current password is required. The same screen offers account deletion. Never share a password, reset link or recovery code with anyone, including someone claiming to be support."
+          "text": "A signed-in user can change a password in Settings (the gear icon) → Account security. The current password is required. Accounts created through a social provider (Google, Apple, Telegram or LinkedIn) may have no password: the security screen says so, and Forgot password on the sign-in screen is how to set the first one. The same screen offers account deletion. Never share a password, reset link or recovery code with anyone, including someone claiming to be support."
         }
       ],
       "outcome": "The person can reset a forgotten password from the sign-in screen or change it while signed in.",
@@ -255,7 +255,7 @@
       ],
       "steps": [
         {
-          "text": "Sign in and open Settings (the gear icon) → Account security → Delete account. Enter the current password and type the account email exactly to confirm. The same backend route is used on web, iOS and Android."
+          "text": "Sign in and open Settings (the gear icon) → Account security → Delete account. Type the account email exactly to confirm, and enter the current password when the account has one. Accounts created only through a social provider have no password, so the typed email is the confirmation; a Telegram-only account has no email and is asked to type delete instead. The same backend route is used on web, iOS and Android."
         },
         {
           "text": "Deletion is immediate in the live service and a confirmation email is sent. It removes the account, profile, name, email, preferences, push tokens, personal bookings and RSVPs where the account holds them, slot watches and offers, and support links. If the account owns an organization, the organization, its queues and events, and bookings made in those queues are also deleted. Export anything needed first."

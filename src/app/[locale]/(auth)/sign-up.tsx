@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { ConsentCheckbox } from '@/components/consent-checkbox';
+import { SocialAuthButtons } from '@/components/social-auth-buttons';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -13,7 +14,7 @@ import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 import { safeRedirectPath } from '@/lib/auth-redirect';
-import { authErrorMessage } from '@/lib/auth-utils';
+import { authErrorCodeMessage, authErrorMessage } from '@/lib/auth-utils';
 
 export default function SignUpScreen() {
   const { t } = useTranslation();
@@ -87,6 +88,15 @@ export default function SignUpScreen() {
           onPress={handleSignUp}
           loading={loading}
           disabled={loading || !acceptedTerms}
+        />
+
+        <SocialAuthButtons
+          redirect={redirect}
+          locale={locale}
+          disabled={loading || !acceptedTerms}
+          onError={(code) =>
+            setError(acceptedTerms ? authErrorCodeMessage(code, t) : t('auth.errTermsRequired'))
+          }
         />
 
         <Pressable

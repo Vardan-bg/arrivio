@@ -26,24 +26,24 @@
       "note": "Reviewed customer queue page and booking wizard: service, date, time, explicit confirmation, active ticket and availability errors; attendance redirects to RSVP."
     },
     "app-overview": {
-      "revision": "19f29f80ebab0aa4efde74c907cc252fe73110a07d1aa3991ccc85d0355ffc4d",
-      "note": "Reviewed the discount copy change; the product overview is unchanged."
+      "revision": "aea170a6480e7c2b3f657efe0b1612456910786f5959c45653a3f94bfad0d944",
+      "note": "Reviewed: the only change touching this guide's sources is new optional social sign-in labels in en.json; the product overview and its facts are unchanged."
     },
     "booking-and-attendance": {
       "revision": "7c7e2ff7b62f2bc1e72d6d07b79a197a6d45f3977f3b5946afa01d621538046d",
       "note": "Checked current mode descriptors and creation wizard: timed booking versus RSVP roster and QR check-in; legacy walk-in creation remains unavailable."
     },
     "app-roles": {
-      "revision": "978a6e871f67ad346330b3ef267ff4ae1a126e54cc10a697f12f418b61d755e7",
-      "note": "Reviewed the discount copy change; role behavior is unchanged."
+      "revision": "85a4e1e940cc0791755e78456631b0dd18395b4947eae6ab0dacc4413dc02d01",
+      "note": "Reviewed: social sign-in adds a way to authenticate but does not change roles or their boundaries; only en.json labels changed for this guide."
     },
     "account-and-booking": {
       "revision": "67c565e82d230806565c459b5c88c155c6bb6f49fd41c5aaa3e8bbf21f9fcb9e",
       "note": "Verified appointment sign-in against booking confirmation and authenticated ticket endpoint; removed redundant clarification."
     },
     "reset-password": {
-      "revision": "a899222fc2e9619c8eba2af8319c42f5cbd8d95de61ba36c33e5f99fd5a067ec",
-      "note": "Re-read after the signup metadata fix in backend/src/routes/auth.ts (jsonb value instead of a pre-serialized string). Reset request/confirm, the 60-minute single-use token, per-IP and per-email limits, session invalidation via token_version and the signed-in change-password flow are unchanged."
+      "revision": "d519b00a44b23d23ad52f61585f522eb8b463d0c883e28f06ea0209bd8d75973",
+      "note": "Reviewed the social sign-in change: password reset and change behavior is unchanged; the security screen now explains that social accounts may have no password and points them to Forgot password."
     },
     "cancel-booking": {
       "revision": "18328ec6b275c6e483d80ce34ccb2eab94f9370704979717fc996971f27042e7",
@@ -74,12 +74,12 @@
       "note": "Re-verified after formatting-only changes; the admin Pricing policy controls and guide text are unchanged."
     },
     "account-deletion": {
-      "revision": "28f49ba3279ee9b4efeba6940b2a12751a6fd4c1a4101a4730bea43d9d6c554b",
-      "note": "Re-read after the signup metadata fix. Deletion still requires the password plus the typed account email, refuses admin and reviewer accounts, deletes email_log, keeps financial rows with a null user reference and cancels the subscription without refund. Copy unchanged."
+      "revision": "88291637dcfe9b940c6b62393a41e49eb972456366ded8a9e258489f17d021ec",
+      "note": "Verified against the implementation: typed email confirmation is still required; the password is asked only when the account has one; a Telegram-only account types delete. Deletion still removes the account and preserves financial history with a null user."
     }
   },
   "product": {
-    "revision": "ccac1cf9824ac1b2c9ff15495dfd6fe176d146cc70483610d39869bc3f6b3684",
-    "note": "Added a static-export hydration Playwright smoke test and its npm scripts; no user-visible workflow, screen, permission or data behavior changed."
+    "revision": "3020c3a55ea4f087370df027493bc3f946ce62a832757d62a849baec9b2092c0",
+    "note": "Reviewed the social sign-in slice on top of the current main (including the static-export hydration e2e work): provider adapters, JWKS verification with rotation refetch, Telegram top-level redirect, one-time code exchange, verified-email linking, consent for new accounts, passwordless deletion, sign-in/sign-up buttons and the noindex deep-link fallback. No booking, queue, attendance, pricing or admin behavior changed."
   }
 }

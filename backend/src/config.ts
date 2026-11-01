@@ -81,10 +81,15 @@ function optional(name: string, fallback: string): string {
 // free-only (`disabled`) launch must not need fake bank credentials to boot.
 const paymentProviderEnv = optional('PAYMENT_PROVIDER', 'ameria').trim().toLowerCase();
 
+// Shared by `publicApiUrl` and the OAuth callback base: providers must see one
+// stable, publicly reachable origin (redirect URIs are registered per origin).
+const publicApiUrl = optional('PUBLIC_API_URL', 'http://localhost:3000').replace(/\/$/, '');
+const appWebUrl = optional('APP_WEB_URL', 'http://localhost:8081').replace(/\/$/, '');
+
 export const config = {
   port: Number(optional('PORT', '3000')),
   host: optional('HOST', '0.0.0.0'),
-  publicApiUrl: optional('PUBLIC_API_URL', 'http://localhost:3000').replace(/\/$/, ''),
+  publicApiUrl,
   corsOrigin: optional('CORS_ORIGIN', '*'),
   /** Behind Cloudflare/nginx set the hop count (usually `1`) or proxy CIDRs;
    *  `false` means the API is directly exposed. Required explicitly in
@@ -96,8 +101,48 @@ export const config = {
    *  trusted admin flow needs more. */
   bodyLimitBytes: Number(optional('BODY_LIMIT_BYTES', String(1024 * 1024))),
 
-  appWebUrl: optional('APP_WEB_URL', 'http://localhost:8081').replace(/\/$/, ''),
+  appWebUrl,
   appDeepLinkScheme: optional('APP_DEEP_LINK_SCHEME', 'attndio'),
+
+  /**
+   * Social sign-in. Every provider is optional: `GET /api/auth/oauth/providers`
+   * advertises only the ones whose credentials are present, and the app hides
+   * the rest. All secrets are BACKEND ONLY (the client never sees them — it is
+   * redirected to the provider by this API).
+   */
+  oauth: {
+    /** Base for `…/api/auth/oauth/<provider>/callback`. Must match the redirect
+     *  URI registered in each provider's dashboard exactly. */
+    callbackBaseUrl: optional('OAUTH_CALLBACK_BASE_URL', publicApiUrl).replace(/\/$/, ''),
+    /** How long a started sign-in may take before the state is refused. */
+    stateTtlSeconds: Number(optional('OAUTH_STATE_TTL_SECONDS', String(10 * 60))),
+    /** How long the one-time code returned to the app stays exchangeable. */
+    loginCodeTtlSeconds: Number(optional('OAUTH_LOGIN_CODE_TTL_SECONDS', '120')),
+    google: {
+      clientId: optional('OAUTH_GOOGLE_CLIENT_ID', ''),
+      clientSecret: optional('OAUTH_GOOGLE_CLIENT_SECRET', ''),
+    },
+    apple: {
+      /** Services ID (web) — becomes the `aud` claim and the token `sub`. */
+      clientId: optional('OAUTH_APPLE_CLIENT_ID', ''),
+      teamId: optional('OAUTH_APPLE_TEAM_ID', ''),
+      keyId: optional('OAUTH_APPLE_KEY_ID', ''),
+      /** Contents of the `.p8` key. Literal `\n` escapes are accepted. */
+      privateKey: optional('OAUTH_APPLE_PRIVATE_KEY', ''),
+    },
+    telegram: {
+      /** Numeric bot id and the bot token (hash key). */
+      botId: optional('OAUTH_TELEGRAM_BOT_ID', ''),
+      botToken: optional('OAUTH_TELEGRAM_BOT_TOKEN', ''),
+      /** Reject a callback whose `auth_date` is older than this. */
+      authMaxAgeSeconds: Number(optional('OAUTH_TELEGRAM_AUTH_MAX_AGE_SECONDS', '900')),
+    },
+    linkedin: {
+      clientId: optional('OAUTH_LINKEDIN_CLIENT_ID', ''),
+      clientSecret: optional('OAUTH_LINKEDIN_CLIENT_SECRET', ''),
+    },
+  },
+
   crispBot: {
     mode: optional('CRISP_BOT_MODE', 'off'),
     websiteId: optional('CRISP_WEBSITE_ID', ''),

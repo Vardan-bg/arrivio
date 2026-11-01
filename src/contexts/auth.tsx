@@ -18,6 +18,7 @@ import { registerForPush, unregisterPush } from '@/lib/push';
 import {
   changePassword as apiChangePassword,
   deleteAccount as apiDeleteAccount,
+  exchangeOAuthCode,
   login as apiLogin,
   signup as apiSignup,
   me as apiMe,
@@ -28,7 +29,7 @@ import type { Tables } from '@/types/database';
 import { availableRolesFor } from '@/lib/role-dashboards';
 import { POLICY_VERSIONS } from '@/lib/legal';
 
-type Profile = Tables<'profiles'>;
+type Profile = Tables<'profiles'> & { has_password?: boolean };
 
 export type UserRole = 'owner' | 'operator' | 'user' | 'monitor' | 'reviewer';
 
@@ -59,6 +60,13 @@ type AuthContextValue = {
     isOperator?: boolean,
     acceptedTerms?: boolean,
   ) => Promise<{ error: Error | null }>;
+  /** Finish a social sign-in: exchange the one-time callback code. */
+  completeOAuth: (code: string) => Promise<{
+    error: Error | null;
+    profile: AuthProfile | null;
+    monitorQueueId: string | null;
+    redirect: string;
+  }>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   deleteAccount: (password: string, confirmation: string) => Promise<void>;
   signOut: (dest?: string) => Promise<void>;
@@ -75,6 +83,7 @@ function toProfile(p: {
   is_operator: boolean;
   is_admin?: boolean;
   is_reviewer?: boolean;
+  has_password?: boolean;
 }): Profile {
   return {
     id: p.id,
@@ -88,6 +97,7 @@ function toProfile(p: {
     is_operator: p.is_operator,
     is_admin: p.is_admin ?? false,
     is_reviewer: p.is_reviewer ?? false,
+    has_password: p.has_password ?? true,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   } as Profile;
@@ -222,6 +232,34 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }
 
+  /**
+   * Finish a social sign-in. Mirrors `signIn` (monitor binding before the
+   * signed-in state is published) and returns the destination saved when the
+   * round trip started.
+   */
+  async function completeOAuth(code: string) {
+    try {
+      const res = await exchangeOAuthCode(code);
+      await setToken(res.token);
+      const monitorQueueId = await detectMonitor(res.profile.email);
+      setUser(res.user);
+      setProfile(toProfile(res.profile));
+      if (!monitorQueueId) {
+        setActiveView('user');
+        void storage.set('activeView', 'user');
+      }
+      void registerForPush(res.token);
+      return { error: null, profile: res.profile, monitorQueueId, redirect: res.redirect };
+    } catch (e) {
+      return {
+        error: e as Error,
+        profile: null,
+        monitorQueueId: null,
+        redirect: '/',
+      };
+    }
+  }
+
   async function changePassword(currentPassword: string, newPassword: string) {
     const token = await apiChangePassword(currentPassword, newPassword);
     await setToken(token);
@@ -292,6 +330,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         refreshProfile,
         signIn,
         signUp,
+        completeOAuth,
         changePassword,
         deleteAccount,
         signOut,

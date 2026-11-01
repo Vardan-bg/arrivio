@@ -22,6 +22,7 @@ import { operatorRoutes } from './routes/operators';
 import { monitorRoutes } from './routes/monitors';
 import { analyticsRoutes } from './routes/analytics';
 import { authRoutes } from './routes/auth';
+import { oauthRoutes } from './routes/oauth';
 import { scheduleRoutes } from './routes/schedule';
 import { freedSlotRoutes } from './routes/freed-slots';
 import { deviceRoutes } from './routes/devices';
@@ -146,6 +147,7 @@ export async function buildApp(
   await app.register(monitorRoutes);
   await app.register(analyticsRoutes);
   await app.register(authRoutes);
+  await app.register(oauthRoutes);
   await app.register(scheduleRoutes);
   await app.register(freedSlotRoutes);
   await app.register(deviceRoutes);

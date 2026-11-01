@@ -336,6 +336,62 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
+### Social sign-in: Google, Apple, Telegram, LinkedIn (2026-11-01)
+
+Added optional third-party sign-in on top of the app's own auth (Fastify signs
+the session token; there is no Supabase Auth usage here).
+
+- **Flow is server-side authorization-code.** `GET /api/auth/oauth/<provider>/start`
+  stores a hashed, 10-minute state (PKCE verifier, OIDC nonce, platform, locale,
+  post-login path, policy versions) and redirects to the provider. The callback
+  consumes the state (one-time delete), exchanges the code, verifies the identity
+  token/HMAC, and redirects to the app with a **one-time code** (never a token):
+  `<APP_WEB_URL>/<locale>/oauth-callback` or `<scheme>://oauth-callback`.
+  `POST /api/auth/oauth/exchange` returns the normal login payload (token, user,
+  profile, redirect). Codes are single-use, 120 s.
+- **Backend**: `src/routes/oauth.ts`, `src/lib/oauth/{providers,jwt,accounts}.ts`,
+  `src/lib/auth-session.ts` (token/profile helpers extracted from `routes/auth.ts`).
+  Provider HTTP is plain `fetch`; WIF/JWKS verification is `node:crypto` only (no
+  new dependency). Apple's `client_secret` is an ES256 JWT minted and cached in the
+  API from the `.p8` key. Telegram's state travels as a path segment because
+  Telegram does not echo an OAuth `state`.
+- **Config** (backend only, each provider optional; `GET /api/auth/oauth/providers`
+  advertises only configured ones): `OAUTH_CALLBACK_BASE_URL` (defaults to
+  `PUBLIC_API_URL`), `OAUTH_GOOGLE_*`, `OAUTH_APPLE_{CLIENT_ID,TEAM_ID,KEY_ID,PRIVATE_KEY}`,
+  `OAUTH_TELEGRAM_{BOT_ID,BOT_TOKEN}`, `OAUTH_LINKEDIN_*`. Setup walkthrough:
+  `docs/AUTH_PROVIDERS.md`. Redirect URI is
+  `<OAUTH_CALLBACK_BASE_URL>/api/auth/oauth/<provider>/callback`.
+- **Migration** `20261109000000_oauth_login.sql` (applied locally only):
+  `auth_oauth_identities` (RLS on, no policies), `oauth_login_states`,
+  `oauth_login_codes`. Nothing public; PostgREST cannot touch them.
+- **Account rules**: identities are `(provider, subject)`. Linking to an existing
+  account requires the provider email to be verified **and** the account to have
+  confirmed that email — otherwise `email_conflict` ("use your password").
+  Telegram has no email, so Telegram-only accounts have `email = null`. New
+  accounts record `account_consents` with the versions sent at start; a stale
+  client is refused (`terms_version_mismatch`) rather than recording unseen
+  consent. Social-only accounts have `profile.has_password = false`.
+- **Passwordless accounts**: `/api/account/delete` no longer requires a password
+  when the account has none (typed email still required; a Telegram-only account
+  types `delete`). The security screen hides the change-password form and points
+  to Forgot password. This keeps App Store self-service deletion working.
+- **Client**: `src/lib/api/oauth.ts` (provider discovery, start URL, native
+  `openAuthSessionAsync`), `src/components/social-auth-buttons.tsx` (+ brand SVG
+  icons), `/[locale]/(auth)/oauth-callback` (`AuthContext.completeOAuth`) and the
+  noindex root deep-link forwarder `src/app/oauth-callback.tsx`. Buttons appear on
+  sign-in and sign-up; sign-up reuses the existing consent checkbox.
+- **Gotchas**: Expo Go cannot receive the custom scheme, so social sign-in needs a
+  dev/production build. Provider credentials and app verification (Apple Services
+  ID domain, Google consent screen, Telegram `/setdomain`, LinkedIn product
+  approval) are still external — no live round trip was run.
+- Regression: `backend/tests/oauth.test.ts` (14: state replay, full Google
+  exchange with a locally signed id_token/JWKS, verified/unverified linking,
+  Telegram HMAC/replay/stale `auth_date`, LinkedIn userinfo, passwordless
+  deletion, audience rejection, Apple secret), `src/__tests__/oauth-client.test.ts`
+  (4). Backend tsc/eslint + client tsc/eslint/jest green; knowledge reviews and
+  bundle updated (`account-deletion`, `reset-password`, `app-overview`,
+  `app-roles` + product).
+
 ### Auth/API abuse hardening (O11, 2026-11-01)
 
 - **Rate limits** (`backend/src/lib/rate-limit.ts`) cover login, signup,

@@ -25,6 +25,11 @@ export default function AccountSecurityScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { user, profile, changePassword, deleteAccount } = useAuth();
+  // Social-only accounts have no password to compare. They can still set one
+  // through the password-reset flow, and they delete with the typed
+  // confirmation alone.
+  const socialOnly = profile?.has_password === false;
+  const confirmationTarget = (user?.email ?? 'delete').toLowerCase();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -64,17 +69,17 @@ export default function AccountSecurityScreen() {
 
   async function handleDelete() {
     setDeleteError(null);
-    if (!deletePassword) {
+    if (!socialOnly && !deletePassword) {
       setDeleteError(t('auth.errRequired'));
       return;
     }
-    if (deleteConfirmation.trim().toLowerCase() !== (user?.email ?? '').toLowerCase()) {
+    if (deleteConfirmation.trim().toLowerCase() !== confirmationTarget) {
       setDeleteError(t('auth.errConfirmationMismatch'));
       return;
     }
     setDeleteBusy(true);
     try {
-      await deleteAccount(deletePassword, deleteConfirmation.trim());
+      await deleteAccount(socialOnly ? '' : deletePassword, deleteConfirmation.trim());
       router.replace(`${lhref('/sign-in')}?deleted=1` as never);
     } catch (e) {
       setDeleteError(authErrorMessage(e, t));
@@ -97,43 +102,51 @@ export default function AccountSecurityScreen() {
           <ThemedText type="small" themeColor="textSecondary">
             {t('account.security.changePasswordHint')}
           </ThemedText>
-          <ThemedInput
-            placeholder={t('account.security.currentPassword')}
-            value={current}
-            onChangeText={setCurrent}
-            secureTextEntry
-            autoComplete="current-password"
-          />
-          <ThemedInput
-            placeholder={t('account.security.newPassword')}
-            value={next}
-            onChangeText={setNext}
-            secureTextEntry
-            autoComplete="new-password"
-          />
-          <ThemedInput
-            placeholder={t('account.security.confirmPassword')}
-            value={confirm}
-            onChangeText={setConfirm}
-            secureTextEntry
-            autoComplete="new-password"
-          />
-          {passwordError ? (
-            <ThemedText type="small" style={{ color: theme.danger }}>
-              {passwordError}
+          {socialOnly ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('account.security.socialAccountHint')}
             </ThemedText>
-          ) : null}
-          {passwordMessage ? (
-            <ThemedText type="small" style={{ color: theme.success }}>
-              {passwordMessage}
-            </ThemedText>
-          ) : null}
-          <Button
-            title={passwordBusy ? t('common.loading') : t('account.security.savePassword')}
-            onPress={handleChangePassword}
-            loading={passwordBusy}
-            disabled={passwordBusy}
-          />
+          ) : (
+            <>
+              <ThemedInput
+                placeholder={t('account.security.currentPassword')}
+                value={current}
+                onChangeText={setCurrent}
+                secureTextEntry
+                autoComplete="current-password"
+              />
+              <ThemedInput
+                placeholder={t('account.security.newPassword')}
+                value={next}
+                onChangeText={setNext}
+                secureTextEntry
+                autoComplete="new-password"
+              />
+              <ThemedInput
+                placeholder={t('account.security.confirmPassword')}
+                value={confirm}
+                onChangeText={setConfirm}
+                secureTextEntry
+                autoComplete="new-password"
+              />
+              {passwordError ? (
+                <ThemedText type="small" style={{ color: theme.danger }}>
+                  {passwordError}
+                </ThemedText>
+              ) : null}
+              {passwordMessage ? (
+                <ThemedText type="small" style={{ color: theme.success }}>
+                  {passwordMessage}
+                </ThemedText>
+              ) : null}
+              <Button
+                title={passwordBusy ? t('common.loading') : t('account.security.savePassword')}
+                onPress={handleChangePassword}
+                loading={passwordBusy}
+                disabled={passwordBusy}
+              />
+            </>
+          )}
         </ThemedView>
 
         <ThemedView style={[styles.card, { borderColor: theme.danger }]}>
@@ -156,19 +169,25 @@ export default function AccountSecurityScreen() {
               <ThemedText type="linkPrimary">{t('legal.accountDeletion.title')}</ThemedText>
             </PublicLink>
           </View>
+          {socialOnly ? null : (
+            <ThemedInput
+              placeholder={t('account.security.deletePassword')}
+              value={deletePassword}
+              onChangeText={setDeletePassword}
+              secureTextEntry
+              autoComplete="current-password"
+            />
+          )}
           <ThemedInput
-            placeholder={t('account.security.deletePassword')}
-            value={deletePassword}
-            onChangeText={setDeletePassword}
-            secureTextEntry
-            autoComplete="current-password"
-          />
-          <ThemedInput
-            placeholder={t('account.security.deleteConfirmation', { email: user?.email ?? '' })}
+            placeholder={
+              user?.email
+                ? t('account.security.deleteConfirmation', { email: user.email })
+                : t('account.security.socialDeleteConfirmation')
+            }
             value={deleteConfirmation}
             onChangeText={setDeleteConfirmation}
             autoCapitalize="none"
-            keyboardType="email-address"
+            keyboardType={user?.email ? 'email-address' : 'default'}
           />
           {deleteError ? (
             <ThemedText type="small" style={{ color: theme.danger }}>
