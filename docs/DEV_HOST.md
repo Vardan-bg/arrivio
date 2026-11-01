@@ -45,6 +45,13 @@ back to the production artifact, stop dev and run `prodlike:serve`.
 The production-like `.env.production.local` and the plain `.env.local` dev
 workflow are untouched.
 
+**Which file for the phone dev build?** Use `.env.development.local` (written by
+`dev:host:tls`); it points the native API/Supabase at
+`https://pc.tail45dfdb.ts.net` (same origin, no ports). `.env.production.local`
+belongs to the `prodlike:*` static rehearsal (`api.attnd.io` /
+`supabase.attnd.io`) and is not what a development client should use.
+`.env.local` remains the plain HTTP plane (`:3000` / `:54321`).
+
 ## Commands
 
 ```powershell
@@ -128,6 +135,14 @@ Verified on both host imitations: Crisp settings load from `client.crisp.chat`,
 
 ## Troubleshooting
 
+- **Metro `EMFILE: too many open files` (Windows/OneDrive):** stop the stack
+  (`npm run dev:host:stop`), delete `%LOCALAPPDATA%\Temp\attndio-metro-*`, then
+  start again. The transform cache accumulates tens of thousands of files; with
+  OneDrive/antivirus open handles it can exhaust the Metro process. A checkout
+  outside OneDrive is the durable fix for long sessions.
+- **`failed to parse environment file: .env.local (unexpected character '»' in variable name)`:** the file was saved with a UTF-8 BOM. Re-save it without a BOM (Windows PowerShell:
+  `[IO.File]::WriteAllText($path, (Get-Content $path -Raw), [Text.UTF8Encoding]::new($false))`).
+  The BOM's bytes are read as `»` and break the dev-host env loader.
 - **Phone cannot resolve the host:** confirm Tailscale is connected on the
   phone and `tailscale status` shows it. Use `DEV_HOST=<lan-ip>` only when both
   devices are on the same LAN (HTTP, no phone DNS).
