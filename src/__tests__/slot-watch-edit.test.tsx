@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import SlotWatchScreen from '@/app/[locale]/queues/[id]/watch';
 
@@ -8,6 +8,7 @@ let mockParams: { id: string; assignment: string; mode?: string } = {
   mode: 'edit',
 };
 let mockWatch: any;
+let latestSignal: (() => void) | null = null;
 
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
@@ -38,7 +39,9 @@ jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
 }));
 
-jest.mock('@/hooks/use-queue-realtime', () => ({ useQueueRealtimeSignal: () => {} }));
+jest.mock('@/hooks/use-queue-realtime', () => ({
+  useQueueRealtimeSignal: jest.fn(),
+}));
 
 jest.mock('@/lib/api/queues', () => ({ getQueueById: jest.fn() }));
 jest.mock('@/lib/api/queue-assignments', () => ({
@@ -78,6 +81,12 @@ const at = (d: Date, hour: number) =>
  */
 describe('slot watch screen', () => {
   beforeEach(() => {
+    latestSignal = null;
+    (
+      jest.requireMock('@/hooks/use-queue-realtime').useQueueRealtimeSignal as jest.Mock
+    ).mockImplementation((_queueId: string, cb: () => void) => {
+      latestSignal = cb;
+    });
     mockParams = { id: 'q1', assignment: 'a1', mode: 'edit' };
     const queue = {
       id: 'q1',
@@ -234,6 +243,58 @@ describe('slot watch screen', () => {
 
     expect(api().claimFreedSlot).toHaveBeenCalledWith('o1', undefined);
     expect(router.replace).toHaveBeenCalledWith(expect.stringContaining('/queues/q1'));
+  });
+
+  it('moves the selection to an offer that arrives after the screen loaded', async () => {
+    mockParams = { id: 'q1', assignment: 'a1', mode: 'claim' };
+    const offer = {
+      id: 'o1',
+      queue_id: 'q1',
+      user_id: 'u1',
+      assignment_id: 'a1',
+      slot_start: at(day(1), 10).toISOString(),
+      slot_end: at(day(1), 11).toISOString(),
+      status: 'pending',
+      auto: false,
+      expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    };
+    api().getSlotWatch.mockResolvedValue({
+      watch: mockWatch,
+      offers: [],
+      quota: { used: 1, limit: 3 },
+    });
+    api().getSlotOccupancy.mockResolvedValue([
+      { slotStart: at(day(1), 9).toISOString(), taken: 0, capacity: 1 },
+      { slotStart: at(day(1), 10).toISOString(), taken: 1, capacity: 1 },
+      ...Array.from({ length: 7 }, (_, i) => ({
+        slotStart: at(day(1), 11 + i).toISOString(),
+        taken: 0,
+        capacity: 1,
+      })),
+    ]);
+
+    const ui = await render(<SlotWatchScreen />);
+    await ui.findByText('freedSlots.pickSlotTitle');
+    expect(ui.queryByText('freedSlots.claim')).toBeNull();
+
+    // The realtime signal delivers the offer after the view already selected
+    // the first free cell (09:00).
+    api().getSlotWatch.mockResolvedValue({
+      watch: mockWatch,
+      offers: [offer],
+      quota: { used: 1, limit: 3 },
+    });
+    await act(async () => {
+      latestSignal?.();
+    });
+    await waitFor(() => expect(ui.getByText('freedSlots.claim')).toBeTruthy());
+    await act(async () => {
+      fireEvent.press(ui.getByText('freedSlots.claim'));
+    });
+
+    // Claiming without a target spends the reservation on the offered slot,
+    // not on the cell that happened to be selected before the offer arrived.
+    expect(api().claimFreedSlot).toHaveBeenCalledWith('o1', undefined);
   });
 
   it('disables the re-alert switch while auto-claim is on', async () => {

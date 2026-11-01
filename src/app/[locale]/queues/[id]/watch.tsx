@@ -93,6 +93,8 @@ export default function SlotWatchScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initialized = useRef(false);
+  /** Last offer the claim view auto-selected (a new offer re-selects its slot). */
+  const lastOfferId = useRef<string | null>(null);
   /** Once we navigate away, the outgoing screen must never set state again:
    *  react-native-screens keeps its view tree mounted for the removal
    *  transition, and a same-frame update lets Fabric re-parent a native view
@@ -495,6 +497,21 @@ export default function SlotWatchScreen() {
     selectionFromWatch,
     firstEnabled,
   ]);
+
+  // An offer can arrive after the screen has already picked a free cell (the
+  // realtime ticket signal or a fresh search). The claim copy says the
+  // highlighted slot is reserved, so claim must act on that slot — otherwise
+  // the claim spends the reservation on whatever cell was selected first.
+  // Only a *new* offer re-selects: a manual choice after it stays untouched.
+  useEffect(() => {
+    const offer = editing ? null : offers[0];
+    if (!offer || offer.id === lastOfferId.current) return;
+    lastOfferId.current = offer.id;
+    const cell = cellForStart(new Date(offer.slot_start).toISOString());
+    if (!cell) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelection(cell);
+  }, [editing, offers, cellForStart]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
