@@ -14,10 +14,13 @@ import { scrubEvent } from '../../backend/src/shared/observability';
  * user identity never leave the device.
  *
  * The static web export evaluates this module in Node; only a real browser (or
- * a native app) initialises the SDK.
+ * a native app) initialises the SDK. The root wrapper, however, is chosen from
+ * the build-time DSN on both sides: a client-only wrapper adds a View to the
+ * tree and makes every prerendered page fail hydration (React #418).
  */
 
 const dsn = (process.env.EXPO_PUBLIC_SENTRY_DSN ?? '').trim();
+const shouldWrapRoot = dsn.length > 0;
 let initialised = false;
 
 function sampleRate(): number {
@@ -51,9 +54,15 @@ export function sentryEnabled(): boolean {
   return initialised;
 }
 
-/** Wrap the root component only when reporting is active. */
+/**
+ * Wrap the root component when reporting is configured.
+ *
+ * The decision must not depend on `initialised`: that flag is false during the
+ * static export, so using it would grow the client tree by Sentry's wrapper
+ * View and mismatch the prerendered HTML.
+ */
 export function wrapRootLayout<P extends Record<string, unknown>>(
   Component: ComponentType<P>,
 ): ComponentType<P> {
-  return initialised ? Sentry.wrap(Component) : Component;
+  return shouldWrapRoot ? Sentry.wrap(Component) : Component;
 }

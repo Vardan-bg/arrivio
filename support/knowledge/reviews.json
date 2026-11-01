@@ -79,7 +79,7 @@
     }
   },
   "product": {
-    "revision": "b6d94594a1a764d5d5efef33b15e9c17cfccf00afd39085f1cc148a55e2d3558",
-    "note": "Reviewed the pushed slice: signup raw_user_meta_data stored as jsonb (names were previously null), freed-slot claim now acts on the offered slot that arrives after load, support chat reports real failure reasons and shows them in development builds, dev-host documentation. No explained product behavior changed; support-history, reset-password and account-deletion were re-read against the code."
+    "revision": "0da191342982a83d7c2719e0df9481a6d11ebf8022ac87153d9238408d2226bb",
+    "note": "Reviewed the client Sentry root-wrapper change: static exports now render the same wrapper as the browser, fixing a hydration-only React #418. No user-visible workflow, screen, permission or data behavior changed, so no guide content is affected."
   }
 }

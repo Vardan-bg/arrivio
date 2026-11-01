@@ -1,6 +1,13 @@
 import { scrubEvent, scrubString, scrubUrl } from '../../backend/src/shared/observability';
 import { initClientSentry, sentryEnabled, wrapRootLayout } from '@/lib/sentry';
 
+jest.mock('@sentry/react-native', () => ({
+  init: jest.fn(),
+  wrap: jest.fn(() => function SentryWrapped() {
+    return null;
+  }),
+}));
+
 function FakeRoot() {
   return null;
 }
@@ -10,6 +17,26 @@ describe('client observability', () => {
     expect(initClientSentry()).toBe(false);
     expect(sentryEnabled()).toBe(false);
     expect(wrapRootLayout(FakeRoot)).toBe(FakeRoot);
+  });
+
+  it('wraps during static rendering when a DSN is configured', () => {
+    const original = process.env.EXPO_PUBLIC_SENTRY_DSN;
+    process.env.EXPO_PUBLIC_SENTRY_DSN = 'https://public@example.ingest.sentry.io/1';
+    jest.resetModules();
+    try {
+      let wrapped: unknown;
+      jest.isolateModules(() => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const sentry = require('@/lib/sentry') as typeof import('@/lib/sentry');
+        wrapped = sentry.wrapRootLayout(FakeRoot);
+      });
+      // The wrapper must not depend on a browser-only Sentry.init() call.
+      expect(wrapped).not.toBe(FakeRoot);
+    } finally {
+      if (original === undefined) delete process.env.EXPO_PUBLIC_SENTRY_DSN;
+      else process.env.EXPO_PUBLIC_SENTRY_DSN = original;
+      jest.resetModules();
+    }
   });
 
   it('uses the same scrubbing rules as the backend', () => {
