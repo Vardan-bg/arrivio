@@ -54,6 +54,40 @@ describe('auth', () => {
     expect(await bcrypt.compare(password, stored.encrypted_password)).toBe(true);
   });
 
+  it('signup stores the supplied name and an object metadata payload', async () => {
+    const app = await getApp();
+    const namedEmail = `auth-named-${Date.now()}@attndio.test`;
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/signup',
+      payload: {
+        email: namedEmail,
+        password,
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        acceptedTerms: true,
+        termsVersion: POLICY_VERSIONS.terms,
+        privacyVersion: POLICY_VERSIONS.privacy,
+      },
+    });
+    expect([200, 201]).toContain(res.statusCode);
+    const id = (res.json() as { user: { id: string } }).user.id;
+    ids.userIds.push(id);
+
+    const [profile] = await sql<{ first_name: string | null; last_name: string | null }[]>`
+      select first_name, last_name from profiles where id = ${id}`;
+    expect(profile).toMatchObject({ first_name: 'Ada', last_name: 'Lovelace' });
+
+    // Regression: passing JSON.stringify(...) straight to the jsonb column
+    // double-encodes it, so handle_new_user() read null names from a string.
+    const [meta] = await sql<{ kind: string; first: string | null }[]>`
+      select jsonb_typeof(raw_user_meta_data) as kind,
+             raw_user_meta_data ->> 'first_name' as first
+      from auth.users where id = ${id}`;
+    expect(meta.kind).toBe('object');
+    expect(meta.first).toBe('Ada');
+  });
+
   it('signup rejects duplicate email with 409', async () => {
     const app = await getApp();
     const res = await app.inject({

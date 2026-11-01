@@ -181,7 +181,7 @@ export const authRoutes = async (app: FastifyInstance) => {
           '00000000-0000-0000-0000-000000000000', ${userId}, 'authenticated', 'authenticated', ${email}, ${hash},
           ${now}, '', '', '',
           '{"provider":"email","providers":["email"]}',
-          ${JSON.stringify({ first_name: firstName, last_name: lastName })},
+          ${tx.json({ first_name: firstName, last_name: lastName } as never)},
           ${now}, ${now}, false, false
         )`;
       if (isOwner || isOperator) {
