@@ -98,6 +98,7 @@ async function startFlow(
     redirect: options.redirect ?? '/account/security',
     termsVersion: POLICY_VERSIONS.terms,
     privacyVersion: POLICY_VERSIONS.privacy,
+    acceptedTerms: '1',
   });
   const response = await app.inject({
     method: 'GET',
@@ -108,6 +109,25 @@ async function startFlow(
   // Every provider now echoes a standard OAuth `state` (Telegram Login is OIDC).
   const state = location.searchParams.get('state')!;
   return { state, location };
+}
+
+/** Like `startFlow`, but without the explicit consent flag (a sign-in page). */
+async function startFlowNoConsent(provider: string, redirect = '/') {
+  const app = await getApp();
+  const query = new URLSearchParams({
+    platform: 'web',
+    locale: 'en',
+    redirect,
+    termsVersion: POLICY_VERSIONS.terms,
+    privacyVersion: POLICY_VERSIONS.privacy,
+  });
+  const response = await app.inject({
+    method: 'GET',
+    url: `/api/auth/oauth/${provider}/start?${query.toString()}`,
+  });
+  expect(response.statusCode).toBe(302);
+  const location = new URL(response.headers.location as string);
+  return { state: location.searchParams.get('state')! };
 }
 
 async function stateNonce(state: string): Promise<string | null> {
@@ -183,6 +203,88 @@ describe('social sign-in', () => {
     });
     expect(response.statusCode).toBe(400);
     expect(response.json()).toEqual({ error: 'terms_required' });
+  });
+
+  it('refuses to create an account when the consent box was not ticked', async () => {
+    const email = uniqueEmail('google');
+    const app = await getApp();
+    // Same start URL as a sign-in screen: policy versions, no explicit consent.
+    const query = new URLSearchParams({
+      platform: 'web',
+      locale: 'en',
+      redirect: '/',
+      termsVersion: POLICY_VERSIONS.terms,
+      privacyVersion: POLICY_VERSIONS.privacy,
+    });
+    const start = await app.inject({
+      method: 'GET',
+      url: `/api/auth/oauth/google/start?${query.toString()}`,
+    });
+    expect(start.statusCode).toBe(302);
+    const state = new URL(start.headers.location as string).searchParams.get('state')!;
+    const nonce = await stateNonce(state);
+    stubFetch(
+      googleTokenHandler({
+        sub: `google-${crypto.randomUUID()}`,
+        email,
+        email_verified: true,
+        nonce,
+        iss: 'https://accounts.google.com',
+        aud: GOOGLE_CLIENT_ID,
+        exp: Math.floor(Date.now() / 1000) + 300,
+      }),
+    );
+
+    const callback = await app.inject({
+      method: 'GET',
+      url: `/api/auth/oauth/google/callback?state=${encodeURIComponent(state)}&code=test-code`,
+    });
+    expect(callback.statusCode).toBe(302);
+    const target = new URL(callback.headers.location as string);
+    expect(target.searchParams.get('error')).toBe('terms_required');
+    expect(target.searchParams.get('code')).toBeNull();
+
+    const [{ count }] = await sql<{ count: string }[]>`
+      select count(*)::text as count from auth.users where lower(email) = ${email}`;
+    expect(Number(count)).toBe(0);
+  });
+
+  it('lets an existing identity sign in without the consent flag', async () => {
+    const email = uniqueEmail('google');
+    const sub = `google-${crypto.randomUUID()}`;
+    const app = await getApp();
+    const exp = Math.floor(Date.now() / 1000) + 300;
+    const claims = (nonce: string | null) => ({
+      sub,
+      email,
+      email_verified: true,
+      nonce,
+      iss: 'https://accounts.google.com',
+      aud: GOOGLE_CLIENT_ID,
+      exp,
+    });
+
+    // First visit registers through sign-up (consent box ticked).
+    const first = await startFlow('google');
+    stubFetch(googleTokenHandler(claims(await stateNonce(first.state))));
+    const firstCallback = await app.inject({
+      method: 'GET',
+      url: `/api/auth/oauth/google/callback?state=${encodeURIComponent(first.state)}&code=test-code`,
+    });
+    const firstCode = new URL(firstCallback.headers.location as string).searchParams.get('code')!;
+    const firstBody = (await exchange(firstCode)).json() as { user: { id: string } };
+    createdUserIds.add(firstBody.user.id);
+
+    // Later sign-in from the normal sign-in screen has no consent box.
+    const second = await startFlowNoConsent('google', '/');
+    stubFetch(googleTokenHandler(claims(await stateNonce(second.state))));
+    const secondCallback = await app.inject({
+      method: 'GET',
+      url: `/api/auth/oauth/google/callback?state=${encodeURIComponent(second.state)}&code=test-code`,
+    });
+    const secondCode = new URL(secondCallback.headers.location as string).searchParams.get('code')!;
+    const secondBody = (await exchange(secondCode)).json() as { user: { id: string } };
+    expect(secondBody.user.id).toBe(firstBody.user.id);
   });
 
   it('creates an account, records consent, and returns a working session', async () => {

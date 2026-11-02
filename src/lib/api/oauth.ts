@@ -60,7 +60,11 @@ function encodeQuery(params: Record<string, string>): string {
 
 export function buildStartUrl(
   provider: SocialProvider,
-  options: { redirect?: string | null; locale?: string | null } = {},
+  options: {
+    redirect?: string | null;
+    locale?: string | null;
+    acceptedTerms?: boolean;
+  } = {},
 ): string {
   const query = encodeQuery({
     platform: Platform.OS === 'web' ? 'web' : 'native',
@@ -70,6 +74,9 @@ export function buildStartUrl(
     // stale client instead of recording consent that was never displayed.
     termsVersion: POLICY_VERSIONS.terms,
     privacyVersion: POLICY_VERSIONS.privacy,
+    // Only a checked consent box may create an account. Sign-in pages omit it,
+    // so a first-time social visitor must go through sign-up.
+    ...(options.acceptedTerms ? { acceptedTerms: '1' } : {}),
   });
   return `${API_URL}/api/auth/oauth/${provider}/start?${query}`;
 }
@@ -92,7 +99,11 @@ export type OAuthStartResult =
 
 export async function startOAuth(
   provider: SocialProvider,
-  options: { redirect?: string | null; locale?: string | null } = {},
+  options: {
+    redirect?: string | null;
+    locale?: string | null;
+    acceptedTerms?: boolean;
+  } = {},
 ): Promise<OAuthStartResult> {
   const url = buildStartUrl(provider, options);
   if (Platform.OS === 'web') {

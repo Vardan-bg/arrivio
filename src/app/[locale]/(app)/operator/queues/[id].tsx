@@ -26,6 +26,7 @@ import { redirectTicket, updateTicketStatus } from '@/lib/api/tickets';
 import { getMyOperatorWorkScope, getQueueOperators } from '@/lib/api/operators';
 import { getQueueAssignments } from '@/lib/api/queue-assignments';
 import { getQueueModeConfig } from '@/lib/queue-modes';
+import { isOperatorVisibleTicket } from '@/lib/operator-ticket-filter';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
 import type { QueueOperator } from '@/lib/api/operators';
@@ -58,11 +59,6 @@ export default function OperatorQueueScreen() {
   const [loading, setLoading] = useState(true);
 
   const visibleTickets = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
     const scoped = tickets.filter(
       (tk) =>
         servingTicketIds.includes(tk.id) ||
@@ -73,19 +69,7 @@ export default function OperatorQueueScreen() {
       showHistory ? HISTORY_STATUSES.includes(tk.status) : ACTIVE_STATUSES.includes(tk.status),
     );
 
-    return filtered.filter((tk) => {
-      if (tk.status === 'in_progress' || tk.status === 'called') return true;
-      if (!tk.slot_start) return false;
-      const d = new Date(tk.slot_start);
-      d.setHours(0, 0, 0, 0);
-      if (d < today) return false;
-      if (!showHistory && d >= tomorrow) return false;
-      return !(
-        tk.status === 'waiting' &&
-        tk.checked_in_at == null &&
-        new Date(tk.slot_start) <= new Date()
-      );
-    });
+    return filtered.filter((tk) => isOperatorVisibleTicket(tk, { showHistory }));
   }, [tickets, myAssignmentIds, servingTicketIds, showHistory]);
 
   const waiting = useMemo(

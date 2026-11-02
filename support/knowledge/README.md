@@ -69,6 +69,31 @@ source ID does not mechanically prove that every generated paraphrase is faithfu
 maintain transcript evaluations for useful answers, unsupported claims and clear
 limitations as coverage grows.
 
+## Internal-content guard
+
+`knowledge:check`, `knowledge:build`, `knowledge:review` and the staged
+pre-commit check run every AI-bound field through a fail-closed scan before the
+bundle is written. The scan covers `title`, `summary`, `keywords`,
+`prerequisites`, `steps`, `outcome`, `cautions` and explanation `questions`
+after UI-label binding. It rejects:
+
+- URLs other than `https://attnd.io` and its `*.attnd.io` subdomains;
+- email addresses and IPv4/IPv6 literals;
+- repository paths such as `backend/…`, `src/…`, `supabase/…` and `scripts/…`;
+- environment-variable names (for example `EMAIL_FROM`) and credential-shaped
+  tokens (`sk_live_…`, `sb_secret_…`, JWTs);
+- backend-only provider/runtime names: Resend, Supabase, PostgREST, GoTrue,
+  Pino, Docker and service role.
+
+Product-visible partners are intentional exceptions: Crisp (support chat) and
+Ameria (payments) appear in approved owner/admin copy and are not internal
+infrastructure. Errors name the guide, field and finding category but never
+repeat the matched value, so a rejected secret cannot leak through logs.
+
+`sources` and the generated `evidence` list are internal metadata. They stay in
+the backend bundle for review traceability and are never included in provider
+prompts, `supportBotInfo`, or Crisp replies.
+
 Source and guide hashes detect unreviewed changes, not semantic correctness.
 Tests and documents do not affect the product hash; source, config, migrations,
 public assets, and dependency changes do. Deleted routes, missing labels, stale

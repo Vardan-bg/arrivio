@@ -47,6 +47,7 @@ export default defineConfig({
       HEARTBEAT_URL_SUBSCRIPTION_PAYMENTS: '',
       HEARTBEAT_URL_AI_JOBS: '',
       HEARTBEAT_URL_EDITORIAL: '',
+      HEARTBEAT_URL_WEBHOOKS: '',
       // Social sign-in: deterministic credentials so the provider registry is
       // populated. No test contacts a real provider — fetch is stubbed per test.
       // The Apple key is a throwaway P-256 pair generated for these tests only.

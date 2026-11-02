@@ -16,7 +16,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { availableLocales } from '@/lib/seo/available-locales';
 import { generateSeo } from '@/lib/seo/generator';
 
-const CONSUMER_KEYS = ['forecast', 'reminders', 'freedSlots', 'autoApply', 'accountWide'] as const;
+const CONSUMER_KEYS = ['reminders', 'freedSlots', 'autoApply', 'accountWide'] as const;
 const OWNER_KEYS = [
   'unlimitedQueues',
   'analytics',

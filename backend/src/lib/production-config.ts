@@ -7,9 +7,57 @@
  * sandbox email redirect, sandbox payment override) refuses to serve traffic.
  */
 
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '0.0.0.0', '[::1]', '::1']);
-const PRIVATE_IPV4 = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/;
+const LOOPBACK = new Set(['localhost', '0.0.0.0', '::', '::1']);
 const PRIVATE_SUFFIXES = ['.local', '.localhost', '.internal', '.ts.net', '.tailscale.net'];
+
+function unbracket(host: string): string {
+  return host.toLowerCase().replace(/^\[|\]$/g, '');
+}
+
+/**
+ * 0/8, 10/8, 100.64/10 (Tailscale CGNAT), 127/8, 169.254/16, 172.16/12,
+ * 192.168/16, 198.18/15 and multicast/reserved ranges are never public.
+ */
+function privateIpv4(host: string): boolean {
+  const parts = host.split('.');
+  if (parts.length !== 4) return false;
+  const octets = parts.map(Number);
+  if (octets.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+  const [a, b] = octets;
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    a >= 224
+  );
+}
+
+/** Loopback, unspecified, IPv4-mapped private, ULA (fc00::/7), link-local (fe80::/10). */
+function privateIpv6(host: string): boolean {
+  if (host === '::' || host === '::1') return true;
+  // IPv4-mapped addresses (::ffff:...) are never a real public origin; the URL
+  // parser may rewrite the embedded IPv4 as hex, so reject the whole prefix.
+  if (host.startsWith('::ffff:')) return true;
+  return /^f[cd][0-9a-f]{2}:/.test(host) || /^fe[89ab][0-9a-f]:/.test(host);
+}
+
+/** True for localhost, private/reserved IPs and developer-only DNS suffixes. */
+export function isPrivateHost(rawHost: string): boolean {
+  const host = unbracket(rawHost);
+  if (!host) return true;
+  if (LOOPBACK.has(host)) return true;
+  // A single-label host only resolves through a local search domain.
+  if (!host.includes('.') && !host.includes(':')) return true;
+  if (privateIpv4(host) || privateIpv6(host)) return true;
+  if (PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix))) return true;
+  if (host === 'host.docker.internal') return true;
+  return false;
+}
 
 /** True for an HTTPS URL that may be advertised to public clients. */
 export function isPublicHttpsUrl(raw: string | undefined | null): boolean {
@@ -21,11 +69,7 @@ export function isPublicHttpsUrl(raw: string | undefined | null): boolean {
     return false;
   }
   if (url.protocol !== 'https:') return false;
-  const host = url.hostname.toLowerCase();
-  if (LOOPBACK.has(host) || PRIVATE_IPV4.test(host)) return false;
-  if (PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix))) return false;
-  if (host === 'host.docker.internal') return false;
-  return true;
+  return !isPrivateHost(url.hostname);
 }
 
 export type ProductionConfigInput = {
@@ -90,9 +134,7 @@ export function productionConfigIssues(input: ProductionConfigInput): string[] {
       const host = database.hostname.toLowerCase();
       if (
         !['postgres:', 'postgresql:'].includes(database.protocol) ||
-        LOOPBACK.has(host) ||
-        PRIVATE_IPV4.test(host) ||
-        PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix))
+        isPrivateHost(host)
       ) {
         issues.push(
           'DATABASE_URL points at a local/private Postgres host; production must use the hosted database.',

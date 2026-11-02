@@ -95,7 +95,18 @@ export async function enqueueDueReminders(now = new Date()): Promise<number> {
       and t.slot_start <= ${horizon}
       and t.status::text in ${sql(ACTIVE_STATUSES)}
       and t.payment_status <> 'refunded'
-      and t.user_id is not null`;
+      and t.user_id is not null
+      -- "Reminders before your booking" is sold with Personal (J9): only an
+      -- active consumer plan that includes the flag receives booking reminders.
+      and exists (
+        select 1
+        from account_subscriptions s
+        join subscription_plans sp on sp.id = s.plan_id
+        where s.owner_id = t.user_id
+          and s.kind = 'consumer'
+          and (s.expires_at is null or s.expires_at > now())
+          and coalesce((sp.features ->> 'reminders')::boolean, false)
+      )`;
 
   let inserted = 0;
   for (const c of candidates) {

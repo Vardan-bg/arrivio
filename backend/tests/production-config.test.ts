@@ -40,14 +40,29 @@ describe('isPublicHttpsUrl', () => {
     'http://attnd.io',
     'https://localhost:3000',
     'https://127.0.0.1',
+    'https://127.0.0.2',
     'https://10.0.0.5',
     'https://192.168.1.20',
     'https://172.20.0.1',
+    'https://169.254.1.1',
+    'https://100.100.100.100',
+    'https://100.64.0.1',
+    'https://[fc00::1]',
+    'https://[fd12:3456::1]',
+    'https://[fe80::1]',
+    'https://[::ffff:10.0.0.5]',
     'https://pc.tail45dfdb.ts.net',
+    'https://box.tailscale.net',
     'https://app.local',
+    'https://svc.internal',
+    'https://intranet',
     'not-a-url',
   ])('rejects %s', (url) => {
     expect(isPublicHttpsUrl(url)).toBe(false);
+  });
+
+  it('still accepts a public IPv6 origin', () => {
+    expect(isPublicHttpsUrl('https://[2606:4700:4700::1111]')).toBe(true);
   });
 });
 

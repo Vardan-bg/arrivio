@@ -269,9 +269,12 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
     `pending`, i18n `queue.ticketStatus` matches.
   - ⬜ Unify dashboard headers (owner/operator/monitor use `headerShown:false` + inline
     headers) — open, needs the agreed direction.
-  - ⬜ E2E coverage gaps: `e2e/` has `home.spec.ts` (sign-in) + `attendance.spec.ts`
-    (RSVP/recovery/owner console) only — no browse→book→cancel, operator call-next, scan/
-    manual check-in/undo/no-show, guards.
+  - 🔶 E2E coverage: added `e2e/staff.spec.ts` (2026-11-02) — operator call/start/complete,
+    walk-in Call Next, monitor keypad verification, customer/admin dashboard guard. Still
+    missing: customer browse→book→cancel through the UI, scan/undo/no-show, password reset
+    and account deletion. The staff run exposed and fixed a real walk-in bug: tickets with
+    no `slot_start` were filtered out of the operator console, so checked-in walk-ins could
+    never be called (`isOperatorVisibleTicket` now falls back to the creation day).
 - [x] **I6 — Root Jest picks up backend vitest specs (fixed this month)**
   - `/backend/` added to root jest `testPathIgnorePatterns`, so `npm test` runs only client specs.
 - [x] **I10 — Backend payments test env dependency (fixed)**
@@ -303,8 +306,17 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
   - Backend: replace the JS `toISOString()` bucketing in `routes/analytics.ts` with SQL
     (`created_at AT TIME ZONE q.timezone`). Exact queries to re-check at implementation time.
   - Related, separate: booking slots in `book.tsx` are built from device-local hours — same root cause.
-- [ ] **I13 — Knowledge-base content guard (nothing internal reaches the AI/Crisp)**
-  - **Finding (audited 2026-11-01): no content guard exists.** `scripts/support-knowledge.mjs`
+- [x] **I13 — Knowledge-base content guard (nothing internal reaches the AI/Crisp)**
+  - **Implemented 2026-11-02.** `prepareKnowledge` now runs every AI-bound field
+    (`title`, `summary`, `keywords`, `prerequisites`, `steps`, `outcome`, `cautions`,
+    explanation `questions`) through `aiContentIssues` after label binding and throws on
+    external URLs (only `https://attnd.io` + `*.attnd.io` allowed), emails, IPv4/IPv6,
+    repo paths, env-var names, credential-shaped tokens and backend-only provider names.
+    Errors name the guide/field/category but never echo the matched value. Crisp/Ameria
+    stay allowed as product-visible partners. Keep `sources`/`evidence` as internal
+    metadata (never sent to the provider or Crisp). Regression: 2 tests in
+    `scripts/support-knowledge.test.mjs`; `npm run knowledge:check` green on 26 guides.
+  - **Original finding (audited 2026-11-01): no content guard existed.** `scripts/support-knowledge.mjs`
     validates schema, ids, source existence and review hashes only. Nothing rejects internal
     data in authored text (`title`/`summary`/`steps`/`cautions`/`questions`): internal host
     names/URLs, admin-only routes or behavior, env var names, emails, IPs, staff-only
@@ -318,16 +330,38 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
     content. Internal metadata by design: `sources` in `guides.json` and `evidence` in
     `backend/src/shared/support-knowledge.generated.json` (repo-relative paths; shipped inside
     the backend image but never sent to the provider or Crisp).
-  - **Task:** add a fail-closed scan to `knowledge:check` (and `prepareKnowledge`, so
-    `build`/`review`/staged pre-commit all hit it) rejecting internal patterns in AI-bound
-    fields: `http(s)://` and `www.` unless an allowlisted public `attnd.io` origin, email
-    addresses, IPv4/IPv6 literals, `backend/…`/`src/…`/`supabase/…`/`scripts/…` paths, env-var
-    names (`\b[A-Z][A-Z0-9_]{4,}\b`), and infrastructure/provider names (Resend, Ameria,
-    Crisp, Supabase, service keys). Decide whether `evidence` may stay in the shipped bundle or
-    should be stripped at build time.
-  - Acceptance: unit cases in `scripts/support-knowledge.test.mjs` for each rejected pattern
-    plus a positive case proving ordinary user-facing prose still passes; `npm run check` green
-    with all 19 guides; document the rule in `support/knowledge/README.md`.
+  - **Decision:** `sources`/`evidence` stay in the backend bundle for review traceability;
+    they are never included in provider prompts, `supportBotInfo` or Crisp replies.
+- [ ] **I14 — Mobile bottom tab navigation (user + owner)**
+  - **Idea (2026-11-02):** on phones, expose the primary sections as a persistent bottom tab
+    bar, the way native apps do. Today navigation is a stack plus the header menu and role
+    dashboards, so the main destinations cost extra taps and are hard to discover.
+  - **Proposed layout.** User: **Обзор** (current Browse), **Мои места** (tickets +
+    registrations), **Оповещения** (reuse `/user/watches` — offers + watches, badge when an
+    offer is live; no new page), **Аккаунт** (new hub replacing most of the gear menu).
+    Owner: **Обзор** (`/owner` KPIs + org), **Очереди** (new list page extracted from the
+    dashboard sections), **Аналитика** (`/owner/analytics`), **Ещё** (org, webhooks,
+    operators/assignments, subscription, security, role switch).
+  - **Do not put in tabs:** queue manage, assignments, webhooks, subscription, legal, admin —
+    deep or destructive screens stay in stacks / the "More" hub. Operator and monitor stay out
+    of v1 (kiosk/console); a later operator pair could be "My queues / Scan".
+  - **Top bar:** keep it for context only — back, logo, location, language. On native the
+    current in-content Browse | My Places row is replaced by the bottom bar (web keeps the
+    current layout to protect SSG/hydration); the gear menu can stay on web and collapse into
+    the Account/More tab on phones.
+  - **Pick destinations, not every screen.** Only promote a function here if it is a top-level
+    destination (e.g. "create queue" stays an action inside Dashboard, not a fifth tab).
+    Attendance/operator check-in may warrant a dedicated tab where it is the main job.
+  - **Constraints:** keep the web/static export unchanged (native-only tab bar, or a responsive
+    variant without breaking SSG/hydration); role switching (consumer/owner/operator/monitor)
+    must not leak tabs across trees; build hrefs with `lhref()` per call (never module-level);
+    respect the bottom safe-area inset (screens under the tab bar need
+    `edges={['left','right']}` and no double bottom padding); keep `headerShown:false` screens
+    and the header menu for secondary actions; verify large-font and RTL; active-tab state and
+    native back behavior must be sane and must not push the same route twice.
+  - Acceptance: tab bar renders on the native user and owner trees with localized labels
+    (en/es), active state, no duplicate history entries, web build unchanged, `tsc`/`eslint`/
+    jest green.
 
 ---
 
@@ -905,6 +939,9 @@ notices are foundations, not new tasks. No ticket payments or attendance Operati
 - [ ] **N1 — Release reliability:** verify production sender delivery; full web staff-action
   E2E and iOS/Android camera/manual/recovery proof; timezone/DST/device mismatch cases;
   preserve capacity/cancel/atomic-create/tenant race tests; organizer readiness checks.
+  Web staff half is implemented locally (2026-11-02, `e2e/staff.spec.ts`): operator ticket
+  call/start/complete, walk-in Call Next, monitor keypad verify, admin/customer guard.
+  Production sender + native camera/manual/recovery proof remain external.
 - [ ] **N2 — Durable attendance communications:** guest-capable outbox, stored guest locale,
   retry/dedupe/delivery status; configurable event reminders; cancellation, reschedule/location
   changes and operational announcements. Domain change and delivery intent commit together;

@@ -224,6 +224,7 @@ export const config = {
       subscriptionPayments: optional('HEARTBEAT_URL_SUBSCRIPTION_PAYMENTS', ''),
       aiJobs: optional('HEARTBEAT_URL_AI_JOBS', ''),
       editorial: optional('HEARTBEAT_URL_EDITORIAL', ''),
+      webhooks: optional('HEARTBEAT_URL_WEBHOOKS', ''),
     },
   },
   /** Shared AI layer (translation today; chat and other purposes later).

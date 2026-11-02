@@ -132,6 +132,7 @@ export default function BusinessRegisterScreen() {
         redirect={withAuthIntent(lhref('/owner'), 'owner-signup')}
         locale={locale}
         disabled={loading || !acceptedTerms}
+        acceptedTerms={acceptedTerms}
         onError={(code) =>
           setError(acceptedTerms ? authErrorCodeMessage(code, t) : t('auth.errTermsRequired'))
         }

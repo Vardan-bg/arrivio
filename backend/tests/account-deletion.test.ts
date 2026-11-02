@@ -76,6 +76,12 @@ describe('account deletion keeps financial history (I11)', () => {
   it('skips reminders for a ticket whose account was deleted', async () => {
     const customer = await createUser(`reminder-i11-${Date.now()}@attndio.test`);
     ids.userIds.push(customer.id);
+    // Eligible for reminders before deletion, so the assertion below proves the
+    // deleted account is skipped (not merely the free-plan gate).
+    await sql`insert into account_subscriptions (owner_id, kind, plan_id, started_at, expires_at)
+      values (${customer.id}, 'consumer', 'consumer_premium', now(), now() + interval '30 days')
+      on conflict (owner_id, kind) do update set plan_id = 'consumer_premium',
+        started_at = now(), expires_at = now() + interval '30 days'`;
 
     const slot = new Date(Date.now() + 30 * 60_000);
     const inserted = await sql<{ id: string }[]>`

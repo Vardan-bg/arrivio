@@ -139,6 +139,7 @@ export default function SignUpScreen() {
         redirect={redirect}
         locale={locale}
         disabled={loading || !acceptedTerms}
+        acceptedTerms={acceptedTerms}
         onError={(code) =>
           setError(acceptedTerms ? authErrorCodeMessage(code, t) : t('auth.errTermsRequired'))
         }

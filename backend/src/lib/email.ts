@@ -20,9 +20,10 @@ import type { TransactionSql } from 'postgres';
  *     window (default off);
  *   - a per-recipient rolling-24h cap (`EMAIL_DAILY_LIMIT`, 0 = off) counted
  *     from `email_log`, so an erroneous loop or a bulk fan-out cannot turn
- *     into a spam burst. Each attempt is recorded (success or failure); a
- *     missing `email_log` table fails open — mail must never break because
- *     the limiter cannot count.
+ *     into a spam burst. Each attempt is recorded (success or failure) unless
+ *     the mail sets `skipLog` (the account-deletion confirmation, whose whole
+ *     point is to erase the mailbox); a missing `email_log` table fails open —
+ *     mail must never break because the limiter cannot count.
  */
 
 export function emailConfigured(): boolean {
@@ -74,6 +75,11 @@ export type Mail = {
   text?: string;
   /** Send-log kind (rate limiting / diagnostics). */
   kind?: string;
+  /**
+   * Never write the recipient to `email_log`. Only for mail whose purpose is to
+   * erase that mailbox (account deletion): the send log must not resurrect it.
+   */
+  skipLog?: boolean;
   /** Stable for retries of one immutable outbox email (provider retains it 24h). */
   idempotencyKey?: string;
 };
@@ -104,7 +110,9 @@ export async function sendMailResult(
     console.warn(`Email suppressed (quiet hours): ${mail.kind ?? 'mail'}`);
     return { status: 'suppressed', reason: 'quiet_hours' };
   }
-  const attempt = await reserveAttempt(to, mail.kind ?? 'generic', transaction);
+  const attempt = mail.skipLog
+    ? null
+    : await reserveAttempt(to, mail.kind ?? 'generic', transaction);
   if (attempt === false) {
     console.warn(`Email suppressed (daily limit): ${mail.kind ?? 'mail'} to ${to}`);
     return { status: 'suppressed', reason: 'daily_limit' };
@@ -495,6 +503,8 @@ export function accountDeletedEmail(input: AccountDeletedInput): Mail {
   return {
     to: input.to,
     subject: copy.accountDeletedSubject,
+    // The mailbox is being erased; the send log must not keep it.
+    skipLog: true,
     ...renderEmail({
       locale: input.locale,
       heading: copy.accountDeletedHeading,

@@ -42,6 +42,15 @@ describe('API security hardening', () => {
     expect(response.headers['cache-control']).toBe('no-store');
   });
 
+  it('never caches attendance RSVP responses carrying a guest token', async () => {
+    const response = await (await getApp()).inject({
+      method: 'POST',
+      url: `/api/attendance/occurrences/${randomUUID()}/rsvp`,
+      payload: { rsvpStatus: 'going', firstName: 'Test', lastName: 'Guest' },
+    });
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
   it('does not cache authenticated reads on unlisted paths', async () => {
     const response = await (await getApp()).inject({
       method: 'GET',

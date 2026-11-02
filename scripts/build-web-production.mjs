@@ -28,6 +28,8 @@ import {
   ROOT,
   assertProductionEnv,
   describeProductionEnv,
+  findPrivateUrl,
+  isPrivateHost,
   loadProductionEnv,
   parseEnv,
 } from './production-env.mjs';
@@ -80,16 +82,7 @@ function devOnlyOrigins() {
         continue;
       }
       const host = url.hostname.toLowerCase();
-      const isLocal =
-        host === 'localhost' ||
-        host === '127.0.0.1' ||
-        host === '[::1]' ||
-        /^10\./.test(host) ||
-        /^192\.168\./.test(host) ||
-        /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-        host.endsWith('.ts.net') ||
-        host.endsWith('.local');
-      if (isLocal) {
+      if (isPrivateHost(host)) {
         values.add(value.replace(/\/$/, ''));
         values.add(`${url.protocol}//${url.host}`);
       }
@@ -122,8 +115,6 @@ function walkFiles(dir, out = []) {
 function scanArtifact() {
   if (!existsSync(DIST)) fail('dist/ does not exist after the export');
   const forbidden = devOnlyOrigins();
-  const privateUrl =
-    /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?(?:\/|$)|https?:\/\/(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+\.\d+|https?:\/\/[a-z0-9.-]+\.ts\.net(?::\d+)?/i;
   const findings = [];
   for (const file of walkFiles(DIST)) {
     const ext = extname(file).toLowerCase();
@@ -139,8 +130,8 @@ function scanArtifact() {
     // GoTrue's `http://localhost:9999`; scanning only the configured dev
     // origins there avoids false positives.
     if (!['.js', '.mjs', '.map'].includes(ext)) {
-      const match = privateUrl.exec(text);
-      if (match) findings.push(`${relative(ROOT, file)} contains "${match[0]}"`);
+      const match = findPrivateUrl(text);
+      if (match) findings.push(`${relative(ROOT, file)} contains "${match}"`);
     }
     if (findings.length > 25) break;
   }

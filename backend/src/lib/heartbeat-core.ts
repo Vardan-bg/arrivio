@@ -17,6 +17,7 @@ export const WORKER_NAMES = [
   'subscriptionPayments',
   'aiJobs',
   'editorial',
+  'webhooks',
 ] as const;
 
 export type WorkerName = (typeof WORKER_NAMES)[number];

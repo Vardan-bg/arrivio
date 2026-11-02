@@ -32,6 +32,14 @@ describe('social sign-in client', () => {
     expect(url.searchParams.get('platform')).toBe(Platform.OS === 'web' ? 'web' : 'native');
     expect(url.searchParams.get('termsVersion')).toBe(POLICY_VERSIONS.terms);
     expect(url.searchParams.get('privacyVersion')).toBe(POLICY_VERSIONS.privacy);
+    // A sign-in page has no consent box, so it must never claim consent.
+    expect(url.searchParams.get('acceptedTerms')).toBeNull();
+  });
+
+  it('only claims consent when the registration box is checked', () => {
+    const { buildStartUrl } = require('@/lib/api/oauth') as typeof import('@/lib/api/oauth');
+    const url = new URL(buildStartUrl('google', { acceptedTerms: true }));
+    expect(url.searchParams.get('acceptedTerms')).toBe('1');
   });
 
   it('routes the native session back into the app scheme', () => {

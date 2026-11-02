@@ -2,8 +2,9 @@
 
 Search & AI visibility is currently an internal platform-admin-only pilot for
 organizations, services and attendance dates, including its report/audit APIs.
-Current subscriptions do not grant access. Automation and future organization
-subscriber access are tracked in [SEO-GEO-BACKLOG.md](SEO-GEO-BACKLOG.md);
+No subscription plan (Free, Personal or Business) grants access to it. Automation
+and future organization subscriber access are tracked in
+[SEO-GEO-BACKLOG.md](SEO-GEO-BACKLOG.md);
 the local acceptance checklist is [SEO-GEO-CHECKLIST.md](SEO-GEO-CHECKLIST.md).
 Keep live configuration and rollout instructions in this deployment document.
 
@@ -622,6 +623,14 @@ Use one uptime provider. Create these checks:
 API call fails. `/health` is the alerting probe; `/health/live` is for
 diagnosis.
 
+**Worker deployment mode.** The in-process schedulers run on exactly one
+replica: the process that holds the PostgreSQL advisory lock
+`attndio:workers`. Followers serve HTTP only and retry the lock, taking over
+automatically if the leader exits or loses its database session. No extra
+table or environment flag is needed; do not run a second scheduler process
+outside this lock (for example a one-off script that imports the worker
+helpers).
+
 **Worker heartbeats.** Each in-process scheduler pings a per-worker heartbeat
 URL after a successful tick, and `<url>/fail` after a failed tick. Configure the
 same cadence as the worker interval; the sender throttles pings to
@@ -635,6 +644,7 @@ provider.
 | Subscription payment reconciliation | `HEARTBEAT_URL_SUBSCRIPTION_PAYMENTS` | 15 s (ping each minute) |
 | AI job worker | `HEARTBEAT_URL_AI_JOBS` | 5 s (ping each minute) |
 | Editorial importer | `HEARTBEAT_URL_EDITORIAL` | 5 min |
+| Webhook delivery | `HEARTBEAT_URL_WEBHOOKS` | 15 s (ping each minute) |
 
 Empty values disable that worker's reporting. Enable a heartbeat in the
 provider only when the corresponding feature is enabled in this deployment (for
@@ -728,7 +738,10 @@ done on 2026-11-01; the rest needs the hosting/monitoring accounts.
 - [ ] Create a heartbeat monitor per enabled worker and set the URL:
       `HEARTBEAT_URL_REMINDERS`, `HEARTBEAT_URL_FREED_SLOTS`,
       `HEARTBEAT_URL_SUBSCRIPTION_PAYMENTS`, `HEARTBEAT_URL_AI_JOBS`,
-      `HEARTBEAT_URL_EDITORIAL`.
+      `HEARTBEAT_URL_EDITORIAL`, `HEARTBEAT_URL_WEBHOOKS`.
+- [ ] Confirm only one replica holds the `attndio:workers` advisory lock; a
+      second replica must serve HTTP without starting schedulers, and must take
+      over after the leader stops.
 - [ ] Match each monitor period to the worker cadence; keep
       `HEARTBEAT_MIN_INTERVAL_MS=60000` unless the provider needs otherwise.
 - [ ] Stop one worker and confirm its heartbeat trips; restart and confirm it

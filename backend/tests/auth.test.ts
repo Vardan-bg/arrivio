@@ -31,6 +31,14 @@ describe('auth', () => {
 
     const short = await app.inject({ method: 'POST', url: '/api/auth/signup', payload: { email: 'x@y.test', password: '123' } });
     expect(short.statusCode).toBe(400);
+
+    const malformed = await app.inject({
+      method: 'POST',
+      url: '/api/auth/signup',
+      payload: { email: 'abc', password: 'testpass123' },
+    });
+    expect(malformed.statusCode).toBe(400);
+    expect(malformed.json().error).toBe('invalid_email');
   });
 
   it('signup creates a user and returns a token', async () => {

@@ -680,6 +680,15 @@ Hermes memory regression in Expo 57.0.6/RN 0.86.0; 27 packages out of date;
 
 ## O18 — E2E expansion for critical flows
 
+**Status: staff half done 2026-11-02.** `e2e/staff.spec.ts` covers operator
+call → start → complete, walk-in Call Next, monitor keypad verification, and
+the customer/admin dashboard guard against the seeded local stack. It runs
+repeatedly (5/5 twice) and exposed a real walk-in bug: tickets without
+`slot_start` were hidden from the operator console, so checked-in walk-ins
+could never be called. `isOperatorVisibleTicket` now scopes slot-less tickets
+by their creation day. Remaining: customer browse → book → cancel through the
+UI, scan/undo/no-show, and password reset/account deletion once O10 lands.
+
 **Goal:** protect the revenue and check-in paths, not just sign-in.
 
 Current evidence: `e2e/` has `home.spec.ts`, `attendance.spec.ts`,

@@ -111,6 +111,59 @@ test('explanations share the evidence and review gate, and cannot silently becom
   assert.throws(() => prepareKnowledge(files), /questions/);
 });
 
+test('AI-bound knowledge rejects internal content without echoing it', () => {
+  const cases = [
+    ['summary', 'Read https://example.com/help', /external URL/],
+    ['summary', 'Email help@example.com', /email address/],
+    ['summary', 'Connect to 10.0.0.7', /IP address/],
+    ['summary', 'Connect to ::1', /IP address/],
+    ['summary', 'See backend/src/lib/example.ts', /repository path/],
+    ['summary', 'Set EMAIL_FROM before sending', /environment variable name/],
+    ['summary', 'Delivered by Resend', /internal provider name/],
+    ['summary', 'Use sb_secret_abcdefghijklmnop', /credential/],
+    ['title', 'Read https://example.com', /external URL/],
+    ['steps', 'Open https://example.com', /external URL/],
+    ['cautions', 'Never use 192.168.1.5', /IP address/],
+  ];
+  for (const [field, text, pattern] of cases) {
+    const files = fixture();
+    const catalog = get(files, CATALOG);
+    if (field === 'steps') catalog.guides[0].steps[0].text = text;
+    else if (field === 'cautions') catalog.guides[0].cautions = [text];
+    else catalog.guides[0][field] = text;
+    put(files, CATALOG, catalog);
+    assert.throws(() => prepareKnowledge(files), pattern);
+  }
+
+  const questions = fixture();
+  const explanation = get(questions, CATALOG);
+  explanation.guides[0].kind = 'explanation';
+  explanation.guides[0].prerequisites = [];
+  explanation.guides[0].questions = ['Is it hosted on Supabase?'];
+  put(questions, CATALOG, explanation);
+  assert.throws(() => prepareKnowledge(questions), /internal provider name/);
+
+  const echoing = fixture();
+  const secret = get(echoing, CATALOG);
+  secret.guides[0].summary = 'Use sk_live_abcdefghijklmnop to send.';
+  put(echoing, CATALOG, secret);
+  assert.throws(
+    () => prepareKnowledge(echoing),
+    (error) => /credential/.test(error.message) && !/sk_live/.test(error.message),
+  );
+});
+
+test('AI-bound knowledge allows the public origin, protocol acronyms and visible vendors', () => {
+  const files = fixture();
+  const catalog = get(files, CATALOG);
+  catalog.guides[0].summary =
+    'Read https://attnd.io/help or https://support.attnd.io. HMAC-SHA256 over HTTPS is explained in the Crisp and Ameria guidance.';
+  put(files, CATALOG, catalog);
+  assert.doesNotThrow(() => prepareKnowledge(files));
+  const result = prepareKnowledge(files);
+  assert.equal(result.bundle.guides.length, 1);
+});
+
 test('finds route facts without exposing layouts or treating index as a page segment', () => {
   assert.equal(
     routePath('src/app/[locale]/(app)/owner/queues/[id]/manage.tsx'),

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "2892cf322a68fa08a03c29d8538242177f9b32b0e90036db654d53a528cfd6aa",
-  "contentRevision": "48665c8a3da04848aeadae083d842aacbdb2a75616d93f0b320deb0389cdaab6",
+  "sourceRevision": "c0adb22f304d65b6f32d047a31301900210a6166183aa22ebd423c46b01ee938",
+  "contentRevision": "c7eb55fc918d08a4a7a1c479e2dd428780d73822209525179493e30d694e3b23",
   "coverage": {
     "approvedGuides": 26,
     "discoveredPages": 77
@@ -206,7 +206,8 @@
       "outcome": "The person can reset a forgotten password from the sign-in screen or change it while signed in.",
       "cautions": [
         "The assistant cannot set a password, verify account ownership, or read a reset link.",
-        "Reset links expire after 60 minutes and work once."
+        "Reset links expire after 60 minutes and work once.",
+        "A deleted account cannot be recovered with a reset link; create a new account or contact support."
       ],
       "related": [
         "account-deletion"
@@ -263,7 +264,7 @@
           "text": "Deletion is immediate in the live service and a confirmation email is sent. It removes the account, profile, name, email, preferences, push tokens, personal bookings and RSVPs where the account holds them, slot watches and offers, and support links. If the account owns an organization, the organization, its queues and events, and bookings made in those queues are also deleted. Export anything needed first."
         },
         {
-          "text": "Some records are kept. Bookings and RSVPs made with other organizers stay with those organizers and show a deleted-user marker. Payment and financial records, fraud-prevention records and legal/tax records may be kept with the account reference removed. The consent audit keeps the policy versions, time and a one-way email hash; a minimal deletion audit keeps a timestamp, hash and whether the account owned an organization or paid plan. Email delivery log rows addressed to the account are deleted. Crisp conversations and encrypted backups may remain for their own limited retention periods."
+          "text": "Some records are kept. Bookings and RSVPs made with other organizers stay with those organizers and show a deleted-user marker. Payment and financial records, fraud-prevention records and legal/tax records may be kept with the account reference removed. The consent audit keeps the policy versions, time and a one-way email hash; a minimal deletion audit keeps a timestamp, hash and whether the account owned an organization or paid plan. Email delivery log rows addressed to the account are deleted, and the deletion confirmation itself is sent without adding a new row. Crisp conversations and encrypted backups may remain for their own limited retention periods."
         },
         {
           "text": "An active paid period ends immediately and is not refunded. A pending checkout is failed so it cannot complete against the deleted account. Admin and reviewer accounts cannot self-delete; the platform team must handle them. If the person cannot sign in, reset the password first, or contact support with enough information to verify ownership."
@@ -432,7 +433,7 @@
       "prerequisites": [],
       "steps": [
         {
-          "text": "The app has free and paid subscription plans in separate user and owner catalogs, both with a Free plan. Personal and Pro are user plans; Pro adds booking on behalf of clients, client tracking and export. Premium is the owner plan for managing an organization. One account can hold a user subscription and an owner subscription independently; buying Pro does not grant owner or staff access. Sign in and open the Subscription page from the account menu to compare current plans and prices for your personal or business area. A service or event may have its own price; check its page before confirming. Paid subscriptions may not be available yet during launch: the Subscription page then shows a coming-soon notice and the paid checkout buttons are disabled, while the free plan stays fully usable. The assistant cannot quote a current price or promise that every booking is free."
+          "text": "The app has free and paid subscription plans in separate user and owner catalogs, both with a Free plan. Personal and Pro are user plans; Personal adds booking reminders before your slot and freed-slot alerts, and Pro adds those plus booking on behalf of clients, client tracking and export. Premium is the owner plan for managing an organization. One account can hold a user subscription and an owner subscription independently; buying Pro does not grant owner or staff access. Sign in and open the Subscription page from the account menu to compare current plans and prices for your personal or business area. A service or event may have its own price; check its page before confirming. Paid subscriptions may not be available yet during launch: the Subscription page then shows a coming-soon notice and the paid checkout buttons are disabled, while the free plan stays fully usable. The assistant cannot quote a current price or promise that every booking is free."
         },
         {
           "text": "Choose your city or area on your first visit to set up event filters, maps and recommendations. The app suggests a location from your IP; confirm it, use device location or choose an area on the map. A street address is not required. A successful device lookup closes the location prompt or picker. If location access is blocked, unavailable on the current page, or the region lookup fails, the app explains the failure and lets you confirm the suggestion or choose your country and city instead. The picker stays open after a failed lookup. Browser device location requires HTTPS or localhost. The location prompt is hidden on sign-in and registration pages so it does not cover the forms. If the location is still unconfirmed, the prompt returns after leaving those pages. Complete this location before subscribing. You can change it on the home page or Subscription page. Until a bank-confirmed country exists, the confirmed country is also used for subscription prices. Interface language does not determine prices."
@@ -533,7 +534,7 @@
           "text": "Public service and organization pages have a Share section with X, Facebook, WhatsApp, Telegram and email, plus Copy link. On a phone, More… opens the system share sheet. Event pages can also show a QR code for the public event link, which is useful on printed posters or at a venue entrance."
         },
         {
-          "text": "Personal and Business plans are optional. Business adds attendance outcomes and the registration funnel, post-event feedback and next-event invitations, signed webhooks, website embeds, and team tools."
+          "text": "Personal and Business plans are optional. Personal adds booking reminders before your slot and freed-slot alerts. Business adds attendance outcomes and the registration funnel, post-event feedback and next-event invitations, signed webhooks, website embeds, and team tools."
         },
         {
           "text": "Organizers use it to manage bookings, event registrations and attendance. Staff can help serve booked visitors or check people in."

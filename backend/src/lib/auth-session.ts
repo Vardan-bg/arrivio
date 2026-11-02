@@ -59,6 +59,20 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+/**
+ * Minimal deliverability check: one `@`, a non-empty local part, and a domain
+ * with at least one dot. Passwords and reset mail are useless otherwise, and a
+ * typo must fail at signup rather than strand the account.
+ */
+export function isValidEmail(email: string): boolean {
+  const value = normalizeEmail(email);
+  if (!value || value.length > 254) return false;
+  const [local, domain] = value.split('@');
+  if (!local || local.length > 64 || !domain) return false;
+  if (value.split('@').length !== 2) return false;
+  return /^[^\s@.]+(?:\.[^\s@.]+)+$/.test(domain);
+}
+
 export function emailHash(email: string): string {
   return crypto.createHash('sha256').update(normalizeEmail(email)).digest('hex');
 }

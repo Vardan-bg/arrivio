@@ -9,6 +9,7 @@ export async function signOutLocal(): Promise<void> {
 
 const AUTH_ERROR_KEYS: Record<string, string> = {
   email_taken: 'auth.errEmailTaken',
+  invalid_email: 'auth.errInvalidEmail',
   invalid_credentials: 'auth.errInvalidCredentials',
   password_too_short: 'auth.errPasswordTooShort',
   email_and_password_required: 'auth.errRequired',

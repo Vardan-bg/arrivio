@@ -90,6 +90,7 @@ const PUBLIC_ERRORS = new Set([
   'provider_unreachable',
   'provider_verification_failed',
   'email_conflict',
+  'terms_required',
   'terms_version_mismatch',
   'invalid_state',
 ]);
@@ -115,6 +116,7 @@ export const oauthRoutes = async (app: FastifyInstance) => {
       redirect?: string;
       termsVersion?: string;
       privacyVersion?: string;
+      acceptedTerms?: string;
     };
   }>('/api/auth/oauth/:provider/start', async (request, reply) => {
     const { provider } = request.params;
@@ -129,6 +131,11 @@ export const oauthRoutes = async (app: FastifyInstance) => {
     if (!termsVersion || !privacyVersion) {
       return reply.code(400).send({ error: 'terms_required' });
     }
+    // Explicit consent is carried through the round trip and enforced only when
+    // the callback would create a new account; existing accounts still sign in
+    // from a page without a consent box.
+    const acceptedTerms =
+      request.query.acceptedTerms === '1' || request.query.acceptedTerms === 'true';
 
     // The raw state exists only in this URL and the provider round trip; only
     // its hash is stored, so a database read cannot replay a sign-in.
@@ -144,6 +151,7 @@ export const oauthRoutes = async (app: FastifyInstance) => {
         locale: safeLocale(request.query.locale),
         termsVersion,
         privacyVersion,
+        acceptedTerms,
       },
       { codeVerifier: start.codeVerifier, nonce: start.nonce },
     );
@@ -178,6 +186,7 @@ export const oauthRoutes = async (app: FastifyInstance) => {
       const account = await resolveOAuthAccount(provider, profile, {
         termsVersion: state.termsVersion,
         privacyVersion: state.privacyVersion,
+        acceptedTerms: state.acceptedTerms,
         locale: state.locale,
       });
       const code = await issueLoginCode(account.userId, {

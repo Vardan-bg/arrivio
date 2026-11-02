@@ -10,6 +10,7 @@ import { startFreedSlotScheduler, stopFreedSlotScheduler } from './lib/freedSlot
 import { startAiJobScheduler, stopAiJobScheduler } from './lib/aiJobs';
 import { startEditorialScheduler, stopEditorialScheduler } from './lib/editorial-import';
 import { startWebhookScheduler, stopWebhookScheduler } from './lib/webhooks';
+import { startWorkerLeadership } from './lib/worker-leadership';
 import { captureException, flushSentry, sentryEnabled } from './lib/sentry';
 
 async function main() {
@@ -23,9 +24,13 @@ async function main() {
     'observability configured',
   );
 
+  // Fail fast: an unhandled rejection means a caller lost an error and the
+  // process may be in an undefined state. Log/capture it, flush, then let the
+  // supervisor restart one clean instance (matching uncaughtException).
   process.on('unhandledRejection', (reason) => {
     app.log.error({ err: reason }, 'unhandled rejection');
     captureException(reason);
+    void flushSentry().finally(() => process.exit(1));
   });
   process.on('uncaughtException', (error) => {
     app.log.error({ err: error }, 'uncaught exception');
@@ -33,28 +38,35 @@ async function main() {
     void flushSentry().finally(() => process.exit(1));
   });
 
-  startSubscriptionPaymentScheduler(app.log);
-  startReminderScheduler(app.log);
-  app.log.info({ offsets: config.reminderOffsetsMinutes }, 'reminder scheduler started');
-
-  startFreedSlotScheduler(app.log);
-  app.log.info({ claimMinutes: config.freedSlotClaimMinutes }, 'freed-slot scheduler started');
-
-  startAiJobScheduler(app.log);
-  startEditorialScheduler(app.log);
-  app.log.info('ai job scheduler started');
-
-  startWebhookScheduler(app.log);
-  app.log.info('webhook scheduler started');
+  // One replica owns the background schedulers (O6); followers take over if
+  // the leader exits or loses its database session.
+  const workers = startWorkerLeadership({
+    log: app.log,
+    start: () => {
+      startSubscriptionPaymentScheduler(app.log);
+      startReminderScheduler(app.log);
+      app.log.info({ offsets: config.reminderOffsetsMinutes }, 'reminder scheduler started');
+      startFreedSlotScheduler(app.log);
+      app.log.info({ claimMinutes: config.freedSlotClaimMinutes }, 'freed-slot scheduler started');
+      startAiJobScheduler(app.log);
+      startEditorialScheduler(app.log);
+      app.log.info('ai job scheduler started');
+      startWebhookScheduler(app.log);
+      app.log.info('webhook scheduler started');
+    },
+    stop: () => {
+      stopSubscriptionPaymentScheduler();
+      stopReminderScheduler();
+      stopFreedSlotScheduler();
+      stopAiJobScheduler();
+      stopEditorialScheduler();
+      stopWebhookScheduler();
+    },
+  });
 
   const shutdown = async (signal: string) => {
     app.log.info({ signal }, 'shutting down');
-    stopSubscriptionPaymentScheduler();
-    stopReminderScheduler();
-    stopFreedSlotScheduler();
-    stopAiJobScheduler();
-    stopEditorialScheduler();
-    stopWebhookScheduler();
+    await workers.stop();
     await app.close();
     await flushSentry();
     await sql.end();

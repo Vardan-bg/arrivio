@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { isUtf8 } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,6 +51,69 @@ const sourceHash = (bytes) =>
   hash(
     isUtf8(bytes) && !bytes.includes(0) ? bytes.toString('utf8').replace(/\r\n?/g, '\n') : bytes,
   );
+
+// Only the public product origin may appear in user-facing knowledge. Everything
+// else is infrastructure that belongs in sources/evidence, not in AI prompts.
+const PUBLIC_CONTENT_HOSTS = new Set(['attnd.io', 'www.attnd.io']);
+// Backend-only vendors and runtime names. Product-visible partners (Crisp for
+// support chat, Ameria for payments) are deliberately not listed: they appear
+// in approved owner/admin copy and are not internal secrets.
+const INTERNAL_PROVIDER_NAMES =
+  /\b(?:Resend|Supabase|PostgREST|GoTrue|Pino|Docker|service[ _-]?role)\b/i;
+const CREDENTIAL_SHAPE =
+  /\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{6,}\b|\bsb_(?:secret|publishable)_[A-Za-z0-9_-]{6,}\b|\bre_[A-Za-z0-9_-]{8,}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/;
+const EMAIL_ADDRESS = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/;
+const REPOSITORY_PATH = /\b(?:backend|src|supabase|scripts)[/\\][A-Za-z0-9_.-]/;
+// Bare "localhost" is ordinary browser guidance ("requires HTTPS or
+// localhost"); a localhost URL is still rejected by the URL allowlist.
+const PRIVATE_HOST_NAME =
+  /\bhost\.docker\.internal\b|\.(?:local|localhost|internal|ts\.net|tailscale\.net)\b/i;
+const ENVIRONMENT_NAME = /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/g;
+const URL_SHAPE = /https?:\/\/[^\s<>()"']+|www\.[^\s<>()"']+/gi;
+
+/**
+ * Internal-content findings for one AI-bound string. The returned labels are
+ * stable categories, never the matched text, so a rejected secret cannot leak
+ * through check output or a CI log.
+ */
+export function aiContentIssues(text) {
+  const value = typeof text === 'string' ? text : String(text ?? '');
+  const issues = new Set();
+  for (const match of value.matchAll(URL_SHAPE)) {
+    try {
+      const raw = match[0].replace(/[.,;:!?]+$/, '');
+      const url = new URL(raw.startsWith('www.') ? `https://${raw}` : raw);
+      const host = url.hostname.toLowerCase();
+      const allowed = PUBLIC_CONTENT_HOSTS.has(host) || host.endsWith('.attnd.io');
+      if (url.protocol !== 'https:' || !allowed) issues.add('external URL');
+    } catch {
+      issues.add('external URL');
+    }
+  }
+  if (EMAIL_ADDRESS.test(value)) issues.add('email address');
+  if (REPOSITORY_PATH.test(value)) issues.add('repository path');
+  if (INTERNAL_PROVIDER_NAMES.test(value)) issues.add('internal provider name');
+  if (CREDENTIAL_SHAPE.test(value)) issues.add('credential');
+  if (PRIVATE_HOST_NAME.test(value)) issues.add('private host');
+  for (const token of value.split(/[^A-Za-z0-9:._-]+/)) {
+    if (isIP(token) === 4 || isIP(token) === 6) issues.add('IP address');
+  }
+  for (const match of value.matchAll(ENVIRONMENT_NAME)) {
+    if (match[0].length >= 5) issues.add('environment variable name');
+  }
+  return [...issues];
+}
+
+function assertAiSafeContent(guideId, field, texts) {
+  for (const text of [texts].flat()) {
+    const issues = aiContentIssues(text);
+    if (issues.length)
+      throw new Error(
+        `Guide ${guideId} ${field} contains internal content (${issues.join(', ')}); ` +
+          'AI-bound knowledge must stay user-facing',
+      );
+  }
+}
 
 function git(root, args, input) {
   const env = { ...process.env };
@@ -234,6 +298,20 @@ export function prepareKnowledge(files) {
         throw new Error(`Catch-all guide routes need an explicit resolver: ${step.route}`);
       return { text, path: routes.get(step.route) };
     });
+    const prerequisites = guide.prerequisites.map(bind);
+    const outcome = bind(guide.outcome);
+    const cautions = guide.cautions.map(bind);
+    // Fail closed before any AI-bound field can reach a provider prompt or Crisp.
+    // `sources`/`evidence` stay internal metadata and are deliberately not scanned.
+    assertAiSafeContent(guide.id, 'title', guide.title);
+    assertAiSafeContent(guide.id, 'summary', guide.summary);
+    assertAiSafeContent(guide.id, 'keywords', guide.keywords);
+    assertAiSafeContent(guide.id, 'prerequisites', prerequisites);
+    assertAiSafeContent(guide.id, 'steps', steps.map((step) => step.text));
+    assertAiSafeContent(guide.id, 'outcome', outcome);
+    assertAiSafeContent(guide.id, 'cautions', cautions);
+    if (guide.kind === 'explanation')
+      assertAiSafeContent(guide.id, 'questions', guide.questions);
     const compiled = {
       id: guide.id,
       ...(guide.kind === 'explanation' ? { kind: guide.kind, questions: guide.questions } : {}),
@@ -244,10 +322,10 @@ export function prepareKnowledge(files) {
       roles: guide.roles,
       modes: guide.modes,
       platforms: guide.platforms,
-      prerequisites: guide.prerequisites.map(bind),
+      prerequisites,
       steps,
-      outcome: bind(guide.outcome),
-      cautions: guide.cautions.map(bind),
+      outcome,
+      cautions,
       related: guide.related,
       labels: boundLabels,
       evidence: sorted(Object.keys(sources)),

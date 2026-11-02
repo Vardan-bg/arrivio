@@ -28,11 +28,14 @@ export function SocialAuthButtons({
   redirect,
   locale,
   disabled,
+  acceptedTerms = false,
   onError,
 }: {
   redirect?: string | null;
   locale?: string | null;
   disabled?: boolean;
+  /** Registration consent: only a checked box may create a new account. */
+  acceptedTerms?: boolean;
   onError?: (code: string) => void;
 }) {
   const { t } = useTranslation();
@@ -56,7 +59,7 @@ export function SocialAuthButtons({
     if (disabled || busy) return;
     setBusy(provider);
     try {
-      const result = await startOAuth(provider, { redirect, locale });
+      const result = await startOAuth(provider, { redirect, locale, acceptedTerms });
       if (result.status === 'code') {
         router.replace(
           `${lhref('/oauth-callback', locale ?? undefined)}?code=${encodeURIComponent(result.code)}` as never,

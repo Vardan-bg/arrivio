@@ -25,6 +25,12 @@ describe('booking reminders (J1)', () => {
     const user = await createUser(`user-reminder-${Date.now()}@attndio.test`, { isOwner: true });
     userId = user.id;
     ids.userIds.push(user.id);
+    // Booking reminders are sold with Personal (J9), so the fixture needs an
+    // active consumer plan that includes the feature.
+    await sql`insert into account_subscriptions (owner_id, kind, plan_id, started_at, expires_at)
+      values (${user.id}, 'consumer', 'consumer_premium', now(), now() + interval '30 days')
+      on conflict (owner_id, kind) do update set plan_id = 'consumer_premium',
+        started_at = now(), expires_at = now() + interval '30 days'`;
     userToken = fixtureToken(user.email);
     const orgId = await createOrg(userToken, `org-reminder-${Date.now()}`);
     ids.orgIds.push(orgId);
@@ -106,6 +112,24 @@ describe('booking reminders (J1)', () => {
     const after = await sql<{ status: string }[]>`
       select status from notifications where ticket_id = ${ticketId}`;
     expect(after[0].status).toBe('skipped');
+  });
+
+  it('does not enqueue reminders for a free consumer plan', async () => {
+    const free = await createUser(`user-reminder-free-${Date.now()}@attndio.test`);
+    ids.userIds.push(free.id);
+    const slot = new Date(Date.now() + 30 * 60_000);
+    const inserted = await sql<{ id: string }[]>`
+      insert into tickets (queue_id, user_id, status, booking_time, slot_start, slot_end)
+      values (${queueId}, ${free.id}, 'waiting', now(), ${slot.toISOString()}, ${new Date(
+        slot.getTime() + 30 * 60_000,
+      ).toISOString()})
+      returning id`;
+    const ticketId = inserted[0].id;
+
+    await enqueueDueReminders(new Date());
+
+    const rows = await sql`select 1 from notifications where ticket_id = ${ticketId}`;
+    expect(rows).toHaveLength(0);
   });
 
   it('builds reminder content in the recipient profile locale', async () => {

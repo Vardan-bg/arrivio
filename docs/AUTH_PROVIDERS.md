@@ -35,9 +35,15 @@ URLs, history, referrers or logs.
   still get a profile, subscriptions and consent audit (keyed by a hash of the
   provider subject), and they delete themselves by typing `delete` instead of an
   email address.
-- Creating an account records `account_consents` with the policy versions sent
-  at start. A stale client is refused (`terms_version_mismatch`) rather than
-  recording consent that was never displayed — same rule as password signup.
+- Creating an account requires the explicit consent flag (`acceptedTerms=1`,
+  sent only after the sign-up checkbox is ticked) **and** the current policy
+  versions. A missing flag is refused with `terms_required`; a stale client with
+  `terms_version_mismatch` — rather than recording consent that was never
+  displayed, same rule as password signup. The flag is carried in the OAuth
+  state and enforced only when the callback would create a new account, so an
+  existing identity can still sign in from a page without a consent box (for
+  example the normal sign-in screen). Sign-in pages therefore cannot register a
+  first-time social visitor; it must go through sign-up.
 - Social-only accounts have no password (`profile.has_password = false`). The
   security screen offers "Forgot password" to set one; deletion works without a
   password.

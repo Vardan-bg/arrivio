@@ -19,6 +19,8 @@ const NO_STORE_PREFIXES = [
   '/api/auth',
   '/api/account',
   '/api/invitations',
+  // RSVP responses (and the occurrence feed) can carry a guest `manageToken`.
+  '/api/attendance/occurrences',
   '/api/attendance/registrations',
 ];
 

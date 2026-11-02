@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
+  findPrivateUrl,
+  isPrivateHost,
   isPublicHttpsUrl,
   loadProductionEnv,
   parseEnv,
@@ -41,15 +43,54 @@ describe('isPublicHttpsUrl', () => {
     'http://attnd.io',
     'https://localhost:3000',
     'https://127.0.0.1',
+    'https://127.0.0.2',
     'https://10.0.0.4',
     'https://192.168.0.10',
     'https://172.20.1.2',
+    'https://169.254.10.1',
+    'https://100.100.100.100',
+    'https://100.64.1.1',
+    'https://[fc00::1]',
+    'https://[fd12:3456::1]',
+    'https://[fe80::1]',
+    'https://[::ffff:10.0.0.4]',
     'https://pc.tail45dfdb.ts.net',
+    'https://box.tailscale.net',
     'https://x.local',
+    'https://svc.internal',
+    'https://intranet',
     '',
   ]) {
     it(`rejects ${url || '(empty)'}`, () => assert.equal(isPublicHttpsUrl(url), false));
   }
+  it('accepts a public IPv6 origin', () => {
+    assert.equal(isPublicHttpsUrl('https://[2606:4700:4700::1111]'), true);
+  });
+});
+
+describe('private host detection', () => {
+  it('flags CGNAT, loopback and IPv6 private ranges', () => {
+    for (const host of [
+      '100.64.0.1',
+      '100.127.255.254',
+      '127.5.5.5',
+      '[fc00::1]',
+      '[fe80::1]',
+      'api.internal',
+      'api.tailscale.net',
+    ]) {
+      assert.equal(isPrivateHost(host), true, host);
+    }
+    assert.equal(isPrivateHost('api.attnd.io'), false);
+  });
+
+  it('finds a private URL in rendered data', () => {
+    assert.equal(
+      findPrivateUrl('<a href="https://100.100.100.100/health">x</a>'),
+      'https://100.100.100.100/health',
+    );
+    assert.equal(findPrivateUrl('https://api.attnd.io/ok'), null);
+  });
 });
 
 describe('validateProductionEnv', () => {
@@ -61,6 +102,13 @@ describe('validateProductionEnv', () => {
     assert.match(
       validateProductionEnv({ ...validEnv, EXPO_PUBLIC_PAYMENT_PROVIDER: 'vpos-test' }).join('\n'),
       /not deployable/,
+    );
+  });
+
+  it('accepts disabled for a free-only launch', () => {
+    assert.deepEqual(
+      validateProductionEnv({ ...validEnv, EXPO_PUBLIC_PAYMENT_PROVIDER: 'disabled' }),
+      [],
     );
   });
 

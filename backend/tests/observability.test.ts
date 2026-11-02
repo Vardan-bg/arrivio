@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createHeartbeatSender } from '../src/lib/heartbeat-core';
+import { WORKER_NAMES, createHeartbeatSender } from '../src/lib/heartbeat-core';
 import {
   scrubEvent,
   scrubLog,
@@ -112,6 +112,12 @@ describe('observability scrubbing', () => {
 });
 
 describe('heartbeat sender', () => {
+  it('covers every in-process scheduler, including webhook delivery', () => {
+    expect(WORKER_NAMES).toEqual(
+      expect.arrayContaining(['reminders', 'freedSlots', 'subscriptionPayments', 'aiJobs', 'webhooks']),
+    );
+  });
+
   it('does nothing when a worker has no URL', async () => {
     const fetchImpl = vi.fn();
     const send = createHeartbeatSender({ urls: {}, fetchImpl: fetchImpl as never });

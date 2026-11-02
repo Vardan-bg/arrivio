@@ -3,6 +3,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
 import { sql } from '../db';
+import { reportHeartbeat } from './heartbeat';
 import { decryptSecret, encryptSecret } from './attendance-secrets';
 import { hasFeature } from './entitlements';
 
@@ -523,8 +524,10 @@ export function startWebhookScheduler(log: SchedulerLog, intervalMs = 15_000): v
       if (result.sent || result.failed || result.dead) {
         log.info(result, 'webhook deliveries processed');
       }
+      reportHeartbeat('webhooks');
     } catch (error) {
       log.error({ err: error }, 'webhook delivery tick failed');
+      reportHeartbeat('webhooks', 'fail');
     } finally {
       ticking = false;
     }

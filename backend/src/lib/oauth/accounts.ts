@@ -27,6 +27,7 @@ export type LoginState = {
   locale: string;
   termsVersion: string | null;
   privacyVersion: string | null;
+  acceptedTerms: boolean;
 };
 
 export type LoginStateInput = {
@@ -35,6 +36,7 @@ export type LoginStateInput = {
   locale: string;
   termsVersion: string | null;
   privacyVersion: string | null;
+  acceptedTerms: boolean;
 };
 
 export async function createLoginState(
@@ -51,11 +53,12 @@ export async function createLoginState(
     await tx`
       insert into oauth_login_states (
         state_hash, provider, code_verifier, nonce, redirect_path, platform, locale,
-        terms_version, privacy_version, expires_at
+        terms_version, privacy_version, accepted_terms, expires_at
       ) values (
         ${tokenHash(rawState)}, ${provider}, ${context.codeVerifier}, ${context.nonce},
         ${input.redirectPath}, ${input.platform}, ${input.locale},
-        ${input.termsVersion}, ${input.privacyVersion}, ${expiresAt.toISOString()}
+        ${input.termsVersion}, ${input.privacyVersion}, ${input.acceptedTerms},
+        ${expiresAt.toISOString()}
       )`;
   });
 }
@@ -68,7 +71,8 @@ export async function consumeLoginState(rawState: string): Promise<LoginState | 
     where state_hash = ${tokenHash(rawState)} and expires_at > now()
     returning provider, code_verifier as "codeVerifier", nonce,
       coalesce(redirect_path, '/') as "redirectPath", platform, locale,
-      terms_version as "termsVersion", privacy_version as "privacyVersion"`;
+      terms_version as "termsVersion", privacy_version as "privacyVersion",
+      accepted_terms as "acceptedTerms"`;
   const row = rows[0];
   if (!row) return null;
   return { ...row, platform: row.platform === 'native' ? 'native' : 'web' };
@@ -83,12 +87,17 @@ export type OAuthAccount = {
 export type ConsentVersions = {
   termsVersion: string | null;
   privacyVersion: string | null;
+  acceptedTerms: boolean;
   locale: string;
 };
 
 function assertCreationConsent(consent: ConsentVersions): void {
-  // Same contract as password signup: the client must state the policy
-  // versions it displayed. A stale client creates nothing and can update.
+  // Same contract as password signup: the person must have ticked the consent
+  // box, and the client must state the policy versions it displayed. A stale
+  // client or an unchecked box creates nothing and can update/retry.
+  if (!consent.acceptedTerms) {
+    throw new OAuthError('terms_required');
+  }
   if (
     !consent.termsVersion ||
     !consent.privacyVersion ||

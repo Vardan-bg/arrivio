@@ -210,6 +210,7 @@
     "errRequired": "Email and password are required.",
     "errInvalidCredentials": "Incorrect email or password.",
     "errEmailTaken": "That email is already registered. Try signing in instead.",
+    "errInvalidEmail": "Enter a valid email address.",
     "errPasswordTooShort": "Password must be at least 6 characters.",
     "checkEmail": "Check your email to confirm your account before signing in.",
     "forgotPassword": "Forgot password?",
@@ -1018,7 +1019,7 @@
     },
     "kindDesc": {
       "owner": "For organizations: queues, events, attendance analytics and funnel, feedback, webhooks, embeds and team tools.",
-      "consumer": "For you: personal best-time windows, reminders, and freed-slot alerts."
+      "consumer": "For you: booking reminders and freed-slot alerts."
     },
     "payments": {
       "unavailableTitle": "Subscriptions are not available yet — coming soon",
@@ -1062,18 +1063,14 @@
       "q2": "Is attnd.io free?",
       "a2": "Yes. Browsing, booking a slot and creating a queue are free. The Personal and Business plans are optional and unlock extra features.",
       "q3": "What do the Personal and Business plans include?",
-      "a3": "Personal adds a time forecast for your visit, booking reminders and freed-slot alerts. Business adds unlimited queues, analytics and attendance outcomes, post-event feedback and next-event invitations, signed webhooks, website embeds, team tools and a reduced commission rate for when ticket payments are enabled.",
+      "a3": "Personal adds booking reminders before your slot and freed-slot alerts. Business adds unlimited queues, analytics and attendance outcomes, post-event feedback and next-event invitations, signed webhooks, website embeds, team tools and a reduced commission rate for when ticket payments are enabled.",
       "q4": "Do I pay for tickets through attnd.io?",
       "a4": "No. If a queue is paid, you pay the organizer at the venue. attnd.io does not process ticket payments."
     },
     "consumer": {
       "title": "Personal",
       "intro": "For you as a customer, everywhere on the platform.",
-      "seoDescription": "attnd.io Personal: see how far behind a queue is, get 'time to leave' reminders, and claim a freed slot before anyone else.",
-      "forecast": {
-        "title": "Personal forecast",
-        "desc": "See how much a queue is likely to run behind your slot."
-      },
+      "seoDescription": "attnd.io Personal: get 'time to leave' reminders and claim a freed slot before anyone else.",
       "reminders": {
         "title": "Smart reminders",
         "desc": "A nudge before your booking, with how many people are ahead."

@@ -7,6 +7,7 @@ import { sql } from '../db';
 import {
   emailHash,
   getProfile,
+  isValidEmail,
   normalizeEmail,
   signToken,
   tokenHash,
@@ -95,6 +96,9 @@ export const authRoutes = async (app: FastifyInstance) => {
     const isOperator = request.body?.isOperator ?? false;
     if (!email || !password) {
       return reply.code(400).send({ error: 'email_and_password_required' });
+    }
+    if (!isValidEmail(email)) {
+      return reply.code(400).send({ error: 'invalid_email' });
     }
     if (password.length < 6) {
       return reply.code(400).send({ error: 'password_too_short' });
@@ -253,9 +257,10 @@ export const authRoutes = async (app: FastifyInstance) => {
             used_at: string | null;
             email: string;
             locale: string | null;
+            deleted_at: string | null;
           }[]
         >`select t.id, t.user_id, t.expires_at::text as expires_at, t.used_at::text as used_at,
-            u.email, p.locale
+            u.email, p.locale, u.deleted_at::text as deleted_at
           from password_reset_tokens t
           join auth.users u on u.id = t.user_id
           left join profiles p on p.id = t.user_id
@@ -263,6 +268,7 @@ export const authRoutes = async (app: FastifyInstance) => {
           for update of t`;
         if (
           !row ||
+          row.deleted_at ||
           row.used_at ||
           new Date(row.expires_at).getTime() <= Date.now()
         ) {

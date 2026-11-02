@@ -14,6 +14,7 @@ import {
   registerUser,
 } from './helpers';
 import { sql } from '../src/db';
+import { tokenHash } from '../src/lib/auth-session';
 import { sendMail } from '../src/lib/email';
 import { resetRateLimits } from '../src/lib/rate-limit';
 import { resetTokenVersionCache } from '../src/lib/session-version';
@@ -138,6 +139,28 @@ describe('account lifecycle', () => {
     expect(oldSession.json().error).toBe('session_expired');
   });
 
+  it('rejects a reset token for a soft-deleted account without consuming it', async () => {
+    const email = `reset-deleted-${randomUUID()}@attndio.test`;
+    const user = await createUser(email);
+    ids.userIds.push(user.id);
+    await sql`update auth.users set deleted_at = now() where id = ${user.id}`;
+    const rawToken = randomUUID();
+    await sql`insert into password_reset_tokens (user_id, token_hash, expires_at)
+      values (${user.id}, ${tokenHash(rawToken)}, now() + interval '1 hour')`;
+
+    const confirmed = await post('/api/auth/password-reset/confirm', {
+      token: rawToken,
+      password: 'newpass456',
+    });
+    expect(confirmed.statusCode).toBe(400);
+    expect(confirmed.json().error).toBe('invalid_token');
+
+    const [row] = await sql<{ used_at: string | null }[]>`
+      select used_at::text as used_at from password_reset_tokens
+      where user_id = ${user.id}`;
+    expect(row.used_at).toBeNull();
+  });
+
   it('changes a password while signed in and returns a usable replacement token', async () => {
     const email = `change-${randomUUID()}@attndio.test`;
     const user = await createUser(email);
@@ -233,6 +256,13 @@ describe('account lifecycle', () => {
     );
     expect(deleted.statusCode).toBe(200);
     expect(deleted.json()).toEqual({ deleted: true });
+
+    // The confirmation itself must not recreate the erased mailbox in the send
+    // log (the route deletes the old rows, then sends with `skipLog`).
+    const deletionMail = vi
+      .mocked(sendMail)
+      .mock.calls.find(([mail]) => mail.kind === 'account_deleted')?.[0];
+    expect(deletionMail?.skipLog).toBe(true);
 
     const afterMe = await (await getApp()).inject({
       method: 'GET',

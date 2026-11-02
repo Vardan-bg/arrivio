@@ -9,10 +9,11 @@ export type Entitlements = {
   expiresAt: string | null;
 };
 
+// Nothing sold today is free beyond the ungated product itself; every paid
+// feature must come from the plan's `features` row (J9).
 const FREE_FEATURES: Record<SubscriptionKind, Record<string, boolean>> = {
-  // Every queue backed by an account gets the basic forecast block for its customers.
-  owner: { forecast_basic: true },
-  consumer: { forecast_basic: true },
+  owner: {},
+  consumer: {},
 };
 
 /**
