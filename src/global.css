@@ -108,3 +108,15 @@ body {
 *::-webkit-scrollbar-thumb:hover {
   background-color: #a0a0a0;
 }
+
+/*
+ * Lift Crisp's web launcher above the mobile bottom tabs. The class is set by
+ * `support-bubble.web.tsx`; the height mirrors `BOTTOM_TABS_HEIGHT`.
+ */
+@media (max-width: 1023.98px) {
+  html.has-bottom-tabs #crisp-chatbox div[role='button'][aria-expanded] {
+    bottom: calc(
+      14px + var(--bottom-tab-bar-height, 62px) + 12px + env(safe-area-inset-bottom, 0px)
+    ) !important;
+  }
+}

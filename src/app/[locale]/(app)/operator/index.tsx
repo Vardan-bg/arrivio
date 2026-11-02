@@ -1,5 +1,5 @@
 import { lhref } from '@/lib/i18n/href';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,30 +10,21 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { RefreshableFlatList } from '@/components/refreshable';
 import { Spacing, contentColumn } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
-import { useAuth, type UserRole } from '@/contexts/auth';
+import { useAuth } from '@/contexts/auth';
 import { getMyOperatorQueues } from '@/lib/api/queues';
 import { getMyPendingInvitations } from '@/lib/api/invitations';
 import { getMyOperatorAssignmentIds } from '@/lib/api/operators';
-import { dashboardForRole } from '@/lib/role-dashboards';
 import { supabase } from '@/lib/supabase';
 import type { Queue } from '@/types/entities';
 
 export default function OperatorDashboard() {
   const { t } = useTranslation();
-  const theme = useTheme();
-  const { user, profile, availableRoles, switchView, activeView } = useAuth();
-  const [showSwitcher, setShowSwitcher] = useState(false);
+  const { user, profile } = useAuth();
   const [queues, setQueues] = useState<Queue[]>([]);
   const [ticketCounts, setTicketCounts] = useState<Record<string, number>>({});
   const [pendingCount, setPendingCount] = useState(0);
   const [loading, setLoading] = useState(true);
-
-  const switchableRoles = useMemo(
-    () => availableRoles.filter((r) => r !== 'operator'),
-    [availableRoles],
-  );
 
   const channelsRef = useRef<ReturnType<typeof supabase.channel>[]>([]);
 
@@ -137,12 +128,6 @@ export default function OperatorDashboard() {
     };
   }, [queues, profile]);
 
-  function handleSwitch(r: UserRole) {
-    switchView(r);
-    setShowSwitcher(false);
-    router.replace(dashboardForRole(r) as any);
-  }
-
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
@@ -156,40 +141,11 @@ export default function OperatorDashboard() {
   return (
     <SafeAreaView style={styles.container}>
       <ThemedView style={styles.header}>
-        <ThemedView style={styles.headerRow}>
-          <ThemedText type="title">{t('common.appName')}</ThemedText>
-          <ThemedView style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-            {switchableRoles.length > 1 && (
-              <Pressable style={styles.roleBadge} onPress={() => setShowSwitcher(!showSwitcher)}>
-                <ThemedText style={styles.roleBadgeText}>{t('role.operator')} ▽</ThemedText>
-              </Pressable>
-            )}
-          </ThemedView>
-        </ThemedView>
+        <ThemedText type="title">{t('common.appName')}</ThemedText>
         <ThemedText>
           {t('home.welcome')}
           {profile?.first_name ? `, ${profile.first_name}` : ''}!
         </ThemedText>
-
-        {showSwitcher && switchableRoles.length > 1 && (
-          <ThemedView type="backgroundSelected" style={styles.switcher}>
-            {switchableRoles.map((r) => (
-              <Pressable
-                key={r}
-                style={[
-                  styles.switcherItem,
-                  r === activeView && { backgroundColor: theme.backgroundSelected },
-                ]}
-                onPress={() => handleSwitch(r)}
-              >
-                <ThemedText>
-                  {t(`role.${r}`)}
-                  {r === activeView ? ' ✓' : ''}
-                </ThemedText>
-              </Pressable>
-            ))}
-          </ThemedView>
-        )}
       </ThemedView>
 
       <RefreshableFlatList
@@ -242,16 +198,7 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
   },
   header: { padding: Spacing.four, paddingBottom: Spacing.two, gap: Spacing.one },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  roleBadge: {
-    backgroundColor: '#444',
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.half,
-    borderRadius: 16,
-  },
-  roleBadgeText: { color: '#fff', fontSize: 13 },
-  switcher: { padding: Spacing.two, borderRadius: 8, gap: Spacing.one },
-  switcherItem: { padding: Spacing.two, borderRadius: 6 },
   list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
 });
+

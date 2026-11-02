@@ -4,9 +4,15 @@ import { WatchesList } from '@/components/watches-list';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
+  usePathname: () => '/user/watches',
   // Focus effects behave like a mount effect in tests.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   useFocusEffect: (cb: () => void | (() => void)) => require('react').useEffect(cb, [cb]),
+}));
+
+jest.mock('@/contexts/auth', () => ({ useAuth: () => ({ user: { id: 'test-user' } }) }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 jest.mock('@/hooks/use-theme', () => ({

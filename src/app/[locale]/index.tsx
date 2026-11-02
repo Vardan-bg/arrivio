@@ -24,6 +24,8 @@ import { ViewModeToggle } from '@/components/view-mode-toggle';
 import { Spacing, contentColumn, MaxWideWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRecordsView } from '@/hooks/use-records-view';
+import { useBottomTabsContentInset } from '@/hooks/use-bottom-tabs-content-inset';
+import { useMobileTabs } from '@/hooks/use-mobile-tabs';
 import { useAuth } from '@/contexts/auth';
 import { useLocation } from '@/contexts/location';
 import { getOccurrenceFeed, type DiscoveryOccurrence } from '@/lib/api/attendance';
@@ -50,7 +52,12 @@ export default function UserDashboard() {
   const theme = useTheme();
   const { locale = 'en' } = useLocalSearchParams<{ locale: string }>();
   const { user } = useAuth();
+  const mobileTabs = useMobileTabs();
+  const bottomInset = useBottomTabsContentInset();
   const [tab, setTab] = useState<HomeTab>('browse');
+  // Mobile uses the bottom bar: the home route is always the Explore feed and
+  // "My places" is its own `/my` route. Desktop keeps the inline switch.
+  const effectiveTab: HomeTab = mobileTabs ? 'browse' : tab;
   const [refreshKey, setRefreshKey] = useState(0);
   const { location, regionConfirmed } = useLocation();
   const nearby = regionConfirmed && location.latitude != null && location.longitude != null;
@@ -193,17 +200,24 @@ export default function UserDashboard() {
     // Top inset is handled by the stack header; adding it again doubled the gap
     // between the header and the tabs on device (web has no inset, so it looked
     // fine there).
-    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView
+      style={styles.container}
+      edges={user && mobileTabs ? ['left', 'right'] : ['left', 'right', 'bottom']}
+    >
       <SeoHead meta={homeSeo} />
       {initialFeed ? <SeoData cacheKey={`home:${locale}`} data={initialFeed} /> : null}
       {/* Guests have no places: show only the browse feed, and no tab row (a
-          lone tab would be dead chrome; the header already offers Sign in). */}
-      {user && <HomeNavigation value={tab} onChange={switchTab} />}
+          lone tab would be dead chrome; the header already offers Sign in).
+          Native and mobile web move this switch to the bottom bar. */}
+      {user && !mobileTabs && <HomeNavigation value={tab} onChange={switchTab} />}
 
-      {!user || tab === 'browse' ? (
+      {!user || effectiveTab === 'browse' ? (
         <RefreshableScrollView
           key="browse-feed"
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[
+            styles.list,
+            bottomInset > 0 && { paddingBottom: Spacing.four + bottomInset },
+          ]}
           refreshing={refreshing}
           onRefresh={handleRefresh}
         >

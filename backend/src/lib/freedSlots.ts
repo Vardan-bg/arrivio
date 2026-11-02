@@ -475,7 +475,7 @@ async function promoteNextLocked(
     { name: string; slot_duration: number | null; timezone: string | null }[]
   >`
     select name, slot_duration, timezone from queues_with_content where id = ${queueId}`;
-  const queueName = queueRows[0]?.name ?? 'Queue';
+  const queueName = queueRows[0]?.name ?? null;
   const windowMin = windowMinutes(queueRows[0]?.slot_duration ?? null);
 
   const expiresAt = new Date(now.getTime() + windowMin * 60_000);
@@ -510,7 +510,7 @@ async function promoteNextLocked(
     const offer = inserted[0];
     if (!offer) continue;
 
-    const title = copy.freedSlotTitle({ queue: queueName });
+    const title = copy.freedSlotTitle({ queue: queueName ?? copy.queueFallback });
     const content = auto
       ? copy.freedSlotAuto({ time })
       : copy.freedSlotManual({ time, windowMinutes: windowMin });

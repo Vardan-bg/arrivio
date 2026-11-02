@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "c0adb22f304d65b6f32d047a31301900210a6166183aa22ebd423c46b01ee938",
-  "contentRevision": "c7eb55fc918d08a4a7a1c479e2dd428780d73822209525179493e30d694e3b23",
+  "sourceRevision": "536c5a71d3550d94028aea69e110ef6e72ae5ed6e1c530ffb5181109bc054ca7",
+  "contentRevision": "9849ec3eafad51070e5ac882dbc5bc32fe8de80da4fa2a6aa70d84f628c9a1f2",
   "coverage": {
     "approvedGuides": 26,
-    "discoveredPages": 77
+    "discoveredPages": 81
   },
   "guides": [
     {
@@ -368,7 +368,7 @@
       "prerequisites": [],
       "steps": [
         {
-          "text": "Sign in and open the home page's My places section. Use its booking or event filter and select the relevant item. Past items can be expanded separately. You can also reopen the queue where you booked to see your active ticket. A guest event RSVP is managed using its event confirmation or private management link."
+          "text": "Sign in and open My places. On a phone or mobile browser, use the My places tab in the bottom bar; on desktop, use the My places section on the home page. Use its booking or event filter and select the relevant item. Past items can be expanded separately. You can also reopen the queue where you booked to see your active ticket. A guest event RSVP is managed using its event confirmation or private management link."
         },
         {
           "text": "An independent event article is a public description of an external event, not a personal booking. It does not create an RSVP, ticket or entry in My places."
@@ -531,6 +531,9 @@
           "text": "attnd.io helps people book visits to local services and reserve places at events. For example, you can choose an appointment time at a clinic, salon or office, or RSVP to an event."
         },
         {
+          "text": "On a phone or a mobile-sized browser window, the main sections appear in a bottom bar. Customers see Explore, My places, Alerts and Account; organizers see Overview, Queues, Analytics and More. Desktop browsers keep the top navigation instead."
+        },
+        {
           "text": "Public service and organization pages have a Share section with X, Facebook, WhatsApp, Telegram and email, plus Copy link. On a phone, More… opens the system share sheet. Event pages can also show a QR code for the public event link, which is useful on printed posters or at a venue entrance."
         },
         {
@@ -687,6 +690,9 @@
           "text": "An account with an owner or operator role can also use the customer area. Being an owner does not stop you from booking a visit for yourself."
         },
         {
+          "text": "The same account can switch between Personal and Business views. On desktop, open the settings menu from the gear icon and choose the view; on a phone, use Switch mode in the Account or More tab."
+        },
+        {
           "text": "Independent event articles are published and moderated through the platform admin Event import tab. They do not belong to an organizer account and are not an additional option in the ordinary creation wizard."
         }
       ],
@@ -806,7 +812,7 @@
       ],
       "steps": [
         {
-          "text": "Open the owner dashboard.",
+          "text": "Open the owner dashboard or, on a phone or mobile browser, the Queues tab in the bottom bar.",
           "path": "/[locale]/owner"
         },
         {
@@ -872,7 +878,7 @@
       ],
       "steps": [
         {
-          "text": "Open the owner dashboard and select your event or booking card.",
+          "text": "Open the owner dashboard. On a phone or mobile browser, use the Overview or Queues tab in the bottom bar; on desktop, open the owner dashboard from the header menu. Select your event or booking card.",
           "path": "/[locale]/owner"
         },
         {
@@ -1316,7 +1322,7 @@
       ],
       "steps": [
         {
-          "text": "Open the owner dashboard and choose Analytics. The entry appears when the account has at least one queue or attendance event.",
+          "text": "Open analytics. On a phone or mobile browser, use the Analytics tab in the owner bottom bar; on desktop, choose Analytics on the owner dashboard. The entry appears when the account has at least one queue or attendance event.",
           "path": "/[locale]/owner"
         },
         {
@@ -1651,7 +1657,7 @@
       ],
       "steps": [
         {
-          "text": "Open the owner dashboard and choose Webhooks.",
+          "text": "Open the owner dashboard and choose Webhooks; on a phone or mobile browser, open the More tab in the owner bottom bar and choose Webhooks there.",
           "path": "/[locale]/owner"
         },
         {

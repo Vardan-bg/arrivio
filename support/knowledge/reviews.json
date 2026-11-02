@@ -2,20 +2,20 @@
   "schemaVersion": 1,
   "guides": {
     "create-booking-or-event": {
-      "revision": "4a10ec5f3f55d586252bd9b335e546aa237becfac3b9f190fe444441b1423e49",
-      "note": "Reviewed: the creation wizard is unchanged; the owner dashboard gained a separate Webhooks entry next to Analytics."
+      "revision": "2030be62002245d1f3158b4adc0704d196c8e30589131572720cfde947c0469a",
+      "note": "Re-reviewed: the owner overview gained native bottom scroll padding only; the Queues-tab entry and creation steps are unchanged."
     },
     "find-management-page": {
-      "revision": "15d34efa2a92d32886d2289972fd0dee88dd802f41034626083a51015fc9b874",
-      "note": "Reviewed: management-page tools are unchanged; the account-level Webhooks screen is reached from the owner dashboard, not from an item page."
+      "revision": "6ea7681323951b14301ee3b044e9c8fc175e0a87d459fdde4580ebff7f294402",
+      "note": "Re-reviewed: owner overview/layout gained the tab bar and native scroll padding; the queue card still opens the management page and the steps are unchanged."
     },
     "publish-attendance-page": {
       "revision": "eee768d1b08b9bd618df707b58a87f43391b3c4086f27da5be058ab3341f4a6a",
       "note": "Reviewed: the page builder, draft save and publish flow are unchanged; only the management header analytics visibility changed."
     },
     "change-attendance-reminders": {
-      "revision": "9cfc8733a635edb855965c018ed5606b1f65c0614933d9b9dd621e8b34dcfc18",
-      "note": "Reviewed: reminder scheduling, messages and delivery are unchanged; only feedback/webhooks/embed/funnel are packaged as Business features."
+      "revision": "a91afc071156d0e83af432abc3dac18a85aee068e4c9740d4cd48f756578aa02",
+      "note": "Reviewed the attendance delivery diff: localized event/queue fallbacks and copy grammar changed; reminder scheduling, offsets, channels and owner actions are unchanged."
     },
     "send-attendance-update": {
       "revision": "f67bb7af69ef12c91eba7288f190c16cf0ae20a3f71e6984d812db4a633094fc",
@@ -26,16 +26,16 @@
       "note": "Reviewed: the booking steps and the book-now entry are unchanged; the share controls sit elsewhere on the queue page."
     },
     "app-overview": {
-      "revision": "d0a3f482f9b7b1738709a8fbeafe94c7786632ea33496089caae2aac83b6fe37",
-      "note": "Updated the overview: Personal adds booking reminders and freed-slot alerts; Business feature list is unchanged; retired Personal forecast copy is removed."
+      "revision": "933a727e8025fb1b66d1a2fbde782d9c9e552ef96e881f04c46dffc6595b13a7",
+      "note": "Re-reviewed after the final tab-bar changes: the phone bottom-navigation summary is unchanged; native tab roots now add bottom content inset so long pages clear the bar."
     },
     "booking-and-attendance": {
       "revision": "72200044ddd2a8a16e3ee6601f5947572e1c89058c964dc22a32eae36907cc76",
       "note": "Reviewed the queue-create and queue-mode changes; booking/attendance guidance and legacy walk-in caution remain accurate."
     },
     "app-roles": {
-      "revision": "93f893d64a95dbb5a0e591fb2de2cbe03c5dd273a1c1f2f35a6202d709ac7e9a",
-      "note": "Reviewed roles and permissions; they are unchanged. Reminder and freed-slot entitlement gates apply to the consumer subscription, not to role access."
+      "revision": "a84d0e868050d24e65b7e4ad9ffb2bc920d79c0bfd8d1f8afd49791169d54136",
+      "note": "Removed the duplicate in-page role dropdown from the operator dashboard; role switching remains in the header settings menu and the Account/More hubs. The documented roles and permissions are unchanged."
     },
     "account-and-booking": {
       "revision": "7b7b23e25360f48acf95fcfcec125f178f41d6fe776837aa1cb3a9467d759084",
@@ -46,12 +46,12 @@
       "note": "Verified the reset/change flow. Added a guard so a reset token for a soft-deleted account returns invalid_token and is not consumed; normal password reset is unchanged."
     },
     "cancel-booking": {
-      "revision": "60c467d8c2ff05e6bed9e9aa949e1197ae63c4e6149bf437d1754c6b919e685e",
-      "note": "Reviewed: cancellation behavior and navigation are unchanged; funnel view/start tracking is anonymous and failure-tolerant."
+      "revision": "8be4902ef2a248898c4f26283ee923e198bc8b23b655ac93b6576df996982c2c",
+      "note": "Re-reviewed: the My places list gained native bottom scroll padding only; cancellation entry points and behavior are unchanged."
     },
     "find-my-bookings": {
-      "revision": "ce703c3b6081a4c30a2b23ad76ce99086647b178951ce603cac4aebfc42bc217",
-      "note": "Reviewed: My places and the queue ticket section are unchanged; sharing controls added around the queue page do not affect locating a booking."
+      "revision": "2f0b176c4982db0029015973cf1404cf4f2a73731780eef83fc95d4c8e070280",
+      "note": "Re-reviewed after the final changes: My places is still the phone tab and desktop home section; the list only gained native bottom scroll padding above the tab bar."
     },
     "pricing-and-plans": {
       "revision": "eccac9afce1d42bb243500bff0847707d11af5e5930414138051c255738cc63e",
@@ -62,8 +62,8 @@
       "note": "Reviewed merged synchronization stop and resume; saved language preference behavior remains unchanged."
     },
     "support-history": {
-      "revision": "d92842e2ec5d78e3aacfae1084f5de1e566882b1ad5c652b58444f4f613487d4",
-      "note": "Reviewed: the support bubble now also stays off embed pages; conversation history, account sync and support behavior on normal pages are unchanged."
+      "revision": "c28c44276208a809234b6a0fe0b96b6bcbe0561b85664527e1937a9c60beb84e",
+      "note": "Reviewed the support bubble change: only the web launcher position moves above the bottom tabs; chat identity, history continuity and hiding on operator/monitor/embed routes are unchanged."
     },
     "editorial-events": {
       "revision": "6600329a93676f57e6fe14444c109bd30ba53faa01556817b7643e10173e6c80",
@@ -78,8 +78,8 @@
       "note": "Verified deletion still removes email_log rows and now sends the confirmation with skipLog, so the erased mailbox is not recreated in the send log. Financial-history retention is unchanged."
     },
     "view-analytics": {
-      "revision": "d19fc08cb720a0ebebbeb2c8c6674d74e8bafe8d3fd1bf9d56885c949b25cdd1",
-      "note": "Verified: analytics report and period behavior are unchanged; the owner dashboard gained a separate Webhooks button."
+      "revision": "a74ce0f5866f4885bb2abfcc7c1d558a0c4176307f2ca6b9d15b79913dca8812",
+      "note": "Re-reviewed: the analytics report gained native bottom scroll padding; the Analytics-tab and desktop entry paths and report content are unchanged."
     },
     "import-attendance-participants": {
       "revision": "3b35aafb26275c0bfc94187a86f708706b049a0c8b3c5185cad386766cc41207",
@@ -90,12 +90,12 @@
       "note": "Verified: feedback remains available to checked-in guests only on Business events; Free events hide the form and reject submission."
     },
     "review-attendance-feedback": {
-      "revision": "6e2896979f66b340a07bf59c65e57271a67769d614ab02c4db281cba319935b0",
-      "note": "Verified locked preview: Free owners see the report shell with placeholders and a premium lock, not a separate upsell; Business owners see data; Free guest forms remain hidden."
+      "revision": "95101bc40273056105720c35dffb97244603e830d34bb6f32e221431d8903ca5",
+      "note": "Reviewed the diff: only localized email fallbacks and grammar changed in attendance delivery; the feedback form, report and post-event flow are unchanged."
     },
     "manage-webhooks": {
-      "revision": "268c0eff709e2522b6e57861fe095c0a50bf89e9859458352b6e08eff6337009",
-      "note": "Reviewed the webhook workflow; user-facing setup, events, signing and delivery log are unchanged. Only the backend scheduler now reports a monitoring heartbeat."
+      "revision": "c51ecdf303d281ff1cca8bb9db58201eacdb82a271623bd0a734d0764e449830",
+      "note": "Re-reviewed: the owner overview gained native bottom scroll padding; the More-tab and desktop Webhooks paths and webhook steps are unchanged."
     },
     "embed-attendance-registration": {
       "revision": "de3f75c4a5fed11220b96711cf94c984dbd6261273d660ec3cd55c22b1ca1558",
@@ -107,7 +107,7 @@
     }
   },
   "product": {
-    "revision": "c0adb22f304d65b6f32d047a31301900210a6166183aa22ebd423c46b01ee938",
-    "note": "Staff console fix: legacy walk-in tickets with no slot now appear on their creation day and can be called; existing operator guidance still matches (assignments, call/start/complete). Added staff web E2E only; no customer-facing copy changed."
+    "revision": "536c5a71d3550d94028aea69e110ef6e72ae5ed6e1c530ffb5181109bc054ca7",
+    "note": "Final reviewed set: responsive user/owner bottom tabs with icon-only rounded active highlight, native tab-root content inset, operator page duplicate role dropdown removed, Account/More rows fixed to horizontal layout via the shared Pressable, and localized email fallbacks. No permissions or backend behavior changed."
   }
 }

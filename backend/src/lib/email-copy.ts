@@ -23,6 +23,7 @@ export type EmailCopy = {
   attendanceCode: string;
   attendanceLocationFallback: string;
   attendanceNoCode: string;
+  eventFallback: string;
   openEvent: string;
   /** Booking confirmation */
   bookingSubject: (v: { queue: string }) => string;
@@ -31,6 +32,7 @@ export type EmailCopy = {
   bookingNoSlot: string;
   bookingTicket: string;
   bookingCode: string;
+  queueFallback: string;
   openBooking: string;
   /** Operator invitation */
   inviteSubject: (v: { queue: string }) => string;
@@ -96,6 +98,7 @@ const EN: EmailCopy = {
   attendanceCode: 'Check-in code:',
   attendanceLocationFallback: 'Location provided by organizer',
   attendanceNoCode: 'Available from the event confirmation screen',
+  eventFallback: 'Event',
   openEvent: 'Open event details',
   bookingSubject: (v) => `Booking confirmed: ${v.queue}`,
   bookingHeading: 'Booking confirmed',
@@ -103,6 +106,7 @@ const EN: EmailCopy = {
   bookingNoSlot: 'Right away — no fixed time',
   bookingTicket: 'Ticket:',
   bookingCode: 'Check-in code:',
+  queueFallback: 'Queue',
   openBooking: 'Open your booking',
   inviteSubject: (v) => `You're invited to join ${v.queue} on attnd.io`,
   inviteHeading: 'Operator invitation',
@@ -168,6 +172,7 @@ const ES: EmailCopy = {
   attendanceCode: 'Código de check-in:',
   attendanceLocationFallback: 'Ubicación proporcionada por el organizador',
   attendanceNoCode: 'Disponible en la pantalla de confirmación del evento',
+  eventFallback: 'Evento',
   openEvent: 'Abrir detalles del evento',
   bookingSubject: (v) => `Reserva confirmada: ${v.queue}`,
   bookingHeading: 'Reserva confirmada',
@@ -175,6 +180,7 @@ const ES: EmailCopy = {
   bookingNoSlot: 'De inmediato — sin hora fija',
   bookingTicket: 'Ticket:',
   bookingCode: 'Código de check-in:',
+  queueFallback: 'Cola',
   openBooking: 'Abrir tu reserva',
   inviteSubject: (v) => `Te invitaron a unirte a ${v.queue} en attnd.io`,
   inviteHeading: 'Invitación de operador',
@@ -203,7 +209,12 @@ const ES: EmailCopy = {
   reminderContent: (v) =>
     `Hora de asistir: ${v.subject} es a las ${v.time}. ${v.ahead} en la cola.`,
   reminderSubjectBooking: (v) => (v.client ? `la reserva de ${v.client}` : 'tu reserva'),
-  reminderAhead: (v) => (v.count > 0 ? `${v.count} personas delante de ti` : 'nadie delante de ti'),
+  reminderAhead: (v) =>
+    v.count > 0
+      ? v.count === 1
+        ? '1 persona delante de ti'
+        : `${v.count} personas delante de ti`
+      : 'nadie delante de ti',
   freedSlotTitle: (v) => `${v.queue} — espacio liberado`,
   freedSlotAuto: (v) => `Se liberó un espacio a las ${v.time} y fue reservado para ti.`,
   freedSlotManual: (v) =>
@@ -241,13 +252,15 @@ const RU: EmailCopy = {
   attendanceCode: 'Код для чекина:',
   attendanceLocationFallback: 'Место сообщит организатор',
   attendanceNoCode: 'Доступен на экране подтверждения события',
+  eventFallback: 'Событие',
   openEvent: 'Открыть страницу события',
   bookingSubject: (v) => `Бронирование подтверждено: ${v.queue}`,
   bookingHeading: 'Бронирование подтверждено',
   bookingWhen: 'Когда:',
-  bookingNoSlot: 'В любое время — без фиксированного слота',
+  bookingNoSlot: 'Сразу — без фиксированного времени',
   bookingTicket: 'Талон:',
   bookingCode: 'Код для чекина:',
+  queueFallback: 'Очередь',
   openBooking: 'Открыть бронирование',
   inviteSubject: (v) => `Вас пригласили в ${v.queue} на attnd.io`,
   inviteHeading: 'Приглашение оператора',
@@ -313,13 +326,15 @@ const HY: EmailCopy = {
   attendanceCode: 'Մուտքի կոդ․',
   attendanceLocationFallback: 'Վայրը կհաղորդի կազմակերպիչը',
   attendanceNoCode: 'Հասանելի է միջոցառման հաստատման էկրանին',
+  eventFallback: 'Միջոցառում',
   openEvent: 'Բացել միջոցառումը',
   bookingSubject: (v) => `Ամրագրումը հաստատված է․ ${v.queue}`,
   bookingHeading: 'Ամրագրումը հաստատված է',
   bookingWhen: 'Երբ․',
-  bookingNoSlot: 'Ամեն ժամ — առանց ֆիքսված ժամանակի',
+  bookingNoSlot: 'Անմիջապես — առանց ֆիքսված ժամի',
   bookingTicket: 'Տոմս․',
   bookingCode: 'Մուտքի կոդ․',
+  queueFallback: 'Հերթ',
   openBooking: 'Բացել ամրագրումը',
   inviteSubject: (v) => `Հրավեր եք ստացել ${v.queue}՝ attnd.io-ում`,
   inviteHeading: 'Օպերատորի հրավեր',
@@ -345,7 +360,7 @@ const HY: EmailCopy = {
   promotedContent: (v) =>
     `«${v.event}»-ում ազատվեց տեղ${v.when ? ` (${v.when})` : ''}։ Ձեր տեղը պահպանված է — մանրամասները միջոցառման էջում։`,
   reminderTitle: (v) => `${v.queue} — ${v.offset} րոպեից`,
-  reminderContent: (v) => `Ժամանակն է գնալուն ${v.subject}՝ ${v.time}-ին։ ${v.ahead}։`,
+  reminderContent: (v) => `Ժամանակն է գնալու. ${v.subject}՝ ${v.time}-ին։ ${v.ahead}։`,
   reminderSubjectBooking: (v) => (v.client ? `${v.client}-ի ամրագրումը` : 'ձեր ամրագրումը'),
   reminderAhead: (v) => (v.count > 0 ? `առջևում ${v.count} մարդ` : 'առջևում ոչ ոք'),
   freedSlotTitle: (v) => `${v.queue} — տեղ ազատվեց`,

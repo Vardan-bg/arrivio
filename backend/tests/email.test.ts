@@ -176,6 +176,15 @@ describe('email copy', () => {
     });
     expect(mail.html).toContain('Բացել attnd.io-ը');
   });
+
+  it('keeps localized copy grammatical at count boundaries and uses localized fallbacks', () => {
+    expect(emailCopy('es').reminderAhead({ count: 1 })).toBe('1 persona delante de ti');
+    expect(emailCopy('es').reminderAhead({ count: 3 })).toBe('3 personas delante de ti');
+    // The Armenian string once said "every hour" for "right away".
+    expect(emailCopy('hy').bookingNoSlot).toBe('Անմիջապես — առանց ֆիքսված ժամի');
+    expect(emailCopy('es').eventFallback).toBe('Evento');
+    expect(emailCopy('ru').queueFallback).toBe('Очередь');
+  });
 });
 
 describe('quiet hours gate', () => {

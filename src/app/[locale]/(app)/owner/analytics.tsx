@@ -6,5 +6,5 @@ import { AnalyticsReport } from '@/components/analytics-report';
  * of their own to host analytics, so the account is the report scope.
  */
 export default function AccountAnalyticsScreen() {
-  return <AnalyticsReport />;
+  return <AnalyticsReport edges={['left', 'right']} />;
 }

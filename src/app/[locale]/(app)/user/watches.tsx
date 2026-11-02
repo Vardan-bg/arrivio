@@ -8,7 +8,7 @@ import { WatchesList } from '@/components/watches-list';
 export default function MyWatchesScreen() {
   const { t } = useTranslation();
   return (
-    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <Stack.Screen options={{ title: t('freedSlots.myWatches'), headerBackTitle: t('common.back') }} />
       <WatchesList />
     </SafeAreaView>

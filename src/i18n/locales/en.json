@@ -176,6 +176,19 @@
     "themeLight": "Light",
     "themeDark": "Dark"
   },
+  "nav": {
+    "explore": "Explore",
+    "alerts": "Alerts",
+    "account": "Account",
+    "overview": "Overview",
+    "queues": "Queues",
+    "more": "More"
+  },
+  "settingsHub": {
+    "switchMode": "Switch mode",
+    "businessTools": "Business tools",
+    "more": "More"
+  },
   "auth": {
     "signIn": "Sign in",
     "signUp": "Create account",

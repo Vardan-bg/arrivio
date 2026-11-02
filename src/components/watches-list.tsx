@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { Spacing, contentColumn } from '@/constants/theme';
+import { useBottomTabsContentInset } from '@/hooks/use-bottom-tabs-content-inset';
 import { useTheme } from '@/hooks/use-theme';
 import {
   listMyWatches,
@@ -97,6 +98,7 @@ function remainingLabel(expiresAt: string, now: number): string {
 export function WatchesList() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const bottomInset = useBottomTabsContentInset();
   const [watches, setWatches] = useState<MyWatch[]>([]);
   const [quota, setQuota] = useState<WatchQuota>({ used: 0, limit: 3 });
   const [loading, setLoading] = useState(true);
@@ -165,7 +167,10 @@ export function WatchesList() {
 
   return (
     <RefreshableScrollView
-      contentContainerStyle={styles.scroll}
+      contentContainerStyle={[
+        styles.scroll,
+        bottomInset > 0 && { paddingBottom: Spacing.four + bottomInset },
+      ]}
       refreshing={refreshing}
       onRefresh={onRefresh}
     >

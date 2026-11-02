@@ -119,7 +119,7 @@ function prepare(job: Job, ctx: Context): Prepared {
     locale,
     ctx.organization_default_locale,
   );
-  const eventName = event.name ?? 'Event';
+  const eventName = event.name ?? copy.eventFallback;
   const when = (date: Date | string, zone = ctx.timezone) =>
     formatInZone(new Date(date).toISOString(), zone, locale, {
       dateStyle: 'medium',
@@ -157,7 +157,7 @@ function prepare(job: Job, ctx: Context): Prepared {
       locale,
       ctx.next_organization_default_locale ?? null,
     );
-    const nextEventName = nextEvent.name ?? 'Event';
+    const nextEventName = nextEvent.name ?? copy.eventFallback;
     const nextLocation = [nextEvent.address, nextEvent.city, nextEvent.country]
       .filter(Boolean)
       .join(', ');

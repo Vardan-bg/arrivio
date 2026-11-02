@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Pressable } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { Stack, router, useFocusEffect } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
@@ -10,6 +10,7 @@ import { Button } from '@/components/button';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { Segmented } from '@/components/segmented';
 import { Spacing, contentColumn } from '@/constants/theme';
+import { useBottomTabsContentInset } from '@/hooks/use-bottom-tabs-content-inset';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefresh } from '@/hooks/use-refresh';
 import { RequireRole } from '@/lib/guards';
@@ -37,9 +38,17 @@ type SectionState = Record<string, boolean>;
  * - `orgId` omitted → the account report (G6), covering every queue the
  *   account owns, including direct-link queues with no organization.
  */
-export function AnalyticsReport({ orgId }: { orgId?: string }) {
+export function AnalyticsReport({
+  orgId,
+  edges = ['left', 'right', 'bottom'],
+}: {
+  orgId?: string;
+  /** Bottom-tab roots pass left/right so the tab bar owns the bottom inset. */
+  edges?: readonly Edge[];
+}) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const bottomInset = useBottomTabsContentInset();
   const [org, setOrg] = useState<Tables<'organizations'> | null>(null);
   const [isPremium, setIsPremium] = useState(false);
   const [free, setFree] = useState<FreeAnalytics | null>(null);
@@ -101,7 +110,7 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      <SafeAreaView style={styles.container} edges={edges}>
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
@@ -111,7 +120,7 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
 
   if ((orgId && !org) || !free) {
     return (
-      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      <SafeAreaView style={styles.container} edges={edges}>
         <ThemedView style={styles.center}>
           <ThemedText>{t('common.notFound')}</ThemedText>
         </ThemedView>
@@ -129,10 +138,13 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
 
   return (
     <RequireRole role="owner">
-      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      <SafeAreaView style={styles.container} edges={edges}>
         <Stack.Screen options={{ title: t('org.analytics') }} />
         <RefreshableScrollView
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[
+            styles.scroll,
+            bottomInset > 0 && { paddingBottom: Spacing.four + bottomInset },
+          ]}
           refreshing={refreshing}
           onRefresh={onRefresh}
         >

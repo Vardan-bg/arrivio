@@ -1,8 +1,9 @@
 import { Redirect, Stack, useLocalSearchParams, usePathname } from 'expo-router';
-import { Fragment, useEffect } from 'react';
+import { useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { View } from 'react-native';
 
+import { BottomTabs } from '@/components/bottom-tabs';
 import { HeaderLeft } from '@/components/header-left';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
 import { LocationChip } from '@/components/location-chip';
@@ -11,6 +12,8 @@ import { NoIndexHead } from '@/components/no-index-head';
 import { Spacing } from '@/constants/theme';
 import { useLocale } from '@/contexts/locale';
 import { useAuth } from '@/contexts/auth';
+import { useMobileTabs } from '@/hooks/use-mobile-tabs';
+import { USER_TABS, tabScopeForPath } from '@/lib/app-tabs';
 import { roleForPath } from '@/lib/role-dashboards';
 import { DEFAULT_LOCALE } from '@/lib/i18n/languages';
 import { normalizeLocale } from '@/lib/i18n/resolve-locale';
@@ -41,6 +44,10 @@ export default function LocaleLayout() {
   const { setLocale, runtimeLocales, isLocaleReady } = useLocale();
   const pathname = usePathname();
   const { user, activeView, availableRoles, switchView } = useAuth();
+  const mobileTabs = useMobileTabs();
+  // The bottom bar owns top-level user screens on native and mobile web only.
+  // Desktop web keeps the existing header/in-content navigation.
+  const showUserTabs = Boolean(user) && mobileTabs && tabScopeForPath(pathname) === 'user';
   // Location control belongs to the main home only (it decides the feed).
   const isHome = /^\/[^/]+\/?$/.test(pathname);
   // Booking/watch are user actions — keep them out of search results.
@@ -73,42 +80,52 @@ export default function LocaleLayout() {
   }
 
   const tree = (
-    <Fragment>
+    <View style={{ flex: 1 }}>
       {isAction ? <NoIndexHead /> : null}
-      <Stack
-        screenOptions={{
-          headerLeft: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: Spacing.three }}>
-              <HeaderLeft />
-              {isHome ? <LocationChip /> : null}
-              {isHome ? <StoreBadges variant="compact" /> : null}
-            </View>
-          ),
-          headerRight: () => <HeaderLocaleAuth />,
-        }}
-      >
-        <Stack.Screen name="index" options={{ title: '' }} />
-        <Stack.Screen name="browse" options={{ title: 'Browse' }} />
-        <Stack.Screen name="browse/[category]" options={{ title: '' }} />
-        <Stack.Screen name="browse/org/[id]" options={{ title: '' }} />
-        <Stack.Screen name="org/[id]" options={{ title: '' }} />
-        <Stack.Screen name="queues/[id]" options={{ title: '' }} />
-        <Stack.Screen name="queues/[id]/book" options={{ title: '' }} />
-        <Stack.Screen name="queues/[id]/watch" options={{ title: '' }} />
-        <Stack.Screen name="events/[id]" options={{ title: '' }} />
-        <Stack.Screen name="embed/event" options={{ headerShown: false }} />
-        <Stack.Screen name="news/index" options={{ title: '' }} />
-        <Stack.Screen name="news/[id]" options={{ title: '' }} />
-        {/* Private group keeps its own header; hide this outer one to avoid two. */}
-        <Stack.Screen name="(app)" options={{ headerShown: false }} />
-        {/* Auth + technical routes manage their own chrome. */}
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        <Stack.Screen name="verify/[queueId]/[code]" options={{ headerShown: false }} />
-        <Stack.Screen name="queues/[id]/operator" options={{ headerShown: false }} />
-        <Stack.Screen name="queues/[id]/operator/sign-in" options={{ headerShown: false }} />
-        <Stack.Screen name="queues/[id]/operator/sign-up" options={{ headerShown: false }} />
-      </Stack>
-    </Fragment>
+      <View style={{ flex: 1 }}>
+        <Stack
+          screenOptions={{
+            headerLeft: () => (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  paddingLeft: Spacing.three,
+                }}
+              >
+                <HeaderLeft />
+                {isHome ? <LocationChip /> : null}
+                {isHome ? <StoreBadges variant="compact" /> : null}
+              </View>
+            ),
+            headerRight: () => <HeaderLocaleAuth />,
+          }}
+        >
+          <Stack.Screen name="index" options={{ title: '' }} />
+          <Stack.Screen name="browse" options={{ title: 'Browse' }} />
+          <Stack.Screen name="browse/[category]" options={{ title: '' }} />
+          <Stack.Screen name="browse/org/[id]" options={{ title: '' }} />
+          <Stack.Screen name="org/[id]" options={{ title: '' }} />
+          <Stack.Screen name="queues/[id]" options={{ title: '' }} />
+          <Stack.Screen name="queues/[id]/book" options={{ title: '' }} />
+          <Stack.Screen name="queues/[id]/watch" options={{ title: '' }} />
+          <Stack.Screen name="events/[id]" options={{ title: '' }} />
+          <Stack.Screen name="embed/event" options={{ headerShown: false }} />
+          <Stack.Screen name="news/index" options={{ title: '' }} />
+          <Stack.Screen name="news/[id]" options={{ title: '' }} />
+          {/* Private group keeps its own header; hide this outer one to avoid two. */}
+          <Stack.Screen name="(app)" options={{ headerShown: false }} />
+          {/* Auth + technical routes manage their own chrome. */}
+          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+          <Stack.Screen name="verify/[queueId]/[code]" options={{ headerShown: false }} />
+          <Stack.Screen name="queues/[id]/operator" options={{ headerShown: false }} />
+          <Stack.Screen name="queues/[id]/operator/sign-in" options={{ headerShown: false }} />
+          <Stack.Screen name="queues/[id]/operator/sign-up" options={{ headerShown: false }} />
+        </Stack>
+      </View>
+      {showUserTabs ? <BottomTabs tabs={USER_TABS} testID="user-tabs" /> : null}
+    </View>
   );
 
   // Static export: render each locale with its own isolated i18n instance so

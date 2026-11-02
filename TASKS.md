@@ -332,7 +332,7 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
     the backend image but never sent to the provider or Crisp).
   - **Decision:** `sources`/`evidence` stay in the backend bundle for review traceability;
     they are never included in provider prompts, `supportBotInfo` or Crisp replies.
-- [ ] **I14 — Mobile bottom tab navigation (user + owner)**
+- [x] **I14 — Mobile bottom tab navigation (user + owner)**
   - **Idea (2026-11-02):** on phones, expose the primary sections as a persistent bottom tab
     bar, the way native apps do. Today navigation is a stack plus the header menu and role
     dashboards, so the main destinations cost extra taps and are hard to discover.
@@ -362,6 +362,20 @@ guard, premium checkout + premium fee application ($25 → $0.80 fee), and downg
   - Acceptance: tab bar renders on the native user and owner trees with localized labels
     (en/es), active state, no duplicate history entries, web build unchanged, `tsc`/`eslint`/
     jest green.
+  - **Implemented (2026-11-02).** User tabs are Explore, My places, Alerts, Account; owner
+    tabs are Overview, Queues, Analytics, More. `pathWithoutLocale`/`tabScopeForPath` decide
+    visibility, so detail/action screens keep the stack. New routes: `/my`, `/account`,
+    `/owner/queues`, `/owner/more`; `AnalyticsReport` takes an `edges` prop for the tab root.
+    Desktop web keeps the top navigation and the inline Browse | My places switch; the bar is
+    native + mobile web only (`useMobileTabs`, SSG server snapshot = desktop). The Crisp web
+    launcher is lifted above the bar via `html.has-bottom-tabs` CSS; the native support bubble
+    gets the same offset. `BottomTabs` uses `replace`, so switching tabs does not stack history.
+    Regression: `app-tabs.test.ts`, `bottom-tabs.test.tsx`, full client 985 green, `tsc`/`eslint`
+    clean. Knowledge: `app-overview`, `app-roles`, `find-my-bookings`, `find-management-page`,
+    `view-analytics`, `create-booking-or-event`, `manage-webhooks`, `support-history` reviewed.
+    **Not verified on a native device yet** (large-font/RTL/back-gesture proof remains); web
+    desktop and 390 px mobile were checked in Playwright. The unrelated in-flight attendance
+    delivery changes keep `knowledge:check` red for two attendance guides + product review.
 
 ---
 

@@ -30,11 +30,13 @@ jest.mock('react-i18next', () => {
 });
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
   return {
     useLocalSearchParams: () => ({ locale: 'es' }),
+    usePathname: () => '/es',
     useFocusEffect: (callback: () => void) =>
       React.useEffect(() => {
         if (mockRunFocus) return callback();

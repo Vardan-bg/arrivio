@@ -12,6 +12,7 @@ import { RefreshableScrollView } from '@/components/refreshable';
 import { RecordGrid } from '@/components/record-grid';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ViewModeToggle } from '@/components/view-mode-toggle';
+import { useBottomTabsContentInset } from '@/hooks/use-bottom-tabs-content-inset';
 import { useRecordsView } from '@/hooks/use-records-view';
 import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -62,6 +63,7 @@ function pathFor(place: Place): string {
 export function MyPlacesList({ locale }: { locale?: string }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const bottomInset = useBottomTabsContentInset();
   const [places, setPlaces] = useState<Place[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -176,7 +178,10 @@ export function MyPlacesList({ locale }: { locale?: string }) {
 
   return (
     <RefreshableScrollView
-      contentContainerStyle={styles.scroll}
+      contentContainerStyle={[
+        styles.scroll,
+        bottomInset > 0 && { paddingBottom: Spacing.four + bottomInset },
+      ]}
       refreshing={refreshing}
       onRefresh={onRefresh}
     >
