@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/button';
-import { PremiumUpsell } from '@/components/premium-upsell';
+import { PremiumLabel, PremiumLock } from '@/components/premium';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -53,7 +53,7 @@ export function WebhookSettings() {
   const [deliveries, setDeliveries] = useState<Record<string, WebhookDelivery[]>>({});
   const [openDeliveries, setOpenDeliveries] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [premiumLocked, setPremiumLocked] = useState(false);
+  const [premiumLocked, setPremiumLocked] = useState<boolean | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -72,6 +72,7 @@ export function WebhookSettings() {
   }, []);
 
   useEffect(() => {
+    if (premiumLocked !== false) return;
     let active = true;
     void getWebhooks().then(
       (value) => {
@@ -84,7 +85,7 @@ export function WebhookSettings() {
     return () => {
       active = false;
     };
-  }, [t]);
+  }, [premiumLocked, t]);
 
   function toggleEvent(type: WebhookEventType) {
     setSelected((current) => {
@@ -209,15 +210,6 @@ export function WebhookSettings() {
     await loadDeliveries(endpoint.id);
   }
 
-  if (premiumLocked) {
-    return (
-      <PremiumUpsell
-        title={t('premium.webhooksTitle')}
-        body={t('premium.webhooksBody')}
-      />
-    );
-  }
-
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
@@ -225,7 +217,12 @@ export function WebhookSettings() {
         <ThemedText type="small" themeColor="textSecondary">
           {t('webhooks.intro')}
         </ThemedText>
-        {error && <ThemedText style={{ color: theme.danger }}>{error}</ThemedText>}
+        {premiumLocked !== false && (
+          <PremiumLabel locked>{t('premium.webhooksTitle')}</PremiumLabel>
+        )}
+        <PremiumLock locked={premiumLocked !== false}>
+          <View style={styles.lockedBody}>
+            {error && <ThemedText style={{ color: theme.danger }}>{error}</ThemedText>}
         {notice && (
           <ThemedText type="small" themeColor="textSecondary">
             {notice}
@@ -412,6 +409,8 @@ export function WebhookSettings() {
             )}
           </ThemedView>
         ))}
+          </View>
+        </PremiumLock>
       </ScrollView>
     </SafeAreaView>
   );
@@ -420,6 +419,7 @@ export function WebhookSettings() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { padding: Spacing.four, gap: Spacing.two, ...contentColumn() },
+  lockedBody: { gap: Spacing.two },
   section: {
     borderWidth: 1,
     borderRadius: 10,

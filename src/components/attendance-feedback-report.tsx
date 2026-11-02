@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/button';
-import { PremiumUpsell } from '@/components/premium-upsell';
+import { PremiumLabel, PremiumLock } from '@/components/premium';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, contentColumn } from '@/constants/theme';
@@ -96,7 +96,48 @@ export function AttendanceFeedbackReport({ occurrenceId }: { occurrenceId: strin
 
   if (premiumRequired) {
     return (
-      <PremiumUpsell title={t('premium.feedbackTitle')} body={t('premium.feedbackBody')} />
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <ThemedText type="title">{t('attendance.feedbackOwner.title')}</ThemedText>
+          {occurrence && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {occurrence.queueName} · {formatDateTime(occurrence.startsAt, locale)}
+            </ThemedText>
+          )}
+          <PremiumLabel locked>{t('premium.feedbackTitle')}</PremiumLabel>
+          <PremiumLock locked>
+            <ThemedView style={[styles.section, { borderColor: theme.border }]}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('premium.feedbackBody')}
+              </ThemedText>
+              <View style={styles.stats}>
+                <View style={[styles.statCard, { borderColor: theme.border }]}>
+                  <ThemedText type="subtitle">—</ThemedText>
+                  <ThemedText type="small">
+                    {t('attendance.feedbackOwner.count', { count: '—' })}
+                  </ThemedText>
+                </View>
+                <View style={[styles.statCard, { borderColor: theme.border }]}>
+                  <ThemedText type="subtitle">—</ThemedText>
+                  <ThemedText type="small">
+                    {t('attendance.feedbackOwner.average', { average: '—' })}
+                  </ThemedText>
+                </View>
+                <View style={[styles.statCard, { borderColor: theme.border }]}>
+                  <ThemedText type="subtitle">—</ThemedText>
+                  <ThemedText type="small">
+                    {t('attendance.feedbackOwner.optIn', { count: '—' })}
+                  </ThemedText>
+                </View>
+              </View>
+              <ThemedText type="subtitle">{t('attendance.feedbackOwner.comments')}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('attendance.feedbackOwner.empty')}
+              </ThemedText>
+            </ThemedView>
+          </PremiumLock>
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 

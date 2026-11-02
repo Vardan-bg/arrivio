@@ -90,24 +90,24 @@
       "note": "Verified: feedback remains available to checked-in guests only on Business events; Free events hide the form and reject submission."
     },
     "review-attendance-feedback": {
-      "revision": "23822b281c78c223e542941c67a1a17aec9cad72c05bd77b9efed1367b577cf7",
-      "note": "Verified: owner feedback report and next-event invitations are Business-only; Free owners see the upgrade path and get premium_required."
+      "revision": "6e2896979f66b340a07bf59c65e57271a67769d614ab02c4db281cba319935b0",
+      "note": "Verified locked preview: Free owners see the report shell with placeholders and a premium lock, not a separate upsell; Business owners see data; Free guest forms remain hidden."
     },
     "manage-webhooks": {
-      "revision": "29a11f8effe3b509ea885b18968874377d861728ea4ad4777187528b214daa23",
-      "note": "Verified: webhook routes and delivery enqueue require Business; Free owners get premium_required and see the upgrade path."
+      "revision": "c133f857b182f122b1ae928bf37dfdb2a6f52bdd8b3db4a38d0515f6b04f2128",
+      "note": "Verified locked settings: Free owners see the webhook form dimmed with a premium lock and cannot create endpoints; Business keeps the full form."
     },
     "embed-attendance-registration": {
-      "revision": "98f2600d8a6e55029a9618b8f8f0c88be48350ad833f878e7ff092b11812b459",
-      "note": "Verified: website embeds are Business-only; the public embed status returns enabled:false for Free and the settings screen shows the upgrade path."
+      "revision": "de3f75c4a5fed11220b96711cf94c984dbd6261273d660ec3cd55c22b1ca1558",
+      "note": "Verified locked settings: Free owners see the snippet UI dimmed with a premium lock; the public embed page still reports disabled."
     },
     "review-attendance-funnel": {
-      "revision": "ddda9217039ccbf7f36eed457e4304b2649a293aecb0d16642ec75d0af8e2b95",
-      "note": "Verified: the registration funnel is Business-only; Free funnel beacons/report return premium_required and the report shows the upgrade path."
+      "revision": "23d3039706816bdec7cde78a9b944e4b4ab10ef8778dfe39a7eea2fda682876d",
+      "note": "Verified locked preview: Free owners see funnel stat/rate placeholders behind a premium lock; Business sees the report."
     }
   },
   "product": {
-    "revision": "b179f9e30108bb6d16eaac201495771f31b91ee44b091027ac4fcf87d647c0c5",
-    "note": "Reviewed subscription packaging: Free keeps CSV guest import and core booking; Business/Premium gains attendance outcomes and funnel, post-event feedback + next-event invitations, signed webhooks and website embeds. Gates use the queue owner plan, and all subscription-facing copy/plan feature lists were updated."
+    "revision": "2892cf322a68fa08a03c29d8538242177f9b32b0e90036db654d53a528cfd6aa",
+    "note": "Reviewed the locked premium UI change: subscription features stay visible in place, dimmed and inert with the standard PremiumLock/PremiumLabel treatment instead of a full-screen upsell. Also fixed ApiError to prefer an explicit machine code, so premium_required reaches the UI."
   }
 }

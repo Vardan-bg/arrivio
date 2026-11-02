@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { PremiumUpsell } from '@/components/premium-upsell';
+import { PremiumLabel, PremiumLock } from '@/components/premium';
 import { Spacing, contentColumn } from '@/constants/theme';
 import { useLocale } from '@/contexts/locale';
 import { useTheme } from '@/hooks/use-theme';
@@ -46,7 +46,36 @@ export function AttendanceFunnelReport({ occurrenceId }: { occurrenceId: string 
 
   if (premiumRequired) {
     return (
-      <PremiumUpsell title={t('premium.funnelTitle')} body={t('premium.funnelBody')} />
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <ThemedText type="title">{t('funnel.title')}</ThemedText>
+          <PremiumLabel locked>{t('premium.funnelTitle')}</PremiumLabel>
+          <PremiumLock locked>
+            <ThemedView style={[styles.section, { borderColor: theme.border }]}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('premium.funnelBody')}
+              </ThemedText>
+              <View style={styles.stats}>
+                {(['views', 'starts', 'registrations', 'attended'] as const).map((key) => (
+                  <View key={key} style={[styles.statCard, { borderColor: theme.border }]}>
+                    <ThemedText type="subtitle">—</ThemedText>
+                    <ThemedText type="small">{t(`funnel.${key}`)}</ThemedText>
+                  </View>
+                ))}
+              </View>
+              {RATE_ROWS.map((key) => (
+                <View key={key} style={styles.rateRow}>
+                  <ThemedText type="small" style={styles.rateLabel}>
+                    {t(`funnel.${key}`)}
+                  </ThemedText>
+                  <View style={[styles.track, { backgroundColor: theme.border }]} />
+                  <ThemedText type="smallBold">—</ThemedText>
+                </View>
+              ))}
+            </ThemedView>
+          </PremiumLock>
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 

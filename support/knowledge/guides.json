@@ -1533,7 +1533,7 @@
       ],
       "outcome": "You see the date's ratings, comments and future-event opt-ins, and can explicitly email opted-in guests about the next active date.",
       "cautions": [
-        "Feedback and next-event invitations are Business/Premium features. Free owners see the upgrade path; guests on a Free event see no feedback form.",
+        "Feedback and next-event invitations are Business/Premium features. Free owners see the report controls as a locked preview; guests on a Free event see no feedback form.",
         "Only checked-in/checked-out guests can submit feedback; no-shows do not appear.",
         "Comments are organizer-only and are never published on the event page or public API.",
         "The next-event email is an explicit owner action, not automatic. Only guests who opted in and have an email are queued; withdrawal before the send excludes them.",
@@ -1609,7 +1609,7 @@
       ],
       "outcome": "The endpoint receives signed JSON for the selected events, and its delivery results are visible in the account's webhook screen.",
       "cautions": [
-        "Webhooks are included in Business/Premium only. A Free owner sees the upgrade path, and the API returns premium_required.",
+        "Webhooks are included in Business/Premium only. A Free owner sees the settings as a locked, dimmed form; the API returns premium_required.",
         "The signature is HMAC-SHA256 over the timestamp, a dot and the raw request body: t=<unix>,v1=<hex>. Verify the raw body and reject old timestamps.",
         "Delivery is at-least-once and retries keep the same x-attndio-event-id and body. Deduplicate on that event id.",
         "The secret is shown only on creation or rotation and is stored encrypted. Rotation also affects deliveries still pending.",
@@ -1683,7 +1683,7 @@
       ],
       "outcome": "The organizer's website shows the attendance RSVP form in an iframe; a successful registration shows the QR pass and recovery code inside the frame.",
       "cautions": [
-        "Website embeds are included in Business/Premium only. Without the plan the settings screen shows the upgrade path and the public embed page renders an 'embedding is not enabled' card.",
+        "Website embeds are included in Business/Premium only. Without the plan the settings screen shows a locked, dimmed snippet and the public embed page renders an 'embedding is not enabled' card.",
         "The embedded page has no site header, support bubble or location prompt, and it is marked noindex.",
         "The iframe is responsive up to 720px but scrolls inside a fixed 640px frame. There is no auto-resizing JavaScript widget yet.",
         "Only attendance events are embeddable in this version; booking queues are not.",
@@ -1760,7 +1760,7 @@
       ],
       "outcome": "You see where visitors drop between opening the event page, starting registration and actually registering or attending.",
       "cautions": [
-        "The registration funnel is included in Business/Premium only; a Free owner sees the upgrade path and beacons are rejected.",
+        "The registration funnel is included in Business/Premium only; a Free owner sees the report as a locked preview and beacons are rejected.",
         "Views and starts are recorded only when the web client runs JavaScript; bots and JavaScript-disabled visitors are not counted.",
         "Each step is deduplicated per browser session, so reloads do not inflate it. A determined client can still create extra sessions.",
         "Rates can exceed 100% when registrations predate instrumentation. Registrations and attendance remain the authoritative server counts.",

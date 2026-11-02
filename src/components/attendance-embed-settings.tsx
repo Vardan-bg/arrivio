@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/button';
-import { PremiumUpsell } from '@/components/premium-upsell';
+import { PremiumLabel, PremiumLock } from '@/components/premium';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -25,7 +25,7 @@ export function AttendanceEmbedSettings({ occurrenceId }: { occurrenceId: string
   const [occurrence, setOccurrence] = useState<AttendanceOccurrence | null>(null);
   const [copied, setCopied] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [premiumLocked, setPremiumLocked] = useState(false);
+  const [premiumLocked, setPremiumLocked] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -77,15 +77,6 @@ export function AttendanceEmbedSettings({ occurrenceId }: { occurrenceId: string
     await Linking.openURL(embedUrl);
   }
 
-  if (premiumLocked) {
-    return (
-      <PremiumUpsell
-        title={t('premium.embedTitle')}
-        body={t('premium.embedBody')}
-      />
-    );
-  }
-
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -93,7 +84,12 @@ export function AttendanceEmbedSettings({ occurrenceId }: { occurrenceId: string
         <ThemedText type="small" themeColor="textSecondary">
           {t('embed.intro')}
         </ThemedText>
-        {error && <ThemedText style={{ color: theme.danger }}>{error}</ThemedText>}
+        {premiumLocked !== false && (
+          <PremiumLabel locked>{t('premium.embedTitle')}</PremiumLabel>
+        )}
+        <PremiumLock locked={premiumLocked !== false}>
+          <View style={styles.lockedBody}>
+            {error && <ThemedText style={{ color: theme.danger }}>{error}</ThemedText>}
         {occurrence && (
           <ThemedText type="small">
             {occurrence.queueName} · {formatDateTime(occurrence.startsAt, locale)}
@@ -136,6 +132,8 @@ export function AttendanceEmbedSettings({ occurrenceId }: { occurrenceId: string
             {t('embed.frameHelp')}
           </ThemedText>
         </ThemedView>
+          </View>
+        </PremiumLock>
       </ScrollView>
     </SafeAreaView>
   );
@@ -148,6 +146,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     ...contentColumn(),
   },
+  lockedBody: { gap: Spacing.two },
   section: {
     borderWidth: 1,
     borderRadius: 10,

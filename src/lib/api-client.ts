@@ -56,14 +56,16 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     endRequest();
   }
 
-  const json = (await res.json().catch(() => null)) as { error?: string } | null;
+  const json = (await res.json().catch(() => null)) as
+    | { error?: string; code?: string }
+    | null;
   if (!res.ok) {
     const method = options.method ?? 'GET';
     throw new ApiError(
       `${method} ${path} → ${json?.error ?? 'request failed'} (HTTP ${res.status})`,
       res.status,
       path,
-      json?.error,
+      json?.code ?? json?.error,
       json,
     );
   }
@@ -87,13 +89,15 @@ export async function apiFetchText(path: string, options: ApiFetchOptions = {}):
     endRequest();
   }
   if (!res.ok) {
-    const json = (await res.json().catch(() => null)) as { error?: string } | null;
+    const json = (await res.json().catch(() => null)) as
+      | { error?: string; code?: string }
+      | null;
     const method = options.method ?? 'GET';
     throw new ApiError(
       `${method} ${path} → ${json?.error ?? 'request failed'} (HTTP ${res.status})`,
       res.status,
       path,
-      json?.error,
+      json?.code ?? json?.error,
     );
   }
   return res.text();

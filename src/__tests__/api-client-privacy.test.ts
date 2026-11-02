@@ -26,3 +26,28 @@ it('uses a recovery credential for the request without copying it into errors or
     global.fetch = original;
   }
 });
+
+it('prefers an explicit machine code and falls back to the error text', async () => {
+  const original = global.fetch;
+  const fetchMock = jest
+    .fn()
+    .mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      json: async () => ({ error: 'Premium feature', code: 'premium_required' }),
+    })
+    .mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: 'email_taken' }),
+    });
+  global.fetch = fetchMock;
+  try {
+    await expect(apiFetch('/api/private')).rejects.toMatchObject({
+      code: 'premium_required',
+    });
+    await expect(apiFetch('/api/private')).rejects.toMatchObject({ code: 'email_taken' });
+  } finally {
+    global.fetch = original;
+  }
+});
