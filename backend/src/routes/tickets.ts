@@ -5,6 +5,7 @@ import { bookTicket } from '../lib/booking';
 import { bookingConfirmationEmail, emailConfigured, sendMail } from '../lib/email';
 import { webUrl } from '../lib/urls';
 import { hasFeature } from '../lib/entitlements';
+import { emitQueueWebhook } from '../lib/webhooks';
 import {
   cancelTicket,
   extendCheckInDeadline,
@@ -78,6 +79,14 @@ export async function ticketRoutes(app: FastifyInstance) {
       return reply.code(code).send({ error: result.error, code: result.code });
     }
     // Best-effort confirmation email; the booking itself never fails on mail.
+    await emitQueueWebhook(queueId, 'booking.created', {
+      ticketId: result.ticket.id,
+      ticketNumber: result.ticket.ticket_number,
+      status: result.ticket.status,
+      slotStart: result.ticket.slot_start,
+      slotEnd: result.ticket.slot_end,
+      userId: result.ticket.user_id,
+    }).catch((error) => request.log.error({ err: error }, 'booking webhook enqueue failed'));
     if (emailConfigured()) {
       const [queueInfo] = await sql<
         {
@@ -161,10 +170,19 @@ export async function ticketRoutes(app: FastifyInstance) {
     '/api/tickets/:id/cancel',
     { preHandler: app.requireAuth },
     async (request, reply) => {
+      const [ticketInfo] = await sql<{ queue_id: string; status: string; user_id: string | null }[]>`
+        select queue_id, status, user_id from tickets where id = ${request.params.id}`;
       const result = await cancelTicket(request.params.id, request.userId);
       if (!result.ok) {
         const code = result.code === 'forbidden' ? 403 : result.code === 'not_found' ? 404 : 400;
         return reply.code(code).send({ error: result.error });
+      }
+      if (ticketInfo && ticketInfo.status !== 'cancelled') {
+        await emitQueueWebhook(ticketInfo.queue_id, 'booking.cancelled', {
+          ticketId: request.params.id,
+          queueId: ticketInfo.queue_id,
+          userId: ticketInfo.user_id,
+        }).catch((error) => request.log.error({ err: error }, 'cancellation webhook enqueue failed'));
       }
       return { success: true };
     },

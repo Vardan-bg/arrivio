@@ -8,6 +8,8 @@ it.each([
   '/en/queues/id/operator/sign-in',
   '/es/operator/sign-in',
   '/en/monitor/id/sign-in',
+  '/en/embed/event',
+  '/hy/embed/event',
 ])('suppresses support on %s', (path) => {
   expect(supportEnabledOnRoute(path)).toBe(false);
 });

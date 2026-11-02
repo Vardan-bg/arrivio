@@ -263,6 +263,62 @@ export function QueueOccurrencesSection({ queueId, capacity = null }: Props) {
           variant="ghost"
           onPress={() => setMessagesId((id) => (id === occurrence.id ? null : occurrence.id))}
         />
+        {!isPast && !cancelled && (
+          <View style={styles.actionsRow}>
+            <Button
+              title={t('attendance.importParticipants')}
+              variant="ghost"
+              onPress={() =>
+                router.push(
+                  lhref(
+                    `/owner/queues/${queueId}/attendees/import?occurrenceId=${occurrence.id}`,
+                    locale,
+                  ) as never,
+                )
+              }
+            />
+            <Button
+              title={t('embed.action')}
+              variant="ghost"
+              onPress={() =>
+                router.push(
+                  lhref(
+                    `/owner/queues/${queueId}/embed?occurrenceId=${occurrence.id}`,
+                    locale,
+                  ) as never,
+                )
+              }
+            />
+          </View>
+        )}
+        {isPast && !cancelled && (
+          <Button
+            title={t('attendance.feedbackOwner.open')}
+            variant="ghost"
+            onPress={() =>
+              router.push(
+                lhref(
+                  `/owner/queues/${queueId}/feedback?occurrenceId=${occurrence.id}`,
+                  locale,
+                ) as never,
+              )
+            }
+          />
+        )}
+        {!cancelled && (
+          <Button
+            title={t('funnel.open')}
+            variant="ghost"
+            onPress={() =>
+              router.push(
+                lhref(
+                  `/owner/queues/${queueId}/funnel?occurrenceId=${occurrence.id}`,
+                  locale,
+                ) as never,
+              )
+            }
+          />
+        )}
         {messagesId === occurrence.id && (
           <AttendanceMessages occurrenceId={occurrence.id} editable={editable} />
         )}

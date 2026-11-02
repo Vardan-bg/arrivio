@@ -936,10 +936,32 @@ notices are foundations, not new tasks. No ticket payments or attendance Operati
   event cache, idempotent offline outbox, pending/conflict UI and reconnection proof;
   device pairing/revocation before private kiosk sessions. Disconnected scanners cannot
   guarantee global duplicate prevention. No occupancy claims without exit/re-entry data.
-- [ ] **N8 — Migration and outcomes:** CSV import mapping/preview/duplicate policy and
-  explicit invitation sending; funnel/show-up/waitlist-recovery/arrival reports, opt-in
-  feedback/next event, then embed + signed webhooks. Wallets, sessions, badges, video links,
-  SMS/WhatsApp and enterprise/engagement modules remain customer-evidence driven.
+- [ ] **N8 — Migration and outcomes:** stage 1 adds premium show-up,
+  waitlist-recovery and arrival reports for ended, non-cancelled attendance dates, using
+  confirmed RSVPs and recorded check-ins/promotions rather than inferred attendance.
+  Stage 2 adds CSV import with explicit mapping/preview, skip-or-fill-empty duplicate handling,
+  capacity-safe commit and one explicit invitation per imported guest. Import creates guest
+  attendance records only: it never creates or links accounts, sends nothing automatically and
+  suppresses the imported rows' automatic delivery. Participant fields, safe account matching and
+  future premium segments stay specified in `ATTENDANCE_MODE_PLAN.md`.
+  Stage 3 adds post-event feedback for checked-in guests with a separate, revocable future-event
+  opt-in, an owner feedback report with comments and opt-in counts, and a next-event card on
+  finished events. Personalised recommendations remain a later increment.
+  Stage 4 adds owner-managed signed webhooks for booking, attendance and waitlist events with
+  HMAC-SHA256 signatures, retries, a delivery log and endpoint pause/rotate controls.
+  Stage 5 adds an embeddable attendance registration page with a one-time-copy iframe snippet;
+  embedded pages hide site navigation, the support bubble and the location prompt. Booking
+  embeds, an auto-resizing JS widget and styling controls remain demand-led.
+  Stage 6 adds anonymous, session-deduplicated view/start funnel instrumentation and an owner
+  funnel report; registrations and attendance remain server-authoritative.
+  Stage 7 adds an explicit owner action that emails opted-in guests about the next active date,
+  one invitation per guest and source date, excluded after consent withdrawal.
+  Subscription packaging: CSV guest import stays in Free; attendance outcomes/funnel, post-event
+  feedback + next-event invitations, signed webhooks and website embeds are Business/Premium.
+  Post-production hardening (webhook DNS rebinding first, then secret rotation/at-least-once/embed
+  framing) is tracked in `docs/POST_PRODUCTION_HARDENING.md`.
+  Wallets, sessions, badges, video links, SMS/WhatsApp and enterprise/engagement modules
+  remain customer-evidence driven.
 
 Sequence: N1 → N2; N4 can follow N1 independently; N3 follows N2. Then basic N5 → N6 → N7
 (move offline earlier for unreliable pilot venues), with N8 based on adoption. Each slice

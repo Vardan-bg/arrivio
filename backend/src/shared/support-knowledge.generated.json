@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "a50870308ad089fe0dccdfc7524b95213319b83795a2599b3f56826c323b8de9",
-  "contentRevision": "e0408da34873b369b4c96534acd85d3021fdbcf20e81ec355fcea04179197a23",
+  "sourceRevision": "b179f9e30108bb6d16eaac201495771f31b91ee44b091027ac4fcf87d647c0c5",
+  "contentRevision": "7e0e23900add82ece2d44c9fa63a6c913095dffed9a0a16e9491d22fe42028c5",
   "coverage": {
-    "approvedGuides": 20,
-    "discoveredPages": 71
+    "approvedGuides": 26,
+    "discoveredPages": 77
   },
   "guides": [
     {
@@ -533,7 +533,22 @@
           "text": "Public service and organization pages have a Share section with X, Facebook, WhatsApp, Telegram and email, plus Copy link. On a phone, More… opens the system share sheet. Event pages can also show a QR code for the public event link, which is useful on printed posters or at a venue entrance."
         },
         {
+          "text": "Personal and Business plans are optional. Business adds attendance outcomes and the registration funnel, post-event feedback and next-event invitations, signed webhooks, website embeds, and team tools."
+        },
+        {
           "text": "Organizers use it to manage bookings, event registrations and attendance. Staff can help serve booked visitors or check people in."
+        },
+        {
+          "text": "After an attendance date ends, checked-in guests can rate the event, leave an optional comment and separately opt in to future-event invitations. A finished event page also offers the organizer's next active date when one exists."
+        },
+        {
+          "text": "Organizers can connect their own systems through signed webhooks for bookings, registrations, check-ins and waitlist fills."
+        },
+        {
+          "text": "Organizers can also embed an attendance registration form on their own website instead of sending visitors to the attnd.io event page."
+        },
+        {
+          "text": "A per-date funnel shows page views, registration starts, registrations and attended counts, so organizers can see where visitors drop off."
         },
         {
           "text": "On your first visit, confirm the region suggested from your IP or correct it using device location or the map. A city or area is enough. A successful device lookup closes the prompt or picker; a failed lookup shows an explanation and keeps manual selection available without confirming a guessed location. Browser device location requires HTTPS or localhost. The location prompt stays hidden on sign-in and registration pages and returns afterward if confirmation is pending. Public browsing is available while you choose. Without a confirmed region, the home page shows popular events from the worldwide public catalog and general services, rather than claiming they are nearby. The page language follows its URL and does not imply a country."
@@ -867,7 +882,7 @@
           "text": "Use the available tools at the top, or expand the relevant details or schedule section. Save changes where the section requires it."
         },
         {
-          "text": "A queue without an organization also offers Analytics for the account report. When the queue is unlisted, Scope & visibility explains that the link is public and offers Copy public link.",
+          "text": "A queue or attendance event without an organization also offers Analytics for the account report. When it is unlisted, Scope & visibility explains that the link is public and offers Copy public link.",
           "path": "/[locale]/owner/queues/[id]/manage"
         }
       ],
@@ -1268,8 +1283,8 @@
     },
     {
       "id": "view-analytics",
-      "title": "View queue analytics",
-      "summary": "Open the account or organization report and read ticket volume, completion and operator workload.",
+      "title": "View queue and attendance analytics",
+      "summary": "Open the account or organization report and read ticket activity, show-up, waitlist recovery and arrival outcomes.",
       "locale": "en",
       "keywords": [
         "analytics",
@@ -1280,7 +1295,11 @@
         "tickets",
         "completion",
         "workload",
-        "direct link"
+        "direct link",
+        "attendance",
+        "show-up",
+        "waitlist recovery",
+        "arrival"
       ],
       "roles": [
         "owner"
@@ -1296,7 +1315,7 @@
       ],
       "steps": [
         {
-          "text": "Open the owner dashboard and choose Analytics. The entry appears when the account has at least one booking or queue with ticket flow.",
+          "text": "Open the owner dashboard and choose Analytics. The entry appears when the account has at least one queue or attendance event.",
           "path": "/[locale]/owner"
         },
         {
@@ -1306,7 +1325,7 @@
           "text": "Read the free dashboard: queue counts, ticket status totals and the busiest queues for the selected period."
         },
         {
-          "text": "With a Business plan that includes premium analytics, the report adds revenue, the daily trend, and per-queue service and operator workload.",
+          "text": "With a Business plan that includes premium analytics, the report adds attendance outcomes for ended dates, revenue, the daily trend, and per-queue service and operator workload. Attendance outcomes include confirmed-RSVP show-up, recorded waitlist recovery and check-in arrival timing.",
           "path": "/[locale]/owner/analytics"
         },
         {
@@ -1314,10 +1333,11 @@
           "path": "/[locale]/organizations/[id]/analytics"
         }
       ],
-      "outcome": "You see ticket activity for the selected scope and period.",
+      "outcome": "You see ticket activity and attendance outcomes for the selected scope and period.",
       "cautions": [
         "Premium analytics needs the account's Business plan; the free dashboard remains available without it.",
-        "Attendance dates are roster-based and are not included in this ticket report; use the event's roster for attendance numbers.",
+        "Attendance outcomes cover ended, non-cancelled dates. Show-up uses confirmed Going RSVPs and recorded check-ins; Maybe, cancelled and waitlisted RSVPs do not enter its denominator.",
+        "Waitlist recovery uses recorded promotion notices. Arrival timing needs a recorded check-in and never infers arrival from a QR display or link click.",
         "The report excludes other accounts' queues, even when their links are public by design."
       ],
       "related": [
@@ -1328,12 +1348,523 @@
         "org.analytics": "Analytics"
       },
       "evidence": [
+        "backend/src/lib/attendance-analytics.ts",
         "backend/src/routes/analytics.ts",
         "src/app/[locale]/(app)/organizations/[id]/analytics/index.tsx",
         "src/app/[locale]/(app)/owner/analytics.tsx",
         "src/app/[locale]/(app)/owner/index.tsx",
         "src/components/analytics-report.tsx",
         "src/lib/api/analytics.ts"
+      ]
+    },
+    {
+      "id": "import-attendance-participants",
+      "title": "Import participants into an attendance date",
+      "summary": "Map a CSV, preview validation and duplicates, import guest records, then explicitly invite imported guests.",
+      "locale": "en",
+      "keywords": [
+        "import",
+        "csv",
+        "participants",
+        "attendees",
+        "guests",
+        "roster",
+        "mapping",
+        "duplicate",
+        "invite",
+        "invitation",
+        "migration"
+      ],
+      "roles": [
+        "owner"
+      ],
+      "modes": [
+        "attendance"
+      ],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Sign in as the owner of the attendance event.",
+        "Have a CSV with a header row and no more than 5,000 data rows (2 MB).",
+        "CSV guest import is included in Free; no paid plan is needed."
+      ],
+      "steps": [
+        {
+          "text": "Open the attendance event's management page and find its event dates.",
+          "path": "/[locale]/owner/queues/[id]/manage"
+        },
+        {
+          "text": "On a date that has not finished, choose Import participants.",
+          "path": "/[locale]/owner/queues/[id]/manage"
+        },
+        {
+          "text": "Choose a CSV file in the web app or paste CSV text, then choose Preview import. Comma, semicolon and tab delimiters are detected; the header row is required.",
+          "path": "/[locale]/owner/queues/[id]/attendees/import"
+        },
+        {
+          "text": "Check the column mapping. Suggested aliases are filled in; map at least a name column or one contact column (email or phone). Unmapped columns are ignored and never stored as free-form account data.",
+          "path": "/[locale]/owner/queues/[id]/attendees/import"
+        },
+        {
+          "text": "Choose how to handle existing participants: skip them, or fill only empty contact, region and note fields. Their RSVP and check-in status is never changed. Choose the default RSVP for rows without a recognised status.",
+          "path": "/[locale]/owner/queues/[id]/attendees/import"
+        },
+        {
+          "text": "Review the counts, row warnings and the first rows. Rows that would exceed capacity are imported as waitlisted. Choose Import rows.",
+          "path": "/[locale]/owner/queues/[id]/attendees/import"
+        },
+        {
+          "text": "After the import finishes, choose the invitation button to send one operational email to newly imported guests that have an email address. Import itself sent nothing.",
+          "path": "/[locale]/owner/queues/[id]/attendees/import"
+        }
+      ],
+      "outcome": "The date's roster gains the imported guest records, and invitations are queued only after the explicit send.",
+      "cautions": [
+        "Import creates attendance guest records, never accounts. An email address is not proof of identity and does not link an existing account; verified account linking remains a separate future flow.",
+        "Imported rows have automatic delivery suppressed. They receive no confirmation, reminder or change emails; only the explicit import invitation is queued. Use the date's Messages panel for later operational updates.",
+        "Invitations are operational messages, not marketing consent. A second invitation send for the same batch queues nothing because each imported guest is invited once.",
+        "Duplicate matching uses the external ID, normalized email, then normalized phone. Names, city and country never match people. Existing non-empty contact fields are never overwritten.",
+        "Invalid rows are skipped and reported; import is not a way to bypass capacity. Extra going rows over the date's capacity become waitlisted.",
+        "CSV data is not a marketing list. Keep only ordinary participant fields, and do not import GPS coordinates, support sessions or other platform profile data."
+      ],
+      "related": [
+        "find-management-page",
+        "view-analytics",
+        "send-attendance-update"
+      ],
+      "labels": {
+        "attendance.importParticipants": "Import participants",
+        "attendance.import.preview": "Preview import",
+        "attendance.import.commit": "Import rows"
+      },
+      "evidence": [
+        "backend/src/lib/attendance-import-service.ts",
+        "backend/src/lib/attendance-import.ts",
+        "backend/src/routes/attendance.ts",
+        "src/app/[locale]/(app)/owner/queues/[id]/attendees/import.tsx",
+        "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx",
+        "src/components/attendance-import-screen.tsx",
+        "src/components/queue-occurrences.tsx",
+        "src/lib/api/attendance.ts",
+        "supabase/migrations/20261111000000_attendance_import.sql"
+      ]
+    },
+    {
+      "id": "give-attendance-feedback",
+      "title": "Give feedback after an attendance event",
+      "summary": "Rate a finished event, leave an optional comment, and separately opt in or out of future-event invitations.",
+      "locale": "en",
+      "keywords": [
+        "feedback",
+        "rating",
+        "review",
+        "comment",
+        "stars",
+        "opt in",
+        "next event",
+        "future events"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator",
+        "admin"
+      ],
+      "modes": [
+        "attendance"
+      ],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Be checked in at the event.",
+        "Open the confirmation/manage link for that registration after the event ends, or sign in with the account that registered."
+      ],
+      "steps": [
+        {
+          "text": "Open the event's confirmation/manage link after the event has ended. The page shows your confirmed registration and then a feedback form.",
+          "path": "/[locale]/events/[id]"
+        },
+        {
+          "text": "Under How was the event?, choose a rating from one to five stars.",
+          "path": "/[locale]/events/[id]"
+        },
+        {
+          "text": "Optionally write a comment. The organizer can read it; it is not published."
+        },
+        {
+          "text": "Turn Invite me to future events from this organizer on or off. This is a separate consent from the feedback and can be changed later in the same form."
+        },
+        {
+          "text": "Choose Send feedback (or Update feedback). The page confirms what was saved.",
+          "path": "/[locale]/events/[id]"
+        },
+        {
+          "text": "Below the event content, open Next event by this organizer when the organizer has a later active date."
+        }
+      ],
+      "outcome": "Your rating, optional comment and separate future-event consent are saved. The next active date of the same organizer is offered when one exists.",
+      "cautions": [
+        "The form appears only for checked-in/checked-out guests after the date ends. A no-show registration, a future date or a cancelled date cannot submit feedback.",
+        "You need the registration's manage link or the signed-in account that registered. Without either, the feedback cannot be authorized.",
+        "The future-event opt-in is optional and revocable. An organizer may explicitly send one next-event email to opted-in guests; it is not marketing consent, and withdrawing here prevents future sends.",
+        "Comments are visible to the organizer, not published on the event page. Do not include another person's private data."
+      ],
+      "related": [
+        "book-a-ticket",
+        "find-management-page"
+      ],
+      "labels": {
+        "attendance.feedback.title": "How was the event?",
+        "attendance.feedback.optIn": "Invite me to future events from this organizer",
+        "attendance.feedback.submit": "Send feedback",
+        "attendance.feedback.update": "Update feedback",
+        "attendance.nextEvent.label": "Next event by this organizer"
+      },
+      "evidence": [
+        "backend/src/lib/attendance-feedback.ts",
+        "backend/src/routes/attendance.ts",
+        "src/app/[locale]/events/[id].tsx",
+        "src/components/attendance-feedback.tsx",
+        "src/components/next-attendance-event.tsx",
+        "src/lib/api/attendance.ts",
+        "supabase/migrations/20261112000000_attendance_feedback.sql"
+      ]
+    },
+    {
+      "id": "review-attendance-feedback",
+      "title": "Review feedback for an attendance date",
+      "summary": "Read ratings, comments and future-event opt-ins, and explicitly invite opted-in guests to the next date.",
+      "locale": "en",
+      "keywords": [
+        "feedback",
+        "rating",
+        "review",
+        "comments",
+        "average",
+        "opt in",
+        "report",
+        "invite",
+        "next event"
+      ],
+      "roles": [
+        "owner"
+      ],
+      "modes": [
+        "attendance"
+      ],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Sign in as the owner of the attendance event.",
+        "The account must have the Business/Premium plan.",
+        "The date must have ended and have at least one checked-in guest."
+      ],
+      "steps": [
+        {
+          "text": "Open the attendance event's management page and find its past dates.",
+          "path": "/[locale]/owner/queues/[id]/manage"
+        },
+        {
+          "text": "On a finished date, choose Feedback.",
+          "path": "/[locale]/owner/queues/[id]/manage"
+        },
+        {
+          "text": "Read the response count, average, rating distribution and future-event opt-in count.",
+          "path": "/[locale]/owner/queues/[id]/feedback"
+        },
+        {
+          "text": "Read the comments. Each shows the guest's display name, rating and time."
+        },
+        {
+          "text": "If the date has opted-in guests and a later active date exists, choose Invite opted-in guests and confirm the send. The report shows how many invitations were queued and how many opted-in guests had no email."
+        }
+      ],
+      "outcome": "You see the date's ratings, comments and future-event opt-ins, and can explicitly email opted-in guests about the next active date.",
+      "cautions": [
+        "Feedback and next-event invitations are Business/Premium features. Free owners see the upgrade path; guests on a Free event see no feedback form.",
+        "Only checked-in/checked-out guests can submit feedback; no-shows do not appear.",
+        "Comments are organizer-only and are never published on the event page or public API.",
+        "The next-event email is an explicit owner action, not automatic. Only guests who opted in and have an email are queued; withdrawal before the send excludes them.",
+        "Invitations are queued once per guest and source date. A repeat action does not duplicate them, and no marketing consent is implied.",
+        "A guest can update or withdraw feedback and consent through the same form; the report reflects the latest state."
+      ],
+      "related": [
+        "view-analytics",
+        "import-attendance-participants",
+        "send-attendance-update"
+      ],
+      "labels": {
+        "attendance.feedbackOwner.open": "Feedback",
+        "attendance.feedbackOwner.nextInviteTitle": "Invite opted-in guests"
+      },
+      "evidence": [
+        "backend/src/lib/attendance-delivery.ts",
+        "backend/src/lib/attendance-feedback.ts",
+        "backend/src/routes/attendance.ts",
+        "src/app/[locale]/(app)/owner/queues/[id]/feedback.tsx",
+        "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx",
+        "src/components/attendance-feedback-report.tsx",
+        "src/components/queue-occurrences.tsx",
+        "src/lib/api/attendance.ts",
+        "supabase/migrations/20261112000000_attendance_feedback.sql"
+      ]
+    },
+    {
+      "id": "manage-webhooks",
+      "title": "Set up signed webhooks",
+      "summary": "Create an owner webhook endpoint, choose events, copy the signing secret and read delivery results.",
+      "locale": "en",
+      "keywords": [
+        "webhook",
+        "integration",
+        "crm",
+        "endpoint",
+        "hmac",
+        "signature",
+        "delivery",
+        "events",
+        "automation"
+      ],
+      "roles": [
+        "owner"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Sign in as a queue owner.",
+        "The account must have the Business/Premium plan; Free gets a premium-required response.",
+        "Have an HTTPS endpoint that can verify an HMAC-SHA256 signature."
+      ],
+      "steps": [
+        {
+          "text": "Open the owner dashboard and choose Webhooks.",
+          "path": "/[locale]/owner"
+        },
+        {
+          "text": "Under Add endpoint, enter an HTTPS endpoint URL and an optional description.",
+          "path": "/[locale]/owner/webhooks"
+        },
+        {
+          "text": "Select the events to receive: booking created/cancelled, attendance registered/checked in, or waitlist place filled."
+        },
+        {
+          "text": "Choose Create endpoint and copy the signing secret immediately. It is shown only once."
+        },
+        {
+          "text": "Use Send test and open Deliveries to confirm a 2xx response. The delivery log shows status, attempts and the HTTP status."
+        },
+        {
+          "text": "Use Pause to stop new deliveries, Rotate secret to replace a leaked secret, or Delete to remove the endpoint and its log."
+        }
+      ],
+      "outcome": "The endpoint receives signed JSON for the selected events, and its delivery results are visible in the account's webhook screen.",
+      "cautions": [
+        "Webhooks are included in Business/Premium only. A Free owner sees the upgrade path, and the API returns premium_required.",
+        "The signature is HMAC-SHA256 over the timestamp, a dot and the raw request body: t=<unix>,v1=<hex>. Verify the raw body and reject old timestamps.",
+        "Delivery is at-least-once and retries keep the same x-attndio-event-id and body. Deduplicate on that event id.",
+        "The secret is shown only on creation or rotation and is stored encrypted. Rotation also affects deliveries still pending.",
+        "Only HTTPS endpoints are accepted in production; plain http is a development-only localhost exception.",
+        "Each account can create up to 10 endpoints. Webhooks carry only data the organizer already sees, never manage tokens or recovery codes.",
+        "Webhooks are integration notifications, not marketing consent. Pausing an endpoint stops new deliveries but keeps its history."
+      ],
+      "related": [
+        "review-attendance-feedback",
+        "view-analytics"
+      ],
+      "labels": {
+        "webhooks.title": "Webhooks",
+        "webhooks.createTitle": "Add endpoint",
+        "webhooks.create": "Create endpoint",
+        "webhooks.test": "Send test",
+        "webhooks.deliveries": "Deliveries",
+        "webhooks.pause": "Pause",
+        "webhooks.rotate": "Rotate secret",
+        "webhooks.delete": "Delete"
+      },
+      "evidence": [
+        "backend/src/lib/webhooks.ts",
+        "backend/src/routes/webhooks.ts",
+        "src/app/[locale]/(app)/owner/index.tsx",
+        "src/app/[locale]/(app)/owner/webhooks.tsx",
+        "src/components/webhook-settings.tsx",
+        "src/lib/api/webhooks.ts",
+        "supabase/migrations/20261113000000_webhooks.sql"
+      ]
+    },
+    {
+      "id": "embed-attendance-registration",
+      "title": "Embed an attendance registration form",
+      "summary": "Copy an iframe snippet for one attendance date and place the RSVP form on an organizer website.",
+      "locale": "en",
+      "keywords": [
+        "embed",
+        "iframe",
+        "widget",
+        "website",
+        "registration",
+        "rsvp",
+        "form",
+        "integration"
+      ],
+      "roles": [
+        "owner"
+      ],
+      "modes": [
+        "attendance"
+      ],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Sign in as the event owner.",
+        "The account must have the Business/Premium plan.",
+        "Have an unfinished attendance date."
+      ],
+      "steps": [
+        {
+          "text": "Open the attendance event's management page and find an unfinished date.",
+          "path": "/[locale]/owner/queues/[id]/manage"
+        },
+        {
+          "text": "Choose Embed on the date row.",
+          "path": "/[locale]/owner/queues/[id]/manage"
+        },
+        {
+          "text": "Choose Copy embed code and paste the iframe where the form should appear on the organizer website.",
+          "path": "/[locale]/owner/queues/[id]/embed"
+        },
+        {
+          "text": "Use Open embed preview to check the embedded page before publishing it.",
+          "path": "/[locale]/embed/event"
+        }
+      ],
+      "outcome": "The organizer's website shows the attendance RSVP form in an iframe; a successful registration shows the QR pass and recovery code inside the frame.",
+      "cautions": [
+        "Website embeds are included in Business/Premium only. Without the plan the settings screen shows the upgrade path and the public embed page renders an 'embedding is not enabled' card.",
+        "The embedded page has no site header, support bubble or location prompt, and it is marked noindex.",
+        "The iframe is responsive up to 720px but scrolls inside a fixed 640px frame. There is no auto-resizing JavaScript widget yet.",
+        "Only attendance events are embeddable in this version; booking queues are not.",
+        "A finished or cancelled date shows the finished message and the next active date instead of a registration form.",
+        "The host page's Content-Security-Policy must allow the attnd.io origin in frame-src. The embedded form uses the same rate limits as the public event page.",
+        "There are no per-organizer styling controls, and any site may frame the public form. Do not put private account data on an embeddable page."
+      ],
+      "related": [
+        "publish-attendance-page",
+        "find-management-page"
+      ],
+      "labels": {
+        "embed.action": "Embed",
+        "embed.copy": "Copy embed code",
+        "embed.openPreview": "Open embed preview"
+      },
+      "evidence": [
+        "src/app/[locale]/(app)/owner/queues/[id]/embed.tsx",
+        "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx",
+        "src/app/[locale]/embed/event.tsx",
+        "src/components/attendance-embed-settings.tsx",
+        "src/components/attendance-embed.tsx",
+        "src/components/queue-occurrences.tsx",
+        "src/lib/api/attendance.ts",
+        "src/lib/attendance-embed.ts"
+      ]
+    },
+    {
+      "id": "review-attendance-funnel",
+      "title": "Review an attendance registration funnel",
+      "summary": "Open a date's views, registration starts, registrations and attended counts with conversion rates.",
+      "locale": "en",
+      "keywords": [
+        "funnel",
+        "conversion",
+        "views",
+        "starts",
+        "registrations",
+        "attended",
+        "analytics",
+        "report"
+      ],
+      "roles": [
+        "owner"
+      ],
+      "modes": [
+        "attendance"
+      ],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Sign in as the event owner.",
+        "The account must have the Business/Premium plan.",
+        "The event page must have been opened by visitors with JavaScript enabled."
+      ],
+      "steps": [
+        {
+          "text": "Open the attendance event's management page and find a non-cancelled date.",
+          "path": "/[locale]/owner/queues/[id]/manage"
+        },
+        {
+          "text": "Choose Funnel on the date row.",
+          "path": "/[locale]/owner/queues/[id]/manage"
+        },
+        {
+          "text": "Read the four counts: Views, Starts, Registrations and Attended.",
+          "path": "/[locale]/owner/queues/[id]/funnel"
+        },
+        {
+          "text": "Read the start, registration and attendance rates. Registrations and attendance are server counts; views and starts are client-side."
+        }
+      ],
+      "outcome": "You see where visitors drop between opening the event page, starting registration and actually registering or attending.",
+      "cautions": [
+        "The registration funnel is included in Business/Premium only; a Free owner sees the upgrade path and beacons are rejected.",
+        "Views and starts are recorded only when the web client runs JavaScript; bots and JavaScript-disabled visitors are not counted.",
+        "Each step is deduplicated per browser session, so reloads do not inflate it. A determined client can still create extra sessions.",
+        "Rates can exceed 100% when registrations predate instrumentation. Registrations and attendance remain the authoritative server counts.",
+        "No name, email, account id or raw session key is stored for funnel rows; the session key is hashed.",
+        "Client-side funnel data is an organizer aid, not an audited or billing metric."
+      ],
+      "related": [
+        "view-analytics",
+        "review-attendance-feedback",
+        "embed-attendance-registration"
+      ],
+      "labels": {
+        "funnel.open": "Funnel",
+        "funnel.views": "Views",
+        "funnel.starts": "Starts",
+        "funnel.registrations": "Registrations",
+        "funnel.attended": "Attended"
+      },
+      "evidence": [
+        "backend/src/lib/attendance-funnel.ts",
+        "backend/src/routes/attendance.ts",
+        "src/app/[locale]/(app)/owner/queues/[id]/funnel.tsx",
+        "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx",
+        "src/app/[locale]/events/[id].tsx",
+        "src/components/attendance-embed.tsx",
+        "src/components/attendance-funnel-report.tsx",
+        "src/components/attendance-funnel-tracker.tsx",
+        "src/components/queue-occurrences.tsx",
+        "src/lib/api/attendance.ts",
+        "src/lib/attendance-funnel.ts",
+        "supabase/migrations/20261114000000_attendance_funnel.sql"
       ]
     }
   ]

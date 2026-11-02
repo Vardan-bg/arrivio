@@ -2,6 +2,12 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from '../db';
 import { getOrgRole } from '../lib/orgs';
 import { hasFeature } from '../lib/entitlements';
+import {
+  emptyAttendanceAnalytics,
+  summarizeAttendanceAnalytics,
+  type AttendanceAnalytics,
+  type AttendanceMetricRow,
+} from '../lib/attendance-analytics';
 
 export type AnalyticsPeriod = '24h' | '7d' | '30d' | '90d' | '1y' | 'all';
 
@@ -60,6 +66,7 @@ type PremiumAnalytics = {
   ticketVolume: number;
   trends: { daily: { date: string; tickets: number; revenue: number }[] };
   globalAssignments: AssignmentStat[];
+  attendance: AttendanceAnalytics;
   queueDetails: {
     id: string;
     name: string;
@@ -118,10 +125,7 @@ function cutoffFor(period: AnalyticsPeriod): string | null {
  * account owns (organization and direct-link), the organization view passes
  * only that organization's queues.
  */
-async function freeReport(
-  queues: QueueSummary[],
-  cutoff: string | null,
-): Promise<FreeAnalytics> {
+async function freeReport(queues: QueueSummary[], cutoff: string | null): Promise<FreeAnalytics> {
   if (queues.length === 0) {
     return {
       queues: {
@@ -164,6 +168,28 @@ async function freeReport(
   };
 }
 
+async function attendanceReport(
+  queueIds: string[],
+  cutoff: string | null,
+): Promise<AttendanceAnalytics> {
+  const occurrences = await sql<{ id: string }[]>`
+    select id from attendance_occurrences
+    where queue_id = any(${queueIds}) and status <> 'cancelled' and ends_at <= now()
+      and (${cutoff}::timestamptz is null or ends_at >= ${cutoff})`;
+  if (!occurrences.length) return emptyAttendanceAnalytics();
+  const occurrenceIds = occurrences.map((occurrence) => occurrence.id);
+  const rows = await sql<AttendanceMetricRow[]>`
+    select r.rsvp_status, r.attendance_status, r.checked_in_at, o.starts_at,
+      exists (
+        select 1 from notifications n
+        where n.attendance_registration_id = r.id and n.type = 'waitlist_promoted'
+      ) as was_promoted
+    from attendance_registrations r
+    join attendance_occurrences o on o.id = r.occurrence_id
+    where r.occurrence_id = any(${occurrenceIds})`;
+  return summarizeAttendanceAnalytics(rows, occurrences.length);
+}
+
 /**
  * Premium report. `orgIds` is used only for organization-scoped global
  * assignments; ticket/operator volume is scoped by the authorized `queues`
@@ -181,10 +207,12 @@ async function premiumReport(
       ticketVolume: 0,
       trends: { daily: [] },
       globalAssignments: [],
+      attendance: emptyAttendanceAnalytics(),
       queueDetails: [],
     };
   }
   const queueIds = queues.map((q) => q.id);
+  const attendance = await attendanceReport(queueIds, cutoff);
 
   const ticketRows = cutoff
     ? await sql`
@@ -235,8 +263,7 @@ async function premiumReport(
     group by s.queue_id,s.operator_id`;
   const participationByQueue = new Map<string, Map<string, number>>();
   for (const row of participation) {
-    if (!participationByQueue.has(row.queue_id))
-      participationByQueue.set(row.queue_id, new Map());
+    if (!participationByQueue.has(row.queue_id)) participationByQueue.set(row.queue_id, new Map());
     participationByQueue.get(row.queue_id)!.set(row.operator_id, row.count);
   }
 
@@ -327,8 +354,7 @@ async function premiumReport(
   const localAsgns = assignments.filter((a) => a.scope === 'queue');
   const opAssignmentMap = new Map<string, Set<string>>();
   for (const oa of opAssignments) {
-    if (!opAssignmentMap.has(oa.assignment_id))
-      opAssignmentMap.set(oa.assignment_id, new Set());
+    if (!opAssignmentMap.has(oa.assignment_id)) opAssignmentMap.set(oa.assignment_id, new Set());
     opAssignmentMap.get(oa.assignment_id)!.add(oa.operator_id);
   }
   const ticketCountByAssignment: Record<string, number> = {};
@@ -347,9 +373,7 @@ async function premiumReport(
       operators: opIds.map((oid) => ({ id: oid, name: profileMap.get(oid) ?? 'Unknown' })),
     };
   };
-  const globalAssignmentStats = globalAsgns
-    .map(buildStat)
-    .sort((a, b) => b.tickets - a.tickets);
+  const globalAssignmentStats = globalAsgns.map(buildStat).sort((a, b) => b.tickets - a.tickets);
 
   const queueDetails = queues.map((queue) => {
     const qTickets = tickets.filter((r) => r.queue_id === queue.id);
@@ -390,6 +414,7 @@ async function premiumReport(
     ticketVolume: tickets.length,
     trends: { daily },
     globalAssignments: globalAssignmentStats,
+    attendance,
     queueDetails,
   };
 }

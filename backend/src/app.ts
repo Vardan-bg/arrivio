@@ -36,6 +36,7 @@ import { localeRoutes } from './routes/locales';
 import { aiJobRoutes } from './routes/ai-jobs';
 import { realtime } from './plugins/realtime';
 import { attendanceRoutes } from './routes/attendance';
+import { webhookRoutes } from './routes/webhooks';
 import { attendancePageRoutes } from './routes/attendance-page';
 import { attendanceAnnouncementRoutes } from './routes/attendance-announcements';
 import { placeRoutes } from './routes/places';
@@ -160,6 +161,7 @@ export async function buildApp(
   await app.register(localeRoutes);
   await app.register(aiJobRoutes);
   await app.register(attendanceRoutes);
+  await app.register(webhookRoutes);
   await app.register(attendancePageRoutes);
   await app.register(attendanceAnnouncementRoutes);
   await app.register(placeRoutes);

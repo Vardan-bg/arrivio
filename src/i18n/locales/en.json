@@ -332,6 +332,79 @@
     "getOnAndroid": "Get it on Google Play",
     "getOnIos": "Download on the App Store"
   },
+  "funnel": {
+    "title": "Registration funnel",
+    "open": "Funnel",
+    "views": "Views",
+    "starts": "Starts",
+    "registrations": "Registrations",
+    "attended": "Attended",
+    "startRate": "Start rate",
+    "registrationRate": "Registration / start",
+    "attendanceRate": "Attendance / registration",
+    "instrumentedAt": "Client-side tracking since {{time}}",
+    "notInstrumented": "No client-side views recorded yet.",
+    "clientNote": "Views and starts are client-side and deduplicated per browser session. Registrations and attendance are server counts.",
+    "empty": "No funnel data for this date yet.",
+    "error": "Could not load the funnel."
+  },
+  "embed": {
+    "action": "Embed",
+    "disabledTitle": "Embedding is not enabled for this event",
+    "disabledBody": "The organizer needs a Business plan to embed this registration form on another website.",
+    "title": "Embed event",
+    "intro": "Place this registration form on your own website. Visitors register through attnd.io without leaving your page.",
+    "snippetTitle": "Embed code",
+    "snippetHelp": "Paste this iframe where the form should appear. It is responsive up to 720px wide and scrolls inside a 640px frame.",
+    "copy": "Copy embed code",
+    "copied": "Copied.",
+    "openPreview": "Open embed preview",
+    "unavailable": "This date has finished or was cancelled; the embed shows its finished message instead of a registration form.",
+    "frameHelp": "The embedded page has no site navigation, support bubble or location prompt.",
+    "error": "Could not load the event."
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "intro": "Send signed event notifications to your own HTTPS endpoint. Endpoints belong to this account and only carry data this organizer already sees.",
+    "createTitle": "Add endpoint",
+    "url": "Endpoint URL",
+    "urlPlaceholder": "https://example.com/attndio",
+    "description": "Description (optional)",
+    "events": "Events",
+    "eventsHelp": "Only selected events are sent. Deliveries are retried and signed with HMAC-SHA256.",
+    "eventBookingCreated": "Booking created",
+    "eventBookingCancelled": "Booking cancelled",
+    "eventAttendanceRegistered": "Attendance registered",
+    "eventAttendanceCheckedIn": "Attendance checked in",
+    "eventWaitlistFilled": "Waitlist place filled",
+    "create": "Create endpoint",
+    "creating": "Creating…",
+    "secretTitle": "Signing secret",
+    "secretHelp": "Copy it now. It is shown only once; each delivery is signed with HMAC-SHA256.",
+    "copy": "Copy secret",
+    "copied": "Copied.",
+    "endpoints": "Endpoints",
+    "empty": "No webhook endpoints yet.",
+    "active": "Active",
+    "paused": "Paused",
+    "pause": "Pause",
+    "activate": "Activate",
+    "rotate": "Rotate secret",
+    "test": "Send test",
+    "testQueued": "Test delivery queued.",
+    "delete": "Delete",
+    "confirmDelete": "Delete this endpoint and its delivery history?",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "deliveries": "Deliveries",
+    "deliveriesEmpty": "No deliveries yet.",
+    "deliveryLine": "{{type}} · {{status}} · attempts {{attempts}}",
+    "lastSuccess": "Last success: {{time}}",
+    "lastFailure": "Last failure: {{time}}",
+    "error": "Webhook request failed.",
+    "urlRequired": "Enter an endpoint URL.",
+    "eventsRequired": "Choose at least one event."
+  },
   "attendance": {
     "capacity": "Capacity: {{count}}",
     "spotsLeft": "{{count}} spots left",
@@ -370,6 +443,10 @@
       "endAfterStart": "End time must be after the start time."
     },
     "rsvpTitle": "Reserve your place",
+    "embed": {
+      "openRegistration": "Registration open",
+      "signedIn": "You are signed in; this registration will use your account."
+    },
     "rsvpButton": "Reserve my place",
     "guestRequired": "First name and email are required.",
     "guestHint": "No account required. Save recovery code after registration.",
@@ -402,11 +479,125 @@
     "openRoster": "Open attendance roster",
     "copyLink": "Copy public event link",
     "exportRoster": "Export roster CSV",
+    "importParticipants": "Import participants",
+    "import": {
+      "title": "Import participants",
+      "intro": "Upload or paste a CSV for this date. Import creates guest attendance records only: no account is created, no participant is contacted, and duplicate rows follow the rule you choose.",
+      "chooseFile": "Choose CSV file",
+      "pasteLabel": "CSV content",
+      "pastePlaceholder": "Paste CSV text here, or choose a file in the web app.",
+      "nativePaste": "Choose a file in the web app, or paste the CSV text here.",
+      "limits": "Up to 5,000 rows and 2 MB. A header row is required; comma, semicolon and tab delimiters are detected.",
+      "preview": "Preview import",
+      "previewing": "Reading CSV…",
+      "mappingTitle": "Column mapping",
+      "mappingHelp": "Map the file's columns to attendance fields. Unmapped columns are ignored and are never stored as free-form account data.",
+      "notMapped": "Not mapped",
+      "rulesTitle": "Import rules",
+      "duplicatePolicy": "Existing participants",
+      "duplicateSkip": "Skip them",
+      "duplicateUpdate": "Fill empty fields",
+      "duplicateUpdateHelp": "Existing participants keep their RSVP and check-in status; only empty contact, region and note fields are filled.",
+      "defaultRsvp": "Default RSVP",
+      "rsvpGoing": "Going",
+      "rsvpMaybe": "Maybe",
+      "rsvpWaitlisted": "Waitlisted",
+      "capacityLine": "Capacity: {{capacity}} · {{going}} going now · {{projected}} after import",
+      "capacityUnlimited": "No capacity limit · {{going}} going now · {{projected}} after import",
+      "resultsTitle": "Preview",
+      "totalRows": "{{count}} data rows",
+      "counters": {
+        "created": "New",
+        "updated": "Updated",
+        "skipped": "Skipped",
+        "invalid": "Invalid",
+        "waitlisted": "Waitlisted"
+      },
+      "sampleTitle": "First rows",
+      "rowStatus": {
+        "new": "New",
+        "update": "Update",
+        "skip": "Skip",
+        "invalid": "Invalid"
+      },
+      "warningsTitle": "Notes",
+      "commit": "Import rows",
+      "committing": "Importing…",
+      "committedTitle": "Import finished",
+      "committedSummary": "{{created}} created · {{updated}} updated · {{skipped}} skipped · {{invalid}} invalid · {{waitlisted}} waitlisted",
+      "inviteTitle": "Invite imported guests",
+      "inviteHelp": "Send one operational email to newly imported guests that have an email address. Import itself sent nothing. This does not mark marketing consent.",
+      "inviteButton": "Send {{count}} invitations",
+      "inviteConfirm": "This sends email to {{count}} guests. Send now?",
+      "inviteSent": "{{queued}} invitations queued.",
+      "inviteAlready": "{{count}} guests were already invited.",
+      "send": "Send",
+      "cancel": "Cancel",
+      "historyTitle": "Recent imports",
+      "historyEmpty": "No imports yet.",
+      "historyLine": "{{source}} · {{created}} new · {{skipped}} skipped · {{invalid}} invalid",
+      "csvRequired": "Choose or paste a CSV first.",
+      "mappingRequired": "Map at least a name or an email column.",
+      "previewStale": "Preview again after changing the file, mapping or rules.",
+      "fields": {
+        "full_name": "Full name",
+        "first_name": "First name",
+        "last_name": "Last name",
+        "email": "Email",
+        "phone": "Phone",
+        "locale": "Language",
+        "rsvp_status": "RSVP status",
+        "external_id": "External ID",
+        "note": "Internal note",
+        "country_code": "Country code",
+        "city": "City"
+      }
+    },
     "manualRegistration": "Add attendee manually",
     "addAttendee": "Add attendee",
     "noOccurrence": "No upcoming attendance event found.",
     "rosterSummary": "{{registered}} registered · {{checkedIn}} checked in",
     "analyticsSummary": "{{total}} total · {{noShow}} no-show · {{rate}}% check-in rate",
+    "feedback": {
+      "title": "How was the event?",
+      "intro": "Your feedback helps the organizer improve future events.",
+      "rating": "Your rating",
+      "ratingValue": "{{value}} of 5",
+      "comment": "Comment (optional)",
+      "commentPlaceholder": "What went well, or what could be better?",
+      "optIn": "Invite me to future events from this organizer",
+      "optInHelp": "This is optional and separate from your feedback. You can withdraw it at any time.",
+      "submit": "Send feedback",
+      "update": "Update feedback",
+      "saved": "Thanks for your feedback.",
+      "savedOptIn": "You'll receive invitations to future events from this organizer. You can withdraw this here at any time.",
+      "savedNoOptIn": "You won't be added to future-event invitations.",
+      "error": "Feedback could not be saved."
+    },
+    "nextEvent": {
+      "label": "Next event by this organizer",
+      "view": "View event"
+    },
+    "feedbackOwner": {
+      "open": "Feedback",
+      "title": "Event feedback",
+      "empty": "No feedback yet.",
+      "count": "Responses: {{count}}",
+      "average": "Average: {{average}}",
+      "optIn": "Opted in: {{count}}",
+      "comments": "Comments",
+      "anonymous": "Guest",
+      "ratingLine": "{{rating}}/5",
+      "nextInviteTitle": "Invite opted-in guests",
+      "nextInviteHelp": "Email guests who opted in after this event about {{event}} on {{date}}.",
+      "nextInviteButton": "Send invitations ({{count}})",
+      "nextInviteConfirm": "Send the next-event email to {{count}} opted-in guest(s)?",
+      "nextInviteSent": "Invitations queued: {{queued}}.",
+      "nextInviteAlready": "Already invited: {{count}}.",
+      "nextInviteSkipped": "No email address: {{count}}.",
+      "nextInviteSend": "Send",
+      "nextInviteCancel": "Cancel"
+    },
     "scanQr": "Scan QR",
     "checkIn": "Check in",
     "checkInSuccess": "Check-in recorded.",
@@ -826,7 +1017,7 @@
       "consumer": "Personal"
     },
     "kindDesc": {
-      "owner": "For organizations: queues, events, analytics and team tools.",
+      "owner": "For organizations: queues, events, attendance analytics and funnel, feedback, webhooks, embeds and team tools.",
       "consumer": "For you: personal best-time windows, reminders, and freed-slot alerts."
     },
     "payments": {
@@ -871,7 +1062,7 @@
       "q2": "Is attnd.io free?",
       "a2": "Yes. Browsing, booking a slot and creating a queue are free. The Personal and Business plans are optional and unlock extra features.",
       "q3": "What do the Personal and Business plans include?",
-      "a3": "Personal adds a time forecast for your visit, booking reminders and freed-slot alerts. Business adds unlimited queues, analytics, team tools and a reduced commission rate for when ticket payments are enabled.",
+      "a3": "Personal adds a time forecast for your visit, booking reminders and freed-slot alerts. Business adds unlimited queues, analytics and attendance outcomes, post-event feedback and next-event invitations, signed webhooks, website embeds, team tools and a reduced commission rate for when ticket payments are enabled.",
       "q4": "Do I pay for tickets through attnd.io?",
       "a4": "No. If a queue is paid, you pay the organizer at the venue. attnd.io does not process ticket payments."
     },
@@ -902,15 +1093,35 @@
     },
     "owner": {
       "title": "Business",
-      "intro": "For organizations that run queues.",
-      "seoDescription": "attnd.io Business: unlimited queues, analytics, and team and operator tools.",
+      "intro": "For organizations that run queues and events.",
+      "seoDescription": "attnd.io Business: unlimited queues, attendance analytics and funnel, post-event feedback, next-event invitations, signed webhooks, website embeds, and team and operator tools.",
       "unlimitedQueues": {
         "title": "Unlimited queues",
         "desc": "Run as many queues and services as you need."
       },
       "analytics": {
         "title": "Analytics",
-        "desc": "Volume, revenue, check-in rate and per-operator workload."
+        "desc": "Volume, revenue, check-in rate, attendance outcomes and per-operator workload."
+      },
+      "attendanceOutcomes": {
+        "title": "Attendance outcomes & funnel",
+        "desc": "Show-up, waitlist recovery, arrival timing and a per-date registration funnel."
+      },
+      "feedback": {
+        "title": "Post-event feedback",
+        "desc": "Collect ratings and comments from checked-in guests, with an owner report."
+      },
+      "invitations": {
+        "title": "Next-event invitations",
+        "desc": "Email guests who opted in to future events about your next date, once per guest."
+      },
+      "webhooks": {
+        "title": "Signed webhooks",
+        "desc": "Send booking, attendance and waitlist events to your own HTTPS endpoint."
+      },
+      "embed": {
+        "title": "Website embed",
+        "desc": "Put the attendance registration form on your own site in an iframe."
       },
       "rates": {
         "title": "Reduced commission rate",
@@ -931,7 +1142,15 @@
     "expected": "Expected delay ~{{minutes}} min"
   },
   "premium": {
-    "tooltip": "Premium — see what's included"
+    "tooltip": "Premium — see what's included",
+    "funnelTitle": "Registration funnel is a Premium feature",
+    "funnelBody": "Upgrade to Business to see page views, registration starts, registrations and attendance for each date.",
+    "feedbackTitle": "Guest feedback is a Premium feature",
+    "feedbackBody": "Upgrade to Business to collect post-event ratings and comments, and invite opted-in guests to the next date.",
+    "webhooksTitle": "Webhooks are a Premium feature",
+    "webhooksBody": "Upgrade to Business to send signed booking, attendance and waitlist events to your own endpoint.",
+    "embedTitle": "Website embeds are a Premium feature",
+    "embedBody": "Upgrade to Business to put the attendance registration form on your own website."
   },
   "promo": {
     "pendingTitle": "A free gift is on the way",
@@ -1293,7 +1512,7 @@
     "analyticsFreeTitle": "Dashboard",
     "analyticsAccountScope": "All queues owned by this account, including direct-link queues.",
     "analyticsPremiumTitle": "Premium Analytics",
-    "analyticsPremium": "Upgrade to Premium for revenue trends, check-in rates & category insights.",
+    "analyticsPremium": "Upgrade to Premium for revenue trends, attendance outcomes, service and operator insights.",
     "queueSummary": "Queue Summary",
     "totalQueues": "{{count}} total",
     "activeQueues": "{{count}} active",
@@ -1325,6 +1544,31 @@
     "checkInRate": "Check-in Rate",
     "checkInDetail": "{{checked}} of {{total}} checked in ({{rate}}%)",
     "analyticsNoData": "No data yet for this period.",
+    "attendanceOutcomes": "Attendance outcomes",
+    "attendanceOutcomesHelp": "Ended, non-cancelled dates in this period. Show-up counts checked-in guests out of confirmed Going RSVPs; Maybe, cancelled and waitlisted RSVPs are excluded.",
+    "attendanceOutcomesEmpty": "No ended, non-cancelled dates in this period yet. Outcomes appear after a date finishes.",
+    "showUpRate": "Show-up rate",
+    "waitlistRecovered": "Places recovered",
+    "endedDates": "Ended dates",
+    "showUpDetail": "{{attended}} of {{confirmed}} confirmed guests checked in · {{notAttended}} without a recorded check-in",
+    "waitlistRecovery": "Waitlist recovery",
+    "waitlistRecoveryDetail": "{{rate}}% of recorded waitlist outcomes recovered · {{waiting}} still waiting · checked in after promotion: {{attended}}",
+    "arrival": "Arrival",
+    "arrivalHelp": "Check-in time relative to the event start. Early is more than 15 minutes before; on time is within ±15 minutes; late is more than 15 minutes after.",
+    "arrivalEarly": "Early",
+    "arrivalOnTime": "On time",
+    "arrivalLate": "Late",
+    "arrivalAverageEarly": "Average arrival: {{minutes}} min early",
+    "arrivalAverageAtStart": "Average arrival: at the scheduled start",
+    "arrivalAverageLate": "Average arrival: {{minutes}} min late",
+    "arrivalBucket": {
+      "earlyOver30": ">30 min early",
+      "early15To30": "15–30 min early",
+      "onTime": "On time (±15 min)",
+      "late15To30": "15–30 min late",
+      "late30To60": "30–60 min late",
+      "lateOver60": ">60 min late"
+    },
     "assignmentPopularity": "Service Popularity",
     "assignmentPopular": "Most booked: {{name}} ({{count}} tickets)",
     "assignmentUnused": "Unused: {{name}} ({{queue}})",
@@ -2734,7 +2978,7 @@
         "sections": {
           "s1": {
             "heading": "Plans and billing periods",
-            "body": "attnd.io offers free plans and optional paid Personal and Business plans. A paid plan gives the features listed on the subscription screen for a prepaid period of 30 days from a successful payment. The plan name, price and included features are shown before you pay.\n\nA free plan remains available. Paid features stop when the paid period ends unless you start a new purchase."
+            "body": "attnd.io offers free plans and optional paid Personal and Business plans. A paid plan gives the features listed on the subscription screen for a prepaid period of 30 days from a successful payment. The plan name, price and included features are shown before you pay.\n\nBusiness also includes attendance outcomes and the registration funnel, post-event feedback, next-event email invitations to opted-in guests, signed webhooks and website embeds. A free plan remains available. Paid features stop when the paid period ends unless you start a new purchase."
           },
           "s2": {
             "heading": "Regional prices",

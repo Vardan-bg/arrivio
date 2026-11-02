@@ -27,6 +27,27 @@ import {
 import { getStaffRole } from '../lib/tickets';
 import { getPublishedAttendancePage } from '../lib/attendance-page';
 import { consumeRateLimit, sendRateLimited } from '../lib/rate-limit';
+import {
+  commitAttendanceImport,
+  listImportBatches,
+  previewAttendanceImport,
+  sendImportInvitations,
+  type ImportRequest,
+} from '../lib/attendance-import-service';
+import {
+  getNextOccurrenceAfter,
+  getOccurrenceFeedback,
+  getRegistrationFeedback,
+  inviteOptedInGuestsToNextEvent,
+  submitRegistrationFeedback,
+} from '../lib/attendance-feedback';
+import { ATTENDANCE_FEATURES, queueFeatureEnabled } from '../lib/attendance-entitlements';
+import { getAttendanceFunnel, recordAttendanceFunnelStep } from '../lib/attendance-funnel';
+import {
+  emitOccurrenceWebhook,
+  emitQueueWebhook,
+  type WebhookEventType,
+} from '../lib/webhooks';
 
 type OccurrenceBody = {
   startsAt?: string;
@@ -58,6 +79,25 @@ type CheckInBody = {
   registrationId?: string;
   operationId?: string;
 };
+type ImportBody = {
+  csvText?: string;
+  sourceName?: string;
+  mapping?: Record<string, string> | null;
+  duplicatePolicy?: string;
+  defaultRsvpStatus?: string;
+};
+type FeedbackBody = {
+  manageToken?: string;
+  rating?: number;
+  comment?: string | null;
+  optInFuture?: boolean;
+};
+type FunnelBody = {
+  step?: string;
+  sessionKey?: string;
+  source?: string;
+  locale?: string;
+};
 
 async function optionalUserId(request: FastifyRequest): Promise<string | null> {
   if (!request.headers.authorization) return null;
@@ -78,6 +118,22 @@ function errorStatus(code: string): number {
   return 400;
 }
 
+function importErrorStatus(code: string): number {
+  if (code === 'not_found') return 404;
+  if (code === 'forbidden') return 403;
+  if (code === 'closed') return 409;
+  if (code === 'too_many_rows') return 413;
+  if (code === 'mapping') return 422;
+  return 400;
+}
+
+function feedbackErrorStatus(code: string): number {
+  if (code === 'not_found') return 404;
+  if (code === 'forbidden' || code === 'premium_required') return 403;
+  if (code === 'not_eligible' || code === 'no_next_event') return 409;
+  return 400;
+}
+
 function csvCell(value: string | number | null): string {
   const text = value === null ? '' : String(value);
   return `"${text.replace(/"/g, '""')}"`;
@@ -85,6 +141,18 @@ function csvCell(value: string | number | null): string {
 
 export async function attendanceRoutes(app: FastifyInstance) {
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  async function emitWebhook(
+    ownerById: { queueId?: string; occurrenceId?: string },
+    type: WebhookEventType,
+    data: Record<string, unknown>,
+  ) {
+    try {
+      if (ownerById.queueId) await emitQueueWebhook(ownerById.queueId, type, data);
+      else if (ownerById.occurrenceId) await emitOccurrenceWebhook(ownerById.occurrenceId, type, data);
+    } catch (error) {
+      app.log.error({ err: error, type }, 'webhook enqueue failed');
+    }
+  }
   async function ownerOccurrence(id: string, userId: string) {
     if (!uuidPattern.test(id)) return null;
     const [row] = await sql<{ owner_id: string; reminder_offsets_minutes: number[] }[]>`
@@ -416,6 +484,17 @@ export async function attendanceRoutes(app: FastifyInstance) {
         return reply
           .code(errorStatus(result.code))
           .send({ error: result.error, code: result.code });
+      await emitWebhook({ queueId: result.occurrence.queueId }, 'attendance.registered', {
+        registrationId: result.payload.registration.id,
+        name: result.payload.registration.guestName,
+        email: result.payload.registration.guestEmail,
+        phone: result.payload.registration.guestPhone,
+        rsvpStatus: result.payload.registration.rsvpStatus,
+        userId: result.payload.registration.userId,
+        source: 'public',
+        queueId: result.occurrence.queueId,
+        occurrenceId: result.occurrence.id,
+      });
       return { occurrence: result.occurrence, ...result.payload };
     },
   );
@@ -432,6 +511,19 @@ export async function attendanceRoutes(app: FastifyInstance) {
         return reply
           .code(errorStatus(result.code))
           .send({ error: result.error, code: result.code });
+      if (result.promoted) {
+        await emitWebhook(
+          { occurrenceId: result.promoted.occurrenceId },
+          'waitlist.slot_filled',
+          {
+            registrationId: result.promoted.id,
+            name: result.promoted.guestName,
+            email: result.promoted.guestEmail,
+            previousRsvpStatus: 'waitlisted',
+            rsvpStatus: result.promoted.rsvpStatus,
+          },
+        );
+      }
       // Promotion delivery is committed by the registration trigger.
       return result;
     },
@@ -478,6 +570,17 @@ export async function attendanceRoutes(app: FastifyInstance) {
           .code(errorStatus(result.code))
           .send({ error: result.error, code: result.code });
       }
+      await emitWebhook({ queueId: result.occurrence.queueId }, 'attendance.registered', {
+        registrationId: result.payload.registration.id,
+        name: result.payload.registration.guestName,
+        email: result.payload.registration.guestEmail,
+        phone: result.payload.registration.guestPhone,
+        rsvpStatus: result.payload.registration.rsvpStatus,
+        userId: result.payload.registration.userId,
+        source: 'manual',
+        queueId: result.occurrence.queueId,
+        occurrenceId: result.occurrence.id,
+      });
       return { occurrence: result.occurrence, ...result.payload };
     },
   );
@@ -491,6 +594,20 @@ export async function attendanceRoutes(app: FastifyInstance) {
         return reply
           .code(errorStatus(result.code))
           .send({ error: result.error, code: result.code });
+      if (!result.duplicate) {
+        await emitWebhook({ occurrenceId: request.params.id }, 'attendance.checked_in', {
+          registrationId: result.registration.id,
+          name: result.registration.guestName,
+          email: result.registration.guestEmail,
+          checkedInAt: result.registration.checkedInAt,
+          operationId: result.operationId,
+          method: request.body?.qrSecret
+            ? 'qr'
+            : request.body?.recoveryCode
+              ? 'recovery_code'
+              : 'manual',
+        });
+      }
       return result;
     },
   );
@@ -529,6 +646,230 @@ export async function attendanceRoutes(app: FastifyInstance) {
       if (!result.ok)
         return reply
           .code(errorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: FunnelBody }>(
+    '/api/attendance/occurrences/:id/funnel',
+    async (request, reply) => {
+      const limit = consumeRateLimit(`attendance-funnel:ip:${request.ip}`, 240, 60 * 60_000);
+      if (!limit.ok) return sendRateLimited(reply, limit.retryAfter);
+      const userId = await optionalUserId(request);
+      const body = request.body ?? {};
+      const result = await recordAttendanceFunnelStep(
+        request.params.id,
+        {
+          step: body.step,
+          sessionKey: body.sessionKey,
+          source: body.source,
+          locale: body.locale,
+        },
+        userId !== null,
+      );
+      if (!result.ok) {
+        return reply
+          .code(
+            result.code === 'not_found'
+              ? 404
+              : result.code === 'forbidden' || result.code === 'premium_required'
+                ? 403
+                : 400,
+          )
+          .send({ error: result.error, code: result.code });
+      }
+      return result;
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/attendance/occurrences/:id/embed',
+    async (request, reply) => {
+      const occurrence = await getPublicOccurrence(request.params.id);
+      if (!occurrence) {
+        return reply.code(404).send({ error: 'Occurrence not found.', code: 'not_found' });
+      }
+      return {
+        enabled: await queueFeatureEnabled(
+          occurrence.queueId,
+          ATTENDANCE_FEATURES.embed,
+        ),
+      };
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/attendance/occurrences/:id/funnel',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await getAttendanceFunnel(request.params.id, request.userId);
+      if (!result.ok) {
+        return reply
+          .code(feedbackErrorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      }
+      return result;
+    },
+  );
+
+  app.get<{ Params: { id: string }; Querystring: TokenQuery }>(
+    '/api/attendance/registrations/:id/feedback',
+    async (request, reply) => {
+      const userId = await optionalUserId(request);
+      const result = await getRegistrationFeedback(
+        request.params.id,
+        userId,
+        request.query.manageToken,
+        request.query.locale,
+      );
+      if (!result.ok)
+        return reply
+          .code(feedbackErrorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: FeedbackBody }>(
+    '/api/attendance/registrations/:id/feedback',
+    async (request, reply) => {
+      const limit = consumeRateLimit(`attendance-feedback:ip:${request.ip}`, 60, 60 * 60_000);
+      if (!limit.ok) return sendRateLimited(reply, limit.retryAfter);
+      const userId = await optionalUserId(request);
+      const body = request.body ?? {};
+      const result = await submitRegistrationFeedback(
+        request.params.id,
+        userId,
+        body.manageToken,
+        {
+          rating: typeof body.rating === 'number' ? body.rating : Number.NaN,
+          comment: typeof body.comment === 'string' ? body.comment : null,
+          optInFuture: body.optInFuture === true,
+        },
+      );
+      if (!result.ok)
+        return reply
+          .code(feedbackErrorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.get<{ Params: { id: string }; Querystring: { locale?: string } }>(
+    '/api/attendance/occurrences/:id/next',
+    async (request) => ({
+      occurrence: await getNextOccurrenceAfter(request.params.id, request.query.locale),
+    }),
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/attendance/occurrences/:id/feedback',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await getOccurrenceFeedback(request.params.id, request.userId);
+      if (!result.ok)
+        return reply
+          .code(feedbackErrorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/attendance/occurrences/:id/next-event-invitations',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const limit = consumeRateLimit(
+        `attendance-next-event-invite:user:${request.userId}`,
+        5,
+        60 * 60_000,
+      );
+      if (!limit.ok) return sendRateLimited(reply, limit.retryAfter);
+      const result = await inviteOptedInGuestsToNextEvent(
+        request.params.id,
+        request.userId,
+      );
+      if (!result.ok)
+        return reply
+          .code(feedbackErrorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  function importRequest(body: ImportBody | undefined): ImportRequest | null {
+    if (!body || typeof body.csvText !== 'string') return null;
+    return {
+      csvText: body.csvText,
+      sourceName: typeof body.sourceName === 'string' ? body.sourceName : undefined,
+      mapping:
+        body.mapping && typeof body.mapping === 'object'
+          ? (body.mapping as ImportRequest['mapping'])
+          : null,
+      duplicatePolicy: typeof body.duplicatePolicy === 'string' ? body.duplicatePolicy : undefined,
+      defaultRsvpStatus:
+        typeof body.defaultRsvpStatus === 'string' ? body.defaultRsvpStatus : undefined,
+    };
+  }
+
+  app.get<{ Params: { id: string } }>(
+    '/api/attendance/occurrences/:id/imports',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const result = await listImportBatches(request.params.id, request.userId);
+      if (!result.ok)
+        return reply
+          .code(importErrorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: ImportBody }>(
+    '/api/attendance/occurrences/:id/imports/preview',
+    { preHandler: app.requireAuth, bodyLimit: 2 * 1024 * 1024 },
+    async (request, reply) => {
+      const input = importRequest(request.body);
+      if (!input) return reply.code(400).send({ error: 'A CSV body is required.' });
+      const result = await previewAttendanceImport(request.params.id, request.userId, input);
+      if (!result.ok)
+        return reply
+          .code(importErrorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: ImportBody }>(
+    '/api/attendance/occurrences/:id/imports',
+    { preHandler: app.requireAuth, bodyLimit: 2 * 1024 * 1024 },
+    async (request, reply) => {
+      const input = importRequest(request.body);
+      if (!input) return reply.code(400).send({ error: 'A CSV body is required.' });
+      const result = await commitAttendanceImport(request.params.id, request.userId, input);
+      if (!result.ok)
+        return reply
+          .code(importErrorStatus(result.code))
+          .send({ error: result.error, code: result.code });
+      return result;
+    },
+  );
+
+  app.post<{ Params: { batchId: string } }>(
+    '/api/attendance/imports/:batchId/invitations',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const limit = consumeRateLimit(
+        `attendance-import-invite:user:${request.userId}`,
+        5,
+        60 * 60_000,
+      );
+      if (!limit.ok) return sendRateLimited(reply, limit.retryAfter);
+      const result = await sendImportInvitations(request.params.batchId, request.userId);
+      if (!result.ok)
+        return reply
+          .code(importErrorStatus(result.code))
           .send({ error: result.error, code: result.code });
       return result;
     },

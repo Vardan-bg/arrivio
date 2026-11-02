@@ -9,6 +9,7 @@ import { startReminderScheduler, stopReminderScheduler } from './lib/reminders';
 import { startFreedSlotScheduler, stopFreedSlotScheduler } from './lib/freedSlots';
 import { startAiJobScheduler, stopAiJobScheduler } from './lib/aiJobs';
 import { startEditorialScheduler, stopEditorialScheduler } from './lib/editorial-import';
+import { startWebhookScheduler, stopWebhookScheduler } from './lib/webhooks';
 import { captureException, flushSentry, sentryEnabled } from './lib/sentry';
 
 async function main() {
@@ -43,6 +44,9 @@ async function main() {
   startEditorialScheduler(app.log);
   app.log.info('ai job scheduler started');
 
+  startWebhookScheduler(app.log);
+  app.log.info('webhook scheduler started');
+
   const shutdown = async (signal: string) => {
     app.log.info({ signal }, 'shutting down');
     stopSubscriptionPaymentScheduler();
@@ -50,6 +54,7 @@ async function main() {
     stopFreedSlotScheduler();
     stopAiJobScheduler();
     stopEditorialScheduler();
+    stopWebhookScheduler();
     await app.close();
     await flushSentry();
     await sql.end();

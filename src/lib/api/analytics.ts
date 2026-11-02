@@ -3,7 +3,13 @@ import { apiFetch } from '@/lib/api-client';
 export type AnalyticsPeriod = '24h' | '7d' | '30d' | '90d' | '1y' | 'all';
 
 export type FreeAnalytics = {
-  queues: { total: number; active: number; paused: number; closed: number; byMode: Record<string, number> };
+  queues: {
+    total: number;
+    active: number;
+    paused: number;
+    closed: number;
+    byMode: Record<string, number>;
+  };
   tickets: {
     total: number;
     waiting: number;
@@ -14,6 +20,36 @@ export type FreeAnalytics = {
     noShow: number;
   };
   topQueues: { id: string; name: string; tickets: number }[];
+};
+
+export type AttendanceAnalytics = {
+  occurrences: number;
+  confirmed: number;
+  attended: number;
+  notAttended: number;
+  showUpRate: number;
+  waitlist: {
+    promoted: number;
+    stillWaiting: number;
+    recoveryRate: number;
+    attendedAfterPromotion: number;
+  };
+  arrival: {
+    averageOffsetMinutes: number | null;
+    early: number;
+    onTime: number;
+    late: number;
+    buckets: {
+      key:
+        | 'earlyOver30'
+        | 'early15To30'
+        | 'onTime'
+        | 'late15To30'
+        | 'late30To60'
+        | 'lateOver60';
+      count: number;
+    }[];
+  };
 };
 
 export type PremiumAnalytics = {
@@ -29,6 +65,7 @@ export type PremiumAnalytics = {
   trends: {
     daily: { date: string; tickets: number; revenue: number }[];
   };
+  attendance: AttendanceAnalytics;
   globalAssignments: {
     id: string;
     name: string;

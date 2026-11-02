@@ -5,6 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { Button } from '@/components/button';
+import { AttendanceFeedback } from '@/components/attendance-feedback';
+import { AttendanceFunnelTracker } from '@/components/attendance-funnel-tracker';
+import { NextAttendanceEvent } from '@/components/next-attendance-event';
 import {
   AttendancePageRenderer,
   type AttendancePageContext,
@@ -333,6 +336,13 @@ export default function AttendanceEventScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: occurrence.queueName }} />
+      <AttendanceFunnelTracker occurrenceId={occurrence.id} step="view" source="event_page" />
+      <AttendanceFunnelTracker
+        occurrenceId={occurrence.id}
+        step="start"
+        source="event_page"
+        active={canRsvp && !confirmation}
+      />
 
       <RefreshableScrollView
         refreshing={refreshing}
@@ -396,7 +406,17 @@ export default function AttendanceEventScreen() {
                     <ThemedText type="small">{t('attendance.saveCodeHint')}</ThemedText>
                   </>
                 ) : !canRsvp ? (
-                  <ThemedText type="small">{t('attendance.eventPast')}</ThemedText>
+                  <View style={{ gap: Spacing.two }}>
+                    <ThemedText type="small">{t('attendance.eventPast')}</ThemedText>
+                    {occurrence.status !== 'cancelled' &&
+                      (confirmation.registration.attendanceStatus === 'checked_in' ||
+                        confirmation.registration.attendanceStatus === 'checked_out') && (
+                        <AttendanceFeedback
+                          registrationId={confirmation.registration.id}
+                          manageToken={confirmation.manageToken}
+                        />
+                      )}
+                  </View>
                 ) : null}
               </View>
             ) : !canRsvp ? (
@@ -463,6 +483,9 @@ export default function AttendanceEventScreen() {
             )
           }
         />
+        {!canRsvp && occurrence.status !== 'cancelled' && (
+          <NextAttendanceEvent occurrenceId={occurrence.id} />
+        )}
         <View style={styles.shareBlock}>
           <ShareRow
             url={localizedUrl(locale, `/events/${occurrence.id}`)}

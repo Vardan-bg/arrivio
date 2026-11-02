@@ -53,6 +53,14 @@ type Context = {
   announcement_subject: string | null;
   announcement_message: string | null;
   announcement_queued_at: Date | null;
+  next_occurrence_id?: string | null;
+  next_starts_at?: Date | string | null;
+  next_ends_at?: Date | string | null;
+  next_timezone?: string | null;
+  next_translations?: unknown;
+  next_default_locale?: string | null;
+  next_organization_translations?: unknown;
+  next_organization_default_locale?: string | null;
 };
 type Prepared = { mail: Mail; title: string; content: string };
 type Outcome = 'sent' | 'failed' | 'suppressed' | 'cancelled';
@@ -76,17 +84,26 @@ async function loadContext(job: Job, tx: TransactionSql): Promise<Context | unde
         and a.created_by = ${job.user_id} and q.owner_id = a.created_by`;
     return context;
   }
+  const nextOccurrenceId =
+    typeof job.data.nextOccurrenceId === 'string' ? job.data.nextOccurrenceId : null;
   const [row] = await tx<Context[]>`
     select r.user_id, coalesce(p.email, r.guest_email) as email, coalesce(p.locale, r.guest_locale) as locale,
       ao.starts_at, ao.ends_at, ao.timezone, ao.status as occurrence_status,
       ao.message_version as occurrence_version, r.message_version as registration_version,
       r.rsvp_status, r.attendance_status, r.recovery_code_encrypted, r.manage_token_encrypted,
       q.translations, q.default_locale, q.organization_translations, q.organization_default_locale,
-      a.subject as announcement_subject, a.message as announcement_message, a.queued_at as announcement_queued_at
+      a.subject as announcement_subject, a.message as announcement_message, a.queued_at as announcement_queued_at,
+      nao.id as next_occurrence_id, nao.starts_at as next_starts_at, nao.ends_at as next_ends_at,
+      nao.timezone as next_timezone, nq.translations as next_translations,
+      nq.default_locale as next_default_locale,
+      nq.organization_translations as next_organization_translations,
+      nq.organization_default_locale as next_organization_default_locale
     from attendance_registrations r
     join attendance_occurrences ao on ao.id = r.occurrence_id
     join queues_with_content q on q.id = ao.queue_id
     left join profiles p on p.id = r.user_id
+    left join attendance_occurrences nao on nao.id = ${nextOccurrenceId}::uuid
+    left join queues_with_content nq on nq.id = nao.queue_id
     left join attendance_announcements a on a.id::text = ${announcementId} and a.occurrence_id = ao.id
     where r.id = ${job.attendance_registration_id} and ao.id = ${job.attendance_occurrence_id}`;
   return row;
@@ -125,6 +142,34 @@ function prepare(job: Job, ctx: Context): Prepared {
         : text.maybe;
   let title: string;
   let content: string;
+  if (
+    job.type === 'attendance_next_event_invite' &&
+    ctx.next_occurrence_id &&
+    ctx.next_starts_at
+  ) {
+    const nextEvent = resolveTranslationContent(
+      ctx.next_translations,
+      locale,
+      ctx.next_default_locale ?? null,
+    );
+    const nextOrg = resolveTranslationContent(
+      ctx.next_organization_translations,
+      locale,
+      ctx.next_organization_default_locale ?? null,
+    );
+    const nextEventName = nextEvent.name ?? 'Event';
+    const nextLocation = [nextEvent.address, nextEvent.city, nextEvent.country]
+      .filter(Boolean)
+      .join(', ');
+    title = `${text.nextInvite}: ${nextEventName}`;
+    content = `${text.nextInviteBody} ${nextOrg.name ? `${nextOrg.name} · ` : ''}${nextEventName} — ${when(ctx.next_starts_at, ctx.next_timezone ?? ctx.timezone)}.${nextLocation ? ` ${nextLocation}.` : ''}`;
+    const url = webUrl(locale, `/events/${ctx.next_occurrence_id}`);
+    return {
+      title,
+      content,
+      mail: notificationEmail({ to: ctx.email ?? '', locale, title, content, url }),
+    };
+  }
   if (job.type === 'attendance_confirmation' && ctx.rsvp_status === 'going') {
     const mail = attendanceConfirmationEmail({
       to: ctx.email,
@@ -155,6 +200,9 @@ function prepare(job: Job, ctx: Context): Prepared {
     const previous =
       typeof job.data.previousStartsAt === 'string' ? job.data.previousStartsAt : null;
     content = `${previous ? `${text.previous}: ${when(previous, typeof job.data.previousTimezone === 'string' ? job.data.previousTimezone : ctx.timezone)}. ` : ''}${text.now}: ${when(ctx.starts_at)}. ${state}`;
+  } else if (job.type === 'attendance_import_invite') {
+    title = `${text.invite}: ${eventName}`;
+    content = `${text.inviteBody} ${when(ctx.starts_at)}. ${state}`;
   } else {
     title =
       job.type === 'attendance_reminder'
@@ -194,6 +242,13 @@ function valid(job: Job, ctx: Context, now: Date): boolean {
     !['going', 'maybe', 'waitlisted'].includes(ctx.rsvp_status)
   )
     return false;
+  if (job.type === 'attendance_next_event_invite') {
+    return (
+      !!ctx.next_occurrence_id &&
+      !!ctx.next_starts_at &&
+      new Date(ctx.next_starts_at).getTime() > now.getTime()
+    );
+  }
   if (job.type === 'attendance_reminder')
     return (
       job.occurrence_version === ctx.occurrence_version &&

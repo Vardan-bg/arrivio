@@ -444,3 +444,244 @@ export async function exportAttendanceRoster(
 ): Promise<{ filename: string; csv: string }> {
   return apiFetch(`/api/attendance/occurrences/${occurrenceId}/export`);
 }
+
+export type AttendanceImportField =
+  | 'full_name'
+  | 'first_name'
+  | 'last_name'
+  | 'email'
+  | 'phone'
+  | 'locale'
+  | 'rsvp_status'
+  | 'external_id'
+  | 'note'
+  | 'country_code'
+  | 'city';
+
+export type AttendanceImportMapping = Partial<Record<AttendanceImportField, string>>;
+export type AttendanceImportRsvpStatus = 'going' | 'maybe' | 'waitlisted';
+export type AttendanceImportDuplicatePolicy = 'skip' | 'update';
+
+export type AttendanceImportValues = {
+  fullName: string | null;
+  email: string | null;
+  phone: string | null;
+  locale: string;
+  rsvpStatus: AttendanceImportRsvpStatus;
+  externalId: string | null;
+  note: string | null;
+  countryCode: string | null;
+  city: string | null;
+};
+
+export type AttendanceImportCounts = {
+  total: number;
+  created: number;
+  updated: number;
+  skipped: number;
+  invalid: number;
+  duplicates: number;
+  waitlisted: number;
+  recipients: number;
+};
+
+export type AttendanceImportRowPreview = {
+  line: number;
+  status: 'new' | 'update' | 'skip' | 'invalid';
+  values: AttendanceImportValues;
+  errors: string[];
+  warnings: string[];
+  duplicate?: {
+    registrationId: string;
+    matchedBy: 'external_id' | 'email' | 'phone' | 'file';
+    existingLine?: number;
+    existingStatus?: string;
+  };
+  updateFields: string[];
+  projectedRsvpStatus?: AttendanceImportRsvpStatus;
+};
+
+export type AttendanceImportPreview = {
+  headers: string[];
+  mapping: AttendanceImportMapping;
+  suggestedMapping: AttendanceImportMapping;
+  counts: AttendanceImportCounts;
+  capacity: number | null;
+  goingCount: number;
+  projectedGoingCount: number;
+  sample: AttendanceImportRowPreview[];
+  truncated: boolean;
+  warnings: string[];
+};
+
+export type AttendanceImportBatch = {
+  id: string;
+  sourceName: string;
+  counts: AttendanceImportCounts;
+  createdAt: string;
+  invitedAt: string | null;
+  invitationCount: number;
+};
+
+export type AttendanceImportInput = {
+  csvText: string;
+  sourceName?: string;
+  mapping?: AttendanceImportMapping | null;
+  duplicatePolicy?: AttendanceImportDuplicatePolicy;
+  defaultRsvpStatus?: AttendanceImportRsvpStatus;
+};
+
+export function previewAttendanceImport(
+  occurrenceId: string,
+  input: AttendanceImportInput,
+): Promise<AttendanceImportPreview> {
+  return apiFetch(`/api/attendance/occurrences/${occurrenceId}/imports/preview`, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function commitAttendanceImport(
+  occurrenceId: string,
+  input: AttendanceImportInput,
+): Promise<{ batchId: string; counts: AttendanceImportCounts; recipients: number }> {
+  return apiFetch(`/api/attendance/occurrences/${occurrenceId}/imports`, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function sendAttendanceImportInvitations(
+  batchId: string,
+): Promise<{ queued: number; eligible: number; alreadyInvited: number }> {
+  return apiFetch(`/api/attendance/imports/${batchId}/invitations`, { method: 'POST' });
+}
+
+export async function getAttendanceImportBatches(
+  occurrenceId: string,
+): Promise<AttendanceImportBatch[]> {
+  const { batches } = await apiFetch<{ batches: AttendanceImportBatch[] }>(
+    `/api/attendance/occurrences/${occurrenceId}/imports`,
+  );
+  return batches;
+}
+
+export type AttendanceFeedback = {
+  rating: number;
+  comment: string | null;
+  optInFuture: boolean;
+  consentAt: string | null;
+  consentPolicyVersion: string | null;
+  consentUpdatedAt: string;
+  updatedAt: string;
+};
+
+export type AttendanceFeedbackState = {
+  feedback: AttendanceFeedback | null;
+  eligible: boolean;
+};
+
+export type AttendanceFeedbackSummary = {
+  count: number;
+  average: number;
+  optInCount: number;
+  distribution: Record<'1' | '2' | '3' | '4' | '5', number>;
+  comments: { rating: number; comment: string; guestName: string | null; createdAt: string }[];
+};
+
+export function getAttendanceFeedback(
+  registrationId: string,
+  manageToken?: string,
+): Promise<AttendanceFeedbackState> {
+  const query = manageToken ? `?manageToken=${encodeURIComponent(manageToken)}` : '';
+  return apiFetch(`/api/attendance/registrations/${registrationId}/feedback${query}`);
+}
+
+export function submitAttendanceFeedback(
+  registrationId: string,
+  input: {
+    manageToken?: string;
+    rating: number;
+    comment?: string | null;
+    optInFuture?: boolean;
+  },
+): Promise<{ feedback: AttendanceFeedback; eligible: boolean }> {
+  return apiFetch(`/api/attendance/registrations/${registrationId}/feedback`, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export async function getAttendanceFeedbackSummary(
+  occurrenceId: string,
+): Promise<AttendanceFeedbackSummary> {
+  const { summary } = await apiFetch<{ summary: AttendanceFeedbackSummary }>(
+    `/api/attendance/occurrences/${occurrenceId}/feedback`,
+  );
+  return summary;
+}
+
+export async function getNextAttendanceOccurrenceAfter(
+  occurrenceId: string,
+  locale: string = getCurrentLocale(),
+): Promise<AttendanceOccurrence | null> {
+  const { occurrence } = await apiFetch<{ occurrence: AttendanceOccurrence | null }>(
+    `/api/attendance/occurrences/${occurrenceId}/next?locale=${encodeURIComponent(locale)}`,
+  );
+  return occurrence;
+}
+
+export type AttendanceFunnelStep = 'view' | 'start';
+export type AttendanceFunnelSource = 'event_page' | 'embed';
+
+export type AttendanceFunnel = {
+  occurrence: AttendanceOccurrence;
+  counts: { views: number; starts: number; registrations: number; attended: number };
+  rates: { startRate: number; registrationRate: number; attendanceRate: number };
+  instrumentedAt: string | null;
+};
+
+export function recordAttendanceFunnelStep(
+  occurrenceId: string,
+  input: {
+    step: AttendanceFunnelStep;
+    sessionKey: string;
+    source: AttendanceFunnelSource;
+    locale?: string;
+  },
+): Promise<{ ok: true }> {
+  return apiFetch(`/api/attendance/occurrences/${occurrenceId}/funnel`, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export async function getAttendanceFunnel(occurrenceId: string): Promise<AttendanceFunnel> {
+  const { funnel } = await apiFetch<{ funnel: AttendanceFunnel }>(
+    `/api/attendance/occurrences/${occurrenceId}/funnel`,
+  );
+  return funnel;
+}
+
+export type NextEventInvitationResult = {
+  queued: number;
+  eligible: number;
+  skippedNoEmail: number;
+  nextOccurrenceId: string;
+};
+
+export function inviteOptedInGuestsToNextEvent(
+  occurrenceId: string,
+): Promise<NextEventInvitationResult> {
+  return apiFetch(`/api/attendance/occurrences/${occurrenceId}/next-event-invitations`, {
+    method: 'POST',
+  });
+}
+
+/** Whether the queue owner's plan includes website embeds for this date. */
+export async function getAttendanceEmbedStatus(occurrenceId: string): Promise<boolean> {
+  const { enabled } = await apiFetch<{ enabled: boolean }>(
+    `/api/attendance/occurrences/${occurrenceId}/embed`,
+  );
+  return enabled === true;
+}

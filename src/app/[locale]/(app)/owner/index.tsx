@@ -256,13 +256,18 @@ export default function OwnerDashboard() {
             <ThemedText style={styles.greeting}>{profile?.first_name || t('role.owner')}</ThemedText>
           </View>
           <View style={styles.headerActions}>
-            {queues.some((q) => q.mode !== 'attendance') && (
+            {queues.length > 0 && (
               <Button
                 title={t('org.analytics')}
                 variant="secondary"
                 onPress={() => router.push(`${lhref('')}/owner/analytics` as any)}
               />
             )}
+            <Button
+              title={t('webhooks.title')}
+              variant="secondary"
+              onPress={() => router.push(`${lhref('')}/owner/webhooks` as any)}
+            />
             <Button title={t('queue.create')} onPress={() => router.push(`${lhref('')}/queues/create` as any)} />
           </View>
         </View>

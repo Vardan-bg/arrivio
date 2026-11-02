@@ -408,7 +408,7 @@ export default function QueueManageScreen() {
             onPress={() => router.push(`${lhref('')}/owner/queues/${id}/operators` as any)}
           />
           {!modeCfg.occurrences && <DiscoverabilityLink kind="queue" id={id} />}
-          {!organizationId && !modeCfg.occurrences && (
+          {!organizationId && (
             <Button
               title={t('org.analytics')}
               variant="secondary"

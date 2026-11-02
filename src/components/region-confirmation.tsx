@@ -17,9 +17,10 @@ export function RegionConfirmation() {
   const theme = useTheme();
   const pathname = usePathname();
   const isAuthPage = /\/(?:sign-in|sign-up|register)\/?$/.test(pathname);
+  const isEmbed = pathname.split('/').includes('embed');
   const { location, locating, locationError, regionConfirmed, confirmRegion, detectLocation } =
     useLocation();
-  if (locating || regionConfirmed || isAuthPage) return null;
+  if (locating || regionConfirmed || isAuthPage || isEmbed) return null;
   const suggestion = [location.country, location.city].filter(Boolean).join(' / ');
   return (
     <SafeAreaView

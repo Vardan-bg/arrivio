@@ -2,68 +2,68 @@
   "schemaVersion": 1,
   "guides": {
     "create-booking-or-event": {
-      "revision": "d208c98f489cb6583614e57ea3ddfce13e7b02dfcd912a6b04eb98964912302a",
-      "note": "Reviewed: the owner dashboard Analytics entry is now shown only when the account has at least one booking/queue with ticket flow; the creation wizard, scope choices and steps are unchanged."
+      "revision": "4a10ec5f3f55d586252bd9b335e546aa237becfac3b9f190fe444441b1423e49",
+      "note": "Reviewed: the creation wizard is unchanged; the owner dashboard gained a separate Webhooks entry next to Analytics."
     },
     "find-management-page": {
-      "revision": "d5eaa603ba6b89b75a7c9e170e44f71e95fab49f4f331c202ec0671c44791171",
-      "note": "Verified the final management header: Analytics for direct-link ticket queues, hidden for attendance; unlisted queues explain the public link and offer Copy public link. Navigation is unchanged."
+      "revision": "15d34efa2a92d32886d2289972fd0dee88dd802f41034626083a51015fc9b874",
+      "note": "Reviewed: management-page tools are unchanged; the account-level Webhooks screen is reached from the owner dashboard, not from an item page."
     },
     "publish-attendance-page": {
-      "revision": "2a9269987441666246eea2d7924a515fbaa9f3d4114c87d9d89ded85e5b2ff3f",
-      "note": "Reviewed the final management page: attendance never shows ticket Analytics; the copy action in Scope & visibility does not affect the page builder, draft or publish."
+      "revision": "eee768d1b08b9bd618df707b58a87f43391b3c4086f27da5be058ab3341f4a6a",
+      "note": "Reviewed: the page builder, draft save and publish flow are unchanged; only the management header analytics visibility changed."
     },
     "change-attendance-reminders": {
-      "revision": "6f9d49bea9993b5c472272212944fd52746e85a388b82b1c2510dfbbe07ce05e",
-      "note": "Reviewed the final management page: the reminders panel is unchanged and the new analytics/copy actions do not alter settings or delivery."
+      "revision": "9cfc8733a635edb855965c018ed5606b1f65c0614933d9b9dd621e8b34dcfc18",
+      "note": "Reviewed: reminder scheduling, messages and delivery are unchanged; only feedback/webhooks/embed/funnel are packaged as Business features."
     },
     "send-attendance-update": {
-      "revision": "03bbb30cbcff94daa86d24a7a8484337eb31ddbf93c6312186f5217c6e37f8f1",
-      "note": "Reviewed the final management page: the update composer and recipients/delivery behavior are unchanged; only analytics/copy-link entries were added."
+      "revision": "f67bb7af69ef12c91eba7288f190c16cf0ae20a3f71e6984d812db4a633094fc",
+      "note": "Verified: update composer, preview and send are unchanged; funnel and next-event invites are separate actions."
     },
     "book-a-ticket": {
       "revision": "e45eb67457de3c65d76a3beb550140eeaf4b955b3deced1a232704b4552385a8",
       "note": "Reviewed: the booking steps and the book-now entry are unchanged; the share controls sit elsewhere on the queue page."
     },
     "app-overview": {
-      "revision": "d0abf0c7ef9ed75be6fc8d902e1c31be87f167248dc75ea27a3304f07eba407b",
-      "note": "Added a sharing step: verified the Share row on queue/organization/event pages, the native More sheet (native only) and the event-link QR toggle against the current components."
+      "revision": "9a7559537fe20d9be0206da31dceb720e9eac81bbbdceaa4330bc3226ce8889d",
+      "note": "Updated: Business now includes attendance outcomes/funnel, post-event feedback and next-event invitations, signed webhooks, website embeds and team tools; Free keeps CSV guest import."
     },
     "booking-and-attendance": {
       "revision": "72200044ddd2a8a16e3ee6601f5947572e1c89058c964dc22a32eae36907cc76",
       "note": "Reviewed the queue-create and queue-mode changes; booking/attendance guidance and legacy walk-in caution remain accurate."
     },
     "app-roles": {
-      "revision": "1470dd7e89d9ac0c4aeb2c56db979057015fbafa48556fc2dbc2921917097940",
-      "note": "Reviewed: only new share/QR labels were added to en.json; role descriptions and permissions are unchanged."
+      "revision": "479b9deaa3ba5874631f114385b5a5b7bcb5137bf2f549523c05a3294ae8b7a7",
+      "note": "Reviewed: roles and permissions are unchanged; new feature gates follow the queue owner plan, so staff inherit the owner Business feature set."
     },
     "account-and-booking": {
-      "revision": "f534ac1ef70156782e184764096dda9aae95a584dcad2ec83496af831a61b83a",
-      "note": "Reviewed: sharing and structured-data changes do not alter sign-in requirements or the guest RSVP distinction."
+      "revision": "7b7b23e25360f48acf95fcfcec125f178f41d6fe776837aa1cb3a9467d759084",
+      "note": "Reviewed: booking and registration behavior is unchanged; the event page now sends fire-and-forget funnel beacons that cannot affect registration."
     },
     "reset-password": {
       "revision": "70a0bda73abfc275c2d022f2dbbe515c176380f7f016000fb911cca9c9163e4c",
       "note": "Reviewed: the auth screens now explain that business tools are added inside the app; password reset/change behavior is unchanged."
     },
     "cancel-booking": {
-      "revision": "13f0b25d788503d3fbcb29f397dda42a63e74b76b811167a503d02d8a8842ad9",
-      "note": "Reviewed: the new share row/QR on queue and event pages does not change how a booking or RSVP is cancelled."
+      "revision": "60c467d8c2ff05e6bed9e9aa949e1197ae63c4e6149bf437d1754c6b919e685e",
+      "note": "Reviewed: cancellation behavior and navigation are unchanged; funnel view/start tracking is anonymous and failure-tolerant."
     },
     "find-my-bookings": {
       "revision": "ce703c3b6081a4c30a2b23ad76ce99086647b178951ce603cac4aebfc42bc217",
       "note": "Reviewed: My places and the queue ticket section are unchanged; sharing controls added around the queue page do not affect locating a booking."
     },
     "pricing-and-plans": {
-      "revision": "24eb67fd6388eecd7652180de4455700326ffa804ebc27a12cfb5732713b556a",
-      "note": "Reviewed: the account API gained becomeOwner; plan catalog, quote and checkout behavior are unchanged."
+      "revision": "54d46330741fa560a3bf4698b161559391e78d2faeda69fac1c497ff97d895e8",
+      "note": "Reviewed: plans, prices, region selection and payment behavior are unchanged; the region prompt only additionally skips embed pages."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
       "note": "Reviewed merged synchronization stop and resume; saved language preference behavior remains unchanged."
     },
     "support-history": {
-      "revision": "dca4b458a7ca7a6c9ebf74b8555b9f6b9c8733dcb2eb3769c89e4f28b55153cb",
-      "note": "Re-read after the native chat failure-classification change: only the thrown reason codes differ (Expo Go, missing module, restart required). Account continuity token, automatic email prefill and session reset behavior are untouched, so the explanation still matches."
+      "revision": "d92842e2ec5d78e3aacfae1084f5de1e566882b1ad5c652b58444f4f613487d4",
+      "note": "Reviewed: the support bubble now also stays off embed pages; conversation history, account sync and support behavior on normal pages are unchanged."
     },
     "editorial-events": {
       "revision": "6600329a93676f57e6fe14444c109bd30ba53faa01556817b7643e10173e6c80",
@@ -78,12 +78,36 @@
       "note": "Reviewed: completeOAuth can apply the owner-signup intent on the same account; deletion behavior and its typed confirmation are unchanged."
     },
     "view-analytics": {
-      "revision": "abb4ac45aacb841a52bbbf95a5819a07e3ae441b748ebea3f77e270384db18c6",
-      "note": "Reviewed the final report component: failed silent refreshes keep the last good report; first-load failures show not found. Scope, gates and period behavior are unchanged."
+      "revision": "d19fc08cb720a0ebebbeb2c8c6674d74e8bafe8d3fd1bf9d56885c949b25cdd1",
+      "note": "Verified: analytics report and period behavior are unchanged; the owner dashboard gained a separate Webhooks button."
+    },
+    "import-attendance-participants": {
+      "revision": "3b35aafb26275c0bfc94187a86f708706b049a0c8b3c5185cad386766cc41207",
+      "note": "Verified: CSV guest import and imported invitations remain in Free; no paid plan is required for migration."
+    },
+    "give-attendance-feedback": {
+      "revision": "1b6220a56481b87a8b9e830f591dbdfa053ecebaf2c48ebb251d964314af9483",
+      "note": "Verified: feedback remains available to checked-in guests only on Business events; Free events hide the form and reject submission."
+    },
+    "review-attendance-feedback": {
+      "revision": "23822b281c78c223e542941c67a1a17aec9cad72c05bd77b9efed1367b577cf7",
+      "note": "Verified: owner feedback report and next-event invitations are Business-only; Free owners see the upgrade path and get premium_required."
+    },
+    "manage-webhooks": {
+      "revision": "29a11f8effe3b509ea885b18968874377d861728ea4ad4777187528b214daa23",
+      "note": "Verified: webhook routes and delivery enqueue require Business; Free owners get premium_required and see the upgrade path."
+    },
+    "embed-attendance-registration": {
+      "revision": "98f2600d8a6e55029a9618b8f8f0c88be48350ad833f878e7ff092b11812b459",
+      "note": "Verified: website embeds are Business-only; the public embed status returns enabled:false for Free and the settings screen shows the upgrade path."
+    },
+    "review-attendance-funnel": {
+      "revision": "ddda9217039ccbf7f36eed457e4304b2649a293aecb0d16642ec75d0af8e2b95",
+      "note": "Verified: the registration funnel is Business-only; Free funnel beacons/report return premium_required and the report shows the upgrade path."
     }
   },
   "product": {
-    "revision": "a50870308ad089fe0dccdfc7524b95213319b83795a2599b3f56826c323b8de9",
-    "note": "Reviewed the share/SEO slice: structured data now uses the 1200x630 cover render URL with width/height, Share rows were added to queue/organization pages, a native system-share action and an event-link QR were added. No other user workflow changed."
+    "revision": "b179f9e30108bb6d16eaac201495771f31b91ee44b091027ac4fcf87d647c0c5",
+    "note": "Reviewed subscription packaging: Free keeps CSV guest import and core booking; Business/Premium gains attendance outcomes and funnel, post-event feedback + next-event invitations, signed webhooks and website embeds. Gates use the queue owner plan, and all subscription-facing copy/plan feature lists were updated."
   }
 }

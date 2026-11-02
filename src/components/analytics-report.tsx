@@ -102,7 +102,9 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.loading')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.loading')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
@@ -110,18 +112,30 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
   if ((orgId && !org) || !free) {
     return (
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-        <ThemedView style={styles.center}><ThemedText>{t('common.notFound')}</ThemedText></ThemedView>
+        <ThemedView style={styles.center}>
+          <ThemedText>{t('common.notFound')}</ThemedText>
+        </ThemedView>
       </SafeAreaView>
     );
   }
 
   const p = premium;
+  const attendance = p?.attendance ?? null;
+  const averageArrival = attendance?.arrival.averageOffsetMinutes ?? null;
+  const maxArrival = Math.max(
+    1,
+    ...(attendance?.arrival.buckets.map((bucket) => bucket.count) ?? []),
+  );
 
   return (
     <RequireRole role="owner">
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: t('org.analytics') }} />
-        <RefreshableScrollView contentContainerStyle={styles.scroll} refreshing={refreshing} onRefresh={onRefresh}>
+        <RefreshableScrollView
+          contentContainerStyle={styles.scroll}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+        >
           {/* Period selector */}
           <Segmented
             options={PERIODS.map((v) => ({ value: v, label: periodLabel(v) }))}
@@ -130,7 +144,9 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
           />
 
           {/* === OVERVIEW === */}
-          <ThemedText type="title" style={{ marginTop: Spacing.two }}>{t('org.analyticsFreeTitle')}</ThemedText>
+          <ThemedText type="title" style={{ marginTop: Spacing.two }}>
+            {t('org.analyticsFreeTitle')}
+          </ThemedText>
           {!orgId && (
             <ThemedText type="small" themeColor="textSecondary">
               {t('org.analyticsAccountScope')}
@@ -139,16 +155,30 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
 
           <ThemedView style={[styles.section, { borderColor: theme.border }]}>
             <ThemedText type="subtitle">{t('org.queueSummary')}</ThemedText>
-            <ThemedText type="small">{t('org.totalQueues', { count: free.queues.total })}</ThemedText>
+            <ThemedText type="small">
+              {t('org.totalQueues', { count: free.queues.total })}
+            </ThemedText>
             <ThemedView style={styles.statRow}>
-              <ThemedText type="small">{t('org.activeQueues', { count: free.queues.active })}</ThemedText>
-              <ThemedText type="small">{t('org.pausedQueues', { count: free.queues.paused })}</ThemedText>
-              <ThemedText type="small">{t('org.closedQueues', { count: free.queues.closed })}</ThemedText>
+              <ThemedText type="small">
+                {t('org.activeQueues', { count: free.queues.active })}
+              </ThemedText>
+              <ThemedText type="small">
+                {t('org.pausedQueues', { count: free.queues.paused })}
+              </ThemedText>
+              <ThemedText type="small">
+                {t('org.closedQueues', { count: free.queues.closed })}
+              </ThemedText>
             </ThemedView>
             <ThemedView style={styles.statRow}>
-              <ThemedText type="small">{t('org.modeQueue')}: {free.queues.byMode.queue}</ThemedText>
-              <ThemedText type="small">{t('org.modeBooking')}: {free.queues.byMode.booking}</ThemedText>
-              <ThemedText type="small">{t('org.modeAttendance')}: {free.queues.byMode.attendance}</ThemedText>
+              <ThemedText type="small">
+                {t('org.modeQueue')}: {free.queues.byMode.queue}
+              </ThemedText>
+              <ThemedText type="small">
+                {t('org.modeBooking')}: {free.queues.byMode.booking}
+              </ThemedText>
+              <ThemedText type="small">
+                {t('org.modeAttendance')}: {free.queues.byMode.attendance}
+              </ThemedText>
             </ThemedView>
           </ThemedView>
 
@@ -190,7 +220,9 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
               <ThemedText type="subtitle">{t('org.topQueues')}</ThemedText>
               {free.topQueues.map((q) => (
                 <ThemedView key={q.id} style={styles.detailRow}>
-                  <ThemedText type="small" style={{ flex: 1 }} numberOfLines={1}>{q.name}</ThemedText>
+                  <ThemedText type="small" style={{ flex: 1 }} numberOfLines={1}>
+                    {q.name}
+                  </ThemedText>
                   <ThemedText type="smallBold">
                     {t('org.ticketCount', { count: q.tickets })}
                   </ThemedText>
@@ -202,8 +234,112 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
           {/* === PREMIUM SECTION === */}
           {isPremium && p ? (
             <>
-              <ThemedText type="title" style={{ marginTop: Spacing.four }}>{t('org.analyticsPremiumTitle')}</ThemedText>
-              <ThemedText type="small" style={{ marginBottom: Spacing.one }}>{periodLabel(p.period)}</ThemedText>
+              <ThemedText type="title" style={{ marginTop: Spacing.four }}>
+                {t('org.analyticsPremiumTitle')}
+              </ThemedText>
+              <ThemedText type="small" style={{ marginBottom: Spacing.one }}>
+                {periodLabel(p.period)}
+              </ThemedText>
+
+              {attendance && attendance.occurrences > 0 && (
+                <ThemedView style={[styles.section, { borderColor: theme.border }]}>
+                  <ThemedText type="subtitle">{t('org.attendanceOutcomes')}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('org.attendanceOutcomesHelp')}
+                  </ThemedText>
+                  <ThemedView style={styles.statsRow}>
+                    <ThemedView style={[styles.statCard, { borderColor: theme.border }]}>
+                      <ThemedText type="small">{t('org.showUpRate')}</ThemedText>
+                      <ThemedText type="subtitle">{ratePercent(attendance.showUpRate)}%</ThemedText>
+                    </ThemedView>
+                    <ThemedView style={[styles.statCard, { borderColor: theme.border }]}>
+                      <ThemedText type="small">{t('org.waitlistRecovered')}</ThemedText>
+                      <ThemedText type="subtitle">{attendance.waitlist.promoted}</ThemedText>
+                    </ThemedView>
+                    <ThemedView style={[styles.statCard, { borderColor: theme.border }]}>
+                      <ThemedText type="small">{t('org.endedDates')}</ThemedText>
+                      <ThemedText type="subtitle">{attendance.occurrences}</ThemedText>
+                    </ThemedView>
+                  </ThemedView>
+                  <ThemedText type="small">
+                    {t('org.showUpDetail', {
+                      attended: attendance.attended,
+                      confirmed: attendance.confirmed,
+                      notAttended: attendance.notAttended,
+                    })}
+                  </ThemedText>
+                  <ThemedText type="smallBold">{t('org.waitlistRecovery')}</ThemedText>
+                  <ThemedText type="small">
+                    {t('org.waitlistRecoveryDetail', {
+                      waiting: attendance.waitlist.stillWaiting,
+                      rate: ratePercent(attendance.waitlist.recoveryRate),
+                      attended: attendance.waitlist.attendedAfterPromotion,
+                    })}
+                  </ThemedText>
+
+                  <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>
+                    {t('org.arrival')}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('org.arrivalHelp')}
+                  </ThemedText>
+                  <ThemedView style={styles.statRow}>
+                    <ThemedText type="small">
+                      {t('org.arrivalEarly')}: {attendance.arrival.early}
+                    </ThemedText>
+                    <ThemedText type="small">
+                      {t('org.arrivalOnTime')}: {attendance.arrival.onTime}
+                    </ThemedText>
+                    <ThemedText type="small">
+                      {t('org.arrivalLate')}: {attendance.arrival.late}
+                    </ThemedText>
+                  </ThemedView>
+                  {averageArrival !== null && (
+                    <ThemedText type="small">
+                      {averageArrival === 0
+                        ? t('org.arrivalAverageAtStart')
+                        : t(
+                            averageArrival < 0
+                              ? 'org.arrivalAverageEarly'
+                              : 'org.arrivalAverageLate',
+                            {
+                              minutes: Math.abs(averageArrival),
+                            },
+                          )}
+                    </ThemedText>
+                  )}
+                  {attendance.arrival.buckets.map((bucket) => (
+                    <ThemedView key={bucket.key} style={styles.trendRow}>
+                      <ThemedText type="small" style={styles.arrivalLabel}>
+                        {t(`org.arrivalBucket.${bucket.key}`)}
+                      </ThemedText>
+                      <ThemedView style={[styles.arrivalTrack, { backgroundColor: theme.border }]}>
+                        <ThemedView
+                          style={[
+                            styles.bar,
+                            {
+                              width: bucket.count
+                                ? `${Math.max(2, (bucket.count / maxArrival) * 100)}%`
+                                : 0,
+                              backgroundColor: theme.primary,
+                            },
+                          ]}
+                        />
+                      </ThemedView>
+                      <ThemedText type="smallBold">{bucket.count}</ThemedText>
+                    </ThemedView>
+                  ))}
+                </ThemedView>
+              )}
+
+              {attendance && attendance.occurrences === 0 && free.queues.byMode.attendance > 0 && (
+                <ThemedView style={[styles.section, { borderColor: theme.border }]}>
+                  <ThemedText type="subtitle">{t('org.attendanceOutcomes')}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('org.attendanceOutcomesEmpty')}
+                  </ThemedText>
+                </ThemedView>
+              )}
 
               {/* Financial summary */}
               <ThemedView style={styles.statsRow}>
@@ -235,22 +371,47 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
               {/* Trend chart */}
               {p.trends.daily.filter((d) => d.tickets > 0 || d.revenue > 0).length > 0 && (
                 <ThemedView style={[styles.section, { borderColor: theme.border }]}>
-                  <ThemedText type="subtitle">{t('org.dailyTrend')} ({periodLabel(p.period)})</ThemedText>
-                  {p.trends.daily.filter((d) => d.tickets > 0 || d.revenue > 0).slice(-30).map((d) => (
-                    <ThemedView key={d.date} style={styles.trendRow}>
-                      <ThemedText type="small">{d.date.length > 7 ? d.date.slice(5) : d.date}</ThemedText>
-                      <ThemedView style={{ flex: 1, flexDirection: 'row', gap: Spacing.two, alignItems: 'center', justifyContent: 'flex-end' }}>
-                        <ThemedView style={[styles.bar, { width: Math.max(4, d.tickets * 8), backgroundColor: theme.textSecondary }]} />
-                        <ThemedText type="small">{d.tickets}</ThemedText>
-                        <ThemedText type="small">${d.revenue.toFixed(0)}</ThemedText>
+                  <ThemedText type="subtitle">
+                    {t('org.dailyTrend')} ({periodLabel(p.period)})
+                  </ThemedText>
+                  {p.trends.daily
+                    .filter((d) => d.tickets > 0 || d.revenue > 0)
+                    .slice(-30)
+                    .map((d) => (
+                      <ThemedView key={d.date} style={styles.trendRow}>
+                        <ThemedText type="small">
+                          {d.date.length > 7 ? d.date.slice(5) : d.date}
+                        </ThemedText>
+                        <ThemedView
+                          style={{
+                            flex: 1,
+                            flexDirection: 'row',
+                            gap: Spacing.two,
+                            alignItems: 'center',
+                            justifyContent: 'flex-end',
+                          }}
+                        >
+                          <ThemedView
+                            style={[
+                              styles.bar,
+                              {
+                                width: Math.max(4, d.tickets * 8),
+                                backgroundColor: theme.textSecondary,
+                              },
+                            ]}
+                          />
+                          <ThemedText type="small">{d.tickets}</ThemedText>
+                          <ThemedText type="small">${d.revenue.toFixed(0)}</ThemedText>
+                        </ThemedView>
                       </ThemedView>
-                    </ThemedView>
-                  ))}
+                    ))}
                 </ThemedView>
               )}
 
               {/* === PER-QUEUE DETAILS === */}
-              <ThemedText type="title" style={{ marginTop: Spacing.four }}>{t('org.busiestQueues')}</ThemedText>
+              <ThemedText type="title" style={{ marginTop: Spacing.four }}>
+                {t('org.busiestQueues')}
+              </ThemedText>
 
               {p.queueDetails.map((qd) => {
                 const key = `q-${qd.id}`;
@@ -263,9 +424,12 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
                     </Pressable>
 
                     <ThemedView style={styles.statRow}>
-                      <ThemedText type="small">{t('org.ticketStatusAll', { count: qd.ticketStats.total })}</ThemedText>
                       <ThemedText type="small">
-                        {t('org.statusCompleted')}: {qd.performance.completed}/{qd.ticketStats.total} ({ratePercent(qd.performance.completionRate)}%)
+                        {t('org.ticketStatusAll', { count: qd.ticketStats.total })}
+                      </ThemedText>
+                      <ThemedText type="small">
+                        {t('org.statusCompleted')}: {qd.performance.completed}/
+                        {qd.ticketStats.total} ({ratePercent(qd.performance.completionRate)}%)
                       </ThemedText>
                     </ThemedView>
                     <ThemedText type="small">
@@ -279,7 +443,9 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
 
                     {isOpen && (
                       <ThemedView style={styles.queueDetails}>
-                        <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>{t('org.ticketStatus')}</ThemedText>
+                        <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>
+                          {t('org.ticketStatus')}
+                        </ThemedText>
                         <ThemedView style={styles.ticketGrid}>
                           <ThemedView style={styles.ticketCell}>
                             <ThemedText type="smallBold">{qd.ticketStats.waiting}</ThemedText>
@@ -305,11 +471,17 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
 
                         {qd.assignments.length > 0 && (
                           <>
-                            <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>{t('org.assignmentPopularity')}</ThemedText>
+                            <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>
+                              {t('org.assignmentPopularity')}
+                            </ThemedText>
                             {qd.assignments.map((a) => (
                               <ThemedView key={a.id} style={styles.detailRow}>
-                                <ThemedText type="small" style={{ flex: 1 }}>{a.name}</ThemedText>
-                                <ThemedText type="smallBold">{t('org.ticketCount', { count: a.tickets })}</ThemedText>
+                                <ThemedText type="small" style={{ flex: 1 }}>
+                                  {a.name}
+                                </ThemedText>
+                                <ThemedText type="smallBold">
+                                  {t('org.ticketCount', { count: a.tickets })}
+                                </ThemedText>
                               </ThemedView>
                             ))}
                           </>
@@ -317,11 +489,17 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
 
                         {qd.operators.length > 0 && (
                           <>
-                            <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>{t('org.operatorWorkload')}</ThemedText>
-                            <ThemedText type="small">{t('operations.room.legacyParticipationHelp')}</ThemedText>
+                            <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>
+                              {t('org.operatorWorkload')}
+                            </ThemedText>
+                            <ThemedText type="small">
+                              {t('operations.room.legacyParticipationHelp')}
+                            </ThemedText>
                             {qd.operators.map((op) => (
                               <ThemedView key={op.operatorId} style={styles.detailRow}>
-                                <ThemedText type="small" style={{ flex: 1 }}>{op.name}</ThemedText>
+                                <ThemedText type="small" style={{ flex: 1 }}>
+                                  {op.name}
+                                </ThemedText>
                                 <ThemedText type="smallBold">{op.ticketsHandled ?? '—'}</ThemedText>
                               </ThemedView>
                             ))}
@@ -336,10 +514,14 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
               {/* Global assignments */}
               {p.globalAssignments.length > 0 && (
                 <ThemedView style={[styles.section, { borderColor: theme.border }]}>
-                  <ThemedText type="subtitle">🌐 {t('org.assignmentPopularity')} (Global)</ThemedText>
+                  <ThemedText type="subtitle">
+                    🌐 {t('org.assignmentPopularity')} (Global)
+                  </ThemedText>
                   {p.globalAssignments.map((a) => (
                     <ThemedView key={a.id} style={styles.detailRow}>
-                      <ThemedText type="small" style={{ flex: 1 }}>{a.name}</ThemedText>
+                      <ThemedText type="small" style={{ flex: 1 }}>
+                        {a.name}
+                      </ThemedText>
                       <ThemedText type="smallBold">
                         {t('org.ticketCount', { count: a.tickets })} · {a.operatorCount}
                       </ThemedText>
@@ -352,13 +534,13 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
 
           {/* Premium upgrade prompt */}
           {!isPremium && (
-            <ThemedView style={[styles.section, { borderColor: theme.border, alignItems: 'center' }]}>
+            <ThemedView
+              style={[styles.section, { borderColor: theme.border, alignItems: 'center' }]}
+            >
               <ThemedText style={{ textAlign: 'center' }}>{t('org.analyticsPremium')}</ThemedText>
               <Button
                 title={t('org.upgrade')}
-                onPress={() =>
-                  router.push(`${lhref('')}/account/subscription?kind=owner` as never)
-                }
+                onPress={() => router.push(`${lhref('')}/account/subscription?kind=owner` as never)}
               />
             </ThemedView>
           )}
@@ -370,7 +552,13 @@ export function AnalyticsReport({ orgId }: { orgId?: string }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.four,
+  },
   scroll: { padding: Spacing.four, gap: Spacing.two, ...contentColumn() },
   section: {
     padding: Spacing.three,
@@ -433,6 +621,8 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
     paddingVertical: 2,
   },
+  arrivalLabel: { width: 132 },
+  arrivalTrack: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },
   bar: {
     height: 8,
     borderRadius: 4,

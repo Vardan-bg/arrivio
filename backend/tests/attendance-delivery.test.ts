@@ -110,6 +110,74 @@ describe('durable attendance delivery', () => {
     expect(send.mock.calls[0][0]).toEqual(send.mock.calls[1][0]);
   });
 
+  it('sends the explicit import invitation without a confirmation or reminder', async () => {
+    const id = await occurrence();
+    const app = await getApp();
+    const imported = await app.inject({
+      method: 'POST',
+      url: `/api/attendance/occurrences/${id}/imports`,
+      headers: auth(owner.token),
+      payload: { csvText: 'Name,Email\nImported Guest,import-guest@attndio.test\n' },
+    });
+    expect(imported.statusCode, imported.body).toBe(200);
+    const batchId = imported.json().batchId as string;
+    const invitations = await app.inject({
+      method: 'POST',
+      url: `/api/attendance/imports/${batchId}/invitations`,
+      headers: auth(owner.token),
+      payload: {},
+    });
+    expect(invitations.statusCode, invitations.body).toBe(200);
+    expect(invitations.json().queued).toBe(1);
+    const [confirmations] = await sql<{ count: number }[]>`
+      select count(*)::int as count from notifications
+      where attendance_occurrence_id = ${id} and type = 'attendance_confirmation'`;
+    expect(confirmations.count).toBe(0);
+    const result = await dispatchAttendancePending(new Date());
+    expect(result.sent).toBe(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    const mail = send.mock.calls[0][0];
+    expect(mail.subject).toContain('Guest list invitation');
+    expect(mail.html).toContain(`/en/events/${id}`);
+  });
+
+  it('renders a consent-based next-event invitation with the next event link', async () => {
+    const sourceId = await occurrence();
+    const registration = await guest(
+      sourceId,
+      `next-event-${Date.now()}@attndio.test`,
+    );
+    await sql`update attendance_registrations set guest_locale = 'en'
+      where id = ${registration.registration.id}`;
+    // The real trigger is a finished event inviting guests to the next one.
+    await sql`update attendance_occurrences
+      set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour'
+      where id = ${sourceId}`;
+    const nextId = await occurrence();
+    await sql`delete from notifications where attendance_occurrence_id in (${sourceId}, ${nextId})`;
+    await sql`
+      insert into notifications (
+        recipient_email, recipient_locale, type, channel, dedupe_key, data,
+        attendance_registration_id, attendance_occurrence_id, occurrence_version,
+        registration_version, scheduled_at, status, delivery_scope
+      ) values (
+        ${`next-event-${Date.now()}@attndio.test`}, 'en', 'attendance_next_event_invite', 'email',
+        ${`next-event-test-${Date.now()}`},
+        ${JSON.stringify({ type: 'attendance_next_event_invite', nextOccurrenceId: nextId })},
+        ${registration.registration.id}, ${sourceId},
+        (select message_version from attendance_occurrences where id = ${sourceId}),
+        (select message_version from attendance_registrations where id = ${registration.registration.id}),
+        now(), 'scheduled',
+        (select delivery_scope from attendance_occurrences where id = ${sourceId})
+      )`;
+    const result = await dispatchAttendancePending(new Date(Date.now() + 60_000));
+    expect(result.sent).toBe(1);
+    const mail = send.mock.calls[0][0];
+    expect(mail.subject).toContain('Next event invitation');
+    expect(mail.html).toContain(`/en/events/${nextId}`);
+    expect(mail.html).toContain('Delivery workshop');
+  });
+
   it('keeps suppressed mail retryable without consuming delivery attempts', async () => {
     const id = await occurrence();
     await guest(id);
