@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -7,24 +7,36 @@ import { apiFetch, ApiError } from '@/lib/api-client';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 
+type OtherShift = {
+  id: string;
+  scope: 'orgs' | 'queues';
+  scopeId: string;
+  serving: boolean;
+  stale?: boolean;
+};
+type ShiftState = { shift: Shift | null; otherShift?: OtherShift | null };
 type Shift = { id: string; available: boolean; serving?: boolean };
 
 export function OperatorShiftControls({
   queueId,
   refreshKey,
+  onAvailabilityChange,
 }: {
   queueId: string;
   refreshKey?: unknown;
+  onAvailabilityChange?: (available: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [shift, setShift] = useState<Shift | null>(null);
+  const [otherShift, setOtherShift] = useState<OtherShift | null>(null);
   const [busy, setBusy] = useState(true);
   const [known, setKnown] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const path = `/api/queues/${queueId}/operations/shift`;
   const load = useCallback(async () => {
-    const data = await apiFetch<{ shift: Shift | null }>(path);
+    const data = await apiFetch<ShiftState>(path);
     setShift(data.shift);
+    setOtherShift(data.otherShift ?? null);
     setKnown(true);
   }, [path]);
   useFocusEffect(
@@ -33,10 +45,11 @@ export function OperatorShiftControls({
       setBusy(true);
       setKnown(false);
       setError(null);
-      void apiFetch<{ shift: Shift | null }>(path)
+      void apiFetch<ShiftState>(path)
         .then((data) => {
           if (active) {
             setShift(data.shift);
+            setOtherShift(data.otherShift ?? null);
             setKnown(true);
           }
         })
@@ -53,6 +66,28 @@ export function OperatorShiftControls({
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [path, refreshKey]),
   );
+  useEffect(() => {
+    onAvailabilityChange?.(known && !busy && !!shift?.available);
+  }, [known, busy, shift, onAvailabilityChange]);
+  async function endPrevious() {
+    if (!otherShift) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/${otherShift.scope}/${otherShift.scopeId}/operations/shift`, {
+        method: 'POST',
+        body: { action: 'end' },
+      });
+      await load();
+    } catch (error) {
+      setError(
+        error instanceof ApiError && error.code === 'operator_serving' ? 'serving' : 'failed',
+      );
+      await load().catch(() => setKnown(false));
+    } finally {
+      setBusy(false);
+    }
+  }
   async function change(action: 'start' | 'pause' | 'resume' | 'end') {
     setBusy(true);
     setError(null);
@@ -95,13 +130,28 @@ export function OperatorShiftControls({
           }}
         />
       )}
+      {otherShift?.stale ? (
+        <ThemedText>
+          {t(otherShift.serving ? 'operations.shift.serving' : 'operations.shift.stale')}
+        </ThemedText>
+      ) : null}
       {known && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {!shift ? (
+          {otherShift && !otherShift.stale ? (
+            <>
+              <ThemedText>{t('operations.shift.otherScope')}</ThemedText>
+              {otherShift.serving ? <ThemedText>{t('operations.shift.serving')}</ThemedText> : null}
+              <Button
+                title={t('operations.shift.endPrevious')}
+                disabled={busy || otherShift.serving}
+                onPress={() => void endPrevious()}
+              />
+            </>
+          ) : !shift ? (
             <Button
               title={t('operations.shift.start')}
               icon={Play}
-              disabled={busy}
+              disabled={busy || otherShift?.serving}
               onPress={() => void change('start')}
             />
           ) : (

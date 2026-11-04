@@ -160,9 +160,11 @@ export async function updateTicketStatus(
         await tx`select 1 from operator_assignments where operator_id=${userId} and assignment_id=${current.assignment_id}`;
       if (!link) return { result: null, notifies: [], ineligible: true };
     }
-    if (status === 'in_progress') {
+    if (status === 'in_progress' || (status === 'called' && staffRole !== 'monitor')) {
       const shiftError = await serviceShiftError(tx, ticket.queue_id, userId);
       if (shiftError) return { result: null, notifies: [], shiftError };
+    }
+    if (status === 'in_progress') {
       const [open] =
         await tx`select ticket_id from operations_service_sessions where operator_id=${userId} and ended_at is null`;
       if (open && open.ticket_id !== ticketId) return { result: null, notifies: [], busy: true };

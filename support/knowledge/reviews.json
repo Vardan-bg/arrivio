@@ -26,16 +26,16 @@
       "note": "Reviewed: the booking steps and the book-now entry are unchanged; the share controls sit elsewhere on the queue page."
     },
     "app-overview": {
-      "revision": "f5ac7bd6d79b355732bc006fa2698551204f69bad6ba9d4dea093ba32c7d5aad",
-      "note": "Terminal touch layout and two labels change; public product overview remains accurate."
+      "revision": "838c38f4d5556e15910ca0b97a7904b6ef04bb19650261e9d88f5e5783927dba",
+      "note": "Lazy stale-shift rollover is an operator workflow change; public overview remains accurate."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "6924dc1761be95a579696b93a93b1331e11ca6da29e6b5325d834f830b06b150",
-      "note": "Shared terminal layout and touch targets changed; account roles, device scopes and lifetime unchanged."
+      "revision": "58f64e5194ce6f7434bef4696696a47c4166db0de1124ded83f61d3c3c0c2245",
+      "note": "Reviewed request-time 24-hour shift rollover inside the existing operator lock and transaction. Active service prevents rollover; newer shifts require explicit end. Updated instructions."
     },
     "account-and-booking": {
       "revision": "7b7b23e25360f48acf95fcfcec125f178f41d6fe776837aa1cb3a9467d759084",
@@ -46,8 +46,8 @@
       "note": "Verified the reset/change flow. Added a guard so a reset token for a soft-deleted account returns invalid_token and is not consumed; normal password reset is unchanged."
     },
     "cancel-booking": {
-      "revision": "66edd1b02407b4e6d56f89d2f13239d81ac24a4794bcec5d57bf2f28ad55eb97",
-      "note": "Ticket library only accepts null expiry for device admission; cancellation unchanged."
+      "revision": "24d69ff8670dc6bdee90e0a6c27b5abcc48584a1b1b915bebcb94d5e439912a3",
+      "note": "Reviewed ticket transition diff: calls now require an available scoped shift; cancellation paths unchanged."
     },
     "find-my-bookings": {
       "revision": "95cd8b9f02053c7bc68a9ff7c2eaf6fcd6b3f80ee6551cead615402d2a640738",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "c78f945bf7b1fd90fa63ca18911fae9d838b726d19544bc508d91b1d35cbbff6",
-    "note": "Confirmed final narrow-screen hint typography and unchanged operational behavior."
+    "revision": "efead5f85db8c6ea30c7ed64d053210572ccf428d3a4a7dce3dc5da80e87c58b",
+    "note": "Final scope: start request closes own shift older than 24 hours only when no service is open; no workers, scheduled tasks or schema changes. UI prevents off-shift calls and backend enforces available scope for calls and service start."
   }
 }

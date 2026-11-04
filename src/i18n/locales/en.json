@@ -2031,7 +2031,9 @@
       "failed": "Unable to update shift. Please try again.",
       "serving": "Finish the current service before pausing or ending your shift.",
       "otherScope": "End your shift in the other organization or standalone queue first.",
-      "serviceFailed": "Unable to update the ticket. Refresh and try again."
+      "serviceFailed": "Unable to update the ticket. Refresh and try again.",
+      "endPrevious": "End previous shift",
+      "stale": "Your previous shift is over 24 hours old. Starting here will close it automatically."
     },
     "scenario": {
       "chartSummary": "Estimated waiting tickets. Peak: {{maximum}}. Dashed: same staffing. Solid: your changes.",

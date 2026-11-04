@@ -40,7 +40,23 @@ export async function operationsRoutes(app: FastifyInstance) {
           await sql`select s.*, exists(select 1 from operator_availability a where a.shift_id=s.id and a.ended_at is null) available,
           exists(select 1 from operations_service_sessions ss where ss.operator_id=s.operator_id and ss.ended_at is null) serving
         from operator_shifts s where (org_id=${orgId} or (org_id is null and queue_id=${req.params.orgId})) and operator_id=${req.userId} and ended_at is null`;
-        return { shift: shift ?? null };
+        const [other] = shift
+          ? []
+          : await sql`select s.id,s.org_id,s.queue_id,s.started_at < now() - interval '24 hours' stale,
+          exists(select 1 from operations_service_sessions ss where ss.operator_id=s.operator_id and ss.ended_at is null) serving
+          from operator_shifts s where operator_id=${req.userId} and ended_at is null limit 1`;
+        return {
+          shift: shift ?? null,
+          otherShift: other
+            ? {
+                id: other.id,
+                scope: other.org_id ? 'orgs' : 'queues',
+                scopeId: other.org_id ?? other.queue_id,
+                serving: other.serving,
+                stale: other.stale,
+              }
+            : null,
+        };
       },
     );
     app.post<{
@@ -71,8 +87,17 @@ export async function operationsRoutes(app: FastifyInstance) {
           return reply.code(403).send({ error: 'forbidden' });
         const result = await sql.begin(async (tx) => {
           await tx`select pg_advisory_xact_lock(hashtextextended(${`shift:${req.userId}`},0))`;
-          const [shift] =
-            await tx`select * from operator_shifts where operator_id=${req.userId} and ended_at is null for update`;
+          const [activeShift] =
+            await tx`select *, started_at < now() - interval '24 hours' stale from operator_shifts where operator_id=${req.userId} and ended_at is null for update`;
+          let shift: typeof activeShift | undefined = activeShift;
+          if (action === 'start' && shift?.stale) {
+            const [serving] =
+              await tx`select 1 from operations_service_sessions where operator_id=${req.userId} and ended_at is null`;
+            if (serving) return { error: 'operator_serving' };
+            await tx`update operator_availability set ended_at=clock_timestamp() where shift_id=${shift.id} and ended_at is null`;
+            await tx`update operator_shifts set ended_at=clock_timestamp() where id=${shift.id}`;
+            shift = undefined;
+          }
           if (shift && (shift.org_id !== orgId || shift.queue_id !== queueId))
             return { error: 'shift_other_organization' };
           if (!shift && action !== 'start') return { error: 'shift_not_started' };

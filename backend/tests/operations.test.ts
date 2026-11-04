@@ -395,6 +395,11 @@ describe('Operations Room foundation', () => {
         })
       ).json().error,
     ).toBe('shift_paused');
+    const pausedCall = await request('POST', `/api/tickets/${ticket.id}/status`, ownerToken, {
+      status: 'called',
+    });
+    expect(pausedCall.statusCode).toBe(409);
+    expect(pausedCall.json().error).toBe('shift_paused');
     await request('POST', url() + '/shift', ownerToken, { action: 'resume' });
     const start = await request('POST', `/api/tickets/${ticket.id}/status`, ownerToken, {
       status: 'in_progress',
@@ -485,6 +490,47 @@ describe('Operations Room foundation', () => {
       await request('POST', url() + '/shift', ownerToken, { action: 'end' });
     } else expect(shift).toBeNull();
   });
+  it('replaces a shift older than 24 hours on start, but never interrupts active service', async () => {
+    const actor = await createUser(`stale-shift-${Date.now()}@attndio.test`, { isOwner: true });
+    ids.userIds.push(actor.id);
+    const token = await login(actor.email);
+    const first = await createQueue(null, actor.id, { name: 'Previous workplace', mode: 'queue' });
+    const second = await createQueue(null, actor.id, { name: 'New workplace', mode: 'queue' });
+    ids.queueIds.push(first.id, second.id);
+    const [old] =
+      await sql`insert into operator_shifts(queue_id,operator_id,started_at) values(${first.id},${actor.id},now()-interval '2 days') returning id,started_at`;
+    await sql`insert into operator_availability(shift_id,started_at) values(${old.id},${old.started_at})`;
+    const path = `/api/queues/${second.id}/operations/shift`;
+    expect((await request('GET', path, token)).json().otherShift).toMatchObject({
+      stale: true,
+      serving: false,
+    });
+    const [ticket] =
+      await sql`insert into tickets(queue_id,user_id) values(${first.id},null) returning id`;
+    expect(
+      (await request('POST', `/api/tickets/${ticket.id}/status`, token, { status: 'in_progress' }))
+        .statusCode,
+    ).toBe(200);
+    expect((await request('POST', path, token, { action: 'start' })).json().error).toBe(
+      'operator_serving',
+    );
+    expect(
+      (await sql`select ended_at from operator_shifts where id=${old.id}`)[0].ended_at,
+    ).toBeNull();
+    await request('POST', `/api/tickets/${ticket.id}/status`, token, { status: 'completed' });
+    expect((await request('POST', path, token, { action: 'start' })).statusCode).toBe(200);
+    expect(
+      (await sql`select ended_at from operator_shifts where id=${old.id}`)[0].ended_at,
+    ).not.toBeNull();
+    expect(
+      (await sql`select ended_at from operator_availability where shift_id=${old.id}`)[0].ended_at,
+    ).not.toBeNull();
+    expect(
+      (
+        await sql`select queue_id from operator_shifts where operator_id=${actor.id} and ended_at is null`
+      ).map((s) => s.queue_id),
+    ).toEqual([second.id]);
+  });
   it('supports standalone queue shifts without borrowing another scope’s availability', async () => {
     const q = await createQueue(orgId, ownerId, { name: 'Standalone' });
     ids.queueIds.push(q.id);
@@ -501,6 +547,11 @@ describe('Operations Room foundation', () => {
       ).json().error,
     ).toBe('shift_required');
     expect((await request('POST', path, ownerToken, { action: 'start' })).statusCode).toBe(409);
+    expect((await request('GET', path, ownerToken)).json().otherShift).toMatchObject({
+      scope: 'orgs',
+      scopeId: orgId,
+      serving: false,
+    });
     await request('POST', url() + '/shift', ownerToken, { action: 'end' });
     expect((await request('POST', path, ownerToken, { action: 'start' })).statusCode).toBe(200);
     expect(

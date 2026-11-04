@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "c78f945bf7b1fd90fa63ca18911fae9d838b726d19544bc508d91b1d35cbbff6",
-  "contentRevision": "3010a977f89a98497b082d2651cb899ca59e8f7f6b38179916eb4b269ba410bd",
+  "sourceRevision": "efead5f85db8c6ea30c7ed64d053210572ccf428d3a4a7dce3dc5da80e87c58b",
+  "contentRevision": "fb2d7f949961218fe6da28312020e0d3c15aaa4874ec9ded3e4c0b33aa173b0c",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -723,6 +723,9 @@
         },
         {
           "text": "A paired entrance terminal or call display is a restricted device session, separate from a person's account. The terminal verifies codes and performs supported admission operations. The call display receives ticket numbers and statuses only. Staff use their own accounts; organizers can revoke each paired device without signing out everyone."
+        },
+        {
+          "text": "Before calling a visitor or starting service, operators must start a shift for that organization or standalone queue and keep it available. If another workplace has an unfinished shift, the shift panel offers End previous shift; finish active service there before ending it, then start the intended shift. Calling and starting service are unavailable off shift or while paused. Starting a new shift automatically closes an unfinished shift older than 24 hours, provided no service is still active. This happens during the start request; no background job is needed. A newer shift must be ended explicitly."
         }
       ],
       "outcome": "Are you looking to make a booking or run bookings and events?",
@@ -735,12 +738,16 @@
         "queue.operate": "Workspace"
       },
       "evidence": [
+        "backend/src/lib/shifts.ts",
         "backend/src/routes/editorial.ts",
+        "backend/src/routes/operations.ts",
         "backend/src/routes/queue-device-sessions.ts",
         "src/app/[locale]/(app)/operator/index.tsx",
+        "src/app/[locale]/(app)/operator/queues/[id].tsx",
         "src/app/[locale]/device.tsx",
         "src/components/admin-workspace.tsx",
         "src/components/header-right.tsx",
+        "src/components/operator-shift-controls.tsx",
         "src/components/owner-queues.tsx",
         "src/hooks/use-owner-queues.ts",
         "src/i18n/locales/en.json",

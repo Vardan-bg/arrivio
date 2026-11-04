@@ -200,6 +200,24 @@ describe('tickets', () => {
     });
     expect(invalid.statusCode).toBe(400);
 
+    const offShift = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${ticketId}/status`,
+      payload: { status: 'called' },
+      headers: auth(ownerToken),
+    });
+    expect(offShift.statusCode).toBe(409);
+    expect(offShift.json().error).toBe('shift_required');
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/queues/${freeQueueId}/operations/shift`,
+          payload: { action: 'start' },
+          headers: auth(ownerToken),
+        })
+      ).statusCode,
+    ).toBe(200);
     const ok = await app.inject({
       method: 'POST',
       url: `/api/tickets/${ticketId}/status`,

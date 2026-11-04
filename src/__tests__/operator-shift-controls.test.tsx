@@ -62,3 +62,43 @@ it('distinguishes currently serving from available on shift', async () => {
   await waitFor(() => expect(ui.getByText('operations.shift.busy')).toBeTruthy());
   expect(ui.queryByText('operations.shift.available')).toBeNull();
 });
+
+it('offers explicit recovery from another scope and keeps service disabled', async () => {
+  fetchMock
+    .mockResolvedValueOnce({
+      shift: null,
+      otherShift: { id: 'old', scope: 'orgs', scopeId: 'org', serving: false },
+    })
+    .mockResolvedValueOnce({ ok: true })
+    .mockResolvedValueOnce({ shift: null, otherShift: null });
+  const available = jest.fn();
+  const ui = await render(<OperatorShiftControls queueId="q" onAvailabilityChange={available} />);
+  await ui.findByText('operations.shift.endPrevious');
+  expect(ui.queryByText('operations.shift.start')).toBeNull();
+  expect(available).not.toHaveBeenCalledWith(true);
+  await fireEvent.press(ui.getByText('operations.shift.endPrevious'));
+  await ui.findByText('operations.shift.start');
+  expect(fetchMock).toHaveBeenCalledWith('/api/orgs/org/operations/shift', {
+    method: 'POST',
+    body: { action: 'end' },
+  });
+});
+
+it('offers Start directly when an old idle shift can be closed by the start request', async () => {
+  fetchMock
+    .mockResolvedValueOnce({
+      shift: null,
+      otherShift: { id: 'old', scope: 'queues', scopeId: 'previous', serving: false, stale: true },
+    })
+    .mockResolvedValueOnce({ ok: true })
+    .mockResolvedValueOnce({ shift: { id: 'new', available: true } });
+  const ui = await render(<OperatorShiftControls queueId="q" />);
+  await ui.findByText('operations.shift.start');
+  expect(ui.queryByText('operations.shift.endPrevious')).toBeNull();
+  await fireEvent.press(ui.getByText('operations.shift.start'));
+  await ui.findByText('operations.shift.available');
+  expect(fetchMock).toHaveBeenCalledWith('/api/queues/q/operations/shift', {
+    method: 'POST',
+    body: { action: 'start' },
+  });
+});

@@ -57,6 +57,7 @@ export default function OperatorQueueScreen() {
   const [redirectTarget, setRedirectTarget] = useState<string | null>(null);
   const [showScanner, setShowScanner] = useState(false);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
+  const [canServe, setCanServe] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const visibleTickets = useMemo(() => {
@@ -163,6 +164,10 @@ export default function OperatorQueueScreen() {
   async function handleTicketAction(ticketId: string, status: ActionableStatus) {
     if (!id) return;
     setScanMsg(null);
+    if ((status === 'called' || status === 'in_progress') && !canServe) {
+      setScanMsg(t('operations.shift.required'));
+      return;
+    }
     try {
       await updateTicketStatus(ticketId, status);
     } catch (error) {
@@ -274,11 +279,20 @@ export default function OperatorQueueScreen() {
           {t(`queue.modeName.${queue.mode}`)} · {t(`queue.statusName.${queue.status}`)}
         </ThemedText>
 
-        <OperatorShiftControls queueId={id!} refreshKey={tickets} />
+        <OperatorShiftControls
+          queueId={id!}
+          refreshKey={tickets}
+          onAvailabilityChange={setCanServe}
+        />
         {queue.mode === 'queue' && (
           <View style={styles.callNextRow}>
             <ThemedText type="small">{t('queue.waiting', { count: waiting.length })}</ThemedText>
-            <Pressable style={styles.callNextBtn} onPress={handleCallNext}>
+            <Pressable
+              disabled={!canServe}
+              accessibilityState={{ disabled: !canServe }}
+              style={[styles.callNextBtn, !canServe && { opacity: 0.4 }]}
+              onPress={handleCallNext}
+            >
               <ThemedText style={styles.btnText}>{t('queue.callNext')}</ThemedText>
             </Pressable>
           </View>
@@ -423,7 +437,9 @@ export default function OperatorQueueScreen() {
                 {item.status === 'waiting' && (
                   <ThemedView style={styles.ticketActions}>
                     <Pressable
-                      style={styles.smallBtn}
+                      disabled={!canServe}
+                      accessibilityState={{ disabled: !canServe }}
+                      style={[styles.smallBtn, !canServe && { opacity: 0.4 }]}
                       onPress={() => handleTicketAction(item.id, 'called')}
                     >
                       <ThemedText style={styles.btnText}>{t('queue.call')}</ThemedText>
@@ -449,13 +465,17 @@ export default function OperatorQueueScreen() {
                 {item.status === 'called' && (
                   <ThemedView style={styles.ticketActions}>
                     <Pressable
-                      style={styles.smallBtn}
+                      disabled={!canServe}
+                      accessibilityState={{ disabled: !canServe }}
+                      style={[styles.smallBtn, !canServe && { opacity: 0.4 }]}
                       onPress={() => handleTicketAction(item.id, 'called')}
                     >
                       <ThemedText style={styles.btnText}>{t('queue.call')}</ThemedText>
                     </Pressable>
                     <Pressable
-                      style={styles.smallBtn}
+                      disabled={!canServe}
+                      accessibilityState={{ disabled: !canServe }}
+                      style={[styles.smallBtn, !canServe && { opacity: 0.4 }]}
                       onPress={() => handleTicketAction(item.id, 'in_progress')}
                     >
                       <ThemedText style={styles.btnText}>{t('queue.start')}</ThemedText>
