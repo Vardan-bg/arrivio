@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { kioskLauncher } from '@/lib/kiosk-launcher';
+import { kioskLauncher, pairedKioskLauncher } from '@/lib/kiosk-launcher';
 
 const url = 'https://pc.example:8092/en/monitor/queue-123';
 
@@ -176,3 +176,46 @@ it.each(['windows', 'linux'] as const)(
     }
   },
 );
+
+it.each(['windows', 'linux'] as const)(
+  'preserves setup/fullscreen printing and preselects purpose on %s',
+  (platform) => {
+    for (const browser of ['chrome', 'firefox'] as const)
+      for (const scope of ['terminal', 'display'] as const) {
+        const setup = pairedKioskLauncher(
+          platform,
+          url,
+          scope,
+          { widthMm: 80, heightMm: 150 },
+          'setup',
+          browser,
+        );
+        const run = pairedKioskLauncher(
+          platform,
+          url,
+          scope,
+          { widthMm: 80, heightMm: 150 },
+          'monitor',
+          browser,
+        );
+        expect(setup.content).toContain(
+          `/en/device?scope=${scope}&queue=queue-123&persistent=1&printer=1`,
+        );
+        expect(run.content).toContain(`/en/device?scope=${scope}&queue=queue-123&persistent=1`);
+        expect(run.content).toContain(browser === 'firefox' ? '-kiosk' : '--kiosk');
+        expect(run.content).not.toContain('/sign-in');
+        expect(setup.content).not.toContain('/sign-in');
+        expect(setup.content).not.toMatch(/^\s*;/m);
+        expect(run.content).not.toMatch(/^\s*;/m);
+        expect(run.filename).toContain(scope === 'terminal' ? 'Entrance Terminal' : 'Call Display');
+      }
+  },
+);
+it('rejects credentials, arbitrary paths and query strings in scoped launcher inputs', () => {
+  for (const target of [
+    'https://user:secret@example.com/en/monitor/q',
+    'https://example.com/en/device?token=secret',
+    'https://example.com/en/monitor/q?x=1',
+  ])
+    expect(() => pairedKioskLauncher('windows', target, 'terminal')).toThrow();
+});

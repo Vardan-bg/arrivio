@@ -11,20 +11,26 @@ export function PrinterAssistant({
   queueName,
   badges = false,
   legacy = false,
+  deviceScope,
+  initialAutomaticPrint = false,
   onAutomaticPrintChange,
 }: {
   queueId: string;
   queueName: string;
   badges?: boolean;
   legacy?: boolean;
+  deviceScope?: 'terminal';
+  initialAutomaticPrint?: boolean;
   onAutomaticPrintChange?: (enabled: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const [method, setMethod] = useState<'none' | 'system' | 'silent'>('none');
+  const [method, setMethod] = useState<'none' | 'system' | 'silent'>(
+    initialAutomaticPrint ? 'system' : 'none',
+  );
   const [confirmed, setConfirmed] = useState(false);
   useEffect(() => {
-    onAutomaticPrintChange?.(false);
-  }, [onAutomaticPrintChange]);
+    onAutomaticPrintChange?.(initialAutomaticPrint);
+  }, [onAutomaticPrintChange, initialAutomaticPrint]);
   return (
     <View style={{ gap: Spacing.three }}>
       <ThemedText type="subtitle">{t('launch.print.title')}</ThemedText>
@@ -35,26 +41,30 @@ export function PrinterAssistant({
         )}
       </ThemedText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
-        {(['none', 'system', ...(legacy && Platform.OS === 'web' ? ['silent'] : [])] as const).map(
-          (value) => (
-            <Button
-              key={value}
-              title={t(
-                legacy && value === 'none'
-                  ? 'launch.print.skipSetup'
-                  : `launch.print.method.${value}`,
-              )}
-              variant="secondary"
-              accessibilityRole="radio"
-              accessibilityState={{ checked: method === value }}
-              onPress={() => {
-                setMethod(value as typeof method);
-                setConfirmed(false);
-                onAutomaticPrintChange?.(value !== 'none');
-              }}
-            />
-          ),
-        )}
+        {(
+          [
+            'none',
+            'system',
+            ...((legacy || deviceScope) && Platform.OS === 'web' ? ['silent'] : []),
+          ] as const
+        ).map((value) => (
+          <Button
+            key={value}
+            title={t(
+              legacy && value === 'none'
+                ? 'launch.print.skipSetup'
+                : `launch.print.method.${value}`,
+            )}
+            variant="secondary"
+            accessibilityRole="radio"
+            accessibilityState={{ checked: method === value }}
+            onPress={() => {
+              setMethod(value as typeof method);
+              setConfirmed(false);
+              onAutomaticPrintChange?.(value !== 'none');
+            }}
+          />
+        ))}
       </View>
       {method !== 'none' ? (
         <>
@@ -64,6 +74,7 @@ export function PrinterAssistant({
             queueName={queueName}
             badges={badges}
             showLaunchers={method === 'silent'}
+            deviceScope={deviceScope}
             onSettingsChange={() => setConfirmed(false)}
           />
           <Button

@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { LaunchActions, LaunchCard, LaunchLayout } from '@/components/launch-layout';
+import { SegmentedControl } from '@/components/segmented-control';
+import { KioskLauncherDownloads } from '@/components/kiosk-launcher-downloads';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedInput } from '@/components/themed-input';
@@ -62,7 +64,7 @@ export default function WorkplacesScreen() {
   }
   const mode = getQueueModeConfig(data?.queue.mode);
   const visitorUrl = publicPageUrl(`/${mode.occurrences ? 'events' : 'queues'}/${id}`);
-  const deviceUrl = publicPageUrl('/device');
+  const deviceUrl = publicPageUrl(`/device?scope=${scope}&queue=${id}`);
   const operatorUrl = publicPageUrl(`/queues/${id}/operator`);
   const open = (route: string) => router.push(lhref(`/owner/queues/${id}/${route}`) as never);
   return (
@@ -124,6 +126,14 @@ export default function WorkplacesScreen() {
             </LaunchActions>
           </LaunchCard>
           <LaunchCard title={t('launch.device.title')}>
+            <SegmentedControl
+              value={scope}
+              onChange={(value) => setScope(value as DeviceScope)}
+              options={(
+                ['terminal', ...(!mode.occurrences ? ['display'] : [])] as DeviceScope[]
+              ).map((value) => ({ value, label: t(`launch.device.scope.${value}`) }))}
+            />
+            <ThemedText>{t(`launch.device.${scope}`)}</ThemedText>
             <ThemedText>{t('launch.device.instructions')}</ThemedText>
             <ThemedText type="small">{t('launch.device.sessionIsolation')}</ThemedText>
             <ThemedText selectable>{deviceUrl}</ThemedText>
@@ -140,12 +150,11 @@ export default function WorkplacesScreen() {
                 onPress={() => {
                   if (Platform.OS === 'web')
                     window.open(deviceUrl, '_blank', 'noopener,noreferrer');
-                  else router.push(lhref('/device') as never);
+                  else router.push(lhref(`/device?scope=${scope}&queue=${id}`) as never);
                 }}
               />
             </LaunchActions>
-            <ThemedText>{t('launch.device.terminal')}</ThemedText>
-            {!mode.occurrences ? <ThemedText>{t('launch.device.display')}</ThemedText> : null}
+            <KioskLauncherDownloads queueId={id} deviceScope={scope} />
             <ThemedText type="small">{t('launch.device.hardware')}</ThemedText>
             <ThemedInput
               value={code}
@@ -162,20 +171,6 @@ export default function WorkplacesScreen() {
               placeholder={t('launch.device.name')}
               maxLength={80}
             />
-            <LaunchActions>
-              {(['terminal', ...(!mode.occurrences ? ['display'] : [])] as DeviceScope[]).map(
-                (value) => (
-                  <Button
-                    key={value}
-                    title={t(`launch.device.scope.${value}`)}
-                    variant="secondary"
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: scope === value }}
-                    onPress={() => setScope(value)}
-                  />
-                ),
-              )}
-            </LaunchActions>
             <Button
               title={t('launch.device.approve')}
               loading={busy}

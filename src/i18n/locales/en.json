@@ -2917,7 +2917,7 @@
           },
           "s2": {
             "heading": "Strictly necessary storage",
-            "body": "We use browser local storage for:\n\n• your sign-in token, so you stay signed in;\n• your selected interface language and theme;\n• your active area (customer, owner or operator) and list/grid view preference;\n• short-lived recovery state needed by the app.\n\nThese are required for the service to work and are not used for advertising. Clearing site data signs you out and resets preferences.\n\nA paired entrance terminal or call display stores a separate access credential. On the web this uses session storage for that tab; native devices use app storage. It is necessary to keep the approved device connected and is separate from your personal sign-in."
+            "body": "We use browser local storage for:\n\n• your sign-in token, so you stay signed in;\n• your selected interface language and theme;\n• your active area (customer, owner or operator) and list/grid view preference;\n• short-lived recovery state needed by the app.\n\nThese are required for the service to work and are not used for advertising. Clearing site data signs you out and resets preferences.\n\nA paired entrance terminal or call display stores a separate access credential. On the web this normally uses session storage for that tab. Downloadable fullscreen launchers keep it in local storage in their dedicated browser profile, separately for each queue and device purpose, so the approved connection survives a restart. Device printing preferences are stored alongside it. Native devices use app storage. It is necessary to keep the approved device connected and is separate from your personal sign-in."
           },
           "s3": {
             "heading": "Optional support chat (Crisp)",
@@ -3251,7 +3251,7 @@
     "copyStaff": "Copy staff sign-in link",
     "device": {
       "title": "Connect a device",
-      "instructions": "On the target device, open the device page below and choose Entrance terminal or Call display. Enter its temporary code here, name the device, select the same purpose and approve it. Do not share your organizer password.",
+      "instructions": "Open the selected link on the device. Enter the code shown there below, name the device, and approve it.",
       "sessionIsolation": "Device access stays separate from account sign-in. On the web it is saved in that tab, so use the same tab after reloading. Closing the tab may require pairing again.",
       "open": "Open device page",
       "terminal": "Entrance terminal: verify visitor codes, scan passes when enabled and register supported walk-ins. Optional printing runs on this device.",
@@ -3287,7 +3287,16 @@
       "alreadyAdmitted": "Already checked in",
       "nextGuest": "Next visitor",
       "invalidQr": "This is not a supported personal pass. Enter the visitor code instead.",
-      "admissionFailed": "Admission could not be confirmed. Check the date, code and current status with staff before registering a walk-in again."
+      "admissionFailed": "Admission could not be confirmed. Check the date, code and current status with staff before registering a walk-in again.",
+      "useOwnerLink": "Open the terminal or display link from the owner?s Workplaces page. Its purpose is already selected.",
+      "wrongConnection": "This connection belongs to a different queue or device purpose. Disconnect and approve a new connection.",
+      "walkinError": {
+        "unstaffed": "This service has no assigned operators. Ask the owner to assign an operator to the service.",
+        "slot_full": "The next time slot is full. Please ask a staff member for help.",
+        "slot_reserved": "The next time slot is reserved. Please try again shortly.",
+        "service_required": "Choose a service before joining.",
+        "failed": "Could not register this visitor. Please retry or ask a staff member for help."
+      }
     },
     "print": {
       "title": "Printer setup assistant",

@@ -1939,7 +1939,11 @@
         "src/lib/api/queue-devices.ts",
         "src/lib/device-session-store.ts",
         "backend/src/routes/queue-device-sessions.ts",
-        "supabase/migrations/20261118000000_guided_launch_devices.sql"
+        "supabase/migrations/20261118000000_guided_launch_devices.sql",
+        "src/components/ticket-monitor-tabs.tsx",
+        "src/components/queue-monitor-view.tsx",
+        "src/components/attendance-monitor-console.tsx",
+        "src/lib/kiosk-launcher.ts"
       ],
       "steps": [
         {
@@ -1947,13 +1951,13 @@
           "route": "src/app/[locale]/(app)/owner/queues/[id]/workplaces.tsx"
         },
         {
-          "text": "On the target device, open the device-page address or scan its QR. Choose Entrance terminal or Call display. The device shows a temporary code. Do not enter an organizer or staff password there."
+          "text": "In Workplaces & devices, choose Entrance terminal or Call display in the button group. Copy the selected link or scan its QR on the target device. The purpose and queue are already selected, and the device shows a temporary code. Do not enter an organizer or staff password there."
         },
         {
-          "text": "In Workplaces & devices, enter that code, name the device and select the same purpose. Approve the device for the intended booking or event. A code expires after ten minutes; approved access lasts seven days."
+          "text": "Back in Workplaces & devices, keep the intended purpose selected, enter the device code, name the device, and approve it. A code expires after ten minutes; approved access lasts seven days."
         },
         {
-          "text": "The target device connects automatically. Review the queue name and purpose. A call display receives numbers and statuses only. A terminal must use the correct event date or service and verify each visitor code. It cannot browse the guest roster."
+          "text": "The target connects automatically using the same entrance keypad, service tree, badge check-in and call-display design as the existing monitor screens. For walk-ins, select a service and then Join queue. If no operators are assigned or a slot is full, follow the displayed explanation. The terminal cannot browse the guest roster."
         },
         {
           "text": "Under Connected device access, review the actual last contact and expiry. Refresh the list if needed. Choose Revoke device access to end that device's access. Approval alone does not prove the device has contacted the service."
@@ -1961,7 +1965,7 @@
       ],
       "outcome": "The selected workplace is understood and ready for its intended use.",
       "cautions": [
-        "On the web, access is stored in the device tab separately from account sign-in. Closing the tab may require pairing again.",
+        "A normal web connection stays in its tab. Downloadable launchers retain the separate device connection and printing choice in their dedicated browser profile, per queue and purpose, until it expires or is revoked. Closing a normal tab may require pairing again.",
         "A call display is for appointments; event attendance uses the entrance terminal or staff workspace. Secure an unattended device through its operating system.",
         "Disconnect this tab clears local access; the organizer can revoke the corresponding session."
       ],
@@ -2005,11 +2009,14 @@
         "src/lib/print-receipt.ts",
         "src/lib/print-receipt.web.ts",
         "src/app/[locale]/device.tsx",
-        "src/app/[locale]/(app)/monitor/[id]/printer.tsx"
+        "src/app/[locale]/(app)/monitor/[id]/printer.tsx",
+        "src/components/kiosk-launcher-downloads.tsx",
+        "src/lib/kiosk-launcher.ts",
+        "src/lib/device-session-store.ts"
       ],
       "steps": [
         {
-          "text": "On the device that will print, open {label:launch.print.title}. Continue without printing if paper is not needed. A paired terminal starts without automatic printing. Selecting system printing opts in for the current device session only; the organizer must also allow automatic printing."
+          "text": "On the printing device, open {label:launch.print.title}. Continue without printing if paper is not needed. A paired terminal starts without automatic printing. Opt in by choosing system or silent printing; the organizer must also allow automatic printing. The choice is retained in the device tab, or in the dedicated browser profile when using a downloaded launcher."
         },
         {
           "text": "Choose System print dialog to set paper and use the existing printer controls. A normal browser opens its print dialog; iOS can select a supported system printer; Android depends on its printing service and driver."
@@ -2021,7 +2028,7 @@
           "text": "After an admission, use Print / reprint document if printing failed. Do not register or admit the person again just to print."
         },
         {
-          "text": "Dedicated desktop kiosk setup is available for the legacy terminal: run setup, choose paper and printer, then use the matching launcher in its separate browser profile. This does not pair a new scoped device."
+          "text": "For a dedicated desktop terminal, download the matching setup and fullscreen files from Workplaces & devices or Silent printing. Run setup on the target computer, approve its device code, choose paper and printer, and print a test. Close that browser window before running the fullscreen file. Both files use the same separate browser profile and scoped connection. Call display downloads open the selected display directly. Existing monitor-account launchers remain available in the original printer settings."
         }
       ],
       "outcome": "The selected workplace is understood and ready for its intended use.",

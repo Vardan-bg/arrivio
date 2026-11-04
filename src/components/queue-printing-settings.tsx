@@ -25,6 +25,7 @@ export function QueuePrintingOptions({
   disabled = false,
   badges = false,
   showLaunchers = true,
+  deviceScope,
 }: {
   queueId: string;
   value: QueuePrintingPreferences;
@@ -33,6 +34,7 @@ export function QueuePrintingOptions({
   disabled?: boolean;
   badges?: boolean;
   showLaunchers?: boolean;
+  deviceScope?: 'terminal' | 'display';
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -162,6 +164,7 @@ export function QueuePrintingOptions({
       {showLaunchers ? (
         <KioskLauncherDownloads
           queueId={queueId}
+          deviceScope={deviceScope}
           paper={receiptPaper({ kind: badges ? 'badge' : 'ticket' }, value)}
         />
       ) : null}
@@ -176,11 +179,13 @@ export function QueuePrintingSettings({
   queueName,
   badges = false,
   showLaunchers = true,
+  deviceScope,
 }: {
   queueId: string;
   queueName: string;
   badges?: boolean;
   showLaunchers?: boolean;
+  deviceScope?: 'terminal' | 'display';
   onSettingsChange?: () => void;
 }) {
   const { t } = useTranslation();
@@ -218,6 +223,7 @@ export function QueuePrintingSettings({
       queueName={queueName}
       badges={badges}
       showLaunchers={showLaunchers}
+      deviceScope={deviceScope}
       value={value}
       onChange={async (next) => {
         await saveQueuePrinting(queueId, next);

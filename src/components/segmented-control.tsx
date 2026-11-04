@@ -20,7 +20,8 @@ export function SegmentedControl({ options, value, onChange }: SegmentedControlP
       {options.map((option) => (
         <Pressable
           key={option.value}
-          accessibilityRole="button"
+          accessibilityRole="radio"
+          accessibilityState={{ checked: value === option.value }}
           style={[
             styles.segment,
             value === option.value && { backgroundColor: theme.backgroundSelected },

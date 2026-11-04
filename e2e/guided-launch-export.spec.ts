@@ -179,13 +179,12 @@ test('a device pairs in its tab, leaves account auth alone and handles revocatio
             queueName: 'Clinic display',
             mode: 'booking',
             status: 'active',
-            tickets: [{ ticket_number: 'A042', status: 'called' }],
+            tickets: [{ id:'ticket',ticket_number: 'A042', status: 'called',updated_at:new Date().toISOString(),position:1 }],
           },
         }),
   );
-  await page.goto('/en/device');
+  await page.goto('/en/device?scope=display');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
-  await page.getByRole('button', { name: 'Call display', exact: true }).click();
   await expect(page.getByText('A1234 B5678', { exact: true })).toBeVisible();
   await expect(page.getByText('A042', { exact: true })).toBeVisible({ timeout: 15000 });
   expect(await page.evaluate(() => sessionStorage.getItem('attndio.paired-device'))).toBe(
@@ -259,6 +258,12 @@ test('the owner follows preparation into workplaces and explicitly approves the 
   await expect(page.getByText(/To open bookings, assign at least one service/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open bookings', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Workplaces & devices', exact: true }).click();
+  await expect(page.getByRole('radio',{name:'Entrance terminal',exact:true})).toBeChecked();
+  await expect(page.getByText(new RegExp(`/device\\?scope=terminal&queue=${id}$`))).toBeVisible();
+  await page.getByRole('radio',{name:'Call display',exact:true}).click();
+  await expect(page.getByText(new RegExp(`/device\\?scope=display&queue=${id}$`))).toBeVisible();
+  await page.getByRole('radio',{name:'Entrance terminal',exact:true}).click();
+
   await page.getByRole('textbox', { name: 'Device pairing code', exact: true }).fill('A1234B5678');
   await page
     .getByRole('textbox', { name: 'Device name, for example Front desk tablet', exact: true })
@@ -268,4 +273,27 @@ test('the owner follows preparation into workplaces and explicitly approves the 
     page.getByText(/Approved. The target device will connect automatically/),
   ).toBeVisible();
   expect(approval).toEqual({ code: 'A1234B5678', name: 'Entrance tablet', scope: 'terminal' });
+});
+
+test('the paired terminal uses the original keypad and registers a Work walk-in', async ({page}) => {
+  await page.addInitScript(()=>sessionStorage.setItem('attndio.paired-device','d'.repeat(64)));
+  const id = '00000000-0000-4000-8000-000000000001';
+  const serviceId = '00000000-0000-4000-8000-000000000002';
+  await page.route('**/api/device-session', route=>route.fulfill({json:{scope:'terminal',queueId:id,queueName:'Clinic terminal',mode:'booking',status:'active',autoPrint:false,services:[{id:serviceId,name:'Work',parent_id:null,sort_order:0}],waitingCount:2}}));
+  let admissions = 0;
+  await page.route('**/api/device-session/walk-in', route=>{
+    admissions++;
+    expect(route.request().postDataJSON()).toMatchObject({serviceId});
+    return route.fulfill({json:{admitted:true,number:'A043',duplicate:false,ticket:{id:'ticket',ticket_number:'A043',position:3,assignment_id:serviceId,created_at:new Date().toISOString()}}});
+  });
+  await page.goto(`/en/device?scope=terminal&queue=${id}`);
+  await expect(page.getByText('Clinic terminal',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'1',exact:true})).toBeVisible();
+  await page.getByRole('radio',{name:'Register walk-in',exact:true}).click();
+  await page.getByRole('radio',{name:'Work',exact:true}).click();
+  await expect(page.getByRole('radio',{name:'Work',exact:true})).toBeChecked();
+  await page.getByRole('button',{name:'Join Queue',exact:true}).click();
+  await expect(page.getByText('A043',{exact:true})).toBeVisible();
+  expect(admissions).toBe(1);
+  await page.screenshot({path:'.tmp/device-walkin-result.png',fullPage:true});
 });

@@ -1,3 +1,4 @@
+import type { TerminalTicket } from '@/components/ticket-monitor-tabs';
 import { apiFetch } from '@/lib/api-client';
 export type DeviceScope = 'terminal' | 'display';
 export type PairedDevice = {
@@ -15,11 +16,20 @@ export type DeviceSnapshot = {
   mode: string;
   scope: DeviceScope;
   status: string;
+  waitingCount?: number;
   autoPrint?: boolean;
   scannerEnabled?: boolean;
-  tickets?: { ticket_number: string; status: string }[];
+  monitorTheme?: string;
+  monitorSound?: string;
+  tickets?: {
+    id: string;
+    ticket_number: string;
+    status: string;
+    updated_at: string;
+    position: number | null;
+  }[];
   occurrences?: { id: string; starts_at: string; ends_at: string }[];
-  services?: { id: string; name: string }[];
+  services?: { id: string; name: string; parent_id: string | null; sort_order: number }[];
 };
 export const startDevicePairing = (scope: DeviceScope) =>
   apiFetch<{ code: string; pairingToken: string; expiresAt: string }>('/api/device-pairings', {
@@ -44,12 +54,15 @@ export const deviceCheckIn = (
   token: string,
   input: { code?: string; occurrenceId?: string; qrSecret?: string; operationId?: string },
 ) =>
-  apiFetch<{ admitted: boolean; number: string; attendeeName?: string; duplicate?: boolean }>(
-    '/api/device-session/check-in',
-    { token, method: 'POST', body: input },
-  );
-export const deviceWalkIn = (token: string, serviceId: string, operationKey: string) =>
-  apiFetch<{ admitted: boolean; number: string; duplicate: boolean }>(
+  apiFetch<{
+    admitted: boolean;
+    number: string;
+    attendeeName?: string;
+    duplicate?: boolean;
+    ticket?: TerminalTicket;
+  }>('/api/device-session/check-in', { token, method: 'POST', body: input });
+export const deviceWalkIn = (token: string, serviceId: string | undefined, operationKey: string) =>
+  apiFetch<{ admitted: boolean; number: string; duplicate: boolean; ticket: TerminalTicket }>(
     '/api/device-session/walk-in',
     { token, method: 'POST', body: { serviceId, operationKey } },
   );

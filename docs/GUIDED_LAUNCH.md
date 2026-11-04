@@ -80,3 +80,27 @@ silent mobile printing or measured conversion improvement is claimed. Before
 unattended use, configure the device OS lock/kiosk policy and verify the intended
 entrance workflow. Publish updated admin-managed translations for languages other
 than bundled English through the normal language workflow.
+
+
+## Device integration correction
+
+The owner selects Entrance terminal / Call display in Workplaces. QR and copied
+links carry `scope` and `queue`; the target starts pairing without choosing again.
+The device route is an authorization adapter: it uses the shared original
+`ticket-monitor-tabs`, `AttendanceMonitorConsole`, and `QueueMonitorView`, also used
+by the existing monitor-account routes. There is no second keypad or display design.
+The backend returns only receipt fields for a single admission and anonymous
+number/status display data; account sessions and roster APIs are never delegated.
+
+Downloadable setup/run scripts use the existing Firefox/Chrome fullscreen and
+printer policies, but open the selected scoped-device link. Setup opens printer
+settings; run opens the workplace. The same dedicated browser profile persists
+connection credentials per queue/purpose (`persistent=1`) and the printing opt-in.
+Ordinary copied links remain tab-local. The cookie notice describes this storage.
+Printer controls pass the saved paper dimensions into generated scripts.
+Existing monitor-account scripts and routes remain compatible.
+
+Walk-in service selection uses the original hierarchical service list, followed
+by Join queue. Failures explain missing staff, full/reserved slots, or missing
+service selection. Service-less queues also work, including retry deduplication
+(migration `20261119000000_device_walkin_no_service.sql`).

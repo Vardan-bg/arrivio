@@ -28,10 +28,19 @@ export function AttendanceMonitorConsole({
   queueId,
   queueName,
   scannerEnabled = false,
+  transport,
 }: {
   queueId: string;
   queueName: string;
   scannerEnabled?: boolean;
+  transport?: {
+    occurrence: Pick<AttendanceOccurrence, 'id' | 'queueName' | 'startsAt'> | null;
+    checkIn: (
+      id: string,
+      input: { recoveryCode?: string; qrSecret?: string },
+    ) => Promise<{ attendeeName?: string; duplicate?: boolean }>;
+    canAutoPrint: () => Promise<boolean>;
+  };
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -40,7 +49,10 @@ export function AttendanceMonitorConsole({
   const keyWidth = Math.floor(
     (Math.min(width - Spacing.four * 2, 720) - (columns - 1) * 8) / columns,
   );
-  const [occurrence, setOccurrence] = useState<AttendanceOccurrence | null>(null);
+  const [occurrence, setOccurrence] = useState<Pick<
+    AttendanceOccurrence,
+    'id' | 'queueName' | 'startsAt'
+  > | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [code, setCode] = useState('');
@@ -55,19 +67,19 @@ export function AttendanceMonitorConsole({
     badge: PrintableTicket;
   } | null>(null);
   const [printOutcome, setPrintOutcome] = useState<string | null>(null);
-  const { print, printing } = useReceiptPrinter(queueId);
+  const { print, printing } = useReceiptPrinter(queueId, transport?.canAutoPrint);
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadFailed(false);
     try {
-      setOccurrence(await getNextAttendanceOccurrence(queueId));
+      setOccurrence(transport ? transport.occurrence : await getNextAttendanceOccurrence(queueId));
     } catch {
       setLoadFailed(true);
     } finally {
       setLoading(false);
     }
-  }, [queueId]);
+  }, [queueId, transport]);
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -106,8 +118,13 @@ export function AttendanceMonitorConsole({
     setError(null);
     setScanning(false);
     try {
-      const response = await checkInAttendance(occurrence.id, input);
-      const name = response.attendeeName?.trim() || response.registration.guestName?.trim() || '';
+      const response = transport
+        ? await transport.checkIn(occurrence.id, input)
+        : await checkInAttendance(occurrence.id, input);
+      const name =
+        response.attendeeName?.trim() ||
+        ('registration' in response ? response.registration.guestName?.trim() : '') ||
+        '';
       const badge: PrintableTicket = {
         kind: 'badge',
         number: '',
@@ -118,7 +135,7 @@ export function AttendanceMonitorConsole({
         heading: t('queue.printing.badgeHeading'),
       };
       setCode('');
-      setResult({ name, duplicate: response.duplicate, badge });
+      setResult({ name, duplicate: !!response.duplicate, badge });
       // A repeated scan never silently issues a second badge. Explicit reprints remain available.
       setPrintOutcome(response.duplicate ? 'disabled' : await print(badge, true));
     } catch {

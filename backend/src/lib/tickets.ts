@@ -467,7 +467,7 @@ export async function registerWalkin(
         returning *`;
       if (deviceOperation)
         await tx`insert into queue_device_operations(session_id,operation_key,service_id,ticket_id)
-        values (${deviceOperation.sessionId},${deviceOperation.key},${assignmentId!},${booked.ticket.id})`;
+        values (${deviceOperation.sessionId},${deviceOperation.key},${assignmentId},${booked.ticket.id})`;
       return { ok: true, ticket: updated[0] ?? booked.ticket };
     });
   } catch (e) {

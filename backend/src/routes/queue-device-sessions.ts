@@ -29,7 +29,7 @@ async function device(request: FastifyRequest, reply: FastifyReply, write = fals
     return null;
   }
   const [session] = await sql`select d.id, d.queue_id, d.scope, d.approved_by, q.mode, q.status,
-      q.name as queue_name, q.monitor_auto_print, q.monitor_qr_scanner, q.timezone
+      q.name as queue_name, q.monitor_auto_print, q.monitor_qr_scanner, q.timezone, q.monitor_theme, q.monitor_sound
     from queue_device_sessions d join queues_with_content q on q.id=d.queue_id
     join profiles p on p.id=d.approved_by
     where d.secret_hash=${tokenHash(token)} and d.revoked_at is null and d.expires_at > now()
@@ -170,8 +170,8 @@ export async function queueDeviceSessionRoutes(app: FastifyInstance) {
     if (session.scope === 'display') {
       const tickets =
         session.status === 'active'
-          ? await sql`select ticket_number, status from tickets
-        where queue_id=${session.queue_id} and status in ('waiting','called','in_progress')
+          ? await sql`select id, ticket_number, status, updated_at, position from tickets
+        where queue_id=${session.queue_id} and status in ('waiting','called','in_progress','completed')
           and (coalesce(slot_start,created_at) at time zone ${session.timezone ?? 'UTC'})::date=(now() at time zone ${session.timezone ?? 'UTC'})::date
         order by case status when 'called' then 0 when 'in_progress' then 1 else 2 end, position nulls last, created_at limit 100`
           : [];
@@ -182,20 +182,25 @@ export async function queueDeviceSessionRoutes(app: FastifyInstance) {
         mode: session.mode,
         status: session.status,
         tickets,
+        monitorTheme: session.monitor_theme,
+        monitorSound: session.monitor_sound,
       };
     }
     const occurrences =
       await sql`select id, starts_at, ends_at from attendance_occurrences where queue_id=${session.queue_id}
       and status='active' and ends_at>now() - interval '1 day' order by starts_at limit 50`;
     const services =
-      await sql`select id, name from queue_assignments where (queue_id=${session.queue_id} or (scope='org' and organization_id=(select organization_id from queues where id=${session.queue_id})))
-      and not exists(select 1 from queue_assignments child where child.parent_id=queue_assignments.id) order by sort_order`;
+      await sql`select id, name, parent_id, sort_order from queue_assignments where (queue_id=${session.queue_id} or (scope='org' and organization_id=(select organization_id from queues where id=${session.queue_id}))) order by sort_order`;
+    const [waiting] =
+      await sql`select count(*)::int as count from tickets where queue_id=${session.queue_id} and status='waiting'
+      and (coalesce(slot_start,created_at) at time zone ${session.timezone ?? 'UTC'})::date=(now() at time zone ${session.timezone ?? 'UTC'})::date`;
     return {
       scope: session.scope,
       queueId: session.queue_id,
       queueName: session.queue_name,
       mode: session.mode,
       status: session.status,
+      waitingCount: waiting?.count ?? 0,
       autoPrint: session.monitor_auto_print,
       scannerEnabled: session.monitor_qr_scanner,
       occurrences,
@@ -245,7 +250,11 @@ export async function queueDeviceSessionRoutes(app: FastifyInstance) {
     if (!code) return reply.code(400).send({ error: 'invalid' });
     const result = await verifyTicket(session.queue_id, code, session.approved_by);
     if (!result.ok) return reply.code(400).send({ error: result.code });
-    return { admitted: true, number: result.ticket.ticket_number };
+    return {
+      admitted: true,
+      number: result.ticket.ticket_number,
+      ticket: terminalTicket(result.ticket),
+    };
   });
   app.post<{ Body: { serviceId?: string; operationKey?: string } }>(
     '/api/device-session/walk-in',
@@ -257,22 +266,46 @@ export async function queueDeviceSessionRoutes(app: FastifyInstance) {
       if (typeof operationKey !== 'string' || !/^[a-zA-Z0-9_-]{12,100}$/.test(operationKey))
         return reply.code(400).send({ error: 'invalid_operation' });
       const serviceId = request.body?.serviceId;
-      if (!serviceId || !uuid.test(serviceId)) return reply.code(400).send({ error: 'invalid' });
+      if (serviceId && !uuid.test(serviceId)) return reply.code(400).send({ error: 'invalid' });
       const [service] =
         await sql`select qa.id from queue_assignments qa join queues q on q.id=${session.queue_id}
-      where qa.id=${serviceId} and (qa.queue_id=q.id or (qa.scope='org' and qa.organization_id=q.organization_id))`;
-      if (!service) return reply.code(403).send({ error: 'forbidden' });
-      const result = await registerWalkin(session.queue_id, null, serviceId, session.approved_by, {
-        sessionId: session.id,
-        key: operationKey,
-      });
+      where qa.id=${serviceId ?? null} and (qa.queue_id=q.id or (qa.scope='org' and qa.organization_id=q.organization_id))`;
+      if (serviceId && !service) return reply.code(403).send({ error: 'forbidden' });
+      if (!serviceId) {
+        const [assignment] =
+          await sql`select id from queue_assignments where queue_id=${session.queue_id} or (scope='org' and organization_id=(select organization_id from queues where id=${session.queue_id})) limit 1`;
+        if (assignment) return reply.code(400).send({ error: 'service_required' });
+      }
+      const result = await registerWalkin(
+        session.queue_id,
+        null,
+        serviceId ?? null,
+        session.approved_by,
+        {
+          sessionId: session.id,
+          key: operationKey,
+        },
+      );
       if (!result.ok) return reply.code(400).send({ error: result.code });
       request.log.info({ deviceSessionId: session.id, action: 'walk-in' }, 'Device admission');
       return {
         admitted: true,
         number: result.ticket.ticket_number,
         duplicate: result.duplicate ?? false,
+        ticket: terminalTicket(result.ticket),
       };
     },
   );
+}
+
+// Only receipt fields cross the device boundary; never return ticket credentials or customer ids.
+function terminalTicket(ticket: {
+  id: string;
+  ticket_number: string | null;
+  position: number | null;
+  assignment_id: string | null;
+  created_at: string | null;
+}) {
+  const { id, ticket_number, position, assignment_id, created_at } = ticket;
+  return { id, ticket_number, position, assignment_id, created_at };
 }

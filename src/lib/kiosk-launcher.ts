@@ -365,3 +365,52 @@ exec "$chrome" "\${args[@]}" "$monitor_url"
 `,
   };
 }
+
+/** Scoped devices use the same printer/fullscreen browser profiles as the original monitor.
+ * The generated script embeds only a public connection URL, never a device credential.
+ */
+export function pairedKioskLauncher(
+  platform: KioskPlatform,
+  monitorUrl: string,
+  scope: 'terminal' | 'display',
+  paper?: LauncherPaper,
+  kind: LauncherKind = 'monitor',
+  browser: LauncherBrowser = 'firefox',
+) {
+  const base = new URL(monitorUrl);
+  const match = base.pathname.match(
+    /^\/([a-zA-Z]{2,3}(?:-[a-zA-Z0-9]+)*)\/monitor\/([a-zA-Z0-9-]+)\/?$/,
+  );
+  if (
+    !match ||
+    !['http:', 'https:'].includes(base.protocol) ||
+    base.username ||
+    base.password ||
+    base.search ||
+    base.hash ||
+    !['terminal', 'display'].includes(scope)
+  )
+    throw new Error('Invalid device connection URL');
+  const target = `${base.origin}/${match[1]}/device?scope=${scope}&queue=${match[2]}&persistent=1${kind === 'setup' ? '&printer=1' : ''}`;
+  const file = kioskLauncher(platform, monitorUrl, paper, kind, browser);
+  // Keep the launcher's strict validation of the supplied base address. Substitute
+  // only the final browser destination after validation, with a shell-safe literal.
+  const psTarget = target.replace(/'/g, "''");
+  const shTarget = target.replace(/'/g, `'"'"'`);
+  let content = file.content
+    .replace("$target = $uri.AbsoluteUri.TrimEnd('/')", `$target = '${psTarget}'`)
+    .replace(/\$target \+= '\/sign-in(?:\?printer=1)?'/g, '')
+    .replace('target="${monitor_url%/}"', `target='${shTarget}'`)
+    .replace(/target\+="\/sign-in(?:\?printer=1)?"/g, '')
+    .replace('monitor_url="${monitor_url%/}"', `monitor_url='${shTarget}'`)
+    .replace(/monitor_url\+="\/sign-in(?:\?printer=1)?"/g, '');
+  // Empty setup statements are harmless; fullscreen flags remain on run launchers.
+  content = content.replace(/^; /gm, '').replace(/^  ; /gm, '  ');
+  return {
+    filename: file.filename.replace(
+      'Entrance Monitor',
+      scope === 'terminal' ? 'Entrance Terminal' : 'Call Display',
+    ),
+    content,
+  };
+}

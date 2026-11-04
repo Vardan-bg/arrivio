@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { NoIndexHead } from '@/components/no-index-head';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedInput } from '@/components/themed-input';
-import { QRScanner } from '@/components/qr-scanner';
-import { PrinterAssistant } from '@/components/printer-assistant';
 import { LaunchActions, LaunchCard } from '@/components/launch-layout';
+import { SegmentedControl } from '@/components/segmented-control';
+import { AttendanceMonitorConsole } from '@/components/attendance-monitor-console';
+import { VerifyTab, WalkinTab, type TerminalTransport } from '@/components/ticket-monitor-tabs';
+import { QueueMonitorView } from '@/components/queue-monitor-view';
+import { PrinterAssistant } from '@/components/printer-assistant';
 import {
   startDevicePairing,
   exchangeDevicePairing,
@@ -19,15 +21,22 @@ import {
   type DeviceScope,
   type DeviceSnapshot,
 } from '@/lib/api/queue-devices';
-import { deviceSessionStore } from '@/lib/device-session-store';
+import { deviceSessionStore, devicePrintPreference } from '@/lib/device-session-store';
 import { ApiError } from '@/lib/api-client';
-import { parseAppQr } from '@/lib/brand';
-import { printReceipt } from '@/lib/print-receipt';
-import { getQueuePrinting, type PrintableTicket } from '@/lib/ticket-printing';
+import { playCallSound } from '@/lib/sound';
 import { Spacing, contentColumn } from '@/constants/theme';
 
+/** Pairing only supplies a transport. Keypads, service tree, badges and display are shared with /monitor. */
 export default function DeviceScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const params = useLocalSearchParams<{
+    scope?: string;
+    queue?: string;
+    persistent?: string;
+    printer?: string;
+  }>();
+  const requestedScope =
+    params.scope === 'terminal' || params.scope === 'display' ? params.scope : null;
   const [token, setToken] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [pairing, setPairing] = useState<Awaited<ReturnType<typeof startDevicePairing>> | null>(
@@ -36,77 +45,79 @@ export default function DeviceScreen() {
   const [snapshot, setSnapshot] = useState<DeviceSnapshot | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const busyRef = useRef(false);
-  const [input, setInput] = useState('');
-  const [occurrenceId, setOccurrenceId] = useState('');
-  const [serviceId, setServiceId] = useState('');
-  const [scanning, setScanning] = useState(false);
-  const [showPrinter, setShowPrinter] = useState(false);
+  const [showPrinter, setShowPrinter] = useState(params.printer === '1');
   const [automaticPrint, setAutomaticPrint] = useState(false);
-  const [result, setResult] = useState<PrintableTicket | null>(null);
-  const [printing, setPrinting] = useState(false);
-  const [printFailed, setPrintFailed] = useState(false);
+  const [tab, setTab] = useState('verify');
+  const [walkinKey, setWalkinKey] = useState(0);
   const operationKey = useRef<string | null>(null);
-  const [duplicate, setDuplicate] = useState(false);
-  const [pollRevision, setPollRevision] = useState(0);
-  const revision = useRef(0);
+  const operationService = useRef<string | undefined>(undefined);
+  const started = useRef(false);
+  const [flash, setFlash] = useState(false);
+  const seenCalls = useRef<Map<string, string> | null>(null);
+  const persistentKey =
+    params.persistent === '1' && params.queue && requestedScope
+      ? `${params.queue}.${requestedScope}`
+      : undefined;
   useEffect(() => {
     let active = true;
-    void deviceSessionStore.get().then((value) => {
+    void deviceSessionStore.get(persistentKey).then((value) => {
       if (active) {
         setToken(value);
+        setAutomaticPrint(devicePrintPreference.get(persistentKey));
         setHydrated(true);
       }
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [persistentKey]);
   useEffect(() => {
-    if (!result || printing || printFailed) return;
-    const timer = setTimeout(() => {
-      setResult(null);
-      operationKey.current = null;
-    }, 15_000);
-    return () => clearTimeout(timer);
-  }, [result, printing, printFailed]);
+    if (!hydrated || token || !requestedScope || started.current) return;
+    started.current = true;
+    void start(requestedScope);
+  }, [hydrated, token, requestedScope]);
   useEffect(() => {
     if (!token) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
+    async function poll() {
       try {
-        const data = await getDeviceSnapshot(token);
-        if (active) {
-          setSnapshot(data);
-          setError('');
+        const data = await getDeviceSnapshot(token!);
+        if (!active) return;
+        if (
+          (requestedScope && data.scope !== requestedScope) ||
+          (params.queue && data.queueId !== params.queue)
+        ) {
+          setError('launch.device.wrongConnection');
+          return;
         }
+        setSnapshot(data);
+        setError('');
       } catch (cause) {
-        if (active) {
-          setError('launch.device.offline');
-          if (cause instanceof ApiError && cause.status === 401) {
-            await deviceSessionStore.set(null);
-            setToken(null);
-            setSnapshot(null);
-            setError('launch.device.expired');
-          }
+        if (!active) return;
+        setError('launch.device.offline');
+        if (cause instanceof ApiError && cause.status === 401) {
+          await deviceSessionStore.set(null, persistentKey);
+          setToken(null);
+          setSnapshot(null);
+          setError('launch.device.expired');
         }
       } finally {
         if (active) timer = setTimeout(poll, 5000);
       }
-    };
+    }
     void poll();
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [token, pollRevision]);
+  }, [token, requestedScope, params.queue, persistentKey]);
   useEffect(() => {
     if (!pairing) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
-      if (Date.now() > Date.parse(pairing.expiresAt)) {
+    async function poll() {
+      if (Date.now() > Date.parse(pairing!.expiresAt)) {
         if (active) {
           setPairing(null);
           setError('launch.device.expired');
@@ -114,33 +125,42 @@ export default function DeviceScreen() {
         return;
       }
       try {
-        const response = await exchangeDevicePairing(pairing.pairingToken);
+        const result = await exchangeDevicePairing(pairing!.pairingToken);
         if (!active) return;
-        if (response.sessionToken) {
-          await deviceSessionStore.set(response.sessionToken);
-          setToken(response.sessionToken);
+        if (result.sessionToken) {
+          await deviceSessionStore.set(result.sessionToken, persistentKey);
+          setToken(result.sessionToken);
           setPairing(null);
           setError('');
           return;
         }
-      } catch (cause) {
-        if (active) {
-          if (cause instanceof ApiError && cause.status === 410) {
-            setPairing(null);
-            setError('launch.device.expired');
-            return;
-          }
-          setError('launch.device.offline');
-        }
+      } catch {
+        if (active) setError('launch.device.offline');
       }
       if (active) timer = setTimeout(poll, 2500);
-    };
+    }
     timer = setTimeout(poll, 1000);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [pairing]);
+  }, [pairing, persistentKey]);
+  useEffect(() => {
+    if (snapshot?.scope !== 'display') return;
+    const calls = new Map(
+      (snapshot.tickets ?? [])
+        .filter((ticket) => ticket.status === 'called')
+        .map((ticket) => [ticket.id, ticket.updated_at]),
+    );
+    const changed =
+      seenCalls.current && [...calls].some(([id, time]) => seenCalls.current!.get(id) !== time);
+    seenCalls.current = calls;
+    if (!changed) return;
+    playCallSound(snapshot.monitorSound ?? 'notification-announcement');
+    setFlash(true);
+    const timer = setTimeout(() => setFlash(false), 2000);
+    return () => clearTimeout(timer);
+  }, [snapshot]);
   async function start(scope: DeviceScope) {
     setBusy(true);
     setError('');
@@ -153,168 +173,97 @@ export default function DeviceScreen() {
     }
   }
   async function disconnect() {
-    operationKey.current = null;
-    revision.current++;
-    await deviceSessionStore.set(null);
+    await deviceSessionStore.set(null, persistentKey);
     setToken(null);
     setSnapshot(null);
-    setResult(null);
     setPairing(null);
-    setShowPrinter(false);
-    setAutomaticPrint(false);
-    setInput('');
-    setOccurrenceId('');
-    setServiceId('');
-    setScanning(false);
-  }
-  async function print(document: PrintableTicket) {
-    setPrinting(true);
-    setPrintFailed(false);
-    try {
-      const preferences = await getQueuePrinting(snapshot!.queueId);
-      await printReceipt(
-        {
-          ...document,
-          attendeeName: preferences.badgeName === 'blank' ? '' : document.attendeeName,
-        },
-        preferences,
-      );
-    } catch {
-      setError('launch.print.failed');
-      setPrintFailed(true);
-    } finally {
-      setPrinting(false);
-    }
-  }
-  async function admit(qr?: { id: string; credential: string }, walkin = false) {
-    if (!token || !snapshot || busyRef.current) return;
-    if (qr && qr.id !== (snapshot.mode === 'attendance' ? occurrenceId : snapshot.queueId)) {
-      setScanning(false);
-      setError('launch.device.invalidQr');
-      return;
-    }
-    busyRef.current = true;
-    setBusy(true);
+    changeAutomaticPrint(false);
     setError('');
-    setResult(null);
-    setScanning(false);
-    const current = revision.current;
-    try {
-      const admission = walkin
-        ? await deviceWalkIn(
-            token,
-            serviceId,
-            (operationKey.current ??= `walkin_${Date.now()}_${Math.random().toString(36).slice(2)}`),
-          )
-        : await deviceCheckIn(
-            token,
-            snapshot.mode === 'attendance'
-              ? { occurrenceId, ...(qr ? { qrSecret: qr.credential } : { code: input }) }
-              : { code: qr?.credential ?? input },
-          );
-      if (current !== revision.current) return;
-      const document: PrintableTicket = {
-        queueName: snapshot.queueName,
-        number: admission.number,
-        issuedAt: new Date().toISOString(),
-        locale: i18n.resolvedLanguage || 'en',
-        heading: t('launch.device.admitted'),
-        kind: snapshot.mode === 'attendance' ? 'badge' : 'ticket',
-        attendeeName:
-          'attendeeName' in admission && typeof admission.attendeeName === 'string'
-            ? admission.attendeeName
-            : undefined,
-      };
-      setDuplicate('duplicate' in admission && !!admission.duplicate);
-      setResult(document);
-      setInput('');
-      if (automaticPrint && !('duplicate' in admission && admission.duplicate)) {
-        try {
-          const policy = await getDeviceSnapshot(token);
-          if (current === revision.current && policy.autoPrint) await print(document);
-        } catch {
-          setError('launch.print.failed');
-          setPrintFailed(true);
-        }
-      }
-    } catch (cause) {
-      if (current === revision.current)
-        setError(
-          cause instanceof ApiError && cause.status === 401
-            ? 'launch.device.expired'
-            : 'launch.device.admissionFailed',
-        );
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
+    operationKey.current = null;
   }
+  const changeAutomaticPrint = useCallback(
+    (enabled: boolean) => {
+      setAutomaticPrint(enabled);
+      devicePrintPreference.set(enabled, persistentKey);
+    },
+    [persistentKey],
+  );
+  const transport = useMemo<TerminalTransport>(
+    () => ({
+      canAutoPrint: async () =>
+        automaticPrint && (await getDeviceSnapshot(token!)).autoPrint === true,
+      verify: async (value) => {
+        const result = await deviceCheckIn(token!, { code: value });
+        return { valid: result.admitted, ticket: result.ticket };
+      },
+      walkin: async (serviceId) => {
+        if (operationService.current !== serviceId) {
+          operationKey.current = null;
+          operationService.current = serviceId;
+        }
+        const result = await deviceWalkIn(
+          token!,
+          serviceId,
+          (operationKey.current ??= `walkin_${Date.now()}_${Math.random().toString(36).slice(2)}`),
+        );
+        operationKey.current = null;
+        return { ...result.ticket, duplicate: result.duplicate };
+      },
+      errorMessage: (cause) =>
+        t(
+          `launch.device.walkinError.${cause instanceof ApiError && ['unstaffed', 'slot_full', 'slot_reserved', 'service_required'].includes(cause.code ?? '') ? cause.code : 'failed'}`,
+        ),
+    }),
+    [token, automaticPrint, t],
+  );
+  const nextOccurrence = snapshot?.occurrences?.find(
+    (date) => Date.parse(date.ends_at) > Date.now(),
+  );
+  const occurrenceId = nextOccurrence?.id;
+  const startsAt = nextOccurrence?.starts_at;
+  const queueName = snapshot?.queueName ?? '';
+  const attendanceTransport = useMemo(
+    () => ({
+      occurrence: occurrenceId && startsAt ? { id: occurrenceId, startsAt, queueName } : null,
+      checkIn: async (id: string, input: { recoveryCode?: string; qrSecret?: string }) =>
+        deviceCheckIn(token!, {
+          occurrenceId: id,
+          code: input.recoveryCode,
+          qrSecret: input.qrSecret,
+        }),
+      canAutoPrint: transport.canAutoPrint,
+    }),
+    [occurrenceId, startsAt, queueName, token, transport],
+  );
+  const tickets = snapshot?.tickets ?? [];
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <Stack.Screen options={{ headerShown: false }} />
       <NoIndexHead />
-      <ScrollView
-        contentContainerStyle={{ padding: Spacing.four, gap: Spacing.three, ...contentColumn() }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <ThemedText type="title">{snapshot?.queueName ?? t('launch.device.title')}</ThemedText>
+      <View style={{ padding: Spacing.three, gap: Spacing.two }}>
         {error ? <ThemedText accessibilityRole="alert">{t(error)}</ThemedText> : null}
         {!hydrated || (token && !snapshot && !error) ? (
           <ThemedText>{t('common.loading')}</ThemedText>
-        ) : null}
-        {!token && hydrated ? (
-          <>
-            <ThemedText>{t('launch.device.startHint')}</ThemedText>
-            {pairing ? (
-              <LaunchCard title={t('launch.device.code')}>
-                <ThemedText selectable type="title">
-                  {pairing.code.slice(0, 5)} {pairing.code.slice(5)}
-                </ThemedText>
-                <ThemedText>{t('launch.device.waiting')}</ThemedText>
-                <ThemedText type="small">
-                  {t('launch.device.expires', {
-                    date: new Date(pairing.expiresAt).toLocaleTimeString(),
-                  })}
-                </ThemedText>
-                <Button
-                  title={t('common.cancel')}
-                  variant="secondary"
-                  onPress={() => setPairing(null)}
-                />
-              </LaunchCard>
-            ) : (
-              <LaunchActions>
-                {(['terminal', 'display'] as const).map((scope) => (
-                  <Button
-                    key={scope}
-                    title={t(`launch.device.scope.${scope}`)}
-                    loading={busy}
-                    onPress={() => void start(scope)}
-                  />
-                ))}
-              </LaunchActions>
-            )}
-            <ThemedText>{t('launch.device.terminal')}</ThemedText>
-            <ThemedText>{t('launch.device.display')}</ThemedText>
-          </>
         ) : null}
         {token ? (
           <LaunchActions>
             <Button
               title={t('launch.device.disconnect')}
-              variant="secondary"
-              disabled={busy || printing}
+              variant="ghost"
               onPress={() => void disconnect()}
             />
-            <Button
-              title={t('common.retry')}
-              variant="secondary"
-              onPress={() => setPollRevision(pollRevision + 1)}
-            />
+            {snapshot?.scope === 'terminal' ? (
+              <Button
+                title={t('launch.print.title')}
+                variant="ghost"
+                accessibilityState={{ expanded: showPrinter }}
+                onPress={() => setShowPrinter(!showPrinter)}
+              />
+            ) : null}
             {Platform.OS === 'web' ? (
               <Button
                 title={t('launch.device.fullscreen')}
-                variant="secondary"
+                variant="ghost"
                 onPress={() => {
                   void document.documentElement
                     .requestFullscreen?.()
@@ -324,154 +273,121 @@ export default function DeviceScreen() {
             ) : null}
           </LaunchActions>
         ) : null}
-        {snapshot?.status !== 'active' && snapshot ? (
-          <ThemedText>{t('launch.registration.paused')}</ThemedText>
-        ) : null}
-        {snapshot?.scope === 'display' ? (
-          <>
-            <ThemedText type="small">{t('launch.device.readOnly')}</ThemedText>
-            {['called', 'in_progress', 'waiting'].map((status) => (
-              <LaunchCard key={status} title={t(`queue.ticketStatus.${status}`)}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three }}>
-                  {snapshot.tickets
-                    ?.filter((ticket) => ticket.status === status)
-                    .map((ticket, index) => (
-                      <ThemedText
-                        key={`${ticket.ticket_number}-${index}`}
-                        style={{ fontSize: 32, lineHeight: 40, fontWeight: '700' }}
-                      >
-                        {ticket.ticket_number}
-                      </ThemedText>
-                    ))}
-                </View>
-              </LaunchCard>
-            ))}
-          </>
-        ) : null}
-        {snapshot?.scope === 'terminal' && token ? (
-          <>
-            <ThemedText>{t('launch.help.terminal')}</ThemedText>
-            {snapshot.mode === 'attendance' ? (
-              <LaunchActions>
-                {snapshot.occurrences?.map((date) => (
-                  <Button
-                    key={date.id}
-                    title={new Date(date.starts_at).toLocaleString()}
-                    variant="secondary"
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: occurrenceId === date.id }}
-                    onPress={() => setOccurrenceId(date.id)}
-                  />
-                ))}
-              </LaunchActions>
-            ) : null}
-            <ThemedInput
-              value={input}
-              onChangeText={setInput}
-              accessibilityLabel={t('launch.device.passCode')}
-              placeholder={t('launch.device.passCode')}
-              maxLength={128}
-              autoCapitalize="characters"
-            />
-            <LaunchActions>
-              <Button
-                title={t('launch.device.checkIn')}
-                loading={busy}
-                disabled={
-                  snapshot.status !== 'active' ||
-                  !input.trim() ||
-                  (snapshot.mode === 'attendance' && !occurrenceId)
-                }
-                onPress={() => void admit()}
-              />
-              {snapshot.scannerEnabled ? (
-                <Button
-                  title={t('monitor.scanQr')}
-                  variant="secondary"
-                  disabled={
-                    busy ||
-                    snapshot.status !== 'active' ||
-                    (snapshot.mode === 'attendance' && !occurrenceId)
-                  }
-                  onPress={() => setScanning(true)}
-                />
-              ) : null}
-            </LaunchActions>
-            {scanning ? (
-              <QRScanner
-                onClose={() => setScanning(false)}
-                onScan={(value) => {
-                  const parsed = parseAppQr(
-                    value,
-                    snapshot.mode === 'attendance' ? 'attendance' : 'verify',
-                  );
-                  if (parsed) void admit(parsed);
-                  else setError('launch.device.invalidQr');
-                }}
-              />
-            ) : null}
-            {snapshot.mode !== 'attendance' ? (
-              <LaunchCard title={t('monitor.registerWalkin')}>
-                <LaunchActions>
-                  {snapshot.services?.map((service) => (
-                    <Button
-                      key={service.id}
-                      title={service.name}
-                      variant="secondary"
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: serviceId === service.id }}
-                      onPress={() => setServiceId(service.id)}
-                    />
-                  ))}
-                </LaunchActions>
-                <Button
-                  title={t('monitor.registerWalkin')}
-                  loading={busy}
-                  disabled={!serviceId || snapshot.status !== 'active' || !!result}
-                  onPress={() => void admit(undefined, true)}
-                />
-              </LaunchCard>
-            ) : null}
-            {result ? (
-              <LaunchCard
-                title={t(duplicate ? 'launch.device.alreadyAdmitted' : 'launch.device.admitted')}
-              >
-                <ThemedText accessibilityLiveRegion="polite">{result.number}</ThemedText>
-                <Button
-                  title={t('launch.print.reprint')}
-                  variant="secondary"
-                  disabled={printing || busy}
-                  onPress={() => void print(result)}
-                />
-                <Button
-                  title={t('launch.device.nextGuest')}
-                  variant="secondary"
-                  disabled={printing || busy}
-                  onPress={() => {
-                    setResult(null);
-                    setPrintFailed(false);
-                    operationKey.current = null;
-                  }}
-                />
-              </LaunchCard>
-            ) : null}
+      </View>
+      {!token && hydrated ? (
+        <ScrollView
+          contentContainerStyle={{ padding: Spacing.four, gap: Spacing.three, ...contentColumn() }}
+        >
+          <ThemedText type="title">
+            {t(requestedScope ? `launch.device.scope.${requestedScope}` : 'launch.device.title')}
+          </ThemedText>
+          <ThemedText>{t('launch.device.startHint')}</ThemedText>
+          {pairing ? (
+            <LaunchCard title={t('launch.device.code')}>
+              <ThemedText selectable type="title">
+                {pairing.code.slice(0, 5)} {pairing.code.slice(5)}
+              </ThemedText>
+              <ThemedText>{t('launch.device.waiting')}</ThemedText>
+              <ThemedText type="small">
+                {t('launch.device.expires', {
+                  date: new Date(pairing.expiresAt).toLocaleTimeString(),
+                })}
+              </ThemedText>
+            </LaunchCard>
+          ) : requestedScope ? (
             <Button
-              title={t('launch.print.title')}
-              variant="ghost"
-              accessibilityState={{ expanded: showPrinter }}
-              onPress={() => setShowPrinter(!showPrinter)}
+              title={t('common.retry')}
+              loading={busy}
+              onPress={() => void start(requestedScope)}
             />
+          ) : (
+            <ThemedText>{t('launch.device.useOwnerLink')}</ThemedText>
+          )}
+        </ScrollView>
+      ) : null}
+      {snapshot && error !== 'launch.device.wrongConnection' ? (
+        snapshot.status !== 'active' ? (
+          <ThemedText>{t('launch.registration.paused')}</ThemedText>
+        ) : snapshot.scope === 'display' ? (
+          <QueueMonitorView
+            queueName={snapshot.queueName}
+            monitorTheme={snapshot.monitorTheme}
+            flash={flash}
+            waitingTickets={tickets
+              .filter((ticket) => ticket.status === 'waiting')
+              .sort((a, b) => (a.position ?? 999) - (b.position ?? 999))
+              .slice(0, 10)}
+            recentTickets={tickets
+              .filter((ticket) => ['in_progress', 'completed'].includes(ticket.status))
+              .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+              .slice(0, 8)}
+            callLog={tickets
+              .filter((ticket) => ['called', 'in_progress'].includes(ticket.status))
+              .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+              .map((ticket) => ({ ticketId: ticket.id, ticketNumber: ticket.ticket_number }))}
+          />
+        ) : (
+          <View style={{ flex: 1 }}>
             {showPrinter ? (
-              <PrinterAssistant
+              <ScrollView contentContainerStyle={{ padding: Spacing.four, ...contentColumn() }}>
+                <PrinterAssistant
+                  queueId={snapshot.queueId}
+                  queueName={snapshot.queueName}
+                  badges={snapshot.mode === 'attendance'}
+                  initialAutomaticPrint={automaticPrint}
+                  onAutomaticPrintChange={changeAutomaticPrint}
+                  deviceScope="terminal"
+                />
+              </ScrollView>
+            ) : snapshot.mode === 'attendance' ? (
+              <AttendanceMonitorConsole
                 queueId={snapshot.queueId}
                 queueName={snapshot.queueName}
-                badges={snapshot.mode === 'attendance'}
-                onAutomaticPrintChange={setAutomaticPrint}
+                scannerEnabled={snapshot.scannerEnabled}
+                transport={attendanceTransport}
               />
-            ) : null}
-          </>
-        ) : null}
-      </ScrollView>
+            ) : (
+              <>
+                <View style={{ padding: Spacing.four, gap: Spacing.three }}>
+                  <ThemedText type="title">{snapshot.queueName}</ThemedText>
+                  <SegmentedControl
+                    value={tab}
+                    onChange={(value) => {
+                      setTab(value);
+                      if (value === 'walkin') setWalkinKey((key) => key + 1);
+                    }}
+                    options={[
+                      { value: 'verify', label: t('monitor.verifyQr') },
+                      { value: 'walkin', label: t('monitor.registerWalkin') },
+                    ]}
+                  />
+                </View>
+                <ScrollView contentContainerStyle={{ padding: Spacing.four, ...contentColumn() }}>
+                  {tab === 'verify' ? (
+                    <VerifyTab
+                      queueId={snapshot.queueId}
+                      queueName={snapshot.queueName}
+                      assignments={snapshot.services ?? []}
+                      scannerEnabled={snapshot.scannerEnabled === true}
+                      transport={transport}
+                    />
+                  ) : (
+                    <WalkinTab
+                      key={walkinKey}
+                      queueId={snapshot.queueId}
+                      queueName={snapshot.queueName}
+                      assignments={snapshot.services ?? []}
+                      waitingCount={snapshot.waitingCount ?? 0}
+                      onHome={() => setTab('verify')}
+                      transport={transport}
+                    />
+                  )}
+                </ScrollView>
+              </>
+            )}
+          </View>
+        )
+      ) : null}
     </SafeAreaView>
   );
 }

@@ -303,6 +303,31 @@ describe('guided launch and scoped device access', () => {
     const tickets = await sql`select id from tickets where queue_id=${queue.id}`;
     expect(tickets).toHaveLength(1);
   });
+  it('supports service-less walk-ins with sanitized receipts and retry deduplication', async () => {
+    const queue = await createQueue(null, owner.id, { name: 'No service', mode: 'queue' });
+    ids.queueIds.push(queue.id);
+    const token = await paired('terminal', queue.id);
+    const app = await getApp();
+    const request = {
+      method: 'POST' as const,
+      url: '/api/device-session/walk-in',
+      headers: auth(token),
+      payload: { operationKey: 'no_service_retry_123' },
+    };
+    const first = await app.inject(request);
+    expect(first.statusCode, first.body).toBe(200);
+    expect(Object.keys(first.json().ticket).sort()).toEqual([
+      'assignment_id',
+      'created_at',
+      'id',
+      'position',
+      'ticket_number',
+    ]);
+    const again = await app.inject(request);
+    expect(again.statusCode, again.body).toBe(200);
+    expect(again.json().ticket.id).toBe(first.json().ticket.id);
+    expect(again.json().duplicate).toBe(true);
+  });
   it('does not count inactive operator assignments as ready', async () => {
     const app = await getApp();
     await sql`update queue_operators set status='inactive' where queue_id=${bookingId} and operator_id=${owner.id}`;
