@@ -118,9 +118,75 @@ body {
  * `support-bubble.web.tsx`; the height mirrors `BOTTOM_TABS_HEIGHT`.
  */
 @media (max-width: 1023.98px) {
+  /* Keep the same category DOM in SSG and hydration. CSS applies the compact
+     row before first paint, instead of shifting the event feed after mount. */
+  html [data-testid='home-categories'] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html [data-testid='home-categories'] > a,
+  html [data-testid='home-categories-expanded'] > a {
+    flex-shrink: 0;
+  }
+  html [data-testid='home-category-toggle'] {
+    display: flex;
+  }
+
   html.has-bottom-tabs #crisp-chatbox div[role='button'][aria-expanded] {
     bottom: calc(
       14px + var(--bottom-tab-bar-height, 62px) + 12px + env(safe-area-inset-bottom, 0px)
     ) !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  html [data-testid='home-category-toggle'] {
+    display: none;
+  }
+}
+
+/* Native-stack positions left/right header slots independently on web. Keep
+   their combined width within the viewport, including translated sign-in text. */
+@media (max-width: 599px) {
+  html [data-testid='public-header-leading'] {
+    max-width: calc(100vw - 128px);
+    gap: 4px;
+    padding-left: 8px;
+  }
+  html [data-testid='header-brand'] {
+    gap: 2px;
+    padding: 2px;
+  }
+  html [data-testid='header-brand'] > svg {
+    width: 20px;
+    height: 20px;
+  }
+  html [data-testid='header-wordmark'] {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  html [data-testid='header-location'] {
+    flex-shrink: 1;
+    min-width: 24px;
+    padding-left: 4px;
+    padding-right: 4px;
+    min-height: 32px;
+  }
+  html [data-testid='header-location'] > div {
+    font-size: 12px;
+  }
+  html [data-testid='header-locale-auth'] {
+    max-width: 128px;
+    gap: 4px;
+  }
+  html [data-testid='header-locale-auth'] > a {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  html [data-testid='header-sign-in'] {
+    max-width: 72px;
+    font-size: 12px;
+    line-height: 20px;
   }
 }

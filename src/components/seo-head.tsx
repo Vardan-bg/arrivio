@@ -30,6 +30,7 @@ export function SeoHead({ meta }: { meta: SeoMeta }) {
   const children: ReactNode[] = [
     createElement('title', { key: 'title' }, meta.title),
     createElement('meta', { key: 'desc', name: 'description', content: meta.description ?? '' }),
+    createElement('link', { key: 'llms', rel: 'describedby', type: 'text/plain', href: '/llms.txt' }),
   ];
   // The shell already carries a static noindex meta. Do not stack an
   // index,follow directive on top of it when a fallback route renders.

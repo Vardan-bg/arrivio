@@ -1642,6 +1642,16 @@ After export the same sitemap-derived URL set produces:
 - HTML with locale-appropriate visible facts and matching JSON-LD/FAQ.
 - Sitemap index and locale sitemaps containing only eligible exported pages.
 - `robots.txt`, a small experimental `llms.txt`, optional IndexNow proof file.
+- Public entity `.md` counterparts derived from the same allowlisted facts as
+  the canonical HTML. The `llms.txt` index links directly to selected Markdown
+  documents; public pages link to the index with `rel="describedby"`.
+  The index curates exported overview/policy pages and a
+  small set of informative entity examples; the publication manifest and
+  sitemap remain the complete catalog. Markdown snapshots do not contain live
+  ticket/account data and do not confirm bookings. Serve `.md` as
+  `text/markdown; charset=utf-8`, with revalidation and `X-Robots-Tag: noindex`
+  (the HTML remains the search page), as in `public/_headers`. Count these files
+  toward the host's deployment limit and serve them before any shell fallback.
 - `/.well-known/attndio-discovery.json`, with publication ID, locale set, public
   fact snapshots and SHA-256 hashes of the actual HTML.
 

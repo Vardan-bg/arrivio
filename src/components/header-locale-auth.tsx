@@ -19,14 +19,16 @@ export function HeaderLocaleAuth() {
   const { user } = useAuth();
   const pathname = usePathname();
   return (
-    <View style={styles.row}>
+    <View testID="header-locale-auth" style={styles.row}>
       <LocaleMenu />
       {user ? (
         <HeaderRight />
       ) : (
         <PublicLink href={signInHref(pathname)} label={t('auth.signIn')}>
           <View style={styles.signIn}>
-            <ThemedText type="linkPrimary">{t('auth.signIn')}</ThemedText>
+            <ThemedText testID="header-sign-in" type="linkPrimary" numberOfLines={1}>
+              {t('auth.signIn')}
+            </ThemedText>
           </View>
         </PublicLink>
       )}

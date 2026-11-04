@@ -5,10 +5,9 @@
  * toggle. On web only a desktop-width viewport keeps the fully wrapped grid;
  * tablet- and phone-sized web views behave like the app.
  *
- * The desktop check is a media query read through `useSyncExternalStore`, so
- * the static export and the hydration render use the server snapshot (desktop,
- * fully expanded) and the client then adopts the real viewport: the exported
- * HTML keeps every category link and hydration never mismatches.
+ * On web the home page keeps the expanded DOM and applies the compact row
+ * through CSS before first paint. The pure rule below still controls native
+ * expansion; other consumers can subscribe to the shared desktop breakpoint.
  */
 export const DESKTOP_CATEGORY_BREAKPOINT = 1024;
 export const DESKTOP_CATEGORY_MEDIA_QUERY = `(min-width: ${DESKTOP_CATEGORY_BREAKPOINT}px)`;

@@ -231,6 +231,95 @@ describe('shared selected region and change notification', () => {
     expect(view.queryByTestId('region-confirmation')).toBeNull();
   });
 
+  it('shows first-visit controls before a slow IP suggestion, without syncing a guessed region', async () => {
+    let resolveIp!: (value: typeof germanIp | null) => void;
+    jest.mocked(detectIpRegion).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveIp = resolve;
+      }),
+    );
+    const view = await render(
+      <LocationProvider>
+        <Probe />
+      </LocationProvider>,
+    );
+    expect(await view.findByTestId('region-confirmation')).toBeTruthy();
+    expect(view.getByText('Use my current location')).toBeTruthy();
+    expect(setAccountRegion).not.toHaveBeenCalled();
+    expect(getAccountRegion).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByText('Choose France'));
+    await waitFor(() =>
+      expect(setAccountRegion).toHaveBeenCalledWith(expect.objectContaining({ countryCode: 'FR' })),
+    );
+    await act(async () => resolveIp(germanIp));
+    expect(view.getByTestId('location').props.children).toContain('France');
+    expect(view.queryByTestId('region-confirmation')).toBeNull();
+  });
+
+  it('does not let a late stored region stop a GPS lookup started by the visitor', async () => {
+    let resolveSaved!: (value: string) => void;
+    let resolveGps!: (value: Location.LocationObject) => void;
+    jest.mocked(storage.get).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSaved = resolve;
+      }),
+    );
+    jest.mocked(Location.getCurrentPositionAsync).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveGps = resolve;
+      }),
+    );
+    const view = await render(
+      <LocationProvider>
+        <Probe />
+      </LocationProvider>,
+    );
+    await fireEvent.press(view.getByText('Use GPS'));
+    await waitFor(() => expect(Location.getCurrentPositionAsync).toHaveBeenCalled());
+    await act(async () =>
+      resolveSaved(JSON.stringify({ country: 'Germany', city: 'Berlin', source: 'manual' })),
+    );
+    expect(view.getByTestId('location').props.children).toContain('"locating":true');
+    expect(view.getByTestId('location').props.children).not.toContain('Germany');
+    expect(detectIpRegion).not.toHaveBeenCalled();
+    await act(async () =>
+      resolveGps({ coords: { latitude: 48.85, longitude: 2.35 } } as Location.LocationObject),
+    );
+    await waitFor(() =>
+      expect(view.getByTestId('location').props.children).toContain('"locating":false'),
+    );
+  });
+
+  it('does not stop an explicit GPS lookup when the earlier IP request completes', async () => {
+    let resolveIp!: (value: null) => void;
+    let resolveGps!: (value: Location.LocationObject) => void;
+    jest.mocked(detectIpRegion).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveIp = resolve;
+      }),
+    );
+    jest.mocked(Location.getCurrentPositionAsync).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveGps = resolve;
+      }),
+    );
+    const view = await render(
+      <LocationProvider>
+        <Probe />
+      </LocationProvider>,
+    );
+    await fireEvent.press(await view.findByText('Use my current location'));
+    await waitFor(() => expect(Location.getCurrentPositionAsync).toHaveBeenCalled());
+    await act(async () => resolveIp(null));
+    expect(view.getByTestId('location').props.children).toContain('"locating":true');
+    await act(async () =>
+      resolveGps({ coords: { latitude: 48.85, longitude: 2.35 } } as Location.LocationObject),
+    );
+    await waitFor(() =>
+      expect(view.getByTestId('location').props.children).toContain('"locating":false'),
+    );
+  });
+
   it('keeps an explicit saved choice instead of replacing it with an IP suggestion', async () => {
     jest
       .mocked(storage.get)

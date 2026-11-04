@@ -104,7 +104,14 @@ export function LocaleMenu() {
 }
 
 const styles = StyleSheet.create({
-  trigger: { paddingHorizontal: 6, paddingVertical: 4 },
+  trigger: {
+    minWidth: 32,
+    minHeight: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.35)',

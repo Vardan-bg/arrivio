@@ -10,6 +10,11 @@
 /*.html
   Cache-Control: no-cache
 
+/*.md
+  Content-Type: text/markdown; charset=utf-8
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex
+
 # Deep-link verification files must be JSON even without an extension.
 # Cloudflare Pages and Netlify both read this file from the deployed root.
 /.well-known/apple-app-site-association

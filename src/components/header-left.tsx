@@ -35,9 +35,11 @@ export function HeaderLeft() {
         </Pressable>
       )}
       <PublicLink href={homeForPath(pathname, locale)} label="attnd.io" replace>
-        <View style={[styles.btn, styles.brand]}>
+        <View testID="header-brand" style={[styles.btn, styles.brand]}>
           <AttndioLogo size={24} gradient />
-          <ThemedText style={styles.wordmark}>attnd.io</ThemedText>
+          <ThemedText testID="header-wordmark" style={styles.wordmark}>
+            attnd.io
+          </ThemedText>
         </View>
       </PublicLink>
     </View>

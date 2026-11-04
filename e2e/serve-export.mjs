@@ -6,6 +6,9 @@ import { extname, resolve, sep } from 'node:path';
 const root = resolve(process.env.QUEUE_CONTENT_EXPORT_DIR ?? 'dist');
 const types = {
   '.html': 'text/html',
+  '.md': 'text/markdown; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml',
   '.js': 'application/javascript',
   '.css': 'text/css',
   '.json': 'application/json',
@@ -47,6 +50,7 @@ createServer((request, response) => {
             ? 'application/json'
             : (types[extname(candidate)] ?? 'application/octet-stream'),
         );
+        if (candidate.endsWith('.md')) response.setHeader('X-Robots-Tag', 'noindex');
         // Hashed Expo output is immutable; HTML must revalidate so a local
         // rebuild is visible instead of the previous page from browser cache.
         response.setHeader(
@@ -54,7 +58,7 @@ createServer((request, response) => {
           candidate.includes(`${sep}_expo${sep}static${sep}`) ||
             candidate.includes(`${sep}assets${sep}`)
             ? 'public, max-age=31536000, immutable'
-            : candidate.endsWith('.html')
+            : /\.(html|md)$/.test(candidate)
               ? 'no-cache'
               : 'public, max-age=3600',
         );

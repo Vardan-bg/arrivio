@@ -1,6 +1,48 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+
+const markdownText = (value) =>
+  String(value)
+    .replace(/\s+/g, ' ')
+    .replace(/[\\\[\]*_`<>]/g, '\\$&')
+    .trim();
+const decodeHtml = (value) =>
+  value.replace(/&(#x[\da-f]+|#\d+|amp|quot|apos|lt|gt);/gi, (entity, code) => {
+    if (code.startsWith('#')) {
+      const number =
+        code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+      return number >= 0 && number <= 0x10ffff ? String.fromCodePoint(number) : entity;
+    }
+    return { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' }[code.toLowerCase()] ?? entity;
+  });
+
+function pageSummary(html, url) {
+  const meta = html
+    .match(/<meta\b[^>]*>/gi)
+    ?.find((tag) => /\bname=["']description["']/i.test(tag));
+  return {
+    title: decodeHtml(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? new URL(url).pathname),
+    description: decodeHtml(meta?.match(/\bcontent=(["'])(.*?)\1/i)?.[2] ?? ''),
+  };
+}
+
+function documentMarkdown(document) {
+  const labels = {
+    description: 'Description',
+    location: 'Location',
+    organizer: 'Organizer',
+    startsAt: 'Starts at',
+    endsAt: 'Ends at',
+    timezone: 'Time zone',
+    price: 'Registration fee',
+    status: 'Status',
+    phone: 'Phone',
+    email: 'Email',
+    website: 'Website',
+  };
+  return `# ${markdownText(document.title)}\n\nCanonical page: ${document.url}\n\nLanguage: ${document.locale}. Source language: ${document.sourceLocale}.\n\n${document.facts.map(({ key, value }) => `- **${labels[key] ?? key}:** ${markdownText(value)}`).join('\n')}\n\nRead the canonical page for current details and availability. This public snapshot is not a booking confirmation.\n`;
+}
 
 export function discoveryRobots(registry, restrictions, trainingPolicy = 'inherit') {
   if (!['inherit', 'deny'].includes(trainingPolicy))
@@ -23,6 +65,7 @@ export function discoveryRobots(registry, restrictions, trainingPolicy = 'inheri
 /** Consume the actual sitemap intersection and allowlisted facts embedded by the renderer. */
 export function writeDiscoveryArtifacts(dist, entries, origin, options = {}) {
   const pages = [];
+  const summaries = new Map();
   for (const [locale, urls] of entries) {
     for (const { loc } of urls) {
       const url = new URL(loc);
@@ -33,6 +76,7 @@ export function writeDiscoveryArtifacts(dist, entries, origin, options = {}) {
       const file = candidates.find((candidate) => existsSync(candidate));
       if (!file) throw new Error('Missing exported discovery target');
       const html = readFileSync(file, 'utf8');
+      summaries.set(loc, pageSummary(html, loc));
       const match = html.match(
         /<script\b[^>]*id="__seo_data__:discovery:[^"]+"[^>]*>([\s\S]*?)<\/script>/i,
       );
@@ -42,6 +86,11 @@ export function writeDiscoveryArtifacts(dist, entries, origin, options = {}) {
         (document.url !== loc || document.locale !== locale || document.eligible !== true)
       )
         throw new Error('Discovery facts disagree with canonical page');
+      if (document?.eligible) {
+        const markdownPath = join(dist, relative + '.md');
+        mkdirSync(dirname(markdownPath), { recursive: true });
+        writeFileSync(markdownPath, documentMarkdown(document));
+      }
       pages.push({
         url: loc,
         hash: createHash('sha256').update(html).digest('hex'),
@@ -61,16 +110,55 @@ export function writeDiscoveryArtifacts(dist, entries, origin, options = {}) {
   const dir = join(dist, '.well-known');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'attndio-discovery.json'), JSON.stringify(manifest) + '\n');
-  const docs = pages.filter((page) => page.document?.eligible).slice(0, 50);
+  const primaryLocale = entries.has('en') ? 'en' : manifest.locales[0];
+  const docs = pages.filter(
+    (page) => page.document?.eligible && page.document.locale === primaryLocale,
+  );
+  const link = (page, markdown = false) => {
+    const summary = summaries.get(page.url);
+    const description =
+      summary.description || page.document?.facts.find((fact) => fact.key === 'description')?.value;
+    return `- [${markdownText(page.document?.title ?? summary.title)}](${page.url}${markdown ? '.md' : ''})${description ? `: ${markdownText(description.slice(0, 200))}` : ''}`;
+  };
+  const overview = pages.filter((page) => {
+    const [locale, ...path] = new URL(page.url).pathname.split('/').filter(Boolean);
+    return locale === primaryLocale && !page.document && (path.length <= 1 || path[0] === 'legal');
+  });
+  const sections = [
+    ['Organizations', 'organization'],
+    ['Queues and services', 'queue'],
+    ['Dated events', 'event'],
+  ]
+    .map(([title, kind]) => {
+      // Prefer complete, informative facts over the arbitrary UUID ordering.
+      // This only curates examples; every published target stays in the manifest.
+      const selection = docs
+        .filter((page) => page.document.kind === kind)
+        .sort((a, b) => {
+          const factsA = a.document.facts;
+          const factsB = b.document.facts;
+          const descriptionLength = (facts) =>
+            Math.min(200, facts.find((fact) => fact.key === 'description')?.value.length ?? 0);
+          return (
+            factsB.length - factsA.length ||
+            descriptionLength(factsB) - descriptionLength(factsA) ||
+            a.url.localeCompare(b.url)
+          );
+        })
+        .slice(0, 6);
+      return selection.length
+        ? `## ${title}\n\n${selection.map((page) => link(page, true)).join('\n')}\n`
+        : '';
+    })
+    .filter(Boolean);
   const entryLinks = pages
     .filter((page) =>
       /^\/[a-z]{2,3}(?:-[a-z0-9]+)*(?:\/browse)?$/i.test(new URL(page.url).pathname),
     )
     .map((page) => `- [${new URL(page.url).pathname}](${page.url})`);
-  const clean = (value) => value.replace(/[\r\n\[\]]/g, ' ').trim();
   writeFileSync(
     join(dist, 'llms.txt'),
-    `# attnd.io\n\n> Public organizations, services and dated events. Follow the linked public pages for authoritative current facts.\n\n## Discover\n\n${entryLinks.join('\n')}\n\n## Public pages\n\n${docs.map(({ document, url }) => `- [${clean(document.title)} (${document.locale})](${url})`).join('\n')}\n`,
+    `# attnd.io\n\n> Discover public organizations and services, join walk-in queues, book scheduled visits and register for attendance events.\n\nPublic pages describe services and dated events. Independent event articles link to external sources and do not create an attnd.io booking. Availability, dates and registration fees can change: consult the canonical page before acting. Private tickets and account data are not part of this catalog.\n\nThe Markdown documents below contain only facts published on their canonical pages. Registration fees describe the ticket or registration, not the price of an underlying service. The sitemap contains the full exported catalog; the machine-readable publication manifest lists page URLs, languages and public facts.\n\n## Start here\n\n${overview.map((page) => link(page)).join('\n')}\n\n${sections.join('\n')}\n## Catalog\n\n- [Sitemap](${origin}/sitemap.xml): Full list of exported public pages by language.\n- [Publication manifest](${origin}/.well-known/attndio-discovery.json): Exported URLs and public entity facts.\n\n## Optional\n\n${entryLinks.join('\n')}\n`,
   );
   if (options.indexNowKey) {
     if (!/^[a-zA-Z0-9-]{8,128}$/.test(options.indexNowKey)) throw new Error('Invalid INDEXNOW_KEY');

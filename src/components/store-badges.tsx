@@ -57,7 +57,7 @@ export function StoreBadges({ variant = 'footer' }: { variant?: 'compact' | 'foo
           ANDROID_STORE_URL,
           t('store.getOnAndroid'),
           'store-android',
-          withLabel(<PlayMark size={20} />, t('store.googlePlay')),
+          withLabel(<PlayMark size={variant === 'footer' ? 20 : 18} />, t('store.googlePlay')),
           variant,
         )}
         {anchor(
@@ -65,7 +65,7 @@ export function StoreBadges({ variant = 'footer' }: { variant?: 'compact' | 'foo
           t('store.getOnIos'),
           'store-ios',
           withLabel(
-            <AppleMark size={variant === 'footer' ? 22 : 20} color={theme.text} />,
+            <AppleMark size={variant === 'footer' ? 22 : 18} color={theme.text} />,
             t('store.appStore'),
           ),
           variant,

@@ -62,6 +62,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
   const { user } = useAuth();
   const [location, setLocation] = useState<UserLocation>(DEFAULT_LOCATION);
   const [locating, setLocating] = useState(true);
+  const [initializing, setInitializing] = useState(true);
   const [locationError, setLocationError] = useState<LocationContextValue['locationError']>(null);
   const currentUser = useRef(user?.id);
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -79,6 +80,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
 
   const detectLocation = useCallback(async () => {
     const revision = ++selectionRevision.current;
+    setInitializing(false);
     setLocating(true);
     setLocationError(null);
     try {
@@ -160,7 +162,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
             selectedRegion({ ...candidate, confirmed: true }) &&
             freshIp
           ) {
-            if (selectionRevision.current === 0)
+            if (selectionRevision.current === 0) {
               setLocation({
                 country: parsed.country,
                 countryCode: parsed.countryCode,
@@ -171,14 +173,19 @@ export function LocationProvider({ children }: PropsWithChildren) {
                 detectedAt: candidate.detectedAt,
                 confirmed: candidate.source === 'ip' ? candidate.confirmed === true : true,
               });
-            setLocating(false);
+              setLocating(false);
+            }
             return;
           }
         }
       } catch {}
+      // A passive IP suggestion must not hold the first-visit controls behind
+      // an external network request. Saved choices have already been restored;
+      // visitors can now use the map/GPS while this best-effort lookup runs.
+      if (selectionRevision.current !== 0) return;
+      setLocating(false);
       const ipRegion = await detectIpRegion();
       if (selectionRevision.current !== 0) {
-        setLocating(false);
         return;
       }
       if (ipRegion) {
@@ -194,7 +201,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
       }
       // GPS is requested only by an explicit button in the first-visit prompt.
       setLocating(false);
-    })();
+    })().finally(() => setInitializing(false));
   }, [detectLocation]);
 
   const setManualLocation = useCallback(
@@ -206,6 +213,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
       longitude?: number,
     ) => {
       selectionRevision.current += 1;
+      setInitializing(false);
       setLocating(false);
       setLocationError(null);
       const loc: UserLocation = {
@@ -227,6 +235,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
     const next = { ...location, confirmed: true };
     if (!selectedRegion(next)) return;
     selectionRevision.current += 1;
+    setInitializing(false);
     setLocationError(null);
     setLocation(next);
     void storage.set(STORAGE_KEY, JSON.stringify(next));
@@ -280,8 +289,8 @@ export function LocationProvider({ children }: PropsWithChildren) {
   }, [location, user?.id]);
 
   useEffect(() => {
-    if (!locating) void syncRegion().catch(() => {});
-  }, [locating, syncRegion]);
+    if (!locating && !initializing) void syncRegion().catch(() => {});
+  }, [locating, initializing, syncRegion]);
 
   return (
     <LocationContext.Provider

@@ -2,7 +2,7 @@ import { lhref } from '@/lib/i18n/href';
 import { SeoData, SeoHead } from '@/components/seo-head';
 import { generateSeo } from '@/lib/seo/generator';
 import { availableLocales } from '@/lib/seo/available-locales';
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -33,11 +33,7 @@ import { getDiscoverServices, type ServiceDiscoverItem } from '@/lib/api/browse'
 import { readInitialDiscovery, type HomeFeed } from '@/lib/public/discovery';
 import { feedRanges } from '@/lib/discovery';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
-import {
-  getDesktopWebSnapshot,
-  resolveHomeCategoryLayout,
-  subscribeDesktopWeb,
-} from '@/lib/home-category-layout';
+import { resolveHomeCategoryLayout } from '@/lib/home-category-layout';
 
 type FeedRange = 'today' | 'weekend' | 'upcoming';
 
@@ -74,14 +70,12 @@ export default function UserDashboard() {
   const [feedRange, setFeedRange] = useState<FeedRange>(initialFeed?.range ?? 'today');
   const [feedReady, setFeedReady] = useState(initialFeed != null);
   const [showAllCats, setShowAllCats] = useState(false);
-  // The static export renders before the viewport is known, so the server
-  // snapshot is "desktop" (fully expanded, every category link in the HTML);
-  // after hydration the media query applies the real viewport. No post-mount
-  // setState: React Compiler rejects direct setState in an effect.
-  const desktopWeb = useSyncExternalStore(subscribeDesktopWeb, getDesktopWebSnapshot, () => true);
+  // Web keeps one DOM tree: CSS picks the viewport layout before hydration.
+  // Every category remains crawlable without collapsing a server-rendered grid
+  // after mount (which shifted the feed by several rows on phones).
   const categoryLayout = resolveHomeCategoryLayout({
     isWeb: Platform.OS === 'web',
-    desktopWeb,
+    desktopWeb: Platform.OS === 'web',
     showAll: showAllCats,
   });
   const [view, setView] = useRecordsView('recordsView.home');
@@ -246,7 +240,12 @@ export default function UserDashboard() {
                 wrapped grid (no familiar horizontal gesture there is worth
                 collapsing on a wide screen). */}
             {categoryLayout.expanded ? (
-              <View style={styles.chipWrap}>{QUEUE_CATEGORIES.map(renderCategoryChip)}</View>
+              <View
+                testID={showAllCats ? 'home-categories-expanded' : 'home-categories'}
+                style={styles.chipWrap}
+              >
+                {QUEUE_CATEGORIES.map(renderCategoryChip)}
+              </View>
             ) : (
               <ScrollView
                 horizontal
@@ -256,8 +255,14 @@ export default function UserDashboard() {
                 {QUEUE_CATEGORIES.map(renderCategoryChip)}
               </ScrollView>
             )}
-            {categoryLayout.showToggle && (
-              <Pressable style={styles.catToggle} onPress={() => setShowAllCats((open) => !open)}>
+            {(Platform.OS === 'web' || categoryLayout.showToggle) && (
+              <Pressable
+                testID="home-category-toggle"
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showAllCats }}
+                style={styles.catToggle}
+                onPress={() => setShowAllCats((open) => !open)}
+              >
                 <ThemedText type="small" themeColor="link">
                   {t(showAllCats ? 'home.showFewerCategories' : 'home.showAllCategories')}
                 </ThemedText>

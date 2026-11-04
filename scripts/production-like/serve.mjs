@@ -74,9 +74,7 @@ if (!existsSync(DIST) || !statSync(DIST).isDirectory()) {
   process.exit(1);
 }
 if (!existsSync(PFX)) {
-  console.error(
-    `[prodlike] TLS bundle ${PFX} is missing; run npm run prodlike:certs (PowerShell)`,
-  );
+  console.error(`[prodlike] TLS bundle ${PFX} is missing; run npm run prodlike:certs (PowerShell)`);
   process.exit(1);
 }
 const passphrase = env.PRODLIKE_PFX_PASSPHRASE
@@ -87,6 +85,7 @@ const passphrase = env.PRODLIKE_PFX_PASSPHRASE
 
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -144,11 +143,7 @@ function staticCandidate(pathname) {
   const withoutQuery = clean.split('?')[0];
   const rel = withoutQuery === '/' ? '/index.html' : withoutQuery;
   const direct = resolve(join(DIST, normalize(`.${rel}`)));
-  for (const candidate of [
-    direct,
-    `${direct}.html`,
-    join(direct, 'index.html'),
-  ]) {
+  for (const candidate of [direct, `${direct}.html`, join(direct, 'index.html')]) {
     if (!isInside(DIST, candidate)) continue;
     try {
       if (statSync(candidate).isFile()) return candidate;
@@ -163,20 +158,20 @@ function sendFile(request, response, file, { fallback = false } = {}) {
   const ext = extname(file).toLowerCase();
   const headers = {
     ...GLOBAL_STATIC_HEADERS,
-    'Content-Type':
-      file.endsWith('apple-app-site-association')
-        ? 'application/json'
-        : (CONTENT_TYPES[ext] ?? 'application/octet-stream'),
+    'Content-Type': file.endsWith('apple-app-site-association')
+      ? 'application/json'
+      : (CONTENT_TYPES[ext] ?? 'application/octet-stream'),
     'Cache-Control': fallback
       ? 'no-cache'
       : file.includes(`${sep}_expo${sep}static${sep}`)
         ? 'public, max-age=31536000, immutable'
-        : ext === '.html'
+        : ext === '.html' || ext === '.md'
           ? 'no-cache'
           : 'public, max-age=3600',
     'X-Content-Type-Options': 'nosniff',
   };
   if (fallback) headers['X-Robots-Tag'] = 'noindex, follow';
+  if (ext === '.md') headers['X-Robots-Tag'] = 'noindex';
   response.writeHead(200, headers);
   if (request.method === 'HEAD') {
     response.end();
@@ -282,17 +277,14 @@ function rawHeadersForUpgrade(request, upstream) {
 }
 
 function proxyUpgrade(request, socket, head, upstream) {
-  const target = netConnect(
-    { host: upstream.hostname, port: Number(upstream.port || 80) },
-    () => {
-      target.write(
-        `${request.method} ${request.url} HTTP/1.1\r\n${rawHeadersForUpgrade(request, upstream)}\r\n\r\n`,
-      );
-      if (head?.length) target.write(head);
-      target.pipe(socket);
-      socket.pipe(target);
-    },
-  );
+  const target = netConnect({ host: upstream.hostname, port: Number(upstream.port || 80) }, () => {
+    target.write(
+      `${request.method} ${request.url} HTTP/1.1\r\n${rawHeadersForUpgrade(request, upstream)}\r\n\r\n`,
+    );
+    if (head?.length) target.write(head);
+    target.pipe(socket);
+    socket.pipe(target);
+  });
   target.on('error', (error) => {
     console.error(`[prodlike] ${upstream.origin} WS error: ${error.message}`);
     socket.destroy();

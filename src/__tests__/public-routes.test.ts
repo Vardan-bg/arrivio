@@ -17,7 +17,7 @@ describe('public route SEO coverage', () => {
   it('renders the header brand once inside the shared home link', () => {
     const header = readFileSync(join(process.cwd(), 'src/components/header-left.tsx'), 'utf8');
     const layout = readFileSync(join(LOCALE_DIR, '_layout.tsx'), 'utf8');
-    expect(header.match(/>attnd\.io</g)).toHaveLength(1);
+    expect(header.match(/>\s*attnd\.io\s*</g)).toHaveLength(1);
     expect(layout).toContain('<HeaderLeft />');
     expect(layout).not.toMatch(/>attnd\.io</);
   });

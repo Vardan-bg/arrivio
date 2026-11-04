@@ -49,6 +49,7 @@ export function LocationChip({
   return (
     <>
       <Pressable
+        testID={labelOverride ? undefined : 'header-location'}
         style={[styles.chip, { borderColor: theme.border }]}
         onPress={() => {
           setPickCountry(location.country);

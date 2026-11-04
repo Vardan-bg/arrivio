@@ -1,7 +1,7 @@
 import { Redirect, Stack, useLocalSearchParams, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BottomTabs } from '@/components/bottom-tabs';
 import { HeaderLeft } from '@/components/header-left';
@@ -30,7 +30,11 @@ import { primeStaticRouteIndexing } from '@/lib/seo/route-indexability';
  */
 export async function generateStaticParams() {
   const languages = await resolveBuildLanguages();
-  await Promise.all([primePublicDiscovery(languages), primeStaticRouteIndexing(), primeEditorialPages()]);
+  await Promise.all([
+    primePublicDiscovery(languages),
+    primeStaticRouteIndexing(),
+    primeEditorialPages(),
+  ]);
   return languages.map((lang) => ({ locale: lang }));
 }
 
@@ -86,14 +90,7 @@ export default function LocaleLayout() {
         <Stack
           screenOptions={{
             headerLeft: () => (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  paddingLeft: Spacing.three,
-                }}
-              >
+              <View testID="public-header-leading" style={styles.headerLeading}>
                 <HeaderLeft />
                 {isHome ? <LocationChip /> : null}
                 {isHome ? <StoreBadges variant="compact" /> : null}
@@ -135,3 +132,11 @@ export default function LocaleLayout() {
   return instance ? <I18nextProvider i18n={instance}>{tree}</I18nextProvider> : tree;
 }
 
+const styles = StyleSheet.create({
+  headerLeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingLeft: Spacing.three,
+  },
+});
