@@ -11,6 +11,7 @@ import { Button } from '@/components/button';
 import { useReceiptPrinter } from '@/hooks/use-receipt-printer';
 import type { PrintableTicket } from '@/lib/ticket-printing';
 import { QRScanner } from '@/components/qr-scanner';
+import { WorkspaceHelp } from '@/components/workspace-help';
 import { AttendanceMonitorConsole } from '@/components/attendance-monitor-console';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { getQueueModeConfig } from '@/lib/queue-modes';
@@ -148,6 +149,7 @@ export default function MonitorConsoleScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ title: `${queue.name ?? ''} — ${t('attendance.staffTitle')}` }} />
+        <WorkspaceHelp mode={queue.mode} terminal />
         <AttendanceMonitorConsole
           queueId={id!}
           queueName={queue.name ?? ''}
@@ -165,6 +167,7 @@ export default function MonitorConsoleScreen() {
           headerBackTitle: t('common.back'),
         }}
       />
+      <WorkspaceHelp mode={queue.mode} terminal />
       <ThemedView style={styles.header}>
         <ThemedText type="title">{queue.name}</ThemedText>
         {queue.organization_name ? (

@@ -55,6 +55,11 @@ export default function OwnerQueuesScreen() {
                 {t('home.noQueuesDesc')}
               </ThemedText>
               <Button
+                title={t('launch.how')}
+                variant="secondary"
+                onPress={() => router.push(lhref('/how-it-works') as never)}
+              />
+              <Button
                 title={t('queue.create')}
                 onPress={() => router.push(`${lhref('')}/queues/create` as any)}
               />

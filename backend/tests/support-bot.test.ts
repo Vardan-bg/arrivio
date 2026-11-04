@@ -325,7 +325,7 @@ it('rejects a factually unsupported answer even with valid source IDs', async ()
   expect(result.text).not.toContain('appears only');
   expect(chatWithProvider).toHaveBeenCalledTimes(2);
   const verifier = JSON.parse(vi.mocked(chatWithProvider).mock.calls[1][1].messages[1].content);
-  expect(verifier.sources.join(' ')).toContain('Choose Create Queue');
+  expect(verifier.sources.join(' ')).toContain('Choose Create booking or event');
 });
 it('does not let explanation selection bypass the visitor-language answer and factual check', async () => {
   vi.mocked(resolveAiProviders).mockReturnValue([provider]);

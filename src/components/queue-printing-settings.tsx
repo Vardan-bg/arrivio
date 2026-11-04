@@ -24,6 +24,7 @@ export function QueuePrintingOptions({
   queueName,
   disabled = false,
   badges = false,
+  showLaunchers = true,
 }: {
   queueId: string;
   value: QueuePrintingPreferences;
@@ -31,6 +32,7 @@ export function QueuePrintingOptions({
   queueName: string;
   disabled?: boolean;
   badges?: boolean;
+  showLaunchers?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -157,23 +159,29 @@ export function QueuePrintingOptions({
           {error}
         </ThemedText>
       )}
-      <KioskLauncherDownloads
-        queueId={queueId}
-        paper={receiptPaper({ kind: badges ? 'badge' : 'ticket' }, value)}
-      />
+      {showLaunchers ? (
+        <KioskLauncherDownloads
+          queueId={queueId}
+          paper={receiptPaper({ kind: badges ? 'badge' : 'ticket' }, value)}
+        />
+      ) : null}
     </View>
   );
 }
 
 /** Changes apply immediately on this device, independently of the queue form's Save. */
 export function QueuePrintingSettings({
+  onSettingsChange,
   queueId,
   queueName,
   badges = false,
+  showLaunchers = true,
 }: {
   queueId: string;
   queueName: string;
   badges?: boolean;
+  showLaunchers?: boolean;
+  onSettingsChange?: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -209,10 +217,12 @@ export function QueuePrintingSettings({
       queueId={queueId}
       queueName={queueName}
       badges={badges}
+      showLaunchers={showLaunchers}
       value={value}
       onChange={async (next) => {
         await saveQueuePrinting(queueId, next);
         setValue(next);
+        onSettingsChange?.();
       }}
     />
   );

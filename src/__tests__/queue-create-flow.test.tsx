@@ -158,6 +158,7 @@ it('creates attendance dates with queue-wide automatic printing and no printer s
   expect(ui.queryByText('queue.slotConfig')).toBeNull();
   expect(ui.queryByText('queue.printing.chooseAndTest')).toBeNull();
   expect(ui.getByRole('checkbox', { name: 'queue.addSelfAsOperator' })).toBeChecked();
+  await fireEvent.press(ui.getByText('launch.wizard.equipment'));
   const scannerCheckbox = ui.getByRole('checkbox', { name: 'queue.monitorQrScanner' });
   expect(scannerCheckbox).not.toBeChecked();
   await fireEvent.press(scannerCheckbox);

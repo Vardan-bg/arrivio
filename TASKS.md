@@ -8,6 +8,11 @@
 
 Legend: each task lists **files** to touch and **acceptance** where useful.
 
+- [x] **Guided launch and workplaces:** public workflow guide and isolated examples;
+  mode-specific preparation with atomic solo-service setup; staff/visitor/device
+  entry points; optional printer assistant; expiring purpose-bound device pairing,
+  read-only displays and per-device revocation. See `docs/GUIDED_LAUNCH.md`.
+
 - [x] **Cookie consent (web):** add a localized cookie consent prompt with a link
   to the cookie policy and persist the visitor's choice. Review actual cookie
   and storage usage; gate any optional tracking on consent and allow the visitor

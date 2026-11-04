@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
+import { attendanceCheckInWebhookData } from '../lib/attendance-webhook-data';
 import { sql } from '../db';
 import {
   cancelOccurrence,
@@ -595,18 +596,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
           .code(errorStatus(result.code))
           .send({ error: result.error, code: result.code });
       if (!result.duplicate) {
-        await emitWebhook({ occurrenceId: request.params.id }, 'attendance.checked_in', {
-          registrationId: result.registration.id,
-          name: result.registration.guestName,
-          email: result.registration.guestEmail,
-          checkedInAt: result.registration.checkedInAt,
-          operationId: result.operationId,
-          method: request.body?.qrSecret
-            ? 'qr'
-            : request.body?.recoveryCode
-              ? 'recovery_code'
-              : 'manual',
-        });
+        await emitWebhook({ occurrenceId: request.params.id }, 'attendance.checked_in', attendanceCheckInWebhookData(result, request.body?.qrSecret ? 'qr' : request.body?.recoveryCode ? 'recovery_code' : 'manual'));
       }
       return result;
     },

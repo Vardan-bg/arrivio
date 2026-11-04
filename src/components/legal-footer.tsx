@@ -22,6 +22,11 @@ export function LegalFooter({ locale, compact = false }: { locale?: string; comp
     <View style={[styles.footer, compact && styles.compact]}>
       {compact ? null : <StoreBadges />}
       <View style={[styles.links, compact && styles.linksCompact]}>
+        <PublicLink href={lhref('/how-it-works', locale)} label={t('launch.how')}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('launch.how')}
+          </ThemedText>
+        </PublicLink>
         {LEGAL_DOCUMENTS.map((id) => {
           const meta = LEGAL_DOC_META[id];
           return (

@@ -45,6 +45,8 @@ it('makes setup available only while automatic printing is enabled for the queue
     .mocked(getQueueById)
     .mockResolvedValue({ name: 'Clinic', mode: 'booking', monitor_auto_print: true } as never);
   const ui = await render(<MonitorPrinterScreen />);
+  await ui.findByText('launch.print.method.system');
+  await fireEvent.press(ui.getByText('launch.print.method.system'));
   await ui.findByText('Device printer controls');
   expect(QueuePrintingSettings).toHaveBeenCalledWith(
     expect.objectContaining({ queueId: 'q1', badges: false }),
@@ -61,6 +63,8 @@ it('uses badge controls for an attendance terminal printer', async () => {
     monitor_auto_print: true,
   } as never);
   const ui = await render(<MonitorPrinterScreen />);
+  await ui.findByText('launch.print.method.system');
+  await fireEvent.press(ui.getByText('launch.print.method.system'));
   await ui.findByText('Device printer controls');
   expect(QueuePrintingSettings).toHaveBeenCalledWith(
     expect.objectContaining({ queueId: 'q1', queueName: 'Conference', badges: true }),
@@ -76,6 +80,8 @@ it('changes the queue monitor theme from printer setup', async () => {
     monitor_theme: 'dark',
   } as never);
   const ui = await render(<MonitorPrinterScreen />);
+  await ui.findByText('launch.print.method.system');
+  await fireEvent.press(ui.getByText('launch.print.method.system'));
   await ui.findByText('Device printer controls');
   await fireEvent.press(ui.getByText('queue.monitorThemeOption.light'));
   expect(saveMonitorTheme).toHaveBeenCalledWith('q1', 'light');

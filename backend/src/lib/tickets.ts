@@ -321,7 +321,7 @@ export async function verifyTicket(
 }
 
 export type WalkinResult =
-  | { ok: true; ticket: TicketRow }
+  | { ok: true; ticket: TicketRow; duplicate?: boolean }
   | {
       ok: false;
       code:
@@ -352,6 +352,7 @@ export async function registerWalkin(
   userId: string | null,
   assignmentId: string | null,
   staffUserId: string,
+  deviceOperation?: { sessionId: string; key: string },
 ): Promise<WalkinResult> {
   if (!(await getStaffRole(queueId, staffUserId))) {
     return { ok: false, code: 'forbidden', error: 'Only queue staff can register walk-ins' };
@@ -360,6 +361,25 @@ export async function registerWalkin(
   try {
     return await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtextextended(${queueId}, 0))`;
+
+      if (deviceOperation) {
+        const [session] =
+          await tx`select id from queue_device_sessions where id=${deviceOperation.sessionId}
+          and queue_id=${queueId} and approved_by=${staffUserId} and revoked_at is null and expires_at>now() for update`;
+        if (!session) return { ok: false, code: 'forbidden', error: 'Device access ended' };
+        const [prior] = await tx`select service_id, ticket_id from queue_device_operations
+          where session_id=${deviceOperation.sessionId} and operation_key=${deviceOperation.key}`;
+        if (prior) {
+          if (prior.service_id !== assignmentId)
+            return {
+              ok: false,
+              code: 'forbidden',
+              error: 'Operation already used for another service',
+            };
+          const [ticket] = await tx<TicketRow[]>`select * from tickets where id=${prior.ticket_id}`;
+          if (ticket) return { ok: true, ticket, duplicate: true };
+        }
+      }
 
       const checkedInAt = new Date();
       let slotStart: string | null = null;
@@ -445,6 +465,9 @@ export async function registerWalkin(
         update tickets set checked_in_at = ${checkedInAt.toISOString()}
         where id = ${booked.ticket.id}
         returning *`;
+      if (deviceOperation)
+        await tx`insert into queue_device_operations(session_id,operation_key,service_id,ticket_id)
+        values (${deviceOperation.sessionId},${deviceOperation.key},${assignmentId!},${booked.ticket.id})`;
       return { ok: true, ticket: updated[0] ?? booked.ticket };
     });
   } catch (e) {

@@ -2,5 +2,7 @@
 export function supportEnabledOnRoute(pathname: string) {
   return !pathname
     .split('/')
-    .some((part) => part === 'operator' || part === 'monitor' || part === 'embed');
+    .some(
+      (part) => part === 'operator' || part === 'monitor' || part === 'embed' || part === 'device',
+    );
 }

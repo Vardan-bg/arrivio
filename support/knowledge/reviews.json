@@ -2,40 +2,40 @@
   "schemaVersion": 1,
   "guides": {
     "create-booking-or-event": {
-      "revision": "ef39316ba9cfdec6e4ada10396e45ec0ef534bcf31160d74691a69ea59b1251c",
-      "note": "Reviewed self-assignment lifecycle from creation through active owner-list operator shortcut."
+      "revision": "a04039877e313168e1f76ae1821f23779209862961950658497e2eff674d9062",
+      "note": "Verified active leaf-service readiness, explicit solo assignment, actionable parent-service conflict and final launch outcome; equipment stays optional."
     },
     "find-management-page": {
-      "revision": "ad64e0dd3a3dfc2a6ef61874c6424fa76745a0b2fd6cf07c202451564f088518",
-      "note": "Verified queue name keeps management navigation; new sibling Operate action opens the operator workspace."
+      "revision": "63594402b7dfd6cc986febfc8dab3f752a60da105d5e3aa63819df843464b842",
+      "note": "Verified final launch screen preserves Edit settings and workplaces navigation; solo conflict now explains the recovery path."
     },
     "publish-attendance-page": {
-      "revision": "eee768d1b08b9bd618df707b58a87f43391b3c4086f27da5be058ab3341f4a6a",
-      "note": "Reviewed: the page builder, draft save and publish flow are unchanged; only the management header analytics visibility changed."
+      "revision": "5af691d0bf6b20480512d1a69ed943d3c8a17d8d55f1c5582cec4f2a1577e73d",
+      "note": "Reviewed management entry and launch publication indicator; draft/publish/restore behavior and page revisions are unchanged."
     },
     "change-attendance-reminders": {
-      "revision": "a91afc071156d0e83af432abc3dac18a85aee068e4c9740d4cd48f756578aa02",
-      "note": "Reviewed the attendance delivery diff: localized event/queue fallbacks and copy grammar changed; reminder scheduling, offsets, channels and owner actions are unchanged."
+      "revision": "90e5ef9138599de0b52d2378f9f87ef6ccc8c0e34568529869eb626b12c0b849",
+      "note": "Reviewed management navigation changes; reminder configuration and delivery controls remain on the existing date settings."
     },
     "send-attendance-update": {
-      "revision": "f67bb7af69ef12c91eba7288f190c16cf0ae20a3f71e6984d812db4a633094fc",
-      "note": "Verified: update composer, preview and send are unchanged; funnel and next-event invites are separate actions."
+      "revision": "2c5279b7b80ff8a7a1f284dd2676a623b53935a0c8e28d53da16040e82d3b6f2",
+      "note": "Reviewed management entry and attendance-route helper extraction; update previews, tests and explicit sends are unchanged."
     },
     "book-a-ticket": {
       "revision": "e45eb67457de3c65d76a3beb550140eeaf4b955b3deced1a232704b4552385a8",
       "note": "Reviewed: the booking steps and the book-now entry are unchanged; the share controls sit elsewhere on the queue page."
     },
     "app-overview": {
-      "revision": "64643678d70df0ebe5de965f90d6e18bc11b7abe57611719a7578ef23ddff52a",
-      "note": "Reviewed owner list action; public overview behavior remains unchanged."
+      "revision": "0986508e0425798ae479694761d301157a59f8ddfc8a56158e012bb97ad60476",
+      "note": "Reviewed final launch-screen error wording; workflow explanation and public example remain correct."
     },
     "booking-and-attendance": {
-      "revision": "a6ce15241d0b14a1370b616a2eb3fcd4edf84c519dea1727e93d16f0d4eb6092",
-      "note": "Reviewed creation change: optional staff assignment does not change mode, slot or attendance semantics."
+      "revision": "20bf1f65da3fef8c8a99e96502faa97e46d485fd29db92aeec7d46addee1069b",
+      "note": "Verified mode-specific readiness, future registration windows and separation of event design, registration and entrance staff."
     },
     "app-roles": {
-      "revision": "597960b71dd3cb321d27f0a72b3e96d2feaf042ccc2990f0ee506f50e00921fa",
-      "note": "Reviewed owner shortcut: actual active assignment plus active queue, localized operator path, independent management button."
+      "revision": "909e2c1cfc3d1a8ef8cc2423ed0bb6ba84707c47930e034378ee94dca76a2f24",
+      "note": "Reviewed final launch-screen change; active operator membership and restricted device roles are unchanged."
     },
     "account-and-booking": {
       "revision": "7b7b23e25360f48acf95fcfcec125f178f41d6fe776837aa1cb3a9467d759084",
@@ -46,24 +46,24 @@
       "note": "Verified the reset/change flow. Added a guard so a reset token for a soft-deleted account returns invalid_token and is not consumed; normal password reset is unchanged."
     },
     "cancel-booking": {
-      "revision": "a8d3281c683f340d11f216693519b29b8f7bb3a1894bac99a9ad627ef4cb8098",
-      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
+      "revision": "49abe0e43fcb9ee23f8c3b34df9c7abf5eba8a152753048bfb81cf69b6c64a98",
+      "note": "Reviewed the ticket-library diff: optional device-operation handling is restricted to walk-in creation; cancellation behavior is unchanged."
     },
     "find-my-bookings": {
       "revision": "95cd8b9f02053c7bc68a9ff7c2eaf6fcd6b3f80ee6551cead615402d2a640738",
       "note": "Reviewed public article export and normalized description fallback. Independent articles still create no booking/RSVP/My places entry; public navigation and account booking access are unchanged."
     },
     "pricing-and-plans": {
-      "revision": "3698cf309646affbbaa69f078a2168bc075dd7d5e6c6f91b4c663589860a0897",
-      "note": "Location card styling and container changed; region confirmation and pricing behavior remain unchanged."
+      "revision": "f2ca10aed54d326ded82bebeed143c735239f652f3d41eee9497b6b151848d82",
+      "note": "Reviewed first-visit prompt changes: only device pages suppress region prompts; subscription region, quotes and plan entitlements are unchanged."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
       "note": "Reviewed merged synchronization stop and resume; saved language preference behavior remains unchanged."
     },
     "support-history": {
-      "revision": "eed28539fa27391fdd23dcfa7d45953fb4ff442c49c347a816b86ec6b519064b",
-      "note": "Verified web consent gates automatic chat loading and reopen; withdrawal unloads SDK without claiming deletion."
+      "revision": "4487fde5a293ecf22046896a21844d4110e237e1917663de8352f94c5770fcf7",
+      "note": "Reviewed new device-page exclusion and local workspace help; support continuity and cookie gating stay unchanged."
     },
     "editorial-events": {
       "revision": "bfbb7892e9753a8ae2b65399aef68b5e16d8e326d03d5719791e83e7f9121e31",
@@ -78,36 +78,48 @@
       "note": "Verified deletion still removes email_log rows and now sends the confirmation with skipLog, so the erased mailbox is not recreated in the send log. Financial-history retention is unchanged."
     },
     "view-analytics": {
-      "revision": "854cd376bf41e648a7315ced71a1824a7e0f652c1c5394320de45c1e7bb5ed0a",
-      "note": "Owner screen shortcut does not change analytics links, reports or permissions."
+      "revision": "ce475ac8d4628447b0c7627f013c7de534743b856baa0c82ce3ae1281dac9be9",
+      "note": "Reviewed owner empty-state help and new launch entry; analytics routes, scopes, plan gates and reports are unchanged."
     },
     "import-attendance-participants": {
-      "revision": "3b35aafb26275c0bfc94187a86f708706b049a0c8b3c5185cad386766cc41207",
-      "note": "Verified: CSV guest import and imported invitations remain in Free; no paid plan is required for migration."
+      "revision": "f6ff9a1ebe6cf61b29fd7ffb4f4da445a40bf89d49e1734a20fa8804149e3bf7",
+      "note": "Reviewed event settings entry; import preview, commit, capacity and explicit invitation semantics are unchanged."
     },
     "give-attendance-feedback": {
-      "revision": "643485a61d969ebc6bb5a9df97cfab791787f6dc45b6eb21bd9ae72f69d1f47b",
-      "note": "Checked feedback and next-event card changes: authorization, ratings and separate consent remain unchanged; the next-event navigation is now a crawlable link with the same destination."
+      "revision": "1d6744ec6e2f293ca379ec4559a30f3dd0ea5149801a54a5c0621ff77168cbc4",
+      "note": "Reviewed attendance route diff; feedback and invitation opt-in remain unchanged and no demo or device action submits feedback."
     },
     "review-attendance-feedback": {
-      "revision": "95101bc40273056105720c35dffb97244603e830d34bb6f32e221431d8903ca5",
-      "note": "Reviewed the diff: only localized email fallbacks and grammar changed in attendance delivery; the feedback form, report and post-event flow are unchanged."
+      "revision": "f0ef45c409b9106febbbee65dea44647570280dd43b07991def77923fbe4106f",
+      "note": "Reviewed date/settings navigation; owner feedback report and explicit future-event invitation controls remain unchanged."
     },
     "manage-webhooks": {
-      "revision": "41e237952f5c18859687154632fd1aa17b9cd83988fbb675cba00daf64368def",
-      "note": "Owner list shortcut leaves webhook entry, configuration and access unchanged."
+      "revision": "e6a06bd439f8d7623051f523b338ed646d1ced284f7e01dd9d0175d578b02625",
+      "note": "Verified paired attendance admission uses the same shared webhook payload as staff admission; owner webhook configuration is unchanged."
     },
     "embed-attendance-registration": {
-      "revision": "de3f75c4a5fed11220b96711cf94c984dbd6261273d660ec3cd55c22b1ca1558",
-      "note": "Verified locked settings: Free owners see the snippet UI dimmed with a premium lock; the public embed page still reports disabled."
+      "revision": "8ec014260453ed93319eb23904c1c5989b632b0c7b0425e2de28a149a2cb8384",
+      "note": "Reviewed event management entry; embed URL, preview, registration form and iframe behavior remain unchanged."
     },
     "review-attendance-funnel": {
-      "revision": "23d3039706816bdec7cde78a9b944e4b4ab10ef8778dfe39a7eea2fda682876d",
-      "note": "Verified locked preview: Free owners see funnel stat/rate placeholders behind a premium lock; Business sees the report."
+      "revision": "91ddef8e546c9013d04fbf50b67bcce269286a2bf6244166150f34063a0597ed",
+      "note": "Reviewed event settings entry and admission reuse; event funnel counts and eligibility remain unchanged."
+    },
+    "understand-workplaces": {
+      "revision": "d0dac24809cbc167e167dba9a70d51eccc793a67e9891ad8491879c2efbee797",
+      "note": "Verified two workflows, role/device separation, optional hardware and four-step local examples without mutations."
+    },
+    "connect-workplace-device": {
+      "revision": "47d1c63bf8291dbd7d4ae4f0f19bec480c958af4a87c46bf89cf5a918d25b5fb",
+      "note": "Reviewed ten-minute purpose-bound codes, one-time exchange, seven-day opaque sessions, owner scope, revocation, actual last contact and tab-local storage."
+    },
+    "configure-workplace-printing": {
+      "revision": "201e076d0286e3c3f96da570a9dfde758d4224c9e9cdefc78eb19f91d96f1ab9",
+      "note": "Verified final assistant uses existing device-local controls for silent-launcher downloads too, preserving the saved paper dimensions instead of generating default-paper launchers."
     }
   },
   "product": {
-    "revision": "030510101027def47c4f0e8f9a79687ff6da64ebbe1e92e0ec4d602d436a9c31",
-    "note": "Reviewed active-assignment shortcut in both owner lists, server-filtered assignments, paused/closed exclusion, locale navigation and lookup failure fallback; no backend permission changes."
+    "revision": "719de08b4467bbaad307a9e11e641e457c7f221b02f144a837f15600278de500",
+    "note": "Final review includes native layout: launch/workplaces screens retain their stack header and exclude the top safe-area inset to avoid double padding. Workflow, device security and printing behavior are unchanged."
   }
 }

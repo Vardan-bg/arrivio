@@ -9,6 +9,7 @@ import { OperatorShiftControls } from '@/components/operator-shift-controls';
 import { ApiError } from '@/lib/api-client';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { WorkspaceHelp } from '@/components/workspace-help';
 import { AttendanceStaffConsole } from '@/components/attendance-staff-console';
 import { QRScanner } from '@/components/qr-scanner';
 import { RefreshableScrollView } from '@/components/refreshable';
@@ -251,6 +252,7 @@ export default function OperatorQueueScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ title: `${queue.name ?? ''} — ${t('attendance.staffTitle')}` }} />
+        <WorkspaceHelp mode={queue.mode} queueId={id} isOwner={profile?.id === queue.owner_id} />
         <AttendanceStaffConsole queueId={id!} />
       </SafeAreaView>
     );
@@ -307,6 +309,11 @@ export default function OperatorQueueScreen() {
           </ThemedText>
         </ThemedView>
       )}
+      <WorkspaceHelp
+        mode={queue?.mode}
+        queueId={id}
+        isOwner={!!profile && profile.id === queue?.owner_id}
+      />
       <RefreshableScrollView
         contentContainerStyle={styles.scrollContent}
         refreshing={refreshing}

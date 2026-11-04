@@ -37,7 +37,6 @@ import { getMyOrganization } from '@/lib/api/organizations';
 import { createQueue, type CreateQueueOccurrenceInput } from '@/lib/api/queues';
 import { generateCreateTranslations } from '@/lib/api/translations';
 import { queueMutationError } from '@/lib/queue-errors';
-import { createQueueMonitor } from '@/lib/api/monitors';
 import type { Organization } from '@/types/entities';
 type QueueScope = 'org' | 'direct';
 
@@ -120,6 +119,7 @@ export default function CreateQueueScreen() {
 
   const [operatorChoice, setAddSelfAsOperator] = useState<boolean | null>(null);
   const addSelfAsOperator = operatorChoice ?? (scope === 'direct' || org?.status !== 'confirmed');
+  const [equipmentOpen, setEquipmentOpen] = useState(false);
   const [autoPrint, setAutoPrint] = useState(false);
   const [qrScanner, setQrScanner] = useState(false);
 
@@ -362,13 +362,13 @@ export default function CreateQueueScreen() {
       return;
     }
     if (addSelfAsOperator) await refreshProfile();
-    createQueueMonitor(queue.id).catch(() => {});
+    // Legacy monitor access is created on demand from settings; equipment is optional.
     // Queue the (unmetered, text-API) translations and leave immediately: the
     // job row itself is the pending marker and the manage screen renders the
     // status banner from it. Never throws — creation must not fail for this.
     await generateCreateTranslations('queue', queue.id, targetLocales);
     setLoading(false);
-    router.replace(`${lhref('')}/owner/queues/${queue.id}/manage` as any);
+    router.replace(`${lhref('')}/owner/queues/${queue.id}/launch` as any);
   }
 
   function validateStep(s: number): string | null {
@@ -844,20 +844,34 @@ export default function CreateQueueScreen() {
                   }}
                   accessible={false}
                 >
-                  {addSelfAsOperator ? '?' : ''}
+                  {addSelfAsOperator ? '\u2713' : ''}
                 </ThemedText>
                 <ThemedText style={{ flex: 1 }}>{t('queue.addSelfAsOperator')}</ThemedText>
               </Pressable>
-              <QueueQrScannerSetting
-                enabled={qrScanner}
-                onChange={setQrScanner}
-                disabled={loading}
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('launch.wizard.selfHint')}
+              </ThemedText>
+              <Button
+                title={t('launch.wizard.equipment')}
+                variant="ghost"
+                accessibilityState={{ expanded: equipmentOpen }}
+                onPress={() => setEquipmentOpen(!equipmentOpen)}
               />
-              <QueueAutoPrintingSetting
-                enabled={autoPrint}
-                onChange={setAutoPrint}
-                disabled={loading}
-              />
+              {equipmentOpen ? (
+                <>
+                  <ThemedText type="small">{t('launch.optionalEquipment')}</ThemedText>
+                  <QueueQrScannerSetting
+                    enabled={qrScanner}
+                    onChange={setQrScanner}
+                    disabled={loading}
+                  />
+                  <QueueAutoPrintingSetting
+                    enabled={autoPrint}
+                    onChange={setAutoPrint}
+                    disabled={loading}
+                  />
+                </>
+              ) : null}
             </SectionCard>
             {error && <ThemedText style={{ color: theme.danger }}>{error}</ThemedText>}
             <View style={styles.navRow}>
@@ -944,6 +958,9 @@ export default function CreateQueueScreen() {
             )}
 
             <SectionCard>
+              <ThemedText>
+                {t(addSelfAsOperator ? 'launch.wizard.selfYes' : 'launch.wizard.selfNo')}
+              </ThemedText>
               <View style={styles.reviewRow}>
                 <ThemedText type="small" themeColor="textSecondary">
                   {t('queue.mode')}

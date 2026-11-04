@@ -13,7 +13,12 @@ export function CookieConfirmation() {
   const { t } = useTranslation();
   const { visible, choose } = useCookieConsent();
   const pathname = usePathname();
-  if (Platform.OS !== 'web' || !visible || pathname.split('/').includes('embed')) return null;
+  if (
+    Platform.OS !== 'web' ||
+    !visible ||
+    pathname.split('/').some((part) => part === 'embed' || part === 'device')
+  )
+    return null;
   return (
     <ConsentCard testID="cookie-confirmation">
       <ThemedText type="smallBold">{t('cookies.title')}</ThemedText>

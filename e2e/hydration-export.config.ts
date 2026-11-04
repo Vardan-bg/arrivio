@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test';
 // Runs against a real static export served separately, never the Metro dev server.
 export default defineConfig({
   testDir: '.',
-  testMatch: 'hydration-export.spec.ts',
+  testMatch: ['hydration-export.spec.ts', 'guided-launch-export.spec.ts'],
   reporter: 'list',
   workers: 1,
   timeout: 60_000,

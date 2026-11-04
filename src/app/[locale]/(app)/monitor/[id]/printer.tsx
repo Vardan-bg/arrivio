@@ -5,7 +5,7 @@ import { ScrollView } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/button';
 import { MonitorThemeSetting } from '@/components/monitor-theme-setting';
-import { QueuePrintingSettings } from '@/components/queue-printing-settings';
+import { PrinterAssistant } from '@/components/printer-assistant';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { getQueueById, saveMonitorTheme, type MonitorTheme, type Queue } from '@/lib/api/queues';
@@ -76,7 +76,8 @@ export default function MonitorPrinterScreen() {
                 {t('queue.monitorThemeError')}
               </ThemedText>
             )}
-            <QueuePrintingSettings
+            <PrinterAssistant
+              legacy
               queueId={id}
               queueName={queue.name ?? ''}
               badges={getQueueModeConfig(queue.mode).occurrences}

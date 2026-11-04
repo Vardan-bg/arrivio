@@ -1,6 +1,9 @@
 /** Deliberate exposure inventory. New relations/RPCs require an access decision. */
 export const tenantContract = {
   backendOnly: [
+    'queue_device_pairings',
+    'queue_device_sessions',
+    'queue_device_operations',
     'editorial_settings',
     'editorial_cycles',
     'editorial_country_attempts',

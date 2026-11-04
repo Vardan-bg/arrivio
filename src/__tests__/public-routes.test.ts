@@ -79,7 +79,7 @@ describe('public route SEO coverage', () => {
   // prerendered HTML. Pages whose links land in that HTML must pass the URL
   // locale explicitly.
   it('every rendered public link binds the URL locale', () => {
-    const pages = [...SEO_PAGES, 'index.tsx', 'browse.tsx', 'features.tsx', 'features/[kind].tsx'];
+    const pages = [...SEO_PAGES, 'index.tsx', 'browse.tsx', 'features.tsx', 'features/[kind].tsx', 'how-it-works.tsx'];
     for (const rel of pages) {
       const src = readFileSync(join(LOCALE_DIR, ...rel.split('/')), 'utf8');
       const rendered = src

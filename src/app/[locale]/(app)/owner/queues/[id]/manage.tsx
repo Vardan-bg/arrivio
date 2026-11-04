@@ -391,6 +391,16 @@ export default function QueueManageScreen() {
   const sections = (
     <>
       <ThemedView style={[styles.headerSection, { borderColor: theme.border }]}>
+        <Button
+          title={t('launch.title')}
+          variant="secondary"
+          onPress={() => router.push(lhref(`/owner/queues/${id}/launch`) as never)}
+        />
+        <Button
+          title={t('launch.workplaces')}
+          variant="secondary"
+          onPress={() => router.push(lhref(`/owner/queues/${id}/workplaces`) as never)}
+        />
         <ThemedText type="title">{displayName || t('common.loading')}</ThemedText>
         <ThemedText type="small">
           {t(`queue.modeName.${mode}`)} · {t(`queue.statusName.${status}`)}

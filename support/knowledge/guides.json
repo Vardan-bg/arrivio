@@ -54,6 +54,9 @@
         },
         {
           "text": "Anonymous chat stays on that browser or device. Separate histories created before account-based chat continuity was added are not automatically combined. Refresh an older web page to load the current support integration. Support chat is hidden on operator and monitor pages, including their sign-in pages. Open a customer or owner page to access support; returning there restores the account conversation."
+        },
+        {
+          "text": "The paired-device page also hides the support chat and first-visit prompts. Operator and legacy terminal screens offer How to work here without loading the support chat."
         }
       ],
       "outcome": "The same signed-in account restores its support conversation across devices.",
@@ -531,7 +534,10 @@
         "src/components/share-row.tsx",
         "src/app/[locale]/events/[id].tsx",
         "src/contexts/cookie-consent.tsx",
-        "src/components/cookie-confirmation.tsx"
+        "src/components/cookie-confirmation.tsx",
+        "src/app/[locale]/how-it-works.tsx",
+        "src/components/process-guide.tsx",
+        "src/app/[locale]/(app)/owner/queues/[id]/launch.tsx"
       ],
       "steps": [
         {
@@ -569,6 +575,9 @@
         },
         {
           "text": "On the website, the cookie prompt lets you keep only necessary storage or allow optional support chat. Cookie and location prompts share the same card style and stack without overlapping. Cookie settings in the page footer lets you change your choice later. Necessary storage remains enabled; advertising and analytics cookies are not used."
+        },
+        {
+          "text": "How attnd.io works explains the organizer, visitor and staff workplaces with an isolated appointment or event example. The example creates no real registration, message or print job. New owner items open Preparation & launch, with real configuration checks and the next action."
         }
       ],
       "outcome": "What would you like to use it for?",
@@ -617,17 +626,21 @@
       "prerequisites": [],
       "sources": [
         "src/lib/queue-modes.ts",
-        "src/app/[locale]/(app)/queues/create.tsx"
+        "src/app/[locale]/(app)/queues/create.tsx",
+        "src/lib/queue-readiness.ts"
       ],
       "steps": [
         {
-          "text": "Use Scheduled Booking when visitors need a service at a particular date and time. Visitors choose a service and available time slot, and the organizer manages the booking schedule."
+          "text": "Use Appointments when visitors need a service at a particular date and time. Visitors choose a service and available time slot, and the organizer manages the booking schedule."
         },
         {
-          "text": "Use Attendance/Check-in for an event with registrations and a roster. People RSVP to an event date, and staff can check them in using QR passes. This flow does not use appointment slots or queue positions."
+          "text": "Use Event registration for an event with registrations and a roster. People RSVP to an event date, and staff can check them in using QR passes. This flow does not use appointment slots or queue positions."
         },
         {
           "text": "The creation wizard currently offers booking and attendance. Legacy walk-in queues are retained for existing data but cannot be created through this wizard."
+        },
+        {
+          "text": "Preparation & launch separates registration availability, published page design, catalog listing and entrance staffing. An event can collect registrations before its entrance staff or devices are prepared. A printer, shared terminal and call display are optional."
         }
       ],
       "outcome": "Are you organizing timed appointments or an event with attendees?",
@@ -682,7 +695,9 @@
         "src/components/admin-workspace.tsx",
         "src/components/header-right.tsx",
         "src/components/owner-queues.tsx",
-        "src/hooks/use-owner-queues.ts"
+        "src/hooks/use-owner-queues.ts",
+        "src/app/[locale]/device.tsx",
+        "backend/src/routes/queue-device-sessions.ts"
       ],
       "steps": [
         {
@@ -701,7 +716,10 @@
           "text": "Independent event articles are published and moderated through the platform admin Event import tab. They do not belong to an organizer account and are not an additional option in the ordinary creation wizard."
         },
         {
-          "text": "For an active queue or event where you are also an active operator, the owner Overview and Queues lists show {label:queue.operate} with a briefcase icon. Choose it to open that queue directly in the operator workspace. Choosing the queue name still opens owner management. Paused or closed queues and queues without your active operator assignment do not show this shortcut."
+          "text": "For an active queue or event where you are also an active operator, the owner Overview and Queues lists show {label:queue.operate} with a briefcase icon. Choose it to open that queue directly in the operator workspace. Choosing the queue name opens Preparation & launch; Edit settings opens owner management. Paused or closed queues and queues without your active operator assignment do not show this shortcut."
+        },
+        {
+          "text": "A paired entrance terminal or call display is a restricted device session, separate from a person's account. The terminal verifies codes and performs supported admission operations. The call display receives ticket numbers and statuses only. Staff use their own accounts; organizers can revoke each paired device without signing out everyone."
         }
       ],
       "outcome": "Are you looking to make a booking or run bookings and events?",
@@ -807,7 +825,10 @@
         "src/app/[locale]/(app)/queues/create.tsx",
         "src/lib/queue-modes.ts",
         "src/components/owner-queues.tsx",
-        "src/hooks/use-owner-queues.ts"
+        "src/hooks/use-owner-queues.ts",
+        "src/app/[locale]/(app)/owner/queues/[id]/launch.tsx",
+        "src/lib/queue-readiness.ts",
+        "backend/src/routes/queue-launch.ts"
       ],
       "steps": [
         {
@@ -822,7 +843,7 @@
           "text": "Choose {label:queue.modeBooking} for appointments with slots, or {label:queue.modeAttendance} for an event with RSVP and check-in."
         },
         {
-          "text": "Complete the details and schedule steps. Booking uses opening hours and slot settings; attendance uses event dates and times."
+          "text": "Complete the details and schedule steps. Booking uses opening hours and slot settings; attendance uses event dates and times. Entrance scanning and printing are optional settings; expand Optional entrance equipment only if needed."
         },
         {
           "text": "In the settings step, use {label:queue.addSelfAsOperator} to work in the queue yourself while keeping owner permissions. It is selected by default for direct-link queues and queues outside public listings. Clear it if you will only manage the queue. Listed queues belonging to a confirmed organization start with it cleared."
@@ -831,10 +852,14 @@
           "text": "Review the details and sharing options, then choose {label:queue.create}."
         },
         {
-          "text": "For an active queue or event where you are also an active operator, the owner Overview and Queues lists show {label:queue.operate} with a briefcase icon. Choose it to open that queue directly in the operator workspace. Choosing the queue name still opens owner management. Paused or closed queues and queues without your active operator assignment do not show this shortcut."
+          "text": "Creation opens {label:launch.title}. A booking needs a service assigned to an active operator before it can open. For solo work, enter the service name and choose {label:launch.solo.action}. This explicitly creates the service and assigns you; it does not activate bookings automatically.",
+          "route": "src/app/[locale]/(app)/owner/queues/[id]/launch.tsx"
+        },
+        {
+          "text": "For an active queue or event where you are also an active operator, the owner Overview and Queues lists show {label:queue.operate} with a briefcase icon. Choose it to open that queue directly in the operator workspace. Choosing the queue name opens Preparation & launch; Edit settings opens owner management. Paused or closed queues and queues without your active operator assignment do not show this shortcut."
         }
       ],
-      "outcome": "A successful creation opens the new item's management page.",
+      "outcome": "The new item opens Preparation & launch with current readiness and the next setup action.",
       "cautions": [
         "The legacy walk-in queue mode is not offered by this wizard.",
         "A newly created booking starts paused and needs a staffed service before activation. Attendance starts active."
@@ -877,7 +902,8 @@
         "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx",
         "src/lib/queue-modes.ts",
         "src/components/owner-queues.tsx",
-        "src/hooks/use-owner-queues.ts"
+        "src/hooks/use-owner-queues.ts",
+        "src/app/[locale]/(app)/owner/queues/[id]/launch.tsx"
       ],
       "steps": [
         {
@@ -885,8 +911,8 @@
           "route": "src/app/[locale]/(app)/owner/index.tsx"
         },
         {
-          "text": "The card opens its management page.",
-          "route": "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx"
+          "text": "The card opens {label:launch.title}. Choose {label:launch.settings} to edit the existing settings.",
+          "route": "src/app/[locale]/(app)/owner/queues/[id]/launch.tsx"
         },
         {
           "text": "Use the available tools at the top, or expand the relevant details or schedule section. Save changes where the section requires it."
@@ -896,7 +922,7 @@
           "route": "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx"
         },
         {
-          "text": "For an active queue or event where you are also an active operator, the owner Overview and Queues lists show {label:queue.operate} with a briefcase icon. Choose it to open that queue directly in the operator workspace. Choosing the queue name still opens owner management. Paused or closed queues and queues without your active operator assignment do not show this shortcut."
+          "text": "For an active queue or event where you are also an active operator, the owner Overview and Queues lists show {label:queue.operate} with a briefcase icon. Choose it to open that queue directly in the operator workspace. Choosing the queue name opens Preparation & launch; Edit settings opens owner management. Paused or closed queues and queues without your active operator assignment do not show this shortcut."
         }
       ],
       "outcome": "You are on the management page for the item you selected.",
@@ -1806,6 +1832,194 @@
         "view-analytics",
         "review-attendance-feedback",
         "embed-attendance-registration"
+      ]
+    },
+    {
+      "id": "understand-workplaces",
+      "status": "approved",
+      "title": "Understand workplaces and optional devices",
+      "summary": "See who uses each screen and the minimum equipment needed.",
+      "keywords": [
+        "understand",
+        "workplaces",
+        "and",
+        "optional",
+        "devices",
+        "setup",
+        "device",
+        "help"
+      ],
+      "roles": [
+        "user",
+        "owner",
+        "operator"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Choose whether you want appointments or event registration."
+      ],
+      "sources": [
+        "src/app/[locale]/how-it-works.tsx",
+        "src/components/process-guide.tsx",
+        "src/components/workspace-help.tsx"
+      ],
+      "steps": [
+        {
+          "text": "Open {label:launch.how} from the page footer or the empty owner overview. Choose Appointments or Event registration.",
+          "route": "src/app/[locale]/how-it-works.tsx"
+        },
+        {
+          "text": "Visitors use the public page on their own phones or computers. Organizers configure the process. Assigned staff use their own accounts and can work on a computer, tablet or phone. The organizer can also be an assigned operator."
+        },
+        {
+          "text": "A shared entrance terminal handles arrival codes and supported walk-ins. A call display is read-only and shows numbers and statuses for appointments. These are different purposes, and neither requires sharing the organizer account."
+        },
+        {
+          "text": "Try the local example to follow a visitor through the process. It creates no real records, messages or print jobs."
+        }
+      ],
+      "outcome": "The selected workplace is understood and ready for its intended use.",
+      "cautions": [
+        "Internet is required. A plain monitor needs a connected computer; smart-TV browser compatibility must be checked. A public page QR is not a personal attendee pass.",
+        "Printing is optional and device compatibility must be checked."
+      ],
+      "related": [
+        "create-booking-or-event"
+      ]
+    },
+    {
+      "id": "connect-workplace-device",
+      "status": "approved",
+      "title": "Connect or revoke an entrance terminal or call display",
+      "summary": "Pair a device without handing over organizer credentials.",
+      "keywords": [
+        "connect",
+        "or",
+        "revoke",
+        "an",
+        "entrance",
+        "terminal",
+        "call",
+        "display",
+        "setup",
+        "device",
+        "help"
+      ],
+      "roles": [
+        "owner"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Sign in as the owner of the booking or event and have access to the target device."
+      ],
+      "sources": [
+        "src/app/[locale]/(app)/owner/queues/[id]/workplaces.tsx",
+        "src/app/[locale]/device.tsx",
+        "src/lib/api/queue-devices.ts",
+        "src/lib/device-session-store.ts",
+        "backend/src/routes/queue-device-sessions.ts",
+        "supabase/migrations/20261118000000_guided_launch_devices.sql"
+      ],
+      "steps": [
+        {
+          "text": "Open the item's Preparation & launch screen, then {label:launch.workplaces}.",
+          "route": "src/app/[locale]/(app)/owner/queues/[id]/workplaces.tsx"
+        },
+        {
+          "text": "On the target device, open the device-page address or scan its QR. Choose Entrance terminal or Call display. The device shows a temporary code. Do not enter an organizer or staff password there."
+        },
+        {
+          "text": "In Workplaces & devices, enter that code, name the device and select the same purpose. Approve the device for the intended booking or event. A code expires after ten minutes; approved access lasts seven days."
+        },
+        {
+          "text": "The target device connects automatically. Review the queue name and purpose. A call display receives numbers and statuses only. A terminal must use the correct event date or service and verify each visitor code. It cannot browse the guest roster."
+        },
+        {
+          "text": "Under Connected device access, review the actual last contact and expiry. Refresh the list if needed. Choose Revoke device access to end that device's access. Approval alone does not prove the device has contacted the service."
+        }
+      ],
+      "outcome": "The selected workplace is understood and ready for its intended use.",
+      "cautions": [
+        "On the web, access is stored in the device tab separately from account sign-in. Closing the tab may require pairing again.",
+        "A call display is for appointments; event attendance uses the entrance terminal or staff workspace. Secure an unattended device through its operating system.",
+        "Disconnect this tab clears local access; the organizer can revoke the corresponding session."
+      ],
+      "related": [
+        "understand-workplaces",
+        "configure-workplace-printing"
+      ]
+    },
+    {
+      "id": "configure-workplace-printing",
+      "status": "approved",
+      "title": "Configure optional ticket or badge printing",
+      "summary": "Choose device-local paper and printer settings and check a test document.",
+      "keywords": [
+        "configure",
+        "optional",
+        "ticket",
+        "or",
+        "badge",
+        "printing",
+        "setup",
+        "device",
+        "help"
+      ],
+      "roles": [
+        "owner",
+        "operator"
+      ],
+      "modes": [],
+      "platforms": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "prerequisites": [
+        "Use the device that will print and have a compatible printer if you want paper documents."
+      ],
+      "sources": [
+        "src/components/printer-assistant.tsx",
+        "src/components/queue-printing-settings.tsx",
+        "src/lib/print-receipt.ts",
+        "src/lib/print-receipt.web.ts",
+        "src/app/[locale]/device.tsx",
+        "src/app/[locale]/(app)/monitor/[id]/printer.tsx"
+      ],
+      "steps": [
+        {
+          "text": "On the device that will print, open {label:launch.print.title}. Continue without printing if paper is not needed."
+        },
+        {
+          "text": "Choose System print dialog to set paper and use the existing printer controls. A normal browser opens its print dialog; iOS can select a supported system printer; Android depends on its printing service and driver."
+        },
+        {
+          "text": "Print a TEST document and inspect the physical paper. Mark the printed-test check only after seeing it. This is a check reported by you, not an automatic printer-health signal."
+        },
+        {
+          "text": "After an admission, use Print / reprint document if printing failed. Do not register or admit the person again just to print."
+        },
+        {
+          "text": "Dedicated desktop kiosk setup is available for the legacy terminal: run setup, choose paper and printer, then use the matching launcher in its separate browser profile. This does not pair a new scoped device."
+        }
+      ],
+      "outcome": "The selected workplace is understood and ready for its intended use.",
+      "cautions": [
+        "Automatic print requests depend on the organizer's printing policy. No universal printer compatibility or silent mobile printing is promised.",
+        "Test documents do not create registrations. Recheck the physical result after changing printer or paper."
+      ],
+      "related": [
+        "connect-workplace-device"
       ]
     }
   ]

@@ -14,7 +14,7 @@ export function RegionConfirmation() {
   const { t } = useTranslation();
   const pathname = usePathname();
   const isAuthPage = /\/(?:sign-in|sign-up|register)\/?$/.test(pathname);
-  const isEmbed = pathname.split('/').includes('embed');
+  const isEmbed = pathname.split('/').some((part) => part === 'embed' || part === 'device');
   const { location, locating, locationError, regionConfirmed, confirmRegion, detectLocation } =
     useLocation();
   if (locating || regionConfirmed || isAuthPage || isEmbed) return null;

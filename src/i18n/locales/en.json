@@ -288,7 +288,7 @@
     "noOrgs": "You don't have any organizations yet. Create one to get started.",
     "noOrgsDesc": "Create your first organization to start managing queues.",
     "operatorView": "Your assigned queues will appear here.",
-    "noQueues": "No queues found.",
+    "noQueues": "No bookings or events yet.",
     "browse": "Browse",
     "myTickets": "My tickets",
     "noTickets": "No tickets yet.",
@@ -325,7 +325,7 @@
     "legendServing": "In service right now",
     "legendWaiting": "Waiting right now",
     "orgPendingHint": "Your organization is awaiting confirmation — its queues stay unlisted until then.",
-    "noQueuesDesc": "Create your first queue — attach it to your organization or share it by direct link.",
+    "noQueuesDesc": "Create your first appointment page or event. Preparation & launch will show the next steps. Separate entrance equipment is optional.",
     "noOrgQueues": "No queues in your organization yet.",
     "noDirectQueues": "No direct-link queues yet.",
     "statsOrgs": "Organizations",
@@ -638,7 +638,7 @@
     }
   },
   "queue": {
-    "create": "Create Queue",
+    "create": "Create booking or event",
     "selectOrg": "Select organization",
     "pickScope": "Where should this queue live?",
     "scopeOrg": "My organization",
@@ -662,9 +662,9 @@
     "pickMode": "What type?",
     "modeQueue": "Walk-in Queue",
     "modeQueueDesc": "FIFO/priority, live position tracking, no fixed schedule. Best for service counters, clinics, support desks.",
-    "modeBooking": "Scheduled Booking",
+    "modeBooking": "Appointments",
     "modeBookingDesc": "Calendar + time slots, capacity per slot. Best for appointments, reservations, consultations.",
-    "modeAttendance": "Attendance / Check-in",
+    "modeAttendance": "Event registration",
     "modeAttendanceDesc": "Guest list and check-in, QR scanning, no position tracking. Best for events, classes, meetings.",
     "comingSoon": "In development",
     "mode": "Mode",
@@ -750,7 +750,7 @@
     "verifySuccess": "Ticket verified",
     "verifyFail": "Invalid code",
     "verifiedAt": "Verified at {{time}}",
-    "monitor": "Entrance Monitor",
+    "monitor": "Legacy entrance terminal access",
     "monitorHint": "Use these credentials on the entrance console to verify arrivals and register walk-ins.",
     "monitorEmail": "Email",
     "monitorPassword": "Password",
@@ -822,14 +822,14 @@
     "manage": {
       "title": "Manage Queue",
       "sectionCategories": "Categories",
-      "sectionAssignments": "Assignments",
-      "sectionOperators": "Operators",
+      "sectionAssignments": "Services",
+      "sectionOperators": "Staff",
       "operatorSignInLink": "Queue-specific operator sign-in link",
       "operatorSignInLinkHint": "Share with an assigned operator. After signing in, this link opens this queue's work screen.",
       "linkCopied": "Copied",
       "categoryPlaceholder": "New category name",
       "noOperators": "No operators assigned yet.",
-      "noAssignments": "No assignments yet. Add one first.",
+      "noAssignments": "No services yet. Add the service visitors will book.",
       "inviteOperators": "Invite operator",
       "emailPlaceholder": "Operator email",
       "inviteBtn": "Invite",
@@ -838,7 +838,7 @@
       "removed": "You are no longer assigned to this queue. Try a different email.",
       "pendingInvites": "Pending invitations",
       "pending": "Pending",
-      "assignments": "Assignments",
+      "assignments": "Services",
       "editAssignments": "Edit",
       "statusAccepted": "Accepted",
       "newAssignmentPlaceholder": "New assignment",
@@ -966,7 +966,7 @@
       "launcherPaper": "Chrome launchers embed this page size and hide headers/footers. Firefox uses the printer and paper chosen once in Setup."
     },
     "addSelfAsOperator": "Add me as an operator",
-    "operate": "Operate",
+    "operate": "Workspace",
     "operateQueue": "Open operator workspace for {{name}}"
   },
   "locationPicker": {
@@ -2803,7 +2803,7 @@
           },
           "s2": {
             "heading": "Data we collect",
-            "body": "Account data: name, email address, password hash, interface language, account roles (customer, business owner, operator, reviewer or administrator), optional phone number and avatar, and the policies you accepted.\n\nBooking and queue data: the services, time slots, ticket or confirmation codes, queue position, status, check-in and cancellation history, and the organization you interacted with.\n\nAttendance and RSVP data: your RSVP status, guest name, email and phone number when you register as a guest, check-in status, and a manage/recovery credential stored as a hash or encrypted value.\n\nOrganization content: the organization profile, queues, events, service descriptions, opening hours, addresses, coordinates, images, page-builder content and translations that organizers submit.\n\nPayment and subscription data: plan, billing period, amount, currency, payment status, order identifiers, the card issuer country returned by the payment provider, discount code and redemption status. Card numbers and security codes are entered on the payment provider's page and are not stored by attnd.io.\n\nRegion data: the country and city you confirm, and how you supplied it (manual choice, device location or IP suggestion). We do not store a street address or precise coordinates as your account region.\n\nDevice and technical data: push notification token, app version, platform, language, IP address, user agent, request path, response status and timestamps. Application request logs omit URL query values and authorization headers.\n\nSupport data: messages you send through the in-app support chat or support assistant, the account context needed to answer, and support conversation identifiers."
+            "body": "Account data: name, email address, password hash, interface language, account roles (customer, business owner, operator, reviewer or administrator), optional phone number and avatar, and the policies you accepted.\n\nBooking and queue data: the services, time slots, ticket or confirmation codes, queue position, status, check-in and cancellation history, and the organization you interacted with.\n\nAttendance and RSVP data: your RSVP status, guest name, email and phone number when you register as a guest, check-in status, and a manage/recovery credential stored as a hash or encrypted value.\n\nOrganization content: the organization profile, queues, events, service descriptions, opening hours, addresses, coordinates, images, page-builder content and translations that organizers submit.\n\nPayment and subscription data: plan, billing period, amount, currency, payment status, order identifiers, the card issuer country returned by the payment provider, discount code and redemption status. Card numbers and security codes are entered on the payment provider's page and are not stored by attnd.io.\n\nRegion data: the country and city you confirm, and how you supplied it (manual choice, device location or IP suggestion). We do not store a street address or precise coordinates as your account region.\n\nDevice and technical data: push notification token, app version, platform, language, IP address, user agent, request path, response status and timestamps. Application request logs omit URL query values and authorization headers.\n\nSupport data: messages you send through the in-app support chat or support assistant, the account context needed to answer, and support conversation identifiers.\n\nWhen an organizer connects an entrance terminal or call display, we store its chosen label, purpose, approving account, access expiry, revocation and last-contact time. This lets the organizer control and revoke device access. A call display receives ticket numbers and statuses rather than guest names or contact details."
           },
           "s3": {
             "heading": "Data we do not collect",
@@ -2915,7 +2915,7 @@
           },
           "s2": {
             "heading": "Strictly necessary storage",
-            "body": "We use browser local storage for:\n\n• your sign-in token, so you stay signed in;\n• your selected interface language and theme;\n• your active area (customer, owner or operator) and list/grid view preference;\n• short-lived recovery state needed by the app.\n\nThese are required for the service to work and are not used for advertising. Clearing site data signs you out and resets preferences."
+            "body": "We use browser local storage for:\n\n• your sign-in token, so you stay signed in;\n• your selected interface language and theme;\n• your active area (customer, owner or operator) and list/grid view preference;\n• short-lived recovery state needed by the app.\n\nThese are required for the service to work and are not used for advertising. Clearing site data signs you out and resets preferences.\n\nA paired entrance terminal or call display stores a separate access credential. On the web this uses session storage for that tab; native devices use app storage. It is necessary to keep the approved device connected and is separate from your personal sign-in."
           },
           "s3": {
             "heading": "Optional support chat (Crisp)",
@@ -3128,5 +3128,188 @@
     "necessary": "Only necessary",
     "allowSupport": "Allow support chat",
     "settings": "Cookie settings"
+  },
+  "launch": {
+    "title": "Preparation & launch",
+    "how": "How attnd.io works",
+    "intro": "Let visitors book a time or register for an event. Your team works from its own devices. Start without a separate terminal, display or printer.",
+    "mode": {
+      "booking": "Appointments",
+      "attendance": "Event registration"
+    },
+    "flow": {
+      "booking": "Visitors choose a service and time. You assign the people who provide each service, open bookings, then check in and serve visitors.",
+      "attendance": "Guests register for a date and receive a pass. Your entrance team checks passes and records attendance. There are no appointment slots or services to assign."
+    },
+    "roles": {
+      "organizer": {
+        "title": "Organizer: configure the process",
+        "body": "Use your account on a computer, tablet or phone to set dates or opening hours, manage staff and review results. One person can organize and work as an operator."
+      },
+      "visitor": {
+        "title": "Visitor: book or register",
+        "body": "Share the public link or page QR. Visitors open it on their own phone or computer. The page QR opens registration; each guest pass is a different, personal QR."
+      },
+      "staff": {
+        "title": "Staff: serve visitors or check passes",
+        "body": "Assigned staff sign in with their own accounts on a computer, tablet or phone. The operator workspace shows the assigned booking or event. A tablet works without a printer."
+      },
+      "terminal": {
+        "title": "Entrance terminal: optional shared device",
+        "body": "Connect a dedicated tablet or computer for code verification, QR scanning where enabled, and supported walk-in registration. It receives restricted access, not the organizer account. Keep it attended or secure its operating system for unattended use."
+      },
+      "display": {
+        "title": "Call display: optional screen for the waiting area",
+        "body": "For appointments, show ticket numbers and statuses on a computer or a screen connected to one. This is a viewing screen, not an entrance terminal. A plain monitor needs a connected computer; smart-TV browsers require compatibility testing."
+      }
+    },
+    "settings": "Edit settings",
+    "workplaces": "Workplaces & devices",
+    "visitor": "Visitor page",
+    "myWorkspace": "My operator workspace",
+    "backToOwner": "Back to organizer",
+    "reception": "Accepting visitors",
+    "prepare": "Prepare this booking or event",
+    "registration": {
+      "paused": "Not accepting registrations: this page is paused or closed.",
+      "open": "Accepting registrations.",
+      "scheduled": "Registration is scheduled to open later.",
+      "unavailable": "No upcoming date is open for registration. Review event dates and registration windows.",
+      "bookingUnavailable": "Bookings are enabled, but services, staff or opening hours need review before visitors can book."
+    },
+    "listed": "Listed in the catalog. Catalog visibility is separate from registration and page design.",
+    "unlisted": "Available by direct link when active. Unlisted means absent from search; it is not private.",
+    "activate": "Open bookings",
+    "reviewStatus": "Review page status",
+    "staffRequired": "To open bookings, assign at least one service to an operator. Becoming an operator alone does not assign services.",
+    "next": "Next: {{step}}",
+    "steps": {
+      "schedule": "Opening hours",
+      "services": "Services",
+      "staff": "Staff & service assignments",
+      "dates": "Event dates & capacity",
+      "page": "Review and publish page design"
+    },
+    "solo": {
+      "title": "Working on your own?",
+      "hint": "Enter the service visitors will book. This action creates it and explicitly assigns you as its operator. Repeating the same service name reuses it.",
+      "name": "Service name",
+      "action": "Add service and assign me",
+      "hierarchy": "A service with this name already has subservices. Assign their staff from Staff & service assignments, or enter a different service name."
+    },
+    "entrance": {
+      "title": "Entrance on the event day",
+      "ready": "An active staff assignment is present. Open the workspace and check a pass before the event.",
+      "missing": "Assign yourself or invite entrance staff before the event day.",
+      "independent": "You can collect registrations before preparing the entrance. A terminal, display or printer is not required."
+    },
+    "pageStatus": "Design draft: {{draft}}. Published: {{published}}. This does not change whether registration is open.",
+    "defaultPage": "standard page",
+    "optionalEquipment": "A separate terminal, display and printer are optional. Start with a visitor link and a staff device. Internet access is required.",
+    "loadError": "Could not refresh readiness. It has not been marked complete. Retry before relying on the information shown.",
+    "wizard": {
+      "selfHint": "This adds your staff role. For appointments, you must also choose the services you will provide after creation. The final review shows the selected role.",
+      "equipment": "Optional entrance equipment",
+      "selfYes": "You will also work as an operator.",
+      "selfNo": "You will manage this page without adding yourself as an operator."
+    },
+    "demo": {
+      "title": "Try an example",
+      "safe": "An isolated example: no real registration, message, payment or printing.",
+      "step": "Step {{current}} of {{total}}",
+      "restart": "Start again",
+      "booking": {
+        "0": "Organizer: create Consultation, set opening hours, and assign yourself to that service.",
+        "1": "Visitor: open the shared link and choose an available Consultation time.",
+        "2": "Staff: open the operator workspace to see the booking and verify the arriving visitor's code.",
+        "3": "Staff: call and serve the visitor, then complete the appointment. The optional call display shows ticket numbers."
+      },
+      "attendance": {
+        "0": "Organizer: create a workshop date with a capacity and review the registration page.",
+        "1": "Guest: open the shared event link and register. A personal pass identifies this registration.",
+        "2": "Entrance staff: open the event workspace on a phone or tablet and scan the pass, or enter its recovery code.",
+        "3": "The guest is marked checked in. An optional badge can be printed; a repeat scan does not create a second registration."
+      }
+    },
+    "help": {
+      "title": "How to work here",
+      "booking": "Choose the assigned service, review arrivals, call a visitor, start service and complete it. If no services are available, ask the organizer to assign them. Use the manual confirmation code if the camera is unavailable.",
+      "attendance": "Choose the correct event date. Scan a guest pass or enter the recovery code, then check the result before moving to the next guest. A public page QR is not a guest pass.",
+      "terminal": "Choose the correct date or service and verify the visitor code. Scan QR only when enabled; manual code entry works without a camera. Check the admission result. Printing is optional; reprinting never repeats admission. Secure this device before leaving it unattended."
+    },
+    "workplace": {
+      "visitor": "Visitors open this public page on their own devices. Share its link or QR. It is separate from staff access and personal guest passes.",
+      "staffTitle": "Staff workspace",
+      "staff": "Each assigned staff member signs in with their own account. A computer, tablet or phone can open the work screen. The organizer can use the same account when assigned as an operator."
+    },
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "copyFailed": "Could not copy. Select and copy the address.",
+    "preview": "Open visitor page",
+    "copyStaff": "Copy staff sign-in link",
+    "device": {
+      "title": "Connect a device",
+      "instructions": "On the target device, open the device page below and choose Entrance terminal or Call display. Enter its temporary code here, name the device, select the same purpose and approve it. Do not share your organizer password.",
+      "sessionIsolation": "Device access stays separate from account sign-in. On the web it is saved in that tab, so use the same tab after reloading. Closing the tab may require pairing again.",
+      "open": "Open device page",
+      "terminal": "Entrance terminal: verify visitor codes, scan passes when enabled and register supported walk-ins. Optional printing runs on this device.",
+      "display": "Call display: shows ticket numbers and statuses only. It cannot register or serve visitors, see the guest list or change settings. Available for appointments, not event check-in.",
+      "hardware": "Use a compatible browser or app with internet and power. A camera needs permission; manual codes remain available. A TV needs a compatible browser or connected computer. No printer is required.",
+      "code": "Device pairing code",
+      "name": "Device name, for example Front desk tablet",
+      "scope": {
+        "terminal": "Entrance terminal",
+        "display": "Call display"
+      },
+      "approve": "Approve this device",
+      "approved": "Approved. The target device will connect automatically.",
+      "error": "Could not complete this device action. Check the code, selected purpose and access, then retry.",
+      "sessions": "Connected device access",
+      "noSessions": "No paired devices. Equipment is optional.",
+      "expires": "Access expires: {{date}}",
+      "lastSeen": "Last contact: {{date}}",
+      "notSeen": "The device has not contacted the service yet. Approval does not prove it is connected.",
+      "ended": "This access has expired or been revoked.",
+      "revoke": "Revoke device access",
+      "startHint": "Choose this device's purpose. Show its code to the organizer, who approves it from Workplaces & devices for the correct booking or event. Codes expire in 10 minutes; approved access lasts 7 days and can be revoked.",
+      "waiting": "Waiting for organizer approval. The organizer must select the same purpose.",
+      "expired": "Device access or the pairing code has expired. Connect again, or ask the organizer to approve a new code.",
+      "offline": "Could not refresh from the service. Displayed information may be out of date. Check the connection.",
+      "disconnect": "Disconnect this tab",
+      "fullscreen": "Full screen",
+      "fullscreenFailed": "Full screen is unavailable. Use your browser's full-screen command.",
+      "readOnly": "Read-only call display. Numbers update while connected.",
+      "passCode": "Visitor confirmation or recovery code",
+      "checkIn": "Verify & check in",
+      "admitted": "Admission confirmed",
+      "alreadyAdmitted": "Already checked in",
+      "nextGuest": "Next visitor",
+      "invalidQr": "This is not a supported personal pass. Enter the visitor code instead.",
+      "admissionFailed": "Admission could not be confirmed. Check the date, code and current status with staff before registering a walk-in again."
+    },
+    "print": {
+      "title": "Printer setup assistant",
+      "optional": "Printing is optional. Configure it on the device that will produce the document, not on the organizer's remote computer.",
+      "onDevice": "Open Printer setup assistant on the paired terminal to configure its paper and printer. A test document does not register a real visitor.",
+      "legacy": "Legacy terminal settings & launchers",
+      "method": {
+        "none": "Continue without printing",
+        "system": "System print dialog",
+        "silent": "Dedicated desktop kiosk"
+      },
+      "platform": {
+        "web": "An ordinary browser opens its print dialog. Printer compatibility depends on the operating system and driver. A tablet without a printer works normally.",
+        "ios": "On iOS, a compatible system printer can be selected. Check printer availability and paper size on this device.",
+        "android": "Android uses the system printing service. Check that your printer is supported by the installed service; automatic silent printing is not assumed."
+      },
+      "testHint": "Choose the paper size, print a TEST document, then check the physical paper. Cancelling the system dialog does not prove a successful print.",
+      "confirm": "I checked the printed test document",
+      "confirmed": "Printed test checked by you",
+      "selfReported": "This is your check for this setup session, not an automatic printer-health signal. Check again after changing paper or printer.",
+      "silentHint": "For a dedicated Windows/Linux legacy terminal, first run setup, choose printer and paper, then use the matching launcher. This does not pair a new scoped device; keep the legacy account in its separate browser profile.",
+      "noPrinter": "Continue using digital codes or passes. Printing can be added later.",
+      "failed": "Admission is saved, but printing failed. Use Reprint; do not register or check in the visitor again.",
+      "reprint": "Print / reprint document"
+    }
   }
 }
