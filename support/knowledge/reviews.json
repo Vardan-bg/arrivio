@@ -26,16 +26,16 @@
       "note": "Reviewed: the booking steps and the book-now entry are unchanged; the share controls sit elsewhere on the queue page."
     },
     "app-overview": {
-      "revision": "f2d9a3173c2f4677870406c77cbce8fe50973be2810c9c37428678462f15a765",
-      "note": "Reviewed added inactive-link explanation; overview remains accurate."
+      "revision": "12cd3b296558ce4f6e6081a9fb7c53e391290019f884b9299bf8447fe69f0ab2",
+      "note": "Reviewed print-disabled explanation; overview behavior unchanged."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "1827b4739e2c72c1b43233de131055cd9d6d84b8d7984803f63141e18668244e",
-      "note": "Device runtime hides service controls; role boundaries unchanged."
+      "revision": "49804ab27db63824fd3157943cb5ec1e5297a07ec73c62d2a3bdbb86de4e8462",
+      "note": "Printing preference changes preserve scoped device and staff roles."
     },
     "account-and-booking": {
       "revision": "7b7b23e25360f48acf95fcfcec125f178f41d6fe776837aa1cb3a9467d759084",
@@ -110,16 +110,16 @@
       "note": "Verified two workflows, role/device separation, optional hardware and four-step local examples without mutations."
     },
     "connect-workplace-device": {
-      "revision": "66f00f752b232047453d9963deb94aa0b5333a78700402b7fda86e1c7f487e2c",
-      "note": "Inactive queue links now explain activation; runtime controls only appear in explicit printer setup. Pairing expiry remains unchanged."
+      "revision": "e64839f9852d95a2b542d9cbdfeed51afdda8f386e6264ea47ecabc40db7394b",
+      "note": "Print preference now loads per queue after snapshot; credentials and expiry unchanged."
     },
     "configure-workplace-printing": {
-      "revision": "e7020c0304d619a321010fe1d7e575c670ca065ef20ea76097ee93410ab811ad",
-      "note": "Printer assistant remains available through downloaded setup link; ordinary terminal/display hide service controls."
+      "revision": "1e5ac3cc8549e38eff1eefe763c016748a2fec752a7fe621b112f9763069cd36",
+      "note": "Saved print choice is restored without assistant reset; skipped automatic prints explain both device and owner settings, with manual print on issued ticket."
     }
   },
   "product": {
-    "revision": "36f747b3335d0d73fae64cd892194498159926cdddb9f0564e5c54d316c329ef",
-    "note": "Reviewed inactive-link copy and hidden runtime controls; device code ten-minute and session seven-day expiry unchanged."
+    "revision": "a190ad3f981aa54431f909e265c3d864d2d5df3f1ca23791da0f8a83750b7772",
+    "note": "Reviewed complete printing fix: persistent queue/browser opt-in, stable assistant initialization, explicit disabled result and manual receipt print; owner policy still enforced."
   }
 }

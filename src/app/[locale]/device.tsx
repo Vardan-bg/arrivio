@@ -52,6 +52,7 @@ export default function DeviceScreen() {
   const operationKey = useRef<string | null>(null);
   const operationService = useRef<string | undefined>(undefined);
   const started = useRef(false);
+  const printingQueue = useRef('');
   const [flash, setFlash] = useState(false);
   const seenCalls = useRef<Map<string, string> | null>(null);
   const persistentKey =
@@ -90,6 +91,10 @@ export default function DeviceScreen() {
         ) {
           setError('launch.device.wrongConnection');
           return;
+        }
+        if (printingQueue.current !== data.queueId) {
+          printingQueue.current = data.queueId;
+          setAutomaticPrint(devicePrintPreference.get(`${data.queueId}.terminal`));
         }
         setSnapshot(data);
         setError('');
@@ -184,9 +189,9 @@ export default function DeviceScreen() {
   const changeAutomaticPrint = useCallback(
     (enabled: boolean) => {
       setAutomaticPrint(enabled);
-      devicePrintPreference.set(enabled, persistentKey);
+      devicePrintPreference.set(enabled, snapshot ? `${snapshot.queueId}.terminal` : persistentKey);
     },
-    [persistentKey],
+    [persistentKey, snapshot?.queueId],
   );
   const transport = useMemo<TerminalTransport>(
     () => ({

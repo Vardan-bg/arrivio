@@ -194,7 +194,7 @@ export function VerifyTab({
           <ThemedText accessibilityRole="alert">{printError}</ThemedText>
           {lastDocument && (
             <Button
-              title={t('queue.printing.retry')}
+              title={t(printError ? 'queue.printing.retry' : 'launch.print.reprint')}
               variant="secondary"
               loading={printing}
               onPress={() => print(lastDocument)}
@@ -254,6 +254,7 @@ export function WalkinTab({
   const [path, setPath] = useState<Assignment[]>([]);
   const [joining, setJoining] = useState(false);
   const [done, setDone] = useState<PrintableTicket | null>(null);
+  const [printSkipped, setPrintSkipped] = useState(false);
   const joiningRef = useRef(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const { print, printing, printError } = useReceiptPrinter(queueId, transport?.canAutoPrint);
@@ -302,7 +303,7 @@ export function WalkinTab({
       setDone(receipt);
       setPath([]);
       setSelectedLeaf(null);
-      if (!('duplicate' in ticket && ticket.duplicate)) await print(receipt, true);
+      if (!('duplicate' in ticket && ticket.duplicate)) setPrintSkipped((await print(receipt, true)) === 'disabled');
     } catch (cause) {
       setJoinError(transport?.errorMessage?.(cause) ?? t('common.error'));
     } finally {
@@ -323,10 +324,11 @@ export function WalkinTab({
         <ThemedText type="small" style={{ textAlign: 'center' }}>
           {t('monitor.checkedInNow')}
         </ThemedText>
+        {printSkipped ? <ThemedText>{t('launch.print.automaticDisabled')}</ThemedText> : null}
         {printError && <ThemedText accessibilityRole="alert">{printError}</ThemedText>}
-        {printError && (
+        {(printError || transport) && (
           <Button
-            title={t('queue.printing.retry')}
+            title={t(printError ? 'queue.printing.retry' : 'launch.print.reprint')}
             variant="secondary"
             loading={printing}
             onPress={() => print(done)}

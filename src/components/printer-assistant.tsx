@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/button';
@@ -28,9 +28,7 @@ export function PrinterAssistant({
     initialAutomaticPrint ? 'system' : 'none',
   );
   const [confirmed, setConfirmed] = useState(false);
-  useEffect(() => {
-    onAutomaticPrintChange?.(initialAutomaticPrint);
-  }, [onAutomaticPrintChange, initialAutomaticPrint]);
+  const selectedMethod = onAutomaticPrintChange ? (initialAutomaticPrint ? (method === 'silent' ? 'silent' : 'system') : 'none') : method;
   return (
     <View style={{ gap: Spacing.three }}>
       <ThemedText type="subtitle">{t('launch.print.title')}</ThemedText>
@@ -57,7 +55,7 @@ export function PrinterAssistant({
             )}
             variant="secondary"
             accessibilityRole="radio"
-            accessibilityState={{ checked: method === value }}
+            accessibilityState={{ checked: selectedMethod === value }}
             onPress={() => {
               setMethod(value as typeof method);
               setConfirmed(false);
@@ -66,14 +64,14 @@ export function PrinterAssistant({
           />
         ))}
       </View>
-      {method !== 'none' ? (
+      {selectedMethod !== 'none' ? (
         <>
           <ThemedText>{t('launch.print.testHint')}</ThemedText>
           <QueuePrintingSettings
             queueId={queueId}
             queueName={queueName}
             badges={badges}
-            showLaunchers={method === 'silent'}
+            showLaunchers={selectedMethod === 'silent'}
             deviceScope={deviceScope}
             onSettingsChange={() => setConfirmed(false)}
           />
@@ -85,7 +83,7 @@ export function PrinterAssistant({
             onPress={() => setConfirmed(!confirmed)}
           />
           <ThemedText type="small">{t('launch.print.selfReported')}</ThemedText>
-          {method === 'silent' ? (
+          {selectedMethod === 'silent' ? (
             <>
               <ThemedText>{t('launch.print.silentHint')}</ThemedText>
             </>

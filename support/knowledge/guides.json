@@ -2016,7 +2016,7 @@
       ],
       "steps": [
         {
-          "text": "On the printing device, open {label:launch.print.title}. Continue without printing if paper is not needed. A paired terminal starts without automatic printing. Opt in by choosing system or silent printing; the organizer must also allow automatic printing. The choice is retained in the device tab, or in the dedicated browser profile when using a downloaded launcher."
+          "text": "On the printing device, open {label:launch.print.title}. Continue without printing if paper is not needed. A paired terminal starts without automatic printing. Opt in by choosing system or silent printing; the organizer must also allow automatic printing. The printing choice is saved for this queue in this browser profile, shared by setup and terminal pages. Different browsers or launcher profiles still require their own printer setup."
         },
         {
           "text": "Choose System print dialog to set paper and use the existing printer controls. A normal browser opens its print dialog; iOS can select a supported system printer; Android depends on its printing service and driver."

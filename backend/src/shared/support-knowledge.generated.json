@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "36f747b3335d0d73fae64cd892194498159926cdddb9f0564e5c54d316c329ef",
-  "contentRevision": "d4a31662935054b0b8343f01b01275f836fd63449ea4f2d15bf5eb2c2851ea4a",
+  "sourceRevision": "a190ad3f981aa54431f909e265c3d864d2d5df3f1ca23791da0f8a83750b7772",
+  "contentRevision": "f1d0f78868aa87e454293b25db0019896e408ee8b8ef87620e04cb252a3f1897",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -2114,7 +2114,7 @@
       ],
       "steps": [
         {
-          "text": "On the printing device, open Printer setup assistant. Continue without printing if paper is not needed. A paired terminal starts without automatic printing. Opt in by choosing system or silent printing; the organizer must also allow automatic printing. The choice is retained in the device tab, or in the dedicated browser profile when using a downloaded launcher."
+          "text": "On the printing device, open Printer setup assistant. Continue without printing if paper is not needed. A paired terminal starts without automatic printing. Opt in by choosing system or silent printing; the organizer must also allow automatic printing. The printing choice is saved for this queue in this browser profile, shared by setup and terminal pages. Different browsers or launcher profiles still require their own printer setup."
         },
         {
           "text": "Choose System print dialog to set paper and use the existing printer controls. A normal browser opens its print dialog; iOS can select a supported system printer; Android depends on its printing service and driver."

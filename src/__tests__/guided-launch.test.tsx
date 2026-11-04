@@ -96,14 +96,12 @@ it('demonstrates the process without invoking any mutation API', async () => {
 });
 it('keeps printing optional and labels physical-test confirmation as self-reported', async () => {
   const onAutomaticPrintChange = jest.fn();
-  const ui = await render(
-    <PrinterAssistant
-      queueId="q"
-      queueName="Clinic"
-      onAutomaticPrintChange={onAutomaticPrintChange}
-    />,
-  );
-  expect(onAutomaticPrintChange).toHaveBeenLastCalledWith(false);
+  function Setup() {
+    const [enabled, setEnabled] = require('react').useState(false);
+    return <PrinterAssistant queueId="q" queueName="Clinic" initialAutomaticPrint={enabled} onAutomaticPrintChange={value => {onAutomaticPrintChange(value);setEnabled(value);}} />;
+  }
+  const ui = await render(<Setup />);
+  expect(onAutomaticPrintChange).not.toHaveBeenCalled();
   expect(ui.queryByText('Printer controls')).toBeNull();
   await fireEvent.press(ui.getByText('launch.print.method.system'));
   expect(onAutomaticPrintChange).toHaveBeenLastCalledWith(true);

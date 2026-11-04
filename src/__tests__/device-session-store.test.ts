@@ -41,3 +41,9 @@ it('retains print opt-in in its own device context and can opt out', () => {
   devicePrintPreference.set(false, 'q.terminal');
   expect(devicePrintPreference.get('q.terminal')).toBe(false);
 });
+
+it('stores print opt-in in persistent browser storage even for ordinary tabs', () => {
+ devicePrintPreference.set(true);
+ expect(local.get('attndio.paired-device.printing.tab')).toBe('true');
+ expect(session.has('attndio.paired-device.printing.tab')).toBe(false);
+});

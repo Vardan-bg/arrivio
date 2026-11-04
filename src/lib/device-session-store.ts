@@ -47,7 +47,7 @@ export const devicePrintPreference = {
     try {
       return (
         typeof window !== 'undefined' &&
-        (profile ? window.localStorage : window.sessionStorage).getItem(
+        window.localStorage.getItem(
           `${key}.printing.${profile ?? 'tab'}`,
         ) === 'true'
       );
@@ -58,7 +58,7 @@ export const devicePrintPreference = {
   set(enabled: boolean, profile?: string) {
     try {
       if (typeof window !== 'undefined')
-        (profile ? window.localStorage : window.sessionStorage).setItem(
+        window.localStorage.setItem(
           `${key}.printing.${profile ?? 'tab'}`,
           String(enabled),
         );

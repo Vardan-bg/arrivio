@@ -3323,7 +3323,8 @@
       "failed": "Admission is saved, but printing failed. Use Reprint; do not register or check in the visitor again.",
       "reprint": "Print / reprint document",
       "skipSetup": "Skip printer setup",
-      "legacyPolicy": "Skipping setup does not change the organizer's automatic printing policy for the legacy terminal. Change that policy in the booking or event settings if printing should stop."
+      "legacyPolicy": "Skipping setup does not change the organizer's automatic printing policy for the legacy terminal. Change that policy in the booking or event settings if printing should stop.",
+      "automaticDisabled": "Automatic printing is off for this device or queue. You can print this ticket below. To enable automatic printing, check both terminal setup and the queue?s automatic-print setting."
     }
   },
   "picker": {
