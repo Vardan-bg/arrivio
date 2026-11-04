@@ -26,16 +26,16 @@
       "note": "Reviewed: the booking steps and the book-now entry are unchanged; the share controls sit elsewhere on the queue page."
     },
     "app-overview": {
-      "revision": "472c28e2b91f1a7030db119445f666bc2f8798774c3e9959d742d0fd7172741f",
-      "note": "Reviewed public guide and cookie storage copy: launcher profile persistence added to cookie notice; overview and prompt behavior stay accurate."
+      "revision": "f2d9a3173c2f4677870406c77cbce8fe50973be2810c9c37428678462f15a765",
+      "note": "Reviewed added inactive-link explanation; overview remains accurate."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "6a06c3535f3d488ce6ce85dc8da3d7a6685bed36950d017038679f8a5c24d2d0",
-      "note": "Reviewed scoped device endpoints and shared monitor views: terminal admission and sanitized display remain separate from staff accounts and roster access."
+      "revision": "1827b4739e2c72c1b43233de131055cd9d6d84b8d7984803f63141e18668244e",
+      "note": "Device runtime hides service controls; role boundaries unchanged."
     },
     "account-and-booking": {
       "revision": "7b7b23e25360f48acf95fcfcec125f178f41d6fe776837aa1cb3a9467d759084",
@@ -110,16 +110,16 @@
       "note": "Verified two workflows, role/device separation, optional hardware and four-step local examples without mutations."
     },
     "connect-workplace-device": {
-      "revision": "d997bb44c7eb9e7d6587d5e0a50e74fa209eeddf36f084dabee46e2ef1836dc2",
-      "note": "Browser verification found RN web omits checked state without explicit aria-checked. Added it to purpose/service controls and button roles to original numeric keypad; workflow instructions remain accurate."
+      "revision": "66f00f752b232047453d9963deb94aa0b5333a78700402b7fda86e1c7f487e2c",
+      "note": "Inactive queue links now explain activation; runtime controls only appear in explicit printer setup. Pairing expiry remains unchanged."
     },
     "configure-workplace-printing": {
-      "revision": "d7db7e7aa54f12aec864936755e1cec7b4f83002d5b0990d48ea961202430560",
-      "note": "Verified setup/run links share dedicated browser profile, saved paper reaches launcher generation, print opt-in persists only for the device context, and legacy routes remain supported."
+      "revision": "e7020c0304d619a321010fe1d7e575c670ca065ef20ea76097ee93410ab811ad",
+      "note": "Printer assistant remains available through downloaded setup link; ordinary terminal/display hide service controls."
     }
   },
   "product": {
-    "revision": "1494e564f9912742be3fe080ffcc9d3d5f365d01b9c878dde799fdc2bf59d62c",
-    "note": "Browser accessibility follow-up only: explicit web checked attributes and keypad button roles, with no change to device transport, policies or other workflows."
+    "revision": "36f747b3335d0d73fae64cd892194498159926cdddb9f0564e5c54d316c329ef",
+    "note": "Reviewed inactive-link copy and hidden runtime controls; device code ten-minute and session seven-day expiry unchanged."
   }
 }

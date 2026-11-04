@@ -84,6 +84,7 @@ export default function WorkplacesScreen() {
           <ThemedText>{t('launch.optionalEquipment')}</ThemedText>
           <LaunchCard title={t('launch.visitor')}>
             <ThemedText>{t('launch.workplace.visitor')}</ThemedText>
+            {data.queue.status !== 'active' ? <ThemedText>{t('launch.device.inactiveLink')}</ThemedText> : null}
             <ThemedText selectable type="small">
               {visitorUrl}
             </ThemedText>
@@ -135,6 +136,7 @@ export default function WorkplacesScreen() {
             />
             <ThemedText>{t(`launch.device.${scope}`)}</ThemedText>
             <ThemedText>{t('launch.device.instructions')}</ThemedText>
+            {data.queue.status !== 'active' ? <ThemedText>{t('launch.device.inactiveLink')}</ThemedText> : null}
             <ThemedText type="small">{t('launch.device.sessionIsolation')}</ThemedText>
             <ThemedText selectable>{deviceUrl}</ThemedText>
             <QRCodeDisplay data={deviceUrl} size={160} />

@@ -3296,7 +3296,8 @@
         "slot_reserved": "The next time slot is reserved. Please try again shortly.",
         "service_required": "Choose a service before joining.",
         "failed": "Could not register this visitor. Please retry or ask a staff member for help."
-      }
+      },
+      "inactiveLink": "This queue is not active yet. Its public link will work after you activate it in Preparation & launch."
     },
     "print": {
       "title": "Printer setup assistant",

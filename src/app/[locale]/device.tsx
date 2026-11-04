@@ -245,7 +245,7 @@ export default function DeviceScreen() {
         {!hydrated || (token && !snapshot && !error) ? (
           <ThemedText>{t('common.loading')}</ThemedText>
         ) : null}
-        {token ? (
+        {token && params.printer === '1' ? (
           <LaunchActions>
             <Button
               title={t('launch.device.disconnect')}

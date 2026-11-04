@@ -170,7 +170,10 @@ it('starts the purpose from the owner link without a device purpose chooser', as
 });
 
 it('preserves admission and offers print-only retry when print policy refresh fails', async () => {
+  mockParams = {printer:'1'};
   const ui = await render(<DeviceScreen />);
+  await ui.findByText('Use system printing');
+  await fireEvent.press(ui.getByText('launch.print.title'));
   await ui.findByLabelText('attendance.recoveryCode');
   await fireEvent.press(ui.getByText('launch.print.title'));
   await fireEvent.press(ui.getByText('Use system printing'));
@@ -183,4 +186,12 @@ it('preserves admission and offers print-only retry when print policy refresh fa
   await fireEvent.press(ui.getByText('queue.printing.retry'));
   expect(printReceipt).toHaveBeenCalledTimes(1);
   expect(deviceCheckIn).toHaveBeenCalledTimes(1);
+});
+
+it('hides service controls during normal device operation', async () => {
+ const ui = await render(<DeviceScreen />);
+ await ui.findByLabelText('attendance.recoveryCode');
+ expect(ui.queryByText('launch.device.disconnect')).toBeNull();
+ expect(ui.queryByText('launch.print.title')).toBeNull();
+ expect(ui.queryByText('launch.device.fullscreen')).toBeNull();
 });
