@@ -51,6 +51,95 @@ describe('geocoder proxy (Nominatim)', () => {
     expect(res.statusCode).toBe(401);
   });
 
+  it('reverse-geocodes for anonymous map visitors through the server', async () => {
+    const upstream = vi.fn(async (_url: unknown) =>
+      nominatimResponse({
+        address: {
+          road: 'Main Street',
+          house_number: '1',
+          village: 'A village',
+          country: 'Armenia',
+          country_code: 'am',
+          state: 'Region',
+          postcode: '0001',
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', upstream);
+    const response = await (
+      await getApp()
+    ).inject({
+      method: 'POST',
+      url: '/api/geo/reverse',
+      payload: { latitude: 40, longitude: 44, language: 'en' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().address).toEqual({
+      address: 'Main Street 1',
+      city: 'A village',
+      country: 'Armenia',
+      countryCode: 'AM',
+      stateRegion: 'Region',
+      postcode: '0001',
+    });
+    expect(String(upstream.mock.calls[0]?.[0])).toContain('nominatim.openstreetmap.org/reverse?');
+  });
+
+  it.each([
+    { latitude: 91, longitude: 44 },
+    { latitude: 40, longitude: -181 },
+    { latitude: '40', longitude: 44 },
+    {},
+  ])('rejects invalid reverse coordinates %j', async (payload) => {
+    const upstream = vi.fn();
+    vi.stubGlobal('fetch', upstream);
+    const response = await (
+      await getApp()
+    ).inject({ method: 'POST', url: '/api/geo/reverse', payload });
+    expect(response.statusCode).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    'returns a controlled error for missing reverse address or upstream failure (%s)',
+    async (fails) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          if (fails) throw new Error('Offline');
+          return nominatimResponse({});
+        }),
+      );
+      const response = await (
+        await getApp()
+      ).inject({
+        method: 'POST',
+        url: '/api/geo/reverse',
+        payload: { latitude: 40, longitude: 44 },
+      });
+      expect(response.statusCode).toBe(fails ? 502 : 404);
+    },
+  );
+
+  it('limits anonymous reverse lookups before calling upstream', async () => {
+    const upstream = vi.fn(async () => nominatimResponse({ address: { country: 'Armenia' } }));
+    vi.stubGlobal('fetch', upstream);
+    const app = await getApp();
+    for (let index = 0; index < 31; index++) {
+      clock += 1100;
+      vi.spyOn(Date, 'now').mockReturnValue(clock);
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/geo/reverse',
+        remoteAddress: '192.0.2.44',
+        payload: { latitude: 40, longitude: 44 },
+      });
+      expect(response.statusCode).toBe(index === 30 ? 429 : 200);
+      if (index === 30) expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+    }
+    expect(upstream).toHaveBeenCalledTimes(30);
+  });
+
   it('rejects a too-short query', async () => {
     const app = await getApp();
     const res = await app.inject({
@@ -99,7 +188,10 @@ describe('geocoder proxy (Nominatim)', () => {
   });
 
   it('404 when nothing is found', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => nominatimResponse([])));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => nominatimResponse([])),
+    );
     const app = await getApp();
     const res = await app.inject({
       method: 'POST',
@@ -144,7 +236,13 @@ describe('geocoder proxy (Nominatim)', () => {
       });
 
     expect((await request()).statusCode).toBe(502);
-    const second = request().then((response) => response);
+    const second = app
+      .inject({
+        method: 'POST',
+        url: '/api/geo/reverse',
+        payload: { latitude: 40, longitude: 44 },
+      })
+      .then((response) => response);
     const third = request().then((response) => response);
     // Let injection and authentication finish before advancing the throttle.
     await new Promise<void>((resolve) => setImmediate(resolve));

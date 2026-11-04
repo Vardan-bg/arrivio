@@ -2,6 +2,119 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+test('creation scrolls from the page margin and accepts a manual address without coordinates', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    localStorage.setItem('attndio.auth-token', 'owner-fixture');
+    localStorage.setItem('activeView', 'owner');
+  });
+  await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        user: { id: 'owner', email: 'owner@attndio.test' },
+        profile: { id: 'owner', is_queue_owner: true, is_operator: false, is_admin: false },
+      },
+    }),
+  );
+  await page.route('**/api/orgs', (route) =>
+    route.fulfill({
+      json: {
+        org: {
+          id: 'org',
+          category: 'education',
+          status: 'confirmed',
+          name: 'Centre',
+        },
+      },
+    }),
+  );
+  await page.route('**/rest/v1/languages?*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          code: 'en',
+          english_name: 'English',
+          native_name: 'English',
+          enabled: true,
+          rtl: false,
+          sort_order: 0,
+        },
+      ],
+    }),
+  );
+  await page.route('**/locales/manifest.json*', (route) =>
+    route.fulfill({ json: { languages: {} } }),
+  );
+  await page.route('**/api/geo/geocode', (route) =>
+    route.fulfill({ status: 502, json: { error: 'geocode_failed' } }),
+  );
+  await page.route('**/api/queues', (route) =>
+    route.fulfill({ status: 400, json: { error: 'test_stop_after_payload' } }),
+  );
+  const blocked: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) blocked.push(message.text());
+  });
+  await page.goto('/en/queues/create');
+  await page.getByRole('radio', { name: /^Appointments/ }).click();
+  const name = page.getByRole('textbox', { name: 'Queue name', exact: true });
+  await name.fill('Manual address clinic');
+  const scrollInfo = () =>
+    name.evaluate((element) => {
+      let parent = element.parentElement;
+      while (parent && !['auto', 'scroll'].includes(getComputedStyle(parent).overflowY))
+        parent = parent.parentElement;
+      return parent
+        ? {
+            left: parent.getBoundingClientRect().left,
+            right: parent.getBoundingClientRect().right,
+            top: parent.scrollTop,
+          }
+        : null;
+    });
+  expect(await scrollInfo()).toMatchObject({ left: 0, right: 1280 });
+  await page.mouse.move(1260, 400);
+  await page.mouse.wheel(0, 600);
+  await expect.poll(async () => (await scrollInfo())?.top ?? 0).toBeGreaterThan(100);
+  await page.getByRole('textbox', { name: 'Address', exact: true }).fill('1 Main Street');
+  await page.getByRole('button', { name: 'Select country', exact: true }).click();
+  const search = page.getByRole('textbox', { name: 'Search by name or country code' });
+  await search.fill('IS');
+  expect((await search.boundingBox())!.width).toBeLessThan(480);
+  await page.getByRole('button', { name: 'Iceland', exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'City', exact: true })
+    .fill('A village outside the city list');
+  await page.getByRole('button', { name: 'Find coordinates', exact: true }).click();
+  await expect(
+    page.getByText('Could not locate this address. Check country, city and street.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByText('Working hours', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  const submitted = page.waitForRequest(
+    (request) => request.url().endsWith('/api/queues') && request.method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Create booking or event', exact: true }).click();
+  expect((await submitted).postDataJSON()).toMatchObject({
+    country_code: 'IS',
+    city: 'A village outside the city list',
+    address: '1 Main Street',
+    latitude: null,
+    longitude: null,
+  });
+  expect(blocked).toEqual([]);
+  expect(await page.locator('link[href*="unpkg.com"]').count()).toBe(0);
+  const gradientIds = await page
+    .locator('linearGradient[id^="attndio-"]')
+    .evaluateAll((nodes) => nodes.map((node) => node.id));
+  expect(gradientIds.length).toBeGreaterThan(0);
+  expect(new Set(gradientIds).size).toBe(gradientIds.length);
+});
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('attndio.cookie-consent', '2026-11-04:necessary');

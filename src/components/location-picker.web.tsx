@@ -1,27 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet } from 'react-native';
+import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { reverseGeocode } from '@/lib/geocode';
 import type { GeoAddress } from '@/lib/geocode';
 import { mapStart, type MapCenter } from '@/lib/map-start';
 
-const MAP_STYLE =
-  'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json';
-const MAPLIBRE_CSS = 'https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css';
-
-function ensureMaplibreCss() {
-  if (typeof document === 'undefined') return;
-  if (document.getElementById('maplibre-gl-css')) return;
-  const link = document.createElement('link');
-  link.id = 'maplibre-gl-css';
-  link.rel = 'stylesheet';
-  link.href = MAPLIBRE_CSS;
-  document.head.appendChild(link);
-}
+const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json';
 
 type Props = {
   onLocationSelect: (lat: number, lng: number, address: GeoAddress) => void;
@@ -31,12 +20,7 @@ type Props = {
   defaultCenter?: MapCenter | null;
 };
 
-export function LocationPicker({
-  onLocationSelect,
-  latitude,
-  longitude,
-  defaultCenter,
-}: Props) {
+export function LocationPicker({ onLocationSelect, latitude, longitude, defaultCenter }: Props) {
   const { t } = useTranslation();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
@@ -44,6 +28,7 @@ export function LocationPicker({
   const selectRef = useRef(onLocationSelect);
   const [pending, setPending] = useState<{ lat: number; lng: number } | null>(null);
   const [applying, setApplying] = useState(false);
+  const [lookupFailed, setLookupFailed] = useState(false);
   const defaultLat = defaultCenter?.latitude ?? null;
   const defaultLng = defaultCenter?.longitude ?? null;
   const [locating, setLocating] = useState(
@@ -58,7 +43,6 @@ export function LocationPicker({
     let cancelled = false;
 
     async function initMap() {
-      ensureMaplibreCss();
       const maplibregl = (await import('maplibre-gl')).default;
       if (cancelled || !mapContainerRef.current || mapRef.current) return;
 
@@ -74,6 +58,8 @@ export function LocationPicker({
         style: MAP_STYLE,
         center: [start.longitude, start.latitude],
         zoom: start.zoom,
+        // Keep the page scroll working when the pointer is over the map.
+        scrollZoom: false,
       });
       map.addControl(new maplibregl.NavigationControl(), 'top-right');
       map.addControl(
@@ -165,18 +151,27 @@ export function LocationPicker({
   async function handleApply() {
     if (!pending) return;
     setApplying(true);
+    setLookupFailed(false);
     const a = await reverseGeocode(pending.lat, pending.lng, 'en');
-    if (a) selectRef.current(pending.lat, pending.lng, a);
-    setPending(null);
+    if (a) {
+      selectRef.current(pending.lat, pending.lng, a);
+      setPending(null);
+    } else setLookupFailed(true);
     setApplying(false);
   }
 
   return (
-      <ThemedView style={{ gap: Spacing.one, backgroundColor: 'transparent' }}>
+    <ThemedView style={{ gap: Spacing.one, backgroundColor: 'transparent' }}>
       <ThemedText type="small">{t('locationPicker.mapHint')}</ThemedText>
       <div
         ref={mapContainerRef}
-        style={{ width: '100%', height: 400, borderRadius: 8, overflow: 'hidden', position: 'relative' }}
+        style={{
+          width: '100%',
+          height: 400,
+          borderRadius: 8,
+          overflow: 'hidden',
+          position: 'relative',
+        }}
       >
         {locating && (
           <div
@@ -194,21 +189,16 @@ export function LocationPicker({
           </div>
         )}
       </div>
-      <Pressable
-        style={[styles.btn, !pending && styles.btnDisabled]}
+      {lookupFailed && (
+        <ThemedText accessibilityRole="alert">{t('locationPicker.lookupFailed')}</ThemedText>
+      )}
+      <Button
+        title={t('locationPicker.apply')}
+        variant="secondary"
         onPress={handleApply}
-        disabled={!pending || applying}
-      >
-        <ThemedText style={styles.btnText}>
-          {applying ? t('common.loading') : t('locationPicker.apply')}
-        </ThemedText>
-      </Pressable>
+        disabled={!pending}
+        loading={applying}
+      />
     </ThemedView>
   );
 }
-
-const styles = StyleSheet.create({
-  btn: { backgroundColor: '#333', padding: Spacing.two, borderRadius: 8, alignItems: 'center' },
-  btnDisabled: { opacity: 0.4 },
-  btnText: { color: '#fff', fontWeight: '600' },
-});

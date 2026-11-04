@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 
 import { config } from '../config';
+import { consumeRateLimit, sendRateLimited } from '../lib/rate-limit';
 
 /**
  * Free geocoding via Nominatim (OpenStreetMap). No API key, but the usage
@@ -33,6 +34,58 @@ function throttled<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 export async function geoRoutes(app: FastifyInstance) {
+  // Public: anonymous visitors also choose their discovery region on the map.
+  // Both geocoding directions share the upstream's serialized request budget.
+  app.post<{ Body: { latitude?: number; longitude?: number; language?: string } }>(
+    '/api/geo/reverse',
+    async (request, reply) => {
+      const { latitude, longitude, language } = request.body ?? {};
+      if (
+        typeof latitude !== 'number' ||
+        !Number.isFinite(latitude) ||
+        Math.abs(latitude) > 90 ||
+        typeof longitude !== 'number' ||
+        !Number.isFinite(longitude) ||
+        Math.abs(longitude) > 180
+      )
+        return reply.code(400).send({ error: 'invalid_coordinates' });
+      const limit = consumeRateLimit(`geo-reverse:ip:${request.ip}`, 30, 60_000);
+      if (!limit.ok) return sendRateLimited(reply, limit.retryAfter);
+      try {
+        const result = await throttled(async () => {
+          const url = new URL('https://nominatim.openstreetmap.org/reverse');
+          url.search = new URLSearchParams({
+            format: 'jsonv2',
+            addressdetails: '1',
+            lat: String(latitude),
+            lon: String(longitude),
+          }).toString();
+          if (typeof language === 'string') url.searchParams.set('accept-language', language);
+          const response = await fetch(url, {
+            headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+            signal: AbortSignal.timeout(8000),
+          });
+          if (!response.ok) throw new Error(`nominatim ${response.status}`);
+          return (await response.json()) as NominatimResult;
+        });
+        if (!result.address) return reply.code(404).send({ error: 'not_found' });
+        const a = result.address;
+        return {
+          address: {
+            address: [a.road, a.house_number].filter(Boolean).join(' '),
+            city: a.city || a.town || a.village || a.municipality || '',
+            postcode: a.postcode || '',
+            stateRegion: a.state || a.region || a.county || '',
+            country: a.country || '',
+            countryCode: a.country_code?.toUpperCase() || '',
+          },
+        };
+      } catch {
+        return reply.code(502).send({ error: 'geocode_failed' });
+      }
+    },
+  );
+
   app.post<{ Body: { query?: string } }>(
     '/api/geo/geocode',
     { preHandler: app.requireAuth },

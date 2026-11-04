@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "8777580774b3b2d5a1ebc2edf94006b28d33609553d36a4ad28454ad40aabae6",
-  "contentRevision": "05eadfd947076434ef377da333d5bc3a06ced96dd68b1f2dec87f1ee61702825",
+  "sourceRevision": "73bf74eb8fc4dbb40774b31c5259e0eecc34cb1b5f9f3d85eeae11d547a202a4",
+  "contentRevision": "bcdb45e0b4d9d464c6ee8db331a6d8de1aa37525f50eb52f7bd40f25c4e72916",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -861,6 +861,9 @@
           "text": "Complete the details and schedule steps. Booking uses opening hours and slot settings; attendance uses event dates and times. Entrance scanning and printing are optional settings; expand Optional entrance equipment only if needed."
         },
         {
+          "text": "In Details, enter the address, search for a country by name or country code, and type any city or village. Coordinates are optional. Choose Find coordinates to locate the entered address, or select a point on the map and choose Use this location. If the lookup fails, retry or continue with the manual address. Editing the address clears previously selected coordinates."
+        },
+        {
           "text": "In the settings step, use Add me as an operator to work in the queue yourself while keeping owner permissions. It is selected by default for direct-link queues and queues outside public listings. Clear it if you will only manage the queue. Listed queues belonging to a confirmed organization start with it cleared."
         },
         {
@@ -877,7 +880,8 @@
       "outcome": "The new item opens Preparation & launch with current readiness and the next setup action.",
       "cautions": [
         "The legacy walk-in queue mode is not offered by this wizard.",
-        "A newly created booking starts paused and needs a staffed service before activation. Attendance starts active."
+        "A newly created booking starts paused and needs a staffed service before activation. Attendance starts active.",
+        "Without coordinates, the address is displayed but a precise map pin and distance information are unavailable."
       ],
       "related": [
         "find-management-page",
@@ -893,13 +897,20 @@
         "queue.operate": "Workspace"
       },
       "evidence": [
+        "backend/src/routes/geo.ts",
         "backend/src/routes/queue-launch.ts",
         "src/app/[locale]/(app)/owner/_layout.tsx",
         "src/app/[locale]/(app)/owner/index.tsx",
         "src/app/[locale]/(app)/owner/queues/[id]/launch.tsx",
         "src/app/[locale]/(app)/queues/create.tsx",
+        "src/components/location-picker.tsx",
+        "src/components/location-picker.web.tsx",
         "src/components/owner-queues.tsx",
+        "src/components/picker-modal.tsx",
         "src/hooks/use-owner-queues.ts",
+        "src/lib/api/geo.ts",
+        "src/lib/constants/countries.ts",
+        "src/lib/geocode.ts",
         "src/lib/queue-modes.ts",
         "src/lib/queue-readiness.ts"
       ]

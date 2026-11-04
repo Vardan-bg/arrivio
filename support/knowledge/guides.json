@@ -828,7 +828,14 @@
         "src/hooks/use-owner-queues.ts",
         "src/app/[locale]/(app)/owner/queues/[id]/launch.tsx",
         "src/lib/queue-readiness.ts",
-        "backend/src/routes/queue-launch.ts"
+        "backend/src/routes/queue-launch.ts",
+        "src/components/picker-modal.tsx",
+        "src/lib/constants/countries.ts",
+        "src/lib/api/geo.ts",
+        "src/lib/geocode.ts",
+        "backend/src/routes/geo.ts",
+        "src/components/location-picker.tsx",
+        "src/components/location-picker.web.tsx"
       ],
       "steps": [
         {
@@ -844,6 +851,9 @@
         },
         {
           "text": "Complete the details and schedule steps. Booking uses opening hours and slot settings; attendance uses event dates and times. Entrance scanning and printing are optional settings; expand Optional entrance equipment only if needed."
+        },
+        {
+          "text": "In Details, enter the address, search for a country by name or country code, and type any city or village. Coordinates are optional. Choose Find coordinates to locate the entered address, or select a point on the map and choose Use this location. If the lookup fails, retry or continue with the manual address. Editing the address clears previously selected coordinates."
         },
         {
           "text": "In the settings step, use {label:queue.addSelfAsOperator} to work in the queue yourself while keeping owner permissions. It is selected by default for direct-link queues and queues outside public listings. Clear it if you will only manage the queue. Listed queues belonging to a confirmed organization start with it cleared."
@@ -862,7 +872,8 @@
       "outcome": "The new item opens Preparation & launch with current readiness and the next setup action.",
       "cautions": [
         "The legacy walk-in queue mode is not offered by this wizard.",
-        "A newly created booking starts paused and needs a staffed service before activation. Attendance starts active."
+        "A newly created booking starts paused and needs a staffed service before activation. Attendance starts active.",
+        "Without coordinates, the address is displayed but a precise map pin and distance information are unavailable."
       ],
       "related": [
         "find-management-page",

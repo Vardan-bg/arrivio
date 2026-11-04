@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 /**
@@ -19,18 +20,21 @@ type Props = {
 };
 
 export function AttndioLogo({ size = 24, color = '#000', gradient = false }: Props) {
+  // Router screens stay mounted when hidden. A shared SVG id can resolve to a
+  // hidden screen's gradient and leave every visible brand mark unpainted.
+  const gradientId = `attndio-${useId().replace(/:/g, '')}`;
   return (
     <Svg width={size} height={size * RATIO} viewBox={VIEWBOX}>
       {gradient && (
         <Defs>
-          <LinearGradient id="attndioGrad" x1="0" y1="0" x2="1" y2="1">
+          <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor="#3FA9A0" />
             <Stop offset="0.5" stopColor="#4FCB74" />
             <Stop offset="1" stopColor="#8FE04A" />
           </LinearGradient>
         </Defs>
       )}
-      <Path d={LOGO_PATH} fill={gradient ? 'url(#attndioGrad)' : color} fillRule="evenodd" />
+      <Path d={LOGO_PATH} fill={gradient ? `url(#${gradientId})` : color} fillRule="evenodd" />
     </Svg>
   );
 }

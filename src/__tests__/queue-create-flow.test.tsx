@@ -1,7 +1,8 @@
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CreateQueueScreen from '@/app/[locale]/(app)/queues/create';
 import { createQueue } from '@/lib/api/queues';
+import { geocodeAddress } from '@/lib/api/geo';
 
 const mockUser = { id: 'owner' };
 jest.mock('@/hooks/use-theme', () => ({
@@ -56,6 +57,7 @@ jest.mock('@/lib/api/organizations', () => ({
   }),
 }));
 jest.mock('@/lib/api/queues', () => ({ createQueue: jest.fn() }));
+jest.mock('@/lib/api/geo', () => ({ geocodeAddress: jest.fn() }));
 jest.mock('@/lib/api/translations', () => ({
   generateCreateTranslations: jest.fn().mockResolvedValue(null),
 }));
@@ -67,6 +69,77 @@ beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
   jest.mocked(createQueue).mockResolvedValue({ id: 'created' } as never);
+});
+
+async function fillManualAddress(ui: Awaited<ReturnType<typeof render>>) {
+  await fireEvent.press(ui.getByText('queue.modeBooking'));
+  await fireEvent.changeText(ui.getByLabelText('queue.name'), 'Clinic');
+  await fireEvent.changeText(ui.getByLabelText('queue.address'), '1 Main Street');
+  await fireEvent.press(ui.getByRole('button', { name: 'queue.selectCountry' }));
+  await fireEvent.changeText(ui.getByLabelText('picker.search'), 'AM');
+  await fireEvent.press(ui.getByRole('button', { name: 'Armenia' }));
+  await fireEvent.changeText(ui.getByLabelText('queue.city'), 'A village outside the city list');
+}
+
+it('saves a manually entered address and arbitrary city without coordinates', async () => {
+  const ui = await render(<CreateQueueScreen />);
+  await fillManualAddress(ui);
+  await fireEvent.press(ui.getByText('common.next'));
+  expect(ui.getByText('queue.workingHours')).toBeTruthy();
+  await fireEvent.press(ui.getByText('common.next'));
+  await fireEvent.press(ui.getByText('queue.create'));
+  await waitFor(() =>
+    expect(createQueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: '1 Main Street',
+        city: 'A village outside the city list',
+        country_code: 'AM',
+        latitude: null,
+        longitude: null,
+      }),
+    ),
+  );
+});
+
+it('allows proceeding when address lookup fails', async () => {
+  jest.mocked(geocodeAddress).mockResolvedValueOnce(null);
+  const ui = await render(<CreateQueueScreen />);
+  await fillManualAddress(ui);
+  await fireEvent.press(ui.getByRole('button', { name: 'org.locate' }));
+  expect(await ui.findByText('org.locateFailed')).toBeTruthy();
+  await fireEvent.press(ui.getByText('common.next'));
+  expect(ui.getByText('queue.workingHours')).toBeTruthy();
+});
+
+it('clears an old map pin after an address edit and ignores a lookup for the old address', async () => {
+  let resolveLookup!: (value: any) => void;
+  jest.mocked(geocodeAddress).mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveLookup = resolve;
+    }),
+  );
+  const ui = await render(<CreateQueueScreen />);
+  await fillManualAddress(ui);
+  await fireEvent.press(ui.getByText('Pick location'));
+  await waitFor(() => expect(ui.getByLabelText('queue.address').props.value).toBe('1 Main Street'));
+  const lookupPress = fireEvent.press(ui.getByRole('button', { name: 'org.locate' }));
+  await waitFor(() => expect(geocodeAddress).toHaveBeenCalled());
+  await fireEvent.changeText(ui.getByLabelText('queue.address'), '2 Other Street');
+  await act(async () => resolveLookup({ latitude: 41, longitude: 45 }));
+  await lookupPress;
+  await waitFor(() => expect(ui.getByRole('button', { name: 'org.locate' })).not.toBeDisabled());
+  await fireEvent.press(ui.getByText('common.next'));
+  await fireEvent.press(ui.getByText('common.next'));
+  await fireEvent.press(ui.getByText('queue.create'));
+  await waitFor(() =>
+    expect(createQueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: '2 Other Street',
+        latitude: null,
+        longitude: null,
+      }),
+    ),
+  );
 });
 
 it.each([2, 3, 4])('requires an explicit type before jumping to step %i', async (step) => {

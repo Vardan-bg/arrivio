@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { reverseGeocode } from '@/lib/geocode';
 import type { GeoAddress } from '@/lib/geocode';
@@ -23,15 +24,11 @@ type Props = {
  * via react-native-maps. Tap to drop a pin (or drag it), then "Use this
  * location" reverse-geocodes it. Web uses `location-picker.web.tsx` (MapLibre).
  */
-export function LocationPicker({
-  onLocationSelect,
-  latitude,
-  longitude,
-  defaultCenter,
-}: Props) {
+export function LocationPicker({ onLocationSelect, latitude, longitude, defaultCenter }: Props) {
   const { t } = useTranslation();
   const [pending, setPending] = useState<{ lat: number; lng: number } | null>(null);
   const [applying, setApplying] = useState(false);
+  const [lookupFailed, setLookupFailed] = useState(false);
 
   const pin =
     pending ?? (latitude != null && longitude != null ? { lat: latitude, lng: longitude } : null);
@@ -40,9 +37,12 @@ export function LocationPicker({
   async function handleApply() {
     if (!pending) return;
     setApplying(true);
+    setLookupFailed(false);
     const a = await reverseGeocode(pending.lat, pending.lng, 'en');
-    if (a) onLocationSelect(pending.lat, pending.lng, a);
-    setPending(null);
+    if (a) {
+      onLocationSelect(pending.lat, pending.lng, a);
+      setPending(null);
+    } else setLookupFailed(true);
     setApplying(false);
   }
 
@@ -77,22 +77,20 @@ export function LocationPicker({
           />
         )}
       </MapView>
-      <Pressable
-        style={[styles.btn, !pending && styles.btnDisabled]}
+      {lookupFailed && (
+        <ThemedText accessibilityRole="alert">{t('locationPicker.lookupFailed')}</ThemedText>
+      )}
+      <Button
+        title={t('locationPicker.apply')}
+        variant="secondary"
         onPress={handleApply}
-        disabled={!pending || applying}
-      >
-        <ThemedText style={styles.btnText}>
-          {applying ? t('common.loading') : t('locationPicker.apply')}
-        </ThemedText>
-      </Pressable>
+        disabled={!pending}
+        loading={applying}
+      />
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
   map: { width: '100%', height: 400, borderRadius: 8, overflow: 'hidden' },
-  btn: { backgroundColor: '#333', padding: Spacing.two, borderRadius: 8, alignItems: 'center' },
-  btnDisabled: { opacity: 0.4 },
-  btnText: { color: '#fff', fontWeight: '600' },
 });

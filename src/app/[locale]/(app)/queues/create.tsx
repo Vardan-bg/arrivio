@@ -1,5 +1,5 @@
 import { lhref } from '@/lib/i18n/href';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -28,11 +28,12 @@ import { useLocale } from '@/contexts/locale';
 import { useOptionalLocation } from '@/contexts/location';
 import { RequireRole } from '@/lib/guards';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
-import { COUNTRIES, getCountry } from '@/lib/constants/countries';
+import { ALL_COUNTRIES } from '@/lib/constants/countries';
 import { CALENDAR_HORIZONS, type CalendarHorizon } from '@/lib/calendar-horizon';
 import { QUEUE_MODES, getQueueModeConfig, type QueueMode } from '@/lib/queue-modes';
 import { buildOccurrenceInstant, todayString } from '@/lib/occurrence-dates';
 import { translateGeoAddress } from '@/lib/geocode';
+import { geocodeAddress } from '@/lib/api/geo';
 import { getMyOrganization } from '@/lib/api/organizations';
 import { createQueue, type CreateQueueOccurrenceInput } from '@/lib/api/queues';
 import { generateCreateTranslations } from '@/lib/api/translations';
@@ -141,6 +142,9 @@ export default function CreateQueueScreen() {
   const [stateRegion, setStateRegion] = useState('');
   const [country, setCountry] = useState('');
   const [latitude, setLatitude] = useState('');
+  const [locatingAddress, setLocatingAddress] = useState(false);
+  const [geoError, setGeoError] = useState(false);
+  const addressVersion = useRef(0);
   const [longitude, setLongitude] = useState('');
 
   async function handleLocationSelect(
@@ -155,12 +159,14 @@ export default function CreateQueueScreen() {
       countryCode: string;
     },
   ) {
+    addressVersion.current++;
+    setGeoError(false);
     // The geocoder answers in English; derive the ISO code / country match from
     // that original result, then fill the fields in the current UI language.
     const cc = addr.countryCode || '';
-    let match = cc ? COUNTRIES.find((c) => c.code === cc) : null;
+    let match = cc ? ALL_COUNTRIES.find((c) => c.code === cc) : null;
     if (!match && addr.country) {
-      match = COUNTRIES.find((c) => c.name.toLowerCase() === addr.country!.toLowerCase()) ?? null;
+      match = ALL_COUNTRIES.find((c) => c.name.toLowerCase() === addr.country!.toLowerCase()) ?? null;
     }
     const localized = await translateGeoAddress(addr, locale);
     setLatitude(String(lat));
@@ -177,20 +183,35 @@ export default function CreateQueueScreen() {
     }
   }
 
-  const countryCities = countryCode ? (getCountry(countryCode)?.cities ?? []) : [];
   const countryOptions = (() => {
-    const opts = COUNTRIES.map((c) => ({ label: c.name, value: c.code }));
+    const opts = ALL_COUNTRIES.map((c) => ({ label: c.name, value: c.code }));
     if (countryCode && !opts.some((o) => o.value === countryCode)) {
       opts.push({ label: country, value: countryCode });
     }
     return opts;
   })();
-  const cityOptions =
-    countryCode && countryCities.length > 0
-      ? [...new Set([...countryCities, city])]
-      : city
-        ? [city]
-        : [];
+  function clearCoordinates() {
+    addressVersion.current++;
+    setLatitude('');
+    setLongitude('');
+    setGeoError(false);
+  }
+
+  async function locateAddress() {
+    const version = ++addressVersion.current;
+    const query = [address, city, stateRegion, postcode, country].filter(Boolean).join(', ');
+    setLocatingAddress(true);
+    setGeoError(false);
+    const result = await geocodeAddress(query);
+    setLocatingAddress(false);
+    if (version !== addressVersion.current) return;
+    if (!result) {
+      setGeoError(true);
+      return;
+    }
+    setLatitude(String(result.latitude));
+    setLongitude(String(result.longitude));
+  }
   const [workingHours, setWorkingHours] = useState<Record<DayKey, DayHours>>(DEFAULT_WH);
 
   // Step 3b: booking slots (only for booking mode)
@@ -342,8 +363,8 @@ export default function CreateQueueScreen() {
         state_region: stateRegion.trim() || null,
         country: country.trim(),
         country_code: countryCode || null,
-        latitude: parseFloat(latitude),
-        longitude: parseFloat(longitude),
+        latitude: latitude ? Number(latitude) : null,
+        longitude: longitude ? Number(longitude) : null,
         working_hours: buildWorkingHoursJson() as any,
         default_locale: knownLocale,
         add_self_as_operator: addSelfAsOperator,
@@ -380,10 +401,6 @@ export default function CreateQueueScreen() {
         if (!category) return t('queue.errRequired', { field: t('queue.categoryLabel') });
         if (!address.trim()) return t('queue.errRequired', { field: t('queue.address') });
         if (!country) return t('queue.errRequired', { field: t('queue.country') });
-        if (!latitude.trim() || !/^-?\d+(\.\d+)?$/.test(latitude.trim()))
-          return t('queue.errRequired', { field: t('queue.latitude') });
-        if (!longitude.trim() || !/^-?\d+(\.\d+)?$/.test(longitude.trim()))
-          return t('queue.errRequired', { field: t('queue.longitude') });
         if (modeCfg.occurrences && !validCapacity(capacity)) return t('queue.errCapacity');
         if (
           modeCfg.paidTickets &&
@@ -511,10 +528,7 @@ export default function CreateQueueScreen() {
 
       case 2:
         return (
-          <ScrollView
-            style={styles.step}
-            contentContainerStyle={{ gap: Spacing.three, paddingBottom: 40 }}
-          >
+          <ScrollView style={styles.stepScroll} contentContainerStyle={styles.stepContent}>
             <ThemedText type="title">{t('queue.basicInfo')}</ThemedText>
 
             {targetLocales.length > 0 ? (
@@ -606,17 +620,22 @@ export default function CreateQueueScreen() {
               <ThemedInput
                 accessibilityLabel={t('queue.address')}
                 value={address}
-                onChangeText={setAddress}
+                onChangeText={(value) => {
+                  setAddress(value);
+                  clearCoordinates();
+                }}
               />
               <View style={styles.row}>
                 <View style={styles.half}>
                   <ThemedText type="small">{t('queue.country')}</ThemedText>
                   <PickerModal
+                    searchable
                     value={countryCode}
                     options={countryOptions}
                     onSelect={(code) => {
                       setCountryCode(code);
                       setCity('');
+                      clearCoordinates();
                       const c = countryOptions.find((x) => x.value === code);
                       if (c) setCountry(c.label);
                     }}
@@ -625,26 +644,62 @@ export default function CreateQueueScreen() {
                 </View>
                 <View style={styles.half}>
                   <ThemedText type="small">{t('queue.postcode')}</ThemedText>
-                  <ThemedInput value={postcode} onChangeText={setPostcode} />
+                  <ThemedInput
+                    value={postcode}
+                    onChangeText={(value) => {
+                      setPostcode(value);
+                      clearCoordinates();
+                    }}
+                  />
                 </View>
               </View>
               <View style={styles.row}>
                 <View style={styles.half}>
                   <ThemedText type="small">{t('queue.city')}</ThemedText>
-                  <PickerModal
+                  <ThemedInput
+                    accessibilityLabel={t('queue.city')}
                     value={city}
-                    options={cityOptions.map((c) => ({ label: c, value: c }))}
-                    onSelect={setCity}
-                    placeholder={t('queue.selectCity')}
+                    onChangeText={(value) => {
+                      setCity(value);
+                      clearCoordinates();
+                    }}
                   />
                 </View>
                 <View style={styles.half}>
                   <ThemedText type="small">{t('queue.stateRegion')}</ThemedText>
-                  <ThemedInput value={stateRegion} onChangeText={setStateRegion} />
+                  <ThemedInput
+                    value={stateRegion}
+                    onChangeText={(value) => {
+                      setStateRegion(value);
+                      clearCoordinates();
+                    }}
+                  />
                 </View>
               </View>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('queue.form.coordinatesOptional')}
+              </ThemedText>
+              <Button
+                title={t('org.locate')}
+                variant="secondary"
+                onPress={locateAddress}
+                loading={locatingAddress}
+                disabled={!address.trim() || !country}
+              />
+              {geoError && (
+                <ThemedText accessibilityRole="alert">{t('org.locateFailed')}</ThemedText>
+              )}
+              {latitude && longitude ? (
+                <ThemedText type="small">
+                  {t('org.locatedAt', {
+                    coords: `${Number(latitude).toFixed(5)}, ${Number(longitude).toFixed(5)}`,
+                  })}
+                </ThemedText>
+              ) : null}
               <LocationPicker
                 onLocationSelect={handleLocationSelect}
+                latitude={latitude ? Number(latitude) : null}
+                longitude={longitude ? Number(longitude) : null}
                 defaultCenter={
                   location?.latitude != null && location.longitude != null
                     ? { latitude: location.latitude, longitude: location.longitude }
@@ -667,10 +722,7 @@ export default function CreateQueueScreen() {
 
       case 3:
         return (
-          <ScrollView
-            style={styles.step}
-            contentContainerStyle={{ gap: Spacing.three, paddingBottom: 40 }}
-          >
+          <ScrollView style={styles.stepScroll} contentContainerStyle={styles.stepContent}>
             <ThemedText type="title">{t('queue.form.schedule')}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               {t(
@@ -883,10 +935,7 @@ export default function CreateQueueScreen() {
 
       case 4:
         return (
-          <ScrollView
-            style={styles.step}
-            contentContainerStyle={{ gap: Spacing.three, paddingBottom: 40 }}
-          >
+          <ScrollView style={styles.stepScroll} contentContainerStyle={styles.stepContent}>
             <ThemedText type="title">{t('queue.confirm')}</ThemedText>
             <SectionCard title={t('queue.form.sharing')}>
               {loadingOrg ? (
@@ -1133,6 +1182,13 @@ const styles = StyleSheet.create({
   stepCircleActive: { borderWidth: 2 },
   stepCircleText: { fontSize: 15, fontWeight: '600' },
   step: { flex: 1, paddingHorizontal: Spacing.four, gap: Spacing.two, ...contentColumn() },
+  stepScroll: { flex: 1, width: '100%' },
+  stepContent: {
+    ...contentColumn(),
+    paddingHorizontal: Spacing.four,
+    gap: Spacing.three,
+    paddingBottom: 40,
+  },
   card: {
     padding: Spacing.three,
     borderRadius: Spacing.three,

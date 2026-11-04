@@ -894,7 +894,8 @@
       "createTitle": "Create a booking or event",
       "createEvent": "Create event",
       "createBooking": "Create booking",
-      "manageEvent": "Manage event"
+      "manageEvent": "Manage event",
+      "coordinatesOptional": "The address is enough to save. Add coordinates for a map pin and distance information."
     },
     "printing": {
       "title": "Printer setup",
@@ -979,7 +980,8 @@
     "hint": "Open the map to pick your location and load the address.",
     "mapHint": "Click on the map to drop a pin, then press the button to load the address.",
     "apply": "Use this location",
-    "centering": "Locating you…"
+    "centering": "Locating you…",
+    "lookupFailed": "Could not load this location. Your address has not changed; try again or enter it manually."
   },
   "days": {
     "mon": "Mon",
@@ -3313,5 +3315,9 @@
       "skipSetup": "Skip printer setup",
       "legacyPolicy": "Skipping setup does not change the organizer's automatic printing policy for the legacy terminal. Change that policy in the booking or event settings if printing should stop."
     }
+  },
+  "picker": {
+    "search": "Search by name or country code",
+    "noResults": "No matching options"
   }
 }

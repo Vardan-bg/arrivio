@@ -1,3 +1,5 @@
+import registry from '../../../backend/src/shared/editorial-countries.json';
+
 export type Country = {
   code: string;
   name: string;
@@ -114,6 +116,15 @@ export const COUNTRIES: Country[] = [
     cities: ['Yerevan', 'Gyumri', 'Vanadzor', 'Hrazdan', 'Abovyan', 'Kapan', 'Armavir', 'Gavar', 'Artashat', 'Dilijan'],
   },
 ];
+
+/** Full country registry; the small city lists are suggestions, not coverage limits. */
+export const ALL_COUNTRIES: Country[] = registry.countries
+  .map(({ code, name }) => ({
+    code,
+    name,
+    cities: COUNTRIES.find((country) => country.code === code)?.cities ?? [],
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name));
 
 export function getCountry(code: string): Country | undefined {
   return COUNTRIES.find((c) => c.code === code);
