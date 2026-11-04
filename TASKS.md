@@ -14,7 +14,7 @@ Legend: each task lists **files** to touch and **acceptance** where useful.
   to change the choice later. Acceptance: the saved choice survives reloads;
   optional tracking respects acceptance, rejection, and subsequent changes.
 
-- [x] **Queue creation ? owner as operator:** add an optional "Add me as an
+- [x] **Queue creation — owner as operator:** add an optional "Add me as an
   operator" checkbox to the queue creation wizard. When selected, assign the
   signed-in owner as an operator of the newly created queue, preserving owner
   permissions. Selected by default for direct-link/unlisted queues; listed

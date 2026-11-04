@@ -12,7 +12,7 @@ import {
   normalizeEditorialSentence,
   type EditorialEvent,
 } from '@/lib/editorial';
-import { editorialSeo } from '@/lib/seo/editorial';
+import { editorialMarkdownDocument, editorialSeo } from '@/lib/seo/editorial';
 import { editorialDiscoveryOccurrence } from '../../backend/src/shared/editorial-discovery';
 import { getEditorialAdmin, getEditorialEvents, editorialAdminWrite } from '@/lib/api/editorial';
 import {
@@ -189,10 +189,7 @@ it('uses translated editorial address and city in the feed, calendar and SEO', (
     },
   });
   expect(
-    editorialLocation(
-      { ...localized, translations: { en: { ...event.translations.en } } },
-      'en',
-    ),
+    editorialLocation({ ...localized, translations: { en: { ...event.translations.en } } }, 'en'),
   ).toEqual({ address: '38/5 Sarjapur Rd', city: 'Bengaluru' });
 });
 it('shows optional editorial details after the description with bold field labels', async () => {
@@ -556,9 +553,27 @@ it('keeps the entire legacy description within three sentences in the page and S
     view.getByText(/editorial\.fields\.highlights: This must not create an extra sentence/),
   ).toBeTruthy();
   expect(editorialSeo(copy, 'en', ['en']).jsonLd[0].description).toBe(paragraph);
+  const document = editorialMarkdownDocument(copy, 'en', editorialSeo(copy, 'en', ['en']));
+  expect(document.facts.find((fact) => fact.key === 'description')?.value).toBe(paragraph);
+  expect(document.facts).toContainEqual({ key: 'author', value: 'Tanchez V.' });
+  expect(document.facts).toContainEqual({ key: 'sourceUrl', value: copy.facts.sourceUrl });
+  expect(document.facts.some((fact) => ['price', 'capacity', 'attendee'].includes(fact.key))).toBe(
+    false,
+  );
   const calendar = editorialCalendar(copy, 'en').replace(/\r?\n /g, '');
   expect(calendar).toContain(`DESCRIPTION:${paragraph}`);
   expect(calendar).not.toContain('This must not create an extra sentence');
+});
+
+it('does not advertise unpublished, unindexed or untranslated editorial Markdown', () => {
+  for (const [copy, locale] of [
+    [{ ...event, status: 'draft' as const }, 'en'],
+    [{ ...event, is_indexable: false }, 'en'],
+    [event, 'fr'],
+  ] as const) {
+    const meta = editorialSeo(copy, locale, ['en', 'es', 'fr']);
+    expect(editorialMarkdownDocument(copy, locale, meta).eligible).toBe(false);
+  }
 });
 
 it('keeps validated sentence entries readable without native sentence segmentation', () => {

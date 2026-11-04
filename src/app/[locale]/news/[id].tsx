@@ -19,7 +19,7 @@ import {
   type EditorialEvent,
 } from '@/lib/editorial';
 import { initialEditorial, getEditorial, primeEditorialPages } from '@/lib/public/editorial';
-import { editorialSeo } from '@/lib/seo/editorial';
+import { editorialMarkdownDocument, editorialSeo } from '@/lib/seo/editorial';
 import { availableLocales } from '@/lib/seo/available-locales';
 import { Spacing } from '@/constants/theme';
 
@@ -52,6 +52,7 @@ export default function EditorialEventPage() {
   }, [id]);
   const text = event ? editorialText(event, locale) : null;
   const location = event ? editorialLocation(event, locale) : null;
+  const meta = event ? editorialSeo(event, locale, availableLocales()) : null;
   function calendar() {
     if (!event) return;
     const content = editorialCalendar(event, locale);
@@ -67,9 +68,15 @@ export default function EditorialEventPage() {
   return (
     <PublicShell title={text?.title ?? t(loading ? 'common.loading' : 'editorial.unavailable')}>
       {!event ? <NoIndexHead /> : null}
-      {event && text ? (
+      {event && text && meta ? (
         <>
-          <SeoHead meta={editorialSeo(event, locale, availableLocales())} />
+          <SeoHead meta={meta} />
+          {meta?.robots === 'index,follow' ? (
+            <SeoData
+              cacheKey={`markdown:editorial:${id}`}
+              data={editorialMarkdownDocument(event, locale, meta)}
+            />
+          ) : null}
           <SeoData cacheKey={`editorial:${id}`} data={event} />
           <EditorialContent event={event} locale={locale} />
           <ThemedText>{formatEditorialDate(event.facts.start, locale)}</ThemedText>

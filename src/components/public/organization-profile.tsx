@@ -51,7 +51,9 @@ export function OrganizationProfile({ org, locale }: { org: PublicOrganization; 
             )}
           </View>
         </View>
-        {text.description ? <ThemedText>{text.description}</ThemedText> : null}
+        {text.description ? (
+          <ThemedText testID="organization-description">{text.description}</ThemedText>
+        ) : null}
       </View>
       <View style={styles.section}>
         <ThemedText accessibilityRole="header" type="subtitle">
