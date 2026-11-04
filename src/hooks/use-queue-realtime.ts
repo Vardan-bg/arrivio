@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { AppState, Platform } from 'react-native';
 
 import { WS_URL } from '@/lib/api-url';
 import { getToken } from '@/lib/token-store';
+
+export type QueueSignal = 'ticket' | 'attendance' | 'shift' | 'reconnect';
 
 const RECONNECT_MS = 3000;
 
@@ -9,12 +12,17 @@ const RECONNECT_MS = 3000;
  * Subscribe to change signals for one queue over the backend WS.
  *
  * The server only ever pushes "something changed" for the queue (ticket /
- * attendance events); the caller decides what to refetch. This is the shared
+ * attendance / shift events); the caller decides what to refetch. Subscription
+ * acknowledgement and foreground/online events also refresh missed changes.
+ * This is the shared
  * transport for every live screen, so the connection logic lives here once.
  * The callback is read through a ref, so a changing callback identity never
  * forces a reconnect.
  */
-export function useQueueRealtimeSignal(queueId: string, onSignal: () => void): void {
+export function useQueueRealtimeSignal(
+  queueId: string,
+  onSignal: (kind?: QueueSignal) => void,
+): void {
   const handler = useRef(onSignal);
   useEffect(() => {
     handler.current = onSignal;
@@ -45,7 +53,9 @@ export function useQueueRealtimeSignal(queueId: string, onSignal: () => void): v
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(String(event.data)) as { type?: string };
-          if (msg.type === 'ticket' || msg.type === 'attendance') handler.current();
+          if (msg.type === 'ticket' || msg.type === 'attendance' || msg.type === 'shift')
+            handler.current(msg.type);
+          else if (msg.type === 'subscribed') handler.current('reconnect');
         } catch {
           // ignore malformed frames
         }
@@ -62,9 +72,27 @@ export function useQueueRealtimeSignal(queueId: string, onSignal: () => void): v
       };
     };
 
+    const refresh = () => {
+      if (!cancelled) handler.current('reconnect');
+    };
+    const state = AppState.addEventListener('change', (value) => {
+      if (value === 'active') refresh();
+    });
+    const visible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.addEventListener('online', refresh);
+      document.addEventListener('visibilitychange', visible);
+    }
     connect();
 
     return () => {
+      state.remove();
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.removeEventListener('online', refresh);
+        document.removeEventListener('visibilitychange', visible);
+      }
       cancelled = true;
       if (retry) clearTimeout(retry);
       try {

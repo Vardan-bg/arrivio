@@ -3,7 +3,7 @@ import { sql } from '../db';
 import { operationsApplyRoutes } from '../lib/operations-apply';
 import { getOrgRole } from '../lib/orgs';
 import { hasFeature } from '../lib/entitlements';
-import { serviceShiftError } from '../lib/shifts';
+import { serviceShiftError, notifyShiftChange } from '../lib/shifts';
 import { getStaffRole } from '../lib/tickets';
 import { queueHistoryCoverage, type OperationsTimeline } from '../lib/operations';
 import {
@@ -99,6 +99,7 @@ export async function operationsRoutes(app: FastifyInstance) {
             if (serving) return { error: 'operator_serving' };
             await tx`update operator_availability set ended_at=clock_timestamp() where shift_id=${shift.id} and ended_at is null`;
             await tx`update operator_shifts set ended_at=clock_timestamp() where id=${shift.id}`;
+            await notifyShiftChange(tx, shift.org_id, shift.queue_id);
             shift = undefined;
           }
           if (shift && (shift.org_id !== orgId || shift.queue_id !== queueId))
@@ -107,8 +108,9 @@ export async function operationsRoutes(app: FastifyInstance) {
           if (action === 'start') {
             if (shift) return { error: 'shift_already_started' };
             const [created] =
-              await tx`insert into operator_shifts(org_id,queue_id,operator_id) values(${orgId},${queueId},${req.userId}) returning *`;
+              await tx`insert into operator_shifts(org_id,queue_id,operator_id,work_queue_id) values(${orgId},${queueId},${req.userId},${scope === 'queues' ? scopeId : null}) returning *`;
             await tx`insert into operator_availability(shift_id,started_at) values(${created.id},${created.started_at})`;
+            await notifyShiftChange(tx, orgId, queueId);
             return { shift: created };
           }
           const [busy] =
@@ -121,6 +123,7 @@ export async function operationsRoutes(app: FastifyInstance) {
           } else {
             await tx`insert into operator_availability(shift_id) values(${shift!.id}) on conflict do nothing`;
           }
+          await notifyShiftChange(tx, orgId, queueId);
           return { ok: true };
         });
         if ('error' in result)

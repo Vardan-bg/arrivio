@@ -34,8 +34,8 @@
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "aeb66597d0e5c4d29f31591fd214b31e8ef6c386a4047762708baeaca3c99457",
-      "note": "Reviewed queue-timezone date comparison in shift reads, start rollover and service authorization. Earlier-day shifts require new start; ongoing service can finish. Updated instructions."
+      "revision": "ad41f82afe4ca1ffca8c9120dc9861bdb4f2a388b3d093fcf190df87d8fbe35f",
+      "note": "Verified automatic idle shift closure in the existing maintenance loop, queue clock context and legacy fallback, preservation of active service, realtime and foreground refresh, and unchanged shift authorization."
     },
     "account-and-booking": {
       "revision": "7b7b23e25360f48acf95fcfcec125f178f41d6fe776837aa1cb3a9467d759084",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "57baaf6f5dc08acbcb3641a359c613e478103e3361cc6a99dc941e27d69979b2",
-    "note": "Replaced elapsed-24-hour rule with queue-local calendar day. Request-time cleanup remains transactional; no jobs or workers. Completion paths and authorization remain intact."
+    "revision": "6264838627d6d1257c4a50cd334249c2232cdb493fd35eb550b2727bf6b5615b",
+    "note": "Reviewed shift routes, maintenance, realtime and client invalidation. Only app-roles guidance changes; watch expiration already works globally, tickets have no late status and remain untouched. Device, booking and attendance workflows keep existing behavior."
   }
 }

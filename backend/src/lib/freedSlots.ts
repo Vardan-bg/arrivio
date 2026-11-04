@@ -7,6 +7,7 @@ import { formatInZone } from './email';
 import { bookTicketTx } from './booking';
 import { getEntitlements } from './entitlements';
 import { dispatchNotification } from './notify';
+import { closeStaleShifts } from './shifts';
 import { reportHeartbeat } from './heartbeat';
 
 /**
@@ -1117,6 +1118,8 @@ export function startFreedSlotScheduler(log: {
     running = true;
     try {
       const result = await runFreedSlotPass();
+      const shiftsClosed = await closeStaleShifts();
+      if (shiftsClosed) log.info({ shiftsClosed }, 'stale shifts closed');
       if (
         result.released ||
         result.expired ||

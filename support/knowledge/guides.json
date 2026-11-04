@@ -701,7 +701,11 @@
         "src/components/operator-shift-controls.tsx",
         "src/app/[locale]/(app)/operator/queues/[id].tsx",
         "backend/src/routes/operations.ts",
-        "backend/src/lib/shifts.ts"
+        "backend/src/lib/shifts.ts",
+        "backend/src/lib/freedSlots.ts",
+        "backend/src/plugins/realtime.ts",
+        "src/hooks/use-queue-realtime.ts",
+        "supabase/migrations/20261121000000_shift_workplace_context.sql"
       ],
       "steps": [
         {
@@ -726,7 +730,7 @@
           "text": "A paired entrance terminal or call display is a restricted device session, separate from a person's account. The terminal verifies codes and performs supported admission operations. The call display receives ticket numbers and statuses only. Staff use their own accounts; organizers can revoke each paired device without signing out everyone."
         },
         {
-          "text": "Before calling a visitor or starting service, operators must start a shift for that organization or standalone queue and keep it available. If another workplace has an unfinished shift, the shift panel offers End previous shift; finish active service there before ending it, then start the intended shift. Calling and starting service are unavailable off shift or while paused. Starting a new shift automatically closes an unfinished shift from an earlier calendar day in the queue?s time zone, provided no service is still active. This happens during the start request; no background job is needed. A shift from the same local calendar day must be ended explicitly. Earlier-day shifts do not authorize new calls or service starts; completing existing service remains possible."
+          "text": "Before calling a visitor or starting service, operators must start a shift for that organization or standalone queue and keep it available. If another workplace has an unfinished shift, the shift panel offers End previous shift; finish active service there before ending it, then start the intended shift. Calling and starting service are unavailable off shift or while paused. Starting a new shift automatically closes an unfinished shift from an earlier calendar day in the queue's time zone, provided no service is still active. A regular automatic check also closes earlier-day shifts even when the app is closed. New shifts use the time zone of the queue where they were started; older organization shifts without this context wait until the day has passed in every queue of that organization. Active service is allowed to finish before automatic closure. A shift from the same local calendar day must be ended explicitly. Earlier-day shifts do not authorize new calls or service starts; completing existing service remains possible. The open operator workspace refreshes when a shift changes and when the app resumes or reconnects."
         }
       ],
       "outcome": "Are you looking to make a booking or run bookings and events?",

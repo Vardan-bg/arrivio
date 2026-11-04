@@ -58,6 +58,8 @@ export default function OperatorQueueScreen() {
   const [showScanner, setShowScanner] = useState(false);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [canServe, setCanServe] = useState(false);
+  const [shiftRevision, setShiftRevision] = useState(0);
+  const shiftRefresh = useMemo(() => [tickets, shiftRevision], [tickets, shiftRevision]);
   const [loading, setLoading] = useState(true);
 
   const visibleTickets = useMemo(() => {
@@ -120,7 +122,8 @@ export default function OperatorQueueScreen() {
   );
 
   const { refreshing, onRefresh } = useRefresh(load);
-  useQueueRealtimeSignal(id ?? '', () => {
+  useQueueRealtimeSignal(id ?? '', (kind) => {
+    if (kind === 'shift' || kind === 'reconnect') setShiftRevision((value) => value + 1);
     if (id && profile)
       void getMyOperatorWorkScope(id, queue?.organization_id ?? undefined)
         .then((scope) => {
@@ -281,7 +284,7 @@ export default function OperatorQueueScreen() {
 
         <OperatorShiftControls
           queueId={id!}
-          refreshKey={tickets}
+          refreshKey={shiftRefresh}
           onAvailabilityChange={setCanServe}
         />
         {queue.mode === 'queue' && (

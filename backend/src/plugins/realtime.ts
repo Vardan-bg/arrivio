@@ -62,10 +62,23 @@ async function broadcast(queueId: string, message: unknown, sockets = queueSocke
 }
 
 async function startDbListener(app: FastifyInstance) {
+  const shiftsPending = new Set<string>();
+  let shiftFlush: ReturnType<typeof setTimeout> | undefined;
   await sql.listen('arrivio_ticket_change', (payload) => {
     try {
       const ev = JSON.parse(payload) as { queue_id?: string; ticket_id?: string; event?: string };
       if (!ev.queue_id) return;
+      if (ev.event === 'shift') {
+        shiftsPending.add(ev.queue_id);
+        if (!shiftFlush)
+          shiftFlush = setTimeout(() => {
+            shiftFlush = undefined;
+            const queues = [...shiftsPending];
+            shiftsPending.clear();
+            for (const queueId of queues) void broadcast(queueId, { type: 'shift', queueId });
+          }, 50);
+        return;
+      }
       app.log.debug({ queueId: ev.queue_id, event: ev.event }, 'ticket change');
       void broadcast(ev.queue_id, {
         type: 'ticket',
