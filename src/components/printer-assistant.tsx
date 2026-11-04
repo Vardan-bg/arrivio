@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/button';
@@ -11,15 +11,20 @@ export function PrinterAssistant({
   queueName,
   badges = false,
   legacy = false,
+  onAutomaticPrintChange,
 }: {
   queueId: string;
   queueName: string;
   badges?: boolean;
   legacy?: boolean;
+  onAutomaticPrintChange?: (enabled: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [method, setMethod] = useState<'none' | 'system' | 'silent'>('none');
   const [confirmed, setConfirmed] = useState(false);
+  useEffect(() => {
+    onAutomaticPrintChange?.(false);
+  }, [onAutomaticPrintChange]);
   return (
     <View style={{ gap: Spacing.three }}>
       <ThemedText type="subtitle">{t('launch.print.title')}</ThemedText>
@@ -34,13 +39,18 @@ export function PrinterAssistant({
           (value) => (
             <Button
               key={value}
-              title={t(`launch.print.method.${value}`)}
+              title={t(
+                legacy && value === 'none'
+                  ? 'launch.print.skipSetup'
+                  : `launch.print.method.${value}`,
+              )}
               variant="secondary"
               accessibilityRole="radio"
               accessibilityState={{ checked: method === value }}
               onPress={() => {
                 setMethod(value as typeof method);
                 setConfirmed(false);
+                onAutomaticPrintChange?.(value !== 'none');
               }}
             />
           ),
@@ -53,7 +63,7 @@ export function PrinterAssistant({
             queueId={queueId}
             queueName={queueName}
             badges={badges}
-          showLaunchers={method === 'silent'}
+            showLaunchers={method === 'silent'}
             onSettingsChange={() => setConfirmed(false)}
           />
           <Button
@@ -71,7 +81,9 @@ export function PrinterAssistant({
           ) : null}
         </>
       ) : (
-        <ThemedText>{t('launch.print.noPrinter')}</ThemedText>
+        <ThemedText>
+          {t(legacy ? 'launch.print.legacyPolicy' : 'launch.print.noPrinter')}
+        </ThemedText>
       )}
     </View>
   );

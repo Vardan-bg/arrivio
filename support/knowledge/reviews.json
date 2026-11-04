@@ -26,16 +26,16 @@
       "note": "Reviewed: the booking steps and the book-now entry are unchanged; the share controls sit elsewhere on the queue page."
     },
     "app-overview": {
-      "revision": "0986508e0425798ae479694761d301157a59f8ddfc8a56158e012bb97ad60476",
-      "note": "Reviewed final launch-screen error wording; workflow explanation and public example remain correct."
+      "revision": "57479f6460b0ce6e927f85e280d937367d54362d566c2a63de7730503cce3431",
+      "note": "Reviewed final device-session no-print default and explanatory printer copy; the public workflows and optional-equipment model remain correct."
     },
     "booking-and-attendance": {
       "revision": "20bf1f65da3fef8c8a99e96502faa97e46d485fd29db92aeec7d46addee1069b",
       "note": "Verified mode-specific readiness, future registration windows and separation of event design, registration and entrance staff."
     },
     "app-roles": {
-      "revision": "909e2c1cfc3d1a8ef8cc2423ed0bb6ba84707c47930e034378ee94dca76a2f24",
-      "note": "Reviewed final launch-screen change; active operator membership and restricted device roles are unchanged."
+      "revision": "c72a8dbf83de1646cf508029cd4c3545b351859199fead3f97584c399068f7cf",
+      "note": "Reviewed final device-session printer copy; scoped sessions and staff roles are unchanged."
     },
     "account-and-booking": {
       "revision": "7b7b23e25360f48acf95fcfcec125f178f41d6fe776837aa1cb3a9467d759084",
@@ -110,16 +110,16 @@
       "note": "Verified two workflows, role/device separation, optional hardware and four-step local examples without mutations."
     },
     "connect-workplace-device": {
-      "revision": "47d1c63bf8291dbd7d4ae4f0f19bec480c958af4a87c46bf89cf5a918d25b5fb",
-      "note": "Reviewed ten-minute purpose-bound codes, one-time exchange, seven-day opaque sessions, owner scope, revocation, actual last contact and tab-local storage."
+      "revision": "54a7832c4a9cb4d9ed71f115eaccc8afc9905b2e150f08f5ca42ac5a74fa73d3",
+      "note": "Verified new terminal no-print default is covered by an admission-path regression; owner permission alone does not trigger local printing."
     },
     "configure-workplace-printing": {
-      "revision": "201e076d0286e3c3f96da570a9dfde758d4224c9e9cdefc78eb19f91d96f1ab9",
-      "note": "Verified final assistant uses existing device-local controls for silent-launcher downloads too, preserving the saved paper dimensions instead of generating default-paper launchers."
+      "revision": "4e43a766f16cb99c41328c95dd63f76945c56995b177126767935175e1b30f47",
+      "note": "Verified paired device no-print opt-out and explicit system-print opt-in; legacy Skip setup clearly states it does not change the owner policy."
     }
   },
   "product": {
-    "revision": "719de08b4467bbaad307a9e11e641e457c7f221b02f144a837f15600278de500",
-    "note": "Final review includes native layout: launch/workplaces screens retain their stack header and exclude the top safe-area inset to avoid double padding. Workflow, device security and printing behavior are unchanged."
+    "revision": "8777580774b3b2d5a1ebc2edf94006b28d33609553d36a4ad28454ad40aabae6",
+    "note": "Reviewed final per-device print opt-in regression and honest legacy Skip setup wording; all other launch, role, pairing and demonstration behavior is preserved."
   }
 }

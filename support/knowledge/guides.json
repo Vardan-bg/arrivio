@@ -1998,7 +1998,7 @@
       ],
       "steps": [
         {
-          "text": "On the device that will print, open {label:launch.print.title}. Continue without printing if paper is not needed."
+          "text": "On the device that will print, open {label:launch.print.title}. Continue without printing if paper is not needed. A paired terminal starts without automatic printing. Selecting system printing opts in for the current device session only; the organizer must also allow automatic printing."
         },
         {
           "text": "Choose System print dialog to set paper and use the existing printer controls. A normal browser opens its print dialog; iOS can select a supported system printer; Android depends on its printing service and driver."

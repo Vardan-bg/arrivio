@@ -53,7 +53,9 @@ Attendance check-ins share the existing webhook payload contract.
 
 ## Printing and operations
 
-The printer assistant starts with no printing. System setup reuses device-local
+The printer assistant starts with no printing. A new paired terminal requires an
+explicit device-session opt-in as well as the owner printing policy before it
+automatically prints; choosing no printing opts out. System setup reuses device-local
 paper/printer settings and TEST documents. A person may mark a physical test as
 checked; this is not an automatic delivery signal and is reset when settings
 change. The legacy desktop-kiosk option explains its separate browser profile.

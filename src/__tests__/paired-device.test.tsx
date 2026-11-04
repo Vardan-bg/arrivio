@@ -27,7 +27,16 @@ jest.mock('@/lib/print-receipt', () => ({
 jest.mock('@/lib/ticket-printing', () => ({
   getQueuePrinting: async () => ({ badgeName: 'attendee' }),
 }));
-jest.mock('@/components/printer-assistant', () => ({ PrinterAssistant: () => null }));
+jest.mock('@/components/printer-assistant', () => ({
+  PrinterAssistant: ({
+    onAutomaticPrintChange,
+  }: {
+    onAutomaticPrintChange: (enabled: boolean) => void;
+  }) => {
+    const { Button } = jest.requireActual('react-native');
+    return <Button title="Use system printing" onPress={() => onAutomaticPrintChange(true)} />;
+  },
+}));
 jest.mock('@/components/qr-scanner', () => ({
   QRScanner: ({ onScan }: { onScan: (data: string) => void }) => {
     const { Button } = jest.requireActual('react-native');
@@ -74,6 +83,8 @@ it('keeps device credentials separate and rejects a pass for another selected da
 it('preserves successful admission if the subsequent print-policy refresh fails', async () => {
   const ui = await render(<DeviceScreen />);
   await ui.findByText('Workshop');
+  await fireEvent.press(ui.getByText('launch.print.title'));
+  await fireEvent.press(ui.getByText('Use system printing'));
   await fireEvent.press(ui.getByText(new Date(date).toLocaleString()));
   await fireEvent.changeText(ui.getByLabelText('launch.device.passCode'), 'ABCDEFGH');
   jest.mocked(getDeviceSnapshot).mockRejectedValue(new Error('offline'));
@@ -87,18 +98,28 @@ it('preserves successful admission if the subsequent print-policy refresh fails'
   expect(deviceCheckIn).toHaveBeenCalledTimes(1);
 });
 it('renders display numbers without entrance actions or printer settings', async () => {
-  jest
-    .mocked(getDeviceSnapshot)
-    .mockResolvedValue({
-      queueId: 'q',
-      queueName: 'Clinic',
-      mode: 'booking',
-      scope: 'display',
-      status: 'active',
-      tickets: [{ ticket_number: 'A001', status: 'called' }],
-    });
+  jest.mocked(getDeviceSnapshot).mockResolvedValue({
+    queueId: 'q',
+    queueName: 'Clinic',
+    mode: 'booking',
+    scope: 'display',
+    status: 'active',
+    tickets: [{ ticket_number: 'A001', status: 'called' }],
+  });
   const ui = await render(<DeviceScreen />);
   await ui.findByText('A001');
   expect(ui.queryByText('launch.device.checkIn')).toBeNull();
   expect(ui.queryByText('launch.print.title')).toBeNull();
+});
+
+it('honors the new terminal default of no printing even when owner policy allows it', async () => {
+  jest.mocked(getDeviceSnapshot).mockResolvedValue({ ...snapshot(), autoPrint: true });
+  const ui = await render(<DeviceScreen />);
+  await ui.findByText('Workshop');
+  await fireEvent.press(ui.getByText(new Date(date).toLocaleString()));
+  await fireEvent.changeText(ui.getByLabelText('launch.device.passCode'), 'ABCDEFGH');
+  await fireEvent.press(ui.getByText('launch.device.checkIn'));
+  await ui.findByText('launch.device.admitted');
+  expect(printReceipt).not.toHaveBeenCalled();
+  expect(deviceCheckIn).toHaveBeenCalledTimes(1);
 });

@@ -95,11 +95,22 @@ it('demonstrates the process without invoking any mutation API', async () => {
   expect(getQueueLaunch).not.toHaveBeenCalled();
 });
 it('keeps printing optional and labels physical-test confirmation as self-reported', async () => {
-  const ui = await render(<PrinterAssistant queueId="q" queueName="Clinic" />);
+  const onAutomaticPrintChange = jest.fn();
+  const ui = await render(
+    <PrinterAssistant
+      queueId="q"
+      queueName="Clinic"
+      onAutomaticPrintChange={onAutomaticPrintChange}
+    />,
+  );
+  expect(onAutomaticPrintChange).toHaveBeenLastCalledWith(false);
   expect(ui.queryByText('Printer controls')).toBeNull();
   await fireEvent.press(ui.getByText('launch.print.method.system'));
+  expect(onAutomaticPrintChange).toHaveBeenLastCalledWith(true);
   expect(ui.getByText('Printer controls')).toBeTruthy();
   expect(ui.getByText('launch.print.selfReported')).toBeTruthy();
   await fireEvent.press(ui.getByText('launch.print.confirm'));
   expect(ui.getByRole('checkbox', { checked: true })).toBeTruthy();
+  await fireEvent.press(ui.getByText('launch.print.method.none'));
+  expect(onAutomaticPrintChange).toHaveBeenLastCalledWith(false);
 });

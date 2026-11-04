@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "719de08b4467bbaad307a9e11e641e457c7f221b02f144a837f15600278de500",
-  "contentRevision": "9383ac59e4fbaf2a65e4e9eb87192a7495fde72a2c64bea5975d9a4e7dc5b024",
+  "sourceRevision": "8777580774b3b2d5a1ebc2edf94006b28d33609553d36a4ad28454ad40aabae6",
+  "contentRevision": "05eadfd947076434ef377da333d5bc3a06ced96dd68b1f2dec87f1ee61702825",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -2099,7 +2099,7 @@
       ],
       "steps": [
         {
-          "text": "On the device that will print, open Printer setup assistant. Continue without printing if paper is not needed."
+          "text": "On the device that will print, open Printer setup assistant. Continue without printing if paper is not needed. A paired terminal starts without automatic printing. Selecting system printing opts in for the current device session only; the organizer must also allow automatic printing."
         },
         {
           "text": "Choose System print dialog to set paper and use the existing printer controls. A normal browser opens its print dialog; iOS can select a supported system printer; Android depends on its printing service and driver."

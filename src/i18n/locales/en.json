@@ -3289,7 +3289,7 @@
     },
     "print": {
       "title": "Printer setup assistant",
-      "optional": "Printing is optional. Configure it on the device that will produce the document, not on the organizer's remote computer.",
+      "optional": "Printing is optional. Configure it on the device that will produce the document. A new paired terminal starts without automatic printing; select system printing here to opt in for this device session. The organizer must also allow automatic printing.",
       "onDevice": "Open Printer setup assistant on the paired terminal to configure its paper and printer. A test document does not register a real visitor.",
       "legacy": "Legacy terminal settings & launchers",
       "method": {
@@ -3309,7 +3309,9 @@
       "silentHint": "For a dedicated Windows/Linux legacy terminal, first run setup, choose printer and paper, then use the matching launcher. This does not pair a new scoped device; keep the legacy account in its separate browser profile.",
       "noPrinter": "Continue using digital codes or passes. Printing can be added later.",
       "failed": "Admission is saved, but printing failed. Use Reprint; do not register or check in the visitor again.",
-      "reprint": "Print / reprint document"
+      "reprint": "Print / reprint document",
+      "skipSetup": "Skip printer setup",
+      "legacyPolicy": "Skipping setup does not change the organizer's automatic printing policy for the legacy terminal. Change that policy in the booking or event settings if printing should stop."
     }
   }
 }

@@ -42,6 +42,7 @@ export default function DeviceScreen() {
   const [serviceId, setServiceId] = useState('');
   const [scanning, setScanning] = useState(false);
   const [showPrinter, setShowPrinter] = useState(false);
+  const [automaticPrint, setAutomaticPrint] = useState(false);
   const [result, setResult] = useState<PrintableTicket | null>(null);
   const [printing, setPrinting] = useState(false);
   const [printFailed, setPrintFailed] = useState(false);
@@ -160,6 +161,7 @@ export default function DeviceScreen() {
     setResult(null);
     setPairing(null);
     setShowPrinter(false);
+    setAutomaticPrint(false);
     setInput('');
     setOccurrenceId('');
     setServiceId('');
@@ -226,7 +228,7 @@ export default function DeviceScreen() {
       setDuplicate('duplicate' in admission && !!admission.duplicate);
       setResult(document);
       setInput('');
-      if (!('duplicate' in admission && admission.duplicate)) {
+      if (automaticPrint && !('duplicate' in admission && admission.duplicate)) {
         try {
           const policy = await getDeviceSnapshot(token);
           if (current === revision.current && policy.autoPrint) await print(document);
@@ -464,6 +466,7 @@ export default function DeviceScreen() {
                 queueId={snapshot.queueId}
                 queueName={snapshot.queueName}
                 badges={snapshot.mode === 'attendance'}
+                onAutomaticPrintChange={setAutomaticPrint}
               />
             ) : null}
           </>
