@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "guides": {
     "create-booking-or-event": {
-      "revision": "2030be62002245d1f3158b4adc0704d196c8e30589131572720cfde947c0469a",
-      "note": "Re-reviewed: the owner overview gained native bottom scroll padding only; the Queues-tab entry and creation steps are unchanged."
+      "revision": "ab7929b3bf3e7e0c4e7396dc76c8f5d6a02049ab9f0ad4780f87478d8bec147b",
+      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
     },
     "find-management-page": {
-      "revision": "6ea7681323951b14301ee3b044e9c8fc175e0a87d459fdde4580ebff7f294402",
-      "note": "Re-reviewed: owner overview/layout gained the tab bar and native scroll padding; the queue card still opens the management page and the steps are unchanged."
+      "revision": "d502dc4781dbb4a4007bde5537cd82a751a8884906b54a0e63f73f7b12a2bfd4",
+      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
     },
     "publish-attendance-page": {
       "revision": "eee768d1b08b9bd618df707b58a87f43391b3c4086f27da5be058ab3341f4a6a",
@@ -26,16 +26,16 @@
       "note": "Reviewed: the booking steps and the book-now entry are unchanged; the share controls sit elsewhere on the queue page."
     },
     "app-overview": {
-      "revision": "933a727e8025fb1b66d1a2fbde782d9c9e552ef96e881f04c46dffc6595b13a7",
-      "note": "Re-reviewed after the final tab-bar changes: the phone bottom-navigation summary is unchanged; native tab roots now add bottom content inset so long pages clear the bar."
+      "revision": "9b3ff8ba7442d8974b2c36f5e3c6c317deb675ef5e3338c45eb258e6098ba238",
+      "note": "Reviewed the home feed, sharing and public navigation: location confirmation still controls nearby services and date filters, worldwide popular events remain available, and link/image accessibility changes do not change the described product."
     },
     "booking-and-attendance": {
-      "revision": "72200044ddd2a8a16e3ee6601f5947572e1c89058c964dc22a32eae36907cc76",
-      "note": "Reviewed the queue-create and queue-mode changes; booking/attendance guidance and legacy walk-in caution remain accurate."
+      "revision": "03af986eecaeac6366c60ca2a93abfbc0cb4c7001044d5b85f82918ef623dc08",
+      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
     },
     "app-roles": {
-      "revision": "a84d0e868050d24e65b7e4ad9ffb2bc920d79c0bfd8d1f8afd49791169d54136",
-      "note": "Removed the duplicate in-page role dropdown from the operator dashboard; role switching remains in the header settings menu and the Account/More hubs. The documented roles and permissions are unchanged."
+      "revision": "1e6cdc26df853f2d102c8f7522d7d4be4e13fc6493b4574a32c47a2611a1a125",
+      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
     },
     "account-and-booking": {
       "revision": "7b7b23e25360f48acf95fcfcec125f178f41d6fe776837aa1cb3a9467d759084",
@@ -46,16 +46,16 @@
       "note": "Verified the reset/change flow. Added a guard so a reset token for a soft-deleted account returns invalid_token and is not consumed; normal password reset is unchanged."
     },
     "cancel-booking": {
-      "revision": "8be4902ef2a248898c4f26283ee923e198bc8b23b655ac93b6576df996982c2c",
-      "note": "Re-reviewed: the My places list gained native bottom scroll padding only; cancellation entry points and behavior are unchanged."
+      "revision": "a8d3281c683f340d11f216693519b29b8f7bb3a1894bac99a9ad627ef4cb8098",
+      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
     },
     "find-my-bookings": {
-      "revision": "2f0b176c4982db0029015973cf1404cf4f2a73731780eef83fc95d4c8e070280",
-      "note": "Re-reviewed after the final changes: My places is still the phone tab and desktop home section; the list only gained native bottom scroll padding above the tab bar."
+      "revision": "545fd40575136dbdf7c41a6d7a5df57b416196e32d748134e9d1e1ad7f9b3014",
+      "note": "Checked My places, exported cards and home loader separation: booking and event filters, past items and guest management links retain the documented behavior."
     },
     "pricing-and-plans": {
-      "revision": "eccac9afce1d42bb243500bff0847707d11af5e5930414138051c255738cc63e",
-      "note": "Verified plan promises: retired Personal forecast windows are no longer sold; Personal now gates booking reminders and freed-slot alerts; Pro adds clients and export. Prices and checkout are unchanged."
+      "revision": "c94e3c0e9d3fcadc207083c6351c98b997876a48040f950760e2793a6dc6f24e",
+      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
@@ -66,36 +66,36 @@
       "note": "Reviewed the support bubble change: only the web launcher position moves above the bottom tabs; chat identity, history continuity and hiding on operator/monitor/embed routes are unchanged."
     },
     "editorial-events": {
-      "revision": "6600329a93676f57e6fe14444c109bd30ba53faa01556817b7643e10173e6c80",
-      "note": "Reviewed editorial import UI/worker, first-person copy rules, language targets, public article behavior and publication worker; guide matches."
+      "revision": "8213edaddff39a2d78d11a14bcce396d260a2adaf49ccd0c5a08458118c987e4",
+      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
     },
     "platform-administration": {
-      "revision": "6665d51d4e1e55c1f06fd6c374e94dfc258b3d75bb20d42951e254252947fcee",
-      "note": "Reviewed: the settings menu gained an Add business tools entry for customers; admin/reviewer surfaces are unchanged."
+      "revision": "b9a4bb796ccc343a4a7e91e268ae12a711413e9cc873f114ccd9d818a3c06ff2",
+      "note": "Reviewed admin language surfaces after icon and flag delivery changes: draft/publication controls, pricing and user payment-country workflows and permissions are unchanged."
     },
     "account-deletion": {
       "revision": "2ad3ac311095522a0589c122c4b0a0f46d7b00d9b6cb0d1f0fd156338c946786",
       "note": "Verified deletion still removes email_log rows and now sends the confirmation with skipLog, so the erased mailbox is not recreated in the send log. Financial-history retention is unchanged."
     },
     "view-analytics": {
-      "revision": "a74ce0f5866f4885bb2abfcc7c1d558a0c4176307f2ca6b9d15b79913dca8812",
-      "note": "Re-reviewed: the analytics report gained native bottom scroll padding; the Analytics-tab and desktop entry paths and report content are unchanged."
+      "revision": "1580c097d83df62f81023823d4b00c412a1dc045a61c86121560c67119745609",
+      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
     },
     "import-attendance-participants": {
       "revision": "3b35aafb26275c0bfc94187a86f708706b049a0c8b3c5185cad386766cc41207",
       "note": "Verified: CSV guest import and imported invitations remain in Free; no paid plan is required for migration."
     },
     "give-attendance-feedback": {
-      "revision": "1b6220a56481b87a8b9e830f591dbdfa053ecebaf2c48ebb251d964314af9483",
-      "note": "Verified: feedback remains available to checked-in guests only on Business events; Free events hide the form and reject submission."
+      "revision": "643485a61d969ebc6bb5a9df97cfab791787f6dc45b6eb21bd9ae72f69d1f47b",
+      "note": "Checked feedback and next-event card changes: authorization, ratings and separate consent remain unchanged; the next-event navigation is now a crawlable link with the same destination."
     },
     "review-attendance-feedback": {
       "revision": "95101bc40273056105720c35dffb97244603e830d34bb6f32e221431d8903ca5",
       "note": "Reviewed the diff: only localized email fallbacks and grammar changed in attendance delivery; the feedback form, report and post-event flow are unchanged."
     },
     "manage-webhooks": {
-      "revision": "c51ecdf303d281ff1cca8bb9db58201eacdb82a271623bd0a734d0764e449830",
-      "note": "Re-reviewed: the owner overview gained native bottom scroll padding; the More-tab and desktop Webhooks paths and webhook steps are unchanged."
+      "revision": "5b19c693646ab4f320ddbc20d00c2c55f4df8a228b765877986cc512d11f2cc7",
+      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
     },
     "embed-attendance-registration": {
       "revision": "de3f75c4a5fed11220b96711cf94c984dbd6261273d660ec3cd55c22b1ca1558",
@@ -107,7 +107,7 @@
     }
   },
   "product": {
-    "revision": "536c5a71d3550d94028aea69e110ef6e72ae5ed6e1c530ffb5181109bc054ca7",
-    "note": "Final reviewed set: responsive user/owner bottom tabs with icon-only rounded active highlight, native tab-root content inset, operator page duplicate role dropdown removed, Account/More rows fixed to horizontal layout via the shared Pressable, and localized email fallbacks. No permissions or backend behavior changed."
+    "revision": "66452d070cbfaa23e32f92b43f51d19fc8eb7a614cae0730256f16676ae48caf",
+    "note": "Reviewed all final source and configuration changes. The shared image, link, contrast, spinner, icon and Sentry improvements, upload cap, cover variants/local renderer, language cache and feed request fixes preserve guide workflows and permissions. Both web build paths now enforce the entry-size budget. No support guide wording requires revision."
   }
 }

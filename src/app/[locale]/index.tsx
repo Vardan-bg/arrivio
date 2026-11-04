@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import { ChevronDown, ChevronUp } from '@/components/icons';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { EventCard } from '@/components/event-card';
@@ -87,6 +87,7 @@ export default function UserDashboard() {
   const [view, setView] = useRecordsView('recordsView.home');
   const [refreshing, setRefreshing] = useState(false);
   const eventsRequestRef = useRef(0);
+  const servicesRequestRef = useRef(0);
 
   const loadEvents = useCallback(
     async (range: FeedRange) => {
@@ -96,15 +97,14 @@ export default function UserDashboard() {
     [locale],
   );
 
-  const loadBrowse = useCallback(async () => {
+  /**
+   * Events and popular items do not depend on the visitor's coordinates. Keep
+   * them on their own request so resolving the location does not re-fetch the
+   * same feed (the old combined loader fired duplicate occurrence requests).
+   */
+  const loadEventsFeed = useCallback(async () => {
     const requestId = ++eventsRequestRef.current;
-    const [serviceRows, today, popular] = await Promise.all([
-      getDiscoverServices(
-        nearby ? location.latitude : null,
-        nearby ? location.longitude : null,
-        10,
-        locale,
-      ).catch(() => null),
+    const [today, popular] = await Promise.all([
       regionConfirmed ? loadEvents('today').catch(() => []) : Promise.resolve([]),
       // K5: worldwide most-attended events (no city filter, by registration count).
       getOccurrenceFeed({ sort: 'popular', limit: 10, locale }).catch(() => null),
@@ -129,8 +129,6 @@ export default function UserDashboard() {
         }
       }
     }
-    // Keep the crawlable exported cards if the runtime API is unavailable.
-    if (serviceRows !== null) setServices(serviceRows);
     setFeedReady(true);
     // A segment tap that happened while this load was in flight wins.
     if (eventsRequestRef.current !== requestId) return;
@@ -138,12 +136,31 @@ export default function UserDashboard() {
     setFeedRange(range);
     setEventsAvailable(any);
     if (popular !== null) setPopularEvents(popular);
-  }, [loadEvents, location.latitude, location.longitude, locale, nearby, regionConfirmed]);
+  }, [loadEvents, locale, regionConfirmed]);
+
+  /** Services are the only part of the home feed that reacts to location. */
+  const loadServices = useCallback(async () => {
+    const requestId = ++servicesRequestRef.current;
+    const serviceRows = await getDiscoverServices(
+      nearby ? location.latitude : null,
+      nearby ? location.longitude : null,
+      10,
+      locale,
+    ).catch(() => null);
+    if (servicesRequestRef.current !== requestId) return;
+    // Keep the crawlable exported cards if the runtime API is unavailable.
+    if (serviceRows !== null) setServices(serviceRows);
+  }, [location.latitude, location.longitude, locale, nearby]);
 
   useFocusEffect(
     useCallback(() => {
-      void loadBrowse();
-    }, [loadBrowse]),
+      void loadEventsFeed();
+    }, [loadEventsFeed]),
+  );
+  useFocusEffect(
+    useCallback(() => {
+      void loadServices();
+    }, [loadServices]),
   );
 
   // Tabs don't refocus the screen, so remount the places list on switch (a
@@ -163,7 +180,7 @@ export default function UserDashboard() {
 
   async function handleRefresh() {
     setRefreshing(true);
-    await loadBrowse();
+    await Promise.all([loadEventsFeed(), loadServices()]);
     setRefreshing(false);
   }
 
@@ -241,13 +258,13 @@ export default function UserDashboard() {
             )}
             {categoryLayout.showToggle && (
               <Pressable style={styles.catToggle} onPress={() => setShowAllCats((open) => !open)}>
-                <ThemedText type="small" themeColor="primary">
+                <ThemedText type="small" themeColor="link">
                   {t(showAllCats ? 'home.showFewerCategories' : 'home.showAllCategories')}
                 </ThemedText>
                 {showAllCats ? (
-                  <ChevronUp size={14} color={theme.primary} />
+                  <ChevronUp size={14} color={theme.link} />
                 ) : (
-                  <ChevronDown size={14} color={theme.primary} />
+                  <ChevronDown size={14} color={theme.link} />
                 )}
               </Pressable>
             )}

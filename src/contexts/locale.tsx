@@ -34,9 +34,9 @@ function deviceLanguage(): string | null {
  * add/disable/order). `DEFAULT_LANGUAGES` is only a fallback for offline / the
  * static export (effects don't run during SSG, so prerendered pages use it).
  */
-async function fetchLanguageRows(): Promise<Language[]> {
+async function fetchLanguageRows(fresh = false): Promise<Language[]> {
   try {
-    const rows = await listLanguages();
+    const rows = await listLanguages({ fresh });
     return rows.length
       ? rows.map((r) => ({
           code: r.code,
@@ -155,7 +155,7 @@ export function LocaleProvider({ children }: PropsWithChildren) {
 
   const refreshLanguages = useCallback(async () => {
     const [all, published] = await Promise.all([
-      fetchLanguageRows(),
+      fetchLanguageRows(true),
       getPublishedLocaleCodes({ fresh: true }).catch(() => null),
     ]);
     setAllLanguages(all);

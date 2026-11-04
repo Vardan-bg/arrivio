@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Printer } from 'lucide-react-native';
+import { Printer } from '@/components/icons';
 import { Button } from './button';
 import { ThemedText } from './themed-text';
 import { PrinterPaperSettings } from './printer-paper-settings';

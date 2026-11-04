@@ -1,7 +1,7 @@
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { useState } from 'react';
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from '@/components/icons';
 import {
-  ActivityIndicator,
   Pressable,
   Platform,
   StyleSheet,
@@ -92,7 +92,7 @@ export function Button({
       {...rest}
     >
       {loading ? (
-        <ActivityIndicator color={palette.color} />
+        <LoadingIndicator color={palette.color} />
       ) : (
         <>
           {Icon && (

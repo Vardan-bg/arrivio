@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, Printer, QrCode } from 'lucide-react-native';
+import { CheckCircle2, Printer, QrCode } from '@/components/icons';
 import { Button } from '@/components/button';
 import { QRScanner } from '@/components/qr-scanner';
 import { ThemedInput } from '@/components/themed-input';

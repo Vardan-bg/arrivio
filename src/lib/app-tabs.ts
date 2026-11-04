@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from '@/components/icons';
 import {
   BarChart3,
   Bell,
@@ -8,7 +8,7 @@ import {
   List,
   MoreHorizontal,
   User,
-} from 'lucide-react-native';
+} from '@/components/icons';
 
 import { findLanguage } from '@/lib/i18n/languages';
 

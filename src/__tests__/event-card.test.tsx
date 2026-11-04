@@ -7,8 +7,12 @@ jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
 }));
 jest.mock('@/components/entity-cover', () => ({ EntityCover: () => null }));
+const mockLabels: string[] = [];
 jest.mock('@/components/public-link', () => ({
-  PublicLink: ({ children }: { children: React.ReactNode }) => children,
+  PublicLink: ({ children, label }: { children: React.ReactNode; label?: string }) => {
+    if (label) mockLabels.push(label);
+    return children;
+  },
 }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -53,4 +57,24 @@ it('localizes a country-only editorial location but leaves attendance content un
     />,
   );
   expect(attendance.getByText('DE')).toBeTruthy();
+});
+
+it('labels the native link with every visible card string', async () => {
+  mockLabels.length = 0;
+  await render(
+    <EventCard
+      occurrence={occurrence({
+        queueName: 'Movie Premiere',
+        city: 'Yerevan',
+        organizationName: 'CineStar',
+        goingCount: 3,
+      })}
+      href="/events/occurrence"
+      locale="en"
+    />,
+  );
+  const label = mockLabels.at(-1) ?? '';
+  for (const part of ['Movie Premiere', 'Yerevan', 'CineStar', 'home.free', 'home.going']) {
+    expect(label).toContain(part);
+  }
 });

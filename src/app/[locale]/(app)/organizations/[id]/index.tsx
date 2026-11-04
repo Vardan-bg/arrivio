@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import { copyText } from '@/lib/clipboard';
-import { BarChart3, Pencil, Users } from 'lucide-react-native';
+import { BarChart3, Pencil, Users } from '@/components/icons';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { Image } from 'expo-image';
+import { DecorativeImage } from '@/components/decorative-image';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
@@ -72,7 +72,11 @@ export function QueueCoverPicker({ value, onChange, disabled }: QueueCoverPicker
         }}
       >
         {value ? (
-          <Image source={{ uri: value }} style={styles.image} contentFit="cover" />
+          <DecorativeImage
+            source={{ uri: value }}
+            style={styles.image}
+            contentFit="cover"
+          />
         ) : (
           <span
             style={{

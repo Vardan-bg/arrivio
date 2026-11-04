@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { Play, Pause, Square, RefreshCw } from 'lucide-react-native';
+import { Play, Pause, Square, RefreshCw } from '@/components/icons';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';

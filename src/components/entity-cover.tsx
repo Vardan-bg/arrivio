@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { Image } from 'expo-image';
+import { DecorativeImage } from '@/components/decorative-image';
 import type { ImageProps, ImageStyle } from 'expo-image';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { getCategoryOrDefault } from '@/lib/constants/categories';
+import { COVER_VARIANT_WIDTH, coverImageUrl } from '@/lib/images/variants';
 import { normalizeStorageUrl } from '@/lib/storage-url';
 
 /**
@@ -46,15 +48,30 @@ export function EntityCover({
   contentFit = 'cover',
   contentPosition,
 }: EntityCoverProps) {
-  const resolvedUri = normalizeStorageUrl(uri);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const normalizedUri = normalizeStorageUrl(uri);
+  const width = COVER_VARIANT_WIDTH[size];
+  // Square card/thumbnail boxes can be cropped server-side; free-form hero
+  // styles keep their own aspect ratio and only receive a width cap.
+  const square = contentFit === 'cover' && size !== 'lg' && contentPosition == null;
+  const renderUri = coverImageUrl(normalizedUri, width, {
+    ...(square ? { height: width } : {}),
+    resize: contentFit === 'cover' ? 'cover' : 'contain',
+  });
+  // Image transformations are a Storage feature. If a project (or local stack)
+  // has them disabled, fall back to the unmodified public object instead of
+  // showing a permanent broken image.
+  const resolvedUri = failedUri === renderUri ? normalizedUri : renderUri;
   if (resolvedUri) {
     return (
-      <Image
+      <DecorativeImage
         source={{ uri: resolvedUri }}
         style={style as StyleProp<ImageStyle>}
         contentFit={contentFit}
         contentPosition={contentPosition}
-        accessible={false}
+        onError={() => {
+          if (renderUri !== normalizedUri) setFailedUri(renderUri);
+        }}
         testID="entity-cover-image"
       />
     );

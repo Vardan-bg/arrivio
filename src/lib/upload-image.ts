@@ -58,9 +58,38 @@ export async function pickAndUploadCover(userId: string): Promise<string | null>
 }
 
 /**
- * Upload already-prepared image bytes to the public `queue-covers` bucket.
- * Shared by the native picker and the web file/drag-drop control.
+ * Downscale/compress a web upload before it reaches Storage. The native path
+ * already runs ImageManipulator; the browser path previously uploaded the
+ * original file, which could be many megabytes. Covers are displayed through
+ * `EntityCover`'s on-demand render variants, so one capped source is enough.
  */
+async function prepareWebCover(data: Blob): Promise<Blob> {
+  if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return data;
+  try {
+    const bitmap = await createImageBitmap(data);
+    const scale = Math.min(1, MAX_WIDTH / bitmap.width);
+    if (scale >= 1 && data.size <= 400_000) {
+      bitmap.close();
+      return data;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) {
+      bitmap.close();
+      return data;
+    }
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, data.type === 'image/png' ? 'image/png' : 'image/jpeg', JPEG_QUALITY),
+    );
+    return blob ?? data;
+  } catch {
+    return data;
+  }
+}
 export async function uploadCoverData(
   data: Blob | ArrayBuffer,
   userId: string,
@@ -69,7 +98,17 @@ export async function uploadCoverData(
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     throw new Error('Missing Supabase env vars');
   }
-  const ext = contentType.includes('png') ? 'png' : contentType.includes('webp') ? 'webp' : 'jpg';
+  let payload: Blob | ArrayBuffer = data;
+  let payloadType = contentType;
+  if (Platform.OS === 'web' && data instanceof Blob) {
+    const prepared = await prepareWebCover(data);
+    if (prepared !== data) {
+      payload = prepared;
+      payloadType = prepared.type || contentType;
+    }
+  }
+
+  const ext = payloadType.includes('png') ? 'png' : payloadType.includes('webp') ? 'webp' : 'jpg';
   const token = await getToken();
   if (!token) throw new Error('Not signed in');
 
@@ -79,9 +118,9 @@ export async function uploadCoverData(
     headers: {
       apikey: SUPABASE_ANON_KEY,
       authorization: `Bearer ${token}`,
-      'content-type': contentType,
+      'content-type': payloadType,
     },
-    body: data,
+    body: payload,
   });
   if (!response.ok) {
     const text = await response.text().catch(() => '');

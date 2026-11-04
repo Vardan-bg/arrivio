@@ -26,6 +26,8 @@ export const Colors = {
     timelineProgress: '#D8E5FA',
     timelineCursor: '#2454A6',
     inputBackground: '#F5F5F5',
+    /** Text links only: 4.5:1 on every background token in this theme. */
+    link: '#1d4ed8',
     primary: '#2563eb',
     primaryPressed: '#1d4ed8',
     danger: '#b91c1c',
@@ -43,7 +45,7 @@ export const Colors = {
   },
   dark: {
     text: '#FAF9FA',
-    textSecondary: '#959596',
+    textSecondary: '#B8B8BA',
     background: '#3E3D40',
     backgroundElement: '#2f2e30',
     backgroundSelected: '#45454A',
@@ -55,6 +57,8 @@ export const Colors = {
     timelineProgress: '#405169',
     timelineCursor: '#A9C7F5',
     inputBackground: '#302F32',
+    /** Text links only: 4.5:1 on every background token in this theme. */
+    link: '#C2C1FF',
     primary: '#6966FA',
     primaryPressed: '#5A57E8',
     danger: '#FF5B73',

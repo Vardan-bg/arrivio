@@ -10,7 +10,7 @@ import {
   Plus,
   RefreshCw,
   Settings2,
-} from 'lucide-react-native';
+} from '@/components/icons';
 import { Button } from './button';
 import { ThemedInput } from './themed-input';
 import { ThemedText } from './themed-text';

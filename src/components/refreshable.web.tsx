@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   FlatList,
   ScrollView,
@@ -11,7 +10,9 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -52,6 +53,7 @@ function usePullToRefresh(
   onRefresh: () => void | Promise<void>,
 ) {
   const [pull] = useState(() => new Animated.Value(0));
+  const [active, setActive] = useState(false);
   // Animated values are write-only from the public API; mirror the number so
   // the release handler can decide without reaching into private internals.
   const pullValue = useRef(0);
@@ -74,10 +76,13 @@ function usePullToRefresh(
 
     const setPull = (value: number) => {
       pullValue.current = value;
+      setActive(value > 0);
       pull.setValue(value);
     };
-    const animateTo = (value: number, duration: number) =>
+    const animateTo = (value: number, duration: number) => {
+      setActive(value > 0);
       Animated.timing(pull, { toValue: value, duration, useNativeDriver: false }).start();
+    };
 
     const onStart = (ev: TouchEvent) => {
       if (refreshingRef.current || !node) return;
@@ -144,6 +149,10 @@ function usePullToRefresh(
   // a ref so the DOM touch handlers (attached once) can read it.
   useEffect(() => {
     refreshingRef.current = refreshing;
+    // The gesture lives in imperative DOM listeners; mirroring the async
+    // refresh flag is how the spinner leaves the DOM when the caller settles.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- external DOM gesture sync
+    setActive(refreshing);
     if (refreshing) return;
     Animated.timing(pull, { toValue: 0, duration: 180, useNativeDriver: false }).start();
   }, [refreshing, pull]);
@@ -154,7 +163,7 @@ function usePullToRefresh(
     extrapolate: 'clamp',
   });
 
-  return { pull, opacity };
+  return { pull, opacity, active };
 }
 
 /** Stable `getNode` for a ref exposing RNW's `getScrollableNode()`. */
@@ -169,19 +178,24 @@ function useScrollableNode(ref: RefObject<unknown>): () => HTMLElement | null {
 function PullSurface({
   pull,
   opacity,
+  active,
   style,
   children,
 }: {
   pull: Animated.Value;
   opacity: Animated.AnimatedInterpolation<number>;
+  active: boolean;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   return (
     <View style={[styles.root, style]}>
       <Animated.View style={[styles.indicator, styles.noTouch, { opacity }]}>
-        <ActivityIndicator color={theme.primary} />
+        {active ? (
+          <LoadingIndicator label={t('common.loading')} color={theme.primary} />
+        ) : null}
       </Animated.View>
       <Animated.View style={[styles.fill, { transform: [{ translateY: pull }] }]}>
         {children}
@@ -207,10 +221,10 @@ export function RefreshableScrollView({
   const innerRef = useRef<ScrollView>(null);
   const activeRef = scrollRef ?? innerRef;
   const getNode = useScrollableNode(activeRef);
-  const { pull, opacity } = usePullToRefresh(getNode, refreshing, onRefresh);
+  const { pull, opacity, active } = usePullToRefresh(getNode, refreshing, onRefresh);
 
   return (
-    <PullSurface pull={pull} opacity={opacity} style={style}>
+    <PullSurface pull={pull} opacity={opacity} active={active} style={style}>
       <ScrollView ref={activeRef} {...props}>
         {children}
       </ScrollView>
@@ -231,10 +245,10 @@ export function RefreshableFlatList<ItemT>({
 }: RefreshableFlatListProps<ItemT>) {
   const ref = useRef<FlatList<ItemT>>(null);
   const getNode = useScrollableNode(ref);
-  const { pull, opacity } = usePullToRefresh(getNode, refreshing, onRefresh);
+  const { pull, opacity, active } = usePullToRefresh(getNode, refreshing, onRefresh);
 
   return (
-    <PullSurface pull={pull} opacity={opacity} style={style}>
+    <PullSurface pull={pull} opacity={opacity} active={active} style={style}>
       <FlatList ref={ref} {...props} />
     </PullSurface>
   );

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Search } from 'lucide-react-native';
+import { Search } from '@/components/icons';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { Redirect, Stack, router } from 'expo-router';
 import { lhref } from '@/lib/i18n/href';

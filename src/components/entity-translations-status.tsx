@@ -1,6 +1,7 @@
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -71,7 +72,7 @@ export function EntityTranslationsStatus({ entity, id }: { entity: 'org' | 'queu
   return (
     <ThemedView style={[styles.card, { borderColor: theme.border }]}>
       <View style={styles.row}>
-        {status === 'generating' ? <ActivityIndicator color={theme.text} /> : null}
+        {status === 'generating' ? <LoadingIndicator color={theme.text} /> : null}
         <ThemedText style={styles.flex}>
           {status === 'generating'
             ? t('translations.generating', { count })

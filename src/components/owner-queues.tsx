@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ChevronDown, CreditCard, Info, Link2 } from 'lucide-react-native';
+import { ChevronDown, CreditCard, Info, Link2 } from '@/components/icons';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';

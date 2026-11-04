@@ -1,7 +1,8 @@
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { NoIndexHead } from '@/components/no-index-head';
 import { lhref } from '@/lib/i18n/href';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -88,7 +89,7 @@ export default function OperatorSignUpPage() {
       <SafeAreaView style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
         <NoIndexHead />
         <ThemedView style={styles.center}>
-          <ActivityIndicator />
+          <LoadingIndicator />
           <ThemedText>{t('common.loading')}</ThemedText>
         </ThemedView>
       </SafeAreaView>

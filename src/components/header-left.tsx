@@ -1,7 +1,7 @@
 import { lhref, pathInArea } from '@/lib/i18n/href';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronLeft } from '@/components/icons';
 
 import { AttndioLogo } from '@/components/attndio-logo';
 import { ThemedText } from '@/components/themed-text';

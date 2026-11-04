@@ -6,8 +6,8 @@ import {
   Plus,
   RefreshCw,
   SlidersHorizontal,
-} from 'lucide-react-native';
-import { Image, Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+} from '@/components/icons';
+import { Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/button';
@@ -29,7 +29,7 @@ import {
   type LanguageResourceMeta,
 } from '@/lib/api/seo-admin';
 import { copyText } from '@/lib/clipboard';
-import { flagUrl } from '@/lib/i18n/flags';
+import { LanguageFlag } from '@/components/language-flag';
 
 const FILTERS = ['all', 'draft', 'published', 'missing', 'disabled', 'selected'] as const;
 type LanguageFilter = (typeof FILTERS)[number];
@@ -584,7 +584,6 @@ export function AdminLanguageManager() {
         <View style={styles.list}>
           {visibleRows.map((row) => {
             const checked = selected.includes(row.code) && !row.source;
-            const flag = flagUrl(row.code, 'w40');
             const active = activeCodes.includes(row.code);
             return (
               <ThemedView
@@ -623,17 +622,12 @@ export function AdminLanguageManager() {
                     </Pressable>
                     <View style={styles.languageName}>
                       <View style={styles.languageTitle}>
-                        {flag ? (
-                          <Image
-                            source={{ uri: flag }}
-                            style={styles.flag}
-                            resizeMode="contain"
-                            accessible={false}
-                            testID={`language-flag-${row.code}`}
-                          />
-                        ) : row.flag ? (
-                          <ThemedText accessible={false}>{row.flag}</ThemedText>
-                        ) : null}
+                        <LanguageFlag
+                          code={row.code}
+                          flag={row.flag}
+                          size={24}
+                          testID={`language-flag-${row.code}`}
+                        />
                         <ThemedText type="smallBold" style={styles.nativeName}>
                           {row.nativeName}
                         </ThemedText>
@@ -844,6 +838,6 @@ const styles = StyleSheet.create({
   },
   action: { paddingHorizontal: Spacing.two },
   languageTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  flag: { width: 24, height: 18 },
+
   nativeName: { flexShrink: 1 },
 });

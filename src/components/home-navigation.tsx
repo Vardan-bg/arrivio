@@ -1,4 +1,4 @@
-import { Compass, Bookmark } from 'lucide-react-native';
+import { Compass, Bookmark } from '@/components/icons';
 import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, View } from 'react-native';
 

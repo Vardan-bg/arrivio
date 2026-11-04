@@ -1,7 +1,8 @@
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { NoIndexHead } from '@/components/no-index-head';
 import { lhref } from '@/lib/i18n/href';
 import { useEffect } from 'react';
-import { ActivityIndicator, Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -80,7 +81,7 @@ export default function OperatorEntryPage() {
       <NoIndexHead />
       <Stack.Screen options={{ title: t('common.appName'), headerShown: false }} />
       <ThemedView style={styles.center}>
-        <ActivityIndicator />
+        <LoadingIndicator />
         <ThemedText>{t('common.loading')}</ThemedText>
       </ThemedView>
     </SafeAreaView>

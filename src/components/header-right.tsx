@@ -15,7 +15,7 @@ import {
   Sparkles,
   Sun,
   Users,
-} from 'lucide-react-native';
+} from '@/components/icons';
 
 import { ThemedText } from '@/components/themed-text';
 import { PremiumLock } from '@/components/premium';

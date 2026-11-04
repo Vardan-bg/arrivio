@@ -12,7 +12,7 @@ import {
   type PressurePoint,
   type OperationsRange,
 } from '@/lib/operations';
-import { Pause, Play, ArrowRight } from 'lucide-react-native';
+import { Pause, Play, ArrowRight } from '@/components/icons';
 export { operationsTimeCandidates } from '@/lib/operations';
 type SlotInterval = { from: number; to: number; minutes: number };
 const TRACK_HEIGHT = 44;

@@ -15,7 +15,7 @@ type AnchorJson = {
   type: string;
   props: { href: string; 'aria-label'?: string; onClick: (e: ModifierClick) => void };
 };
-type ModifierClick = { preventDefault: () => void; metaKey?: boolean };
+type ModifierClick = { preventDefault: () => void; metaKey?: boolean; button?: number; defaultPrevented?: boolean };
 
 describe('PublicLink', () => {
   afterEach(() => {
@@ -34,7 +34,9 @@ describe('PublicLink', () => {
     const json = tree.toJSON() as unknown as AnchorJson;
     expect(json.type).toBe('a');
     expect(json.props.href).toBe('/en/events/1');
-    expect(json.props['aria-label']).toBe('Event');
+    // The visible anchor text is the accessible name on web; a shorter
+    // aria-label made card links fail label-content-name-mismatch.
+    expect(json.props['aria-label']).toBeUndefined();
 
     const preventDefault = jest.fn();
     json.props.onClick({ preventDefault });
@@ -45,6 +47,12 @@ describe('PublicLink', () => {
     const modifier = jest.fn();
     json.props.onClick({ preventDefault: modifier, metaKey: true });
     expect(modifier).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledTimes(1);
+    for (const event of [{ button: 1 }, { defaultPrevented: true }]) {
+      const prevent = jest.fn();
+      json.props.onClick({ preventDefault: prevent, ...event });
+      expect(prevent).not.toHaveBeenCalled();
+    }
     expect(push).toHaveBeenCalledTimes(1);
   });
 
@@ -81,6 +89,7 @@ describe('PublicLink', () => {
     const json = tree.toJSON() as unknown as AnchorJson;
     expect(json.type).toBe('a');
     expect(json.props.href).toBe('/en');
+    expect(json.props['aria-label']).toBeUndefined();
     json.props.onClick({ preventDefault: jest.fn() });
     expect(replace).toHaveBeenCalledWith('/en');
     expect(push).not.toHaveBeenCalled();

@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   Sparkles,
   type LucideIcon,
-} from 'lucide-react-native';
+} from '@/components/icons';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -318,4 +318,3 @@ const styles = StyleSheet.create({
   },
   roleChipSelected: { fontWeight: '700' },
 });
-

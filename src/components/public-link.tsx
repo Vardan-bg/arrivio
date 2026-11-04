@@ -35,7 +35,10 @@ export function PublicLink({
       'a',
       {
         href,
-        'aria-label': label,
+        // On web the visible anchor content *is* the accessible name. Setting a
+        // shorter aria-label here made cards fail label-content-name-mismatch
+        // (the label omitted venue/org/price visible inside the link). The
+        // visible text is also what crawlers use, so keep `label` native-only.
         style: { textDecoration: 'none', color: 'inherit', display: 'block' },
         onClick: (event: {
           preventDefault: () => void;
@@ -43,9 +46,15 @@ export function PublicLink({
           ctrlKey?: boolean;
           shiftKey?: boolean;
           altKey?: boolean;
+          button?: number;
+          defaultPrevented?: boolean;
         }) => {
           // Let modifier-clicks (new tab/window) behave natively.
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          if (
+            event.defaultPrevented ||
+            (event.button != null && event.button !== 0) ||
+            event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+          ) return;
           event.preventDefault();
           navigate();
         },

@@ -1,7 +1,8 @@
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -70,7 +71,7 @@ function WatchStatusBadge({ state }: { state: BadgeState }) {
       ) : (
         // Waiting = actively watching: a spinner, not a static clock, so the
         // card reads as "working".
-        <ActivityIndicator color={theme.textSecondary} />
+        <LoadingIndicator color={theme.textSecondary} />
       )}
     </View>
   );

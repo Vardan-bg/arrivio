@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
-import { Star } from 'lucide-react-native';
+import { Star } from '@/components/icons';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/button';

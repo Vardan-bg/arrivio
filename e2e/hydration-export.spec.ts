@@ -62,8 +62,30 @@ test('exported public routes hydrate without React hydration errors', async ({
       // nested suspense boundaries are included too.
       await page.waitForTimeout(500);
       expect(errors, route).toEqual([]);
+      // Inspect the actual web DOM: mocking expo-image missed its use of
+      // accessibilityLabel (rather than alt) for the underlying img element.
+      const missingAlt = await page.locator('img:not([alt])').count();
+      expect(missingAlt, `${route}: every image has an explicit alt`).toBe(0);
+      const flagFit = await page.locator('img[src*="flagcdn.com"]').evaluateAll((images) =>
+        images.map((image) => getComputedStyle(image).objectFit),
+      );
+      expect(flagFit.every((fit) => fit === 'contain'), route).toBe(true);
+      if (route === '/en') {
+        await expect(page.getByRole('link', { name: 'attnd.io', exact: true }).first()).toHaveAttribute('href', '/en');
+        await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', /^\/en\/sign-in/);
+      }
     } finally {
       await context.close();
     }
   }
+});
+
+test('static HTML revalidates while fingerprinted bundles are immutable', async ({ request }) => {
+  const html = await request.get('/en');
+  expect(html.headers()['cache-control']).toBe('no-cache');
+  const source = await html.text();
+  const script = source.match(/src="([^\"]*\/_expo\/static\/js\/web\/entry-[^\"]+\.js)"/);
+  expect(script).not.toBeNull();
+  const bundle = await request.get(script![1]);
+  expect(bundle.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
 });

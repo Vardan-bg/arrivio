@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Check } from '@/components/icons';
 
 import { PublicLink } from '@/components/public-link';
 import { ThemedText } from '@/components/themed-text';

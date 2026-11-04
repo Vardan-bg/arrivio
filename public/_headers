@@ -1,3 +1,15 @@
+﻿# Fingerprinted Expo bundles and assets are immutable; HTML must revalidate so a
+# new build is visible immediately. Metro's dev server already sends no-store;
+# these rules cover static previews, Cloudflare Pages and Netlify.
+/_expo/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.html
+  Cache-Control: no-cache
+
 # Deep-link verification files must be JSON even without an extension.
 # Cloudflare Pages and Netlify both read this file from the deployed root.
 /.well-known/apple-app-site-association

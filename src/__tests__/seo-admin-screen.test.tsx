@@ -261,12 +261,12 @@ it('allows unpublishing an older published version while a newer draft exists', 
 
 it('renders flag images even when the registry has no flag emoji', async () => {
   const ui = await openLanguages();
-  expect(ui.getByTestId('language-flag-en')).toHaveProp('source', {
-    uri: 'https://flagcdn.com/w40/gb.png',
-  });
-  expect(ui.getByTestId('language-flag-hy')).toHaveProp('source', {
-    uri: 'https://flagcdn.com/w40/am.png',
-  });
+  expect(ui.getByTestId('language-flag-en')).toHaveProp('source', [
+    { uri: 'https://flagcdn.com/w80/gb.png' },
+  ]);
+  expect(ui.getByTestId('language-flag-hy')).toHaveProp('source', [
+    { uri: 'https://flagcdn.com/w80/am.png' },
+  ]);
 });
 
 it('treats unpublished Spanish as missing and removes the former bundled notice', async () => {

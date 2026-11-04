@@ -24,9 +24,20 @@ export function ServiceCard({ service, href }: ServiceCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const category = getCategory(service.category);
+  const categoryLabel = category ? t(category.labelKey) : service.category;
+  const statusLabel =
+    service.waitingCount > 0
+      ? t('home.waiting', { count: service.waitingCount })
+      : service.distanceKm != null
+        ? formatDistance(service.distanceKm)
+        : null;
+  // Native screen readers get one concise name that matches the visible card.
+  const accessibleLabel = [service.name, service.organizationName, categoryLabel, statusLabel]
+    .filter(Boolean)
+    .join(', ');
 
   return (
-    <PublicLink href={href} label={service.name}>
+    <PublicLink href={href} label={accessibleLabel}>
       <ThemedView style={[styles.card, { borderColor: theme.border }]}>
         <EntityCover uri={service.coverImageUrl} category={service.category} size="sm" style={styles.cover} />
         <View style={styles.body}>

@@ -376,9 +376,29 @@ export type LanguageRow = {
   sort_order: number;
 };
 
-export async function listLanguages(): Promise<LanguageRow[]> {
-  return restGet<LanguageRow[]>('languages', {
+/** Short-lived cache so a hydration remount does not repeat the registry query. */
+let languageCache: { at: number; rows: LanguageRow[] } | null = null;
+let languageInFlight: Promise<LanguageRow[]> | null = null;
+const LANGUAGE_CACHE_TTL_MS = 60_000;
+
+export async function listLanguages(options: { fresh?: boolean } = {}): Promise<LanguageRow[]> {
+  if (!options.fresh && languageCache && Date.now() - languageCache.at < LANGUAGE_CACHE_TTL_MS) {
+    return languageCache.rows;
+  }
+  if (!options.fresh && languageInFlight) return languageInFlight;
+
+  const request = restGet<LanguageRow[]>('languages', {
     select: 'code,english_name,native_name,flag,rtl,enabled,sort_order',
     order: 'sort_order.asc',
+  }).then((rows) => {
+    // A superseded request must never overwrite a forced admin refresh.
+    if (languageInFlight === request) languageCache = { at: Date.now(), rows };
+    return rows;
   });
+  languageInFlight = request;
+  try {
+    return await request;
+  } finally {
+    if (languageInFlight === request) languageInFlight = null;
+  }
 }

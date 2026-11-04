@@ -1,6 +1,6 @@
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,7 +17,7 @@ import {
   Minimize2,
   BriefcaseBusiness,
   Cat,
-} from 'lucide-react-native';
+} from '@/components/icons';
 import { Button } from './button';
 import { Segmented } from './segmented';
 import { OperationsTimelineControls } from './operations-timeline';
@@ -431,7 +431,7 @@ export function OperationsRoom({
                 style={{ padding: 6 }}
               >
                 {refreshing ? (
-                  <ActivityIndicator size="small" color={theme.text} />
+                  <LoadingIndicator size="small" color={theme.text} />
                 ) : (
                   <RefreshCw size={20} color={theme.text} />
                 )}

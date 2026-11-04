@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Check, Plus, Minus, X, Save } from 'lucide-react-native';
+import { Check, Plus, Minus, X, Save } from '@/components/icons';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { useTheme } from '@/hooks/use-theme';
 import { Button } from './button';

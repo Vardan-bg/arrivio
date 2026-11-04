@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { MessageCircle } from 'lucide-react-native';
+import { MessageCircle } from '@/components/icons';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { useSupport } from '@/contexts/support';

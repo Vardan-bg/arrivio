@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -368,4 +368,13 @@ describe('generate-web-seo', () => {
     expect(local['Content-Security-Policy']).toContain('ws://pc:54321');
     expect(local['Content-Security-Policy']).not.toContain('upgrade-insecure-requests');
   });
+});
+
+it('keeps hashed bundles immutable and HTML revalidating in the committed headers', () => {
+  const headers = readFileSync(join(process.cwd(), 'public', '_headers'), 'utf8');
+  expect(headers).toContain('/_expo/static/*');
+  expect(headers).toContain('/assets/*');
+  expect(headers).toContain('Cache-Control: public, max-age=31536000, immutable');
+  expect(headers).toContain('/*.html');
+  expect(headers).toContain('Cache-Control: no-cache');
 });

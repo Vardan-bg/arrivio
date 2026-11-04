@@ -15,7 +15,7 @@ import {
   Tag,
   Users,
   ChevronDown,
-} from 'lucide-react-native';
+} from '@/components/icons';
 import { useTranslation } from 'react-i18next';
 import { ThemedText } from './themed-text';
 import { useTheme } from '@/hooks/use-theme';

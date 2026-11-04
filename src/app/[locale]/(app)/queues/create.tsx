@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Building2, Link2 } from 'lucide-react-native';
+import { Building2, Link2 } from '@/components/icons';
 
 import { DateInput } from '@/components/date-input';
 import { LocationPicker } from '@/components/location-picker';

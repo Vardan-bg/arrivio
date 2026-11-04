@@ -130,3 +130,17 @@ it('internal preview, verification and queue operator routes emit noindex in eve
     expect(source).toContain('<NoIndexHead />');
   }
 });
+
+it('public navigational cards use crawlable PublicLink anchors, not router pushes', () => {
+  for (const rel of [
+    'src/components/event-card.tsx',
+    'src/components/service-card.tsx',
+    'src/components/next-attendance-event.tsx',
+    'src/components/header-locale-auth.tsx',
+    'src/components/public/organization-profile.tsx',
+  ]) {
+    const source = readFileSync(join(process.cwd(), ...rel.split('/')), 'utf8');
+    expect(source).toContain('PublicLink');
+    expect(source).not.toMatch(/router\.(push|replace)\(/);
+  }
+});

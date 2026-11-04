@@ -14,6 +14,8 @@ describe('flagUrl', () => {
     expect(flagUrl('en')).toBe('https://flagcdn.com/w20/gb.png');
     expect(flagUrl('hy')).toBe('https://flagcdn.com/w20/am.png');
     expect(flagUrl('hy', 'w40')).toBe('https://flagcdn.com/w40/am.png');
+    expect(flagUrl('en', 'w80')).toBe('https://flagcdn.com/w80/gb.png');
+    expect(flagUrl('en', 'w160')).toBe('https://flagcdn.com/w160/gb.png');
   });
 
   it('returns null for unknown codes', () => {

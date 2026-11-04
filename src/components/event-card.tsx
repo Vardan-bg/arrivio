@@ -40,11 +40,25 @@ export function EventCard({ occurrence, href, locale }: EventCardProps) {
   const when = occurrence.dateOnly
     ? formatEditorialDate(occurrence.startsAt.slice(0, 10), locale)
     : formatWhen(occurrence.startsAt, locale);
+  // Native screen readers get one concise name; include every visible string so
+  // the label never contradicts the card content.
+  const accessibleLabel = [
+    occurrence.queueName,
+    when,
+    venue,
+    occurrence.editorialId ? null : occurrence.organizationName,
+    occurrence.editorialId ? null : t('home.free'),
+    !occurrence.editorialId && occurrence.goingCount > 0
+      ? t('home.going', { count: occurrence.goingCount })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <PublicLink
       href={occurrence.editorialId ? `/${locale}/news/${occurrence.editorialId}` : href}
-      label={`${occurrence.queueName}, ${when}`}
+      label={accessibleLabel}
     >
       <ThemedView style={[styles.card, { borderColor: theme.border }]}>
         <EntityCover

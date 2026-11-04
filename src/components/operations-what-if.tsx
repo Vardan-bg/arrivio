@@ -10,7 +10,7 @@ import {
   RotateCcw,
   Sparkles,
   Minus,
-} from 'lucide-react-native';
+} from '@/components/icons';
 import { useTranslation } from 'react-i18next';
 import { Button } from './button';
 import { ThemedText } from './themed-text';

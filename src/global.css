@@ -38,6 +38,8 @@
   --color-timelineProgress: #d8e5fa;
   --color-timelineCursor: #2454a6;
   --color-inputBackground: #f5f5f5;
+  /* Text links only: 4.5:1 on every background token in this theme. */
+  --color-link: #1d4ed8;
   --color-primary: #2563eb;
   --color-primaryPressed: #1d4ed8;
   --color-danger: #b91c1c;
@@ -55,7 +57,7 @@
 html.dark {
   color-scheme: dark;
   --color-text: #faf9fa;
-  --color-textSecondary: #959596;
+  --color-textSecondary: #b8b8ba;
   --color-background: #3e3d40;
   --color-backgroundElement: #2f2e30;
   --color-backgroundSelected: #45454a;
@@ -66,6 +68,8 @@ html.dark {
   --color-timelineProgress: #405169;
   --color-timelineCursor: #a9c7f5;
   --color-inputBackground: #302f32;
+  /* Text links only: 4.5:1 on every background token in this theme. */
+  --color-link: #c2c1ff;
   --color-primary: #6966fa;
   --color-primaryPressed: #5a57e8;
   --color-danger: #ff5b73;

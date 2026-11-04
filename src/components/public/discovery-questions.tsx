@@ -66,7 +66,7 @@ function AnswerValue({ answer }: { answer: DiscoveryAnswer }) {
           ? `tel:${answer.answer.replace(/[^+\d]/g, '')}`
           : null;
   const value = (
-    <ThemedText selectable style={href ? { color: theme.primary } : undefined}>
+    <ThemedText selectable style={href ? { color: theme.link } : undefined}>
       {answer.answer}
     </ThemedText>
   );

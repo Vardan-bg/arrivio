@@ -88,6 +88,8 @@ describe('localized public home without confirmed geodata', () => {
     jest.clearAllMocks();
     mockRunFocus = false;
     mockLocation.regionConfirmed = false;
+    mockLocation.location.latitude = 40.71;
+    mockLocation.location.longitude = -74.01;
     jest.mocked(readInitialDiscovery).mockReturnValue({
       services: [{ id: 'service', name: 'Exported service' }],
       events: [{ id: 'soon', queueName: 'Chronological event' }],
@@ -152,5 +154,20 @@ describe('localized public home without confirmed geodata', () => {
     expect(view.getByText('Date filters')).toBeTruthy();
     expect(view.getByText('Chronological event')).toBeTruthy();
     expect(view.getByText('home.bookNearby')).toBeTruthy();
+  });
+
+  it('reloads only nearby services when confirmed coordinates change', async () => {
+    mockRunFocus = true;
+    mockLocation.regionConfirmed = true;
+    jest.mocked(getOccurrenceFeed).mockResolvedValue([]);
+    jest.mocked(getDiscoverServices).mockResolvedValue([]);
+    const view = await render(<Home />);
+    await act(async () => {});
+    const eventRequests = jest.mocked(getOccurrenceFeed).mock.calls.length;
+    jest.mocked(getDiscoverServices).mockClear();
+    mockLocation.location.latitude = 41;
+    await view.rerender(<Home />);
+    await waitFor(() => expect(getDiscoverServices).toHaveBeenCalledWith(41, -74.01, 10, 'es'));
+    expect(getOccurrenceFeed).toHaveBeenCalledTimes(eventRequests);
   });
 });

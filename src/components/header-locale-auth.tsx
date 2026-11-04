@@ -1,11 +1,12 @@
 import { signInHref } from '@/lib/auth-redirect';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { router, usePathname } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { LocaleMenu } from '@/components/locale-menu';
 import { HeaderRight } from '@/components/header-right';
 import { ThemedText } from '@/components/themed-text';
+import { PublicLink } from '@/components/public-link';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth';
 
@@ -23,13 +24,11 @@ export function HeaderLocaleAuth() {
       {user ? (
         <HeaderRight />
       ) : (
-        <Pressable
-          onPress={() => router.push(signInHref(pathname) as never)}
-          style={styles.signIn}
-          accessibilityRole="button"
-        >
-          <ThemedText type="linkPrimary">{t('auth.signIn')}</ThemedText>
-        </Pressable>
+        <PublicLink href={signInHref(pathname)} label={t('auth.signIn')}>
+          <View style={styles.signIn}>
+            <ThemedText type="linkPrimary">{t('auth.signIn')}</ThemedText>
+          </View>
+        </PublicLink>
       )}
     </View>
   );

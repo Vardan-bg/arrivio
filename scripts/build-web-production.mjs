@@ -181,6 +181,7 @@ function main() {
 
   log('SEO postbuild');
   run(process.execPath, [join(ROOT, 'scripts', 'generate-web-seo.mjs')], env);
+  run(process.execPath, [join(ROOT, 'scripts', 'check-web-bundle.mjs')], env);
 
   scanArtifact();
   const filesCount = walkFiles(DIST).length;

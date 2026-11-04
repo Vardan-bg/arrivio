@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { FlatList, Image, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/button';
@@ -10,7 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLocale } from '@/contexts/locale';
-import { flagUrl } from '@/lib/i18n/flags';
+import { LanguageFlag } from '@/components/language-flag';
 import { ApiError } from '@/lib/api-client';
 import { waitForAiJob } from '@/lib/api/ai';
 import {
@@ -97,11 +97,6 @@ function contentOf(fields: Fields) {
   };
 }
 
-function Flag({ code }: { code: string }) {
-  const uri = flagUrl(code);
-  if (!uri) return null;
-  return <Image source={{ uri }} style={{ width: 20, height: 15 }} />;
-}
 
 export type TranslationEditorHandle = { saveAll: () => Promise<void> };
 
@@ -371,7 +366,7 @@ export const TranslationEditor = forwardRef<
         testID="content-locale-trigger"
       >
         <View style={styles.triggerInner}>
-          <Flag code={locale} />
+          <LanguageFlag code={locale} />
           <ThemedText>
             {locale}
             {bundle && locale === bundle.defaultLocale ? ' •' : ''}
@@ -394,7 +389,7 @@ export const TranslationEditor = forwardRef<
                   style={styles.row}
                   testID={`content-locale-${item.code}`}
                 >
-                  <Flag code={item.code} />
+                  <LanguageFlag code={item.code} />
                   <ThemedText style={styles.rowLabel}>{item.nativeName}</ThemedText>
                   {markerFor(item.code) ? (
                     <ThemedText type="small" themeColor="textSecondary">

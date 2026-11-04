@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { PublicLink } from '@/components/public-link';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -33,10 +33,13 @@ export function NextAttendanceEvent({ occurrenceId }: { occurrenceId: string }) 
   }, [occurrenceId, locale]);
 
   if (!next) return null;
+  const when = formatDateTime(next.startsAt, locale);
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => router.push(lhref(`/events/${next.id}`, locale) as never)}
+    <PublicLink
+      href={lhref(`/events/${next.id}`, locale)}
+      label={[t('attendance.nextEvent.label'), next.queueName, when, t('attendance.nextEvent.view')]
+        .filter(Boolean)
+        .join(', ')}
     >
       <ThemedView style={[styles.card, { borderColor: theme.border }]}>
         <View style={styles.copy}>
@@ -44,11 +47,11 @@ export function NextAttendanceEvent({ occurrenceId }: { occurrenceId: string }) 
             {t('attendance.nextEvent.label')}
           </ThemedText>
           <ThemedText type="subtitle">{next.queueName}</ThemedText>
-          <ThemedText type="small">{formatDateTime(next.startsAt, locale)}</ThemedText>
+          <ThemedText type="small">{when}</ThemedText>
         </View>
         <ThemedText type="link">{t('attendance.nextEvent.view')}</ThemedText>
       </ThemedView>
-    </Pressable>
+    </PublicLink>
   );
 }
 

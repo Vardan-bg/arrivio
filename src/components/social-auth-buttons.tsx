@@ -1,6 +1,7 @@
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { SocialProviderIcon } from '@/components/social-provider-icon';
@@ -99,7 +100,7 @@ export function SocialAuthButtons({
             ]}
           >
             {busy === provider ? (
-              <ActivityIndicator size="small" color={theme.textSecondary} />
+              <LoadingIndicator size="small" color={theme.textSecondary} />
             ) : (
               <SocialProviderIcon
                 provider={provider}

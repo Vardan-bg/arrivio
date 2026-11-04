@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { DecorativeImage } from '@/components/decorative-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -37,7 +37,10 @@ export function AnimatedSplashOverlay() {
   });
 
   const image = (
-    <Image style={styles.image} source={require('@/assets/images/attndio-logo-1024-transparent.png')} />
+    <DecorativeImage
+      style={styles.image}
+      source={require('@/assets/images/attndio-logo-1024-transparent.png')}
+    />
   );
 
   return animate ? (

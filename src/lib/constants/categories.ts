@@ -12,7 +12,7 @@ import Stethoscope from 'lucide-react-native/icons/stethoscope';
 import Trophy from 'lucide-react-native/icons/trophy';
 import Users from 'lucide-react-native/icons/users';
 import UtensilsCrossed from 'lucide-react-native/icons/utensils-crossed';
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from '@/components/icons';
 
 export type QueueCategory = {
   value: string;

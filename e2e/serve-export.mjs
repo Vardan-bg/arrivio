@@ -47,6 +47,17 @@ createServer((request, response) => {
             ? 'application/json'
             : (types[extname(candidate)] ?? 'application/octet-stream'),
         );
+        // Hashed Expo output is immutable; HTML must revalidate so a local
+        // rebuild is visible instead of the previous page from browser cache.
+        response.setHeader(
+          'Cache-Control',
+          candidate.includes(`${sep}_expo${sep}static${sep}`) ||
+            candidate.includes(`${sep}assets${sep}`)
+            ? 'public, max-age=31536000, immutable'
+            : candidate.endsWith('.html')
+              ? 'no-cache'
+              : 'public, max-age=3600',
+        );
         response.end(readFileSync(candidate));
         return;
       } catch {
@@ -57,4 +68,4 @@ createServer((request, response) => {
   } catch {
     response.writeHead(400).end();
   }
-}).listen(8092, '127.0.0.1');
+}).listen(Number(process.env.EXPORT_PORT ?? 8092), '127.0.0.1');

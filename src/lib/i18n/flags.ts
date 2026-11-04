@@ -11,7 +11,9 @@ const CC: Record<string, string> = {
 /** Languages pinned to the top of the dropdown (broad reach / project default). */
 export const POPULAR_LANGUAGES = ['en', 'hy', 'ru', 'es', 'fr', 'ar', 'de'];
 
-export function flagUrl(code: string, size: 'w20' | 'w40' = 'w20'): string | null {
+export type FlagSize = 'w20' | 'w40' | 'w80' | 'w160';
+
+export function flagUrl(code: string, size: FlagSize = 'w20'): string | null {
   const cc = CC[code];
   return cc ? `https://flagcdn.com/${size}/${cc}.png` : null;
 }
