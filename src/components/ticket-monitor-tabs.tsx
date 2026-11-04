@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/button';
@@ -52,6 +52,9 @@ export function VerifyTab({
   transport?: TerminalTransport;
 }) {
   const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const keySize = Math.max(56, Math.min(96, Math.floor((width - 120) / 3)));
   const [code, setCode] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [result, setResult] = useState<{
@@ -145,7 +148,8 @@ export function VerifyTab({
               key={i}
               style={[
                 styles.codeDot,
-                { borderColor: 'rgba(128,128,128,0.45)' },
+                { width: Math.min(52, (width - 120) / 4) },
+                { borderColor: theme.buttonBorder },
                 code[i] && { backgroundColor: 'rgba(128,128,128,0.45)' },
               ]}
             >
@@ -153,15 +157,19 @@ export function VerifyTab({
             </ThemedView>
           ))}
         </ThemedView>
-        <ThemedView style={styles.keypad}>
+        <ThemedView style={[styles.keypad, { width: (keySize + 8) * 3 }]}>
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) => (
             <Pressable
               key={k}
               accessibilityRole="button"
               accessibilityLabel={k || undefined}
-              style={[
+              style={({ pressed }) => [
                 styles.keyTile,
-                { borderColor: 'rgba(128,128,128,0.45)' },
+                {
+                  width: keySize,
+                  backgroundColor: pressed ? theme.buttonPressedBackground : 'transparent',
+                },
+                { borderColor: theme.buttonBorder },
                 k === '' && { borderColor: 'transparent' },
               ]}
               onPress={() => {
@@ -175,6 +183,9 @@ export function VerifyTab({
           ))}
         </ThemedView>
         <Button
+          style={styles.touchAction}
+          textStyle={styles.actionText}
+          fullWidth
           title={verifying ? t('common.loading') : t('queue.verify')}
           onPress={handleVerify}
           loading={verifying}
@@ -182,6 +193,8 @@ export function VerifyTab({
         />
         {scannerEnabled && (
           <Button
+            style={styles.touchAction}
+            fullWidth
             title={t('monitor.scanQr')}
             variant="secondary"
             onPress={() => setShowScanner(true)}
@@ -194,6 +207,7 @@ export function VerifyTab({
           <ThemedText accessibilityRole="alert">{printError}</ThemedText>
           {lastDocument && (
             <Button
+              style={styles.touchAction}
               title={t(printError ? 'queue.printing.retry' : 'launch.print.reprint')}
               variant="secondary"
               loading={printing}
@@ -303,7 +317,8 @@ export function WalkinTab({
       setDone(receipt);
       setPath([]);
       setSelectedLeaf(null);
-      if (!('duplicate' in ticket && ticket.duplicate)) setPrintSkipped((await print(receipt, true)) === 'disabled');
+      if (!('duplicate' in ticket && ticket.duplicate))
+        setPrintSkipped((await print(receipt, true)) === 'disabled');
     } catch (cause) {
       setJoinError(transport?.errorMessage?.(cause) ?? t('common.error'));
     } finally {
@@ -315,10 +330,10 @@ export function WalkinTab({
   if (done) {
     return (
       <ThemedView style={styles.tabBody}>
-        <ThemedText type="title" style={{ textAlign: 'center' }}>
+        <ThemedText type="subtitle" style={{ textAlign: 'center' }}>
           {t('monitor.joined')}
         </ThemedText>
-        <ThemedText type="title" style={{ textAlign: 'center' }}>
+        <ThemedText type="title" style={styles.ticketNumber}>
           {done.number}
         </ThemedText>
         <ThemedText type="small" style={{ textAlign: 'center' }}>
@@ -328,13 +343,14 @@ export function WalkinTab({
         {printError && <ThemedText accessibilityRole="alert">{printError}</ThemedText>}
         {(printError || printSkipped) && (
           <Button
+            style={styles.touchAction}
             title={t(printError ? 'queue.printing.retry' : 'launch.print.reprint')}
             variant="secondary"
             loading={printing}
             onPress={() => print(done)}
           />
         )}
-        <Button title="⌂ Home" onPress={onHome} />
+        <Button style={styles.touchAction} title="⌂ Home" onPress={onHome} />
       </ThemedView>
     );
   }
@@ -349,12 +365,16 @@ export function WalkinTab({
 
       {path.length > 0 && (
         <Pressable
+          accessibilityRole="button"
           onPress={goBack}
-          style={[styles.optionRow, { borderColor: 'rgba(128,128,128,0.45)' }]}
+          style={[styles.optionRow, { borderColor: theme.buttonBorder }]}
         >
           <ThemedText>← {t('common.back')}</ThemedText>
         </Pressable>
       )}
+      {assignments.length > 0 ? (
+        <ThemedText type="subtitle">{currentParent?.name ?? t('monitor.chooseService')}</ThemedText>
+      ) : null}
       {levelItems.map((a) => {
         const isLeaf = !hasChildren(a);
         const selected = selectedLeaf?.id === a.id;
@@ -363,7 +383,7 @@ export function WalkinTab({
             key={a.id}
             style={[
               styles.optionRow,
-              { borderColor: 'rgba(128,128,128,0.45)' },
+              { borderColor: theme.buttonBorder },
               selected && { backgroundColor: theme.backgroundSelected, borderColor: theme.primary },
             ]}
             accessibilityRole="radio"
@@ -372,12 +392,16 @@ export function WalkinTab({
             aria-checked={selected}
             onPress={() => handleSelect(a)}
           >
-            <ThemedText>{a.name}</ThemedText>
-            <ThemedText type="small">{isLeaf ? (selected ? '●' : '○') : '›'}</ThemedText>
+            <ThemedText style={{ fontSize: 20, fontWeight: '600', flex: 1 }}>{a.name}</ThemedText>
+            <ThemedText style={{ fontSize: 24, marginLeft: 16 }}>
+              {isLeaf ? (selected ? '●' : '○') : '›'}
+            </ThemedText>
           </Pressable>
         );
       })}
       <Button
+        style={styles.touchAction}
+        textStyle={styles.actionText}
         title={joining ? t('common.loading') : t('queue.join')}
         onPress={handleJoin}
         loading={joining}
@@ -395,35 +419,44 @@ const styles = StyleSheet.create({
   tabRow: { flexDirection: 'row', paddingHorizontal: Spacing.four, gap: Spacing.two },
   tab: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 8 },
   scroll: { padding: Spacing.four, gap: Spacing.three, ...contentColumn() },
-  tabBody: { gap: Spacing.two },
-  statsRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  codeCol: { alignItems: 'center', gap: Spacing.two },
+  tabBody: { gap: Spacing.four, padding: Spacing.four, borderRadius: 24 },
+  statsRow: { gap: 12, flexWrap: 'wrap', flexDirection: 'row', justifyContent: 'space-between' },
+  codeCol: {
+    width: '100%',
+    maxWidth: 400,
+    alignSelf: 'center',
+    alignItems: 'center',
+    gap: Spacing.four,
+  },
   codeDisplay: { flexDirection: 'row', gap: 8 },
   codeDot: {
-    width: 48,
-    height: 56,
-    borderRadius: 8,
+    width: 52,
+    height: 68,
+    borderRadius: 18,
     borderWidth: 2,
     justifyContent: 'center',
     alignItems: 'center',
   },
   keypad: { flexDirection: 'row', flexWrap: 'wrap', width: 180, justifyContent: 'center' },
   keyTile: {
-    width: 56,
-    height: 56,
-    borderRadius: 8,
+    minHeight: 80,
+    borderRadius: 22,
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    margin: 2,
+    margin: 4,
   },
   optionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 8,
-    padding: Spacing.three,
+    borderRadius: 20,
+    minHeight: 80,
+    padding: Spacing.four,
   },
-  resultBanner: { padding: Spacing.three, borderRadius: 8 },
+  resultBanner: { padding: Spacing.four, borderRadius: 24 },
+  touchAction: { minHeight: 64, borderRadius: 20, paddingHorizontal: 24 },
+  actionText: { fontSize: 18, fontWeight: '600' },
+  ticketNumber: { fontSize: 64, lineHeight: 80, textAlign: 'center', paddingVertical: 16 },
 });

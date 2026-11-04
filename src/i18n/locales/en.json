@@ -1670,7 +1670,9 @@
     "position": "Your position: {{pos}}",
     "estWait": "Est. wait: ~{{min}} min",
     "queueMonitor": "Queue Monitor View",
-    "callLog": "Call Log"
+    "callLog": "Call Log",
+    "nextVisitor": "Next visitor",
+    "chooseService": "Choose a service, then join the queue"
   },
   "book": {
     "title": "Book",

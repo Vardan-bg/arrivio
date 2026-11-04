@@ -1957,7 +1957,7 @@
           "text": "Back in Workplaces & devices, keep the intended purpose selected, enter the device code, name the device, and approve it. A code expires after ten minutes; approved access lasts seven days. New access starts with seven days. Before it expires, the owner can extend it by 7 or 30 days, or make it unlimited beside Revoke device access. Unlimited access remains valid until revoked or invalidated by an owner or account-security change. Expired or revoked access requires pairing again."
         },
         {
-          "text": "The target connects automatically using the same entrance keypad, service tree, badge check-in and call-display design as the existing monitor screens. For walk-ins, select a service and then Join queue. If no operators are assigned or a slot is full, follow the displayed explanation. The terminal cannot browse the guest roster."
+          "text": "The target connects automatically using the same entrance keypad, service tree, badge check-in and call-display design as the existing monitor screens. For walk-ins, select a service and then Join queue. If no operators are assigned or a slot is full, follow the displayed explanation. The terminal cannot browse the guest roster. The terminal uses large touch controls; choose Verify for an existing code or Register walk-in for a new visitor. After a walk-in result, Next visitor returns to the start without issuing another ticket."
         },
         {
           "text": "Under Connected device access, review the actual last contact and expiry. Refresh the list if needed. Choose Revoke device access to end that device's access. Approval alone does not prove the device has contacted the service."

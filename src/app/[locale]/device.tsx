@@ -353,9 +353,10 @@ export default function DeviceScreen() {
               />
             ) : (
               <>
-                <View style={{ padding: Spacing.four, gap: Spacing.three }}>
+                <View style={{ padding: Spacing.four, gap: Spacing.three, ...contentColumn() }}>
                   <ThemedText type="title">{snapshot.queueName}</ThemedText>
                   <SegmentedControl
+                    touch
                     value={tab}
                     onChange={(value) => {
                       setTab(value);

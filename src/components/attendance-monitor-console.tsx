@@ -258,7 +258,12 @@ export function AttendanceMonitorConsole({
                     variant="secondary"
                     disabled={working || code.length === ATTENDANCE_CODE_LENGTH}
                     onPress={() => updateCode(code + key)}
-                    style={{ width: keyWidth, minHeight: 56, paddingHorizontal: 0 }}
+                    style={{
+                      width: keyWidth,
+                      minHeight: 64,
+                      borderRadius: 18,
+                      paddingHorizontal: 0,
+                    }}
                     textStyle={styles.keyText}
                   />
                 ))}
@@ -339,8 +344,8 @@ const styles = StyleSheet.create({
   },
   keyText: { fontSize: 22 },
   editRow: { flexDirection: 'row', gap: Spacing.two, width: '100%' },
-  editButton: { flex: 1, minHeight: 48 },
-  action: { minHeight: 56 },
+  editButton: { flex: 1, minHeight: 56 },
+  action: { minHeight: 64, borderRadius: 20 },
   actionText: { fontSize: 20 },
   result: {
     width: '100%',

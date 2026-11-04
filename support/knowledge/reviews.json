@@ -26,16 +26,16 @@
       "note": "Reviewed: the booking steps and the book-now entry are unchanged; the share controls sit elsewhere on the queue page."
     },
     "app-overview": {
-      "revision": "254c9548508af3d19633608856edd7460d9188b3e048377056578d45757f9c8a",
-      "note": "Owner device lifetime controls do not change overview or cookie behavior."
+      "revision": "f5ac7bd6d79b355732bc006fa2698551204f69bad6ba9d4dea093ba32c7d5aad",
+      "note": "Terminal touch layout and two labels change; public product overview remains accurate."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "f37c22bceef428209f39e77885bbaf62c60b90fb219d275327df34bcbe2030dd",
-      "note": "Only current owner can change live device lifetime; revocation, token version and ownership checks preserved."
+      "revision": "6924dc1761be95a579696b93a93b1331e11ca6da29e6b5325d834f830b06b150",
+      "note": "Shared terminal layout and touch targets changed; account roles, device scopes and lifetime unchanged."
     },
     "account-and-booking": {
       "revision": "7b7b23e25360f48acf95fcfcec125f178f41d6fe776837aa1cb3a9467d759084",
@@ -110,16 +110,16 @@
       "note": "Verified two workflows, role/device separation, optional hardware and four-step local examples without mutations."
     },
     "connect-workplace-device": {
-      "revision": "76746e3d09e89f86bc4ba6ccd087fc078829620f4066becf3af456e947e24a0c",
-      "note": "Shared terminal now shows manual receipt printing only when automatic printing was skipped or failed; device pairing unchanged."
+      "revision": "a543a7f0dc724015371101b35df35f41e712980efb4a3f3ddfa09804b10e6c1f",
+      "note": "Reviewed larger shared numeric keypad, touch mode selection, service cards and Next visitor result action. Updated terminal instructions."
     },
     "configure-workplace-printing": {
-      "revision": "08a7a1959d99e790711fb73a5e18658178b7be5ff7c44097098925d87d725e95",
-      "note": "Removed nonfunctional physical-test checkbox; test printing and setup remain, successful auto printing hides redundant manual receipt button."
+      "revision": "e7f28aaf594085d426f648faccd1a385261839a841b18715460f65ede8772d23",
+      "note": "Larger terminal controls preserve admission/printing separation and retry; setup and print preferences unchanged."
     }
   },
   "product": {
-    "revision": "7d178e773274ca53836e654d33a0bfd83eb28d8f50cbf2666a06feaa62e6c0c4",
-    "note": "Removed manual test-confirmation UI and updated instructions; it never controlled printing. Receipt retry remains for disabled or failed automatic printing."
+    "revision": "71fed38b7e9be4a585401b001fd5cb04ea81e43bad051853ea51e36b60c003dc",
+    "note": "Reviewed touch-oriented shared terminal UI, adaptive keypad and service selection, theme token use and result hierarchy. No backend, admission, printing policy or pairing behavior changes."
   }
 }

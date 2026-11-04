@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
@@ -11,7 +11,7 @@ import { AttendanceMonitorConsole } from '@/components/attendance-monitor-consol
 import { RefreshableScrollView } from '@/components/refreshable';
 import { getQueueModeConfig } from '@/lib/queue-modes';
 import { Spacing, contentColumn } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { SegmentedControl } from '@/components/segmented-control';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useQueueTicketsRealtime } from '@/hooks/use-queue-tickets-realtime';
 import { getQueueById } from '@/lib/api/queues';
@@ -25,7 +25,6 @@ type Assignment = Tables<'queue_assignments'>;
 
 export default function MonitorConsoleScreen() {
   const { t } = useTranslation();
-  const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [queue, setQueue] = useState<QueueRow | null>(null);
@@ -172,20 +171,18 @@ export default function MonitorConsoleScreen() {
       </ThemedView>
 
       <ThemedView style={styles.tabRow}>
-        {(['verify', 'walkin'] as const).map((tabKey) => (
-          <Pressable
-            key={tabKey}
-            style={[styles.tab, tab === tabKey && { backgroundColor: theme.backgroundSelected }]}
-            onPress={() => {
-              if (tab === tabKey && tabKey === 'walkin') setWalkinKey((k) => k + 1);
-              setTab(tabKey);
-            }}
-          >
-            <ThemedText>
-              {t(`monitor.${tabKey === 'verify' ? 'verifyQr' : 'registerWalkin'}`)}
-            </ThemedText>
-          </Pressable>
-        ))}
+        <SegmentedControl
+          touch
+          value={tab}
+          onChange={(value) => {
+            setTab(value as 'verify' | 'walkin');
+            if (value === 'walkin') setWalkinKey((key) => key + 1);
+          }}
+          options={[
+            { value: 'verify', label: t('monitor.verifyQr') },
+            { value: 'walkin', label: t('monitor.registerWalkin') },
+          ]}
+        />
       </ThemedView>
 
       <RefreshableScrollView

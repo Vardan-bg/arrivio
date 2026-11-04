@@ -9,10 +9,16 @@ type SegmentOption = { value: string; label: string };
 type SegmentedControlProps = {
   options: SegmentOption[];
   value: string;
+  touch?: boolean;
   onChange: (value: string) => void;
 };
 
-export function SegmentedControl({ options, value, onChange }: SegmentedControlProps) {
+export function SegmentedControl({
+  options,
+  value,
+  onChange,
+  touch = false,
+}: SegmentedControlProps) {
   const theme = useTheme();
 
   return (
@@ -25,11 +31,27 @@ export function SegmentedControl({ options, value, onChange }: SegmentedControlP
           aria-checked={value === option.value}
           style={[
             styles.segment,
+            touch && {
+              flex: 1,
+              minWidth: 130,
+              minHeight: 64,
+              borderRadius: 20,
+              borderWidth: 1,
+              borderColor: value === option.value ? theme.primary : theme.buttonBorder,
+              justifyContent: 'center',
+              alignItems: 'center',
+              paddingHorizontal: 20,
+            },
             value === option.value && { backgroundColor: theme.backgroundSelected },
           ]}
           onPress={() => onChange(option.value)}
         >
-          <ThemedText type="small">{option.label}</ThemedText>
+          <ThemedText
+            type="small"
+            style={touch ? { fontSize: 18, fontWeight: '600', textAlign: 'center' } : undefined}
+          >
+            {option.label}
+          </ThemedText>
         </Pressable>
       ))}
     </View>
