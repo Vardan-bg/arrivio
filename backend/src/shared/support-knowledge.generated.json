@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "a190ad3f981aa54431f909e265c3d864d2d5df3f1ca23791da0f8a83750b7772",
-  "contentRevision": "f1d0f78868aa87e454293b25db0019896e408ee8b8ef87620e04cb252a3f1897",
+  "sourceRevision": "2e69c4cc361438c9aefe5d978485d60a1f9a357361009748b263b04f2014d55e",
+  "contentRevision": "6000993350e44d04952030bdf4d17fe46bea09fe946f30a7839a2a6dae037b09",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -2048,7 +2048,7 @@
           "text": "In Workplaces & devices, choose Entrance terminal or Call display in the button group. Copy the selected link or scan its QR on the target device. The purpose and queue are already selected, and the device shows a temporary code. Do not enter an organizer or staff password there."
         },
         {
-          "text": "Back in Workplaces & devices, keep the intended purpose selected, enter the device code, name the device, and approve it. A code expires after ten minutes; approved access lasts seven days."
+          "text": "Back in Workplaces & devices, keep the intended purpose selected, enter the device code, name the device, and approve it. A code expires after ten minutes; approved access lasts seven days. New access starts with seven days. Before it expires, the owner can extend it by 7 or 30 days, or make it unlimited beside Revoke device access. Unlimited access remains valid until revoked or invalidated by an owner or account-security change. Expired or revoked access requires pairing again."
         },
         {
           "text": "The target connects automatically using the same entrance keypad, service tree, badge check-in and call-display design as the existing monitor screens. For walk-ins, select a service and then Join queue. If no operators are assigned or a slot is full, follow the displayed explanation. The terminal cannot browse the guest roster."

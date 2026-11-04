@@ -32,7 +32,7 @@ async function device(request: FastifyRequest, reply: FastifyReply, write = fals
       q.name as queue_name, q.monitor_auto_print, q.monitor_qr_scanner, q.timezone, q.monitor_theme, q.monitor_sound
     from queue_device_sessions d join queues_with_content q on q.id=d.queue_id
     join profiles p on p.id=d.approved_by
-    where d.secret_hash=${tokenHash(token)} and d.revoked_at is null and d.expires_at > now()
+    where d.secret_hash=${tokenHash(token)} and d.revoked_at is null and (d.expires_at is null or d.expires_at > now())
       and q.owner_id=d.approved_by and p.token_version=d.token_version`;
   if (!session) {
     reply.code(401).send({ error: 'device_expired' });
@@ -150,6 +150,19 @@ export async function queueDeviceSessionRoutes(app: FastifyInstance) {
       return { sessions };
     },
   );
+  app.patch<{Params:{id:string;sessionId:string};Body:{duration?:string}}>(
+    '/api/queues/:id/device-sessions/:sessionId', {preHandler:app.requireAuth}, async(request,reply)=>{
+      if (![request.params.id,request.params.sessionId].every(id=>uuid.test(id))) return reply.code(404).send({error:'not_found'});
+      const duration=request.body?.duration;
+      if (!duration || !['7','30','never'].includes(duration)) return reply.code(400).send({error:'invalid_duration'});
+      const [session]=await sql`update queue_device_sessions d set expires_at=case when ${duration}='never' then null else greatest(now(),coalesce(d.expires_at,now())) + (${duration==='30'?30:7} * interval '1 day') end
+        from queues q, profiles p where d.id=${request.params.sessionId} and d.queue_id=${request.params.id}
+        and q.id=d.queue_id and q.owner_id=${request.userId} and d.approved_by=q.owner_id
+        and p.id=q.owner_id and p.token_version=d.token_version
+        and d.revoked_at is null and (d.expires_at is null or d.expires_at>now()) returning d.id,d.expires_at`;
+      if (!session) return reply.code(403).send({error:'device_unavailable'});
+      return {session};
+    });
   app.delete<{ Params: { id: string; sessionId: string } }>(
     '/api/queues/:id/device-sessions/:sessionId',
     { preHandler: app.requireAuth },

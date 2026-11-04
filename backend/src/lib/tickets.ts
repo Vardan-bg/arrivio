@@ -365,7 +365,7 @@ export async function registerWalkin(
       if (deviceOperation) {
         const [session] =
           await tx`select id from queue_device_sessions where id=${deviceOperation.sessionId}
-          and queue_id=${queueId} and approved_by=${staffUserId} and revoked_at is null and expires_at>now() for update`;
+          and queue_id=${queueId} and approved_by=${staffUserId} and revoked_at is null and (expires_at is null or expires_at>now()) for update`;
         if (!session) return { ok: false, code: 'forbidden', error: 'Device access ended' };
         const [prior] = await tx`select service_id, ticket_id from queue_device_operations
           where session_id=${deviceOperation.sessionId} and operation_key=${deviceOperation.key}`;

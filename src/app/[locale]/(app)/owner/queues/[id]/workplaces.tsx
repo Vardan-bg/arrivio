@@ -14,6 +14,7 @@ import {
   getPairedDevices,
   approveDevicePairing,
   revokePairedDevice,
+  extendPairedDevice,
   type PairedDevice,
   type DeviceScope,
 } from '@/lib/api/queue-devices';
@@ -198,9 +199,7 @@ export default function WorkplacesScreen() {
               <LaunchCard key={session.id} title={session.name}>
                 <ThemedText>{t(`launch.device.scope.${session.scope}`)}</ThemedText>
                 <ThemedText type="small">
-                  {t('launch.device.expires', {
-                    date: new Date(session.expires_at).toLocaleString(),
-                  })}
+                  {session.expires_at ? t('launch.device.expires', {date:new Date(session.expires_at).toLocaleString()}) : t('launch.device.unlimited')}
                 </ThemedText>
                 <ThemedText type="small">
                   {session.last_seen_at
@@ -209,15 +208,18 @@ export default function WorkplacesScreen() {
                       })
                     : t('launch.device.notSeen')}
                 </ThemedText>
-                {session.revoked_at || Date.parse(session.expires_at) <= now ? (
+                {session.revoked_at || (session.expires_at !== null && Date.parse(session.expires_at) <= now) ? (
                   <ThemedText>{t('launch.device.ended')}</ThemedText>
                 ) : (
+                  <LaunchActions>
+                  {(['7','30','never'] as const).filter(duration=> duration !== 'never' || session.expires_at !== null).map(duration=><Button key={duration} title={t(`launch.device.extend.${duration}`)} variant="secondary" disabled={busy} onPress={()=>void run(()=>extendPairedDevice(id,session.id,duration))} />)}
                   <Button
                     title={t('launch.device.revoke')}
                     variant="secondary"
                     disabled={busy}
                     onPress={() => void run(() => revokePairedDevice(id, session.id))}
                   />
+                  </LaunchActions>
                 )}
               </LaunchCard>
             ))}

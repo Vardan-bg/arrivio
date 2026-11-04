@@ -6,7 +6,7 @@ export type PairedDevice = {
   name: string;
   scope: DeviceScope;
   created_at: string;
-  expires_at: string;
+  expires_at: string | null;
   last_seen_at: string | null;
   revoked_at: string | null;
 };
@@ -66,3 +66,5 @@ export const deviceWalkIn = (token: string, serviceId: string | undefined, opera
     '/api/device-session/walk-in',
     { token, method: 'POST', body: { serviceId, operationKey } },
   );
+
+export const extendPairedDevice = (id:string,sessionId:string,duration:'7'|'30'|'never') => apiFetch(`/api/queues/${id}/device-sessions/${sessionId}`,{method:'PATCH',body:{duration}});

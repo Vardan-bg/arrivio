@@ -328,6 +328,22 @@ describe('guided launch and scoped device access', () => {
     expect(again.json().ticket.id).toBe(first.json().ticket.id);
     expect(again.json().duplicate).toBe(true);
   });
+  it('allows only the current owner to extend or make live device access unlimited; revoke still wins',async()=>{
+    const token=await paired('terminal');
+    const [session]=await sql`select id,expires_at from queue_device_sessions where secret_hash=${tokenHash(token)}`;
+    const app=await getApp();
+    const update=(duration:string,account=owner.token)=>app.inject({method:'PATCH',url:`/api/queues/${bookingId}/device-sessions/${session.id}`,headers:auth(account),payload:{duration}});
+    expect((await update('never',other.token)).statusCode).toBe(403);
+    expect((await update('invalid')).statusCode).toBe(400);
+    const extended=await update('30');
+    expect(extended.statusCode).toBe(200);
+    expect(Date.parse(extended.json().session.expires_at)).toBeGreaterThan(new Date(session.expires_at).getTime()+29*86400000);
+    expect((await update('never')).json().session.expires_at).toBeNull();
+    expect((await app.inject({url:'/api/device-session',headers:auth(token)})).statusCode).toBe(200);
+    await app.inject({method:'DELETE',url:`/api/queues/${bookingId}/device-sessions/${session.id}`,headers:auth(owner.token)});
+    expect((await update('never')).statusCode).toBe(403);
+    expect((await app.inject({url:'/api/device-session',headers:auth(token)})).statusCode).toBe(401);
+  });
   it('does not count inactive operator assignments as ready', async () => {
     const app = await getApp();
     await sql`update queue_operators set status='inactive' where queue_id=${bookingId} and operator_id=${owner.id}`;

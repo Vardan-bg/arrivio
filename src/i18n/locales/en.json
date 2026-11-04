@@ -3297,7 +3297,13 @@
         "service_required": "Choose a service before joining.",
         "failed": "Could not register this visitor. Please retry or ask a staff member for help."
       },
-      "inactiveLink": "This queue is not active yet. Its public link will work after you activate it in Preparation & launch."
+      "inactiveLink": "This queue is not active yet. Its public link will work after you activate it in Preparation & launch.",
+      "unlimited": "No expiry ? until revoked",
+      "extend": {
+        "7": "Extend by 7 days",
+        "30": "Extend by 30 days",
+        "never": "Make unlimited"
+      }
     },
     "print": {
       "title": "Printer setup assistant",
