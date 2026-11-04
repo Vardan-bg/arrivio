@@ -23,7 +23,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('@/lib/device-session-store', () => ({
   deviceSessionStore: { get: jest.fn().mockResolvedValue('opaque-device-token'), set: jest.fn() },
-  devicePrintPreference: { get: () => false, set: jest.fn() },
+  devicePrintPreference: { get: jest.fn().mockReturnValue(false), set: jest.fn() },
 }));
 jest.mock('@/lib/api/tickets', () => ({ verifyTicket: jest.fn(), registerWalkin: jest.fn() }));
 jest.mock('@/lib/api/queues', () => ({ getQueueById: jest.fn() }));
@@ -79,6 +79,7 @@ const snapshot = () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockParams = {};
+  jest.requireMock('@/lib/device-session-store').devicePrintPreference.get.mockReturnValue(false);
   jest.mocked(getDeviceSnapshot).mockResolvedValue(snapshot());
   jest
     .mocked(deviceCheckIn)
@@ -123,9 +124,11 @@ it('renders the original three-column display without terminal actions', async (
   expect(ui.queryByText('launch.print.title')).toBeNull();
 });
 it('shares the service tree and actually registers the selected Work service', async () => {
+  jest.requireMock('@/lib/device-session-store').devicePrintPreference.get.mockReturnValue(true);
   jest.mocked(getDeviceSnapshot).mockResolvedValue({
     ...snapshot(),
     mode: 'booking',
+    autoPrint: true,
     services: [{ id: 'work', name: 'Work', parent_id: null, sort_order: 0 }],
   });
   jest.mocked(deviceWalkIn).mockResolvedValue({
@@ -148,6 +151,8 @@ it('shares the service tree and actually registers the selected Work service', a
   expect(ui.getByRole('radio', { name: 'Work', checked: true })).toBeTruthy();
   await fireEvent.press(ui.getByText('queue.join'));
   await ui.findByText('A002');
+  expect(printReceipt).toHaveBeenCalledTimes(1);
+  expect(ui.queryByText('launch.print.reprint')).toBeNull();
   expect(deviceWalkIn).toHaveBeenCalledWith(
     'opaque-device-token',
     'work',

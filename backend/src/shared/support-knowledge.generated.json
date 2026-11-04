@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "2e69c4cc361438c9aefe5d978485d60a1f9a357361009748b263b04f2014d55e",
-  "contentRevision": "6000993350e44d04952030bdf4d17fe46bea09fe946f30a7839a2a6dae037b09",
+  "sourceRevision": "7d178e773274ca53836e654d33a0bfd83eb28d8f50cbf2666a06feaa62e6c0c4",
+  "contentRevision": "00f0ebad79f2cceb3b0ad02d52380f64e4a9cef5f9827737b98477d55b730b4a",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -2120,7 +2120,7 @@
           "text": "Choose System print dialog to set paper and use the existing printer controls. A normal browser opens its print dialog; iOS can select a supported system printer; Android depends on its printing service and driver."
         },
         {
-          "text": "Print a TEST document and inspect the physical paper. Mark the printed-test check only after seeing it. This is a check reported by you, not an automatic printer-health signal."
+          "text": "Print a TEST document and inspect the physical paper. The app cannot automatically verify the physical result or printer health."
         },
         {
           "text": "After an admission, use Print / reprint document if printing failed. Do not register or admit the person again just to print."

@@ -110,16 +110,16 @@
       "note": "Verified two workflows, role/device separation, optional hardware and four-step local examples without mutations."
     },
     "connect-workplace-device": {
-      "revision": "80919fe4bb2789067c0a7c3f3dc57d7048c138b19131f725fadff1bb36ea01d1",
-      "note": "Reviewed seven-day default, additive 7/30-day extension and null unlimited expiry; revoked and expired sessions cannot be reactivated. Updated instructions."
+      "revision": "76746e3d09e89f86bc4ba6ccd087fc078829620f4066becf3af456e947e24a0c",
+      "note": "Shared terminal now shows manual receipt printing only when automatic printing was skipped or failed; device pairing unchanged."
     },
     "configure-workplace-printing": {
-      "revision": "1e5ac3cc8549e38eff1eefe763c016748a2fec752a7fe621b112f9763069cd36",
-      "note": "Saved print choice is restored without assistant reset; skipped automatic prints explain both device and owner settings, with manual print on issued ticket."
+      "revision": "08a7a1959d99e790711fb73a5e18658178b7be5ff7c44097098925d87d725e95",
+      "note": "Removed nonfunctional physical-test checkbox; test printing and setup remain, successful auto printing hides redundant manual receipt button."
     }
   },
   "product": {
-    "revision": "2e69c4cc361438c9aefe5d978485d60a1f9a357361009748b263b04f2014d55e",
-    "note": "Reviewed nullable session expiry across snapshot and transactional walk-in checks, owner-only PATCH and per-device controls. Pairing codes remain ten minutes; revocation and owner/security invalidation remain enforced."
+    "revision": "7d178e773274ca53836e654d33a0bfd83eb28d8f50cbf2666a06feaa62e6c0c4",
+    "note": "Removed manual test-confirmation UI and updated instructions; it never controlled printing. Receipt retry remains for disabled or failed automatic printing."
   }
 }

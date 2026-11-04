@@ -326,7 +326,7 @@ export function WalkinTab({
         </ThemedText>
         {printSkipped ? <ThemedText>{t('launch.print.automaticDisabled')}</ThemedText> : null}
         {printError && <ThemedText accessibilityRole="alert">{printError}</ThemedText>}
-        {(printError || transport) && (
+        {(printError || printSkipped) && (
           <Button
             title={t(printError ? 'queue.printing.retry' : 'launch.print.reprint')}
             variant="secondary"

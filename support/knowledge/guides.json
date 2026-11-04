@@ -2022,7 +2022,7 @@
           "text": "Choose System print dialog to set paper and use the existing printer controls. A normal browser opens its print dialog; iOS can select a supported system printer; Android depends on its printing service and driver."
         },
         {
-          "text": "Print a TEST document and inspect the physical paper. Mark the printed-test check only after seeing it. This is a check reported by you, not an automatic printer-health signal."
+          "text": "Print a TEST document and inspect the physical paper. The app cannot automatically verify the physical result or printer health."
         },
         {
           "text": "After an admission, use Print / reprint document if printing failed. Do not register or admit the person again just to print."

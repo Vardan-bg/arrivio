@@ -27,7 +27,6 @@ export function PrinterAssistant({
   const [method, setMethod] = useState<'none' | 'system' | 'silent'>(
     initialAutomaticPrint ? 'system' : 'none',
   );
-  const [confirmed, setConfirmed] = useState(false);
   const selectedMethod = onAutomaticPrintChange ? (initialAutomaticPrint ? (method === 'silent' ? 'silent' : 'system') : 'none') : method;
   return (
     <View style={{ gap: Spacing.three }}>
@@ -58,7 +57,6 @@ export function PrinterAssistant({
             accessibilityState={{ checked: selectedMethod === value }}
             onPress={() => {
               setMethod(value as typeof method);
-              setConfirmed(false);
               onAutomaticPrintChange?.(value !== 'none');
             }}
           />
@@ -73,16 +71,7 @@ export function PrinterAssistant({
             badges={badges}
             showLaunchers={selectedMethod === 'silent'}
             deviceScope={deviceScope}
-            onSettingsChange={() => setConfirmed(false)}
           />
-          <Button
-            title={t(confirmed ? 'launch.print.confirmed' : 'launch.print.confirm')}
-            variant="secondary"
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: confirmed }}
-            onPress={() => setConfirmed(!confirmed)}
-          />
-          <ThemedText type="small">{t('launch.print.selfReported')}</ThemedText>
           {selectedMethod === 'silent' ? (
             <>
               <ThemedText>{t('launch.print.silentHint')}</ThemedText>
