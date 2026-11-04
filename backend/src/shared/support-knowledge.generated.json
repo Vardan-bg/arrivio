@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "efead5f85db8c6ea30c7ed64d053210572ccf428d3a4a7dce3dc5da80e87c58b",
-  "contentRevision": "fb2d7f949961218fe6da28312020e0d3c15aaa4874ec9ded3e4c0b33aa173b0c",
+  "sourceRevision": "57baaf6f5dc08acbcb3641a359c613e478103e3361cc6a99dc941e27d69979b2",
+  "contentRevision": "1180d54524db6528764a05827f8effc5158aa84b1095655c20e932551af85246",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -725,7 +725,7 @@
           "text": "A paired entrance terminal or call display is a restricted device session, separate from a person's account. The terminal verifies codes and performs supported admission operations. The call display receives ticket numbers and statuses only. Staff use their own accounts; organizers can revoke each paired device without signing out everyone."
         },
         {
-          "text": "Before calling a visitor or starting service, operators must start a shift for that organization or standalone queue and keep it available. If another workplace has an unfinished shift, the shift panel offers End previous shift; finish active service there before ending it, then start the intended shift. Calling and starting service are unavailable off shift or while paused. Starting a new shift automatically closes an unfinished shift older than 24 hours, provided no service is still active. This happens during the start request; no background job is needed. A newer shift must be ended explicitly."
+          "text": "Before calling a visitor or starting service, operators must start a shift for that organization or standalone queue and keep it available. If another workplace has an unfinished shift, the shift panel offers End previous shift; finish active service there before ending it, then start the intended shift. Calling and starting service are unavailable off shift or while paused. Starting a new shift automatically closes an unfinished shift from an earlier calendar day in the queue?s time zone, provided no service is still active. This happens during the start request; no background job is needed. A shift from the same local calendar day must be ended explicitly. Earlier-day shifts do not authorize new calls or service starts; completing existing service remains possible."
         }
       ],
       "outcome": "Are you looking to make a booking or run bookings and events?",

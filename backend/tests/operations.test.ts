@@ -490,27 +490,40 @@ describe('Operations Room foundation', () => {
       await request('POST', url() + '/shift', ownerToken, { action: 'end' });
     } else expect(shift).toBeNull();
   });
-  it('replaces a shift older than 24 hours on start, but never interrupts active service', async () => {
+  it('rolls shifts over by the queue-local date even before 24 hours, without interrupting service', async () => {
     const actor = await createUser(`stale-shift-${Date.now()}@attndio.test`, { isOwner: true });
     ids.userIds.push(actor.id);
     const token = await login(actor.email);
     const first = await createQueue(null, actor.id, { name: 'Previous workplace', mode: 'queue' });
     const second = await createQueue(null, actor.id, { name: 'New workplace', mode: 'queue' });
     ids.queueIds.push(first.id, second.id);
+    const [zone] =
+      await sql`select name from pg_timezone_names where name like 'Etc/GMT%' and extract(hour from now() at time zone name)=0 limit 1`;
+    await sql`update queues set timezone=${zone.name} where id in (${first.id},${second.id})`;
     const [old] =
-      await sql`insert into operator_shifts(queue_id,operator_id,started_at) values(${first.id},${actor.id},now()-interval '2 days') returning id,started_at`;
+      await sql`insert into operator_shifts(queue_id,operator_id,started_at) values(${first.id},${actor.id},now()-interval '2 hours') returning id,started_at`;
     await sql`insert into operator_availability(shift_id,started_at) values(${old.id},${old.started_at})`;
     const path = `/api/queues/${second.id}/operations/shift`;
     expect((await request('GET', path, token)).json().otherShift).toMatchObject({
       stale: true,
       serving: false,
     });
+    expect(
+      (await request('GET', `/api/queues/${first.id}/operations/shift`, token)).json().shift,
+    ).toBeNull();
+    await sql`update operator_shifts set started_at=now() where id=${old.id}`;
     const [ticket] =
       await sql`insert into tickets(queue_id,user_id) values(${first.id},null) returning id`;
     expect(
       (await request('POST', `/api/tickets/${ticket.id}/status`, token, { status: 'in_progress' }))
         .statusCode,
     ).toBe(200);
+    await sql`update operator_shifts set started_at=now()-interval '2 hours' where id=${old.id}`;
+    const previousDayCall = await request('POST', `/api/tickets/${ticket.id}/status`, token, {
+      status: 'called',
+    });
+    expect(previousDayCall.statusCode).toBe(409);
+    expect(previousDayCall.json().error).toBe('shift_required');
     expect((await request('POST', path, token, { action: 'start' })).json().error).toBe(
       'operator_serving',
     );

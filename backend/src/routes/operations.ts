@@ -27,9 +27,10 @@ export async function operationsRoutes(app: FastifyInstance) {
         if (!uuid.test(req.params.orgId)) return reply.code(400).send({ error: 'invalid_org' });
         const [queue] =
           scope === 'queues'
-            ? await sql`select organization_id from queues where id=${req.params.orgId}`
+            ? await sql`select organization_id,timezone from queues where id=${req.params.orgId}`
             : [];
         const orgId = scope === 'orgs' ? req.params.orgId : (queue?.organization_id ?? null);
+        const timezone = queue?.timezone ?? 'UTC';
         if (
           !(scope === 'orgs'
             ? await getOrgRole(req.params.orgId, req.userId)
@@ -39,10 +40,11 @@ export async function operationsRoutes(app: FastifyInstance) {
         const [shift] =
           await sql`select s.*, exists(select 1 from operator_availability a where a.shift_id=s.id and a.ended_at is null) available,
           exists(select 1 from operations_service_sessions ss where ss.operator_id=s.operator_id and ss.ended_at is null) serving
-        from operator_shifts s where (org_id=${orgId} or (org_id is null and queue_id=${req.params.orgId})) and operator_id=${req.userId} and ended_at is null`;
+        from operator_shifts s where (org_id=${orgId} or (org_id is null and queue_id=${req.params.orgId})) and operator_id=${req.userId} and ended_at is null
+          and (s.started_at at time zone ${timezone})::date=(now() at time zone ${timezone})::date`;
         const [other] = shift
           ? []
-          : await sql`select s.id,s.org_id,s.queue_id,s.started_at < now() - interval '24 hours' stale,
+          : await sql`select s.id,s.org_id,s.queue_id,(s.started_at at time zone ${timezone})::date < (now() at time zone ${timezone})::date stale,
           exists(select 1 from operations_service_sessions ss where ss.operator_id=s.operator_id and ss.ended_at is null) serving
           from operator_shifts s where operator_id=${req.userId} and ended_at is null limit 1`;
         return {
@@ -73,9 +75,10 @@ export async function operationsRoutes(app: FastifyInstance) {
         // End/pause remain possible after membership removal; never strand an open shift.
         const [queue] =
           scope === 'queues'
-            ? await sql`select organization_id from queues where id=${scopeId}`
+            ? await sql`select organization_id,timezone from queues where id=${scopeId}`
             : [];
         const orgId = scope === 'orgs' ? scopeId : (queue?.organization_id ?? null);
+        const timezone = queue?.timezone ?? 'UTC';
         const queueId = orgId ? null : scopeId;
         const role =
           scope === 'orgs'
@@ -88,7 +91,7 @@ export async function operationsRoutes(app: FastifyInstance) {
         const result = await sql.begin(async (tx) => {
           await tx`select pg_advisory_xact_lock(hashtextextended(${`shift:${req.userId}`},0))`;
           const [activeShift] =
-            await tx`select *, started_at < now() - interval '24 hours' stale from operator_shifts where operator_id=${req.userId} and ended_at is null for update`;
+            await tx`select *, (started_at at time zone ${timezone})::date < (now() at time zone ${timezone})::date stale from operator_shifts where operator_id=${req.userId} and ended_at is null for update`;
           let shift: typeof activeShift | undefined = activeShift;
           if (action === 'start' && shift?.stale) {
             const [serving] =
