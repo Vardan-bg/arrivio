@@ -1,6 +1,6 @@
 import { DarkTheme, DefaultTheme, Slot, ThemeProvider as NavThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { Platform } from 'react-native';
+import { ScrollView, Platform } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AuthProvider } from '@/contexts/auth';
@@ -9,6 +9,9 @@ import { SupportBubble } from '@/components/support-bubble';
 import { LocaleProvider } from '@/contexts/locale';
 import { LoadingBar } from '@/components/loading-bar';
 import { LocationProvider } from '@/contexts/location';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { CookieConsentProvider } from '@/contexts/cookie-consent';
+import { CookieConfirmation } from '@/components/cookie-confirmation';
 import { RegionConfirmation } from '@/components/region-confirmation';
 import { ThemeProvider, useThemeContext } from '@/contexts/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -60,15 +63,36 @@ function RootLayout() {
     <ThemeProvider>
       <AuthProvider>
         <LocaleProvider>
-          <SupportProvider>
-            <LocationProvider>
-              <AnimatedSplashOverlay />
-              <RootLayoutInner />
-              <RegionConfirmation />
-              <LoadingBar />
-              <SupportBubble />
-            </LocationProvider>
-          </SupportProvider>
+          <CookieConsentProvider>
+            <SupportProvider>
+              <LocationProvider>
+                <AnimatedSplashOverlay />
+                <RootLayoutInner />
+                <SafeAreaView
+                  pointerEvents="box-none"
+                  edges={['left', 'right', 'bottom']}
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    bottom: 8,
+                    maxHeight: '80%',
+                    zIndex: 1100,
+                  }}
+                >
+                  <ScrollView
+                    contentContainerStyle={{ alignItems: 'center', gap: 8, paddingHorizontal: 8 }}
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    <RegionConfirmation />
+                    <CookieConfirmation />
+                  </ScrollView>
+                </SafeAreaView>
+                <LoadingBar />
+                <SupportBubble />
+              </LocationProvider>
+            </SupportProvider>
+          </CookieConsentProvider>
         </LocaleProvider>
       </AuthProvider>
     </ThemeProvider>

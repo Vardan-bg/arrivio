@@ -41,9 +41,14 @@
         "src/lib/support-route.ts",
         "src/contexts/support.tsx",
         "src/components/support-bubble.tsx",
-        "supabase/migrations/20261105000400_support_chat_identities.sql"
+        "supabase/migrations/20261105000400_support_chat_identities.sql",
+        "src/contexts/cookie-consent.tsx",
+        "src/components/cookie-confirmation.tsx"
       ],
       "steps": [
+        {
+          "text": "On the website, choose Allow support chat in Cookie settings before using support. Only necessary keeps the chat disabled. You can reopen Cookie settings from the page footer and change your choice. Withdrawing permission hides support and reloads the page; existing browser data and remote conversations are not deleted."
+        },
         {
           "text": "Sign in to the same account on each device to continue the same support conversation. Signing out disconnects that account's chat from the device without deleting its remote history. Signing back in restores it. Switching to another account switches to that account's own chat history. For signed-in accounts, the account email is supplied to support automatically and reapplied after the web chat finishes restoring its session, so you do not need to enter it again. Signing out or switching accounts clears the previous email before another session is shown."
         },
@@ -524,7 +529,9 @@
         "src/contexts/location.tsx",
         "src/app/[locale]/news/[id].tsx",
         "src/components/share-row.tsx",
-        "src/app/[locale]/events/[id].tsx"
+        "src/app/[locale]/events/[id].tsx",
+        "src/contexts/cookie-consent.tsx",
+        "src/components/cookie-confirmation.tsx"
       ],
       "steps": [
         {
@@ -559,6 +566,9 @@
         },
         {
           "text": "Independent articles about external events appear in the regular event sections and category/date/city filters, using the same cards as attendance events. They have no price labels or participant counters and no booking, RSVP or attendance passes on attnd.io. Source-supported prices may appear in their prose. Use the source link to confirm details; a country alone is sufficient as the location."
+        },
+        {
+          "text": "On the website, the cookie prompt lets you keep only necessary storage or allow optional support chat. Cookie and location prompts share the same card style and stack without overlapping. Cookie settings in the page footer lets you change your choice later. Necessary storage remains enabled; advertising and analytics cookies are not used."
         }
       ],
       "outcome": "What would you like to use it for?",
@@ -677,7 +687,7 @@
           "text": "Customers use attnd.io to find services or events, book an available appointment, or RSVP to an event."
         },
         {
-          "text": "Owners create and manage their bookings or attendance events and invite operators to help. Operators work with the queues or events assigned to them."
+          "text": "Owners create and manage their bookings or attendance events and invite operators to help. Operators work with the queues or events assigned to them. During creation, Add me as an operator gives the owner an active assignment and the operator role. It starts selected for direct-link or unlisted queues and can be cleared; listed organization queues start with it cleared."
         },
         {
           "text": "An account with an owner or operator role can also use the customer area. Being an owner does not stop you from booking a visit for yourself."
@@ -806,6 +816,9 @@
         },
         {
           "text": "Complete the details and schedule steps. Booking uses opening hours and slot settings; attendance uses event dates and times."
+        },
+        {
+          "text": "In the settings step, use {label:queue.addSelfAsOperator} to work in the queue yourself while keeping owner permissions. It is selected by default for direct-link queues and queues outside public listings. Clear it if you will only manage the queue. Listed queues belonging to a confirmed organization start with it cleared."
         },
         {
           "text": "Review the details and sharing options, then choose {label:queue.create}."

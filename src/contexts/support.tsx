@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, type PropsWithChildren } from 'react';
+import { useCookieConsent } from '@/contexts/cookie-consent';
 import { useAuth } from '@/contexts/auth';
 import { supportChat } from '@/lib/support-chat';
 import { createSupportSession } from '@/lib/support-session';
@@ -15,7 +16,8 @@ export function SupportProvider({ children }: PropsWithChildren) {
   const { i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const accountId = user?.id ?? null;
-  const enabled = supportEnabledOnRoute(usePathname());
+  const { supportAllowed, reopen } = useCookieConsent();
+  const enabled = supportEnabledOnRoute(usePathname()) && supportAllowed;
   useEffect(() => {
     if (!enabled) {
       session.hide();
@@ -41,7 +43,9 @@ export function SupportProvider({ children }: PropsWithChildren) {
 
   return (
     <SupportContext.Provider
-      value={(locale) => (enabled ? session.open(accountId, locale) : Promise.resolve())}
+      value={(locale) =>
+        enabled ? session.open(accountId, locale) : (reopen(), Promise.resolve())
+      }
     >
       {children}
     </SupportContext.Provider>

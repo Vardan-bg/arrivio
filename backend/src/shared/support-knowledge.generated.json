@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "dcb2354f38bd171a97f9c2f6c05dfdb5a4ccf5bc019c6a65c6ff1ad275d2e3b7",
-  "contentRevision": "9849ec3eafad51070e5ac882dbc5bc32fe8de80da4fa2a6aa70d84f628c9a1f2",
+  "sourceRevision": "0b8d7202b29601464d75f4c2a29e342cfb59e622a48cc5f3567df533444467be",
+  "contentRevision": "1e0cac59cef5bc7c4cd3eeb0f9e333420a8d42190e9a32df655547f4a606ea1a",
   "coverage": {
     "approvedGuides": 26,
     "discoveredPages": 81
@@ -39,6 +39,9 @@
       "prerequisites": [],
       "steps": [
         {
+          "text": "On the website, choose Allow support chat in Cookie settings before using support. Only necessary keeps the chat disabled. You can reopen Cookie settings from the page footer and change your choice. Withdrawing permission hides support and reloads the page; existing browser data and remote conversations are not deleted."
+        },
+        {
           "text": "Sign in to the same account on each device to continue the same support conversation. Signing out disconnects that account's chat from the device without deleting its remote history. Signing back in restores it. Switching to another account switches to that account's own chat history. For signed-in accounts, the account email is supplied to support automatically and reapplied after the web chat finishes restoring its session, so you do not need to enter it again. Signing out or switching accounts clears the previous email before another session is shown."
         },
         {
@@ -54,7 +57,9 @@
       "evidence": [
         "backend/src/lib/support-chat-identity.ts",
         "backend/src/routes/crisp-bot.ts",
+        "src/components/cookie-confirmation.tsx",
         "src/components/support-bubble.tsx",
+        "src/contexts/cookie-consent.tsx",
         "src/contexts/support.tsx",
         "src/lib/support-account-sync.ts",
         "src/lib/support-chat.ts",
@@ -559,6 +564,9 @@
         },
         {
           "text": "Independent articles about external events appear in the regular event sections and category/date/city filters, using the same cards as attendance events. They have no price labels or participant counters and no booking, RSVP or attendance passes on attnd.io. Source-supported prices may appear in their prose. Use the source link to confirm details; a country alone is sufficient as the location."
+        },
+        {
+          "text": "On the website, the cookie prompt lets you keep only necessary storage or allow optional support chat. Cookie and location prompts share the same card style and stack without overlapping. Cookie settings in the page footer lets you change your choice later. Necessary storage remains enabled; advertising and analytics cookies are not used."
         }
       ],
       "outcome": "What would you like to use it for?",
@@ -574,10 +582,12 @@
         "src/app/[locale]/features.tsx",
         "src/app/[locale]/index.tsx",
         "src/app/[locale]/news/[id].tsx",
+        "src/components/cookie-confirmation.tsx",
         "src/components/editorial-feed.tsx",
         "src/components/location-chip.tsx",
         "src/components/region-confirmation.tsx",
         "src/components/share-row.tsx",
+        "src/contexts/cookie-consent.tsx",
         "src/contexts/location.tsx",
         "src/i18n/locales/en.json",
         "src/lib/public/discovery.ts",
@@ -684,7 +694,7 @@
           "text": "Customers use attnd.io to find services or events, book an available appointment, or RSVP to an event."
         },
         {
-          "text": "Owners create and manage their bookings or attendance events and invite operators to help. Operators work with the queues or events assigned to them."
+          "text": "Owners create and manage their bookings or attendance events and invite operators to help. Operators work with the queues or events assigned to them. During creation, Add me as an operator gives the owner an active assignment and the operator role. It starts selected for direct-link or unlisted queues and can be cleared; listed organization queues start with it cleared."
         },
         {
           "text": "An account with an owner or operator role can also use the customer area. Being an owner does not stop you from booking a visit for yourself."
@@ -826,6 +836,9 @@
           "text": "Complete the details and schedule steps. Booking uses opening hours and slot settings; attendance uses event dates and times."
         },
         {
+          "text": "In the settings step, use Add me as an operator to work in the queue yourself while keeping owner permissions. It is selected by default for direct-link queues and queues outside public listings. Clear it if you will only manage the queue. Listed queues belonging to a confirmed organization start with it cleared."
+        },
+        {
           "text": "Review the details and sharing options, then choose Create Queue."
         }
       ],
@@ -841,7 +854,8 @@
       "labels": {
         "queue.create": "Create Queue",
         "queue.modeBooking": "Scheduled Booking",
-        "queue.modeAttendance": "Attendance / Check-in"
+        "queue.modeAttendance": "Attendance / Check-in",
+        "queue.addSelfAsOperator": "Add me as an operator"
       },
       "evidence": [
         "src/app/[locale]/(app)/owner/_layout.tsx",

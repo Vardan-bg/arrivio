@@ -8,6 +8,20 @@
 
 Legend: each task lists **files** to touch and **acceptance** where useful.
 
+- [x] **Cookie consent (web):** add a localized cookie consent prompt with a link
+  to the cookie policy and persist the visitor's choice. Review actual cookie
+  and storage usage; gate any optional tracking on consent and allow the visitor
+  to change the choice later. Acceptance: the saved choice survives reloads;
+  optional tracking respects acceptance, rejection, and subsequent changes.
+
+- [x] **Queue creation ? owner as operator:** add an optional "Add me as an
+  operator" checkbox to the queue creation wizard. When selected, assign the
+  signed-in owner as an operator of the newly created queue, preserving owner
+  permissions. Selected by default for direct-link/unlisted queues; listed
+  organization queues default to unselected. Acceptance: selected creates one operator assignment; unselected
+  creates none; retries cannot duplicate assignments; the owner can open the
+  operator workflow for that queue. Cover both choices with regression tests.
+
 - [x] **What-if — uneven work without waiting**: independent, guarded balance
   objective; bounded joint category changes; actual/current/trial workload and
   added/removed category chips in one operator report/editor. Same attendance,

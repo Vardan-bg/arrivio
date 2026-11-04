@@ -39,6 +39,7 @@ export type CreateQueueInput = EntityContent &
   > & {
     /** Attendance mode only: the whole date schedule lands with the queue. */
     occurrences?: CreateQueueOccurrenceInput[];
+    add_self_as_operator?: boolean;
   };
 
 /**

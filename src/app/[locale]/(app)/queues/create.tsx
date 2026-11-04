@@ -98,7 +98,7 @@ function SectionCard({ title, children }: { title?: string; children: ReactNode 
 export default function CreateQueueScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const { locale, languages } = useLocale();
   const location = useOptionalLocation()?.location;
   const { orgId } = useLocalSearchParams<{ orgId?: string }>();
@@ -118,6 +118,8 @@ export default function CreateQueueScreen() {
   const [mode, setMode] = useState<QueueMode | null>(null);
   const modeCfg = getQueueModeConfig(mode);
 
+  const [operatorChoice, setAddSelfAsOperator] = useState<boolean | null>(null);
+  const addSelfAsOperator = operatorChoice ?? (scope === 'direct' || org?.status !== 'confirmed');
   const [autoPrint, setAutoPrint] = useState(false);
   const [qrScanner, setQrScanner] = useState(false);
 
@@ -344,6 +346,7 @@ export default function CreateQueueScreen() {
         longitude: parseFloat(longitude),
         working_hours: buildWorkingHoursJson() as any,
         default_locale: knownLocale,
+        add_self_as_operator: addSelfAsOperator,
         monitor_auto_print: autoPrint,
         monitor_qr_scanner: qrScanner,
         ...(occurrences.length > 0 ? { occurrences } : {}),
@@ -358,6 +361,7 @@ export default function CreateQueueScreen() {
       setLoading(false);
       return;
     }
+    if (addSelfAsOperator) await refreshProfile();
     createQueueMonitor(queue.id).catch(() => {});
     // Queue the (unmetered, text-API) translations and leave immediately: the
     // job row itself is the pending marker and the manage screen renders the
@@ -814,6 +818,36 @@ export default function CreateQueueScreen() {
             )}
 
             <SectionCard title={t('queue.monitor')}>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityLabel={t('queue.addSelfAsOperator')}
+                accessibilityState={{ checked: addSelfAsOperator }}
+                aria-checked={addSelfAsOperator}
+                onPress={() => setAddSelfAsOperator(!addSelfAsOperator)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: Spacing.two,
+                  minHeight: 44,
+                }}
+              >
+                <ThemedText
+                  style={{
+                    borderWidth: 1,
+                    borderColor: theme.buttonBorder,
+                    borderRadius: 5,
+                    width: 26,
+                    height: 26,
+                    textAlign: 'center',
+                    backgroundColor: addSelfAsOperator ? theme.primary : 'transparent',
+                    color: addSelfAsOperator ? theme.textOnPrimary : theme.buttonText,
+                  }}
+                  accessible={false}
+                >
+                  {addSelfAsOperator ? '?' : ''}
+                </ThemedText>
+                <ThemedText style={{ flex: 1 }}>{t('queue.addSelfAsOperator')}</ThemedText>
+              </Pressable>
               <QueueQrScannerSetting
                 enabled={qrScanner}
                 onChange={setQrScanner}

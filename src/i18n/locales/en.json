@@ -964,7 +964,8 @@
       "launcherSetup": "Run this first. It opens the monitor sign-in in a normal window. Sign in, choose the printer and paper, print a test, then close the window.",
       "launcherRun": "Run this after Setup. It opens the monitor sign-in and continues to the fullscreen console; automatic printing uses the configured printer.",
       "launcherPaper": "Chrome launchers embed this page size and hide headers/footers. Firefox uses the printer and paper chosen once in Setup."
-    }
+    },
+    "addSelfAsOperator": "Add me as an operator"
   },
   "locationPicker": {
     "useCurrent": "📍 Use current location",
@@ -2916,7 +2917,7 @@
           },
           "s3": {
             "heading": "Optional support chat (Crisp)",
-            "body": "The support chat is provided by Crisp. The chat is loaded only when you choose to open support. Crisp may set cookies or local storage to keep the conversation, remember the session and prevent abuse. If you do not open the chat, those support cookies are not created by attnd.io.\n\nCrisp's own privacy and cookie terms apply to the chat service. Do not send passwords, card numbers, recovery codes or other secrets in chat."
+            "body": "The optional support chat is provided by Crisp. On the web, it loads only after you choose Allow support chat in Cookie settings. Choosing Only necessary keeps it disabled. Crisp may set cookies or local storage to keep the conversation, remember the session and prevent abuse.\n\nYou can change your choice using Cookie settings in the page footer. Withdrawing permission hides the chat and reloads the page to stop its running code. Previously stored Crisp data may remain until you clear it in your browser; withdrawal does not delete conversations already held by Crisp.\n\nCrisp's own privacy and cookie terms apply. Do not send passwords, card numbers, recovery codes or other secrets in chat."
           },
           "s4": {
             "heading": "Payments (Ameria)",
@@ -2928,7 +2929,7 @@
           },
           "s6": {
             "heading": "Managing storage",
-            "body": "You can clear or block cookies and site data in your browser settings. Blocking strictly necessary storage may prevent sign-in or other features from working. To avoid Crisp storage, do not open the support chat. To end a payment session, return to attnd.io or close the payment page."
+            "body": "Use Cookie settings in the page footer to allow optional support chat or choose Only necessary. Necessary storage stays enabled. Your choice is saved in this browser; clearing site data or an updated cookie notice may ask you again.\n\nYou can also clear or block cookies and site data in your browser settings. Blocking necessary storage may prevent sign-in or other features from working. To end a payment session, return to attnd.io or close the payment page."
           },
           "s7": {
             "heading": "Changes and contact",
@@ -3118,5 +3119,12 @@
     "catalogTitle": "Catalog prices",
     "catalogHint": "Base monthly USD price before regional bands, overrides and discounts. A change applies to future quotes; an open checkout is re-quoted.",
     "saveCatalog": "Save catalog prices"
+  },
+  "cookies": {
+    "title": "Your cookie preferences",
+    "description": "We use necessary storage for sign-in, preferences and your selected area. Optional support chat uses Crisp cookies and storage. We do not use advertising or analytics cookies.",
+    "necessary": "Only necessary",
+    "allowSupport": "Allow support chat",
+    "settings": "Cookie settings"
   }
 }

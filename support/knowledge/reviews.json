@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guides": {
     "create-booking-or-event": {
-      "revision": "ab7929b3bf3e7e0c4e7396dc76c8f5d6a02049ab9f0ad4780f87478d8bec147b",
-      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
+      "revision": "6af227a0b2724053dc1e943889adea3fd64cb34f27a614105df81e8b1ddd95b5",
+      "note": "Verified default self-assignment for direct and unlisted scopes, manual override and atomic creation."
     },
     "find-management-page": {
       "revision": "d502dc4781dbb4a4007bde5537cd82a751a8884906b54a0e63f73f7b12a2bfd4",
@@ -26,16 +26,16 @@
       "note": "Reviewed: the booking steps and the book-now entry are unchanged; the share controls sit elsewhere on the queue page."
     },
     "app-overview": {
-      "revision": "b1877e7cfc4355fd0db0b1a21d0300fdcb1dd00c720b79f50f1e6db9f3b9094b",
-      "note": "Reviewed final region initialization, including stored choices resolving after an explicit action: the prompt still offers confirmation, GPS or map without guessing a region, and the home feed remains worldwide until confirmation. Header and category CSS preserve the documented navigation and discovery behavior."
+      "revision": "aa1ae108135601bdf71345d7eae7b9f2b20f381a351e066ee27856958df0017c",
+      "note": "Reviewed stacked prompts, storage choice, footer settings and absence of advertising cookies against implementation."
     },
     "booking-and-attendance": {
-      "revision": "03af986eecaeac6366c60ca2a93abfbc0cb4c7001044d5b85f82918ef623dc08",
-      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
+      "revision": "a6ce15241d0b14a1370b616a2eb3fcd4edf84c519dea1727e93d16f0d4eb6092",
+      "note": "Reviewed creation change: optional staff assignment does not change mode, slot or attendance semantics."
     },
     "app-roles": {
-      "revision": "1e6cdc26df853f2d102c8f7522d7d4be4e13fc6493b4574a32c47a2611a1a125",
-      "note": "Reviewed the cross-cutting accessibility/image-delivery/bundle-size diff; this workflow's entry points, steps, permissions and outcomes are unchanged."
+      "revision": "c0231fae1edfbd685fb99ba4c60cb400ac6372dc5c463c0f5df91416cd85c74a",
+      "note": "Verified transactional active operator assignment, operator profile flag and retained ownership."
     },
     "account-and-booking": {
       "revision": "7b7b23e25360f48acf95fcfcec125f178f41d6fe776837aa1cb3a9467d759084",
@@ -54,16 +54,16 @@
       "note": "Reviewed the home category CSS change: all public links remain in the prerendered DOM, while My places, booking filters and guest management links keep their destinations and behavior."
     },
     "pricing-and-plans": {
-      "revision": "83ee92bc8f8db13b15275ea1c7ceab1e10ccca62b2d9d08acd7d007826556954",
-      "note": "Verified earlier region controls, explicit GPS/manual selection winning over late initialization, and unchanged country-confirmation/payment rules against location regression tests. Passive IP lookup no longer blocks the initial controls, while account synchronization still waits for its initial resolution unless a user acts."
+      "revision": "3698cf309646affbbaa69f078a2168bc075dd7d5e6c6f91b4c663589860a0897",
+      "note": "Location card styling and container changed; region confirmation and pricing behavior remain unchanged."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
       "note": "Reviewed merged synchronization stop and resume; saved language preference behavior remains unchanged."
     },
     "support-history": {
-      "revision": "c28c44276208a809234b6a0fe0b96b6bcbe0561b85664527e1937a9c60beb84e",
-      "note": "Reviewed the support bubble change: only the web launcher position moves above the bottom tabs; chat identity, history continuity and hiding on operator/monitor/embed routes are unchanged."
+      "revision": "eed28539fa27391fdd23dcfa7d45953fb4ff442c49c347a816b86ec6b519064b",
+      "note": "Verified web consent gates automatic chat loading and reopen; withdrawal unloads SDK without claiming deletion."
     },
     "editorial-events": {
       "revision": "8213edaddff39a2d78d11a14bcce396d260a2adaf49ccd0c5a08458118c987e4",
@@ -107,7 +107,7 @@
     }
   },
   "product": {
-    "revision": "dcb2354f38bd171a97f9c2f6c05dfdb5a4ccf5bc019c6a65c6ff1ad275d2e3b7",
-    "note": "Final review confirms CSS and region behavior and the curated public llms/Markdown export. Markdown examples are discovered via the llms index, rather than a static per-entity head link that could become stale on client navigation. Canonical HTML and all roles, support workflows, confirmations and pricing rules remain unchanged."
+    "revision": "0b8d7202b29601464d75f4c2a29e342cfb59e622a48cc5f3567df533444467be",
+    "note": "Reviewed final consent stack spacing (empty prompts leave no padded scroll target), support gating and withdrawal, policy text and transactional owner assignment; updated relevant guides."
   }
 }

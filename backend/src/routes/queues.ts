@@ -59,6 +59,8 @@ export async function queueRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: 'invalid_monitor_auto_print' });
       if (body.monitor_qr_scanner !== undefined && typeof body.monitor_qr_scanner !== 'boolean')
         return reply.code(400).send({ error: 'invalid_monitor_qr_scanner' });
+      if (body.add_self_as_operator !== undefined && typeof body.add_self_as_operator !== 'boolean')
+        return reply.code(400).send({ error: 'invalid_add_self_as_operator' });
       if (!(await isAdmin(request.userId))) {
         const [profile] = await sql<{ is_queue_owner: boolean }[]>`
           select is_queue_owner from profiles where id = ${request.userId}`;
@@ -123,6 +125,12 @@ export async function queueRoutes(app: FastifyInstance) {
                   ${content.address ?? null}, ${content.city ?? null}, ${content.state_region ?? null},
                   ${content.postcode ?? null}, ${content.country ?? null},
                   ${content.country_code ?? null}, ${request.userId})`;
+        if (body.add_self_as_operator === true) {
+          await tx`update profiles set is_operator = true where id = ${request.userId}`;
+          await tx`insert into queue_operators (queue_id, operator_id, invited_by, status)
+            values (${row.id}, ${request.userId}, ${request.userId}, 'active')
+            on conflict (queue_id, operator_id) do nothing`;
+        }
         await insertOccurrences(tx, row.id, prepared.items);
         const [created] = await tx`
           select * from queues_with_content where id = ${row.id}`;

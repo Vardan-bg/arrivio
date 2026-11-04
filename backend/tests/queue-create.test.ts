@@ -95,6 +95,45 @@ describe('queue creation (translations-only content)', () => {
     }
   });
 
+  it.each([true, false])('only assigns the owner when opted in (%s)', async (selected) => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/queues',
+      headers: auth(ownerToken),
+      payload: {
+        name: 'Self operator',
+        mode: 'queue',
+        visibility: 'unlisted',
+        add_self_as_operator: selected,
+      },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const queue = res.json().queue;
+    ids.queueIds.push(queue.id);
+    expect(queue.owner_id).toBe(ownerId);
+    const rows = await sql`select * from queue_operators where queue_id = ${queue.id}`;
+    expect(rows).toHaveLength(selected ? 1 : 0);
+    if (selected) {
+      expect(rows[0].operator_id).toBe(ownerId);
+      expect(rows[0].status).toBe('active');
+      const [profile] = await sql`select is_operator from profiles where id = ${ownerId}`;
+      expect(profile.is_operator).toBe(true);
+    }
+  });
+
+  it.each(['true', 1, null])('rejects invalid self-operator choice %s', async (invalid) => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/queues',
+      headers: auth(ownerToken),
+      payload: { name: 'Invalid', mode: 'queue', add_self_as_operator: invalid },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe('invalid_add_self_as_operator');
+  });
+
   it('refuses a caller who is not a queue owner', async () => {
     const app = await getApp();
     const plain = await createUser(`qc-plain-${Date.now()}@attndio.test`, {});

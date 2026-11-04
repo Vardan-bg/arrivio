@@ -7,7 +7,9 @@ const mockUser = { id: 'owner' };
 jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
 }));
-jest.mock('@/contexts/auth', () => ({ useAuth: () => ({ user: mockUser }) }));
+jest.mock('@/contexts/auth', () => ({
+  useAuth: () => ({ user: mockUser, refreshProfile: jest.fn().mockResolvedValue(undefined) }),
+}));
 jest.mock('@/contexts/locale', () => ({
   useLocale: () => ({ locale: 'en', languages: [{ code: 'en' }] }),
 }));
@@ -126,10 +128,19 @@ it('does not carry attendance capacity into a booking when the owner changes typ
   await fireEvent.press(ui.getByText('common.next'));
   await fireEvent.press(ui.getByText('common.next'));
   expect(ui.queryByText('queue.capacity')).toBeNull();
+  await fireEvent.press(ui.getByLabelText('queue.form.step3'));
+  expect(ui.getByRole('checkbox', { name: 'queue.addSelfAsOperator' })).toBeChecked();
+  await fireEvent.press(ui.getByRole('checkbox', { name: 'queue.addSelfAsOperator' }));
+  await fireEvent.press(ui.getByText('common.next'));
   await fireEvent.press(ui.getByText('queue.create'));
   await waitFor(() =>
     expect(createQueue).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: 'booking', capacity: null, monitor_qr_scanner: false }),
+      expect.objectContaining({
+        mode: 'booking',
+        capacity: null,
+        monitor_qr_scanner: false,
+        add_self_as_operator: false,
+      }),
     ),
   );
 });
@@ -146,6 +157,7 @@ it('creates attendance dates with queue-wide automatic printing and no printer s
   expect(ui.queryByText('queue.workingHours')).toBeNull();
   expect(ui.queryByText('queue.slotConfig')).toBeNull();
   expect(ui.queryByText('queue.printing.chooseAndTest')).toBeNull();
+  expect(ui.getByRole('checkbox', { name: 'queue.addSelfAsOperator' })).toBeChecked();
   const scannerCheckbox = ui.getByRole('checkbox', { name: 'queue.monitorQrScanner' });
   expect(scannerCheckbox).not.toBeChecked();
   await fireEvent.press(scannerCheckbox);
@@ -157,6 +169,7 @@ it('creates attendance dates with queue-wide automatic printing and no printer s
     expect(createQueue).toHaveBeenCalledWith(
       expect.objectContaining({
         mode: 'attendance',
+        add_self_as_operator: true,
         monitor_auto_print: true,
         monitor_qr_scanner: true,
         status: 'active',
@@ -170,6 +183,32 @@ it('creates attendance dates with queue-wide automatic printing and no printer s
             capacity: 25,
           }),
         ]),
+      }),
+    ),
+  );
+});
+
+it('defaults listed organization queues to no operator while preserving an explicit choice', async () => {
+  const ui = await render(<CreateQueueScreen />);
+  await fireEvent.press(ui.getByText('queue.modeBooking'));
+  await fireEvent.changeText(ui.getByLabelText('queue.name'), 'Clinic');
+  await fireEvent.press(ui.getByText('Pick location'));
+  await waitFor(() => expect(ui.getByLabelText('queue.address').props.value).toBe('1 Main Street'));
+  await fireEvent.press(ui.getByText('common.next'));
+  expect(ui.getByRole('checkbox', { name: 'queue.addSelfAsOperator' })).toBeChecked();
+  await fireEvent.press(ui.getByText('common.next'));
+  await fireEvent.press(ui.getByText('queue.scopeOrg'));
+  await fireEvent.press(ui.getByLabelText('queue.form.step3'));
+  expect(ui.getByRole('checkbox', { name: 'queue.addSelfAsOperator' })).not.toBeChecked();
+  await fireEvent.press(ui.getByRole('checkbox', { name: 'queue.addSelfAsOperator' }));
+  await fireEvent.press(ui.getByText('common.next'));
+  await fireEvent.press(ui.getByText('queue.create'));
+  await waitFor(() =>
+    expect(createQueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organization_id: 'org',
+        visibility: 'listed',
+        add_self_as_operator: true,
       }),
     ),
   );

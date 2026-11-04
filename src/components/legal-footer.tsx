@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { useCookieConsent } from '@/contexts/cookie-consent';
 import { PublicLink } from '@/components/public-link';
 import { StoreBadges } from '@/components/store-badges';
 import { ThemedText } from '@/components/themed-text';
@@ -15,6 +17,7 @@ import { lhref } from '@/lib/i18n/href';
  */
 export function LegalFooter({ locale, compact = false }: { locale?: string; compact?: boolean }) {
   const { t } = useTranslation();
+  const { reopen } = useCookieConsent();
   return (
     <View style={[styles.footer, compact && styles.compact]}>
       {compact ? null : <StoreBadges />}
@@ -30,6 +33,9 @@ export function LegalFooter({ locale, compact = false }: { locale?: string; comp
           );
         })}
       </View>
+      {Platform.OS === 'web' ? (
+        <Button variant="ghost" title={t('cookies.settings')} onPress={reopen} />
+      ) : null}
       <ThemedText type="small" themeColor="textSecondary">
         {t('legal.contactLine', { email: LEGAL_CONTACT_EMAIL })}
       </ThemedText>
@@ -45,7 +51,13 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: 'rgba(128,128,128,0.25)',
   },
-  compact: { marginTop: 0, paddingTop: 0, borderTopWidth: 0, gap: Spacing.one, alignItems: 'center' },
+  compact: {
+    marginTop: 0,
+    paddingTop: 0,
+    borderTopWidth: 0,
+    gap: Spacing.one,
+    alignItems: 'center',
+  },
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   linksCompact: {
     justifyContent: 'center',

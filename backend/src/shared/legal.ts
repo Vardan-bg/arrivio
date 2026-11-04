@@ -9,8 +9,8 @@
  */
 export const TERMS_VERSION = '2026-10-31';
 export const PRIVACY_VERSION = '2026-10-31';
-export const COOKIE_VERSION = '2026-10-31';
-export const LEGAL_EFFECTIVE_DATE = '2026-10-31';
+export const COOKIE_VERSION = '2026-11-04';
+export const LEGAL_EFFECTIVE_DATE = '2026-11-04';
 
 function envValue(value: string | undefined, fallback: string): string {
   const trimmed = value?.trim();
