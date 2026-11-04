@@ -373,7 +373,7 @@ export function WalkinTab({
         </Pressable>
       )}
       {assignments.length > 0 ? (
-        <ThemedText type="subtitle">{currentParent?.name ?? t('monitor.chooseService')}</ThemedText>
+        <ThemedText style={{fontSize:18,lineHeight:26,fontWeight:'600'}}>{currentParent?.name ?? t('monitor.chooseService')}</ThemedText>
       ) : null}
       {levelItems.map((a) => {
         const isLeaf = !hasChildren(a);

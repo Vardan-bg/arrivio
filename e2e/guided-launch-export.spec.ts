@@ -302,6 +302,9 @@ test('the paired terminal uses the original keypad and registers a Work walk-in'
   expect((await service.boundingBox())!.height).toBeGreaterThanOrEqual(80);
   await service.click();
   await expect(page.getByRole('radio',{name:'Work',exact:true})).toBeChecked();
+  await page.setViewportSize({width:320,height:640});
+  expect((await page.getByText('Choose a service, then join the queue',{exact:true}).boundingBox())!.height).toBeLessThanOrEqual(60);
+  await page.setViewportSize({width:768,height:1024});
   await page.getByRole('button',{name:'Join Queue',exact:true}).click();
   await expect(page.getByText('A043',{exact:true})).toBeVisible();
   expect(admissions).toBe(1);

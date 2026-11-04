@@ -110,8 +110,8 @@
       "note": "Verified two workflows, role/device separation, optional hardware and four-step local examples without mutations."
     },
     "connect-workplace-device": {
-      "revision": "a543a7f0dc724015371101b35df35f41e712980efb4a3f3ddfa09804b10e6c1f",
-      "note": "Reviewed larger shared numeric keypad, touch mode selection, service cards and Next visitor result action. Updated terminal instructions."
+      "revision": "c53bbc728b69b82402bc6faecf2b97bcb3951428e768d98dc48130789e3a787a",
+      "note": "Confirmed service instruction style is 18px/26px while service cards remain 80px high."
     },
     "configure-workplace-printing": {
       "revision": "e7f28aaf594085d426f648faccd1a385261839a841b18715460f65ede8772d23",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "71fed38b7e9be4a585401b001fd5cb04ea81e43bad051853ea51e36b60c003dc",
-    "note": "Reviewed touch-oriented shared terminal UI, adaptive keypad and service selection, theme token use and result hierarchy. No backend, admission, printing policy or pairing behavior changes."
+    "revision": "c78f945bf7b1fd90fa63ca18911fae9d838b726d19544bc508d91b1d35cbbff6",
+    "note": "Confirmed final narrow-screen hint typography and unchanged operational behavior."
   }
 }
