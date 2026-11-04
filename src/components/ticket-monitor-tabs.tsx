@@ -157,6 +157,8 @@ export function VerifyTab({
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) => (
             <Pressable
               key={k}
+              accessibilityRole="button"
+              accessibilityLabel={k || undefined}
               style={[
                 styles.keyTile,
                 { borderColor: 'rgba(128,128,128,0.45)' },
@@ -365,6 +367,7 @@ export function WalkinTab({
             accessibilityRole="radio"
             accessibilityLabel={a.name}
             accessibilityState={{ checked: selected }}
+            aria-checked={selected}
             onPress={() => handleSelect(a)}
           >
             <ThemedText>{a.name}</ThemedText>

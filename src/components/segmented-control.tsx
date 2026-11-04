@@ -22,6 +22,7 @@ export function SegmentedControl({ options, value, onChange }: SegmentedControlP
           key={option.value}
           accessibilityRole="radio"
           accessibilityState={{ checked: value === option.value }}
+          aria-checked={value === option.value}
           style={[
             styles.segment,
             value === option.value && { backgroundColor: theme.backgroundSelected },

@@ -110,8 +110,8 @@
       "note": "Verified two workflows, role/device separation, optional hardware and four-step local examples without mutations."
     },
     "connect-workplace-device": {
-      "revision": "b7b2c3d9142f198bfe1ac73e10c2f0ba34af82ce04841d65507c9090e25c62ed",
-      "note": "Verified owner-selected purpose links, automatic target pairing, shared original terminal/display components and per-purpose launcher persistence; updated workflow and cautions."
+      "revision": "d997bb44c7eb9e7d6587d5e0a50e74fa209eeddf36f084dabee46e2ef1836dc2",
+      "note": "Browser verification found RN web omits checked state without explicit aria-checked. Added it to purpose/service controls and button roles to original numeric keypad; workflow instructions remain accurate."
     },
     "configure-workplace-printing": {
       "revision": "d7db7e7aa54f12aec864936755e1cec7b4f83002d5b0990d48ea961202430560",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "692e377c3cd68949ee77d70352bcc1ca9a0bddfe1c72ea01893a6bafeca4856c",
-    "note": "Final source review confirms shared monitor presentation, purpose-specific pairing, scoped session/profile storage and printing opt-in. No cancellation or account authorization behavior changed."
+    "revision": "1494e564f9912742be3fe080ffcc9d3d5f365d01b9c878dde799fdc2bf59d62c",
+    "note": "Browser accessibility follow-up only: explicit web checked attributes and keypad button roles, with no change to device transport, policies or other workflows."
   }
 }
