@@ -20,7 +20,8 @@ Legend: each task lists **files** to touch and **acceptance** where useful.
   permissions. Selected by default for direct-link/unlisted queues; listed
   organization queues default to unselected. Acceptance: selected creates one operator assignment; unselected
   creates none; retries cannot duplicate assignments; the owner can open the
-  operator workflow for that queue. Cover both choices with regression tests.
+  operator workflow for that queue. Active assigned queues/events show an Operate
+  shortcut with an icon in both owner lists. Covered by regression tests.
 
 - [x] **What-if — uneven work without waiting**: independent, guarded balance
   objective; bounded joint category changes; actual/current/trial workload and

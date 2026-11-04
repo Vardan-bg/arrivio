@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ChevronDown, CreditCard, Info, Link2 } from '@/components/icons';
+import { ChevronDown, CreditCard, Info, Link2, BriefcaseBusiness } from '@/components/icons';
 
+import { router } from 'expo-router';
+import { lhref } from '@/lib/i18n/href';
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -25,10 +28,12 @@ function QueueChip({
   queue,
   live,
   onPress,
+  canOperate,
 }: {
   queue: Queue;
   live?: QueueLiveCounts;
   onPress: () => void;
+  canOperate: boolean;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -37,31 +42,53 @@ function QueueChip({
   const statusLabel = t(`queue.statusName.${queue.status}`);
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={[queue.name, statusLabel].filter(Boolean).join(', ')}
+    <View
       style={[styles.chip, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
     >
-      <View style={[styles.dot, { backgroundColor: statusColor(queue.status, theme) }]} />
-      <ThemedText type="small" numberOfLines={1} style={styles.chipName}>
-        {queue.name}
-      </ThemedText>
-      <View style={styles.chipMeta}>
-        {!queue.organization_id && <Link2 size={13} color={theme.textSecondary} />}
-        {queue.is_paid && <CreditCard size={13} color={theme.textSecondary} />}
-        {serving > 0 && (
-          <View style={[styles.chipBadge, { backgroundColor: theme.info }]}>
-            <ThemedText style={styles.chipBadgeText}>{serving}</ThemedText>
-          </View>
-        )}
-        {waiting > 0 && (
-          <View style={[styles.chipBadge, { backgroundColor: theme.warning }]}>
-            <ThemedText style={styles.chipBadgeText}>{waiting}</ThemedText>
-          </View>
-        )}
-      </View>
-    </Pressable>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={[queue.name, statusLabel].filter(Boolean).join(', ')}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: Spacing.one,
+          minHeight: 44,
+        }}
+      >
+        <View style={[styles.dot, { backgroundColor: statusColor(queue.status, theme) }]} />
+        <ThemedText type="small" numberOfLines={1} style={styles.chipName}>
+          {queue.name}
+        </ThemedText>
+        <View style={styles.chipMeta}>
+          {!queue.organization_id && <Link2 size={13} color={theme.textSecondary} />}
+          {queue.is_paid && <CreditCard size={13} color={theme.textSecondary} />}
+          {serving > 0 && (
+            <View style={[styles.chipBadge, { backgroundColor: theme.info }]}>
+              <ThemedText style={styles.chipBadgeText}>{serving}</ThemedText>
+            </View>
+          )}
+          {waiting > 0 && (
+            <View style={[styles.chipBadge, { backgroundColor: theme.warning }]}>
+              <ThemedText style={styles.chipBadgeText}>{waiting}</ThemedText>
+            </View>
+          )}
+        </View>
+      </Pressable>
+      {canOperate && queue.status === 'active' ? (
+        <Button
+          title={t('queue.operate')}
+          icon={BriefcaseBusiness}
+          variant="secondary"
+          accessibilityLabel={t('queue.operateQueue', { name: queue.name })}
+          onPress={() => router.push(`${lhref('')}/operator/queues/${queue.id}` as any)}
+          style={{ borderRadius: 999, paddingHorizontal: Spacing.two }}
+          textStyle={{ fontSize: 12 }}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -71,9 +98,7 @@ function ChipLegend({ serving, waiting }: { serving: number; waiting: number }) 
   const theme = useTheme();
   const [open, setOpen] = useState(false);
 
-  const legendDot = (color: string) => (
-    <View style={[styles.dot, { backgroundColor: color }]} />
-  );
+  const legendDot = (color: string) => <View style={[styles.dot, { backgroundColor: color }]} />;
   const legendBadge = (color: string, sample: string) => (
     <View style={[styles.chipBadge, { backgroundColor: color }]}>
       <ThemedText style={styles.chipBadgeText}>{sample}</ThemedText>
@@ -169,6 +194,7 @@ type OwnerQueueSectionsProps = {
   queues: Queue[];
   counts: Record<string, QueueLiveCounts>;
   onOpenQueue: (id: string) => void;
+  operatorQueueIds?: string[];
 };
 
 /**
@@ -181,6 +207,7 @@ export function OwnerQueueSections({
   queues,
   counts,
   onOpenQueue,
+  operatorQueueIds = [],
 }: OwnerQueueSectionsProps) {
   const { t } = useTranslation();
 
@@ -217,6 +244,7 @@ export function OwnerQueueSections({
               <QueueChip
                 key={q.id}
                 queue={q}
+                canOperate={operatorQueueIds.includes(q.id)}
                 live={counts[q.id]}
                 onPress={() => onOpenQueue(q.id)}
               />
@@ -240,6 +268,7 @@ export function OwnerQueueSections({
             <QueueChip
               key={q.id}
               queue={q}
+              canOperate={operatorQueueIds.includes(q.id)}
               live={counts[q.id]}
               onPress={() => onOpenQueue(q.id)}
             />

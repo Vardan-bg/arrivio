@@ -25,7 +25,7 @@ export default function OwnerDashboard() {
   const theme = useTheme();
   const { profile } = useAuth();
   const bottomInset = useBottomTabsContentInset();
-  const { org, queues, counts, loading, refreshing, refresh } = useOwnerQueues();
+  const { org, queues, counts, operatorQueueIds, loading, refreshing, refresh } = useOwnerQueues();
 
   const orgQueueCount = useMemo(
     () => (org ? queues.filter((q) => q.organization_id === org.id).length : 0),
@@ -166,6 +166,7 @@ export default function OwnerDashboard() {
               org={org}
               queues={queues}
               counts={counts}
+              operatorQueueIds={operatorQueueIds}
               onOpenQueue={openQueue}
             />
           )}

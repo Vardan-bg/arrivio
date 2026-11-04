@@ -965,7 +965,9 @@
       "launcherRun": "Run this after Setup. It opens the monitor sign-in and continues to the fullscreen console; automatic printing uses the configured printer.",
       "launcherPaper": "Chrome launchers embed this page size and hide headers/footers. Firefox uses the printer and paper chosen once in Setup."
     },
-    "addSelfAsOperator": "Add me as an operator"
+    "addSelfAsOperator": "Add me as an operator",
+    "operate": "Operate",
+    "operateQueue": "Open operator workspace for {{name}}"
   },
   "locationPicker": {
     "useCurrent": "📍 Use current location",

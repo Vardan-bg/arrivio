@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "29625595e4399e584ac4a9b8a64d615c455862826f3ef272a970e3aefc3166c4",
-  "contentRevision": "1e0cac59cef5bc7c4cd3eeb0f9e333420a8d42190e9a32df655547f4a606ea1a",
+  "sourceRevision": "030510101027def47c4f0e8f9a79687ff6da64ebbe1e92e0ec4d602d436a9c31",
+  "contentRevision": "6ad8307b1cfdac4df3179de81ead1a0ab17ef66af839541610a3e576a7a3a98b",
   "coverage": {
     "approvedGuides": 26,
     "discoveredPages": 81
@@ -704,6 +704,9 @@
         },
         {
           "text": "Independent event articles are published and moderated through the platform admin Event import tab. They do not belong to an organizer account and are not an additional option in the ordinary creation wizard."
+        },
+        {
+          "text": "For an active queue or event where you are also an active operator, the owner Overview and Queues lists show Operate with a briefcase icon. Choose it to open that queue directly in the operator workspace. Choosing the queue name still opens owner management. Paused or closed queues and queues without your active operator assignment do not show this shortcut."
         }
       ],
       "outcome": "Are you looking to make a booking or run bookings and events?",
@@ -712,12 +715,16 @@
         "book-a-ticket",
         "create-booking-or-event"
       ],
-      "labels": {},
+      "labels": {
+        "queue.operate": "Operate"
+      },
       "evidence": [
         "backend/src/routes/editorial.ts",
         "src/app/[locale]/(app)/operator/index.tsx",
         "src/components/admin-workspace.tsx",
         "src/components/header-right.tsx",
+        "src/components/owner-queues.tsx",
+        "src/hooks/use-owner-queues.ts",
         "src/i18n/locales/en.json",
         "src/lib/queue-modes.ts",
         "src/lib/role-dashboards.ts"
@@ -840,6 +847,9 @@
         },
         {
           "text": "Review the details and sharing options, then choose Create Queue."
+        },
+        {
+          "text": "For an active queue or event where you are also an active operator, the owner Overview and Queues lists show Operate with a briefcase icon. Choose it to open that queue directly in the operator workspace. Choosing the queue name still opens owner management. Paused or closed queues and queues without your active operator assignment do not show this shortcut."
         }
       ],
       "outcome": "A successful creation opens the new item's management page.",
@@ -855,12 +865,15 @@
         "queue.create": "Create Queue",
         "queue.modeBooking": "Scheduled Booking",
         "queue.modeAttendance": "Attendance / Check-in",
-        "queue.addSelfAsOperator": "Add me as an operator"
+        "queue.addSelfAsOperator": "Add me as an operator",
+        "queue.operate": "Operate"
       },
       "evidence": [
         "src/app/[locale]/(app)/owner/_layout.tsx",
         "src/app/[locale]/(app)/owner/index.tsx",
         "src/app/[locale]/(app)/queues/create.tsx",
+        "src/components/owner-queues.tsx",
+        "src/hooks/use-owner-queues.ts",
         "src/lib/queue-modes.ts"
       ]
     },
@@ -905,6 +918,9 @@
         {
           "text": "A queue or attendance event without an organization also offers Analytics for the account report. When it is unlisted, Scope & visibility explains that the link is public and offers Copy public link.",
           "path": "/[locale]/owner/queues/[id]/manage"
+        },
+        {
+          "text": "For an active queue or event where you are also an active operator, the owner Overview and Queues lists show Operate with a briefcase icon. Choose it to open that queue directly in the operator workspace. Choosing the queue name still opens owner management. Paused or closed queues and queues without your active operator assignment do not show this shortcut."
         }
       ],
       "outcome": "You are on the management page for the item you selected.",
@@ -921,13 +937,16 @@
       ],
       "labels": {
         "org.analytics": "Analytics",
-        "queue.copyPublicLink": "Copy public link"
+        "queue.copyPublicLink": "Copy public link",
+        "queue.operate": "Operate"
       },
       "evidence": [
         "src/app/[locale]/(app)/owner/_layout.tsx",
         "src/app/[locale]/(app)/owner/index.tsx",
         "src/app/[locale]/(app)/owner/queues/[id].tsx",
         "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx",
+        "src/components/owner-queues.tsx",
+        "src/hooks/use-owner-queues.ts",
         "src/lib/queue-modes.ts"
       ]
     },

@@ -21,7 +21,7 @@ export default function OwnerQueuesScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const bottomInset = useBottomTabsContentInset();
-  const { org, queues, counts, loading, refreshing, refresh } = useOwnerQueues();
+  const { org, queues, counts, operatorQueueIds, loading, refreshing, refresh } = useOwnerQueues();
 
   const openQueue = useCallback((id: string) => {
     router.push(`${lhref('')}/owner/queues/${id}` as any);
@@ -30,9 +30,7 @@ export default function OwnerQueuesScreen() {
   return (
     <RequireRole role="owner">
       <SafeAreaView style={styles.container} edges={['left', 'right']}>
-        <Stack.Screen
-          options={{ title: t('nav.queues'), headerBackTitle: t('common.back') }}
-        />
+        <Stack.Screen options={{ title: t('nav.queues'), headerBackTitle: t('common.back') }} />
         <RefreshableScrollView
           contentContainerStyle={[
             styles.list,
@@ -66,6 +64,7 @@ export default function OwnerQueuesScreen() {
               org={org}
               queues={queues}
               counts={counts}
+              operatorQueueIds={operatorQueueIds}
               onOpenQueue={openQueue}
             />
           )}

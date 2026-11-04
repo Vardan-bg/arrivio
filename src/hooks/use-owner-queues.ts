@@ -3,7 +3,12 @@ import { useFocusEffect } from 'expo-router';
 
 import { useAuth } from '@/contexts/auth';
 import { getMyOrganization } from '@/lib/api/organizations';
-import { getMyQueues, getQueuesLiveCounts, type QueueLiveCounts } from '@/lib/api/queues';
+import {
+  getMyOperatorQueues,
+  getMyQueues,
+  getQueuesLiveCounts,
+  type QueueLiveCounts,
+} from '@/lib/api/queues';
 import type { Organization, Queue } from '@/types/entities';
 
 /**
@@ -16,12 +21,18 @@ export function useOwnerQueues() {
   const [org, setOrg] = useState<Organization | null>(null);
   const [queues, setQueues] = useState<Queue[]>([]);
   const [counts, setCounts] = useState<Record<string, QueueLiveCounts>>({});
+  const [operatorQueueIds, setOperatorQueueIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
-    const [orgData, queuesData] = await Promise.all([getMyOrganization(), getMyQueues(user.id)]);
+    const [orgData, queuesData, operatorQueues] = await Promise.all([
+      getMyOrganization(),
+      getMyQueues(user.id),
+      getMyOperatorQueues().catch(() => []),
+    ]);
+    setOperatorQueueIds(operatorQueues.map((queue) => queue.id));
     setOrg(orgData);
     setQueues(queuesData);
     if (queuesData.length > 0) {
@@ -51,5 +62,5 @@ export function useOwnerQueues() {
     }
   }, [load]);
 
-  return { org, queues, counts, loading, refreshing, refresh };
+  return { org, queues, counts, operatorQueueIds, loading, refreshing, refresh };
 }
