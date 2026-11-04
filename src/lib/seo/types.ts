@@ -2,6 +2,20 @@ export type PageType = 'organization' | 'queue' | 'event' | 'category' | 'static
 
 export type JsonLd = Record<string, unknown>;
 
+/** Common allowlisted text consumed by the static Markdown/llms publisher.
+ * Entity discovery audit payloads remain a separate, backward-compatible API.
+ */
+export type PublicMarkdownDocument = {
+  schemaVersion: 1;
+  kind: 'organization' | 'queue' | 'event' | 'editorial';
+  url: string;
+  locale: string;
+  sourceLocale: string;
+  title: string;
+  eligible: boolean;
+  facts: { key: string; value: string }[];
+};
+
 export type SeoAlternate = { hreflang: string; href: string };
 
 /**

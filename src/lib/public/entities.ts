@@ -144,10 +144,15 @@ export function localizeByName(
   const source = translations.find((t) => t.locale === defaultLocale);
   const row = translations.find((t) => t.locale === locale);
   const pick = (key: keyof Translation): string | null => {
-    const value = row?.[key] ?? source?.[key];
-    return typeof value === 'string' && value ? value : null;
+    const requested = row?.[key];
+    const fallback = source?.[key];
+    return (
+      (typeof requested === 'string' && requested.trim()) ||
+      (typeof fallback === 'string' && fallback.trim()) ||
+      null
+    );
   };
-  const translated = !!(row && (row.name || row.description));
+  const translated = Boolean(row?.name?.trim() || row?.description?.trim());
   return {
     name: pick('name') ?? '',
     description: pick('description'),

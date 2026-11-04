@@ -27,21 +27,32 @@ function pageSummary(html, url) {
   };
 }
 
+const PUBLIC_FACT_LABELS = {
+  description: 'Description',
+  location: 'Location',
+  organizer: 'Organizer',
+  startsAt: 'Starts at',
+  endsAt: 'Ends at',
+  timezone: 'Time zone',
+  price: 'Registration fee',
+  status: 'Status',
+  phone: 'Phone',
+  email: 'Email',
+  website: 'Website',
+  author: 'Author',
+  publishedAt: 'Published',
+  modifiedAt: 'Updated',
+  sourceUrl: 'Source',
+  officialUrl: 'Official website',
+  highlights: 'Highlights',
+};
+
 function documentMarkdown(document) {
-  const labels = {
-    description: 'Description',
-    location: 'Location',
-    organizer: 'Organizer',
-    startsAt: 'Starts at',
-    endsAt: 'Ends at',
-    timezone: 'Time zone',
-    price: 'Registration fee',
-    status: 'Status',
-    phone: 'Phone',
-    email: 'Email',
-    website: 'Website',
-  };
-  return `# ${markdownText(document.title)}\n\nCanonical page: ${document.url}\n\nLanguage: ${document.locale}. Source language: ${document.sourceLocale}.\n\n${document.facts.map(({ key, value }) => `- **${labels[key] ?? key}:** ${markdownText(value)}`).join('\n')}\n\nRead the canonical page for current details and availability. This public snapshot is not a booking confirmation.\n`;
+  const notice =
+    document.kind === 'editorial'
+      ? 'Independent editorial introduction. Confirm event details with the linked original source. This article does not create an attnd.io registration.'
+      : 'Read the canonical page for current details and availability. This public snapshot is not a booking confirmation.';
+  return `# ${markdownText(document.title)}\n\nCanonical page: ${document.url}\n\nLanguage: ${markdownText(document.locale)}. Source language: ${markdownText(document.sourceLocale)}.\n\n${document.facts.map(({ key, value }) => `- **${PUBLIC_FACT_LABELS[key]}:** ${markdownText(value)}`).join('\n')}\n\n${notice}\n`;
 }
 
 export function discoveryRobots(registry, restrictions, trainingPolicy = 'inherit') {
@@ -66,6 +77,7 @@ export function discoveryRobots(registry, restrictions, trainingPolicy = 'inheri
 export function writeDiscoveryArtifacts(dist, entries, origin, options = {}) {
   const pages = [];
   const summaries = new Map();
+  const publicDocuments = new Map();
   for (const [locale, urls] of entries) {
     for (const { loc } of urls) {
       const url = new URL(loc);
@@ -81,15 +93,43 @@ export function writeDiscoveryArtifacts(dist, entries, origin, options = {}) {
         /<script\b[^>]*id="__seo_data__:discovery:[^"]+"[^>]*>([\s\S]*?)<\/script>/i,
       );
       const document = match ? JSON.parse(match[1]) : undefined;
+      const markdownMatch = html.match(
+        /<script\b[^>]*id="__seo_data__:markdown:[^"]+"[^>]*>([\s\S]*?)<\/script>/i,
+      );
+      const publicDocument = markdownMatch ? JSON.parse(markdownMatch[1]) : document;
+      if (document && markdownMatch) throw new Error('Ambiguous public document');
       if (
-        document &&
-        (document.url !== loc || document.locale !== locale || document.eligible !== true)
+        publicDocument &&
+        (publicDocument.schemaVersion !== 1 ||
+          publicDocument.url !== loc ||
+          publicDocument.locale !== locale ||
+          publicDocument.eligible !== true ||
+          typeof publicDocument.title !== 'string' ||
+          !publicDocument.title.trim() ||
+          typeof publicDocument.sourceLocale !== 'string' ||
+          !publicDocument.sourceLocale.trim() ||
+          !['organization', 'queue', 'event', 'editorial'].includes(publicDocument.kind) ||
+          !Array.isArray(publicDocument.facts) ||
+          publicDocument.facts.some(
+            (fact) =>
+              !Object.hasOwn(PUBLIC_FACT_LABELS, fact.key) || typeof fact.value !== 'string',
+          ))
       )
         throw new Error('Discovery facts disagree with canonical page');
-      if (document?.eligible) {
+      // An empty profile is not an informative AI document. Missing prose alone
+      // is fine when the organization supplies useful location/contact facts.
+      const useful =
+        publicDocument?.kind !== 'organization' ||
+        publicDocument.facts.some(
+          (fact) =>
+            ['description', 'location', 'phone', 'email', 'website'].includes(fact.key) &&
+            fact.value.trim(),
+        );
+      if (publicDocument?.eligible && useful) {
+        publicDocuments.set(loc, publicDocument);
         const markdownPath = join(dist, relative + '.md');
         mkdirSync(dirname(markdownPath), { recursive: true });
-        writeFileSync(markdownPath, documentMarkdown(document));
+        writeFileSync(markdownPath, documentMarkdown(publicDocument));
       }
       pages.push({
         url: loc,
@@ -111,9 +151,9 @@ export function writeDiscoveryArtifacts(dist, entries, origin, options = {}) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'attndio-discovery.json'), JSON.stringify(manifest) + '\n');
   const primaryLocale = entries.has('en') ? 'en' : manifest.locales[0];
-  const docs = pages.filter(
-    (page) => page.document?.eligible && page.document.locale === primaryLocale,
-  );
+  const docs = pages
+    .filter((page) => publicDocuments.get(page.url)?.locale === primaryLocale)
+    .map((page) => ({ ...page, document: publicDocuments.get(page.url) }));
   const link = (page, markdown = false) => {
     const summary = summaries.get(page.url);
     const description =
@@ -128,6 +168,7 @@ export function writeDiscoveryArtifacts(dist, entries, origin, options = {}) {
     ['Organizations', 'organization'],
     ['Queues and services', 'queue'],
     ['Dated events', 'event'],
+    ['Independent event articles', 'editorial'],
   ]
     .map(([title, kind]) => {
       // Prefer complete, informative facts over the arbitrary UUID ordering.

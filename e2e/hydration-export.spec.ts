@@ -213,3 +213,92 @@ test('AI document links resolve to public Markdown with a canonical source', asy
   const home = await request.get('/en');
   expect(await home.text()).toContain('rel="describedby"');
 });
+
+test('editorial articles publish their visible narrative, sources and author as Markdown', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  const manifest = JSON.parse(
+    readFileSync(resolve(dist, '.well-known/attndio-discovery.json'), 'utf8'),
+  ) as { pages: DiscoveryPage[] };
+  const articles = manifest.pages.filter((page) =>
+    /\/news\/[^/]+$/.test(new URL(page.url).pathname),
+  );
+  expect(articles.length).toBeGreaterThan(0);
+  for (const article of articles) {
+    const markdown = await request.get(`${new URL(article.url).pathname}.md`);
+    expect(markdown.status(), article.url).toBe(200);
+    expect(markdown.headers()['content-type']).toContain('text/markdown');
+    expect(await markdown.text()).toContain('Independent editorial introduction');
+  }
+  const article =
+    articles.find((page) => new URL(page.url).pathname.startsWith('/en/')) ?? articles[0];
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  const page = await context.newPage();
+  try {
+    await page.goto(new URL(article.url).pathname);
+    const data = JSON.parse(
+      (await page.locator('script[id^="__seo_data__:markdown:editorial:"]').textContent()) ?? '{}',
+    );
+    const structured = JSON.parse(
+      (await page.locator('script[type="application/ld+json"]').textContent()) ?? '{}',
+    );
+    expect(data.facts.find((fact: { key: string }) => fact.key === 'description')?.value).toBe(
+      structured.description,
+    );
+    expect(data.facts.find((fact: { key: string }) => fact.key === 'author')?.value).toBe(
+      structured.author.name,
+    );
+    const markdown = await request.get(`${new URL(article.url).pathname}.md`);
+    const text = await markdown.text();
+    expect(text).toContain(`Canonical page: ${article.url}`);
+    expect(text).toContain('**Author:**');
+    expect(text).toContain('**Source:**');
+    const index = await request.get('/llms.txt');
+    expect(await index.text()).toContain('## Independent event articles');
+    expect(await index.text()).toMatch(/\/news\/[^)]+\.md\)/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('organization descriptions are visible without JavaScript and match structured facts', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  const manifest = JSON.parse(
+    readFileSync(resolve(dist, '.well-known/attndio-discovery.json'), 'utf8'),
+  ) as {
+    pages: Array<{
+      url: string;
+      document?: { kind: string; facts: Array<{ key: string; value: string }> };
+    }>;
+  };
+  const organization = manifest.pages.find(
+    (page) =>
+      page.document?.kind === 'organization' &&
+      page.document.facts.some((fact) => fact.key === 'description'),
+  );
+  expect(organization).toBeDefined();
+  const description = organization!.document!.facts.find(
+    (fact) => fact.key === 'description',
+  )!.value;
+  const path = new URL(organization!.url).pathname;
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  const page = await context.newPage();
+  try {
+    await page.goto(path);
+    await expect(page.getByTestId('organization-description')).toHaveText(description);
+    const nodes = (await page.locator('script[type="application/ld+json"]').allTextContents()).map(
+      (value) => JSON.parse(value),
+    );
+    expect(nodes.find((node) => node['@type'] === 'Organization').description).toBe(description);
+    const markdown = await request.get(`${path}.md`);
+    expect(markdown.status()).toBe(200);
+    expect(await markdown.text()).toContain('**Description:**');
+  } finally {
+    await context.close();
+  }
+});

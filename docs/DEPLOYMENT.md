@@ -1652,6 +1652,18 @@ After export the same sitemap-derived URL set produces:
   `text/markdown; charset=utf-8`, with revalidation and `X-Robots-Tag: noindex`
   (the HTML remains the search page), as in `public/_headers`. Count these files
   toward the host's deployment limit and serve them before any shell fallback.
+- Published, indexable editorial articles use that same Markdown publisher and
+  receive their own section in `llms.txt`. Their allowlisted snapshot contains
+  the displayed narrative, author, dates, location and original-source links;
+  it keeps the independent-article distinction and does not claim registration
+  or ticket prices. The entity-audit `document` contract in the publication
+  manifest stays unchanged. Organization descriptions are taken from their
+  existing translations, including source-language fallback for empty fields,
+  and stay consistent across the visible profile, metadata, JSON-LD and facts.
+  Missing prose is an improvement warning, not an automatic indexing ban.
+  Organizations with real location/contact facts can still have useful
+  Markdown; name-only profiles get neither empty Markdown nor a curated
+  `llms.txt` example. Their admin-controlled indexing flag is unchanged.
 - `/.well-known/attndio-discovery.json`, with publication ID, locale set, public
   fact snapshots and SHA-256 hashes of the actual HTML.
 

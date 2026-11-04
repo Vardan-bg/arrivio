@@ -3,11 +3,13 @@ import {
   editorialLocation,
   editorialText,
   editorialNarrativeSentences,
+  editorialCountryName,
+  normalizeEditorialSentence,
   type EditorialEvent,
 } from '@/lib/editorial';
 import { generateSeo } from './generator';
 import { localizedUrl } from './site';
-import type { SeoMeta } from './types';
+import type { PublicMarkdownDocument, SeoMeta } from './types';
 
 export function editorialSeo(event: EditorialEvent, locale: string, exported: string[]): SeoMeta {
   const text = editorialText(event, locale);
@@ -68,5 +70,53 @@ export function editorialSeo(event: EditorialEvent, locale: string, exported: st
         },
       },
     ],
+  };
+}
+
+/** Publish only the narrative and facts shown by the public editorial page. */
+export function editorialMarkdownDocument(
+  event: EditorialEvent,
+  locale: string,
+  meta: SeoMeta,
+): PublicMarkdownDocument {
+  const text = editorialText(event, locale);
+  const location = editorialLocation(event, locale);
+  const facts: PublicMarkdownDocument['facts'] = [];
+  const description = editorialNarrativeSentences(text, locale).join(' ');
+  const add = (key: string, value: string | null | undefined) => {
+    if (value?.trim()) facts.push({ key, value: value.trim() });
+  };
+  add('description', description);
+  add('author', EDITORIAL_AUTHOR);
+  add('publishedAt', event.published_at);
+  add('modifiedAt', event.updated_at);
+  add('startsAt', event.facts.start);
+  add('endsAt', event.facts.end);
+  add(
+    'location',
+    [location.address, location.city, editorialCountryName(event.country_code, locale)]
+      .filter(Boolean)
+      .join(', '),
+  );
+  add('organizer', event.facts.organizer);
+  add('officialUrl', event.facts.officialUrl);
+  add('sourceUrl', event.facts.sourceUrl);
+  // Highlights are a separate visible detail only when they do not repeat prose.
+  if (
+    text.highlights &&
+    !description
+      .toLocaleLowerCase(locale)
+      .includes(normalizeEditorialSentence(text.highlights).toLocaleLowerCase(locale))
+  )
+    add('highlights', text.highlights);
+  return {
+    schemaVersion: 1,
+    kind: 'editorial',
+    url: meta.canonical,
+    locale,
+    sourceLocale: event.facts.sourceLanguage ?? 'en',
+    title: text.title,
+    eligible: meta.robots === 'index,follow' && Boolean(event.translations[locale]),
+    facts,
   };
 }
