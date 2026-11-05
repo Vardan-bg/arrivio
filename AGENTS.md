@@ -26,21 +26,21 @@ is not an installable PWA.
   Promise (React 19 concurrent) — always `await render(...)`.
 - **Lint/format**: eslint-config-expo (flat config) + Prettier
   (prettier-plugin-tailwindcss sorts className strings). `npm run lint`.
-- **Checks before pushing (mandatory, for humans and AI alike)**: run
-  `npm run test:all` — `typecheck` (tsc) → `lint` → client jest → backend
-  vitest. Never push a red tree, never `--no-verify`. Git hooks are committed
-  in `.githooks/` and installed via `core.hooksPath` (automatically by
-  `npm install` through the `prepare` script, or manually with
-  `node scripts/install-hooks.mjs`): `pre-commit` runs `npm run check`
-  (typecheck + lint + jest), `pre-push` runs `npm run test:all`.
-  The backend suite needs `backend/.env` (live DB), so it only runs where that
-  env exists.
-- **Per-task regression rule (mandatory, for humans and AI alike):** every
-  task/commit slice ends with the smallest sufficient proof **before committing**,
-  not just before pushing. Run the tests covering what you touched (client jest,
-  backend vitest, `tsc`, `eslint`) and add or extend tests in the same task as
-  the change — a task is not done until its regression check is green.
-  `npm run test:all` remains the full gate before push.
+- **Git checks (mandatory, for humans and AI alike):** verify `git config --get
+  core.hooksPath` is `.githooks`; install with `node scripts/install-hooks.mjs`
+  if needed. `pre-commit` checks staged support knowledge, then runs
+  `npm run check` (knowledge, typecheck, lint and client tests). `pre-push`
+  runs `npm run test:all` (the client gate plus backend tests). Let these hooks
+  perform their full checks; do not run the same full gate manually immediately
+  before the corresponding commit or push. If hooks are unavailable, run the
+  equivalent checks manually before the operation. Never bypass hooks with
+  `--no-verify` or push a red tree. Backend tests require the local database and
+  `backend/.env.local` configuration described below.
+- **Per-task regression rule:** before committing, run the smallest focused tests
+  covering the change and add or extend tests when appropriate. The pre-commit
+  hook supplies the broader client gate; the pre-push hook supplies the full
+  gate. Repeat checks when subsequent changes or failures make earlier results
+  stale; do not repeat identical full checks merely because a hook will run them.
 - **Scratch artifacts** (screenshots, one-off scripts, temp files) go in
   `.tmp/`, which is gitignored — never commit them to the repo root.
 
