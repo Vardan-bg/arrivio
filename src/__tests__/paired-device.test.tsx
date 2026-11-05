@@ -73,7 +73,9 @@ const snapshot = () => ({
   status: 'active',
   autoPrint: false,
   scannerEnabled: true,
-  occurrences: [{ id: 'selected-date', starts_at: date, ends_at: '2026-11-05T12:00:00Z' }],
+  occurrences: [
+    { id: 'selected-date', starts_at: date, ends_at: new Date(Date.now() + 3600000).toISOString() },
+  ],
   services: [],
 });
 beforeEach(() => {
@@ -175,7 +177,7 @@ it('starts the purpose from the owner link without a device purpose chooser', as
 });
 
 it('preserves admission and offers print-only retry when print policy refresh fails', async () => {
-  mockParams = {printer:'1'};
+  mockParams = { printer: '1' };
   const ui = await render(<DeviceScreen />);
   await ui.findByText('Use system printing');
   await fireEvent.press(ui.getByText('launch.print.title'));
@@ -194,9 +196,9 @@ it('preserves admission and offers print-only retry when print policy refresh fa
 });
 
 it('hides service controls during normal device operation', async () => {
- const ui = await render(<DeviceScreen />);
- await ui.findByLabelText('attendance.recoveryCode');
- expect(ui.queryByText('launch.device.disconnect')).toBeNull();
- expect(ui.queryByText('launch.print.title')).toBeNull();
- expect(ui.queryByText('launch.device.fullscreen')).toBeNull();
+  const ui = await render(<DeviceScreen />);
+  await ui.findByLabelText('attendance.recoveryCode');
+  expect(ui.queryByText('launch.device.disconnect')).toBeNull();
+  expect(ui.queryByText('launch.print.title')).toBeNull();
+  expect(ui.queryByText('launch.device.fullscreen')).toBeNull();
 });

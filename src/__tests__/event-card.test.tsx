@@ -50,11 +50,7 @@ it('localizes a country-only editorial location but leaves attendance content un
   expect(editorial.getByText('Germany')).toBeTruthy();
 
   const attendance = await render(
-    <EventCard
-      occurrence={occurrence({ country: 'DE' })}
-      href="/events/occurrence"
-      locale="en"
-    />,
+    <EventCard occurrence={occurrence({ country: 'DE' })} href="/events/occurrence" locale="en" />,
   );
   expect(attendance.getByText('DE')).toBeTruthy();
 });
@@ -77,4 +73,33 @@ it('labels the native link with every visible card string', async () => {
   for (const part of ['Movie Premiere', 'Yerevan', 'CineStar', 'home.free', 'home.going']) {
     expect(label).toContain(part);
   }
+});
+
+it('shows a single ellipsized description when enabled', async () => {
+  mockLabels.length = 0;
+  const description = 'A description that can be longer than the card';
+  const screen = await render(
+    <EventCard
+      occurrence={occurrence({ description })}
+      href="/en/events/occurrence"
+      locale="en"
+      showDescription
+    />,
+  );
+  expect(screen.getByText(description).props).toMatchObject({
+    numberOfLines: 1,
+    ellipsizeMode: 'tail',
+  });
+  expect(mockLabels.at(-1)).toContain(description);
+});
+
+it('omits the description by default', async () => {
+  const screen = await render(
+    <EventCard
+      occurrence={occurrence({ description: 'Details' })}
+      href="/en/events/occurrence"
+      locale="en"
+    />,
+  );
+  expect(screen.queryByText('Details')).toBeNull();
 });

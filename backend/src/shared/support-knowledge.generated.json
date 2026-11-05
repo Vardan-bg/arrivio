@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "6264838627d6d1257c4a50cd334249c2232cdb493fd35eb550b2727bf6b5615b",
-  "contentRevision": "77301e034573aeff4111f5dcf59208847f1f2f59698388c811452297262c5716",
+  "sourceRevision": "1f890bb76b9f28d8583c073920de4f1ead97833aed36665b222d548be007419d",
+  "contentRevision": "2c8f9a8bb540c84ad33f69aed1634261412e3231c938d62b96b29877e9607392",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -536,7 +536,7 @@
       "prerequisites": [],
       "steps": [
         {
-          "text": "attnd.io helps people book visits to local services and reserve places at events. For example, you can choose an appointment time at a clinic, salon or office, or RSVP to an event."
+          "text": "attnd.io helps people book visits to local services and reserve places at events. For example, you can choose an appointment time at a clinic, salon or office, or RSVP to an event. On the home page, event and service cards show an available description on one line; open the card to see its details."
         },
         {
           "text": "On a phone or a mobile-sized browser window, the main sections appear in a bottom bar. Customers see Explore, My places, Alerts and Account; organizers see Overview, Queues, Analytics and More. Desktop browsers keep the top navigation instead."

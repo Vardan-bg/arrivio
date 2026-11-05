@@ -26,9 +26,10 @@ type EventCardProps = {
   href: string;
   /** URL locale for date formatting; explicit so prerendered HTML localizes. */
   locale: string;
+  showDescription?: boolean;
 };
 
-export function EventCard({ occurrence, href, locale }: EventCardProps) {
+export function EventCard({ occurrence, href, locale, showDescription = false }: EventCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const country = occurrence.editorialId
@@ -44,6 +45,7 @@ export function EventCard({ occurrence, href, locale }: EventCardProps) {
   // the label never contradicts the card content.
   const accessibleLabel = [
     occurrence.queueName,
+    showDescription ? occurrence.description : null,
     when,
     venue,
     occurrence.editorialId ? null : occurrence.organizationName,
@@ -71,6 +73,16 @@ export function EventCard({ occurrence, href, locale }: EventCardProps) {
           <ThemedText type="smallBold" numberOfLines={2}>
             {occurrence.queueName}
           </ThemedText>
+          {showDescription && occurrence.description ? (
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {occurrence.description}
+            </ThemedText>
+          ) : null}
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
             {when}
           </ThemedText>

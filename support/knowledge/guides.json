@@ -541,7 +541,7 @@
       ],
       "steps": [
         {
-          "text": "attnd.io helps people book visits to local services and reserve places at events. For example, you can choose an appointment time at a clinic, salon or office, or RSVP to an event."
+          "text": "attnd.io helps people book visits to local services and reserve places at events. For example, you can choose an appointment time at a clinic, salon or office, or RSVP to an event. On the home page, event and service cards show an available description on one line; open the card to see its details."
         },
         {
           "text": "On a phone or a mobile-sized browser window, the main sections appear in a bottom bar. Customers see Explore, My places, Alerts and Account; organizers see Overview, Queues, Analytics and More. Desktop browsers keep the top navigation instead."

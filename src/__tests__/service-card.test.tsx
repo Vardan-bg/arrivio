@@ -41,3 +41,23 @@ it('labels the native link with every visible card string', async () => {
     expect(label).toContain(part);
   }
 });
+
+it('shows a single ellipsized description when enabled', async () => {
+  mockLabels.length = 0;
+  const description = 'A description that can be longer than the card';
+  const screen = await render(
+    <ServiceCard service={service({ description })} href="/en/queues/service" showDescription />,
+  );
+  expect(screen.getByText(description).props).toMatchObject({
+    numberOfLines: 1,
+    ellipsizeMode: 'tail',
+  });
+  expect(mockLabels.at(-1)).toContain(description);
+});
+
+it('omits the description by default', async () => {
+  const screen = await render(
+    <ServiceCard service={service({ description: 'Details' })} href="/en/queues/service" />,
+  );
+  expect(screen.queryByText('Details')).toBeNull();
+});

@@ -306,6 +306,7 @@ export default function UserDashboard() {
                       occurrence={event}
                       href={`${lhref('/events/', locale)}${event.id}`}
                       locale={locale}
+                      showDescription
                     />
                   ))}
                 </RecordGrid>
@@ -327,6 +328,7 @@ export default function UserDashboard() {
                     occurrence={event}
                     href={`${lhref('/events/', locale)}${event.id}`}
                     locale={locale}
+                    showDescription
                   />
                 ))}
               </RecordGrid>
@@ -344,6 +346,7 @@ export default function UserDashboard() {
                     <ServiceCard
                       key={service.id}
                       service={service}
+                      showDescription
                       href={`${lhref('/queues/', locale)}${service.id}`}
                     />
                   ))}

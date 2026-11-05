@@ -18,9 +18,10 @@ type ServiceCardProps = {
   service: ServiceDiscoverItem;
   /** Public page URL; rendered as a real <a href> on web. */
   href: string;
+  showDescription?: boolean;
 };
 
-export function ServiceCard({ service, href }: ServiceCardProps) {
+export function ServiceCard({ service, href, showDescription = false }: ServiceCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const category = getCategory(service.category);
@@ -32,18 +33,39 @@ export function ServiceCard({ service, href }: ServiceCardProps) {
         ? formatDistance(service.distanceKm)
         : null;
   // Native screen readers get one concise name that matches the visible card.
-  const accessibleLabel = [service.name, service.organizationName, categoryLabel, statusLabel]
+  const accessibleLabel = [
+    service.name,
+    showDescription ? service.description : null,
+    service.organizationName,
+    categoryLabel,
+    statusLabel,
+  ]
     .filter(Boolean)
     .join(', ');
 
   return (
     <PublicLink href={href} label={accessibleLabel}>
       <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-        <EntityCover uri={service.coverImageUrl} category={service.category} size="sm" style={styles.cover} />
+        <EntityCover
+          uri={service.coverImageUrl}
+          category={service.category}
+          size="sm"
+          style={styles.cover}
+        />
         <View style={styles.body}>
           <ThemedText type="smallBold" numberOfLines={2}>
             {service.name}
           </ThemedText>
+          {showDescription && service.description ? (
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {service.description}
+            </ThemedText>
+          ) : null}
           {service.organizationName ? (
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
               {service.organizationName}
