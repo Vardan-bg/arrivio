@@ -90,6 +90,7 @@ export default function EditorialEventPage() {
               {t('editorial.organizer')}: {event.facts.organizer}
             </ThemedText>
           ) : null}
+          <ThemedText type="small">{t('editorial.bookingUnavailable')}</ThemedText>
           <ThemedText type="small">{t('editorial.independent')}</ThemedText>
           <ExternalLink href={event.facts.officialUrl as never}>
             <ThemedText type="link">

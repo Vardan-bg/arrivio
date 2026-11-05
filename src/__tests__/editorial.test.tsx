@@ -133,6 +133,7 @@ it('recalculates the remaining duration immediately when the admin edits daily t
 it('renders localized editorial copy and omits missing fields, prices and all attendance actions', async () => {
   const card = await render(<EditorialCard event={event} locale="es" />);
   expect(card.getByText('Foro de ciencia')).toBeTruthy();
+  expect(card.getByText('editorial.bookingUnavailable')).toBeTruthy();
   expect(card.queryByText(/free|paid|RSVP|home.going/i)).toBeNull();
   const content = await render(<EditorialContent event={event} locale="en" />);
   expect(content.getByText('Researchers gather to discuss astronomy. Researchers.')).toBeTruthy();
@@ -224,6 +225,7 @@ it.each(['card', 'article'])(
         surface === 'card' ? <EditorialCard event={event} locale="es" /> : <EditorialEventPage />,
       );
       expect(await view.findByText('Armenia')).toBeTruthy();
+      expect(view.getByText('editorial.bookingUnavailable')).toBeTruthy();
       expect(
         view.getByText(surface === 'card' ? 'Foro de ciencia' : event.translations.es.sentences[0]),
       ).toBeTruthy();

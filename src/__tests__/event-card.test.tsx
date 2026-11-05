@@ -53,6 +53,9 @@ it('localizes a country-only editorial location but leaves attendance content un
     <EventCard occurrence={occurrence({ country: 'DE' })} href="/events/occurrence" locale="en" />,
   );
   expect(attendance.getByText('DE')).toBeTruthy();
+  expect(attendance.queryByText('editorial.bookingUnavailable')).toBeNull();
+  expect(editorial.getByText('editorial.bookingUnavailable')).toBeTruthy();
+  expect(mockLabels).toContainEqual(expect.stringContaining('editorial.bookingUnavailable'));
 });
 
 it('labels the native link with every visible card string', async () => {

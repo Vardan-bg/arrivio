@@ -48,7 +48,7 @@ export function EventCard({ occurrence, href, locale, showDescription = false }:
     showDescription ? occurrence.description : null,
     when,
     venue,
-    occurrence.editorialId ? null : occurrence.organizationName,
+    occurrence.editorialId ? t('editorial.bookingUnavailable') : occurrence.organizationName,
     occurrence.editorialId ? null : t('home.free'),
     !occurrence.editorialId && occurrence.goingCount > 0
       ? t('home.going', { count: occurrence.goingCount })
@@ -91,7 +91,11 @@ export function EventCard({ occurrence, href, locale, showDescription = false }:
               {venue}
             </ThemedText>
           ) : null}
-          {!occurrence.editorialId ? (
+          {occurrence.editorialId ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('editorial.bookingUnavailable')}
+            </ThemedText>
+          ) : (
             <View style={styles.metaRow}>
               <ThemedText
                 type="small"
@@ -114,7 +118,7 @@ export function EventCard({ occurrence, href, locale, showDescription = false }:
                 )}
               </View>
             </View>
-          ) : null}
+          )}
         </View>
       </ThemedView>
     </PublicLink>

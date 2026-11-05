@@ -2489,6 +2489,7 @@
     "unavailable": "This editorial event is unavailable",
     "organizer": "Organizer",
     "independent": "An independent editorial introduction. Confirm event details with the original source.",
+    "bookingUnavailable": "Not available for booking on attnd.io",
     "source": "Source page",
     "official": "Official page",
     "calendar": "Add to calendar",
