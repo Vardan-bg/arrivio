@@ -79,7 +79,7 @@ export default function EditorialIndex() {
     }
   }
   return (
-    <PublicShell title={t('home.events')}>
+    <PublicShell title={t('home.events')} stackHeader>
       <SeoHead
         meta={generateSeo({
           entity: {

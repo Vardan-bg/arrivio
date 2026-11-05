@@ -26,8 +26,8 @@
       "note": "Verified Book now links to the locale-specific booking form; service/date/time selection, final booking submission and post-success redirect are unchanged."
     },
     "app-overview": {
-      "revision": "c4cad84e29494cf6b1ac13c07601d2193efe9f794696fb4d34accbbbd3da4ed6",
-      "note": "Added reviewed browser navigation guidance: links keep button/card styling and support new tabs; saves, cancellations, confirmations and panels remain actions. Reviewed sharing links and native sharing separately."
+      "revision": "f2730c9dcea62f99bd999e4b4701c1e74babdadb50cea4b3948e4c1c5a3a112c",
+      "note": "Reviewed combined changes: real navigation links retain new-tab support; editorial pages now share the stack header and footer alignment changes no product workflows."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
@@ -50,8 +50,8 @@
       "note": "Verified queue ticket cancellation and My places cancellation still call their mutation handlers; card details and Manage are sibling links, avoiding nested interactive anchors."
     },
     "find-my-bookings": {
-      "revision": "c34dad5c1013255daac5b3615a96ae3e66811fc86cb7b19001eabacdbb9a93db",
-      "note": "Verified My places filters and archive toggle stay local actions; booking/event/watch detail links and Manage use the original destination builders."
+      "revision": "614fe12f6e1df51cf42444ee96bade9e5600ca610b91a047d2e9e3e1c3c392a4",
+      "note": "Reviewed combined navigation and editorial layout: My places links and filters keep their behavior; editorial descriptions remain public articles without bookings."
     },
     "pricing-and-plans": {
       "revision": "697a953cbc7285f9dedc37c85b250d35eb967925cdbfa16b44bfecab21af0421",
@@ -66,8 +66,8 @@
       "note": "Reviewed new device-page exclusion and local workspace help; support continuity and cookie gating stay unchanged."
     },
     "editorial-events": {
-      "revision": "516aa4f5ca1f37ad62e47b1c0bc69b74625adc79c0d0ef66efe06df6da5a9533",
-      "note": "Verified platform section navigation retains router.navigate and direct section URLs; editorial import, publishing, moderation and source/calendar behavior are unchanged."
+      "revision": "04fe8a3eeada6e0568f1be14174cf8d5284f96292272b2d39bd640191e066bbe",
+      "note": "Reviewed incoming main changes: article layout, shared header and footer preserve article facts, source links and absence of internal booking controls."
     },
     "platform-administration": {
       "revision": "43dcf3a3468a5534d507928f019b014e466889114a2330a0e6003d4969726f39",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "c9576ad453b37a605a1fe27696fcbcdd008b7dce3be0e9d1256c5929c646a235",
-    "note": "Reviewed all navigation conversions and companion callbacks. Known destinations become web anchors with unchanged chrome, URL locale and query parameters; native navigation remains routed and native OAuth remains an auth-session action. Browser modifier clicks have no source-tab side effects; disabled/loading links expose no href. Submissions, mutations, panel toggles, history Back and redirects after successful actions remain actions. Only app-overview needs new user guidance; reviewed dependent guides retain their existing instructions."
+    "revision": "e5439bf118164ccce33b51571938c0f6f44de6152f18dc37c64998252ce8aa02",
+    "note": "Reviewed merged main and navigation branch. Bottom tabs retain full icon and label styling while exposing links; editorial header and footer layout are preserved. No additional guide behavior changes beyond reviewed browser navigation."
   }
 }

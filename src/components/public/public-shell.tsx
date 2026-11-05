@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, usePathname } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -21,6 +22,7 @@ export function PublicShell({
   titleHref,
   hideTitle = false,
   contentMaxWidth = MaxWideWidth,
+  stackHeader = false,
   children,
 }: {
   title: string;
@@ -31,6 +33,8 @@ export function PublicShell({
   hideTitle?: boolean;
   /** Content cap including the shell's horizontal padding. */
   contentMaxWidth?: number;
+  /** Use the standard locale stack header on public screens that share app navigation. */
+  stackHeader?: boolean;
   children?: React.ReactNode;
 }) {
   // URL locale from the path itself: taken from params it would be reliable
@@ -39,38 +43,46 @@ export function PublicShell({
   const pathname = usePathname();
   const locale = pathname.split('/')[1] || undefined;
   return (
-    <ThemedView style={styles.root}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.header}>
-        {/* Brand → home is a real <a href> on web: a crawlable internal link
+    <ThemedView style={[styles.root, !stackHeader && styles.customHeaderRoot]}>
+      {!stackHeader ? (
+        <>
+          <Stack.Screen options={{ headerShown: false }} />
+          <View style={styles.header}>
+            {/* Brand → home is a real <a href> on web: a crawlable internal link
             from every public page back to the index. */}
-        <PublicLink href={lhref('/', locale)} label="attnd.io">
-          <View style={styles.brand}>
-            <AttndioLogo size={28} gradient />
-            <ThemedText type="subtitle">attnd.io</ThemedText>
-          </View>
-        </PublicLink>
-        <HeaderLocaleAuth />
-      </View>
-      <ScrollView contentContainerStyle={[styles.body, { maxWidth: contentMaxWidth }]}>
-        {!hideTitle &&
-          (titleHref ? (
-            <PublicLink href={titleHref} label={title}>
-              <ThemedText type="title">{title}</ThemedText>
+            <PublicLink href={lhref('/', locale)} label="attnd.io">
+              <View style={styles.brand}>
+                <AttndioLogo size={28} gradient />
+                <ThemedText type="subtitle">attnd.io</ThemedText>
+              </View>
             </PublicLink>
-          ) : (
-            <ThemedText type="title">{title}</ThemedText>
-          ))}
-        {!hideTitle && description ? <ThemedText>{description}</ThemedText> : null}
-        {children}
-        <LegalFooter locale={locale} />
-      </ScrollView>
+            <HeaderLocaleAuth />
+          </View>
+        </>
+      ) : null}
+      <SafeAreaView edges={stackHeader ? ['left', 'right', 'bottom'] : []} style={styles.content}>
+        <ScrollView contentContainerStyle={[styles.body, { maxWidth: contentMaxWidth }]}>
+          {!hideTitle &&
+            (titleHref ? (
+              <PublicLink href={titleHref} label={title}>
+                <ThemedText type="title">{title}</ThemedText>
+              </PublicLink>
+            ) : (
+              <ThemedText type="title">{title}</ThemedText>
+            ))}
+          {!hideTitle && description ? <ThemedText>{description}</ThemedText> : null}
+          {children}
+          <LegalFooter locale={locale} />
+        </ScrollView>
+      </SafeAreaView>
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, paddingTop: Spacing.six },
+  root: { flex: 1 },
+  content: { flex: 1 },
+  customHeaderRoot: { paddingTop: Spacing.six },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

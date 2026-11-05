@@ -226,6 +226,14 @@ it.each(['card', 'article'])(
       );
       expect(await view.findByText('Armenia')).toBeTruthy();
       expect(view.getByText('editorial.bookingUnavailable')).toBeTruthy();
+      if (surface === 'article') {
+        expect(view.getByText('editorial.source')).toBeTruthy();
+        expect(view.getByText('editorial.official')).toBeTruthy();
+        const rendered = JSON.stringify(view.toJSON());
+        expect(rendered.indexOf('editorial.bookingUnavailable')).toBeLessThan(
+          rendered.indexOf('editorial.calendar'),
+        );
+      }
       expect(
         view.getByText(surface === 'card' ? 'Foro de ciencia' : event.translations.es.sentences[0]),
       ).toBeTruthy();
