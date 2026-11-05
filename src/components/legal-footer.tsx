@@ -21,7 +21,7 @@ export function LegalFooter({ locale, compact = false }: { locale?: string; comp
   return (
     <View style={[styles.footer, compact && styles.compact]}>
       {compact ? null : <StoreBadges />}
-      <View style={[styles.links, compact && styles.linksCompact]}>
+      <View testID="legal-footer-links" style={[styles.links, compact && styles.linksCompact]}>
         <PublicLink href={lhref('/how-it-works', locale)} label={t('launch.how')}>
           <ThemedText type="small" themeColor="textSecondary">
             {t('launch.how')}
@@ -41,7 +41,7 @@ export function LegalFooter({ locale, compact = false }: { locale?: string; comp
       {Platform.OS === 'web' ? (
         <Button variant="ghost" title={t('cookies.settings')} onPress={reopen} />
       ) : null}
-      <ThemedText type="small" themeColor="textSecondary">
+      <ThemedText type="small" themeColor="textSecondary" style={styles.contact}>
         {t('legal.contactLine', { email: LEGAL_CONTACT_EMAIL })}
       </ThemedText>
     </View>
@@ -55,6 +55,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     borderTopWidth: 1,
     borderTopColor: 'rgba(128,128,128,0.25)',
+    alignItems: 'center',
   },
   compact: {
     marginTop: 0,
@@ -63,7 +64,14 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
     alignItems: 'center',
   },
-  links: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  links: {
+    width: '100%',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: Spacing.three,
+  },
+  contact: { textAlign: 'center' },
   linksCompact: {
     justifyContent: 'center',
     gap: Spacing.two,
