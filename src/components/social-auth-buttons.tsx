@@ -1,14 +1,15 @@
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { Pressable } from '@/components/ui/pressable';
 import { router } from 'expo-router';
 
 import { SocialProviderIcon } from '@/components/social-provider-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { getEnabledProviders, startOAuth, type SocialProvider } from '@/lib/api/oauth';
+import { buildStartUrl, getEnabledProviders, startOAuth, type SocialProvider } from '@/lib/api/oauth';
 import { lhref } from '@/lib/i18n/href';
 
 const LABEL_KEYS: Record<SocialProvider, string> = {
@@ -89,7 +90,12 @@ export function SocialAuthButtons({
             accessibilityLabel={t(LABEL_KEYS[provider])}
             accessibilityState={{ disabled: disabled || busy !== null, busy: busy === provider }}
             disabled={disabled || busy !== null}
-            onPress={() => void handle(provider)}
+            href={
+              Platform.OS === 'web'
+                ? buildStartUrl(provider, { redirect, locale, acceptedTerms })
+                : undefined
+            }
+            onPress={Platform.OS === 'web' ? undefined : () => void handle(provider)}
             style={({ pressed }) => [
               styles.button,
               {

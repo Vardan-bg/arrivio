@@ -142,7 +142,7 @@ export default function BusinessRegisterScreen() {
         question={t('auth.haveAccount')}
         action={{
           label: t('auth.signIn'),
-          onPress: () => router.push(lhref('/owner/sign-in') as any),
+          href: lhref('/owner/sign-in'),
         }}
       />
     </AuthScreen>

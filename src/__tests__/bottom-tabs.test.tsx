@@ -69,7 +69,8 @@ describe('BottomTabs', () => {
   it('does not navigate when the selected tab is tapped again', async () => {
     const { getByRole } = await render(<BottomTabs tabs={USER_TABS} testID="user-tabs" />);
 
-    await fireEvent.press(getByRole('tab', { name: 'Explore' }));
+    const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    await fireEvent.press(getByRole('tab', { name: 'Explore' }), event);
 
     expect(mockRouter().replace).not.toHaveBeenCalled();
   });

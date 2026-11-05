@@ -144,14 +144,11 @@ export default function SignInScreen() {
         items={[
           {
             label: t('auth.forgotPassword'),
-            onPress: () => router.push(lhref('/forgot-password') as any),
+            href: lhref('/forgot-password'),
           },
           {
             label: t('auth.signUp'),
-            onPress: () =>
-              router.push(
-                `${lhref('/sign-up')}${redirect ? `?redirect=${encodeURIComponent(String(redirect))}` : ''}` as any,
-              ),
+            href: `${lhref('/sign-up')}${redirect ? `?redirect=${encodeURIComponent(String(redirect))}` : ''}`,
           },
         ]}
       />

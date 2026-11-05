@@ -2,11 +2,9 @@ import { LoadingIndicator } from '@/components/loading-indicator';
 import { useState } from 'react';
 import type { LucideIcon } from '@/components/icons';
 import {
-  Pressable,
   Platform,
   StyleSheet,
   Text,
-  type PressableProps,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -14,10 +12,11 @@ import {
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { Pressable, type AppPressableProps } from '@/components/ui/pressable';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
-type ButtonProps = Omit<PressableProps, 'style'> & {
+type ButtonProps = Omit<AppPressableProps, 'style'> & {
   title: string;
   /** Pair an action icon with the visible title; its color follows the variant. */
   icon?: LucideIcon;

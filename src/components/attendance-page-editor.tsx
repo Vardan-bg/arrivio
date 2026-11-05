@@ -37,7 +37,9 @@ export function AttendancePageEditor({
   sourceLocale,
   context,
   onEditEvent,
+  editEventHref,
   onOpenPublic,
+  publicHref,
   onPreviewLocaleChange,
   languages = DEFAULT_LANGUAGES,
 }: {
@@ -45,8 +47,10 @@ export function AttendancePageEditor({
   locale: string;
   sourceLocale: string;
   context: AttendancePageContext;
-  onEditEvent: () => void;
+  onEditEvent?: () => void;
+  editEventHref?: string;
   onOpenPublic?: () => void;
+  publicHref?: string;
   onPreviewLocaleChange?: (locale: string) => void;
   languages?: Language[];
 }) {
@@ -133,11 +137,11 @@ export function AttendancePageEditor({
           disabled={draft.status === 'conflict'}
           onPress={() => void draft.publish()}
         />
-        {onOpenPublic && (
+        {(publicHref || onOpenPublic) && (
           <Button
             title={t('attendancePage.openPublic')}
             variant="secondary"
-            onPress={onOpenPublic}
+            href={publicHref} onPress={onOpenPublic}
           />
         )}
       </View>
@@ -337,7 +341,7 @@ export function AttendancePageEditor({
                     title={t('attendancePage.editEvent')}
                     variant="secondary"
                     textStyle={compactButton}
-                    onPress={onEditEvent}
+                    href={editEventHref} onPress={onEditEvent}
                   />
                 </>
               )}

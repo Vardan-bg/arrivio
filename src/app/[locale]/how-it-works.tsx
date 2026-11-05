@@ -73,7 +73,9 @@ export default function HowItWorksScreen() {
       <ProcessGuide key={mode} mode={mode} />
       {error ? <ThemedText accessibilityRole="alert">{t('common.error')}</ThemedText> : null}
       {user ? (
-        <Button title={t('queue.form.createTitle')} loading={busy} onPress={() => void create()} />
+        <Button title={t('queue.form.createTitle')} loading={busy}
+          href={profile?.is_queue_owner ? lhref('/queues/create', locale) : undefined}
+          onPress={profile?.is_queue_owner ? undefined : () => void create()} />
       ) : (
         <PublicLink href={lhref('/owner/register', locale)} label={t('queue.form.createTitle')}>
           <ThemedText type="linkPrimary">{t('queue.form.createTitle')}</ThemedText>

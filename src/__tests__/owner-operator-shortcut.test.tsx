@@ -34,7 +34,7 @@ jest.mock('@/lib/api/queues', () => ({
 const mockOpenQueue = jest.fn();
 function Dashboard() {
   const data = useOwnerQueues();
-  return <OwnerQueueSections {...data} onOpenQueue={mockOpenQueue} />;
+  return <OwnerQueueSections {...data} queueHref={(id) => `/hy/owner/queues/${id}`} />;
 }
 beforeEach(() => {
   jest.clearAllMocks();
@@ -61,7 +61,7 @@ it('opens the assigned active booking or event in the current locale, independen
   expect(ui.queryByLabelText('queue.operateQueue:Paused')).toBeNull();
   expect(ui.queryByLabelText('queue.operateQueue:Closed')).toBeNull();
   await fireEvent.press(ui.getByLabelText('Clinic, queue.statusName.active'));
-  expect(mockOpenQueue).toHaveBeenCalledWith('booking');
+  expect(router.push).toHaveBeenLastCalledWith('/hy/owner/queues/booking');
 });
 it('keeps owner management available if the assignment lookup fails', async () => {
   jest.mocked(getMyOperatorQueues).mockRejectedValue(new Error('offline'));

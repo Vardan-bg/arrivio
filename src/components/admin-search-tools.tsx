@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Search } from '@/components/icons';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { Redirect, Stack, router } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import { lhref } from '@/lib/i18n/href';
 import { useTranslation } from 'react-i18next';
 
@@ -155,7 +155,7 @@ export default function AdminSearchTools({ section }: { section?: 'indexing' | '
                 title={t('discoverability.title')}
                 variant="secondary"
                 icon={Search}
-                onPress={() => router.push(lhref('/admin/discovery') as never)}
+                href={lhref('/admin/discovery')}
               />
             </View>
             <View style={styles.filters}>

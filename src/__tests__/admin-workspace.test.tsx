@@ -3,6 +3,7 @@ import { AdminWorkspace, ADMIN_SECTIONS } from '@/components/admin-workspace';
 import { adminSectionPath, isAdminSection } from '@/lib/admin-routes';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Platform } from 'react-native';
 jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
 }));
@@ -37,4 +38,21 @@ it('uses direct section paths and removes obsolete redirect routes', () => {
   expect(
     fs.readFileSync(path.resolve(__dirname, '../components/platform-admin-page.tsx'), 'utf8'),
   ).not.toContain('setParams');
+});
+
+it('exposes section URLs and leaves Ctrl-click to the browser without selecting a section', async () => {
+  const originalOS = Platform.OS;
+  Platform.OS = 'web';
+  try {
+    const select = jest.fn();
+    const ui = await render(<AdminWorkspace section="overview" onSelect={select}
+      sectionHref={section => `/es${adminSectionPath(section)}`}>{null}</AdminWorkspace>);
+    await fireEvent.press(ui.getByLabelText('adminWorkspace.switchSection'));
+    const link = ui.getByRole('link', { name: 'adminWorkspace.sections.editorial' });
+    expect(link.props.href).toBe('/es/admin/editorial');
+    const event = { ctrlKey: true, preventDefault: jest.fn() };
+    await fireEvent.press(link, event);
+    expect(select).not.toHaveBeenCalled();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  } finally { Platform.OS = originalOS; }
 });

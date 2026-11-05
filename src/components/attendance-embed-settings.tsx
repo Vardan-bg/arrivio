@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
@@ -68,15 +68,6 @@ export function AttendanceEmbedSettings({ occurrenceId }: { occurrenceId: string
     : '';
   const embedUrl = occurrence ? attendanceEmbedUrl(occurrence.id, locale) : '';
 
-  async function openPreview() {
-    if (!embedUrl) return;
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.open(embedUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    await Linking.openURL(embedUrl);
-  }
-
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -125,7 +116,8 @@ export function AttendanceEmbedSettings({ occurrenceId }: { occurrenceId: string
               title={t('embed.openPreview')}
               variant="secondary"
               disabled={!embedUrl}
-              onPress={openPreview}
+              href={embedUrl}
+              target="_blank"
             />
           </View>
           <ThemedText type="small" themeColor="textSecondary">

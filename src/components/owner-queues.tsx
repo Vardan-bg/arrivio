@@ -1,9 +1,9 @@
+import { Pressable } from '@/components/ui/pressable';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ChevronDown, CreditCard, Info, Link2, BriefcaseBusiness } from '@/components/icons';
 
-import { router } from 'expo-router';
 import { lhref } from '@/lib/i18n/href';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
@@ -27,12 +27,12 @@ function statusColor(status: string, theme: ReturnType<typeof useTheme>) {
 function QueueChip({
   queue,
   live,
-  onPress,
+  href,
   canOperate,
 }: {
   queue: Queue;
   live?: QueueLiveCounts;
-  onPress: () => void;
+  href: string;
   canOperate: boolean;
 }) {
   const { t } = useTranslation();
@@ -46,7 +46,7 @@ function QueueChip({
       style={[styles.chip, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
     >
       <Pressable
-        onPress={onPress}
+        href={href}
         accessibilityRole="button"
         accessibilityLabel={[queue.name, statusLabel].filter(Boolean).join(', ')}
         style={{
@@ -83,7 +83,7 @@ function QueueChip({
           icon={BriefcaseBusiness}
           variant="secondary"
           accessibilityLabel={t('queue.operateQueue', { name: queue.name })}
-          onPress={() => router.push(`${lhref('')}/operator/queues/${queue.id}` as any)}
+          href={`${lhref('')}/operator/queues/${queue.id}`}
           style={{ borderRadius: 999, paddingHorizontal: Spacing.two }}
           textStyle={{ fontSize: 12 }}
         />
@@ -193,7 +193,7 @@ type OwnerQueueSectionsProps = {
   org: Organization | null;
   queues: Queue[];
   counts: Record<string, QueueLiveCounts>;
-  onOpenQueue: (id: string) => void;
+  queueHref: (id: string) => string;
   operatorQueueIds?: string[];
 };
 
@@ -206,7 +206,7 @@ export function OwnerQueueSections({
   org,
   queues,
   counts,
-  onOpenQueue,
+  queueHref,
   operatorQueueIds = [],
 }: OwnerQueueSectionsProps) {
   const { t } = useTranslation();
@@ -246,7 +246,7 @@ export function OwnerQueueSections({
                 queue={q}
                 canOperate={operatorQueueIds.includes(q.id)}
                 live={counts[q.id]}
-                onPress={() => onOpenQueue(q.id)}
+                href={queueHref(q.id)}
               />
             ))}
           </View>
@@ -270,7 +270,7 @@ export function OwnerQueueSections({
               queue={q}
               canOperate={operatorQueueIds.includes(q.id)}
               live={counts[q.id]}
-              onPress={() => onOpenQueue(q.id)}
+              href={queueHref(q.id)}
             />
           ))}
         </View>

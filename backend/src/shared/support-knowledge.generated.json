@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "c88e54d66cf672964cf7505144958313a8e90fabe848223b2712b8dfd11e6648",
-  "contentRevision": "53d95b2025baba099ea9bd3d19b886a97d5a915c00ed504d6e3803b65f939094",
+  "sourceRevision": "c9576ad453b37a605a1fe27696fcbcdd008b7dce3be0e9d1256c5929c646a235",
+  "contentRevision": "0f2f0517d48f4b8bd77e8a461a7e23e97e3689d005451e5c1cbb7ca6784b5205",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -542,6 +542,9 @@
           "text": "On a phone or a mobile-sized browser window, the main sections appear in a bottom bar. Customers see Explore, My places, Alerts and Account; organizers see Overview, Queues, Analytics and More. Desktop browsers keep the top navigation instead."
         },
         {
+          "text": "On the website, navigation links keep their button or card appearance and support opening destinations in another tab with Ctrl-click, Command-click, middle-click or the browser link menu. Saving, cancelling, confirming a booking and opening an on-page panel remain explicit actions."
+        },
+        {
           "text": "Public service and organization pages have a Share section with X, Facebook, WhatsApp, Telegram and email, plus Copy link. On a phone, More… opens the system share sheet. Event pages can also show a QR code for the public event link, which is useful on printed posters or at a venue entrance."
         },
         {
@@ -590,12 +593,18 @@
         "src/app/[locale]/how-it-works.tsx",
         "src/app/[locale]/index.tsx",
         "src/app/[locale]/news/[id].tsx",
+        "src/components/auth-screen.tsx",
+        "src/components/bottom-tabs.tsx",
+        "src/components/button.tsx",
         "src/components/cookie-confirmation.tsx",
         "src/components/editorial-feed.tsx",
         "src/components/location-chip.tsx",
         "src/components/process-guide.tsx",
         "src/components/region-confirmation.tsx",
+        "src/components/settings-hub.tsx",
         "src/components/share-row.tsx",
+        "src/components/social-auth-buttons.tsx",
+        "src/components/ui/pressable.tsx",
         "src/contexts/cookie-consent.tsx",
         "src/contexts/location.tsx",
         "src/i18n/locales/en.json",
@@ -998,6 +1007,7 @@
         "src/app/[locale]/(app)/owner/queues/[id]/launch.tsx",
         "src/app/[locale]/(app)/owner/queues/[id]/manage.tsx",
         "src/components/owner-queues.tsx",
+        "src/components/queue-public-button.tsx",
         "src/hooks/use-owner-queues.ts",
         "src/lib/queue-modes.ts"
       ]

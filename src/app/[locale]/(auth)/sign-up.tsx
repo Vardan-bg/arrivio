@@ -149,10 +149,7 @@ export default function SignUpScreen() {
         question={t('auth.haveAccount')}
         action={{
           label: t('auth.signIn'),
-          onPress: () =>
-            router.push(
-              `${lhref('/sign-in')}${redirect ? `?redirect=${encodeURIComponent(String(redirect))}` : ''}` as any,
-            ),
+          href: `${lhref('/sign-in')}${redirect ? `?redirect=${encodeURIComponent(String(redirect))}` : ''}`,
         }}
       />
     </AuthScreen>

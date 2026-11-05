@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next';
-import { router } from 'expo-router';
 
 import { AuthTabs } from '@/components/auth-screen';
 import { lhref } from '@/lib/i18n/href';
@@ -22,7 +21,6 @@ export function AuthRoleTabs({
 }) {
   const { t } = useTranslation();
   const suffix = redirect ? `?redirect=${encodeURIComponent(redirect)}` : '';
-  const go = (target: string) => router.replace(`${target}${suffix}` as never);
 
   return (
     <AuthTabs
@@ -30,12 +28,14 @@ export function AuthRoleTabs({
         {
           label: t('auth.tabPersonal'),
           active: !business,
-          onPress: () => go(lhref(mode === 'sign-in' ? '/sign-in' : '/sign-up')),
+          href: `${lhref(mode === 'sign-in' ? '/sign-in' : '/sign-up')}${suffix}`,
+          replace: true,
         },
         {
           label: t('auth.tabBusiness'),
           active: business,
-          onPress: () => go(lhref(mode === 'sign-in' ? '/owner/sign-in' : '/owner/register')),
+          href: `${lhref(mode === 'sign-in' ? '/owner/sign-in' : '/owner/register')}${suffix}`,
+          replace: true,
         },
       ]}
     />

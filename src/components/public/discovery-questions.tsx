@@ -1,5 +1,6 @@
+import { Pressable } from '@/components/ui/pressable';
 import { createElement } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import CircleQuestionMark from 'lucide-react-native/icons/circle-question-mark';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -84,7 +85,7 @@ function AnswerValue({ answer }: { answer: DiscoveryAnswer }) {
   return (
     <Pressable
       accessibilityRole="link"
-      onPress={() => void Linking.openURL(href).catch(() => undefined)}
+      href={href}
     >
       {value}
     </Pressable>

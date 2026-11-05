@@ -1,6 +1,7 @@
+import { Pressable } from '@/components/ui/pressable';
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { usePathname, router } from 'expo-router';
+import { FlatList, Modal, StyleSheet, TextInput, View } from 'react-native';
+import { usePathname } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -50,8 +51,6 @@ export function LocaleMenu() {
     setQuery('');
     if (code === locale) return;
     setLocale(code, { persist: true });
-    const rest = pathname.replace(/^\/[^/]+/, '');
-    router.replace(`/${code}${rest}` as never);
   }
 
   return (
@@ -84,7 +83,15 @@ export function LocaleMenu() {
               style={styles.list}
               keyboardShouldPersistTaps="handled"
               renderItem={({ item }) => (
-                <Pressable onPress={() => choose(item.code)} style={styles.row}>
+                <Pressable
+                  href={`/${item.code}${pathname.replace(/^\/[^/]+/, '')}`}
+                  replace
+                  onPress={(event) => {
+                    if (item.code === locale) event?.preventDefault();
+                    choose(item.code);
+                  }}
+                  style={styles.row}
+                >
                   <LanguageFlag code={item.code} flag={item.flag} />
                   <View style={styles.labels}>
                     <ThemedText>{item.nativeName}</ThemedText>

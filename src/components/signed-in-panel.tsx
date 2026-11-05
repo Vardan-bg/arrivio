@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next';
-import { router } from 'expo-router';
 
 import { AuthSwitch } from '@/components/auth-screen';
 import { Button } from '@/components/button';
@@ -24,7 +23,6 @@ export function SignedInPanel({ business }: { business: boolean }) {
 
   function openView(role: 'owner' | 'user') {
     switchView(role);
-    router.replace(dashboardForRole(role) as never);
   }
 
   return (
@@ -36,11 +34,13 @@ export function SignedInPanel({ business }: { business: boolean }) {
           <ThemedText type="small" themeColor="textSecondary">
             {t('auth.businessInsideApp')}
           </ThemedText>
-          <Button title={t('auth.openApp')} onPress={() => openView('user')} fullWidth />
+          <Button title={t('auth.openApp')} href={dashboardForRole("user")} replace onPress={() => openView('user')} fullWidth />
         </>
       ) : (
         <Button
           title={business ? t('auth.openBusiness') : t('auth.openApp')}
+          href={dashboardForRole(business && isOwner ? 'owner' : 'user')}
+          replace
           onPress={() => openView(business && isOwner ? 'owner' : 'user')}
           fullWidth
         />

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
-import { Platform } from 'react-native';
+
 import { useTranslation } from 'react-i18next';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { LaunchActions, LaunchCard, LaunchLayout } from '@/components/launch-layout';
 import { SegmentedControl } from '@/components/segmented-control';
 import { KioskLauncherDownloads } from '@/components/kiosk-launcher-downloads';
@@ -67,7 +67,7 @@ export default function WorkplacesScreen() {
   const visitorUrl = publicPageUrl(`/${mode.occurrences ? 'events' : 'queues'}/${id}`);
   const deviceUrl = publicPageUrl(`/device?scope=${scope}&queue=${id}`);
   const operatorUrl = publicPageUrl(`/queues/${id}/operator`);
-  const open = (route: string) => router.push(lhref(`/owner/queues/${id}/${route}`) as never);
+  const routeHref = (route: string) => lhref(`/owner/queues/${id}/${route}`);
   return (
     <LaunchLayout title={t('launch.workplaces')}>
       {error ? (
@@ -81,7 +81,7 @@ export default function WorkplacesScreen() {
       {data ? (
         <>
           <ThemedText type="subtitle">{data.queue.name}</ThemedText>
-          <Button title={t('launch.title')} variant="ghost" onPress={() => open('launch')} />
+          <Button title={t('launch.title')} variant="ghost" href={routeHref('launch')} />
           <ThemedText>{t('launch.optionalEquipment')}</ThemedText>
           <LaunchCard title={t('launch.visitor')}>
             <ThemedText>{t('launch.workplace.visitor')}</ThemedText>
@@ -99,9 +99,7 @@ export default function WorkplacesScreen() {
                 title={t('launch.preview')}
                 variant="secondary"
                 disabled={data.queue.status !== 'active'}
-                onPress={() =>
-                  router.push(lhref(`/${mode.occurrences ? 'events' : 'queues'}/${id}`) as never)
-                }
+                href={lhref(`/${mode.occurrences ? 'events' : 'queues'}/${id}`)}
               />
             </LaunchActions>
             <QRCodeDisplay data={visitorUrl} size={160} />
@@ -112,12 +110,12 @@ export default function WorkplacesScreen() {
               <Button
                 title={t('launch.steps.staff')}
                 variant="secondary"
-                onPress={() => open('operators')}
+                href={routeHref('operators')}
               />
               {queueReadiness(data, now).ownOperator && data.queue.status === 'active' ? (
                 <Button
                   title={t('launch.myWorkspace')}
-                  onPress={() => router.push(lhref(`/operator/queues/${id}`) as never)}
+                  href={lhref(`/operator/queues/${id}`)}
                 />
               ) : null}
               <Button
@@ -150,11 +148,8 @@ export default function WorkplacesScreen() {
               <Button
                 title={t('launch.device.open')}
                 variant="secondary"
-                onPress={() => {
-                  if (Platform.OS === 'web')
-                    window.open(deviceUrl, '_blank', 'noopener,noreferrer');
-                  else router.push(lhref(`/device?scope=${scope}&queue=${id}`) as never);
-                }}
+                href={lhref(`/device?scope=${scope}&queue=${id}`)}
+                target="_blank"
               />
             </LaunchActions>
             <KioskLauncherDownloads queueId={id} deviceScope={scope} />
@@ -229,7 +224,7 @@ export default function WorkplacesScreen() {
             <Button
               title={t('launch.print.legacy')}
               variant="secondary"
-              onPress={() => open('manage')}
+              href={routeHref('manage')}
             />
           </LaunchCard>
         </>

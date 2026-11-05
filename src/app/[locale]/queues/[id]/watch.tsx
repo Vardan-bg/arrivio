@@ -695,7 +695,7 @@ export default function SlotWatchScreen() {
           </ThemedText>
           <Button
             title={t('freedSlots.lockedCta')}
-            onPress={() => router.push(`${lhref('')}/account/subscription` as any)}
+            href={`${lhref('')}/account/subscription`}
           />
         </ThemedView>
       </SafeAreaView>

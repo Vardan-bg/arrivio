@@ -1,10 +1,10 @@
+import { Pressable } from '@/components/ui/pressable';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -116,7 +116,7 @@ export function AuthScreen({
 export function AuthTabs({
   tabs,
 }: {
-  tabs: { label: string; active: boolean; onPress: () => void }[];
+  tabs: (AuthAction & { active: boolean })[];
 }) {
   const theme = useTheme();
   return (
@@ -126,6 +126,8 @@ export function AuthTabs({
           key={tab.label}
           accessibilityRole="tab"
           accessibilityState={{ selected: tab.active }}
+          href={tab.href}
+          replace={tab.replace}
           onPress={tab.onPress}
           style={[
             styles.tab,
@@ -141,7 +143,7 @@ export function AuthTabs({
   );
 }
 
-export type AuthAction = { label: string; onPress: () => void };
+export type AuthAction = { label: string; href?: string; replace?: boolean; onPress?: () => void };
 
 /** One compact line of text actions ("Forgot password? · Create account"). */
 export function AuthLinks({ items }: { items: AuthAction[] }) {
@@ -154,7 +156,7 @@ export function AuthLinks({ items }: { items: AuthAction[] }) {
               ·
             </ThemedText>
           ) : null}
-          <AuthLink label={item.label} onPress={item.onPress} />
+          <AuthLink {...item} />
         </View>
       ))}
     </View>
@@ -174,7 +176,7 @@ export function AuthSwitch({
       <ThemedText type="small" themeColor="textSecondary">
         {question}
       </ThemedText>
-      <AuthLink label={action.label} onPress={action.onPress} />
+      <AuthLink {...action} />
     </View>
   );
 }
@@ -184,10 +186,16 @@ export function AuthSwitch({
  * weight for every secondary action, so "forgot password", "create account"
  * and the role switch never drift apart.
  */
-export function AuthLink({ label, onPress }: AuthAction) {
+export function AuthLink({ label, href, replace, onPress }: AuthAction) {
   const theme = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="link" hitSlop={6}>
+    <Pressable
+      href={href}
+      replace={replace}
+      onPress={onPress}
+      accessibilityRole={href ? 'link' : 'button'}
+      hitSlop={6}
+    >
       <ThemedText type="small" style={[styles.link, { color: theme.primary }]}>
         {label}
       </ThemedText>

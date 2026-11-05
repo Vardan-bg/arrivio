@@ -139,6 +139,16 @@ full shared schema to the user directly.
 
 ## Conventions
 
+- **Navigation uses links.** Give shared `Button` / `components/ui/pressable`
+  an `href` for a known destination; keep the existing style and use `replace`
+  when the transition replaces history. Web renders a real anchor so browser
+  menus, Ctrl/Command-click and middle-click work. A companion `onPress` runs
+  only for an ordinary same-tab activation and may cancel navigation with
+  `preventDefault()`. Keep submissions, mutations, modal toggles and history-only
+  Back controls as actions. Resolve async destinations before enabling a link;
+  never wrap other links or action buttons in an anchor. Public/SSG links must
+  pass their URL locale explicitly to `lhref`.
+
 - **Button theme contract**: use the shared Button variants. Secondary/ghost actions
   rest transparent; use theme.buttonBorder / theme.buttonText and
   theme.buttonPressedBackground for temporary press feedback. Filled primary/danger

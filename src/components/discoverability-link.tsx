@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+
 import { useTranslation } from 'react-i18next';
 import { Button, type ButtonVariant } from '@/components/button';
 import { useAuth } from '@/contexts/auth';
@@ -24,7 +24,7 @@ export function DiscoverabilityLink({
     <Button
       title={t('discoverability.title')}
       variant={variant}
-      onPress={() => router.push(lhref(`/discoverability/${kind}/${id}`, locale) as never)}
+      href={lhref(`/discoverability/${kind}/${id}`, locale)}
     />
   );
 }

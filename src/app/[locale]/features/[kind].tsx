@@ -2,7 +2,7 @@ import { lhref } from '@/lib/i18n/href';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { AttndioLogo } from '@/components/attndio-logo';
 import { Button } from '@/components/button';
@@ -90,7 +90,7 @@ export default function FeaturesKindScreen() {
 
         <Button
           title={t('features.cta')}
-          onPress={() => router.push(`${lhref('')}/account/subscription?kind=${k}` as never)}
+          href={`${lhref('', locale)}/account/subscription?kind=${k}`}
         />
 
         <View style={styles.related}>

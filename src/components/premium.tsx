@@ -1,7 +1,7 @@
+import { Pressable } from '@/components/ui/pressable';
 import { lhref } from '@/lib/i18n/href';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { useRouter } from 'expo-router';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Svg, { Path, Rect } from 'react-native-svg';
 
@@ -22,7 +22,7 @@ import { useTheme } from '@/hooks/use-theme';
  * entitlement: it stays visible but dimmed and inert, shows a tooltip on hover
  * (web) / long-press (native), and routes any press to the info page.
  */
-type LockedProps = { locked?: boolean; onLockedPress?: () => void };
+type LockedProps = { locked?: boolean; onLockedPress?: () => void; onLockedHref?: string };
 
 /** The premium info page for the current locale. Built per call, never a
  *  module constant — `lhref` reads the active locale when it runs. */
@@ -98,7 +98,9 @@ function PremiumTooltip({ visible }: { visible: boolean }) {
 export function PremiumButton({
   title,
   onPress,
+  href,
   onLockedPress,
+  onLockedHref,
   fullWidth,
   disabled,
   loading,
@@ -107,6 +109,7 @@ export function PremiumButton({
 }: {
   title: string;
   onPress?: () => void;
+  href?: string;
   fullWidth?: boolean;
   disabled?: boolean;
   loading?: boolean;
@@ -114,10 +117,9 @@ export function PremiumButton({
 } & LockedProps) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const router = useRouter();
   const dim = disabled || loading;
   const { showTooltip, hoverProps } = useLockHover(locked);
-  const openFeatures = onLockedPress ?? (() => router.push(featuresRoute() as any));
+  const lockedHref = onLockedHref ?? (!onLockedPress ? featuresRoute() : undefined);
   return (
     <View
       style={[
@@ -130,7 +132,8 @@ export function PremiumButton({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('premium.tooltip')}
-        onPress={openFeatures}
+        href={lockedHref}
+        onPress={onLockedPress}
         style={styles.mark}
         {...hoverProps}
       >
@@ -139,7 +142,8 @@ export function PremiumButton({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={title}
-        onPress={locked ? openFeatures : onPress}
+        href={locked ? lockedHref : href}
+        onPress={locked ? onLockedPress : onPress}
         disabled={dim && !locked}
         style={styles.body}
         {...hoverProps}
@@ -159,9 +163,9 @@ export function PremiumLabel({
   children,
   locked,
   onLockedPress,
+  onLockedHref,
 }: { children: ReactNode } & LockedProps) {
   const theme = useTheme();
-  const router = useRouter();
   const { showTooltip, hoverProps } = useLockHover(locked);
   const chip = (
     <View style={[styles.chip, { borderColor: theme.premium, opacity: locked ? 0.6 : 1 }]}>
@@ -175,7 +179,8 @@ export function PremiumLabel({
   if (!locked) return chip;
   return (
     <Pressable
-      onPress={onLockedPress ?? (() => router.push(featuresRoute() as any))}
+      href={onLockedHref ?? (!onLockedPress ? featuresRoute() : undefined)}
+      onPress={onLockedPress}
       style={styles.chipPress}
       accessibilityRole="button"
       {...hoverProps}
@@ -193,13 +198,13 @@ export function PremiumLabel({
 export function PremiumLock({
   locked,
   onLockedPress,
+  onLockedHref,
   children,
   style,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 } & LockedProps) {
-  const router = useRouter();
   const { showTooltip, hoverProps } = useLockHover(locked);
   if (!locked) return <>{children}</>;
   return (
@@ -208,7 +213,8 @@ export function PremiumLock({
       <Pressable
         style={StyleSheet.absoluteFill}
         accessibilityRole="button"
-        onPress={onLockedPress ?? (() => router.push(featuresRoute() as any))}
+        href={onLockedHref ?? (!onLockedPress ? featuresRoute() : undefined)}
+        onPress={onLockedPress}
         {...hoverProps}
       />
       <PremiumTooltip visible={showTooltip} />

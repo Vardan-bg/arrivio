@@ -1,11 +1,12 @@
+import { Pressable } from '@/components/ui/pressable';
 import { useAuth } from '@/contexts/auth';
 import { getAccountSubscription } from '@/lib/api/account';
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, router, useFocusEffect } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import { Download, Plus } from '@/components/icons';
 
 import { ThemedText } from '@/components/themed-text';
@@ -129,7 +130,7 @@ export default function ClientsScreen() {
           </ThemedText>
           <PremiumButton
             title={t('clients.lockedCta')}
-            onPress={() => router.push(`${lhref('')}/account/subscription?kind=consumer` as any)}
+            href={`${lhref('')}/account/subscription?kind=consumer`}
           />
         </ThemedView>
       ) : loading ? (
@@ -175,7 +176,7 @@ export default function ClientsScreen() {
             </ThemedView>
           }
           renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(`${lhref('')}/user/clients/${item.id}` as any)}>
+            <Pressable href={`${lhref('')}/user/clients/${item.id}`}>
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <ThemedText type="subtitle">{item.name}</ThemedText>
                 {item.phone ? <ThemedText type="small">{item.phone}</ThemedText> : null}

@@ -537,7 +537,13 @@
         "src/components/cookie-confirmation.tsx",
         "src/app/[locale]/how-it-works.tsx",
         "src/components/process-guide.tsx",
-        "src/app/[locale]/(app)/owner/queues/[id]/launch.tsx"
+        "src/app/[locale]/(app)/owner/queues/[id]/launch.tsx",
+        "src/components/ui/pressable.tsx",
+        "src/components/button.tsx",
+        "src/components/auth-screen.tsx",
+        "src/components/social-auth-buttons.tsx",
+        "src/components/settings-hub.tsx",
+        "src/components/bottom-tabs.tsx"
       ],
       "steps": [
         {
@@ -545,6 +551,9 @@
         },
         {
           "text": "On a phone or a mobile-sized browser window, the main sections appear in a bottom bar. Customers see Explore, My places, Alerts and Account; organizers see Overview, Queues, Analytics and More. Desktop browsers keep the top navigation instead."
+        },
+        {
+          "text": "On the website, navigation links keep their button or card appearance and support opening destinations in another tab with Ctrl-click, Command-click, middle-click or the browser link menu. Saving, cancelling, confirming a booking and opening an on-page panel remain explicit actions."
         },
         {
           "text": "Public service and organization pages have a Share section with X, Facebook, WhatsApp, Telegram and email, plus Copy link. On a phone, More… opens the system share sheet. Event pages can also show a QR code for the public event link, which is useful on printed posters or at a venue entrance."
@@ -925,7 +934,8 @@
         "src/lib/queue-modes.ts",
         "src/components/owner-queues.tsx",
         "src/hooks/use-owner-queues.ts",
-        "src/app/[locale]/(app)/owner/queues/[id]/launch.tsx"
+        "src/app/[locale]/(app)/owner/queues/[id]/launch.tsx",
+        "src/components/queue-public-button.tsx"
       ],
       "steps": [
         {

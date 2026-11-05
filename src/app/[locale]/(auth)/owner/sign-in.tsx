@@ -122,11 +122,11 @@ export default function BusinessLoginScreen() {
         items={[
           {
             label: t('auth.forgotPassword'),
-            onPress: () => router.push(lhref('/forgot-password') as any),
+            href: lhref('/forgot-password'),
           },
           {
             label: t('role.registerAsOwner'),
-            onPress: () => router.push(lhref('/owner/register') as any),
+            href: lhref('/owner/register'),
           },
         ]}
       />
@@ -135,7 +135,7 @@ export default function BusinessLoginScreen() {
         question={t('auth.operatorQuestion')}
         action={{
           label: t('auth.operatorSignIn'),
-          onPress: () => router.push(lhref('/operator/sign-in') as any),
+          href: lhref('/operator/sign-in'),
         }}
       />
     </AuthScreen>

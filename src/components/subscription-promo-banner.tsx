@@ -1,8 +1,9 @@
+import { Pressable } from '@/components/ui/pressable';
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 
 import { AttndioLogo } from '@/components/attndio-logo';
 import { ThemedText } from '@/components/themed-text';
@@ -80,9 +81,7 @@ export function SubscriptionPromoBanner({
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={t('promo.viewSubscription')}
-        onPress={() =>
-          router.push(`${lhref('')}/account/subscription?kind=${kind}` as never)
-        }
+        href={`${lhref('')}/account/subscription?kind=${kind}`}
         style={styles.link}
       >
         <ThemedText type="smallBold" style={{ color: theme.premium }}>

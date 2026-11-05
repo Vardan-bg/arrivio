@@ -6,7 +6,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -341,7 +341,7 @@ export default function UserQueueScreen() {
               title={isDisabled ? t('queue.closed') : t('queue.bookNow')}
               fullWidth
               disabled={isDisabled}
-              onPress={() => router.push(`${lhref('/queues/')}${queue.id}/book` as any)}
+              href={`${lhref('/queues/', locale)}${queue.id}/book`}
             />
           </View>
         )}

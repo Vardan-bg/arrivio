@@ -1,5 +1,6 @@
+import { Pressable } from '@/components/ui/pressable';
 import { useState } from 'react';
-import { Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Platform, Share, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { copyText } from '@/lib/clipboard';
 import { Link2, Mail, MessageCircle, Send, Share2 } from '@/components/icons';
@@ -34,14 +35,6 @@ export function ShareRow({
     description,
     emailLabel: t('share.email', 'Email'),
   });
-
-  function open(href: string) {
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.open(href, '_blank', 'noopener,noreferrer');
-    } else {
-      void Linking.openURL(href);
-    }
-  }
 
   async function copy() {
     const ok = await copyText(url);
@@ -78,7 +71,8 @@ export function ShareRow({
           <Pressable
             key={target.key}
             accessibilityRole="link"
-            onPress={() => open(target.href)}
+            href={target.href}
+            target="_blank"
             style={[styles.chip, { borderColor: theme.border }]}
           >
             {icon(target.icon)}

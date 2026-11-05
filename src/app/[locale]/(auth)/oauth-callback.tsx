@@ -60,7 +60,7 @@ export default function OAuthCallbackScreen() {
             </ThemedText>
             <Button
               title={t('auth.backToSignIn')}
-              onPress={() => router.replace(lhref('/sign-in') as never)}
+              href={lhref('/sign-in')} replace
             />
           </>
         ) : (

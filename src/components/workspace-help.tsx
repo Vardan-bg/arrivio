@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { router } from 'expo-router';
+
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { getQueueModeConfig } from '@/lib/queue-modes';
@@ -39,7 +39,7 @@ export function WorkspaceHelp({
         <Button
           title={t('launch.backToOwner')}
           variant="secondary"
-          onPress={() => router.push(lhref(`/owner/queues/${queueId}/launch`) as never)}
+          href={lhref(`/owner/queues/${queueId}/launch`)}
         />
       ) : null}
     </View>

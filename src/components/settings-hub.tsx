@@ -36,15 +36,17 @@ type HubRowProps = {
   icon: LucideIcon;
   label: string;
   hint?: string;
-  onPress: () => void;
+  onPress?: () => void;
+  href?: string;
   danger?: boolean;
 };
 
-function HubRow({ icon: Icon, label, hint, onPress, danger }: HubRowProps) {
+function HubRow({ icon: Icon, label, hint, href, onPress, danger }: HubRowProps) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      href={href}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
@@ -111,15 +113,6 @@ export function SettingsHub({ mode }: { mode: HubMode }) {
     };
   }, [mode]);
 
-  function open(path: string) {
-    router.push(lhref(path) as never);
-  }
-
-  function handleSwitch(role: (typeof availableRoles)[number]) {
-    switchView(role);
-    router.replace(dashboardForRole(role) as never);
-  }
-
   async function handleAddBusiness() {
     setAddingBusiness(true);
     try {
@@ -165,8 +158,11 @@ export function SettingsHub({ mode }: { mode: HubMode }) {
                   key={role}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  onPress={() => {
-                    if (!selected) handleSwitch(role);
+                  href={dashboardForRole(role)}
+                  replace
+                  onPress={(event) => {
+                    if (selected) event?.preventDefault();
+                    else switchView(role);
                   }}
                   style={[
                     styles.roleChip,
@@ -198,30 +194,30 @@ export function SettingsHub({ mode }: { mode: HubMode }) {
               icon={Building2}
               label={t('org.detail')}
               hint={org.name ?? undefined}
-              onPress={() => open(`/organizations/${org.id}`)}
+              href={lhref(`/organizations/${org.id}`)}
             />
           )}
-          <HubRow icon={List} label={t('nav.queues')} onPress={() => open('/owner/queues')} />
+          <HubRow icon={List} label={t('nav.queues')} href={lhref('/owner/queues')} />
           <HubRow
             icon={BarChart3}
             label={t('org.analytics')}
-            onPress={() => open('/owner/analytics')}
+            href={lhref('/owner/analytics')}
           />
           <HubRow
             icon={Link2}
             label={t('webhooks.title')}
-            onPress={() => open('/owner/webhooks')}
+            href={lhref('/owner/webhooks')}
           />
           <HubRow
             icon={Sparkles}
             label={t('account.subscription')}
             hint={t('account.kind.owner')}
-            onPress={() => open('/account/subscription?kind=owner')}
+            href={lhref('/account/subscription?kind=owner')}
           />
           <HubRow
             icon={ShieldCheck}
             label={t('account.security.title')}
-            onPress={() => open('/account/security')}
+            href={lhref('/account/security')}
           />
         </View>
       ) : (
@@ -231,17 +227,17 @@ export function SettingsHub({ mode }: { mode: HubMode }) {
             icon={Sparkles}
             label={t('account.subscription')}
             hint={t('account.kind.consumer')}
-            onPress={() => open('/account/subscription?kind=consumer')}
+            href={lhref('/account/subscription?kind=consumer')}
           />
           <HubRow
             icon={Bell}
             label={t('freedSlots.myWatches')}
-            onPress={() => open('/user/watches')}
+            href={lhref('/user/watches')}
           />
           <HubRow
             icon={ShieldCheck}
             label={t('account.security.title')}
-            onPress={() => open('/account/security')}
+            href={lhref('/account/security')}
           />
         </View>
       )}
@@ -262,13 +258,13 @@ export function SettingsHub({ mode }: { mode: HubMode }) {
 
       <View style={styles.section}>
         <SectionTitle>{t('settingsHub.more')}</SectionTitle>
-        <HubRow icon={Info} label={t('features.title')} onPress={() => open('/features')} />
-        <HubRow icon={Scale} label={t('legal.title')} onPress={() => open('/legal')} />
+        <HubRow icon={Info} label={t('features.title')} href={lhref('/features')} />
+        <HubRow icon={Scale} label={t('legal.title')} href={lhref('/legal')} />
         {profile?.is_admin && (
           <HubRow
             icon={ShieldCheck}
             label={t('adminDash.title')}
-            onPress={() => open('/admin')}
+            href={lhref('/admin')}
           />
         )}
       </View>

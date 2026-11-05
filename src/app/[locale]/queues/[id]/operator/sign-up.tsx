@@ -1,8 +1,9 @@
+import { Pressable } from '@/components/ui/pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { NoIndexHead } from '@/components/no-index-head';
 import { lhref } from '@/lib/i18n/href';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -107,12 +108,7 @@ export default function OperatorSignUpPage() {
           {urlEmail && (
             <Pressable
               style={styles.btn}
-              onPress={() => {
-                const p = urlToken
-                  ? `?email=${encodeURIComponent(urlEmail!)}&token=${encodeURIComponent(urlToken)}`
-                  : `?email=${encodeURIComponent(urlEmail!)}`;
-                router.replace(lhref('/queues/' + id + '/operator/sign-in' + p) as any);
-              }}
+              href={lhref(`/queues/${id}/operator/sign-in`) + (urlToken ? `?email=${encodeURIComponent(urlEmail!)}&token=${encodeURIComponent(urlToken)}` : `?email=${encodeURIComponent(urlEmail!)}`)} replace
             >
               <ThemedText style={styles.btnText}>{t('auth.signIn')}</ThemedText>
             </Pressable>

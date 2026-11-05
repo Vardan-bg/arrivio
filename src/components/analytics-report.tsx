@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Pressable } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { Stack, router, useFocusEffect } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -552,7 +552,7 @@ export function AnalyticsReport({
               <ThemedText style={{ textAlign: 'center' }}>{t('org.analyticsPremium')}</ThemedText>
               <Button
                 title={t('org.upgrade')}
-                onPress={() => router.push(`${lhref('')}/account/subscription?kind=owner` as never)}
+                href={`${lhref('')}/account/subscription?kind=owner`}
               />
             </ThemedView>
           )}

@@ -106,7 +106,7 @@ export default function OperatorSignInScreen() {
         items={[
           {
             label: t('auth.forgotPassword'),
-            onPress: () => router.push(lhref('/forgot-password') as any),
+            href: lhref('/forgot-password'),
           },
         ]}
       />
@@ -115,7 +115,7 @@ export default function OperatorSignInScreen() {
         question={t('auth.personalAccount')}
         action={{
           label: t('auth.personalSignIn'),
-          onPress: () => router.push(lhref('/sign-in') as any),
+          href: lhref('/sign-in'),
         }}
       />
     </AuthScreen>

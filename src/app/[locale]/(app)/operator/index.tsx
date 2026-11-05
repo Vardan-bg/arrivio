@@ -1,9 +1,10 @@
+import { Pressable } from '@/components/ui/pressable';
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -165,7 +166,7 @@ export default function OperatorDashboard() {
           </ThemedView>
         }
         renderItem={({ item }) => (
-          <Pressable onPress={() => router.push(`${lhref('')}/operator/queues/${item.id}` as any)}>
+          <Pressable href={`${lhref('')}/operator/queues/${item.id}`}>
             <ThemedView type="backgroundElement" style={styles.card}>
               <ThemedText type="subtitle">{item.name}</ThemedText>
               {item.description && <ThemedText>{item.description}</ThemedText>}
@@ -181,7 +182,7 @@ export default function OperatorDashboard() {
       {pendingCount > 0 && (
         <Button
           title={`${t('queue.manage.pendingInvites')} (${pendingCount})`}
-          onPress={() => router.push(`${lhref('')}/invitations` as any)}
+          href={`${lhref('')}/invitations`}
         />
       )}
     </SafeAreaView>

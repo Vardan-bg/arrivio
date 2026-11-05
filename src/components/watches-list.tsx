@@ -3,7 +3,7 @@ import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
@@ -209,7 +209,7 @@ export function WatchesList() {
                 <View style={styles.row}>
                   <Button
                     title={state === 'missed' ? t('freedSlots.update') : t('freedSlots.view')}
-                    onPress={() => router.push(watchPath(w) as never)}
+                    href={watchPath(w)}
                   />
                   <Button
                     title={t('freedSlots.remove')}

@@ -38,7 +38,7 @@ describe('premium controls', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(mockPush).not.toHaveBeenCalled();
 
-    await fireEvent.press(ui.getByRole('button', { name: 'premium.tooltip' }));
+    await fireEvent.press(ui.getByRole('link', { name: 'premium.tooltip' }));
     expect(mockPush).toHaveBeenCalledWith(FEATURES);
     expect(onPress).toHaveBeenCalledTimes(1);
   });
@@ -52,7 +52,7 @@ describe('premium controls', () => {
       expect(action).toBeDisabled();
       await fireEvent.press(action);
       expect(onPress).not.toHaveBeenCalled();
-      await fireEvent.press(ui.getByRole('button', { name: 'premium.tooltip' }));
+      await fireEvent.press(ui.getByRole('link', { name: 'premium.tooltip' }));
       expect(mockPush).toHaveBeenCalledWith(FEATURES);
     },
   );

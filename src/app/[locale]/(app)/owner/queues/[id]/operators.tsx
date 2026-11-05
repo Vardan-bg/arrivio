@@ -1,10 +1,11 @@
+import { Pressable } from '@/components/ui/pressable';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { copyText } from '@/lib/clipboard';
 import * as Linking from 'expo-linking';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { lhref } from '@/lib/i18n/href';
 
@@ -38,7 +39,6 @@ type Person = { type: 'op'; data: OperatorRow } | { type: 'inv'; data: PendingIn
 export default function QueueOperatorsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -73,15 +73,6 @@ export default function QueueOperatorsScreen() {
     if (token) params.set('token', token);
     return `${base}${lhref('/queues/' + id + '/operator')}?${params}`;
   }, [id]);
-
-  function openShareLink(url: string) {
-    if (typeof window !== 'undefined' && typeof window.open === 'function') {
-      window.open(url, '_blank', 'noopener,noreferrer');
-    } else {
-      Linking.openURL(url);
-    }
-    setShareOpen(null);
-  }
 
   const people: Person[] = [
     ...operators.map((op) => ({ type: 'op' as const, data: op })),
@@ -247,7 +238,7 @@ export default function QueueOperatorsScreen() {
             <Button
               title={t('queue.manage.sectionAssignments')}
               variant="secondary"
-              onPress={() => router.push(`/owner/queues/${id}/assignments` as any)}
+              href={`/owner/queues/${id}/assignments`}
             />
           </ThemedView>
         )}
@@ -375,10 +366,10 @@ export default function QueueOperatorsScreen() {
                     {(() => {
                       const url = inviteUrl(person.data.email, person.type === 'inv' ? person.data.token : undefined);
                       return (<>
-                        <Pressable onPress={() => openShareLink(`https://t.me/share/url?url=${encodeURIComponent(url)}`)}>
+                        <Pressable target="_blank" href={`https://t.me/share/url?url=${encodeURIComponent(url)}`}>
                           <ThemedText style={[styles.navLink, { color: theme.primary }]}>Telegram</ThemedText>
                         </Pressable>
-                        <Pressable onPress={() => openShareLink(`https://wa.me/?text=${encodeURIComponent(url)}`)}>
+                        <Pressable target="_blank" href={`https://wa.me/?text=${encodeURIComponent(url)}`}>
                           <ThemedText style={[styles.navLink, { color: theme.primary }]}>WhatsApp</ThemedText>
                         </Pressable>
                         <Pressable onPress={() => { void copyText(url); setShareOpen(null); }}>

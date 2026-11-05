@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { LaunchActions, LaunchCard, LaunchLayout } from '@/components/launch-layout';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
@@ -57,7 +57,7 @@ export default function QueueLaunchScreen() {
       setBusy(false);
     }
   }
-  const open = (route: string) => router.push(lhref(`/owner/queues/${id}/${route}`) as never);
+  const routeHref = (route: string) => lhref(`/owner/queues/${id}/${route}`);
   const readiness = data ? queueReadiness(data, now) : null;
   const mode = getQueueModeConfig(data?.queue.mode);
   return (
@@ -79,25 +79,23 @@ export default function QueueLaunchScreen() {
             <Button
               title={t('launch.settings')}
               variant="secondary"
-              onPress={() => open('manage')}
+              href={routeHref('manage')}
             />
             <Button
               title={t('launch.workplaces')}
               variant="secondary"
-              onPress={() => open('workplaces')}
+              href={routeHref('workplaces')}
             />
             <Button
               title={t('launch.visitor')}
               variant="secondary"
               disabled={!readiness.reception}
-              onPress={() =>
-                router.push(lhref(`/${mode.occurrences ? 'events' : 'queues'}/${id}`) as never)
-              }
+              href={lhref(`/${mode.occurrences ? 'events' : 'queues'}/${id}`)}
             />
             {readiness.ownOperator && readiness.reception ? (
               <Button
                 title={t('launch.myWorkspace')}
-                onPress={() => router.push(lhref(`/operator/queues/${id}`) as never)}
+                href={lhref(`/operator/queues/${id}`)}
               />
             ) : null}
           </LaunchActions>
@@ -119,14 +117,14 @@ export default function QueueLaunchScreen() {
               <Button
                 title={t('launch.reviewStatus')}
                 variant="secondary"
-                onPress={() => open('manage')}
+                href={routeHref('manage')}
               />
             ) : null}
             {!readiness.canActivate ? <ThemedText>{t('launch.staffRequired')}</ThemedText> : null}
             {readiness.next ? (
               <Button
                 title={t('launch.next', { step: t(`launch.steps.${readiness.next.id}`) })}
-                onPress={() => open(readiness.next!.route)}
+                href={routeHref(readiness.next!.route)}
               />
             ) : null}
           </LaunchCard>
@@ -136,7 +134,7 @@ export default function QueueLaunchScreen() {
                 key={step.id}
                 title={`${step.done ? '\u2713' : '\u25CB'} ${t(`launch.steps.${step.id}`)}`}
                 variant="secondary"
-                onPress={() => open(step.route)}
+                href={routeHref(step.route)}
               />
             ))}
             {mode.occurrences ? (
@@ -179,7 +177,7 @@ export default function QueueLaunchScreen() {
               <Button
                 title={t('launch.steps.staff')}
                 variant="secondary"
-                onPress={() => open('operators')}
+                href={routeHref('operators')}
               />
             </LaunchCard>
           ) : null}
@@ -190,7 +188,7 @@ export default function QueueLaunchScreen() {
             <Button
               title={t('launch.how')}
               variant="ghost"
-              onPress={() => router.push(lhref('/how-it-works') as never)}
+              href={lhref('/how-it-works')}
             />
             <Button
               title={t('launch.demo.title')}

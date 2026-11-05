@@ -85,7 +85,7 @@ it('keeps the subscriber alert action disabled for a single selected day', async
   const ui = await render(<BookQueueScreen />);
   await fireEvent.press(await ui.findByText('Checkup'));
   await waitFor(() => expect(mockPickerProps?.singleCell).toBe(false));
-  expect(ui.getByRole('button', { name: 'freedSlots.cta' })).toBeDisabled();
+  expect(ui.getByRole('link', { name: 'freedSlots.cta' })).toBeDisabled();
   await waitFor(() => expect(mockPickerProps.loading).toBe(false));
   const positions: { col: number; row: number }[] = [];
   for (let row = 0; row < mockPickerProps.rows.length; row++) {
@@ -94,5 +94,5 @@ it('keeps the subscriber alert action disabled for a single selected day', async
     }
   }
   await act(async () => mockPickerProps.onChange({ start: positions[0], end: positions[1] }));
-  expect(ui.getByRole('button', { name: 'freedSlots.cta' })).toBeEnabled();
+  expect(ui.getByRole('link', { name: 'freedSlots.cta' })).toBeEnabled();
 });

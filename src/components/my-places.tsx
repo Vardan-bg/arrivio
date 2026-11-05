@@ -1,8 +1,9 @@
+import { Pressable } from '@/components/ui/pressable';
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { Bell } from '@/components/icons';
 
 import { ThemedText } from '@/components/themed-text';
@@ -118,10 +119,6 @@ export function MyPlacesList({ locale }: { locale?: string }) {
   }
 
   async function runAction(place: Place, action: PlaceAction) {
-    if (action === 'manage') {
-      router.push(pathFor(place) as never);
-      return;
-    }
     setBusyId(place.id);
     setError(null);
     try {
@@ -221,8 +218,8 @@ export function MyPlacesList({ locale }: { locale?: string }) {
 
           <RecordGrid view={view} minItemWidth={280} gap={Spacing.three}>
             {shown.map((place) => (
-              <Pressable key={place.id} onPress={() => router.push(pathFor(place) as never)}>
-                <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+              <ThemedView key={place.id} style={[styles.card, { borderColor: theme.border }]}>
+                <Pressable href={pathFor(place)} style={{ gap: Spacing.one }}>
                   <View style={styles.titleRow}>
                     <ThemedText type="smallBold">
                       {place.title}
@@ -259,22 +256,23 @@ export function MyPlacesList({ locale }: { locale?: string }) {
                       })}
                     </ThemedText>
                   )}
-                  {place.actions.length > 0 && (
-                    <View style={styles.actionRow}>
-                      {place.actions.map((action) => (
-                        <Button
-                          key={action}
-                          title={actionLabel(place, action)}
-                          variant={actionVariant(action)}
-                          disabled={busyId === place.id}
-                          onPress={() => void runAction(place, action)}
-                          style={styles.action}
-                        />
-                      ))}
-                    </View>
-                  )}
-                </ThemedView>
-              </Pressable>
+                </Pressable>
+                {place.actions.length > 0 && (
+                  <View style={styles.actionRow}>
+                    {place.actions.map((action) => (
+                      <Button
+                        key={action}
+                        title={actionLabel(place, action)}
+                        variant={actionVariant(action)}
+                        disabled={busyId === place.id}
+                        href={action === "manage" ? pathFor(place) : undefined}
+                        onPress={action === "manage" ? undefined : () => void runAction(place, action)}
+                        style={styles.action}
+                      />
+                    ))}
+                  </View>
+                )}
+              </ThemedView>
             ))}
           </RecordGrid>
 

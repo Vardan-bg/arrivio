@@ -966,11 +966,7 @@ export default function BookQueueScreen() {
           <PremiumButton
             title={t('freedSlots.cta')}
             disabled={submitting || availabilityLoading || selectedDays.length < 2}
-            onPress={() =>
-              router.push(
-                `${lhref('/queues/')}${queue.id}/watch?assignment=${selectedLeaf.id}` as any,
-              )
-            }
+            href={`${lhref('/queues/')}${queue.id}/watch?assignment=${selectedLeaf.id}`}
           />
         )}
         {step === 3 &&

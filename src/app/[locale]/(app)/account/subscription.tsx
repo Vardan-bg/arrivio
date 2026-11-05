@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Check } from '@/components/icons';
 
 import { AttndioLogo } from '@/components/attndio-logo';
@@ -443,7 +443,7 @@ export default function AccountSubscriptionScreen() {
             <PremiumButton
               title={t('features.readDetails')}
               fullWidth
-              onPress={() => router.push(`${lhref('')}/account/features?kind=${kind}` as any)}
+              href={`${lhref('')}/account/features?kind=${kind}`}
             />
           </>
         )}

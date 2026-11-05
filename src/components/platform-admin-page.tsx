@@ -199,7 +199,8 @@ export default function PlatformAdminPage({ section: tab }: { section: AdminSect
           headerBackTitle: t('common.back'),
         }}
       />
-      <AdminWorkspace section={tab} onSelect={setTab}>
+      <AdminWorkspace section={tab} onSelect={setTab}
+        sectionHref={(next) => lhref(adminSectionPath(next), pathname.split('/')[1])}>
         <View style={[{ flex: 1 }, tab === 'languages' && { display: 'none' }]}>
           {tab === 'indexing' ? (
             <AdminSearchTools section="indexing" />

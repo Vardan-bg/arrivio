@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 
 import { Button } from '@/components/button';
 import { DiscoverabilityLink } from '@/components/discoverability-link';
@@ -254,7 +254,7 @@ export function QueueOccurrencesSection({ queueId, capacity = null }: Props) {
           <Button
             title={t('common.open')}
             variant="ghost"
-            onPress={() => router.push(lhref(`/events/${occurrence.id}`, locale) as never)}
+            href={lhref(`/events/${occurrence.id}`, locale)}
           />
           <DiscoverabilityLink kind="event" id={occurrence.id} variant="ghost" />
         </View>
@@ -268,26 +268,18 @@ export function QueueOccurrencesSection({ queueId, capacity = null }: Props) {
             <Button
               title={t('attendance.importParticipants')}
               variant="ghost"
-              onPress={() =>
-                router.push(
-                  lhref(
-                    `/owner/queues/${queueId}/attendees/import?occurrenceId=${occurrence.id}`,
-                    locale,
-                  ) as never,
-                )
-              }
+              href={lhref(
+                `/owner/queues/${queueId}/attendees/import?occurrenceId=${occurrence.id}`,
+                locale,
+              )}
             />
             <Button
               title={t('embed.action')}
               variant="ghost"
-              onPress={() =>
-                router.push(
-                  lhref(
-                    `/owner/queues/${queueId}/embed?occurrenceId=${occurrence.id}`,
-                    locale,
-                  ) as never,
-                )
-              }
+              href={lhref(
+                `/owner/queues/${queueId}/embed?occurrenceId=${occurrence.id}`,
+                locale,
+              )}
             />
           </View>
         )}
@@ -295,28 +287,20 @@ export function QueueOccurrencesSection({ queueId, capacity = null }: Props) {
           <Button
             title={t('attendance.feedbackOwner.open')}
             variant="ghost"
-            onPress={() =>
-              router.push(
-                lhref(
-                  `/owner/queues/${queueId}/feedback?occurrenceId=${occurrence.id}`,
-                  locale,
-                ) as never,
-              )
-            }
+            href={lhref(
+              `/owner/queues/${queueId}/feedback?occurrenceId=${occurrence.id}`,
+              locale,
+            )}
           />
         )}
         {!cancelled && (
           <Button
             title={t('funnel.open')}
             variant="ghost"
-            onPress={() =>
-              router.push(
-                lhref(
-                  `/owner/queues/${queueId}/funnel?occurrenceId=${occurrence.id}`,
-                  locale,
-                ) as never,
-              )
-            }
+            href={lhref(
+              `/owner/queues/${queueId}/funnel?occurrenceId=${occurrence.id}`,
+              locale,
+            )}
           />
         )}
         {messagesId === occurrence.id && (

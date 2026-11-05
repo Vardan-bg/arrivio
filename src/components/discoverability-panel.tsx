@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/button';
 import { PickerModal } from '@/components/picker-modal';
@@ -40,8 +39,7 @@ export function DiscoverabilityPanel({ kind, id }: { kind: DiscoveryKind; id: st
 
 function DiscoveryPanelState({ kind, id }: { kind: DiscoveryKind; id: string }) {
   const { locale } = useLocale(),
-    { t } = useTranslation(),
-    router = useRouter();
+    { t } = useTranslation();
   const epoch = useRef(0);
   const [report, setReport] = useState<DiscoveryReport | null>(null),
     [run, setRun] = useState<DiscoveryRunResult | null>(null);
@@ -207,7 +205,7 @@ function DiscoveryPanelState({ kind, id }: { kind: DiscoveryKind; id: string }) 
         <Button
           title={t('common.edit')}
           variant="secondary"
-          onPress={() => router.push(lhref(edit) as never)}
+          href={lhref(edit)}
         />
       )}
       <ThemedText type="subtitle">{t('discoverability.publication')}</ThemedText>
@@ -236,9 +234,7 @@ function DiscoveryPanelState({ kind, id }: { kind: DiscoveryKind; id: string }) 
                   : new Date(page.title).toLocaleString(locale)
               }
               variant="secondary"
-              onPress={() =>
-                router.push(lhref(`/discoverability/${page.kind}/${page.id}`) as never)
-              }
+              href={lhref(`/discoverability/${page.kind}/${page.id}`)}
             />
           ))}
         </>

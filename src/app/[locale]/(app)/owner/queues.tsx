@@ -1,8 +1,8 @@
-import { useCallback } from 'react';
+
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, router } from 'expo-router';
+import { Stack } from 'expo-router';
 
 import { Button } from '@/components/button';
 import { OwnerQueueSections } from '@/components/owner-queues';
@@ -23,9 +23,7 @@ export default function OwnerQueuesScreen() {
   const bottomInset = useBottomTabsContentInset();
   const { org, queues, counts, operatorQueueIds, loading, refreshing, refresh } = useOwnerQueues();
 
-  const openQueue = useCallback((id: string) => {
-    router.push(`${lhref('')}/owner/queues/${id}` as any);
-  }, []);
+  const queueHref = (id: string) => `${lhref('')}/owner/queues/${id}`;
 
   return (
     <RequireRole role="owner">
@@ -42,7 +40,7 @@ export default function OwnerQueuesScreen() {
           <View style={styles.head}>
             <Button
               title={t('queue.create')}
-              onPress={() => router.push(`${lhref('')}/queues/create` as any)}
+              href={`${lhref('')}/queues/create`}
             />
           </View>
 
@@ -57,11 +55,11 @@ export default function OwnerQueuesScreen() {
               <Button
                 title={t('launch.how')}
                 variant="secondary"
-                onPress={() => router.push(lhref('/how-it-works') as never)}
+                href={lhref('/how-it-works')}
               />
               <Button
                 title={t('queue.create')}
-                onPress={() => router.push(`${lhref('')}/queues/create` as any)}
+                href={`${lhref('')}/queues/create`}
               />
             </ThemedView>
           ) : (
@@ -70,7 +68,7 @@ export default function OwnerQueuesScreen() {
               queues={queues}
               counts={counts}
               operatorQueueIds={operatorQueueIds}
-              onOpenQueue={openQueue}
+              queueHref={queueHref}
             />
           )}
         </RefreshableScrollView>

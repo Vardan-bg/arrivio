@@ -1,11 +1,11 @@
+import { Pressable } from '@/components/ui/pressable';
 import { lhref } from '@/lib/i18n/href';
-import { attendancePublicHref } from '@/lib/attendance-public-route';
-import { getQueueModeConfig } from '@/lib/queue-modes';
+import { QueuePublicButton } from '@/components/queue-public-button';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useFocusEffect, useLocalSearchParams, router } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { copyText } from '@/lib/clipboard';
 import { BarChart3, Pencil, Users } from '@/components/icons';
 
@@ -46,14 +46,17 @@ function ActionChip({
   icon,
   label,
   onPress,
+  href,
 }: {
   icon: React.ReactNode;
   label: string;
-  onPress: () => void;
+  onPress?: () => void;
+  href?: string;
 }) {
   const theme = useTheme();
   return (
     <Pressable
+      href={href}
       onPress={onPress}
       accessibilityRole="button"
       style={[styles.actionChip, { borderColor: theme.border }]}
@@ -282,16 +285,12 @@ export default function OrgDetailScreen() {
                     <ActionChip
                       icon={<BarChart3 size={14} color={theme.primary} />}
                       label={t('org.analytics')}
-                      onPress={() =>
-                        router.push(`${lhref('')}/organizations/${org.id}/analytics` as any)
-                      }
+                      href={`${lhref('')}/organizations/${org.id}/analytics`}
                     />
                     <ActionChip
                       icon={<Users size={14} color={theme.primary} />}
                       label={t('org.assignments')}
-                      onPress={() =>
-                        router.push(`${lhref('')}/organizations/${org.id}/assignments` as any)
-                      }
+                      href={`${lhref('')}/organizations/${org.id}/assignments`}
                     />
                   </View>
 
@@ -339,7 +338,7 @@ export default function OrgDetailScreen() {
                 </ThemedText>
                 <Button
                   title={t('queue.create')}
-                  onPress={() => router.push(`${lhref('')}/queues/create?orgId=${org.id}` as any)}
+                  href={`${lhref('')}/queues/create?orgId=${org.id}`}
                 />
               </View>
 
@@ -370,7 +369,7 @@ export default function OrgDetailScreen() {
             return (
               <ThemedView style={[styles.card, { borderColor: theme.border }]}>
                 <Pressable
-                  onPress={() => router.push(`${lhref('')}/owner/queues/${item.id}/manage` as any)}
+                  href={`${lhref('')}/owner/queues/${item.id}/manage`}
                   accessibilityRole="button"
                 >
                   <ThemedText style={styles.queueTitle}>{item.name}</ThemedText>
@@ -403,20 +402,9 @@ export default function OrgDetailScreen() {
                 <View style={styles.cardActions}>
                   <Button
                     title={t('queue.manage.title')}
-                    onPress={() =>
-                      router.push(`${lhref('')}/owner/queues/${item.id}/manage` as any)
-                    }
+                    href={`${lhref('')}/owner/queues/${item.id}/manage`}
                   />
-                  <Button
-                    title={t('common.open')}
-                    variant="secondary"
-                    onPress={async () => {
-                      const href = getQueueModeConfig(item.mode).occurrences
-                        ? await attendancePublicHref(item.id, i18n.language).catch(() => null)
-                        : `${lhref('/queues/')}${item.id}`;
-                      router.push((href ?? lhref(`/owner/queues/${item.id}/manage`)) as never);
-                    }}
-                  />
+                  <QueuePublicButton queue={item} locale={i18n.language} />
                   <Button
                     title={t('common.copyLink')}
                     variant="ghost"

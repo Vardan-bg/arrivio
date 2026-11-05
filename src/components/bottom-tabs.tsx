@@ -1,4 +1,4 @@
-import { router, usePathname } from 'expo-router';
+import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -60,9 +60,10 @@ export function BottomTabs({ tabs, testID = 'bottom-tabs' }: BottomTabsProps) {
               accessibilityLabel={t(tab.labelKey)}
               accessibilityState={{ selected }}
               aria-selected={selected}
-              onPress={() => {
-                if (selected) return;
-                router.replace(lhref(tab.path, urlLocale) as never);
+              href={lhref(tab.path, urlLocale)}
+              replace
+              onPress={(event) => {
+                if (selected) event?.preventDefault();
               }}
               style={styles.tab}
             >

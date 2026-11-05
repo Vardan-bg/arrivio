@@ -1,6 +1,7 @@
+import { Pressable } from '@/components/ui/pressable';
 import { lhref, pathInArea } from '@/lib/i18n/href';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router, usePathname } from 'expo-router';
 import {
@@ -74,7 +75,6 @@ export function HeaderRight() {
   function handleSwitch(r: UserRole) {
     switchView(r);
     setShowDropdown(false);
-    router.replace(dashboardForRole(r) as any);
   }
 
   const close = () => setShowDropdown(false);
@@ -141,6 +141,8 @@ export function HeaderRight() {
                   switchableRoles.map((r) => (
                     <Pressable
                       key={r}
+                      href={dashboardForRole(r)}
+                      replace
                       accessibilityRole="button"
                       style={styles.menuItem}
                       onPress={() => {
@@ -196,17 +198,13 @@ export function HeaderRight() {
                 {/* Subscriber feature: locked (dimmed, inert, hinted) for free accounts. */}
                 <PremiumLock
                   locked={!freedUnlocked}
-                  onLockedPress={() => {
-                    close();
-                    router.push(`${lhref('')}/features` as any);
-                  }}
+                  onLockedHref={`${lhref('')}/features`}
+                  onLockedPress={close}
                 >
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => {
-                      close();
-                      router.push(`${lhref('')}/user/watches` as any);
-                    }}
+                    href={`${lhref('')}/user/watches`}
+                    onPress={close}
                     style={styles.menuItem}
                   >
                     <View style={styles.menuItemLeft}>
@@ -221,17 +219,13 @@ export function HeaderRight() {
                   <>
                     <PremiumLock
                       locked={!clientsUnlocked}
-                      onLockedPress={() => {
-                        close();
-                        router.push(`${lhref('')}/features` as any);
-                      }}
+                      onLockedHref={`${lhref('')}/features`}
+                      onLockedPress={close}
                     >
                       <Pressable
                         accessibilityRole="button"
-                        onPress={() => {
-                          close();
-                          router.push(`${lhref('')}/user/clients` as any);
-                        }}
+                        href={`${lhref('')}/user/clients`}
+                        onPress={close}
                         style={styles.menuItem}
                       >
                         <View style={styles.menuItemLeft}>
@@ -270,12 +264,9 @@ export function HeaderRight() {
             )}
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => {
-                    close();
-                    router.push(
-                      `${lhref('')}/account/subscription?kind=${subscriptionKind}` as any,
-                    );
-                  }}
+                  href={
+                      `${lhref('')}/account/subscription?kind=${subscriptionKind}`}
+                  onPress={close}
                   style={styles.menuItem}
                 >
                   <View style={styles.menuItemLeft}>
@@ -285,10 +276,8 @@ export function HeaderRight() {
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => {
-                    close();
-                    router.push(`${lhref('')}/account/security` as any);
-                  }}
+                  href={`${lhref('')}/account/security`}
+                  onPress={close}
                   style={styles.menuItem}
                 >
                   <View style={styles.menuItemLeft}>
@@ -298,10 +287,8 @@ export function HeaderRight() {
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => {
-                    close();
-                    router.push(`${lhref('')}/legal` as any);
-                  }}
+                  href={`${lhref('')}/legal`}
+                  onPress={close}
                   style={styles.menuItem}
                 >
                   <View style={styles.menuItemLeft}>
@@ -316,10 +303,8 @@ export function HeaderRight() {
               <>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => {
-                    close();
-                    router.push(`${lhref('')}/admin` as any);
-                  }}
+                  href={`${lhref('')}/admin`}
+                  onPress={close}
                   style={styles.menuItem}
                 >
                   <View style={styles.menuItemLeft}>

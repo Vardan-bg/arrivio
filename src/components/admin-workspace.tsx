@@ -1,4 +1,5 @@
-import { ScrollView, StyleSheet, View, Pressable, Modal, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, Modal, useWindowDimensions } from 'react-native';
+import { Pressable } from '@/components/ui/pressable';
 import { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from './button';
@@ -55,10 +56,12 @@ const navigation = [
 export function AdminWorkspace({
   section,
   onSelect,
+  sectionHref,
   children,
 }: {
   section: AdminSection;
   onSelect: (section: AdminSection) => void;
+  sectionHref?: (section: AdminSection) => string;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -73,7 +76,10 @@ export function AdminWorkspace({
         key={entry.id}
         accessibilityRole="button"
         accessibilityState={{ selected }}
-        onPress={() => {
+        href={sectionHref?.(entry.id)}
+        onPress={(event) => {
+          // The parent uses router.navigate to retain its existing history behavior.
+          event?.preventDefault();
           onSelect(entry.id);
           setNavOpen(false);
         }}

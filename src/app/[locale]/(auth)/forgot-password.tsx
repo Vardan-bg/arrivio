@@ -1,7 +1,7 @@
+import { Pressable } from '@/components/ui/pressable';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable } from 'react-native';
-import { router } from 'expo-router';
+import { } from 'react-native';
 
 import { AuthScreen } from '@/components/auth-screen';
 import { ThemedInput } from '@/components/themed-input';
@@ -46,7 +46,7 @@ export default function ForgotPasswordScreen() {
           </ThemedText>
           <Button
             title={t('auth.backToSignIn')}
-            onPress={() => router.replace(lhref('/sign-in') as never)}
+            href={lhref('/sign-in')} replace
             fullWidth
           />
         </>
@@ -76,7 +76,7 @@ export default function ForgotPasswordScreen() {
             disabled={loading}
             fullWidth
           />
-          <Pressable onPress={() => router.replace(lhref('/sign-in') as never)}>
+          <Pressable href={lhref('/sign-in')} replace>
             <ThemedText type="link">{t('auth.backToSignIn')}</ThemedText>
           </Pressable>
         </>

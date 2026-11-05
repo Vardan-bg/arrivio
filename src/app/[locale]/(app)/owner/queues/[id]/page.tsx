@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { AttendancePageEditor } from '@/components/attendance-page-editor';
 import { ThemedText } from '@/components/themed-text';
@@ -14,7 +14,6 @@ import { getQueueModeConfig } from '@/lib/queue-modes';
 
 export default function AttendancePageEditorScreen() {
   const { id, locale = 'en' } = useLocalSearchParams<{ id: string; locale: string }>();
-  const router = useRouter();
   const { t } = useTranslation();
   const { user } = useAuth();
   const { languages } = useLocale();
@@ -82,10 +81,10 @@ export default function AttendancePageEditorScreen() {
               ticketPrice: queue.ticket_price,
               currency: queue.currency,
             }}
-            onEditEvent={() => router.push(lhref(`/owner/queues/${id}/manage`, locale) as never)}
-            onOpenPublic={
+            editEventHref={lhref(`/owner/queues/${id}/manage`, locale)}
+            publicHref={
               data?.occurrence
-                ? () => router.push(lhref(`/events/${data.occurrence!.id}`, previewLocale) as never)
+                ? lhref(`/events/${data.occurrence!.id}`, previewLocale)
                 : undefined
             }
           />

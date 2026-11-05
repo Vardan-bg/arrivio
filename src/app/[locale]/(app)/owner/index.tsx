@@ -1,9 +1,10 @@
+import { Pressable } from '@/components/ui/pressable';
 import { lhref } from '@/lib/i18n/href';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+
 import { Building2, ChevronRight } from '@/components/icons';
 
 import { ThemedText } from '@/components/themed-text';
@@ -45,9 +46,7 @@ export default function OwnerDashboard() {
     return { active, waiting, serving };
   }, [queues, counts]);
 
-  const openQueue = useCallback((id: string) => {
-    router.push(`${lhref('')}/owner/queues/${id}` as any);
-  }, []);
+  const queueHref = (id: string) => `${lhref('')}/owner/queues/${id}`;
 
   if (loading) {
     return (
@@ -86,17 +85,17 @@ export default function OwnerDashboard() {
                 <Button
                   title={t('org.analytics')}
                   variant="secondary"
-                  onPress={() => router.push(`${lhref('')}/owner/analytics` as any)}
+                  href={`${lhref('')}/owner/analytics`}
                 />
               )}
               <Button
                 title={t('webhooks.title')}
                 variant="secondary"
-                onPress={() => router.push(`${lhref('')}/owner/webhooks` as any)}
+                href={`${lhref('')}/owner/webhooks`}
               />
               <Button
                 title={t('queue.create')}
-                onPress={() => router.push(`${lhref('')}/queues/create` as any)}
+                href={`${lhref('')}/queues/create`}
               />
             </View>
           </View>
@@ -113,7 +112,7 @@ export default function OwnerDashboard() {
 
           {org && (
             <Pressable
-              onPress={() => router.push(`${lhref('')}/organizations/${org.id}` as any)}
+              href={`${lhref('')}/organizations/${org.id}`}
               accessibilityRole="button"
               style={[
                 styles.orgStrip,
@@ -159,11 +158,11 @@ export default function OwnerDashboard() {
               <Button
                 title={t('launch.how')}
                 variant="secondary"
-                onPress={() => router.push(lhref('/how-it-works') as never)}
+                href={lhref('/how-it-works')}
               />
               <Button
                 title={t('queue.create')}
-                onPress={() => router.push(`${lhref('')}/queues/create` as any)}
+                href={`${lhref('')}/queues/create`}
               />
             </ThemedView>
           ) : (
@@ -172,7 +171,7 @@ export default function OwnerDashboard() {
               queues={queues}
               counts={counts}
               operatorQueueIds={operatorQueueIds}
-              onOpenQueue={openQueue}
+              queueHref={queueHref}
             />
           )}
         </RefreshableScrollView>

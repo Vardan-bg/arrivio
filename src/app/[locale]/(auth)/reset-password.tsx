@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 
 import { AuthScreen } from '@/components/auth-screen';
 import { ThemedInput } from '@/components/themed-input';
@@ -56,7 +56,7 @@ export default function ResetPasswordScreen() {
           <ThemedText>{t('auth.resetDone')}</ThemedText>
           <Button
             title={t('auth.backToSignIn')}
-            onPress={() => router.replace(lhref('/sign-in') as never)}
+            href={lhref('/sign-in')} replace
             fullWidth
           />
         </>

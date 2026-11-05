@@ -1,11 +1,12 @@
+import { Pressable } from '@/components/ui/pressable';
 import { lhref } from '@/lib/i18n/href';
 import { TranslationEditor, type TranslationEditorHandle } from '@/components/translation-editor';
 import { EntityTranslationsStatus } from '@/components/entity-translations-status';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, Pressable, StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { PickerModal } from '@/components/picker-modal';
 import { MonitorThemeSetting } from '@/components/monitor-theme-setting';
@@ -107,7 +108,6 @@ function CollapsibleSection({ title, defaultOpen = false, children }: Collapsibl
 export default function QueueManageScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -394,12 +394,12 @@ export default function QueueManageScreen() {
         <Button
           title={t('launch.title')}
           variant="secondary"
-          onPress={() => router.push(lhref(`/owner/queues/${id}/launch`) as never)}
+          href={lhref(`/owner/queues/${id}/launch`)}
         />
         <Button
           title={t('launch.workplaces')}
           variant="secondary"
-          onPress={() => router.push(lhref(`/owner/queues/${id}/workplaces`) as never)}
+          href={lhref(`/owner/queues/${id}/workplaces`)}
         />
         <ThemedText type="title">{displayName || t('common.loading')}</ThemedText>
         <ThemedText type="small">
@@ -415,40 +415,40 @@ export default function QueueManageScreen() {
         >
           <Button
             title={t('queue.manage.sectionOperators')}
-            onPress={() => router.push(`${lhref('')}/owner/queues/${id}/operators` as any)}
+            href={`${lhref('')}/owner/queues/${id}/operators`}
           />
           {!modeCfg.occurrences && <DiscoverabilityLink kind="queue" id={id} />}
           {!organizationId && (
             <Button
               title={t('org.analytics')}
               variant="secondary"
-              onPress={() => router.push(`${lhref('')}/owner/analytics` as any)}
+              href={`${lhref('')}/owner/analytics`}
             />
           )}
           {modeCfg.operationsRoom && (
             <PremiumButton
               title={t('operations.room.title')}
-              onPress={() => router.push(lhref(`/owner/queues/${id}/operations`) as any)}
+              href={lhref(`/owner/queues/${id}/operations`)}
             />
           )}
           {modeCfg.assignments && (
             <Button
               title={t('queue.manage.sectionAssignments')}
-              onPress={() => router.push(`${lhref('')}/owner/queues/${id}/assignments` as any)}
+              href={`${lhref('')}/owner/queues/${id}/assignments`}
             />
           )}
           {modeCfg.pageBuilder && id && (
             <Button
               title={t('attendancePage.title')}
               variant="secondary"
-              onPress={() => router.push(lhref(`/owner/queues/${id}/page`) as never)}
+              href={lhref(`/owner/queues/${id}/page`)}
             />
           )}
           {modeCfg.occurrences && id && (
             <Button
               title={t('attendance.openRoster')}
               variant="secondary"
-              onPress={() => router.push(`${lhref('')}/owner/queues/${id}/attendance` as any)}
+              href={`${lhref('')}/owner/queues/${id}/attendance`}
             />
           )}
           {modeCfg.occurrences && id && (
@@ -736,10 +736,7 @@ export default function QueueManageScreen() {
                 style={{ flex: 1 }}
               />
               <Pressable
-                onPress={() => {
-                  const url = `${Platform.OS === 'web' ? window.location.origin : ''}${lhref(`/monitor/${id}/sign-in`)}`;
-                  if (Platform.OS === 'web') window.open(url, '_blank');
-                }}
+                href={lhref(`/monitor/${id}/sign-in`)} target="_blank"
               >
                 <ThemedText style={{ color: theme.primary, textDecorationLine: 'underline' }}>
                   {t('queue.monitorOpen')}
