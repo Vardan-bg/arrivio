@@ -47,7 +47,7 @@ describe('BottomTabs', () => {
   });
 
   it('renders the user set with the current route selected', async () => {
-    const { getByRole, getByTestId } = await render(
+    const { getByRole, getByTestId, getByText } = await render(
       <BottomTabs tabs={USER_TABS} testID="user-tabs" />,
     );
 
@@ -56,6 +56,7 @@ describe('BottomTabs', () => {
     expect(getByRole('tab', { name: 'My places', selected: false })).toBeVisible();
     expect(getByRole('tab', { name: 'Alerts', selected: false })).toBeVisible();
     expect(getByRole('tab', { name: 'Account', selected: false })).toBeVisible();
+    expect(getByText('My places')).toHaveStyle({ textAlign: 'center', width: '100%' });
   });
 
   it('navigates to another tab without pushing duplicate history', async () => {

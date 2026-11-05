@@ -26,8 +26,8 @@
       "note": "Reviewed: the booking steps and the book-now entry are unchanged; the share controls sit elsewhere on the queue page."
     },
     "app-overview": {
-      "revision": "1e51c758fde98142f51a37a3cb1fb64e09292de0d142d77f407705621cd37567",
-      "note": "Reviewed and documented the unavailable booking notice on editorial cards and pages."
+      "revision": "eeb3282d90f8228e596ea12b7ec97d7c8a5a55724e2e2d1eb9af4619a3317b0a",
+      "note": "Reviewed event navigation and centered bottom tabs; existing guidance remains accurate."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
@@ -50,8 +50,8 @@
       "note": "Reviewed ticket transition diff: calls now require an available scoped shift; cancellation paths unchanged."
     },
     "find-my-bookings": {
-      "revision": "4707391b9117bcc7165053c4cfbf7fe8006896bd70a81d47377793d74ce3537b",
-      "note": "Reviewed editorial article notice; booking and My places behavior remains unchanged."
+      "revision": "ef3b125dbbace5349603d84846b4b5d4f0792133741c78373cab606daedf0b73",
+      "note": "Reviewed editorial screen layout; booking and My places behavior remains unchanged."
     },
     "pricing-and-plans": {
       "revision": "f2ca10aed54d326ded82bebeed143c735239f652f3d41eee9497b6b151848d82",
@@ -66,8 +66,8 @@
       "note": "Reviewed new device-page exclusion and local workspace help; support continuity and cookie gating stay unchanged."
     },
     "editorial-events": {
-      "revision": "18e2d7cb6ad77e2c3fb19884a169493927a566f55dec4bc88a6844fc98b2d152",
-      "note": "Reviewed editorial guidance and documented the booking notice on cards and article pages."
+      "revision": "2303745c50a60420ac050f0a9571931e76a1fe3818ff15f0e7526eb4161cd05a",
+      "note": "Reviewed article, source links, calendar and booking notice after layout changes; existing guidance remains accurate."
     },
     "platform-administration": {
       "revision": "b9a4bb796ccc343a4a7e91e268ae12a711413e9cc873f114ccd9d818a3c06ff2",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "c88e54d66cf672964cf7505144958313a8e90fabe848223b2712b8dfd11e6648",
-    "note": "Reviewed the product impact: editorial cards and pages clarify booking is unavailable on attnd.io; other booking flows are unchanged."
+    "revision": "91a4329f0ebe93559b91f91cd2e658bd3d9c49f42d1a9bdb9a42db9bcce3e67a",
+    "note": "Reviewed product impact: standard headers for editorial pages, centered tab labels and a highlighted booking notice; source links and workflows remain available."
   }
 }

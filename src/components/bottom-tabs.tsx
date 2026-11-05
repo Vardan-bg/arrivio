@@ -136,6 +136,8 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 14,
     fontWeight: '600',
+    width: '100%',
+    textAlign: 'center',
   },
   labelSelected: {
     fontWeight: '700',
