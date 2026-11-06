@@ -16,6 +16,11 @@ their presence does not mean web hosting or production delivery has been verifie
 
 ## Cost-conscious launch profile (Cloudflare Free)
 
+Step-by-step operator guide (Russian):
+[RackNerd VPS Special + Cloudflare Free](RACKNERD_CLOUDFLARE_GUIDE_RU.md).
+Its API ingress recipe uses a named Cloudflare Tunnel to a loopback-only Docker
+port; the public website remains on Pages and Supabase remains managed.
+
 The default launch target is **Cloudflare Free + Pages**, with a separately
 hosted, always-on Fastify API and the existing Supabase data plane. Registering
 a domain does not deploy these services. Configure and verify each one; all live
