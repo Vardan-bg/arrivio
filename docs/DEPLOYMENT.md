@@ -1211,7 +1211,10 @@ the production hosts.
   with HSTS, CSP, `X-Content-Type-Options`, `X-Frame-Options`,
   `Referrer-Policy`, `Permissions-Policy` and COOP. Vercel needs the same
   values in `vercel.json`; nginx needs the equivalent `add_header` lines.
-  Rebuild after changing the API/Supabase origins so the CSP matches.
+  The CSP includes the configured `EXPO_PUBLIC_SENTRY_DSN` origin, including
+  regional ingestion hosts, and permits the Cloudflare Web Analytics script
+  and beacon endpoint. Rebuild after changing the API/Supabase origins or
+  Sentry DSN so the CSP matches.
 
 **Edge layer (Cloudflare Free deployment task).** Keep the existing application
 limiters; the edge adds coarse flood protection that survives API restarts.

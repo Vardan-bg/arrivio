@@ -328,6 +328,29 @@ describe('generate-web-seo', () => {
     expect(txt).toContain(`Sitemap: ${SITE}/sitemap.xml`);
   });
 
+  it.each([
+    'https://public@o123.ingest.de.sentry.io/456',
+    'https://public@o123.ingest.us.sentry.io/456',
+    'https://public@errors.example.com/456',
+  ])('allows the configured Sentry ingestion origin: %s', (dsn) => {
+    const policy = Object.fromEntries(
+      webSecurityHeaders({ EXPO_PUBLIC_SENTRY_DSN: dsn }),
+    )['Content-Security-Policy'];
+    const connect = policy.split('; ').find((directive: string) => directive.startsWith('connect-src '));
+    expect(connect?.split(' ')).toContain(new URL(dsn).origin);
+    expect(policy).not.toContain('public@');
+    expect(policy).not.toContain('/456');
+  });
+
+  it('allows both loading and delivery of the Cloudflare analytics beacon', () => {
+    const policy = Object.fromEntries(webSecurityHeaders({}))['Content-Security-Policy'];
+    const directives = policy.split('; ');
+    const script = directives.find((directive: string) => directive.startsWith('script-src '));
+    const connect = directives.find((directive: string) => directive.startsWith('connect-src '));
+    expect(script?.split(' ')).toContain('https://static.cloudflareinsights.com');
+    expect(connect?.split(' ')).toContain('https://cloudflareinsights.com');
+  });
+
   it('renders deployable security headers without localhost origins', () => {
     const headers = webSecurityHeaders({
       EXPO_PUBLIC_API_URL: 'https://api.attnd.io',

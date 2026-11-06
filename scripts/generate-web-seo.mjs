@@ -473,7 +473,7 @@ function webOrigin(raw) {
  *
  * The CSP keeps the Expo runtime working (inline theme/SEO scripts and
  * runtime-injected styles) while restricting every network origin to the API,
- * Supabase, the map style/tiles, flag icons and the optional Crisp chat.
+ * Supabase, the map style/tiles, Cloudflare analytics, Sentry and optional Crisp chat.
  * Cover images may be external, so images allow HTTPS broadly; scripts do not.
  */
 /** @param {Record<string, string | undefined>} [source] */
@@ -489,6 +489,7 @@ export function webSecurityHeaders(source = env) {
   // preview served over HTTP must keep calling its http/ws API and Supabase.
   const siteOrigin = webOrigin(source.EXPO_PUBLIC_SITE_URL);
   const secureSite = !siteOrigin || siteOrigin.startsWith('https://');
+  const sentryOrigin = webOrigin(source.EXPO_PUBLIC_SENTRY_DSN);
   const connect = [
     ...new Set([
       "'self'",
@@ -501,7 +502,10 @@ export function webSecurityHeaders(source = env) {
       'wss://client.crisp.chat',
       'https://client.relay.crisp.chat',
       'wss://client.relay.crisp.chat',
-      // Browser Sentry events (the DSN origin varies per organization).
+      // Cloudflare may inject its analytics beacon at the edge.
+      'https://cloudflareinsights.com',
+      // Regional and self-hosted Sentry DSNs need their configured origin.
+      ...(sentryOrigin ? [sentryOrigin] : []),
       'https://*.ingest.sentry.io',
     ]),
   ];
@@ -511,7 +515,7 @@ export function webSecurityHeaders(source = env) {
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
-    "script-src 'self' 'unsafe-inline' https://client.crisp.chat",
+    "script-src 'self' 'unsafe-inline' https://client.crisp.chat https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline' https://client.crisp.chat",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data: https://client.crisp.chat",

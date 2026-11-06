@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "e5439bf118164ccce33b51571938c0f6f44de6152f18dc37c64998252ce8aa02",
-    "note": "Reviewed merged main and navigation branch. Bottom tabs retain full icon and label styling while exposing links; editorial header and footer layout are preserved. No additional guide behavior changes beyond reviewed browser navigation."
+    "revision": "0eb130d5303dd3a27c0f2d9a8050cbd508cc84fc78967ca607215f883e47ffff",
+    "note": "Reviewed CSP generator diff and all guide areas: permits existing Cloudflare analytics and configured Sentry ingestion only; no product screens, permissions, booking, support or analytics-report workflows change. No guide text updates required."
   }
 }
