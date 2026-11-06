@@ -6,7 +6,9 @@ on:
   repository_dispatch:
     types: [discovery-publish]
   schedule:
-    - cron: '*/20 * * * *'
+    # Hourly reconciliation leaves private-repo CI budget for real exports.
+    # Push/manual/dispatch publication remains available between scheduled runs.
+    - cron: '17 * * * *'
 permissions:
   contents: read
 concurrency:

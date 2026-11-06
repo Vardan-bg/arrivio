@@ -421,7 +421,8 @@ Status: **application layer implemented; edge rules + live scan remain.**
   invitation redemption and public RSVP/cancel. Keys combine client IP with the
   account/email identity; a full bucket returns `429` with `Retry-After`.
   `TRUST_PROXY` is mandatory in production so `request.ip` is the real client,
-  not the edge address. Horizontal scaling needs the edge limiter (below).
+  not the edge address. The Free launch uses one API replica; horizontal scaling
+  needs shared route counters, not just a coarse edge flood rule.
 - CORS is an exact allowlist; `CORS_ORIGIN=*` fails the production startup
   guard. API security headers (CSP, nosniff, frame denial, referrer,
   permissions, COOP/CORP, production HSTS) are set in
@@ -432,15 +433,20 @@ Status: **application layer implemented; edge rules + live scan remain.**
 - Failed logins are audited with `auth.login_failed`, a hashed email and the
   client IP — never the password, token or raw email. Request logging already
   strips query strings and headers.
-- Remaining before public signups: configure the Cloudflare WAF rate-limiting
-  rules and bot rules for `/api/auth/*`, `/api/invitations/redeem` and
-  `/api/attendance/occurrences/*/rsvp` (recipe in `docs/DEPLOYMENT.md`), then
-  run the burst/CORS/header scan against the deployed hosts. The in-process
-  limiter is per replica; the edge rule is what protects a scaled deployment.
+- Remaining before public signups: apply the **Cloudflare Free** profile in
+  `docs/DEPLOYMENT.md`: one Path-based IP rate-limit rule (10 s window/block),
+  Free Managed Ruleset, zone-wide **Bot Fight Mode OFF**, and no browser
+  challenges on native/API/provider paths. Keep exact route limits in Fastify.
+  Prove venue/shared-NAT traffic including OPTIONS, bank/Crisp delivery, a
+  separate edge flood block, app burst/CORS/headers and origin bypass prevention.
+  The Free rule is not the old four-rule/regex/minute-window recipe and does not
+  share the application's per-account counters.
 
 **Acceptance**
 
 - A burst test returns 429 with a retry hint. ✅ app layer (`security.test.ts`)
+- The saved Free edge rule blocks a controlled flood; mobile/shared-NAT and
+  provider callbacks work with BFM off. ⏳ deployed zone/API
 - A foreign Origin is rejected by CORS. ✅ (`security.test.ts`)
 - Security-header scan passes for the web origin and API. ⏳ deployed hosts
 - Logs contain no credentials or query strings. ✅ (`security.test.ts`)
@@ -468,22 +474,31 @@ and the message rendered as `[email] token=[redacted]`. Details in
 `docs/DEPLOYMENT.md` → "Observability, alerting and recovery".
 
 Still external: alert rules/on-call ownership, the uptime + worker-heartbeat
-monitors, Supabase backups/PITR, and the first dated restore drill.
+monitors, daily database and Storage backups, an explicit PITR/RPO decision,
+and the first dated restore drill.
 
 **Goal:** know when production is broken and be able to recover.
 
-**Suggestion:** **Sentry** as the primary error/performance system (Expo + Fastify
-SDKs), plus **Better Stack** or **UptimeRobot** for uptime and cron checks.
+**Initial profile:** existing **Sentry** projects (organization quota shared),
+**UptimeRobot Free** HTTP checks every 5 minutes, and a separately verified
+heartbeat/authenticated-probe provider or independent runner. A 60 s HTTP plan is
+an optional upgrade. Do not assume a free HTTP plan includes heartbeats/custom
+Authorization headers or that personal-only offers permit commercial use.
 
 **Scope**
 
 - Sentry projects for app and backend; environment/release tags; source maps;
   PII scrubbing (`sendDefaultPii: false`, no query strings, no emails/tokens);
   alert rules and ownership.
-- Uptime checks: `/health`, public home, and one authenticated smoke path.
+- Uptime checks: `/health` and public home every 5 minutes; authenticated smoke
+  every 15 minutes using a runner/provider with secret-header support.
 - Worker cron/heartbeat monitoring for reminders, freed slots, attendance
-  delivery, AI jobs, and the editorial importer.
-- Supabase logs/alerts and backup/PITR configuration.
+  delivery, AI jobs, and the editorial importer. Match actual throttled ping
+  periods (normally >=60 s) with grace, not the 5/15/30 s worker ticks.
+- Supabase logs/alerts; managed daily backups or automated encrypted off-site
+  exports with failed/missed-run alerts and at least 7 daily copies. PITR is
+  optional and separately billed, based on the accepted data-loss window.
+- Separate backup of Storage file contents; DB backups contain only metadata.
 - Restore drill: restore a backup to a scratch project, verify row counts,
   Storage objects, and encrypted attendance fields (same `ATTENDANCE_ENCRYPTION_KEY`).
 - Document retention, on-call routing, and key backup.
@@ -545,6 +560,11 @@ contract.
 - Choose a host with static-file precedence and SPA fallback (Cloudflare Pages is
   the documented preference; Netlify/Vercel alternatives are in
   `docs/DEPLOYMENT.md`).
+- Start with Pages Free; domain purchase does not deploy the site/API. Count all
+  `dist/` files against the 20,000-file limit and check CI/provider quotas.
+- The opt-in publication workflow reconciles hourly (minute 17 UTC); pushes and
+  manual/dispatch publication remain available. Budget idle runner minutes too
+  and accept the hourly discovery delay before enabling the workflow.
 - Build with the production env and **no `.env.local`**; deploy the complete
   `dist` atomically.
 - Ensure: static files win over the shell; no top-level `404.html` on Cloudflare;

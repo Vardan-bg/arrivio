@@ -14,6 +14,76 @@ chosen host must satisfy. An opt-in discovery workflow is now included, disabled
 until explicitly configured. Native EAS credentials are tracked separately below;
 their presence does not mean web hosting or production delivery has been verified.
 
+## Cost-conscious launch profile (Cloudflare Free)
+
+The default launch target is **Cloudflare Free + Pages**, with a separately
+hosted, always-on Fastify API and the existing Supabase data plane. Registering
+a domain does not deploy these services. Configure and verify each one; all live
+deployment checkboxes below remain open until that evidence exists.
+
+Provider capabilities reviewed on **2026-11-06**; recheck the linked limits before
+activation. Free quotas are separate from temporary trials and startup credits.
+
+| Need | Initial choice | Boundary / upgrade trigger |
+| --- | --- | --- |
+| Domain | Annual registration; Cloudflare Registrar works on Free | Registration/renewal is paid. Registrar domains use Cloudflare nameservers; site/API/mail may be hosted elsewhere. |
+| DNS, TLS, CDN, DDoS | Cloudflare Free | Enable DNSSEC and HTTPS; use the Free Managed Ruleset. Paid WAF/bot features are optional, not launch prerequisites. |
+| Public website | Pages Free, static `dist/` | 20,000 total files, 25 MiB/file; 500 monthly Pages builds. Count all locale HTML, Markdown, scripts and assets. Static delivery is free; external CI has its own budget. |
+| Incoming support email | Email Routing to an existing verified inbox | Forwarding only: no mailbox, IMAP or general outbound sender. Choose a mailbox provider instead if staff need to reply as the domain; do not configure competing MX services for the same domain. |
+| App email | Existing Resend adapter, Free quota initially | 3,000/month and 100/day; plan for signup/reminder bursts. Verify sender DNS, production settings and real delivery. Cloudflare outbound Email Sending is a separate beta/Workers Paid service, not included in free routing. |
+| API and schedulers | One always-on Node process to start | A sleeping free web service or ordinary Workers functions do not preserve the current continuous schedulers and PostgreSQL session. No separate scheduler host is needed for the in-process workers. |
+| Database and files | Supabase; choose managed backups or prove the self-managed path below | A free project may pause and has no managed daily backups. Daily off-site recovery, Storage copies and key backups remain required regardless of plan. |
+| Errors and uptime | Existing Sentry projects; UptimeRobot Free HTTP checks every 5 min | Provider quotas are shared; 60 s HTTP checks are optional paid acceleration. Worker heartbeats and authenticated probes need separately verified provider support. |
+| Optional services | Web Analytics, supported Workers AI free allocation; R2 for backup storage | None is enabled merely by buying the domain. R2 needs a backup job; Turnstile needs client/server integration. Leave unused paid products off. |
+
+Sources: [Registrar](https://developers.cloudflare.com/registrar/),
+[Cloudflare plans](https://www.cloudflare.com/plans/),
+[Pages limits](https://developers.cloudflare.com/pages/platform/limits/),
+[Email Service](https://developers.cloudflare.com/email-service/),
+[Resend quotas](https://resend.com/docs/knowledge-base/account-quotas-and-limits),
+[Supabase plans](https://supabase.com/pricing),
+[Sentry plans](https://sentry.io/pricing/),
+[UptimeRobot plans](https://uptimerobot.com/pricing/).
+The exact Free API protection recipe is in
+[API security](#api-security-cors-rate-limits-and-edge-rules); do not substitute
+the paid four-rule/regex recipe or enable zone-wide Bot Fight Mode.
+
+Other free services can be used within their separate quotas: Expo builds/Updates
+and push, FCM, Azure/Google translation, and Crisp with the existing custom bot.
+An AI provider's free model entitlement and data-use terms must be checked before
+sending customer data. Search Console, Bing Webmaster Tools and IndexNow do not
+require a paid SEO subscription. Apple/Play distribution and live bank acquiring
+remain separate onboarding/cost decisions.
+
+Cloudflare's [Startup Program](https://www.cloudflare.com/startups/) may provide
+time-limited credits and plan benefits after approval. A live website and business
+email are among its requirements. Do not budget unapproved credits as permanent
+Free capacity; domain registration/renewal is excluded.
+
+### Small VPS sizing
+
+For the architecture above, **2 GB RAM is a reasonable initial API-host budget**:
+one production Node/Fastify process owns the API and in-process schedulers, with
+a small reverse proxy and the OS. The static site stays on Pages; PostgreSQL,
+PostgREST, Realtime and Storage stay on managed Supabase. AI requests use external
+providers rather than local model inference. This is a sizing estimate, not a
+measured concurrency guarantee: prove booking/check-in bursts, worker overlap,
+memory headroom and restart recovery before opening production.
+
+Build the web export and backend image in CI or on a separate build machine;
+avoid competing builds, dev servers and test suites on the small production VPS.
+Monitor memory/OOMs, disk/log growth, CPU and API-to-database latency. Select the
+API location near the database and intended users; a low annual price alone does
+not establish suitable latency. Keep backups outside this VPS.
+
+Running **Supabase itself on the VPS is a different deployment**. Its official
+Docker minimum is 4 GB RAM, 2 CPU cores and 40 GB SSD; the recommendation is 8 GB+
+RAM, 4 cores+ and 80 GB+ SSD. For Supabase plus our API, start evaluation at 8 GB
+with adequate disk, then load-test. A self-hosted setup also requires deliberate
+public endpoints/TLS, compatible JWT/key configuration, upgrades, monitoring and
+tested off-site DB/Storage recovery; buying a larger VPS does not perform that
+migration. See [Supabase Docker requirements](https://supabase.com/docs/guides/self-hosting/docker).
+
 ## Production credentials and service configuration
 
 This inventory covers services wired into this repository, plus conditional store,
@@ -533,7 +603,9 @@ actions performed once per production plane.
 
 ### Sentry: app and API projects
 
-Create **two** Sentry projects so releases, quotas and ownership stay separate:
+Create **two** Sentry projects so releases and ownership stay separate. Free-plan
+usage quotas are shared at organization level, not doubled by two projects;
+start with the existing plan and upgrade only for measured quota/team needs:
 
 | Project | Consumer | Key variables |
 | --- | --- | --- |
@@ -607,17 +679,21 @@ Verify: deploy a build with the DSN set, throw a deliberate error behind a
 temporary route or test button, and confirm it appears with the expected
 `environment`, `release` and no PII. Remove the probe afterwards.
 
-### Uptime and cron monitoring (Better Stack or UptimeRobot)
+### Uptime and cron monitoring
 
-Use one uptime provider. Create these checks:
+Use **UptimeRobot Free** for the initial public HTTP checks (commercial use is
+permitted): the baseline polling interval is **5 minutes**, not 60 seconds.
+Record this detection delay plus provider confirmation/notification latency in
+the runbook. A 60 s plan is an optional upgrade when a shorter response target is
+needed. Create these checks:
 
 | Check | Target | Interval | Notes |
 | --- | --- | --- | --- |
-| API readiness | `https://<api>/health` | 60 s | Returns 503 when Postgres is unreachable |
-| API liveness (optional) | `https://<api>/health/live` | 60 s | Process-only; separates process death from DB outage |
-| Public site | `https://<origin>/` | 60 s | Confirms the static host + TLS |
+| API readiness | `https://<api>/health` | 5 min | Returns 503 when Postgres is unreachable |
+| API liveness (optional) | `https://<api>/health/live` | 5 min | Process-only; separates process death from DB outage |
+| Public site | `https://<origin>/` | 5 min | Confirms the static host + TLS |
 | Booking smoke | one stable public queue/event page | 5 min | Prefer a dedicated unlisted test entity; avoid production customer data |
-| Authenticated path | one read-only endpoint with a dedicated test account | 15 min | Store the token in the monitor secret store; never use a real user |
+| Authenticated path | one read-only endpoint with a dedicated test account | 15 min | Separate runner or provider with authenticated checks; do not assume Free supports Authorization headers. Never put the token in the URL. |
 
 `/health` proving the database matters: the process can stay alive while every
 API call fails. `/health` is the alerting probe; `/health/live` is for
@@ -632,19 +708,20 @@ outside this lock (for example a one-off script that imports the worker
 helpers).
 
 **Worker heartbeats.** Each in-process scheduler pings a per-worker heartbeat
-URL after a successful tick, and `<url>/fail` after a failed tick. Configure the
-same cadence as the worker interval; the sender throttles pings to
-`HEARTBEAT_MIN_INTERVAL_MS` (default 60 s) so a 5 s job does not flood the
-provider.
+URL after a successful tick, and `<url>/fail` after a failed tick. Worker tick
+frequency is distinct from monitoring frequency: the sender throttles pings to
+`HEARTBEAT_MIN_INTERVAL_MS` (default 60 s). Start fast-worker monitors at a
+60 s expected ping period with at least 120 s grace; allow tick jitter, network
+delay and deploy restarts, and prove an actual stopped-worker alert.
 
-| Worker | Env variable | Expected cadence |
-| --- | --- | --- |
-| Reminders + attendance delivery | `HEARTBEAT_URL_REMINDERS` | 60 s |
-| Freed-slot passes + offer expiry | `HEARTBEAT_URL_FREED_SLOTS` | 30 s |
-| Subscription payment reconciliation | `HEARTBEAT_URL_SUBSCRIPTION_PAYMENTS` | 15 s (ping each minute) |
-| AI job worker | `HEARTBEAT_URL_AI_JOBS` | 5 s (ping each minute) |
-| Editorial importer | `HEARTBEAT_URL_EDITORIAL` | 5 min |
-| Webhook delivery | `HEARTBEAT_URL_WEBHOOKS` | 15 s (ping each minute) |
+| Worker | Env variable | Worker tick | Expected ping period / initial grace |
+| --- | --- | --- | --- |
+| Reminders + attendance delivery | `HEARTBEAT_URL_REMINDERS` | 60 s | 60 s / 120 s |
+| Freed-slot passes + offer expiry | `HEARTBEAT_URL_FREED_SLOTS` | 30 s | 60 s / 120 s |
+| Subscription payment reconciliation | `HEARTBEAT_URL_SUBSCRIPTION_PAYMENTS` | 15 s | 60 s / 120 s |
+| AI job worker | `HEARTBEAT_URL_AI_JOBS` | 5 s | 60 s / 120 s |
+| Editorial importer | `HEARTBEAT_URL_EDITORIAL` | 5 min | 5 min / 5 min |
+| Webhook delivery | `HEARTBEAT_URL_WEBHOOKS` | 15 s | 60 s / 120 s |
 
 Empty values disable that worker's reporting. Enable a heartbeat in the
 provider only when the corresponding feature is enabled in this deployment (for
@@ -652,17 +729,34 @@ example, the editorial monitor is useful only when `DISCOVERY_DEPLOY_ENABLED` /
 editorial settings are on). A heartbeat miss must page the same on-call route as
 Sentry.
 
-Better Stack: create a **Heartbeat** monitor per row, set the expected period,
-and copy its URL into the matching backend variable. UptimeRobot: create a
-`HTTP(s)` monitor for the site/API rows; use the provider's cron/heartbeat check
-for the workers. Store monitor credentials (authenticated smoke path) in the
-provider, not in this repository.
+For heartbeats, choose a hosted provider whose current plan permits commercial
+use and supports the success URL plus `/fail` contract, or
+[self-host Healthchecks](https://healthchecks.io/docs/self_hosted/) (BSD-licensed)
+on independent existing infrastructure. Self-hosted software has no license fee;
+hosting and alert delivery are still operational costs. Do not assume free HTTP
+checks include heartbeat monitoring, or that a personal/hobby plan covers this
+commercial deployment. Keep monitor credentials in the provider/runner secret
+store. An unconfigured heartbeat or authenticated probe remains an open launch
+gate, not a reason to mark observability complete.
 
 ### Supabase backups, PITR and restore drill
 
-- Enable daily backups (and PITR if the plan supports it) on the production
-  Supabase project before inviting users. Record the retention window and the
-  billing owner.
+- Before inviting users, choose and prove **daily recovery**. The managed path is
+  Supabase Pro daily database backups (7-day retention). The free-plan alternative
+  requires an automated daily logical export to encrypted off-site storage,
+  failure/missed-run alerts, at least 7 daily copies and a successful restore
+  drill. A manual download or a copy on the API host alone does not satisfy this.
+  Record the owner, schedule, retention and actual RPO/RTO; daily copies can lose
+  up to a day's changes. A free project can pause, which must be accounted for.
+- **PITR is optional, separately billed**, and must be selected when the accepted
+  data-loss window requires it; it is not included in the basic daily-backup
+  profile. Do not describe a daily SQL dump as equivalent to PITR.
+- **Copy Storage objects separately** (covers, published locale JSON/manifest,
+  and other used buckets). Database backups contain object metadata, not the
+  file contents. R2 Standard's free allocation can hold a small encrypted archive,
+  but copying, retention, quotas and restore are our responsibility. See
+  [Supabase backups](https://supabase.com/docs/guides/platform/backups) and
+  [R2 pricing](https://developers.cloudflare.com/r2/pricing/).
 - Back up `ATTENDANCE_ENCRYPTION_KEY` and the auth/JWT secrets outside the
   database. A restore without the same encryption key leaves attendance and
   editorial ciphertext unreadable.
@@ -721,15 +815,15 @@ done on 2026-11-01; the rest needs the hosting/monitoring accounts.
       in the production web/EAS build; confirm the backend refuses to boot
       without the API DSN.
 
-**Uptime checks (Better Stack or UptimeRobot)**
+**Uptime checks (Free HTTP baseline)**
 
-- [ ] API readiness: `https://<api>/health`, 60 s, alerts on 503.
-- [ ] API liveness: `https://<api>/health/live`, 60 s (optional, for diagnosis).
-- [ ] Public site: `https://<origin>/`, 60 s (host + TLS).
+- [ ] API readiness: `https://<api>/health`, 5 min, alerts on 503.
+- [ ] API liveness: `https://<api>/health/live`, 5 min (optional, for diagnosis).
+- [ ] Public site: `https://<origin>/`, 5 min (host + TLS); record detection delay.
 - [ ] Booking smoke: one stable public queue/event page, 5 min, dedicated
       unlisted test entity.
-- [ ] Authenticated read-only path with a dedicated test account, 15 min; token
-      stored in the monitor provider, not this repo.
+- [ ] Authenticated read-only path with a dedicated test account, 15 min, using a
+      runner/provider that supports secret headers; token outside this repo/URL.
 - [ ] Force one `/health` failure (or stop Postgres briefly) and confirm an
       alert fires; record who received it.
 
@@ -742,16 +836,19 @@ done on 2026-11-01; the rest needs the hosting/monitoring accounts.
 - [ ] Confirm only one replica holds the `attndio:workers` advisory lock; a
       second replica must serve HTTP without starting schedulers, and must take
       over after the leader stops.
-- [ ] Match each monitor period to the worker cadence; keep
-      `HEARTBEAT_MIN_INTERVAL_MS=60000` unless the provider needs otherwise.
+- [ ] Verify heartbeat provider entitlement and success/`/fail` delivery.
+- [ ] Use the ping periods/grace in the table, not the sub-minute worker ticks;
+      keep `HEARTBEAT_MIN_INTERVAL_MS=60000` unless deliberately adjusted.
 - [ ] Stop one worker and confirm its heartbeat trips; restart and confirm it
       recovers.
 - [ ] Enable the editorial monitor only when the editorial importer is enabled.
 
 **Supabase backups and recovery**
 
-- [ ] Enable daily backups (and PITR if the plan supports it); record retention,
-      billing owner and the backup schedule.
+- [ ] Prove managed or automated off-site daily database backups, at least 7
+      copies, missed/failed-run alerts and the accepted RPO/RTO; record the owner
+      and schedule. Record whether separately billed PITR is needed.
+- [ ] Copy Storage file contents separately and prove archive retention/restore.
 - [ ] Back up `ATTENDANCE_ENCRYPTION_KEY`, `SUPABASE_JWT_SECRET`/
       `AUTH_JWT_SECRET` and the service-role key outside the database.
 - [ ] Configure Supabase health, disk, connection and failed-backup alerts.
@@ -1111,23 +1208,68 @@ the production hosts.
   values in `vercel.json`; nginx needs the equivalent `add_header` lines.
   Rebuild after changing the API/Supabase origins so the CSP matches.
 
-**Edge layer (deployment task).** The in-process limiter is per replica and
-resets on restart; the edge rule protects a scaled or restarted deployment and
-blocks bots before they reach Fastify. On Cloudflare (zone → Security → WAF → Rate limiting rules),
-add rules for the API hostname:
+**Edge layer (Cloudflare Free deployment task).** Keep the existing application
+limiters; the edge adds coarse flood protection that survives API restarts.
+Cloudflare Free supports **one rate-limit rule**, an IP counter, a **10 s counting
+window** and **10 s Block duration**. Its rate-limit expression fields are limited
+to Path and Verified Bot: do not copy `http.host` or Method conditions from a
+normal WAF custom rule into this Free rate-limit rule.
 
-| Rule | Match | Limit |
-| --- | --- | --- |
-| Auth burst | `http.request.uri.path matches "^/api/auth/(login\|signup\|email-exists\|password-reset\|password)"` | 20 requests / 1 min per IP, action block with 60 s retry |
-| Invitation redeem | `http.request.uri.path eq "/api/invitations/redeem"` | 10 requests / 1 min per IP |
-| Guest RSVP | `http.request.uri.path matches "^/api/attendance/occurrences/.*/(rsvp\|cancel)$"` | 30 requests / 1 min per IP |
-| API overall | host = API, `http.request.uri.path matches "^/api/"` | 300 requests / 1 min per IP (tune from real traffic) |
+The Rules language supports `eq`, `ne`, `contains`, `wildcard`, literal-set `in`,
+`and`/`or`/`not` and functions such as `starts_with`/`ends_with` without regex.
+`matches` specifically requires Business/Enterprise. Several paths joined with
+`or` still share **one counter and one threshold**, not independent route limits.
+The former four-rule/minute-window recipe is not the Free launch contract.
+Sources: [rate-limit availability](https://developers.cloudflare.com/waf/rate-limiting-rules/),
+[parameters](https://developers.cloudflare.com/waf/rate-limiting-rules/parameters/),
+[operators](https://developers.cloudflare.com/ruleset-engine/rules-language/operators/).
 
-Enable Bot Fight Mode (or Super Bot Fight Mode on paid plans) for the API host
-and the site, and keep a WAF managed-ruleset deployment. A user-agent string is
-spoofable: never turn a UA-only match into an allowlist. Exclude the bank
-callback (`/api/payments/ameria/callback`) from challenge/bot actions so a
-payment is never blocked. Do not challenge static asset paths or the sitemap.
+In zone → Security → WAF → Rate limiting rules, create one rule:
+
+```text
+starts_with(http.request.uri.path, "/api/")
+and http.request.uri.path ne "/api/payments/ameria/callback"
+and http.request.uri.path ne "/api/support/crisp/hooks"
+```
+
+| Setting | Initial value |
+| --- | --- |
+| Counter | IP (Free default) |
+| Requests / counting window | 300 / 10 s, **provisional until venue/NAT load testing** |
+| Action / mitigation duration | Block / 10 s |
+| Expected edge status | 429; verify live, do not assume an application JSON body or `Retry-After` |
+
+This is a **zone-wide Path rule**. Our static site has no `/api/` routes; review
+other proxied hostnames before enabling it. If strict API-host scoping is needed,
+use a separate Free WAF custom rule `http.host ne "api.attnd.io"` with Skip of
+**all rate limiting rules only** (not managed WAF), following
+[Skip options](https://developers.cloudflare.com/waf/custom-rules/skip/options/).
+Verify the saved rule and actual requests; do not assume all WAF fields are
+available in every Cloudflare product.
+
+All matching methods, including browser OPTIONS/preflight, share the IP bucket;
+many attendees/operators on one venue Wi-Fi can share that IP. Measure the
+expected simultaneous check-in/booking traffic before accepting the threshold.
+300/10 s is deliberately not the old 300/min policy or a substitute for the
+stricter auth/invitation/RSVP limits already implemented in Fastify.
+
+The bank and Crisp callbacks are excluded from this **user-traffic bucket**:
+provider IPs can carry events for many customers. Keep origin payment/key
+validation and body limits; no new callback flood limiter is implemented by this
+document. Verify delivery/retries and any WAF false positives with the providers.
+
+**Bot Fight Mode stays OFF for the entire `attnd.io` zone on Free.** Free BFM is
+zone-wide, can challenge API/mobile traffic, and cannot be bypassed by path,
+Allow, Page Rules or WAF Skip. There is no supported "BFM on except callbacks"
+configuration on Free. Keep DDoS protection and the **Free Managed Ruleset**
+active, and use targeted Free WAF custom rules only when justified. Do not require
+the paid full managed/OWASP rulesets. A UA string is spoofable; never use it as an
+authorization allowlist. Do not add browser challenges to native/API, provider
+callbacks, static assets, sitemap or app-link proof files. Optional Super Bot
+Fight Mode with supported Skip exceptions requires a paid plan and a separate
+live compatibility check.
+[BFM limitations](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/),
+[managed rules availability](https://developers.cloudflare.com/waf/managed-rules/).
 
 ### Before public signups (deployment gates)
 
@@ -1140,13 +1282,22 @@ and proof on the deployed hosts:
   edge logs the client IP (not the edge IP) and that a forged
   `X-Forwarded-For` from a direct client cannot change the bucket key.
 - [ ] `BODY_LIMIT_BYTES` reviewed against the largest legitimate admin request.
-- [ ] Cloudflare rate-limit rules in the table above are active; Bot Fight Mode
-  (or Super Bot Fight Mode) is on; `/api/payments/ameria/callback` is excluded.
+- [ ] API hostname is proxied through Cloudflare; origin access/proxy trust is
+  restricted so a direct request cannot bypass the edge or spoof client identity.
+- [ ] The one Free rate-limit rule above is saved and active; record the final
+  measured threshold, 10 s window and 10 s block. Free Managed Ruleset is active;
+  zone-wide Bot Fight Mode is OFF.
+- [ ] Venue/shared-IP mobile/web traffic, including OPTIONS, passes normally;
+  a controlled edge flood on a non-mutating API path produces an edge 429.
+- [ ] Bank callbacks and Crisp hooks avoid the common user bucket and browser
+  challenges; real integration delivery/retries succeed. Do not send synthetic
+  bursts to payment or support hooks.
 - [ ] After a build, `dist/_headers` contains both the `/*` security block and
   the `public/_headers` AASA/assetlinks rules; the host applies them (a proxy or
   WAF must not strip them).
-- [ ] A login burst from outside the origin returns `429` with a `Retry-After`
-  header and body hint.
+- [ ] A login burst that reaches the application limiter returns `429` with a
+  `Retry-After` header and body hint. Verify this separately from an edge block,
+  whose response/body/headers are controlled by Cloudflare.
 - [ ] A request with a foreign `Origin` receives no
   `Access-Control-Allow-Origin`; the configured origin does.
 - [ ] A header scan (securityheaders.com or `curl -sI`) shows HSTS, CSP,
@@ -1161,7 +1312,7 @@ and proof on the deployed hosts:
 Quick checks (replace the hosts with the deployed ones):
 
 ```sh
-# Burst: expect 429 + Retry-After after the application/edge limit
+# Application burst: expect app JSON 429 + Retry-After; use an authorized test identity
 for i in $(seq 1 60); do
   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.attnd.io/api/auth/login \
     -H 'Content-Type: application/json' -d '{"email":"burst@example.invalid","password":"wrong"}'
@@ -1179,9 +1330,11 @@ curl -sI https://api.attnd.io/health
 curl -sI https://attnd.io/.well-known/apple-app-site-association
 ```
 
-The in-process limiter is per replica. If the API is scaled horizontally or
-restarted frequently, the Cloudflare rules are the authoritative limit; keep
-both enabled rather than relying on only one layer.
+The Free launch starts with **one API replica**. In-process route limits reset
+on restart; the coarse edge bucket does not preserve their per-account windows.
+Before horizontal scaling, implement/prove a shared route-limit store or another
+equivalent common limiter; the one Free edge rule alone does not enforce global
+auth/RSVP policies. Both layers remain necessary.
 
 ## 404 behavior and caching
 
@@ -1276,12 +1429,12 @@ execution only after the CI build and atomic deploy are verified.
 - [ ] Discovery worker reports pending/building/failed/deployed state to the admin; Fastify never runs the build.
 - [ ] Rollback uses the host’s atomic previous deployment; no partial deploy is left serving stale HTML.
 - [ ] `npm run test:all` is green (typecheck, lint, client jest, backend vitest).
-- [ ] Auth/API security gates pass: Cloudflare rate-limit/bot rules active, login burst returns `429`, a foreign `Origin` is rejected, the deployed site/API header scan passes, and failed-login logs contain no credentials (see "API security").
+- [ ] Auth/API security gates pass: the Free edge rule + Free Managed Ruleset are active, BFM is off, callbacks/mobile/shared-NAT work, app login burst returns `429` + retry hint, edge flood is separately blocked, foreign `Origin` is rejected, headers pass, and logs contain no credentials (see "API security").
 - [ ] `npm run knowledge:check` is green after deliberate guide reviews and `npm run knowledge:build`; code, reviews and the generated bundle are in the same commit.
 - [ ] App and API Sentry projects receive a deliberate test error with the correct environment/release and no PII (see "Observability, alerting and recovery").
 - [ ] Uptime checks cover `https://<api>/health`, the public home page and one read-only authenticated path; a forced DB outage alerts.
 - [ ] Every enabled worker has a heartbeat monitor; stopping the worker trips it.
-- [ ] Supabase backups/PITR are enabled, the encryption key is backed up, and a dated restore drill is recorded.
+- [ ] Managed or automated off-site daily DB backups and separate Storage copies are proven, the encryption key is backed up, PITR need/RPO is recorded, and a dated restore drill succeeds.
 - [ ] Sentry, uptime and Supabase alert ownership/on-call routing is written in the runbook.
 
 ## Maintaining this setup (for future humans and AI agents)
@@ -1614,7 +1767,7 @@ enabling CI; the current workflow uses Node 20 for export only. A different host
 needs a deliberate replacement of the deploy command, retaining the contract.
 No build runs inside Fastify.
 
-The workflow checks every 20 minutes, also on main pushes, manual runs and
+The workflow checks **hourly at minute 17 UTC**, also on main pushes, manual runs and
 `repository_dispatch: discovery-publish`. It claims pending changes before
 installing dependencies, so an idle timer run does not build. Public changes
 coalesce; counters, private designs and unpublished locale drafts do not trigger
@@ -1627,13 +1780,28 @@ specific change IDs. Changes arriving during a build remain pending. CI must
 finish within that lease (current job timeout: 25 minutes). Never enable a second
 independent deploy pipeline for the same origin.
 
-The timer is best-effort, not an urgent withdrawal SLA: GitHub scheduling can be
-late. Cancellation and delisting changes have priority in the queue but still
+The hourly timer adds up to roughly an hour before a change is picked up, plus
+build/deploy time; it is best-effort, not a publication or urgent withdrawal SLA,
+and GitHub scheduling can be late. Cancellation and delisting changes have priority in the queue but still
 require a full build/deploy. Manually dispatch for urgent corrections. If a
 business requires immediate removal, use an edge deny/purge or reconsider SSR.
-Estimate monthly usage from actual changed builds, main pushes and retries;
-20-minute checks can run 2,160 times/month but idle checks do not deploy. Cloudflare
-build quotas and the account's CI-minute budget must be checked before launch.
+At one scheduled job/hour there are 720 scheduled starts in 30 days (744 in 31),
+instead of 2,160/2,232 with the former 20-minute timer. Idle jobs do not build or
+deploy but still consume runner time. Private-repository jobs round up to whole
+minutes, so count at least one minute per actual scheduled start, plus longer
+build jobs, pushes, dispatches, tests and retries. GitHub Free's included usage
+is shared with the account's other eligible workflows; hourly polling reduces
+the baseline cost but does not guarantee a free month.
+[GitHub billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
+[job time rounding](https://docs.github.com/en/actions/how-tos/monitor-workflows/view-job-execution-time).
+
+Before enabling, set/review account spending controls and estimate actual build
+duration/frequency. Keep claim-before-install and use manual/dispatch publication
+for urgent changes; do not enable a second pipeline. Pages documents 500 monthly
+Free builds and 20,000 files/site. This workflow builds in GitHub and uploads with
+Wrangler; budget GitHub minutes and the applicable Pages upload/deployment limits
+separately, not as if they were a single shared build quota. Count the complete
+`dist/` file set before adding SEO locales or entities.
 
 ### Published artifact contract
 

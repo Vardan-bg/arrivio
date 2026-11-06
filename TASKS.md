@@ -716,13 +716,17 @@ Do one task per session; do not combine. Product backlog stays in §F–N above.
 - [ ] **O11 — Auth/API security hardening.** App layer done: sliding-window
   limits (login/signup/reset/invite/RSVP), strict CORS allowlist, security
   headers (API + `dist/_headers`), `TRUST_PROXY`/body limits, hashed failed-login
-  audit. Remaining: Cloudflare WAF/bot rules and the deployed-host header scan.
+  audit. Remaining: the Cloudflare Free profile (one 10 s edge rule, Free Managed
+  Ruleset, zone-wide BFM off), venue/mobile/callback proof and deployed-host scan;
+  shared app counters are required before horizontal scaling.
 - [ ] **O12 — Observability, backups, restore drill.** Sentry + uptime/cron
-  monitoring, Supabase alerts, tested restore with the encryption key.
+  monitoring (Free HTTP baseline: 5 min), Supabase alerts, daily DB + separate
+  Storage backups, explicit PITR/RPO decision, tested restore with the encryption key.
 - [ ] **O13 — CI: manual first, then minimal automation.** PR checks, main build
   artifact, manual deploy; full backend integration nightly/manual.
 - [ ] **O14 — Web hosting + static/SEO contract.** Cloudflare Pages/alternative,
-  production `dist`, shell/redirects/`_headers`, GSC/Bing sitemap.
+  production `dist`, shell/redirects/`_headers`, GSC/Bing sitemap; Free quota/file
+  checks and opt-in hourly reconciliation with push/manual/dispatch publication.
 - [~] **O15 — Deep links + `.well-known` production proof.** Local prep done:
   `public/_headers`, `verify:deep-links`, tests. Still blocked on the real Apple
   Team ID, Play app-signing SHA-256, live validators and device handoff.
