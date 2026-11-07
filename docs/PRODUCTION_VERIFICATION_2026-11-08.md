@@ -178,6 +178,27 @@ Knowledge impact: configuration and operations only; the existing optional
 social-sign-in product behavior was already documented. No guide review stamp
 was changed to satisfy the gate.
 
+## LinkedIn production configuration
+
+Existing LinkedIn app 265060688 matched the locally configured client. Its Auth
+page already registered the exact production callback and granted only
+openid/profile/email scopes. Privacy policy already pointed to the real site.
+Company association still displays Not verified; it was not silently marked done.
+
+Copied the existing client ID/secret locally first, then into root-only VPS env;
+backup /etc/attndio/api.env.before-linkedin-20261108. Restart readiness returned
+200; providers now lists google and linkedin. Credential transfer files were
+removed on both machines. Existing Google config and local callbacks preserved.
+
+The live LinkedIn authorization returned to /en/oauth-callback?error=terms_required:
+provider verification completed, but this LinkedIn member did not match an
+existing app account and registration consent had not been supplied. This is the
+expected guard, not an end-to-end registered-user login proof. No new manual
+production account was created. To prove registration, a person must explicitly
+accept the current policies through the normal signup flow. Rollback: remove
+only OAUTH_LINKEDIN_CLIENT_ID/SECRET and restart; restoring the dated backup also
+preserves the prior Google configuration.
+
 ## Remaining gates
 
 - Real venue booking/check-in workload and peak shared-NAT sizing.

@@ -525,7 +525,10 @@ the same client ID/secret in `backend/.env` (live) and `backend/.env.local`
 **Production evidence (2026-11-08):** Google is configured, Google Cloud audience
 is In production, and a complete sign-in with the existing production administrator
 returned to System health. The identity linked to the existing admin; permissions
-were preserved. LinkedIn/Telegram remain local-only; Apple is unconfigured.
+were preserved. LinkedIn is also configured; its production OAuth callback
+completed and correctly required registration consent for an unmatched LinkedIn
+member. No new profile was created for that test. Telegram remains local-only;
+Apple is unconfigured.
 Details and rollback: [PRODUCTION_VERIFICATION_2026-11-08.md](PRODUCTION_VERIFICATION_2026-11-08.md).
 
 Notes that are easy to forget:
