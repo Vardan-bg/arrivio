@@ -522,11 +522,19 @@ the same client ID/secret in `backend/.env` (live) and `backend/.env.local`
 | Apple | `https://api.attnd.io/api/auth/oauth/apple/callback` | none (HTTPS, no localhost/IP) | **Partly** — the same Services ID can hold up to 100 website URLs (10 for individuals); add a tunnel return URL if local testing is required |
 | Telegram | `https://api.attnd.io/api/auth/oauth/telegram/callback` | `http://localhost:3000/api/auth/oauth/telegram/callback` (add it in BotFather if accepted) | **Yes** — Telegram Login is OpenID Connect and BotFather registers a list of allowed URLs on one bot |
 
+**Production evidence (2026-11-08):** Google is configured, Google Cloud audience
+is In production, and a complete sign-in with the existing production administrator
+returned to System health. The identity linked to the existing admin; permissions
+were preserved. LinkedIn/Telegram remain local-only; Apple is unconfigured.
+Details and rollback: [PRODUCTION_VERIFICATION_2026-11-08.md](PRODUCTION_VERIFICATION_2026-11-08.md).
+
 Notes that are easy to forget:
 
-- **Google**: the consent screen starts in *Testing* (100 test users). Add the
-  test accounts and, before launch, publish the app; otherwise real users are
-  refused. No JavaScript origin is needed — the exchange is server-side.
+- **Google**: publishing status is now In production. For identity-only
+  openid/email/profile scopes, Google documents an exception to the Testing
+  allowlist; do not treat the displayed 100-user cap as a universal sign-in cap.
+  See [Google app states](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview).
+  No JavaScript origin is needed — the exchange is server-side.
 - **Apple**: requires an existing App Store app using Sign in with Apple, a
   Services ID (the `client_id`), the `.p8` key (downloadable once), the Team ID
   and the Key ID. Return URLs must be `https` and the domain must be verified in

@@ -560,9 +560,13 @@ Actionlint 1.7.12 accepted all three changed/new workflows. The first hosted
 checks exposed missing backend dependencies/Expo ambient types in the root
 gate and test files inheriting the parent Expo tsconfig. The CI installs both
 dependency sets, prepares Expo ambient types, and backend tests now have their
-own backend-derived tsconfig. Hosted rerun is required.
+own backend-derived tsconfig. Hosted rerun on 73ed24f passed both jobs:
+https://github.com/Vardan-bg/arrivio/actions/runs/42414025422 .
 
-Hosted execution remains to be verified. Required-check branch protection is
+Manual web artifact run 42413192378 also passed; downloaded output includes
+production canonical, sitemap, app-shell and .well-known. Entry: 3,375,933 bytes
+under the 3,500,000-byte budget. Retention is three days; no deploy occurred.
+Required-check branch protection is
 unavailable on the current private-repository plan: GitHub returned 403 requiring
 Pro or a public repository; neither change was made. Local hooks remain required.
 Manual deployment and full integration CI remain open; these workflows do not

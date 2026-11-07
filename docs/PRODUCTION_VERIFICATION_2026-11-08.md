@@ -122,9 +122,61 @@ The static site remained HTTP 200; the stopped API returned edge HTTP 502.
 
 The service restarted at 2026-11-07T20:54:54.818Z; local readiness returned 200 at
 2026-11-07T20:54:56.878Z. External readiness also returned 200, and all five fast
-worker monitors returned Up with new pings. Editorial's next scheduled success
-and external HTTP monitor recovery are checked separately. This deliberate
+worker monitors returned Up with new pings. Editorial returned Up with a new scheduled ping at 20:59:56Z. UptimeRobot
+recorded API Down/502 at 20:53:00Z and Up/200 at 20:58:05Z; the site stayed Up. This deliberate
 six-minute API interruption was a drill, not an unexplained production incident.
+
+## Hosted CI and web artifact
+
+Application checks on commit 73ed24f completed successfully:
+https://github.com/Vardan-bg/arrivio/actions/runs/42414025422 . Both Client gate
+and Backend unit gate passed; Support knowledge also passed. The first run
+exposed clean-runner dependency/config assumptions; the correction installs
+backend dependencies for the root gate, prepares generated Expo ambient types,
+and gives backend tests their own backend-derived tsconfig. Local focused
+backend proof: 7 files / 91 tests passed with an unavailable database URL.
+The pre-push hook again passed all 1116 client and 1196 backend tests.
+
+Manual Production web artifact completed on a8f0177:
+https://github.com/Vardan-bg/arrivio/actions/runs/42413192378 . The downloaded
+artifact contains the production canonical https://attnd.io/en, sitemap,
+app-shell and .well-known files. Entry bundle is 3,375,933 bytes under the
+3,500,000-byte budget. Artifact size is 4,261,692 bytes; expires November 10
+20:56:31 UTC (three-day retention). This job has no deploy token and did not
+publish the artifact. No automatic deployment was enabled. Required-check
+branch protection returned 403 on the current private-repository plan; no paid
+upgrade or repository visibility change was made.
+
+## Google production sign-in
+
+Existing client in Google Cloud project arrivio-2beb4 matched backend dev config
+and already included the exact production callback. Filled the existing consent
+branding links to attnd.io/en, /en/legal/privacy and /en/legal/terms, added
+tanches.work@gmail.com to developer notifications, and changed publishing status
+to In production. The user-support dropdown remains vartan.bg@gmail.com.
+No new client, billing product or broader scope was added; login uses only
+openid/email/profile. Other registered local callbacks were preserved.
+
+Copied the existing Google client ID/secret into ignored local production env
+and root-only /etc/attndio/api.env. Backup:
+/etc/attndio/api.env.before-google-20261108. Restart recovered readiness 200;
+providers endpoint now lists only google. Temporary credential transfer files
+were removed locally and remotely. No static rebuild was needed for this
+backend-advertised capability.
+
+A complete Google login with existing tester.vasya.pupkin@gmail.com returned
+to /en/admin/health and displayed the protected dashboard. A read-only DB check
+confirmed one Google identity linked to that existing administrator, is_admin
+preserved and provider email_verified true. No new manual account was created.
+A first hand-built start URL omitted mandatory policy-version parameters and
+correctly returned terms_required; the completed round trip included the same
+versions as the client, without granting registration consent.
+Rollback: restore the root-only before-google env backup and restart the API;
+the backend will hide the Google provider again. Preserve the identity row.
+
+Knowledge impact: configuration and operations only; the existing optional
+social-sign-in product behavior was already documented. No guide review stamp
+was changed to satisfy the gate.
 
 ## Remaining gates
 

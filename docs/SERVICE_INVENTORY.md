@@ -1,6 +1,6 @@
 # Production service inventory
 
-Verified on 2026-11-07. This inventory is the source of truth for the
+Verified on 2026-11-07; CI, alert routing and Google sign-in updated 2026-11-08. This inventory is the source of truth for the
 operations health screen. It records deployed services separately from
 integrations merely present in code. Never put credentials or heartbeat ping
 URLs in this document.
@@ -23,6 +23,7 @@ URLs in this document.
 | Gmail mailbox | Operational account/notification destination | tanches.work@gmail.com receives monitoring and backup mail | No Gmail API/MCP access configured in this session; mailbox access is separate authorization |
 | GitHub | Repository, workflow and release source | Local hooks required; deployment automation coverage varies | GITHUB_MONITORING_TOKEN; only Vardan-bg/arrivio, Actions/Commit statuses/Contents/Deployments/Metadata/Pull requests Read. Expires 2026-12-07; renewal required. Actions API verified. |
 | Expo / EAS | Native builds, credentials and push integration | Existing project/build configuration; see DEPLOYMENT.md | EXPO_MONITORING_TOKEN; dedicated attndio-monitoring robot with Viewer role under tanches; attndio project API read verified. Native acceptance remains separate. |
+| Google sign-in | Existing OAuth Web client in arrivio-2beb4 | In production; full production administrator login verified 2026-11-08 | OAUTH_GOOGLE_CLIENT_ID / OAUTH_GOOGLE_CLIENT_SECRET in ignored local production env and root-only VPS env. Exact callback registered; developer notifications include tanches.work@gmail.com. |
 | Firebase / Google Cloud | FCM V1 and Android app configuration | Project arrivio-2beb4; configuration described in DEPLOYMENT.md | Google Cloud/Firebase APIs with scoped access; FCM service account is not a generic monitoring token |
 
 ## Healthchecks configuration
