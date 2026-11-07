@@ -1948,3 +1948,7 @@ noindex shell; static-file precedence; actual export/hash verification;
 language disable/delist removal; concurrent changes; failed build/retry; IndexNow
 proof/acceptance; rollback; simulated-vs-verified crawl labeling; and the live
 baseline/follow-up. Native owner-screen device review remains required separately.
+
+## Service inventory
+
+See [SERVICE_INVENTORY.md](SERVICE_INVENTORY.md) for configured providers, monitoring coverage, credential locations and pending access for a future operations admin screen.
