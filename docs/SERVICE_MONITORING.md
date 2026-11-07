@@ -69,3 +69,6 @@ GitHub token renewal date (2026-12-07). New access keys must be saved locally
 first, verified, then installed in root-only production configuration. Rotate
 credentials separately from the dashboard release. Never use the UI to expose,
 copy, regenerate or mutate provider secrets.
+
+Resend status uses RESEND_MONITORING_API_KEY when provided, preserving the existing RESEND_API_KEY used for transactional sending. This management credential may have broader rights because the provider does not offer a dedicated read-only key.
+

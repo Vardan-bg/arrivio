@@ -70,8 +70,8 @@
       "note": "Reviewed incoming main changes: article layout, shared header and footer preserve article facts, source links and absence of internal booking controls."
     },
     "platform-administration": {
-      "revision": "3d3c3878a22554e330bf09d3e9d6d76b8e2202047de34d728e455e491bbefe6d",
-      "note": "Reviewed final read-only monitoring card and collector: failed production deployment is visible, host and backup signals are sanitized, reports become stale after ten minutes. Existing admin authorization is preserved."
+      "revision": "39a477a60b242963523becd06c37f4a87d9c3a6a1770b4e08d79d504c9ec6ae7",
+      "note": "Verified the collector prefers a separate Resend monitoring credential and keeps the transactional sending key unchanged; the admin status and stale-report explanation remain accurate."
     },
     "account-deletion": {
       "revision": "2ad3ac311095522a0589c122c4b0a0f46d7b00d9b6cb0d1f0fd156338c946786",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "9a189b9a623d4e7fb1a0cd9f15c8aecdb66bdcdd51f90e2297bec16ac4f17651",
-    "note": "Reviewed UTF-8 encoding normalization for the two monitoring systemd units; runtime settings and reviewed admin behavior remain unchanged. No additional guide changes are needed."
+    "revision": "23510081eafe19ac7e0fc28cce62c08c98ebf021508e0ddb74f24dec0042aa1b",
+    "note": "Reviewed the separate Resend monitoring credential and regression; no sending configuration or customer mail behavior is changed."
   }
 }

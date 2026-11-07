@@ -155,14 +155,20 @@ export async function collectServices(env, fetchImpl = fetch, now = new Date()) 
       },
       { headers: { Accept: 'application/json' } },
     ),
-    probe('resend', 'Resend', env.RESEND_API_KEY, 'https://api.resend.com/domains', (d) => {
-      if (!Array.isArray(d.data)) throw Error();
-      const sender = d.data.find((x) => x.name === 'attnd.io');
-      return {
-        status: sender?.status === 'verified' ? 'connected' : 'attention',
-        domainStatus: sender?.status || 'missing',
-      };
-    }),
+    probe(
+      'resend',
+      'Resend',
+      env.RESEND_MONITORING_API_KEY || env.RESEND_API_KEY,
+      'https://api.resend.com/domains',
+      (d) => {
+        if (!Array.isArray(d.data)) throw Error();
+        const sender = d.data.find((x) => x.name === 'attnd.io');
+        return {
+          status: sender?.status === 'verified' ? 'connected' : 'attention',
+          domainStatus: sender?.status || 'missing',
+        };
+      },
+    ),
     probe(
       'crisp',
       'Crisp',

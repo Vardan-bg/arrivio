@@ -32,3 +32,16 @@ test('worker failures remain visible independently of successful API access', as
   assert.equal(service.checks[0].status, 'down');
   assert.ok(!JSON.stringify(report).includes('SECRET_URL'));
 });
+
+test('separate Resend monitoring key leaves the sending credential untouched', async () => {
+  let used;
+  const report = await collectServices(
+    { RESEND_API_KEY: 'sender', RESEND_MONITORING_API_KEY: 'monitor' },
+    async (_url, options) => {
+      used = options.headers.Authorization;
+      return { ok: true, json: async () => ({ data: [{ name: 'attnd.io', status: 'verified' }] }) };
+    },
+  );
+  assert.equal(used, 'Bearer monitor');
+  assert.equal(report.services.find((s) => s.id === 'resend').status, 'connected');
+});
