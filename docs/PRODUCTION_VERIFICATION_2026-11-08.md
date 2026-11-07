@@ -85,13 +85,31 @@ protection and Bot Fight Mode OFF. No paid settings are needed for rollback.
 - A first shared-IP attempt overlapped the API release restart and did not pass;
   the recorded successful measurement was repeated after readiness returned.
 
+## Sentry production alert ownership
+
+Existing API rule 1440950 and app rule 1440949 now filter environment production,
+retain the high-priority new/existing issue triggers, notify member Vardan-bg
+(vartan.bg@gmail.com), and throttle each issue to five minutes. These are
+high-priority issue alerts, not notifications for every error. No member invite,
+new paid plan or broader monitoring-token permission was required.
+
+The API test-notification action confirmed “Notification fired!”; the app test
+was requested. Actual mailbox receipt is not yet confirmed. UptimeRobot,
+Healthchecks and backup alerts use the separate operations mailbox
+tanches.work@gmail.com.
+
+One controlled API event, 30b9ec44df0a47db8cd5b4a0675cb20a, appeared with
+production / release 0b3dda5 and issue ATTNDIO-API-C (159388331). The controlled
+issue was resolved after verification. The pre-existing app CSP issue remains
+unresolved and requires separate investigation.
+
 ## Remaining gates
 
 - Real venue booking/check-in workload and peak shared-NAT sizing.
 - Actual signed bank and Crisp delivery/retry evidence under the new edge rule;
   bank production activation is not inferred from an excluded path.
 - Authenticated external uptime probing, actual stopped-worker alert drill,
-  Sentry notification ownership and next backup restore-drill scheduling.
+  Sentry mailbox receipt confirmation and next backup restore-drill scheduling.
 - Legal review, live payment/OAuth configuration, native release/store gates and
   other open deployment tasks remain separate. This record does not mark the
   complete launch checklist as passed.

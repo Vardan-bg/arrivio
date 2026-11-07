@@ -487,7 +487,14 @@ cleanup test and a dated isolated database/application restore passed. The mailb
 also received the isolated stale-backup alert. See
 [PRODUCTION_BACKUPS.md](PRODUCTION_BACKUPS.md) for measured evidence and limits.
 
-Still external: Sentry alert rules/on-call ownership, independent worker-heartbeat
+**Live evidence (2026-11-08):** both Sentry high-priority issue rules are scoped
+ to production, notify Vardan-bg (vartan.bg@gmail.com), and throttle each issue
+ to five minutes. A controlled API event carried production/release 0b3dda5;
+ the test issue was resolved. API test notification was accepted by Sentry;
+ mailbox receipt confirmation remains open. See
+ [PRODUCTION_VERIFICATION_2026-11-08.md](PRODUCTION_VERIFICATION_2026-11-08.md).
+
+Still external: Sentry mailbox receipt confirmation, independent worker-heartbeat
 coverage, explicit acceptance of the daily-copy RPO versus separately billed PITR,
 and repeat restore drills as real attendance/payment data accumulates. The initial
 restore had one account and no attendance, queue or payment records.
