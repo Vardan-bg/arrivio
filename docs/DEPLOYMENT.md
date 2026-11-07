@@ -1183,9 +1183,14 @@ frontend route to work around it.
 
 ## API security: CORS, rate limits and edge rules
 
-Status: the application layer is implemented and tested; the deployment gates
-below (edge rules and live verification) remain open until they are applied to
-the production hosts.
+Status (2026-11-08, Asia/Yerevan): application security and the Free edge rate
+rule are live. The rule is 300 requests per IP per 10 seconds, Block for 10
+seconds, with bank and Crisp callback paths excluded. A controlled edge probe
+returned Cloudflare 429; normal mixed GET/OPTIONS traffic, body limits, CORS,
+proxy-IP handling and audit scrubbing passed. Bot Fight Mode is off; the
+Cloudflare managed ruleset is always active. Real venue booking/check-in bursts
+and signed provider callback delivery remain separate acceptance items. Dated
+evidence and rollback: [PRODUCTION_VERIFICATION_2026-11-08.md](PRODUCTION_VERIFICATION_2026-11-08.md).
 
 **Application layer (implemented).**
 

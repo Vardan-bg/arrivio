@@ -416,7 +416,10 @@ organization and its queues.
 
 **Goal:** survive public signup/login traffic.
 
-Status: **application layer implemented; edge rules + live scan remain.**
+Status (2026-11-08): **application layer and Free edge rule are deployed and
+verified with controlled traffic.** Full venue booking/check-in load and actual
+signed callback delivery remain open. See
+[PRODUCTION_VERIFICATION_2026-11-08.md](PRODUCTION_VERIFICATION_2026-11-08.md).
 
 - Rate limits: in-process sliding window (`backend/src/lib/rate-limit.ts`) on
   login, signup, email-exists, password reset/change, account deletion,
@@ -435,22 +438,21 @@ Status: **application layer implemented; edge rules + live scan remain.**
 - Failed logins are audited with `auth.login_failed`, a hashed email and the
   client IP — never the password, token or raw email. Request logging already
   strips query strings and headers.
-- Remaining before public signups: apply the **Cloudflare Free** profile in
-  `docs/DEPLOYMENT.md`: one Path-based IP rate-limit rule (10 s window/block),
-  Free Managed Ruleset, zone-wide **Bot Fight Mode OFF**, and no browser
-  challenges on native/API/provider paths. Keep exact route limits in Fastify.
-  Prove venue/shared-NAT traffic including OPTIONS, bank/Crisp delivery, a
-  separate edge flood block, app burst/CORS/headers and origin bypass prevention.
-  The Free rule is not the old four-rule/regex/minute-window recipe and does not
-  share the application's per-account counters.
+- The **Cloudflare Free** profile is live: one Path-based IP rate-limit rule
+  (300 requests / 10 s, Block for 10 s), managed ruleset active, zone-wide
+  **Bot Fight Mode OFF**. Controlled edge and app bursts, protocol/shared-IP
+  OPTIONS traffic, CORS, headers, log scrubbing and origin protection passed.
+  Before accepting the threshold for venue traffic, still prove real booking/
+  check-in peaks and actual signed bank/Crisp callback delivery. Keep exact
+  route limits in Fastify; the edge counter is shared per IP.
 
 **Acceptance**
 
 - A burst test returns 429 with a retry hint. ✅ app layer (`security.test.ts`)
-- The saved Free edge rule blocks a controlled flood; mobile/shared-NAT and
-  provider callbacks work with BFM off. ⏳ deployed zone/API
+- Controlled edge flood and ordinary shared-IP protocol smoke pass with BFM off.
+  Actual venue workload and signed provider callback delivery remain open.
 - A foreign Origin is rejected by CORS. ✅ (`security.test.ts`)
-- Security-header scan passes for the web origin and API. ⏳ deployed hosts
+- Live header checks pass for the web origin and API. ✅ dated verification record.
 - Logs contain no credentials or query strings. ✅ (`security.test.ts`)
 
 **Depends on:** O5 (deployed API), O14 (host/WAF if using Cloudflare).

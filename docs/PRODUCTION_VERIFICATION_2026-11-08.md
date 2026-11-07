@@ -1,0 +1,97 @@
+# Production verification — 2026-11-08 (Asia/Yerevan)
+
+Verification timestamps below use UTC (2026-11-07 evening). Existing customer
+records and production credentials were preserved. No paid plan was enabled.
+
+## Release and administrator analytics
+
+Pulled origin/main with --ff-only. The tree was already current at
+0b3dda5b84ec9a2a49bf393aa7eff40157153e56, feat(admin): add service health dashboard.
+No dependency changes were present. Deployed the compiled API and matching
+collector from this commit; the prior API release is retained at
+/opt/attndio/releases/9152944. Current API release is
+/opt/attndio/releases/0b3dda5. Site deployed atomically to Cloudflare Pages;
+deployment https://31656704.attndio.pages.dev serves the production domain.
+
+- Full client gate: 194 suites, 1116 tests passed; lint had warnings and no errors.
+- Full backend gate: 121 files passed, 2 skipped; 1196 tests passed, 13 skipped.
+- Additional focused admin/security verification: 21 tests passed.
+- Production build: 123 files; no developer-only hosts; entry bundle 3,383,480
+  bytes within the 3,500,000-byte budget.
+- Authenticated GET /api/admin/health returned 200, a fresh report, host capacity,
+  provider usage observations and history. Anonymous access returned 401.
+- System health is at https://attnd.io/en/admin/health/; the overview no longer
+  loads the monitoring report. Browser validation passed at desktop and 390 px mobile widths: authenticated
+  health API read confirmed, 20 SVG elements rendered, no horizontal overflow
+  and no JavaScript page errors. A first browser wait used an obsolete heading
+  from the prior UI; the check was corrected to the new System health heading.
+
+Provider usage histories start with the first new collector observation; the
+page does not invent 24 hours of historical provider data. Some usages are
+cached estimates rather than billing meters, as described in SERVICE_MONITORING.md.
+The existing unresolved Sentry CSP issue from November 6 remains visible;
+this verification does not resolve it or claim a new current outage.
+
+## Cloudflare Free protection
+
+Rule name: attndio-api-flood-300-per-10s. Status: Active. One of the one available
+Free rate-limit rules is used. Configuration:
+
+```text
+starts_with(http.request.uri.path, "/api/")
+and http.request.uri.path ne "/api/payments/ameria/callback"
+and http.request.uri.path ne "/api/support/crisp/hooks"
+```
+
+IP counter; 300 requests per 10 seconds; Block for 10 seconds. This is a
+zone-wide Path rule, including OPTIONS. The threshold remains provisional for
+real venue traffic sharing one public IP. Static /health and the home page do
+not match it. Callback paths are excluded from this counter; signature/key
+validation remains in the application.
+
+At 2026-11-07T20:15:35Z, a bounded probe to a nonexistent /api/ path issued 316
+GETs in 1,762 ms: 311 received application 404 and 5 received Cloudflare HTML
+429. The probe stopped once a block was observed. CF-Ray for a blocked request:
+a56f02c83dda410d-EVN. During the block, GETs to both excluded callback paths
+reached application 404, and /health remained 200. These invalid GETs prove
+path exclusion, not successful delivery of genuine signed provider callbacks.
+
+Cloudflare Security Settings shows Bot fight mode unchecked (off). Cloudflare
+managed ruleset is checked and marked Always active; its switch is disabled
+because the Free protection is automatic, not because protection is off.
+
+Rollback: in zone attnd.io → Security → Security rules, disable the rule named
+attndio-api-flood-300-per-10s. Preserve the Fastify application limits, managed
+protection and Bot Fight Mode OFF. No paid settings are needed for rollback.
+
+## Application and origin checks
+
+- External origin address port 3000 did not connect. The process listens on
+  127.0.0.1:3000 only; cloudflared and attndio-api are active; nginx is inactive.
+  Public ingress is the named Cloudflare Tunnel. SSH remains separately exposed.
+- TRUST_PROXY=1; BODY_LIMIT_BYTES=1048576; exact allowed origins are attnd.io and
+  www.attnd.io over HTTPS. Spoofed X-Forwarded-For did not become the audited IP.
+- The site and API return HSTS, CSP, nosniff, framing and referrer protections.
+  A foreign Origin received no Access-Control-Allow-Origin on the API.
+- A nonexistent developer-mailbox +alias was used for 21 negative login requests;
+  no account was created. The first 20 returned 401; the next returned application
+  429 with Retry-After=898 and JSON rate_limited. The journal contained 20 matching
+  auth.login_failed records with a hashed email; the raw alias and password
+  marker were absent. The test does not lock the real administrator account.
+- At 2026-11-07T20:22:03Z, a shared-IP protocol smoke sent 60 OAuth-provider GETs
+  and 60 allowed-origin login OPTIONS: all returned 200/204, no edge block.
+  An app-style request without Origin returned 200. A JSON body above 1 MiB
+  returned 413. This is a protocol smoke, not a venue booking/check-in load proof.
+- A first shared-IP attempt overlapped the API release restart and did not pass;
+  the recorded successful measurement was repeated after readiness returned.
+
+## Remaining gates
+
+- Real venue booking/check-in workload and peak shared-NAT sizing.
+- Actual signed bank and Crisp delivery/retry evidence under the new edge rule;
+  bank production activation is not inferred from an excluded path.
+- Authenticated external uptime probing, actual stopped-worker alert drill,
+  Sentry notification ownership and next backup restore-drill scheduling.
+- Legal review, live payment/OAuth configuration, native release/store gates and
+  other open deployment tasks remain separate. This record does not mark the
+  complete launch checklist as passed.
