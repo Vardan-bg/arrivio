@@ -16,11 +16,20 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '10.22.0'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
+      # The root TypeScript gate includes backend files as well as the client.
+      - run: pnpm --dir backend install --frozen-lockfile
+      # Expo normally generates this ignored file on the first dev/export run.
+      - name: Prepare Expo ambient types
+        run: |
+          node -e "require('node:fs').writeFileSync('expo-env.d.ts', '/// <reference types=\"expo/types\" />\n')"
       - run: npm run check
   backend:
     name: Backend unit gate

@@ -89,27 +89,50 @@ protection and Bot Fight Mode OFF. No paid settings are needed for rollback.
 
 Existing API rule 1440950 and app rule 1440949 now filter environment production,
 retain the high-priority new/existing issue triggers, notify member Vardan-bg
-(vartan.bg@gmail.com), and throttle each issue to five minutes. These are
+(primary email now tanches.work@gmail.com), and throttle each issue to five minutes. These are
 high-priority issue alerts, not notifications for every error. No member invite,
 new paid plan or broader monitoring-token permission was required.
 
 The API test-notification action confirmed “Notification fired!”; the app test
-was requested. Actual mailbox receipt is not yet confirmed. UptimeRobot,
-Healthchecks and backup alerts use the separate operations mailbox
-tanches.work@gmail.com.
+was requested. The owner confirmed the original test email arrived at
+vartan.bg@gmail.com at minute 35. The owner verified tanches.work@gmail.com
+and made it primary; account UI confirms the change. Both project email routes were explicitly saved to tanches.work@gmail.com and
+verified after reload. The owner confirmed the new-address Sentry test receipt. UptimeRobot,
+Healthchecks and backup alerts also use tanches.work@gmail.com.
 
 One controlled API event, 30b9ec44df0a47db8cd5b4a0675cb20a, appeared with
 production / release 0b3dda5 and issue ATTNDIO-API-C (159388331). The controlled
 issue was resolved after verification. The pre-existing app CSP issue remains
 unresolved and requires separate investigation.
 
+## Actual missed-heartbeat drill
+
+At 2026-11-07T20:48:53Z all seven Healthchecks checks were Up. A read-only
+preflight found zero active queues and zero waiting tickets. An independent
+systemd timer was armed to start the API after 420 seconds before the service
+was deliberately stopped at 2026-11-07T20:48:53.880Z. The drill script had its own
+finally/start recovery path as well. No credentials or worker configuration changed.
+
+By 20:53:54Z the five fast workers (reminders, freed slots, payments, AI jobs,
+webhooks) were Down, matching their 60-second period plus 240-second grace.
+The owner received the webhook-delivery DOWN email at tanches.work@gmail.com.
+Editorial only entered Grace, as expected for its 300-second period plus
+600-second grace; its Down threshold was not exercised. Backup stayed Up.
+The static site remained HTTP 200; the stopped API returned edge HTTP 502.
+
+The service restarted at 2026-11-07T20:54:54.818Z; local readiness returned 200 at
+2026-11-07T20:54:56.878Z. External readiness also returned 200, and all five fast
+worker monitors returned Up with new pings. Editorial's next scheduled success
+and external HTTP monitor recovery are checked separately. This deliberate
+six-minute API interruption was a drill, not an unexplained production incident.
+
 ## Remaining gates
 
 - Real venue booking/check-in workload and peak shared-NAT sizing.
 - Actual signed bank and Crisp delivery/retry evidence under the new edge rule;
   bank production activation is not inferred from an excluded path.
-- Authenticated external uptime probing, actual stopped-worker alert drill,
-  Sentry mailbox receipt confirmation and next backup restore-drill scheduling.
+- Authenticated external uptime probing, the slower editorial Down threshold,
+  and next backup restore-drill scheduling.
 - Legal review, live payment/OAuth configuration, native release/store gates and
   other open deployment tasks remain separate. This record does not mark the
   complete launch checklist as passed.

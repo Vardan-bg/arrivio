@@ -488,14 +488,20 @@ also received the isolated stale-backup alert. See
 [PRODUCTION_BACKUPS.md](PRODUCTION_BACKUPS.md) for measured evidence and limits.
 
 **Live evidence (2026-11-08):** both Sentry high-priority issue rules are scoped
- to production, notify Vardan-bg (vartan.bg@gmail.com), and throttle each issue
+ to production, notify Vardan-bg (primary email now tanches.work@gmail.com), and throttle each issue
  to five minutes. A controlled API event carried production/release 0b3dda5;
  the test issue was resolved. API test notification was accepted by Sentry;
- mailbox receipt confirmation remains open. See
+ both project email routes were saved to tanches.work@gmail.com and the owner
+ confirmed receipt of a new test there. See
  [PRODUCTION_VERIFICATION_2026-11-08.md](PRODUCTION_VERIFICATION_2026-11-08.md).
 
-Still external: Sentry mailbox receipt confirmation, independent worker-heartbeat
-coverage, explicit acceptance of the daily-copy RPO versus separately billed PITR,
+**Actual missed-heartbeat drill (2026-11-08):** a bounded six-minute API stop
+with independent timed recovery moved all five fast worker checks to Down;
+the owner received the webhook DOWN email. API readiness recovered to 200 and
+the fast checks returned Up. Editorial has a longer grace and did not reach Down.
+See the dated production verification record for timestamps and limits.
+
+Still external: slower editorial Down-threshold proof, authenticated probes, explicit acceptance of the daily-copy RPO versus separately billed PITR,
 and repeat restore drills as real attendance/payment data accumulates. The initial
 restore had one account and no attendance, queue or payment records.
 
@@ -540,8 +546,27 @@ Authorization headers or that personal-only offers permit commercial use.
 
 **Goal:** stop shipping regressions without overbuilding CI.
 
-Current evidence: only `support-knowledge.yml` and the opt-in
-`discoverability.yml` exist. No typecheck/lint/test/build/deploy workflow.
+**Prepared 2026-11-08:** Application checks runs on PRs, main pushes and manual
+dispatch. Client: npm ci + npm run check. Backend: pnpm 10.22.0 frozen install,
+typecheck and the existing seven-file unit subset (91 tests passed locally with
+an unavailable database URL). Both use Node 22, read-only repository permissions
+and no production secrets; superseded check runs are cancelled.
+
+Production web artifact is manual-only. It uses the existing public production
+config, validates production origins and bundle size, and uploads dist including
+.well-known with three-day retention. It has no deployment credential. Public
+build variables and the masked public anon key have been saved in GitHub.
+Actionlint 1.7.12 accepted all three changed/new workflows. The first hosted
+checks exposed missing backend dependencies/Expo ambient types in the root
+gate and test files inheriting the parent Expo tsconfig. The CI installs both
+dependency sets, prepares Expo ambient types, and backend tests now have their
+own backend-derived tsconfig. Hosted rerun is required.
+
+Hosted execution remains to be verified. Required-check branch protection is
+unavailable on the current private-repository plan: GitHub returned 403 requiring
+Pro or a public repository; neither change was made. Local hooks remain required.
+Manual deployment and full integration CI remain open; these workflows do not
+deploy the site or API.
 
 **Phase 1 — manual (acceptable for first deploy)**
 
