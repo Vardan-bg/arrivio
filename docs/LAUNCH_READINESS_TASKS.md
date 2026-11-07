@@ -1,11 +1,13 @@
 # Launch readiness tasks (production go-live)
 
-Status as of 2026-10-31: **no production plane exists.** The domain and the
-configured hosted Supabase project do not resolve, no web/backend host is
-configured, and the workspace env is the dev plane. The application code is
-otherwise in good shape: client tests 908/908, backend 993 passed / 13 skipped,
-`typecheck`/`lint` clean, and `npm run build:web` exports 40 locales / 882 URLs /
-1,720 files.
+Status as of **2026-11-07**: a production plane exists: Cloudflare Pages serves
+`attnd.io`, the Servitro VPS serves `api.attnd.io`, and the dedicated Supabase
+project `fyzchsflflierppheiix` has 82 migrations. Administrator login and Crisp
+live replies/human handoff are verified. UptimeRobot Free checks the site and API
+every five minutes; the working mailbox received a test alert. Encrypted R2 backup
+automation and capacity/recovery verification are documented in
+[PRODUCTION_BACKUPS.md](PRODUCTION_BACKUPS.md). Keep the unproven acceptance items
+below open; this status is not a claim that every go-live gate has passed.
 
 This file is the **go-live backlog**. Each task is sized for one session and is
 self-contained. Do one task per session; do not combine tasks. The product
@@ -457,7 +459,8 @@ Status: **application layer implemented; edge rules + live scan remain.**
 
 ## O12 — Observability, backups, restore drill
 
-**Implementation status (Sentry live, monitoring setup pending).** Sentry is
+**Implementation status (Sentry, HTTP monitors and encrypted backups live;
+worker-alert routing still pending).** Sentry is
 wired for the app (`src/lib/sentry.ts`, root-layout wrap, Expo plugin) and the
 API (`backend/src/lib/sentry.ts`, Fastify integration, unhandled-rejection
 capture, shutdown flush); both use the shared PII scrubber
@@ -473,9 +476,19 @@ bundle error produced `ATTNDIO-APP-1`. Stored events had `environment` and
 and the message rendered as `[email] token=[redacted]`. Details in
 `docs/DEPLOYMENT.md` → "Observability, alerting and recovery".
 
-Still external: alert rules/on-call ownership, the uptime + worker-heartbeat
-monitors, daily database and Storage backups, an explicit PITR/RPO decision,
-and the first dated restore drill.
+**Live evidence (2026-11-07):** UptimeRobot Free checks `attnd.io/en/` and
+`api.attnd.io/health` every five minutes; both report Up and the working mailbox
+received a test notification. Daily encrypted database/Storage/config backups to
+private R2 are installed with 5 GB threshold cleanup, a seven-day recovery floor,
+an 8 GB pre-upload guard and an hourly freshness watchdog. A low-threshold R2
+cleanup test and a dated isolated database/application restore passed. The mailbox
+also received the isolated stale-backup alert. See
+[PRODUCTION_BACKUPS.md](PRODUCTION_BACKUPS.md) for measured evidence and limits.
+
+Still external: Sentry alert rules/on-call ownership, independent worker-heartbeat
+coverage, explicit acceptance of the daily-copy RPO versus separately billed PITR,
+and repeat restore drills as real attendance/payment data accumulates. The initial
+restore had one account and no attendance, queue or payment records.
 
 **Goal:** know when production is broken and be able to recover.
 

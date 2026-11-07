@@ -8,11 +8,15 @@ and future organization subscriber access are tracked in
 the local acceptance checklist is [SEO-GEO-CHECKLIST.md](SEO-GEO-CHECKLIST.md).
 Keep live configuration and rollout instructions in this deployment document.
 
-Status: the deployment **architecture is implemented and tested**, but **no host
-is configured and nothing is deployed**. This document defines the contract the
-chosen host must satisfy. An opt-in discovery workflow is now included, disabled
-until explicitly configured. Native EAS credentials are tracked separately below;
-their presence does not mean web hosting or production delivery has been verified.
+Status as of **2026-11-07**: the production web site is on Cloudflare Pages at
+`https://attnd.io`, the API is running on the Servitro VPS at `https://api.attnd.io`,
+and both use the dedicated production Supabase project. Administrator sign-in,
+production Crisp replies/human handoff and UptimeRobot website/API checks are
+verified. Other launch gates remain open; deployment does not imply that payments,
+OAuth, native delivery or the complete recovery/worker-alert matrix are proven.
+The opt-in discovery deployment workflow remains disabled. See
+[production backups](PRODUCTION_BACKUPS.md) for the encrypted R2 recovery utility
+and its capacity guards; the rest of this document defines the deployment contract.
 
 ## Cost-conscious launch profile (Cloudflare Free)
 

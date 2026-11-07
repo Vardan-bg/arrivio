@@ -1,0 +1,19 @@
+[Unit]
+Description=Encrypted Supabase and Storage backup to R2
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/attndio/api.env
+EnvironmentFile=/etc/attndio/backup.env
+ExecStart=/usr/bin/flock -n /var/lib/attndio-backup/job.lock /usr/bin/node /opt/attndio/ops/backup/production-backup.mjs run
+TimeoutStartSec=3h
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/attndio-backup
+

@@ -1,0 +1,19 @@
+[Unit]
+Description=Alert on failed or missed attnd.io backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/attndio/api.env
+EnvironmentFile=/etc/attndio/backup.env
+ExecStart=/usr/bin/node /opt/attndio/ops/backup/production-backup.mjs watchdog
+TimeoutStartSec=1m
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/attndio-backup
+

@@ -1,0 +1,12 @@
+[Unit]
+Description=Hourly backup freshness check
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5m
+Persistent=true
+Unit=attndio-backup-watchdog.service
+
+[Install]
+WantedBy=timers.target
+

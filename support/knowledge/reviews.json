@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "0eb130d5303dd3a27c0f2d9a8050cbd508cc84fc78967ca607215f883e47ffff",
-    "note": "Reviewed CSP generator diff and all guide areas: permits existing Cloudflare analytics and configured Sentry ingestion only; no product screens, permissions, booking, support or analytics-report workflows change. No guide text updates required."
+    "revision": "5ead25b01f5114877a4ab1f4e7834fa8f4b52a9778feaa2beada2fcab1975c6a",
+    "note": "Reviewed deployment backup export, threshold retention, root-private secrets and watchdog; no user-facing application behavior or guide steps change."
   }
 }
