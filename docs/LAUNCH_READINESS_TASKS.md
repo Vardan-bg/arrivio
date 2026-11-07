@@ -559,7 +559,7 @@ Current evidence: only `support-knowledge.yml` and the opt-in
   no auto-deploy until proven.
 - Full backend integration: nightly/manual job against a dedicated test Supabase
   project (not production), with secrets.
-- Update `discoverability.yml` from Node 20 to Node 22 before enabling it.
+- Node 22 update is prepared; verify the first hosted discovery run before enabling publication.
 
 **Acceptance**
 
