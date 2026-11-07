@@ -196,11 +196,16 @@ export async function adminRoutes(app: FastifyInstance) {
         series,
         totals: totalsRows[0],
         signals: signalsRows[0],
-        serviceMonitoring: await readServiceMonitoring(),
         subscriptions,
       };
     },
   );
+
+  app.get('/api/admin/health', { preHandler: app.requireAuth }, async (request, reply) => {
+    const denied = await denyNonAdmin(request, reply);
+    if (denied) return denied;
+    return readServiceMonitoring();
+  });
 
   /** Account search for moderation/support. */
   app.get<{

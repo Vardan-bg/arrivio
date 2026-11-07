@@ -5,8 +5,148 @@ import { pathToFileURL } from 'node:url';
 import os from 'node:os';
 
 // Provider replies and exceptions never enter the public snapshot.
-export async function collectServices(env, fetchImpl = fetch, now = new Date()) {
+const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
+const HISTORY_LIMIT = 720;
+const HISTORY_USAGE_METRICS = [
+  'r2Storage',
+  'r2ClassA',
+  'r2ClassB',
+  'pagesBuilds',
+  'resendMonthlyEmails',
+  'resendDailyEmails',
+  'sentryLogBytes',
+  'healthchecksChecks',
+  'uptimeRobotMonitors',
+];
+const FREE = {
+  r2StorageBytes: 10_000_000_000,
+  r2ClassA: 1_000_000,
+  r2ClassB: 10_000_000,
+  pagesBuilds: 500,
+  resendMonthlyEmails: 3_000,
+  resendDailyEmails: 100,
+  sentryLogBytes: 5_000_000_000,
+  healthchecksChecks: 20,
+  uptimeRobotMonitors: 50,
+};
+const R2_CLASS_A = new Set([
+  'CompleteMultipartUpload',
+  'CopyObject',
+  'CreateBucket',
+  'CreateMultipartUpload',
+  'InitiateMultipartUpload',
+  'ListBuckets',
+  'ListMultipartUploads',
+  'ListObjects',
+  'ListParts',
+  'PutBucketCors',
+  'PutBucketLifecycleConfiguration',
+  'PutBucketVersioning',
+  'PutObject',
+  'UploadPart',
+]);
+const R2_CLASS_B = new Set([
+  'GetBucketCors',
+  'GetBucketEncryption',
+  'GetBucketLifecycleConfiguration',
+  'GetBucketLocation',
+  'GetBucketVersioning',
+  'GetObject',
+  'GetObjectAttributes',
+  'HeadBucket',
+  'HeadObject',
+  'ListObjectVersions',
+]);
+
+export function appendResourceHistory(previous, point, now = Date.parse(point.at)) {
+  const keys = [
+    'diskFreeBytes',
+    'diskTotalBytes',
+    'memoryFreeBytes',
+    'memoryTotalBytes',
+    'cpuLoad1',
+    'repositoryBytes',
+    'r2StorageBytes',
+  ];
+  const validUsage = (usage) =>
+    usage == null ||
+    (typeof usage === 'object' &&
+      !Array.isArray(usage) &&
+      Object.entries(usage).every(
+        ([metric, value]) =>
+          HISTORY_USAGE_METRICS.includes(metric) && Number.isFinite(value) && value >= 0,
+      ));
+  const history = Array.isArray(previous)
+    ? previous.filter((entry) => {
+        const time = Date.parse(entry?.at);
+        return (
+          Number.isFinite(time) &&
+          time >= now - HISTORY_WINDOW_MS &&
+          time <= now + 60_000 &&
+          keys.every(
+            (key) => entry[key] == null || (Number.isFinite(entry[key]) && entry[key] >= 0),
+          ) &&
+          validUsage(entry.usage)
+        );
+      })
+    : [];
+  if (history.at(-1)?.at !== point.at) history.push(point);
+  return history.slice(-HISTORY_LIMIT);
+}
+
+export async function collectServices(env, fetchImpl = fetch, now = new Date(), previous = null) {
   const services = [];
+  const cachedServices = new Map(
+    (previous?.services || []).map((service) => [service.id, service]),
+  );
+  const cached = (id, maxAgeMs) => {
+    const service = cachedServices.get(id);
+    const checkedAt = Date.parse(service?.usageCheckedAt);
+    const age = now.getTime() - checkedAt;
+    const ttl = service?.status === 'error' ? 2 * 60_000 : maxAgeMs;
+    return service && Number.isFinite(checkedAt) && age >= 0 && age < ttl ? service : null;
+  };
+  const requestJson = async (url, options = {}) => {
+    const response = await fetchImpl(url, {
+      ...options,
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) {
+      const error = new Error();
+      error.code = `http_${response.status}`;
+      throw error;
+    }
+    return response.json();
+  };
+  const usageProbe = async (id, name, token, maxAgeMs, collect) => {
+    if (!token) {
+      services.push({ id, name, status: 'unconfigured' });
+      return;
+    }
+    const cachedService = cached(id, maxAgeMs);
+    if (cachedService) {
+      services.push(cachedService);
+      return;
+    }
+    try {
+      const summary = await collect(requestJson);
+      services.push({
+        id,
+        name,
+        status: 'connected',
+        usageCheckedAt: now.toISOString(),
+        ...summary,
+      });
+    } catch (error) {
+      services.push({
+        id,
+        name,
+        status: 'error',
+        code: error?.code && /^http_\d{3}$/.test(error.code) ? error.code : 'request_failed',
+        usageCheckedAt: now.toISOString(),
+      });
+    }
+  };
   async function probe(id, name, token, url, summarize = () => ({}), options = {}) {
     if (!token) {
       services.push({ id, name, status: 'unconfigured' });
@@ -30,6 +170,8 @@ export async function collectServices(env, fetchImpl = fetch, now = new Date()) 
   }
   const cf = env.CLOUDFLARE_MONITORING_API_TOKEN;
   const account = 'c089aa438bc9caef8a3da1ee224bb5de';
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+  const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
   await Promise.all([
     probe(
       'healthchecks',
@@ -46,7 +188,10 @@ export async function collectServices(env, fetchImpl = fetch, now = new Date()) 
           lastPing: c.last_ping || null,
         }));
         return {
-          status: checks.some((c) => c.status === 'down') ? 'attention' : 'connected',
+          status:
+            checks.length === 0 || checks.some((c) => c.status === 'down')
+              ? 'attention'
+              : 'connected',
           checks,
         };
       },
@@ -62,9 +207,16 @@ export async function collectServices(env, fetchImpl = fetch, now = new Date()) 
         const checks = d.monitors.map((c) => ({
           name: String(c.friendly_name).slice(0, 100),
           status: { 0: 'paused', 1: 'new', 2: 'up', 8: 'grace', 9: 'down' }[c.status] || 'unknown',
+          lastCheckAt:
+            Number.isFinite(Number(c.last_check_time)) && Number(c.last_check_time) > 0
+              ? new Date(Number(c.last_check_time) * 1000).toISOString()
+              : null,
         }));
         return {
-          status: checks.some((c) => c.status === 'down') ? 'attention' : 'connected',
+          status:
+            checks.length === 0 || checks.some((c) => c.status === 'down')
+              ? 'attention'
+              : 'connected',
           checks,
         };
       },
@@ -87,18 +239,8 @@ export async function collectServices(env, fetchImpl = fetch, now = new Date()) 
         return {
           status: d.length ? 'attention' : 'connected',
           unresolvedReturned: d.length,
-          limit: 100,
+          unresolvedLimitReached: d.length >= 100,
         };
-      },
-    ),
-    probe(
-      'cloudflare-dns',
-      'Cloudflare DNS',
-      cf,
-      'https://api.cloudflare.com/client/v4/zones?name=attnd.io',
-      (d) => {
-        if (!d.success || !d.result.length) throw Error();
-        return { status: d.result.every((z) => z.status === 'active') ? 'connected' : 'attention' };
       },
     ),
     probe(
@@ -108,30 +250,13 @@ export async function collectServices(env, fetchImpl = fetch, now = new Date()) 
       `https://api.cloudflare.com/client/v4/accounts/${account}/pages/projects/attndio`,
       (d) => {
         if (!d.success) throw Error();
+        const deployment = d.result?.canonical_deployment;
+        const stage = deployment?.latest_stage;
         return {
-          status: ['failure', 'canceled'].includes(
-            d.result?.canonical_deployment?.latest_stage?.status,
-          )
-            ? 'attention'
-            : 'connected',
-          checks: [
-            {
-              name: 'Latest production deployment',
-              status: d.result?.canonical_deployment?.latest_stage?.status || 'unknown',
-            },
-          ],
+          status: ['failure', 'canceled'].includes(stage?.status) ? 'attention' : 'connected',
+          latestDeploymentStatus: stage?.status || 'unknown',
+          latestDeploymentAt: stage?.ended_on || deployment?.created_on || null,
         };
-      },
-    ),
-    probe(
-      'r2',
-      'Cloudflare R2',
-      cf,
-      `https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets`,
-      (d) => {
-        if (!d.success || !d.result?.buckets?.some((b) => b.name === 'attndio-backups'))
-          throw Error();
-        return { bucketVisible: true };
       },
     ),
     probe(
@@ -143,17 +268,6 @@ export async function collectServices(env, fetchImpl = fetch, now = new Date()) 
         status: d.status === 'ACTIVE_HEALTHY' ? 'connected' : 'attention',
         projectStatus: d.status,
       }),
-    ),
-    probe(
-      'servitro',
-      'Servitro account',
-      env.SERVITRO_API_TOKEN,
-      'https://platform.servitro.com/api/account',
-      (d) => {
-        if (!d.data) throw Error();
-        return { accountAccessible: true };
-      },
-      { headers: { Accept: 'application/json' } },
     ),
     probe(
       'resend',
@@ -170,24 +284,6 @@ export async function collectServices(env, fetchImpl = fetch, now = new Date()) 
       },
     ),
     probe(
-      'crisp',
-      'Crisp',
-      env.CRISP_TOKEN_KEY && env.CRISP_TOKEN_IDENTIFIER,
-      `https://api.crisp.chat/v1/website/${env.CRISP_WEBSITE_ID}`,
-      (d) => {
-        if (d.error !== false) throw Error();
-        return { workspaceAccessible: true };
-      },
-      {
-        headers: {
-          Authorization:
-            'Basic ' +
-            Buffer.from(`${env.CRISP_TOKEN_IDENTIFIER}:${env.CRISP_TOKEN_KEY}`).toString('base64'),
-          'X-Crisp-Tier': 'website',
-        },
-      },
-    ),
-    probe(
       'github',
       'GitHub Actions',
       env.GITHUB_MONITORING_TOKEN,
@@ -198,32 +294,286 @@ export async function collectServices(env, fetchImpl = fetch, now = new Date()) 
           status: d.workflow_runs.some((r) => r.conclusion === 'failure')
             ? 'attention'
             : 'connected',
-          checks: d.workflow_runs.map((r) => ({ name: r.name, status: r.conclusion || r.status })),
+          checks: d.workflow_runs.map((r) => ({
+            name: String(r.name).slice(0, 100),
+            status: String(r.conclusion || r.status).slice(0, 40),
+            updatedAt: r.updated_at || null,
+          })),
           expiresAt: env.GITHUB_MONITORING_TOKEN_EXPIRES_AT || null,
         };
       },
       { headers: { Accept: 'application/vnd.github+json' } },
     ),
-    probe(
-      'expo',
-      'Expo / EAS',
-      env.EXPO_MONITORING_TOKEN,
-      'https://api.expo.dev/graphql',
-      (d) => {
-        if (d.errors || !d.data?.app?.byId) throw Error();
-        return { projectAccessible: true };
+  ]);
+  const checkService = (id, metric, limit, unit) => {
+    const service = services.find((row) => row.id === id);
+    if (service?.status === 'connected') {
+      service.usageCheckedAt = now.toISOString();
+      service.usage = [
+        {
+          metric,
+          used: service.checks.length,
+          limit,
+          unit,
+          period: 'current',
+          estimated: false,
+        },
+      ];
+    }
+  };
+  checkService('healthchecks', 'healthchecksChecks', FREE.healthchecksChecks, 'checks');
+  checkService('uptimerobot', 'uptimeRobotMonitors', FREE.uptimeRobotMonitors, 'monitors');
+
+  await Promise.all([
+    usageProbe(
+      'cloudflare-pages-usage',
+      'Cloudflare Pages usage',
+      cf,
+      15 * 60_000,
+      async (getJson) => {
+        const base = `https://api.cloudflare.com/client/v4/accounts/${account}/pages/projects/attndio/deployments`;
+        const firstPage = await getJson(`${base}?per_page=25&page=1`, {
+          headers: { Authorization: `Bearer ${cf}` },
+        });
+        if (!firstPage.success || !Array.isArray(firstPage.result)) throw Error();
+        const totalPages = Math.max(1, Number(firstPage.result_info?.total_pages) || 1);
+        if (!Number.isInteger(totalPages)) throw Error();
+        const pages = Math.min(totalPages, 20);
+        const deployments = [...firstPage.result];
+        for (let page = 2; page <= pages; page++) {
+          const next = await getJson(`${base}?per_page=25&page=${page}`, {
+            headers: { Authorization: `Bearer ${cf}` },
+          });
+          if (!next.success || !Array.isArray(next.result)) throw Error();
+          deployments.push(...next.result);
+        }
+        const monthBuilds = deployments.filter((deployment) => {
+          const created = Date.parse(deployment.created_on);
+          return (
+            Number.isFinite(created) && created >= Date.parse(monthStart) && created < now.getTime()
+          );
+        }).length;
+        return {
+          usage: [
+            {
+              metric: 'pagesBuilds',
+              used: monthBuilds,
+              limit: FREE.pagesBuilds,
+              unit: 'builds',
+              period: 'monthToDate',
+              estimated: totalPages > pages,
+            },
+          ],
+        };
       },
-      {
+    ),
+
+    usageProbe(
+      'resend-usage',
+      'Resend usage',
+      env.RESEND_MONITORING_API_KEY || env.RESEND_API_KEY,
+      15 * 60_000,
+      async (getJson) => {
+        const token = env.RESEND_MONITORING_API_KEY || env.RESEND_API_KEY;
+        let page = await getJson('https://api.resend.com/emails?limit=100', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!Array.isArray(page.data) || typeof page.has_more !== 'boolean') throw Error();
+        const messages = [...page.data];
+        let cursor = messages.at(-1)?.id;
+        for (let index = 0; page.has_more && index < 30; index++) {
+          if (!cursor) throw Error();
+          page = await getJson(
+            `https://api.resend.com/emails?limit=100&after=${encodeURIComponent(cursor)}`,
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
+          if (!Array.isArray(page.data) || typeof page.has_more !== 'boolean') throw Error();
+          messages.push(...page.data);
+          cursor = page.data.at(-1)?.id;
+        }
+        if (page.has_more) throw Error();
+        const timestamps = messages.map((message) => Date.parse(message.created_at));
+        if (timestamps.some((stamp) => !Number.isFinite(stamp))) throw Error();
+        const start = Date.parse(monthStart);
+        const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+        return {
+          usage: [
+            {
+              metric: 'resendMonthlyEmails',
+              used: timestamps.filter((stamp) => stamp >= start && stamp <= now.getTime()).length,
+              limit: FREE.resendMonthlyEmails,
+              unit: 'emails',
+              period: 'monthToDate',
+              estimated: true,
+            },
+            {
+              metric: 'resendDailyEmails',
+              used: timestamps.filter((stamp) => stamp >= today && stamp <= now.getTime()).length,
+              limit: FREE.resendDailyEmails,
+              unit: 'emails',
+              period: 'today',
+              estimated: true,
+            },
+          ],
+        };
+      },
+    ),
+
+    usageProbe('r2', 'Cloudflare R2', cf, 15 * 60_000, async (getJson) => {
+      const query = `query { viewer { accounts(filter: { accountTag: "${account}" }) { r2StorageAdaptiveGroups(limit: 10000, filter: { bucketName: "attndio-backups", datetime_geq: "${monthStart}", datetime_lt: "${monthEnd}" }) { dimensions { datetime bucketName } max { payloadSize metadataSize objectCount } } r2OperationsAdaptiveGroups(limit: 10000, filter: { bucketName: "attndio-backups", datetime_geq: "${monthStart}", datetime_lt: "${monthEnd}" }) { dimensions { actionType bucketName datetime } sum { requests } } } } }`;
+      const response = await getJson('https://api.cloudflare.com/client/v4/graphql', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: 'query { app { byId(appId: "df0a99cb-dcc5-4a7a-9ac9-04b16ed5249c") { id } } }',
-        }),
+        headers: {
+          Authorization: `Bearer ${cf}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query }),
+      });
+      if (response.errors?.length) throw Error();
+      const accountData = response.data?.viewer?.accounts?.[0];
+      const storage = accountData?.r2StorageAdaptiveGroups;
+      const operations = accountData?.r2OperationsAdaptiveGroups;
+      if (!Array.isArray(storage) || !Array.isArray(operations)) throw Error();
+      const storageBytes = storage.reduce(
+        (max, row) =>
+          Math.max(max, Number(row.max?.payloadSize || 0) + Number(row.max?.metadataSize || 0)),
+        0,
+      );
+      if (!Number.isFinite(storageBytes)) throw Error();
+      const totals = { classA: 0, classB: 0, unclassified: 0 };
+      for (const row of operations) {
+        const count = Number(row.sum?.requests);
+        if (!Number.isFinite(count) || count < 0) throw Error();
+        if (R2_CLASS_A.has(row.dimensions?.actionType)) totals.classA += count;
+        else if (R2_CLASS_B.has(row.dimensions?.actionType)) totals.classB += count;
+        else totals.unclassified += count;
+      }
+      const truncated = storage.length >= 10_000 || operations.length >= 10_000;
+      return {
+        status: storage.length && !truncated ? 'connected' : 'attention',
+        usage: [
+          {
+            metric: 'r2Storage',
+            used: storageBytes,
+            limit: FREE.r2StorageBytes,
+            unit: 'bytes',
+            period: 'observedPeak',
+            estimated: true,
+          },
+          {
+            metric: 'r2ClassA',
+            used: totals.classA,
+            limit: FREE.r2ClassA,
+            unit: 'requests',
+            period: 'monthToDate',
+            estimated: truncated || totals.unclassified > 0,
+          },
+          {
+            metric: 'r2ClassB',
+            used: totals.classB,
+            limit: FREE.r2ClassB,
+            unit: 'requests',
+            period: 'monthToDate',
+            estimated: truncated || totals.unclassified > 0,
+          },
+        ],
+        details: [
+          {
+            metric: 'r2Objects',
+            value: Math.max(0, ...storage.map((row) => Number(row.max?.objectCount || 0))),
+            unit: 'objects',
+          },
+          { metric: 'r2UnclassifiedRequests', value: totals.unclassified, unit: 'requests' },
+        ],
+      };
+    }),
+
+    usageProbe(
+      'sentry-usage',
+      'Sentry usage',
+      env.SENTRY_MONITORING_AUTH_TOKEN,
+      15 * 60_000,
+      async (getJson) => {
+        const stats = await getJson(
+          'https://de.sentry.io/api/0/organizations/attndio/stats_v2/?statsPeriod=30d&field=sum(quantity)&groupBy=category',
+          { headers: { Authorization: `Bearer ${env.SENTRY_MONITORING_AUTH_TOKEN}` } },
+        );
+        if (!Array.isArray(stats.groups)) throw Error();
+        const totals = Object.fromEntries(
+          stats.groups
+            .filter((group) =>
+              ['error', 'span', 'log_byte', 'log_item'].includes(group.by?.category),
+            )
+            .map((group) => [group.by.category, Number(group.totals?.['sum(quantity)'])]),
+        );
+        if (Object.values(totals).some((value) => !Number.isFinite(value) || value < 0))
+          throw Error();
+        return {
+          usage: [
+            {
+              metric: 'sentryLogBytes',
+              used: totals.log_byte || 0,
+              limit: FREE.sentryLogBytes,
+              unit: 'bytes',
+              period: 'rolling30d',
+              estimated: true,
+            },
+          ],
+          details: [
+            { metric: 'sentryErrors', value: totals.error || 0, unit: 'events' },
+            { metric: 'sentrySpans', value: totals.span || 0, unit: 'events' },
+            { metric: 'sentryLogItems', value: totals.log_item || 0, unit: 'events' },
+          ],
+        };
+      },
+    ),
+
+    usageProbe(
+      'servitro',
+      'Servitro VPS capacity',
+      env.SERVITRO_API_TOKEN,
+      6 * 60 * 60_000,
+      async (getJson) => {
+        const response = await getJson('https://platform.servitro.com/api/server', {
+          headers: { Authorization: `Bearer ${env.SERVITRO_API_TOKEN}` },
+        });
+        if (!Array.isArray(response.data) || response.data.length === 0) throw Error();
+        const server = response.data[0];
+        const cpuCount = Number.parseFloat(server.cpu);
+        const memoryBytes = Number.parseFloat(server.memory) * 1_000_000;
+        const networkLimitGb = Number.parseFloat(server.network?.primary?.limit);
+        const disks = Array.isArray(server.storage)
+          ? server.storage.filter((disk) => disk.enabled === true)
+          : [];
+        const storageBytes = disks.reduce(
+          (sum, disk) => sum + Number.parseFloat(disk.capacity) * 1_000_000_000,
+          0,
+        );
+        if (
+          !Number.isFinite(cpuCount) ||
+          !Number.isFinite(memoryBytes) ||
+          !Number.isFinite(storageBytes) ||
+          !Number.isFinite(networkLimitGb)
+        )
+          throw Error();
+        return {
+          details: [
+            { metric: 'servitroCpu', value: cpuCount, unit: 'cores' },
+            { metric: 'servitroMemory', value: memoryBytes, unit: 'bytes' },
+            { metric: 'servitroStorage', value: storageBytes, unit: 'bytes' },
+            { metric: 'servitroNetworkLimit', value: networkLimitGb, unit: 'gigabytes' },
+          ],
+        };
       },
     ),
   ]);
+  const r2StorageBytes =
+    services
+      .find((service) => service.id === 'r2')
+      ?.usage?.find((metric) => metric.metric === 'r2Storage')?.used ?? null;
   return {
     generatedAt: now.toISOString(),
+    ...(r2StorageBytes == null ? {} : { r2StorageBytes }),
     services: services.sort((a, b) => a.id.localeCompare(b.id)),
   };
 }
@@ -232,25 +582,44 @@ async function main() {
   const envFile = process.argv[2] || 'backend/.env.production.local';
   const destination = process.argv[3] || '.tmp/service-monitoring.json';
   const env = parseEnv(await readFile(envFile, 'utf8'));
-  const snapshot = await collectServices(env);
+  let previousSnapshot = null;
+  try {
+    previousSnapshot = JSON.parse(await readFile(destination, 'utf8'));
+  } catch {
+    // The first collection starts without cached service usage or history.
+  }
+  const snapshot = await collectServices(env, fetch, new Date(), previousSnapshot);
   if (process.platform === 'linux') {
     const disk = await statfs('/');
     const diskFree = disk.bavail * disk.bsize;
+    const diskTotal = disk.blocks * disk.bsize;
+    const memoryFree = os.freemem();
+    const memoryTotal = os.totalmem();
+    const cpuLoad1 = os.loadavg()[0];
+    const cpuCount = os.cpus().length;
     snapshot.services.push({
       id: 'vps',
       name: 'VPS resources',
-      status: disk.bavail / disk.blocks < 0.1 ? 'attention' : 'connected',
+      status:
+        diskTotal <= 0 ||
+        diskFree / diskTotal < 0.1 ||
+        memoryTotal <= 0 ||
+        memoryFree / memoryTotal < 0.05
+          ? 'attention'
+          : 'connected',
       checks: [
         { name: 'Disk available (GiB)', status: (diskFree / 1073741824).toFixed(1) },
-        { name: 'Memory available (GiB)', status: (os.freemem() / 1073741824).toFixed(1) },
-        { name: 'CPU load (1 minute)', status: os.loadavg()[0].toFixed(2) },
+        { name: 'Memory available (GiB)', status: (memoryFree / 1073741824).toFixed(1) },
+        { name: 'CPU load (1 minute)', status: cpuLoad1.toFixed(2) },
       ],
     });
     snapshot.host = {
-      load1: os.loadavg()[0],
-      cpus: os.cpus().length,
-      memoryFreeBytes: os.freemem(),
-      memoryTotalBytes: os.totalmem(),
+      diskFreeBytes: diskFree,
+      diskTotalBytes: diskTotal,
+      cpuLoad1,
+      cpuCount,
+      memoryFreeBytes: memoryFree,
+      memoryTotalBytes: memoryTotal,
       uptimeSeconds: os.uptime(),
     };
     try {
@@ -258,7 +627,7 @@ async function main() {
       snapshot.backup = {
         ok: backup.ok === true,
         lastSuccessAt: backup.lastSuccessAt || null,
-        repositoryBytes: backup.repositoryBytes || null,
+        repositoryBytes: backup.repositoryBytes ?? null,
       };
     } catch {
       snapshot.backup = { ok: false, lastSuccessAt: null };
@@ -281,6 +650,28 @@ async function main() {
         },
       ],
     });
+  const usage = Object.fromEntries(
+    snapshot.services.flatMap((service) =>
+      service.usageCheckedAt === snapshot.generatedAt
+        ? (service.usage ?? []).map(({ metric, used }) => [metric, used])
+        : [],
+    ),
+  );
+  snapshot.history = appendResourceHistory(
+    previousSnapshot?.history,
+    {
+      at: snapshot.generatedAt,
+      diskFreeBytes: snapshot.host?.diskFreeBytes ?? null,
+      diskTotalBytes: snapshot.host?.diskTotalBytes ?? null,
+      memoryFreeBytes: snapshot.host?.memoryFreeBytes ?? null,
+      memoryTotalBytes: snapshot.host?.memoryTotalBytes ?? null,
+      cpuLoad1: snapshot.host?.cpuLoad1 ?? null,
+      repositoryBytes: snapshot.backup?.repositoryBytes ?? null,
+      r2StorageBytes: snapshot.r2StorageBytes ?? null,
+      usage,
+    },
+    Date.parse(snapshot.generatedAt),
+  );
   snapshot.services.sort((a, b) => a.id.localeCompare(b.id));
   await mkdir(dirname(destination), { recursive: true });
   await writeFile(destination + '.tmp', JSON.stringify(snapshot) + '\n', { mode: 0o644 });

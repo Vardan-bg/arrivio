@@ -29,9 +29,11 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
 import {
   getAdminDashboard,
+  getAdminHealth,
   getAdminQueues,
   getAdminUsers,
   type AdminDashboard,
+  type AdminHealthReport,
   type AdminQueueRow,
   type AdminUserRow,
 } from '@/lib/api/admin';
@@ -54,6 +56,9 @@ export default function PlatformAdminPage({ section: tab }: { section: AdminSect
     router.navigate(lhref(adminSectionPath(next), pathname.split('/')[1]) as never);
   }
   const [dashboard, setDashboard] = useState<AdminDashboard | null>(null);
+  const [health, setHealth] = useState<AdminHealthReport | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [healthError, setHealthError] = useState(false);
   const [metric, setMetric] = useState<MetricKey>('users');
 
   const [userSearch, setUserSearch] = useState('');
@@ -95,6 +100,18 @@ export default function PlatformAdminPage({ section: tab }: { section: AdminSect
     }
   }, []);
 
+  const loadHealth = useCallback(async () => {
+    setHealthLoading(true);
+    setHealthError(false);
+    try {
+      setHealth(await getAdminHealth());
+    } catch {
+      setHealthError(true);
+    } finally {
+      setHealthLoading(false);
+    }
+  }, []);
+
   const loadUsers = useCallback(async () => {
     try {
       const res = await getAdminUsers({
@@ -128,9 +145,10 @@ export default function PlatformAdminPage({ section: tab }: { section: AdminSect
 
   const loadAll = useCallback(async () => {
     if (tab === 'overview') await loadDashboard();
+    if (tab === 'health') await loadHealth();
     if (tab === 'users') await loadUsers();
     if (tab === 'queues') await loadQueues();
-  }, [tab, loadDashboard, loadUsers, loadQueues]);
+  }, [tab, loadDashboard, loadHealth, loadUsers, loadQueues]);
 
   useFocusEffect(
     useCallback(() => {
@@ -214,7 +232,6 @@ export default function PlatformAdminPage({ section: tab }: { section: AdminSect
             <ScrollView contentContainerStyle={styles.list}>
               {tab === 'overview' && (
                 <>
-                  <AdminServiceMonitoring data={dashboard?.serviceMonitoring} />
                   <View style={styles.kpiGrid}>
                     <Kpi label={t('adminDash.kpiUsers')} value={dashboard?.totals.users} />
                     <Kpi label={t('adminDash.kpiOrgs')} value={dashboard?.totals.orgs} />
@@ -324,6 +341,15 @@ export default function PlatformAdminPage({ section: tab }: { section: AdminSect
                     })}
                   </ThemedView>
                 </>
+              )}
+
+              {tab === 'health' && (
+                <AdminServiceMonitoring
+                  data={health}
+                  loading={healthLoading}
+                  error={healthError}
+                  onRefresh={loadHealth}
+                />
               )}
 
               {tab === 'users' && (

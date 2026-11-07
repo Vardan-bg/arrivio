@@ -29,6 +29,7 @@ const navigation = [
     group: 'platform',
     items: [
       { id: 'overview', icon: BarChart3 },
+      { id: 'health', icon: Activity },
       { id: 'users', icon: Users },
       { id: 'queues', icon: List },
       { id: 'orgs', icon: Building2 },

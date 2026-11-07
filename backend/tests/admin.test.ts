@@ -56,7 +56,12 @@ describe('platform admin console', () => {
     ids.userIds.push(plain.id);
     const token = fixtureToken(plain.email);
 
-    for (const url of ['/api/admin/dashboard', '/api/admin/users', '/api/admin/queues']) {
+    for (const url of [
+      '/api/admin/dashboard',
+      '/api/admin/health',
+      '/api/admin/users',
+      '/api/admin/queues',
+    ]) {
       const res = await app.inject({ method: 'GET', url, headers: auth(token) });
       expect(res.statusCode).toBe(403);
       expect(res.json()).toEqual({ error: 'forbidden' });
@@ -65,8 +70,29 @@ describe('platform admin console', () => {
 
   it('refuses unauthenticated access', async () => {
     const app = await getApp();
-    const res = await app.inject({ method: 'GET', url: '/api/admin/dashboard' });
-    expect(res.statusCode).toBe(401);
+    for (const url of ['/api/admin/dashboard', '/api/admin/health']) {
+      const res = await app.inject({ method: 'GET', url });
+      expect(res.statusCode).toBe(401);
+    }
+  });
+
+  it('serves monitoring data only through the dedicated admin health endpoint', async () => {
+    const app = await getApp();
+    const health = await app.inject({
+      method: 'GET',
+      url: '/api/admin/health',
+      headers: auth(adminToken),
+    });
+    expect(health.statusCode).toBe(200);
+    expect(health.json()).toMatchObject({ stale: true, history: [], services: [] });
+
+    const dashboard = await app.inject({
+      method: 'GET',
+      url: '/api/admin/dashboard',
+      headers: auth(adminToken),
+    });
+    expect(dashboard.statusCode).toBe(200);
+    expect(dashboard.json()).not.toHaveProperty('serviceMonitoring');
   });
 
   it('returns a zero-filled daily series and totals', async () => {

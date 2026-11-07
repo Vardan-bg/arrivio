@@ -1,23 +1,24 @@
 # Production service inventory
 
-Verified on 2026-11-07. This is the starting inventory for a future operations
-admin screen. It records deployed services separately from integrations merely
-present in code. Never put credentials or heartbeat ping URLs in this document.
+Verified on 2026-11-07. This inventory is the source of truth for the
+operations health screen. It records deployed services separately from
+integrations merely present in code. Never put credentials or heartbeat ping
+URLs in this document.
 
 ## Configured infrastructure and operations
 
 | Service | Purpose / resources | Current evidence | Future status source / credentials |
 | --- | --- | --- | --- |
-| Cloudflare Registrar / DNS / TLS | attnd.io domain and public routing | Website and API reachable | CLOUDFLARE_MONITORING_API_TOKEN; selected account and attnd.io zone, read-only DNS/settings/analytics/Pages/R2/billing |
-| Cloudflare Pages | Static Expo web site at https://attnd.io | Production hosting live | Pages deployment API; deployment credentials remain separate from monitoring |
-| Servitro VPS | API at https://api.attnd.io; deploy@85.93.31.221 | systemd attndio-api; /opt/attndio/current; loopback port 3000 | SERVITRO_API_TOKEN; GET /api/account verified. Provider form has no scope selector: treat as privileged. VPS resource metrics come from the local collector. |
-| Supabase production | PostgreSQL, Storage, Realtime; project fyzchsflflierppheiix | Production database and Storage included in verified backups | SUPABASE_MONITORING_ACCESS_TOKEN; scoped to production project, six read-only capabilities; project health and security advisors verified |
+| Cloudflare Registrar / DNS / TLS | attnd.io domain and public routing | Website and API reachable | DNS health is observed through external uptime checks; no DNS API probe is part of the health collector |
+| Cloudflare Pages / R2 | Static Expo web site; private Standard bucket `attndio-backups` | Pages deployment listing and R2 GraphQL Analytics returned production data | CLOUDFLARE_MONITORING_API_TOKEN; existing token reads Pages deployments and R2 Analytics. R2 results are scoped to the backup bucket. |
+| Servitro VPS | API at https://api.attnd.io; deploy@85.93.31.221 | `GET /api/server` returns 1 vCPU, 4096 MB memory, 25 GB disk and a 1000 GB monthly network cap; it does not return current usage | SERVITRO_API_TOKEN; GET /api/account and GET /api/server verified. Provider form has no scope selector: treat as privileged. Live VPS metrics still come from the Linux collector. |
+| Supabase production | PostgreSQL, Storage, Realtime; project fyzchsflflierppheiix | Management API project status is available; Metrics API authentication has not been verified | SUPABASE_MONITORING_ACCESS_TOKEN; project health and security advisors verified. Do not display database quotas until the exact project, plan and usage source are verified. |
 | Supabase development | Project rovtsngskplyehdcfarr; local Docker stack | Separate development/test plane | Keep production and development status clearly separated |
 | Healthchecks.io | Six scheduler checks and daily verified backup | All seven received real production signals; read-only API tested locally and on VPS | HEALTHCHECKS_READONLY_API_KEY; API v3 checks and status history |
-| UptimeRobot Free | Site https://attnd.io/en/ and API https://api.attnd.io/health | Five-minute checks; test email previously confirmed | Monitor IDs 804585772 and 804585787; UPTIMEROBOT_READONLY_API_KEY verified locally; saved locally and on VPS |
-| Sentry | Organization attndio; attndio-app and attndio-api | Real app/API errors verified; backend warnings also instrumented | SENTRY_MONITORING_AUTH_TOKEN; attndio-monitoring internal integration, Project/Event/Organization/Alerts Read. EU API https://de.sentry.io/api/0; project and production issue reads verified. Alert routing remains separate. |
+| UptimeRobot Free | Site https://attnd.io/en/ and API https://api.attnd.io/health | Five-minute checks; two configured monitors | Monitor IDs 804585772 and 804585787; UPTIMEROBOT_READONLY_API_KEY; current monitor list is read by the collector |
+| Sentry | Organization attndio; attndio-app and attndio-api | Real app/API errors verified; production issue list and aggregate 30-day usage API both returned data | SENTRY_MONITORING_AUTH_TOKEN; attndio-monitoring integration, Project/Event/Organization/Alerts Read. EU API https://de.sentry.io/api/0; issue and aggregate stats reads verified. Alert routing remains separate. |
 | Cloudflare R2 | Private Standard bucket attndio-backups; Restic prefix production | Encrypted daily DB/Storage/config backups; restore and quota-cleanup drill passed | Scoped bucket S3 credentials in /etc/attndio/backup.env; root-only Restic password file; backup status is /var/lib/attndio-backup/status.json |
-| Resend | Transactional email and backup alerts | Verified sender noreply@attnd.io; backup alert received at tanches.work@gmail.com | Backend RESEND_API_KEY; delivery logs/API, quota and DNS status; use separate least-privilege monitoring access where supported |
+| Resend | Transactional email and backup alerts | Verified sender noreply@attnd.io; email-list API returned aggregateable timestamps | RESEND_MONITORING_API_KEY reads email listings; the existing key is sufficient. Monthly/daily counts are estimates, not billing exports. |
 | Crisp | Support chat and custom bot | Live replies and human handoff verified; production webhook | Workspace a176dee2-7cfc-4d59-875e-a63e3d226d0e; backend CRISP_* credentials; health requires more than script loading |
 | Gmail mailbox | Operational account/notification destination | tanches.work@gmail.com receives monitoring and backup mail | No Gmail API/MCP access configured in this session; mailbox access is separate authorization |
 | GitHub | Repository, workflow and release source | Local hooks required; deployment automation coverage varies | GITHUB_MONITORING_TOKEN; only Vardan-bg/arrivio, Actions/Commit statuses/Contents/Deployments/Metadata/Pull requests Read. Expires 2026-12-07; renewal required. Actions API verified. |
@@ -87,18 +88,25 @@ are suitable for a future dashboard.
 - Apple Developer / App Store Connect and Google Play Console: native release,
   signing, deep-link and store gates remain in DEPLOYMENT.md.
 
-## Future admin screen requirements
+## Admin health coverage and remaining gaps
 
-Read provider status server-side and return a sanitized summary to authorized
-super-admins. Show service, production/test plane, last successful observation,
-incident start, freshness and a plain-language action. Distinguish healthy,
-failing, stale, disabled and unconfigured. Preserve raw provider status for
-inspection. Do not equate a collector failure with a provider outage.
+The admin-only `/[locale]/(app)/admin/health` page shows sanitized Healthchecks,
+UptimeRobot, Sentry, GitHub Actions, Cloudflare Pages, Supabase project status,
+Resend sender-domain, VPS resource, backup and provider-usage signals. R2
+Analytics supplies observed bucket storage and Class A/B request counts;
+Cloudflare Pages, Resend, Healthchecks and UptimeRobot are compared with their
+published Free allowances. Sentry shows its observed log, error and span
+aggregates; Servitro shows provisioned VPS capacity only.
 
-Start with read-only Healthchecks, UptimeRobot, Sentry and backup status. Add
-host capacity, delivery failures/quotas, Supabase, deployment and domain-renewal
-signals after obtaining appropriate access. No dashboard, collector, scheduler,
-mailbox reader or new paid subscription is implemented by this inventory.
+These are API observations, not a unified billing ledger. R2 GB-month billing
+uses daily peaks and may include other buckets; Pages deployment records proxy
+builds; Resend email listings proxy monthly/daily usage; Sentry's rolling
+30-day stats do not match an account billing period. Servitro's API does not
+expose current network, CPU, memory or disk usage. Supabase usage is not shown
+because Metrics API authentication against the production project has not been
+confirmed. Mailbox delivery, native build/push delivery, Crisp conversation
+health and DNS correctness remain separate gaps. The collector does not mutate
+or repair provider state.
 
 ## Monitoring access verification update
 
@@ -110,11 +118,12 @@ preserved in the local production env. These existing keys may have write
 permissions; they are not represented as restricted read-only credentials.
 
 Servitro's current user API documentation is at
-https://platform.servitro.com/account/api and advertises GET /api/account.
-Reading the account is verified; automated provider-side server state or billing
-is not claimed. SSH and the VPS resource collector supply host observations.
+https://platform.servitro.com/account/api. Both GET /api/account and GET
+/api/server are verified. The server response exposes provisioned specs and the
+network cap, but not usage counters. Read-only calls only are used; the token
+has no configurable granular scope in the provider UI.
 
 See [SERVICE_MONITORING.md](SERVICE_MONITORING.md) for the collector and
-platform-admin overview. Firebase/Google Cloud private monitoring, mailbox access,
+admin health page. Firebase/Google Cloud private monitoring, mailbox access,
 provider billing data beyond available permissions, OAuth and payment-provider
 observations remain separate gaps. Existing service configuration is preserved.

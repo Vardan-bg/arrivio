@@ -51,19 +51,6 @@ export type AdminSubscriptionRow = {
 };
 
 export type AdminDashboard = {
-  serviceMonitoring?: {
-    generatedAt: string | null;
-    stale: boolean;
-    services: {
-      id: string;
-      name: string;
-      status: string;
-      code?: string;
-      checks: { name: string; status: string }[];
-      unresolvedReturned?: number;
-      expiresAt?: string;
-    }[];
-  };
   days: number;
   series: AdminSeriesPoint[];
   totals: AdminTotals;
@@ -73,6 +60,86 @@ export type AdminDashboard = {
 
 export async function getAdminDashboard(days = 30): Promise<AdminDashboard> {
   return apiFetch<AdminDashboard>(`/api/admin/dashboard?days=${days}`);
+}
+
+export type AdminHealthCheck = {
+  name: string;
+  status: string;
+  lastPing?: string | null;
+  lastCheckAt?: string | null;
+  updatedAt?: string | null;
+};
+
+export type AdminHealthService = {
+  id: string;
+  name: string;
+  status: string;
+  code?: string;
+  checks: AdminHealthCheck[];
+  unresolvedReturned?: number;
+  unresolvedLimitReached?: boolean;
+  expiresAt?: string;
+  domainStatus?: string;
+  projectStatus?: string;
+  latestDeploymentStatus?: string;
+  latestDeploymentAt?: string | null;
+  usageCheckedAt?: string | null;
+  usage?: {
+    metric: AdminHealthUsageMetric;
+    used: number;
+    limit: number;
+    unit: string;
+    period: string;
+    estimated: boolean;
+  }[];
+  details?: { metric: string; value: number; unit: string }[];
+};
+
+export type AdminHealthUsageMetric =
+  | 'r2Storage'
+  | 'r2ClassA'
+  | 'r2ClassB'
+  | 'pagesBuilds'
+  | 'resendMonthlyEmails'
+  | 'resendDailyEmails'
+  | 'sentryLogBytes'
+  | 'healthchecksChecks'
+  | 'uptimeRobotMonitors';
+
+export type AdminHealthReport = {
+  generatedAt: string | null;
+  stale: boolean;
+  host?: {
+    diskFreeBytes: number;
+    diskTotalBytes: number;
+    memoryFreeBytes: number;
+    memoryTotalBytes: number;
+    cpuLoad1: number;
+    cpuCount: number;
+    uptimeSeconds: number;
+  };
+  backup?: {
+    ok: boolean;
+    lastSuccessAt: string | null;
+    repositoryBytes: number | null;
+  };
+  r2StorageBytes?: number;
+  history: {
+    at: string;
+    diskFreeBytes: number | null;
+    diskTotalBytes: number | null;
+    memoryFreeBytes: number | null;
+    memoryTotalBytes: number | null;
+    cpuLoad1: number | null;
+    repositoryBytes: number | null;
+    r2StorageBytes: number | null;
+    usage?: Partial<Record<AdminHealthUsageMetric, number>>;
+  }[];
+  services: AdminHealthService[];
+};
+
+export async function getAdminHealth(): Promise<AdminHealthReport> {
+  return apiFetch<AdminHealthReport>('/api/admin/health');
 }
 
 export type AdminUserRow = {

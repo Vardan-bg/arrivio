@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "23510081eafe19ac7e0fc28cce62c08c98ebf021508e0ddb74f24dec0042aa1b",
-  "contentRevision": "adedfed785677070759e0e697da840821e8f62939130789092c34e5d4a5beb90",
+  "sourceRevision": "02dba798a3a1f80c9aa2277a225f162743162c98d737579a15ce5787ad8b90ed",
+  "contentRevision": "b34d5270bdad7755cd78f987b67aa6255b2ea2ffd63dc62fb9bf64c2cb86d0c9",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -1301,6 +1301,7 @@
       "kind": "explanation",
       "questions": [
         "Where are the admin tools?",
+        "Where do I check system health?",
         "Where did Search indexing go?",
         "How do I find Event import?",
         "Where can I manage languages?",
@@ -1308,10 +1309,11 @@
         "Where do I change subscription prices or discount policies?"
       ],
       "title": "Platform dashboard and administrator tools",
-      "summary": "Find platform, editorial, pricing, search and language administration in one workspace.",
+      "summary": "Find platform health, editorial, pricing, search and language administration in one workspace.",
       "locale": "en",
       "keywords": [
         "platform dashboard",
+        "system health",
         "admin",
         "tools",
         "indexing",
@@ -1340,7 +1342,7 @@
       ],
       "steps": [
         {
-          "text": "Open Settings and choose Platform dashboard. All platform administration is grouped in this workspace: Overview, Users, Queues & events, Organizations, Event import, Search indexing, Languages, Discovery health, Promotions, Pricing and Support bots. A desktop sidebar shows the groups; on smaller screens use the current-section selector to open the section menu."
+          "text": "Open Settings and choose Platform dashboard. All platform administration is grouped in this workspace: Overview, System health, Users, Queues & events, Organizations, Event import, Search indexing, Languages, Discovery health, Promotions, Pricing and Support bots. A desktop sidebar shows the groups; on smaller screens use the current-section selector to open the section menu."
         },
         {
           "text": "Search indexing contains existing indexing controls plus a separate Editorial articles category, individual article switches and a common switch for existing articles and the default for future imports. Search indexing changes reach static HTML and sitemaps only after the next build/deployment. Languages contains the existing language-generation and publishing tools; switching dashboard sections retains the opened language manager. Each section has a direct address, such as /admin/editorial, /admin/languages and /admin/indexing. Obsolete Search indexing and Discovery health routes have been removed without bookmark redirects. Organization reviewers retain their existing organization-review route; the full platform workspace is admin-only."
@@ -1355,7 +1357,7 @@
           "text": "Pricing controls catalog prices, regional price bands and country assignments, fixed country/plan overrides, and automatic discount policies. Customers never enter a discount code. A master switch disables every policy at once; each policy can also be enabled or disabled on its own, and a policy with redemptions cannot be deleted. A policy targets a plan, product, country list and date window, may carry an optional global usage cap, and uses priority plus specificity to decide which one wins. Every change creates a new policy version and applies to future quotes; an open checkout is re-quoted before capture. A fixed discount larger than a plan price does not apply to that plan."
         },
         {
-          "text": "The platform overview includes service monitoring with connection states, recent checks, access expiry dates and the time of the latest report. A stale or missing report does not establish that services are working; a connected integration alone does not prove customer notifications or other actions were delivered."
+          "text": "System health is a separate section for operational signals: endpoint and worker checks, production issues, deployment results, server capacity and the age of the last verified backup. The checks panel highlights alerts first; choose Show all to inspect passing checks too. Storage headroom is an estimate, not a billing meter. A stale or missing report is not evidence that services are healthy, and provider access alone does not prove that customer notifications or other actions were delivered."
         }
       ],
       "outcome": "Use the platform workspace section matching the task.",
