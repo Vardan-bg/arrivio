@@ -3341,5 +3341,34 @@
   "picker": {
     "search": "Search by name or country code",
     "noResults": "No matching options"
+  },
+  "adminMonitoring": {
+    "title": "Service monitoring",
+    "hint": "API access confirms connectivity. Customer delivery and provider availability require their own signals. Refresh the overview to load the latest report.",
+    "stale": "Monitoring data is missing or older than 10 minutes. Do not assume services are healthy.",
+    "updated": "Last collected: {{date}}",
+    "issues": "Unresolved production issues returned: {{count}}",
+    "expires": "Access token expires: {{date}}",
+    "status": {
+      "connected": "Connected",
+      "attention": "Needs attention",
+      "error": "Could not check",
+      "unconfigured": "Not connected"
+    },
+    "check": {
+      "up": "Working",
+      "down": "Failed",
+      "grace": "Waiting within grace period",
+      "new": "Waiting for first signal",
+      "paused": "Paused",
+      "unknown": "Unknown",
+      "completed": "Completed",
+      "skipped": "Skipped",
+      "success": "Succeeded",
+      "failure": "Failed",
+      "in_progress": "Running",
+      "queued": "Queued",
+      "cancelled": "Cancelled"
+    }
   }
 }

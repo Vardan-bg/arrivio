@@ -1295,7 +1295,10 @@
         "src/components/admin-pricing.tsx",
         "backend/src/routes/pricing.ts",
         "supabase/migrations/20261108000400_subscription_discount_policies.sql",
-        "backend/src/routes/admin.ts"
+        "backend/src/routes/admin.ts",
+        "src/components/admin-service-monitoring.tsx",
+        "backend/src/lib/service-monitoring.ts",
+        "scripts/service-monitoring.mjs"
       ],
       "steps": [
         {
@@ -1312,6 +1315,9 @@
         },
         {
           "text": "Pricing controls catalog prices, regional price bands and country assignments, fixed country/plan overrides, and automatic discount policies. Customers never enter a discount code. A master switch disables every policy at once; each policy can also be enabled or disabled on its own, and a policy with redemptions cannot be deleted. A policy targets a plan, product, country list and date window, may carry an optional global usage cap, and uses priority plus specificity to decide which one wins. Every change creates a new policy version and applies to future quotes; an open checkout is re-quoted before capture. A fixed discount larger than a plan price does not apply to that plan."
+        },
+        {
+          "text": "The platform overview includes service monitoring with connection states, recent checks, access expiry dates and the time of the latest report. A stale or missing report does not establish that services are working; a connected integration alone does not prove customer notifications or other actions were delivered."
         }
       ],
       "outcome": "Use the platform workspace section matching the task.",

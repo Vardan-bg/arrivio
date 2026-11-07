@@ -1,3 +1,4 @@
+import { readServiceMonitoring } from '../lib/service-monitoring';
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sql } from '../db';
 import { lockSubscriptionAccount } from '../lib/subscription-pricing';
@@ -195,6 +196,7 @@ export async function adminRoutes(app: FastifyInstance) {
         series,
         totals: totalsRows[0],
         signals: signalsRows[0],
+        serviceMonitoring: await readServiceMonitoring(),
         subscriptions,
       };
     },

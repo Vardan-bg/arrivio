@@ -1,0 +1,15 @@
+[Unit]
+Description=Collect read-only attnd.io service monitoring signals
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/node /opt/attndio/ops/monitoring/service-monitoring.mjs /etc/attndio/api.env /var/lib/attndio-monitoring/status.json
+TimeoutStartSec=60
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/attndio-monitoring

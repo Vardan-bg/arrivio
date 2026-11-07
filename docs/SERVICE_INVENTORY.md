@@ -8,20 +8,20 @@ present in code. Never put credentials or heartbeat ping URLs in this document.
 
 | Service | Purpose / resources | Current evidence | Future status source / credentials |
 | --- | --- | --- | --- |
-| Cloudflare Registrar / DNS / TLS | attnd.io domain and public routing | Website and API reachable | Cloudflare API with narrowly scoped read permissions; monitoring token not yet inventoried |
+| Cloudflare Registrar / DNS / TLS | attnd.io domain and public routing | Website and API reachable | CLOUDFLARE_MONITORING_API_TOKEN; selected account and attnd.io zone, read-only DNS/settings/analytics/Pages/R2/billing |
 | Cloudflare Pages | Static Expo web site at https://attnd.io | Production hosting live | Pages deployment API; deployment credentials remain separate from monitoring |
-| Servitro VPS | API at https://api.attnd.io; deploy@85.93.31.221 | systemd attndio-api; /opt/attndio/current; loopback port 3000 | SSH/systemd health and resource metrics; no general host-monitoring API configured |
-| Supabase production | PostgreSQL, Storage, Realtime; project fyzchsflflierppheiix | Production database and Storage included in verified backups | Management API for project health; service-role and DB credentials are backend-only, not dashboard credentials |
+| Servitro VPS | API at https://api.attnd.io; deploy@85.93.31.221 | systemd attndio-api; /opt/attndio/current; loopback port 3000 | SERVITRO_API_TOKEN; GET /api/account verified. Provider form has no scope selector: treat as privileged. VPS resource metrics come from the local collector. |
+| Supabase production | PostgreSQL, Storage, Realtime; project fyzchsflflierppheiix | Production database and Storage included in verified backups | SUPABASE_MONITORING_ACCESS_TOKEN; scoped to production project, six read-only capabilities; project health and security advisors verified |
 | Supabase development | Project rovtsngskplyehdcfarr; local Docker stack | Separate development/test plane | Keep production and development status clearly separated |
 | Healthchecks.io | Six scheduler checks and daily verified backup | All seven received real production signals; read-only API tested locally and on VPS | HEALTHCHECKS_READONLY_API_KEY; API v3 checks and status history |
-| UptimeRobot Free | Site https://attnd.io/en/ and API https://api.attnd.io/health | Five-minute checks; test email previously confirmed | Monitor IDs 804585772 and 804585787; API credential not yet provisioned/saved |
-| Sentry | Organization attndio; attndio-app and attndio-api | Real app/API errors verified; backend warnings also instrumented | Sentry API/OAuth; alert rules and ownership still pending; DSNs ingest events and are not read API tokens |
+| UptimeRobot Free | Site https://attnd.io/en/ and API https://api.attnd.io/health | Five-minute checks; test email previously confirmed | Monitor IDs 804585772 and 804585787; UPTIMEROBOT_READONLY_API_KEY verified locally; saved locally and on VPS |
+| Sentry | Organization attndio; attndio-app and attndio-api | Real app/API errors verified; backend warnings also instrumented | SENTRY_MONITORING_AUTH_TOKEN; attndio-monitoring internal integration, Project/Event/Organization/Alerts Read. EU API https://de.sentry.io/api/0; project and production issue reads verified. Alert routing remains separate. |
 | Cloudflare R2 | Private Standard bucket attndio-backups; Restic prefix production | Encrypted daily DB/Storage/config backups; restore and quota-cleanup drill passed | Scoped bucket S3 credentials in /etc/attndio/backup.env; root-only Restic password file; backup status is /var/lib/attndio-backup/status.json |
 | Resend | Transactional email and backup alerts | Verified sender noreply@attnd.io; backup alert received at tanches.work@gmail.com | Backend RESEND_API_KEY; delivery logs/API, quota and DNS status; use separate least-privilege monitoring access where supported |
 | Crisp | Support chat and custom bot | Live replies and human handoff verified; production webhook | Workspace a176dee2-7cfc-4d59-875e-a63e3d226d0e; backend CRISP_* credentials; health requires more than script loading |
 | Gmail mailbox | Operational account/notification destination | tanches.work@gmail.com receives monitoring and backup mail | No Gmail API/MCP access configured in this session; mailbox access is separate authorization |
-| GitHub | Repository, workflow and release source | Local hooks required; deployment automation coverage varies | GitHub API/Actions status; inspect actual enabled workflows before reporting CI health |
-| Expo / EAS | Native builds, credentials and push integration | Existing project/build configuration; see DEPLOYMENT.md | EAS build/update status and credentials; native production acceptance remains separate |
+| GitHub | Repository, workflow and release source | Local hooks required; deployment automation coverage varies | GITHUB_MONITORING_TOKEN; only Vardan-bg/arrivio, Actions/Commit statuses/Contents/Deployments/Metadata/Pull requests Read. Expires 2026-12-07; renewal required. Actions API verified. |
+| Expo / EAS | Native builds, credentials and push integration | Existing project/build configuration; see DEPLOYMENT.md | EXPO_MONITORING_TOKEN; dedicated attndio-monitoring robot with Viewer role under tanches; attndio project API read verified. Native acceptance remains separate. |
 | Firebase / Google Cloud | FCM V1 and Android app configuration | Project arrivio-2beb4; configuration described in DEPLOYMENT.md | Google Cloud/Firebase APIs with scoped access; FCM service account is not a generic monitoring token |
 
 ## Healthchecks configuration
@@ -99,3 +99,22 @@ Start with read-only Healthchecks, UptimeRobot, Sentry and backup status. Add
 host capacity, delivery failures/quotas, Supabase, deployment and domain-renewal
 signals after obtaining appropriate access. No dashboard, collector, scheduler,
 mailbox reader or new paid subscription is implemented by this inventory.
+
+## Monitoring access verification update
+
+All newly created access credentials above are saved in ignored
+backend/.env.production.local and /etc/attndio/api.env (0600). No credentials
+are embedded in committed files. Existing Crisp and Resend access was tested
+with GET website and GET domains (HTTP 200); the existing Resend key was also
+preserved in the local production env. These existing keys may have write
+permissions; they are not represented as restricted read-only credentials.
+
+Servitro's current user API documentation is at
+https://platform.servitro.com/account/api and advertises GET /api/account.
+Reading the account is verified; automated provider-side server state or billing
+is not claimed. SSH and the VPS resource collector supply host observations.
+
+See [SERVICE_MONITORING.md](SERVICE_MONITORING.md) for the collector and
+platform-admin overview. Firebase/Google Cloud private monitoring, mailbox access,
+provider billing data beyond available permissions, OAuth and payment-provider
+observations remain separate gaps. Existing service configuration is preserved.

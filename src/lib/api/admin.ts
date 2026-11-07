@@ -51,6 +51,19 @@ export type AdminSubscriptionRow = {
 };
 
 export type AdminDashboard = {
+  serviceMonitoring?: {
+    generatedAt: string | null;
+    stale: boolean;
+    services: {
+      id: string;
+      name: string;
+      status: string;
+      code?: string;
+      checks: { name: string; status: string }[];
+      unresolvedReturned?: number;
+      expiresAt?: string;
+    }[];
+  };
   days: number;
   series: AdminSeriesPoint[];
   totals: AdminTotals;

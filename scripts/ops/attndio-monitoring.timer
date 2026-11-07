@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh attnd.io service monitoring every two minutes
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=2min
+RandomizedDelaySec=10s
+Unit=attndio-monitoring.service
+[Install]
+WantedBy=timers.target

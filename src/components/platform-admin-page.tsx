@@ -1,3 +1,4 @@
+import { AdminServiceMonitoring } from '@/components/admin-service-monitoring';
 import { lhref } from '@/lib/i18n/href';
 import { signInHref } from '@/lib/auth-redirect';
 import { useCallback, useEffect, useState } from 'react';
@@ -199,8 +200,11 @@ export default function PlatformAdminPage({ section: tab }: { section: AdminSect
           headerBackTitle: t('common.back'),
         }}
       />
-      <AdminWorkspace section={tab} onSelect={setTab}
-        sectionHref={(next) => lhref(adminSectionPath(next), pathname.split('/')[1])}>
+      <AdminWorkspace
+        section={tab}
+        onSelect={setTab}
+        sectionHref={(next) => lhref(adminSectionPath(next), pathname.split('/')[1])}
+      >
         <View style={[{ flex: 1 }, tab === 'languages' && { display: 'none' }]}>
           {tab === 'indexing' ? (
             <AdminSearchTools section="indexing" />
@@ -210,6 +214,7 @@ export default function PlatformAdminPage({ section: tab }: { section: AdminSect
             <ScrollView contentContainerStyle={styles.list}>
               {tab === 'overview' && (
                 <>
+                  <AdminServiceMonitoring data={dashboard?.serviceMonitoring} />
                   <View style={styles.kpiGrid}>
                     <Kpi label={t('adminDash.kpiUsers')} value={dashboard?.totals.users} />
                     <Kpi label={t('adminDash.kpiOrgs')} value={dashboard?.totals.orgs} />
