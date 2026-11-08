@@ -9,6 +9,16 @@ vi.mock('../src/lib/entitlements', () => ({ hasFeature: vi.fn() }));
 
 import { realtime } from '../src/plugins/realtime';
 
+it('also closes cleanly when the HTTP server was already stopped', async () => {
+  const app = Fastify();
+  await app.register(realtime);
+  await app.listen({ host: '127.0.0.1', port: 0 });
+  await new Promise<void>((resolve, reject) => {
+    app.server.close((error) => (error ? reject(error) : resolve()));
+  });
+  await expect(app.close()).resolves.toBeUndefined();
+});
+
 it('closes HTTP and an open realtime connection without waiting for the client', async () => {
   const app = Fastify();
   await app.register(realtime);

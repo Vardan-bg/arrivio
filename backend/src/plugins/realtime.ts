@@ -156,6 +156,9 @@ async function realtimePlugin(app: FastifyInstance) {
   app.addHook('onListen', async () => {
     const wss = new WebSocketServer({ server: app.server, path: '/ws' });
     server = wss;
+    wss.once('close', () => {
+      if (server === wss) server = undefined;
+    });
 
     wss.on('connection', (ws) => {
       let subscribed = false;

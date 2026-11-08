@@ -34,8 +34,8 @@
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "f6a954fef02d4f1f8aa4cf038c6200636ce0f2e99726ae3175efd732c9c8fb35",
-      "note": "Reviewed roles and operator guidance: process teardown only closes transports and clears subscription timers; normal permissions, payloads and reconnect behavior remain unchanged. No guide wording change required."
+      "revision": "bd5a1679f61e9488e0ded07300f082e1c5ffec7ff829deec2403ce8cc4358f7c",
+      "note": "Reviewed final shutdown lifecycle, including an already-closed HTTP transport: roles, operator guidance and normal subscription/reconnect behavior remain accurate; no guide text change."
     },
     "account-and-booking": {
       "revision": "da75901b28433c0e7cc443b1c91de491c0f76b841287e04d8c90913d26c5c14a",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "99d053d3d4f4910055a0a6c86540d64751da7197860fbf0da99e904739cb2485",
-    "note": "Reviewed realtime shutdown diff and regression: only lifecycle cleanup changes. No normal-operation authorization, roles, subscription payloads or user workflows change. Existing role guidance remains accurate."
+    "revision": "6a76a7abc01808752db8c080823d5734b2e5fe4154f1a98d9c09a18b1fc9f540",
+    "note": "Reviewed final realtime teardown: preClose terminates live sockets; close event clears the server reference for repeated shutdown. Focused transport and operations tests pass. No ordinary product workflow, authorization or payload changes."
   }
 }
