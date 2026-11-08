@@ -1,6 +1,6 @@
 # Production verification — 2026-11-08 (Asia/Yerevan)
 
-Verification timestamps below use UTC (2026-11-07 evening). Existing customer
+Verification timestamps below use UTC (2026-11-07 evening and 2026-11-08 morning). Existing customer
 records and production credentials were preserved. No paid plan was enabled.
 
 ## Release and administrator analytics
@@ -221,6 +221,57 @@ Retry used a 120-second installer deadline, preserved rollback, and restarted
 successfully without reaching the extended deadline. Backup:
 /etc/attndio/api.env.before-telegram-retry-20261108. No product code was changed
 to conceal the shutdown issue.
+
+## Shutdown regression fix and production proof
+
+The shutdown stall was reproduced locally: an open WebSocket prevented HTTP
+close from completing. Realtime now terminates upgraded connections in preClose
+and clears its reference when the WebSocket server has already closed. The first
+full gate exposed repeated-close failures in three existing suites; the fix was
+extended before any production deployment. Focused proof: four files / 42 tests.
+Final full pre-push gate: 122 backend files passed, 2 skipped; 1198 tests passed,
+13 skipped. All 1116 client tests passed. Typecheck and backend build passed.
+
+API release /opt/attndio/releases/ae68c72 replaces 0b3dda5, which is retained
+for rollback. A live unresponsive WebSocket was deliberately held open during
+restart at 2026-11-08T01:33:49Z: restart took 1330 ms; readiness returned 200.
+Systemd reports Result=success, ExecMainStatus=0 and ActiveState=active. No
+45-second SIGKILL fallback was needed for this proof. Google/Telegram/LinkedIn
+configuration and root monitoring credentials were preserved. Only the compiled
+realtime module, its map/source and reviewed knowledge bundle were overlaid in
+the copied release; no unrelated application files were deployed.
+
+## Search Console and future SEO analytics access
+
+Verified sc-domain:attnd.io for vartan.bg@gmail.com using a one-time Cloudflare
+Domain Connect TXT authorization. The Cloudflare action explicitly grants no
+future DNS-change permission. The automated Google return showed 401, but the
+TXT record was publicly present and Search Console then auto-verified ownership.
+Keep the verification TXT record to preserve ownership.
+
+Created attndio-seo-reader@arrivio-2beb4.iam.gserviceaccount.com with no Google
+Cloud project IAM roles. Granted Restricted access to this property and enabled
+Search Console API. A dedicated JSON private key is encoded in
+GOOGLE_SEARCH_CONSOLE_SERVICE_ACCOUNT_BASE64; property is in
+GOOGLE_SEARCH_CONSOLE_SITE_URL=sc-domain:attnd.io. Both are stored locally in
+ignored backend/.env.production.local and in /etc/attndio/api.env (0600).
+The raw browser download and both transfer files were removed after verification.
+No private key, access token or credential base64 was printed or committed.
+
+Verified the credentials both locally and from the VPS using a service-account
+JWT exchanged for webmasters.readonly OAuth scope. Property GET, Search Analytics
+query and Sitemaps list all returned 200; permission was siteRestrictedUser.
+Search Analytics currently returns no rows; this is a newly processing property,
+not evidence of measured zero traffic. Future collection can read dates, queries,
+pages, countries/devices and click/impression/CTR/position metrics through this
+access; no scheduled collection or database history pipeline was installed.
+
+Submitted https://attnd.io/sitemap.xml. Initial list showed Couldn't fetch, while
+the public endpoint returned 200/application+xml and referenced the correct
+/en sitemap. The detailed Google report subsequently showed Sitemap index
+processed successfully and a Last read date of November 8. API reports zero
+sitemap errors. Search indexing and traffic data remain asynchronous, not proven
+by a successful submission. Bing remains separate.
 
 ## Remaining gates
 

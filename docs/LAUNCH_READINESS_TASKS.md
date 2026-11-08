@@ -603,6 +603,14 @@ deploy the site or API.
 
 ## O14 — Web hosting + static/SEO contract
 
+**Live evidence 2026-11-08:** Search Console domain property sc-domain:attnd.io
+verified via DNS for vartan.bg@gmail.com. Submitted sitemap index; the detailed
+report shows processed successfully. Dedicated SEO reader credentials are saved
+locally and on the VPS; Restricted permission and webmasters.readonly reads were
+verified (property, Search Analytics, sitemaps HTTP 200). Traffic/indexing data is
+still processing. Bing verification and scheduled SEO data collection remain open.
+See the dated production verification record and SERVICE_INVENTORY.md.
+
 **Goal:** serve the exported site on the real origin without breaking the SSG
 contract.
 
