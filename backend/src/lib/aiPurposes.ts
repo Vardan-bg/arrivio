@@ -1,4 +1,4 @@
-import { PRESERVED_TRANSLATION_TERMS } from './translation-terms';
+import { sourceTranslationTerms } from './translation-terms';
 import type { AiChatMessage, AiPurposeGroup } from './ai';
 import type { EntityContent } from './translations';
 
@@ -157,10 +157,15 @@ export const aiPurposes = {
           '- Do not translate: the brand name "attnd.io", and technical tokens (RSVP, QR, AI, UI, ' +
           'URL, email addresses, codes like YYYY-MM-DD or HH:MM).\n' +
           '- When present in the source, these identifiers/brands may stay unchanged: ' +
-          PRESERVED_TRANSLATION_TERMS.join(', ') +
+          [
+            ...new Set(
+              Object.values(input.entries).flatMap((source) => [...sourceTranslationTerms(source)]),
+            ),
+          ].join(', ') +
           '. Localized brand names are also valid.\n' +
           '- Prefer natural local terms for concepts such as webhook, cookie and web; the listed borrowed technical terms may also stay unchanged when conventional. Keep protocol ' +
           'identifiers such as HTTPS and algorithm names such as HMAC-SHA256 intact.\n' +
+          '- Preserve literal confirmation inputs that users must type (for example Type \"delete\" to confirm), and ISO country/currency data codes, exactly as written.\n' +
           '- If repair feedback is supplied, correct only the requested keys using the previous ' +
           'candidate and specific issue. Never change placeholders to satisfy script checks.\n' +
           '- Keep empty strings empty. Return only the JSON object.',

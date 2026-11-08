@@ -523,3 +523,30 @@ it('persists a text batch before stopping and resumes only the remaining strings
   expect(result.file).toEqual({ first: 'primero', second: 'segundo' });
   expect(vi.mocked(translateTexts).mock.calls[1][0]).toEqual([source.second]);
 });
+
+it('does not resend accepted text values when switching translators', async () => {
+  chat.mockRejectedValue(new Error('AI unavailable'));
+  vi.mocked(translateTexts).mockImplementation(
+    async (_texts, _from, _to, _log, _start, _control, validation) => {
+      expect(validation?.inputForAttempt()).toEqual(['Hello', 'Open settings']);
+      await expect(
+        validation!.validate({
+          values: ['你好', 'Open settings'],
+          provider: 'google',
+          model: 'translate-api',
+        }),
+      ).rejects.toThrow('untranslated Latin');
+      expect(validation?.inputForAttempt()).toEqual(['Open settings']);
+      const result = { values: ['打开设置'], provider: 'azure' as const, model: 'translate-api' };
+      await validation!.validate(result);
+      return result;
+    },
+  );
+  const result = await translateLocaleFile(
+    { good: 'Hello', bad: 'Open settings' },
+    'zh-CN',
+    'Chinese',
+    false,
+  );
+  expect(result.file).toEqual({ good: '你好', bad: '打开设置' });
+});

@@ -388,3 +388,45 @@ it('skips a text service after 429 until its retry deadline', async () => {
   );
   expect(fetchMock).toHaveBeenCalledTimes(3);
 });
+
+it('masks and restores literal confirmation inputs as data', async () => {
+  const fetchMock = vi.fn(async () =>
+    jsonResponse({ data: { translations: [{ translatedText: '输入 "{{x0}}" 确认' }] } }),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  expect(
+    await createGoogleTranslator('key').translate(['Type "delete" to confirm'], 'en', 'zh-CN'),
+  ).toEqual(['输入 "delete" 确认']);
+  const body = JSON.parse(
+    (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
+  );
+  expect(body.q).toEqual(['Type "{{x0}}" to confirm']);
+});
+
+it('sends only rejected text strings to Azure after Google content validation fails', async () => {
+  textTranslateConfig.googleApiKey = 'g';
+  textTranslateConfig.azureKey = 'a';
+  let remaining = ['Hello', 'World'];
+  const fetchMock = vi.fn(async (url: string) =>
+    url.includes('googleapis')
+      ? jsonResponse({
+          data: { translations: [{ translatedText: 'Hola' }, { translatedText: 'World' }] },
+        })
+      : jsonResponse([{ translations: [{ text: 'Mundo' }] }]),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  const result = await translateTexts(remaining, 'en', 'es', undefined, undefined, undefined, {
+    inputForAttempt: () => remaining,
+    validate: async (result) => {
+      if (result.provider === 'google') {
+        remaining = ['World'];
+        throw new Error('untranslated text');
+      }
+    },
+  });
+  expect(result?.provider).toBe('azure');
+  const azureBody = JSON.parse(
+    (fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body as string,
+  );
+  expect(azureBody).toEqual([{ Text: 'World' }]);
+});

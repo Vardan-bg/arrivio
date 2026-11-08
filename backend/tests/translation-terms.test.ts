@@ -43,3 +43,41 @@ it('allows a conventional singular technical term when the source uses its plura
     'settings',
   );
 });
+
+it('accepts platform and provider names and context-bound ISO data without allowing ordinary prose', () => {
+  for (const term of [
+    'Supabase',
+    'Resend',
+    'Expo',
+    'iOS',
+    'Android',
+    'Windows',
+    'Linux',
+    'OpenStreetMap/Nominatim',
+    'ipwho.is',
+    'Z.ai',
+  ])
+    expect(scriptIssue(`使用 ${term}`, 'zh-CN', `Use ${term}`)).toBeNull();
+  expect(scriptIssue('应用 App Store', 'zh-CN', 'app-store rules')).toBeNull();
+  expect(scriptIssue('金额 USD', 'zh-CN', 'Amount USD')).toBeNull();
+  expect(
+    scriptIssue('国家 AM, GE, IN', 'zh-CN', 'Comma-separated ISO country codes, e.g. AM, GE, IN'),
+  ).toBeNull();
+  expect(scriptIssue('国家 AM', 'zh-CN', 'Payment country code (e.g. AM)')).toBeNull();
+  expect(scriptIssue('打开 IN', 'zh-CN', 'Sign in')).toContain('in');
+  expect(scriptIssue('打开 Windows settings', 'zh-CN', 'Open Windows settings')).toContain(
+    'settings',
+  );
+});
+it('requires exact confirmation input data in every locale', () => {
+  expect(scriptIssue('输入 "delete" 确认', 'zh-CN', 'Type "delete" to confirm')).toBeNull();
+  expect(scriptIssue('输入 "删除" 确认', 'zh-CN', 'Type "delete" to confirm')).toContain(
+    'changed confirmation token',
+  );
+  expect(scriptIssue('Escribe "notdelete"', 'es', 'Type "delete" to confirm')).toContain(
+    'changed confirmation token',
+  );
+  expect(scriptIssue('Escribe "borrar"', 'es', 'Type "delete" to confirm')).toContain(
+    'changed confirmation token',
+  );
+});

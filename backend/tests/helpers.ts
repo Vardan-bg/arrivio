@@ -1,3 +1,4 @@
+import { mapConfirmationTokens } from '../src/lib/translation-terms';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 
@@ -38,8 +39,12 @@ export function auth(token: string): Record<string, string> {
 
 /** Paid checkout fixtures explicitly choose the same usage region as the UI. */
 export async function selectRegion(token: string, countryCode = 'US'): Promise<void> {
-  const response = await (await getApp()).inject({
-    method: 'PUT', url: '/api/account/region', headers: auth(token),
+  const response = await (
+    await getApp()
+  ).inject({
+    method: 'PUT',
+    url: '/api/account/region',
+    headers: auth(token),
     payload: { countryCode, city: null, source: 'manual', confirmed: true },
   });
   if (response.statusCode !== 200) throw new Error(`selectRegion failed: ${response.body}`);
@@ -277,9 +282,14 @@ export async function restoreLanguageResources(
 /** Replace Latin letters outside placeholders with `letter` (a letter of the
  *  target locale's script), keeping placeholders verbatim. */
 export function scriptifyValue(value: string, letter: string): string {
-  return value.replace(/\{\{[^{}]*\}\}|[A-Za-z]/g, (match) =>
-    match.startsWith('{{') ? match : letter,
-  );
+  const literals: string[] = [];
+  const protectedValue = mapConfirmationTokens(value, (token) => {
+    literals.push(token);
+    return `\u0000${literals.length - 1}\u0000`;
+  });
+  return protectedValue
+    .replace(/\{\{[^{}]*\}\}|[A-Za-z]/g, (match) => (match.startsWith('{{') ? match : letter))
+    .replace(/\u0000(\d+)\u0000/g, (_match, index: string) => literals[Number(index)]);
 }
 
 /** One letter of the script a fake AI translator substitutes per locale. */

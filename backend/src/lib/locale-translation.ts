@@ -2,7 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 
 import { config } from '../config';
 import { aiChat, type AiChatResult } from './ai';
-import { translateTexts } from './textTranslate';
+import { translateTexts, type TextTranslationResult } from './textTranslate';
 import {
   chunkLocaleLeaves,
   flattenLocale,
@@ -153,12 +153,66 @@ export async function translateLocaleFile(
         deferredChunks: [],
         deferredStrings: 0,
         phase: 'translating',
+        updatedAt: new Date().toISOString(),
       });
     if (pending.length > 0) {
       for (const batch of chunkLocaleLeaves(pending, 6000)) {
         await ensureNotStopped();
+        let activeBatch = batch.filter((leaf) => !has(leaf));
+        const validateText = async (translated: TextTranslationResult) => {
+          if (activeBatch.every(has)) return;
+          if (translated.values.length !== activeBatch.length)
+            throw new Error('translation count mismatch');
+          const entries: { key: string; source: string; translated: string }[] = [];
+          const invalid: string[] = [];
+          activeBatch.forEach((leaf, index) => {
+            if (has(leaf)) return;
+            const value = translated.values[index];
+            const issue = !placeholdersMatch(leaf.value, value)
+              ? 'changed placeholders'
+              : leaf.value.trim() && !value.trim()
+                ? 'empty translation'
+                : scriptIssue(value, locale, leaf.value);
+            if (issue) {
+              invalid.push(`${pathString(leaf.path)}: ${issue}`);
+              return;
+            }
+            checkpoint.values[pathKey(leaf.path)] = value;
+            entries.push({ key: pathString(leaf.path), source: leaf.value, translated: value });
+          });
+          if (entries.length) {
+            lastTranslator = {
+              provider: translated.provider,
+              model: translated.model,
+              locale,
+              chunk: 1,
+              attempt: 1,
+            };
+            checkpoint.lastTranslator = lastTranslator;
+          }
+          if (cache && entries.length) {
+            try {
+              await cache.save(locale, entries, translated.provider, translated.model);
+            } catch (error) {
+              log?.warn({ err: error }, 'locale cache save failed');
+            }
+          }
+          await textProgress();
+          log?.info(
+            {
+              locale,
+              provider: translated.provider,
+              requested: activeBatch.length,
+              accepted: entries.length,
+              rejected: invalid.length,
+            },
+            'locale response validated',
+          );
+          if (invalid.length)
+            throw new Error(`invalid translations: ${invalid.slice(0, 5).join('; ')}`);
+        };
         const translated = await translateTexts(
-          batch.map((leaf) => leaf.value),
+          activeBatch.map((leaf) => leaf.value),
           'en',
           locale,
           log,
@@ -167,46 +221,22 @@ export async function translateLocaleFile(
             await textProgress();
           },
           ensureNotStopped,
+          {
+            inputForAttempt: () => {
+              activeBatch = batch.filter((leaf) => !has(leaf));
+              return activeBatch.map((leaf) => leaf.value);
+            },
+            validate: validateText,
+            shouldFallback: (error) =>
+              !(
+                error instanceof CheckpointPersistenceError ||
+                error instanceof LocaleTranslationCancelled
+              ),
+          },
         );
         if (!translated) throw new Error('no text translation provider configured');
-        if (translated.values.length !== batch.length)
-          throw new Error('translation count mismatch');
-        lastTranslator = {
-          provider: translated.provider,
-          model: translated.model,
-          locale,
-          chunk: 1,
-          attempt: 1,
-        };
-        checkpoint.lastTranslator = lastTranslator;
-        const entries: { key: string; source: string; translated: string }[] = [];
-        const invalid: string[] = [];
-        batch.forEach((leaf, index) => {
-          const value = translated.values[index];
-          const issue = !placeholdersMatch(leaf.value, value)
-            ? 'changed placeholders'
-            : leaf.value.trim() && !value.trim()
-              ? 'empty translation'
-              : scriptIssue(value, locale, leaf.value);
-          if (issue) {
-            invalid.push(`${pathString(leaf.path)}: ${issue}`);
-            return;
-          }
-          checkpoint.values[pathKey(leaf.path)] = value;
-          {
-            entries.push({ key: pathString(leaf.path), source: leaf.value, translated: value });
-          }
-        });
-        if (cache && entries.length > 0) {
-          try {
-            await cache.save(locale, entries, translated.provider, translated.model);
-          } catch (error) {
-            log?.warn({ err: error }, 'locale cache save failed');
-          }
-        }
-        await textProgress();
-        if (invalid.length)
-          throw new Error(`invalid translations: ${invalid.slice(0, 5).join('; ')}`);
+        // Guard custom/mock providers that do not invoke the validation hook.
+        await validateText(translated);
       }
     } else if (!lastTranslator) {
       lastTranslator = { provider: 'cache', model: null, locale, chunk: 1, attempt: 1 };
@@ -295,6 +325,7 @@ export async function translateLocaleFile(
       );
     await progress(attempt);
     const validate = async (result: AiChatResult) => {
+      if (pending.every(has)) return;
       const json = result.json;
       if (!json || typeof json !== 'object' || Array.isArray(json))
         throw new Error('response is not a JSON object keyed by locale path');
@@ -446,6 +477,31 @@ export async function translateLocaleFile(
         // Later chunks still start with AI; one bad sentence never changes engines
         // for the rest of the locale.
         try {
+          let activeRemaining = remaining;
+          const validateFallback = async (result: TextTranslationResult) => {
+            if (activeRemaining.every(has)) return;
+            if (result.values.length !== activeRemaining.length)
+              throw new Error('fallback translation count mismatch');
+            try {
+              await validate({
+                json: Object.fromEntries(
+                  activeRemaining.map((leaf, index) => [
+                    pathString(leaf.path),
+                    result.values[index],
+                  ]),
+                ),
+                provider: result.provider,
+                model: result.model,
+                usage: null,
+                text: '',
+              });
+            } finally {
+              checkpoint.textFallback ??= {};
+              for (const leaf of activeRemaining)
+                if (has(leaf)) checkpoint.textFallback[pathKey(leaf.path)] = result.provider;
+              await progress(attempt);
+            }
+          };
           const fallback = await translateTexts(
             remaining.map((leaf) => leaf.value),
             'en',
@@ -462,26 +518,21 @@ export async function translateLocaleFile(
               await progress(attempt);
             },
             ensureNotStopped,
+            {
+              inputForAttempt: () => {
+                activeRemaining = remaining.filter((leaf) => !has(leaf));
+                return activeRemaining.map((leaf) => leaf.value);
+              },
+              validate: validateFallback,
+              shouldFallback: (error) =>
+                !(
+                  error instanceof CheckpointPersistenceError ||
+                  error instanceof LocaleTranslationCancelled
+                ),
+            },
           );
           if (!fallback) throw error;
-          if (fallback.values.length !== remaining.length)
-            throw new Error('fallback translation count mismatch');
-          try {
-            await validate({
-              json: Object.fromEntries(
-                remaining.map((leaf, index) => [pathString(leaf.path), fallback.values[index]]),
-              ),
-              provider: fallback.provider,
-              model: fallback.model,
-              usage: null,
-              text: '',
-            });
-          } finally {
-            checkpoint.textFallback ??= {};
-            for (const leaf of remaining)
-              if (has(leaf)) checkpoint.textFallback[pathKey(leaf.path)] = fallback.provider;
-            await progress(attempt);
-          }
+          await validateFallback(fallback);
           log?.info(
             { locale, strings: remaining.length, provider: fallback.provider },
             'locale strings used last-resort text translation',

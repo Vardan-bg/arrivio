@@ -1,3 +1,4 @@
+import { saveLanguageResource } from '../src/lib/locales';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -135,6 +136,35 @@ describe('ai job scope isolation', () => {
     expect(stopped?.status).toBe('failed');
     expect(stopped?.error).toBe('cancelled by user');
     expect(stopped?.attempts).toBe(1);
+    await sql`delete from ai_jobs where id = ${job.id}`;
+  });
+  it('repairs only invalid leaves in a previously completed draft after a policy update', async () => {
+    await saveLanguageResource('hy', { title: 'Բարեւ', confirm: 'Ջնջել' }, userId);
+    const job = await enqueueAiJob({
+      userId,
+      purpose: 'translate.locales',
+      input: {
+        locales: ['hy'],
+        localeCheckpoint: {
+          source: { title: 'Hello', confirm: 'Type "delete" to confirm' },
+          locales: {},
+        },
+      },
+    });
+    await sql`update ai_jobs set result = ${sql.json({ progress: { completed: ['hy'] } })} where id = ${job.id}`;
+    mockedChat.mockClear();
+    mockedChat.mockResolvedValueOnce({
+      json: { confirm: 'Մուտքագրեք "delete" հաստատելու համար' },
+      text: '{}',
+      provider: 'test',
+      model: 'test',
+      usage: null,
+    });
+    await runAiJobPass();
+    expect((await getAiJob(job.id))?.status).toBe('done');
+    expect((mockedChat.mock.calls[0][0].input as { entries: object }).entries).toEqual({
+      confirm: 'Type "delete" to confirm',
+    });
     await sql`delete from ai_jobs where id = ${job.id}`;
   });
   it('pauses a running locale at shutdown without losing checkpoint values or retry budget', async () => {

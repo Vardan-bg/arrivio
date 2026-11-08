@@ -13,10 +13,14 @@ import {
 import { saveLanguageResource } from './locales';
 import { getOrgRole, isAdmin } from './orgs';
 import { getStaffRole } from './tickets';
-import { loadLocaleTranslationCache, saveLocaleTranslationCache } from './translationCache';
+import {
+  loadLocaleTranslationCache,
+  saveLocaleTranslationCache,
+  isUsableCachedTranslation,
+} from './translationCache';
 import { translateTexts } from './textTranslate';
 import { reportHeartbeat } from './heartbeat';
-import { readEnglishLocale, type LocaleJson } from './translate';
+import { readEnglishLocale, flattenLocale, pathKey, type LocaleJson } from './translate';
 import {
   applyAiTranslation,
   contentFromAi,
@@ -305,7 +309,26 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
     const drafts = await sql<
       { code: string; data: unknown }[]
     >`select code, data from language_resources where code in ${sql(completed)}`;
-    for (const draft of drafts) files[draft.code] = draft.data;
+    const sourceLeaves = flattenLocale(source);
+    for (const draft of drafts) {
+      if (!draft.data || typeof draft.data !== 'object' || Array.isArray(draft.data)) continue;
+      const values = new Map(
+        flattenLocale(draft.data as LocaleJson).map((leaf) => [pathKey(leaf.path), leaf.value]),
+      );
+      const accepted = sourceLeaves.filter((leaf) => {
+        const value = values.get(pathKey(leaf.path));
+        return (
+          typeof value === 'string' && isUsableCachedTranslation(leaf.value, value, draft.code)
+        );
+      });
+      if (accepted.length === sourceLeaves.length) files[draft.code] = draft.data;
+      else {
+        // Recheck completed drafts after a validator update; retain every usable leaf.
+        const state = (privateState.locales[draft.code] ??= { values: {} });
+        for (const leaf of accepted)
+          state.values[pathKey(leaf.path)] = values.get(pathKey(leaf.path))!;
+      }
+    }
   }
   let chunkProgress: LocaleChunkProgress | null = null;
   let lastTranslator =

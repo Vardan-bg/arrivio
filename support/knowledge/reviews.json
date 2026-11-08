@@ -70,8 +70,8 @@
       "note": "Reviewed the admin health changes; editorial event import and publication behavior are unchanged."
     },
     "platform-administration": {
-      "revision": "1ef073b3e0f69a98a914b553e30ad6cd0bbcb6e626c6c9e65dc4d31d797b98d8",
-      "note": "Verified user Stop remains terminal and resumable; worker shutdown instead queues saved work without consuming retry budget. Specific rejection reasons remain visible."
+      "revision": "87128fe5249c794bb3bd9d25e3df24ab76f8d131b7c62c103e15db5afca8bc3c",
+      "note": "Validated source-scoped platform/service names, code examples and literal confirmation data; Google-to-Azure fallback repairs only rejected nodes, completed drafts are rechecked without resetting usable translations."
     },
     "account-deletion": {
       "revision": "2ad3ac311095522a0589c122c4b0a0f46d7b00d9b6cb0d1f0fd156338c946786",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "824df39c7757634b4c8a80b317a799e344ad5e9898a01e7c0ecbed6ca4d20feb",
-    "note": "Reviewed shutdown cooperative pause and existing scope lock: a restart retains checkpoint and retry budget, does not publish drafts, and never treats a live long job as stale by age alone."
+    "revision": "692fa14202e63ac1b617773c2b070c52eaedd834e27dd40d637ba9b349032b18",
+    "note": "Reviewed exact confirmation input protection in prompts, text masking, cache and completed drafts; contextual technical terms retain real-prose rejection. Live residual sample passed 17 nodes in zh-CN, hi, ar and bn; Azure repaired only one rejected Bengali node. No automatic publishing or paid-tier changes."
   }
 }

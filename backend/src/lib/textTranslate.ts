@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 
 import { config } from '../config';
 import { placeholdersMatch } from './translate';
+import { mapConfirmationTokens } from './translation-terms';
 
 /**
  * Dedicated text-translation APIs (Google Cloud Translation v2, Azure
@@ -121,7 +122,11 @@ function batchTexts(texts: string[]): number[][] {
  */
 function maskPlaceholders(text: string): { masked: string; tokens: string[] } {
   const tokens: string[] = [];
-  const masked = text.replace(/\{\{[^{}]*\}\}/g, (token) => {
+  let masked = text.replace(/\{\{[^{}]*\}\}/g, (token) => {
+    tokens.push(token);
+    return `{{x${tokens.length - 1}}}`;
+  });
+  masked = mapConfirmationTokens(masked, (token) => {
     tokens.push(token);
     return `{{x${tokens.length - 1}}}`;
   });
@@ -350,6 +355,11 @@ export async function translateTexts(
   log?: FastifyBaseLogger,
   onProviderStart?: (provider: TextTranslatorId) => void | Promise<void>,
   beforeRequest?: () => Promise<void>,
+  validation?: {
+    inputForAttempt: () => string[];
+    validate: (result: TextTranslationResult) => Promise<void>;
+    shouldFallback?: (error: unknown) => boolean;
+  },
 ): Promise<TextTranslationResult | null> {
   const translators = resolveTextTranslators();
   if (translators.length === 0) return null;
@@ -362,10 +372,18 @@ export async function translateTexts(
     }
     await onProviderStart?.(translator.id);
     try {
-      const values = await translator.translate(texts, from, to, beforeRequest);
-      return { values, provider: translator.id, model: 'translate-api' };
+      const values = await translator.translate(
+        validation?.inputForAttempt() ?? texts,
+        from,
+        to,
+        beforeRequest,
+      );
+      const result = { values, provider: translator.id, model: 'translate-api' };
+      await validation?.validate(result);
+      return result;
     } catch (err) {
       if (err instanceof TextTranslationControlError) throw err.original;
+      if (validation?.shouldFallback?.(err) === false) throw err;
       const message = err instanceof Error ? err.message : String(err);
       failures.push(message);
       log?.warn({ provider: translator.id, err: message }, 'text translate provider failed');

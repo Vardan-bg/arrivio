@@ -1,4 +1,4 @@
-import { sourceTranslationTerms } from './translation-terms';
+import { sourceTranslationTerms, requiredSourceTokens } from './translation-terms';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -198,6 +198,10 @@ function latinLeakWords(value: string, source = ''): string[] {
  * untranslated English word fails the locale instead of shipping.
  */
 export function scriptIssue(value: string, locale: string, source = ''): string | null {
+  for (const token of requiredSourceTokens(source)) {
+    if (!new RegExp(`(?<![A-Za-z0-9_-])${token}(?![A-Za-z0-9_-])`).test(value))
+      return `changed confirmation token: ${token}`;
+  }
   const scripts = LOCALE_SCRIPTS[locale];
   if (!scripts) return null;
   const allowedChar = new RegExp(
