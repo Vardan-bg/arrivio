@@ -1,3 +1,4 @@
+import { sourceTranslationTerms } from './translation-terms';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -169,6 +170,7 @@ function latinLeakWords(value: string, source = ''): string[] {
       match[1].toLowerCase().split('-'),
     ),
   );
+  for (const term of sourceTranslationTerms(source)) codes.add(term);
   // Provider names in the English source are product names, not translation
   // failures. Do not allow arbitrary Latin words just because they occur there.
   for (const match of source.matchAll(/\b(?:Google|Azure|Pro|Premium|Business|Personal)\b/g))

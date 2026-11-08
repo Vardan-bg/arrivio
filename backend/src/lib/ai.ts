@@ -198,7 +198,8 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
         const baseUrl = baseUrlFor(id, entry);
         if (!entry.apiKey || !baseUrl) continue;
         for (const { model, tier } of tiered) {
-          if (!isFreeOpenrouterModel(model)) continue;
+          if (!isFreeOpenrouterModel(model) || model === 'minimax/minimax-m3.1-flash:free')
+            continue;
           providers.push({
             id,
             label: LABELS[id],
@@ -215,7 +216,10 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
     const model = group === 'chat' && entry.chatModel ? entry.chatModel : entry.model;
     // OpenRouter is configured as a fallback and must never spend money: only
     // the free router or a `:free` variant is allowed through (any group).
-    if (id === 'openrouter' && !isFreeOpenrouterModel(model)) {
+    if (
+      id === 'openrouter' &&
+      (!isFreeOpenrouterModel(model) || model === 'minimax/minimax-m3.1-flash:free')
+    ) {
       continue;
     }
     const baseUrl = baseUrlFor(id, entry);
@@ -258,6 +262,14 @@ export function parseAiJson(text: string): unknown {
   }
 }
 
+const providerCooldowns = new Map<string, number>();
+export function clearAiProviderCooldowns(): void {
+  providerCooldowns.clear();
+}
+function cooldownKey(provider: AiProvider): string {
+  return `${provider.id}:${provider.baseUrl}`;
+}
+
 export async function chatWithProvider(
   provider: AiProvider,
   request: {
@@ -287,6 +299,35 @@ export async function chatWithProvider(
     });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
+      if (res.status === 429) {
+        let delay = 60_000;
+        if (/daily free allocation|per.day|per_day|perday|tokens per day/i.test(body)) {
+          const tomorrow = new Date();
+          tomorrow.setUTCHours(24, 0, 0, 0);
+          delay = tomorrow.getTime() - Date.now();
+        }
+        const retry = res.headers.get('retry-after');
+        if (retry)
+          delay = Number.isFinite(Number(retry))
+            ? Number(retry) * 1000
+            : Date.parse(retry) - Date.now();
+        try {
+          const reset = Number(JSON.parse(body).error?.metadata?.headers?.['X-RateLimit-Reset']);
+          if (reset > Date.now()) delay = Math.max(delay, reset - Date.now());
+        } catch {
+          /* Some providers return plain text. */
+        }
+        const wait = /try again in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/i.exec(body);
+        if (wait)
+          delay = Math.max(
+            1000,
+            (Number(wait[1] || 0) * 3600 + Number(wait[2] || 0) * 60 + Number(wait[3])) * 1000,
+          );
+        providerCooldowns.set(
+          cooldownKey(provider),
+          Date.now() + Math.max(1000, Math.min(86400000, Number.isFinite(delay) ? delay : 60000)),
+        );
+      }
       throw new Error(`HTTP ${res.status} ${body.slice(0, 300)}`);
     }
     const data = (await res.json()) as {
@@ -326,6 +367,11 @@ export async function aiChat(request: {
   onProviderStart?: (provider: { id: string; model: string }) => void | Promise<void>;
   /** Storage/control-plane failures must not be treated as bad model output. */
   shouldFallback?: (error: unknown) => boolean;
+  onProviderFailure?: (failure: {
+    provider: string;
+    model: string;
+    reason: string;
+  }) => void | Promise<void>;
 }): Promise<AiChatResult> {
   const purpose = aiPurposes[request.purpose as keyof typeof aiPurposes];
   if (!purpose) throw new Error(`unknown ai purpose: ${request.purpose}`);
@@ -333,7 +379,13 @@ export async function aiChat(request: {
   if (providers.length === 0) throw new Error('ai_not_configured');
   const failures: string[] = [];
   for (const provider of providers) {
+    const retryAt = providerCooldowns.get(cooldownKey(provider)) ?? 0;
+    if (retryAt > Date.now()) {
+      failures.push(`${provider.id}: cooling down until ${new Date(retryAt).toISOString()}`);
+      continue;
+    }
     const startedAt = Date.now();
+    let usage: unknown = null;
     try {
       await request.onProviderStart?.({ id: provider.id, model: provider.model });
       const result = await chatWithProvider(provider, {
@@ -348,6 +400,7 @@ export async function aiChat(request: {
             ? config.ai.groqTranslationMaxTokens || 900
             : undefined,
       });
+      usage = result.usage;
       await request.validate?.(result);
       request.log?.info(
         {
@@ -355,6 +408,7 @@ export async function aiChat(request: {
           provider: provider.id,
           model: provider.model,
           ms: Date.now() - startedAt,
+          usage,
         },
         'ai call ok',
       );
@@ -362,6 +416,11 @@ export async function aiChat(request: {
     } catch (err) {
       if (request.shouldFallback?.(err) === false) throw err;
       const message = err instanceof Error ? err.message : String(err);
+      await request.onProviderFailure?.({
+        provider: provider.id,
+        model: provider.model,
+        reason: message.slice(0, 500),
+      });
       failures.push(message.startsWith(`${provider.id}:`) ? message : `${provider.id}: ${message}`);
       request.log?.warn(
         {
@@ -369,11 +428,17 @@ export async function aiChat(request: {
           provider: provider.id,
           model: provider.model,
           ms: Date.now() - startedAt,
+          usage,
           err: message,
         },
         'ai call failed',
       );
     }
   }
-  throw new Error(`all ai providers failed: ${failures.join(' | ')}`);
+  const error = new Error(`all ai providers failed: ${failures.join(' | ')}`);
+  if (
+    providers.every((provider) => (providerCooldowns.get(cooldownKey(provider)) ?? 0) > Date.now())
+  )
+    error.name = 'AiProvidersCoolingDown';
+  throw error;
 }

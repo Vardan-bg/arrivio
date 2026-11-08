@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   aiChat,
+  clearAiProviderCooldowns,
   chatWithProvider,
   parseAiJson,
   providerChainForGroup,
@@ -132,6 +133,7 @@ function chatResponse(content: string, status = 200) {
 }
 
 afterEach(() => {
+  clearAiProviderCooldowns();
   vi.unstubAllGlobals();
 });
 
@@ -537,4 +539,20 @@ describe('translation script guard', () => {
     expect(scriptIssue('Loading…', 'fr')).toBeNull();
     expect(scriptIssue('anything goes', 'zz')).toBeNull();
   });
+});
+
+it('skips a rate-limited provider across subsequent requests until Retry-After expires', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('{}', { status: 429, headers: { 'Retry-After': '600' } }))
+    .mockImplementation(async () => chatResponse('{"title":"Hola"}'));
+  vi.stubGlobal('fetch', fetchMock);
+  const request = {
+    purpose: 'translate.locales',
+    input: { entries: { title: 'Hello' }, locale: 'es', languageName: 'Spanish' },
+  };
+  await aiChat(request);
+  await aiChat(request);
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(String(fetchMock.mock.calls[2][0])).toContain('groq.test');
 });

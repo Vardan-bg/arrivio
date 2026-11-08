@@ -35,6 +35,8 @@ export type LocaleChunkProgress = {
   lastTranslator: LocaleTranslator | null;
   deferredChunks: number[];
   deferredStrings: number;
+  lastFailure?: { provider: string; model: string; reason: string };
+  updatedAt?: string;
   phase: 'translating' | 'retrying' | 'incomplete';
 };
 export type LocaleCheckpoint = {
@@ -153,42 +155,58 @@ export async function translateLocaleFile(
         phase: 'translating',
       });
     if (pending.length > 0) {
-      await ensureNotStopped();
-      const translated = await translateTexts(
-        pending.map((leaf) => leaf.value),
-        'en',
-        locale,
-        log,
-        async (provider) => {
-          currentTranslator = { provider, model: 'translate-api', locale, chunk: 1, attempt: 1 };
-          await textProgress();
-        },
-      );
-      if (!translated) throw new Error('no text translation provider configured');
-      if (translated.values.length !== pending.length)
-        throw new Error('translation count mismatch');
-      lastTranslator = {
-        provider: translated.provider,
-        model: translated.model,
-        locale,
-        chunk: 1,
-        attempt: 1,
-      };
-      checkpoint.lastTranslator = lastTranslator;
-      const entries: { key: string; source: string; translated: string }[] = [];
-      pending.forEach((leaf, index) => {
-        const value = translated.values[index];
-        checkpoint.values[pathKey(leaf.path)] = value;
-        if (placeholdersMatch(leaf.value, value) && !scriptIssue(value, locale, leaf.value)) {
-          entries.push({ key: pathString(leaf.path), source: leaf.value, translated: value });
+      for (const batch of chunkLocaleLeaves(pending, 6000)) {
+        await ensureNotStopped();
+        const translated = await translateTexts(
+          batch.map((leaf) => leaf.value),
+          'en',
+          locale,
+          log,
+          async (provider) => {
+            currentTranslator = { provider, model: 'translate-api', locale, chunk: 1, attempt: 1 };
+            await textProgress();
+          },
+          ensureNotStopped,
+        );
+        if (!translated) throw new Error('no text translation provider configured');
+        if (translated.values.length !== batch.length)
+          throw new Error('translation count mismatch');
+        lastTranslator = {
+          provider: translated.provider,
+          model: translated.model,
+          locale,
+          chunk: 1,
+          attempt: 1,
+        };
+        checkpoint.lastTranslator = lastTranslator;
+        const entries: { key: string; source: string; translated: string }[] = [];
+        const invalid: string[] = [];
+        batch.forEach((leaf, index) => {
+          const value = translated.values[index];
+          const issue = !placeholdersMatch(leaf.value, value)
+            ? 'changed placeholders'
+            : leaf.value.trim() && !value.trim()
+              ? 'empty translation'
+              : scriptIssue(value, locale, leaf.value);
+          if (issue) {
+            invalid.push(`${pathString(leaf.path)}: ${issue}`);
+            return;
+          }
+          checkpoint.values[pathKey(leaf.path)] = value;
+          {
+            entries.push({ key: pathString(leaf.path), source: leaf.value, translated: value });
+          }
+        });
+        if (cache && entries.length > 0) {
+          try {
+            await cache.save(locale, entries, translated.provider, translated.model);
+          } catch (error) {
+            log?.warn({ err: error }, 'locale cache save failed');
+          }
         }
-      });
-      if (cache && entries.length > 0) {
-        try {
-          await cache.save(locale, entries, translated.provider, translated.model);
-        } catch (error) {
-          log?.warn({ err: error }, 'locale cache save failed');
-        }
+        await textProgress();
+        if (invalid.length)
+          throw new Error(`invalid translations: ${invalid.slice(0, 5).join('; ')}`);
       }
     } else if (!lastTranslator) {
       lastTranslator = { provider: 'cache', model: null, locale, chunk: 1, attempt: 1 };
@@ -251,14 +269,22 @@ export async function translateLocaleFile(
         .flatMap((part) => chunks[part - 1])
         .filter((leaf) => !has(leaf)).length,
       phase,
+      lastFailure,
+      updatedAt: new Date().toISOString(),
     });
   };
+  let lastFailure: LocaleChunkProgress['lastFailure'];
+  const rejectionCounts = new Map<string, number>();
+  const exhausted = new Set<string>();
+  const repairs: Record<string, { previous?: string; issue: string }> = {};
   let usage: unknown = null;
   let chunkNumber = 0;
   const run = async (batch: LocaleLeaf[], attempt: number): Promise<void> => {
     await ensureNotStopped();
     const pending = batch.filter((leaf) => !has(leaf));
     if (!pending.length) return;
+    if (pending.every((leaf) => exhausted.has(pathString(leaf.path))))
+      throw new Error('repeated validation failures; manual review required');
     await progress(attempt);
     const validate = async (result: AiChatResult) => {
       const json = result.json;
@@ -280,9 +306,16 @@ export async function translateLocaleFile(
               : !placeholdersMatch(leaf.value, value)
                 ? 'changed placeholders'
                 : scriptIssue(value, locale, leaf.value);
-        if (issue) errors.push(`${key}: ${issue}`);
-        else {
+        if (issue) {
+          const fingerprint = `${key}:${issue}`;
+          const count = (rejectionCounts.get(fingerprint) ?? 0) + 1;
+          rejectionCounts.set(fingerprint, count);
+          if (count >= 3) exhausted.add(key);
+          repairs[key] = { previous: typeof value === 'string' ? value : undefined, issue };
+          errors.push(`${key}: ${issue}`);
+        } else {
           checkpoint.values[pathKey(leaf.path)] = value as string;
+          delete repairs[key];
           accepted.push(leaf);
           changed = true;
         }
@@ -318,7 +351,33 @@ export async function translateLocaleFile(
           }
         }
       }
+      log?.info(
+        {
+          locale,
+          provider: result.provider,
+          model: result.model,
+          requested: pending.length,
+          accepted: accepted.length,
+          rejected: errors.length,
+          usage: result.usage,
+        },
+        'locale response validated',
+      );
       if (errors.length) throw new Error(`invalid translations: ${errors.slice(0, 5).join('; ')}`);
+    };
+    const requestInput = () => {
+      const entries = localeChunkEntries(pending.filter((leaf) => !has(leaf)));
+      const feedback = Object.fromEntries(
+        Object.keys(entries)
+          .filter((key) => repairs[key])
+          .map((key) => [key, repairs[key]]),
+      );
+      return {
+        entries,
+        locale,
+        languageName,
+        ...(Object.keys(feedback).length ? { repairs: feedback } : {}),
+      };
     };
     try {
       // Larger batches can produce longer responses; small repair requests keep
@@ -326,21 +385,25 @@ export async function translateLocaleFile(
       const requestChars = JSON.stringify(localeChunkEntries(pending)).length;
       const result = await aiChat({
         purpose: 'translate.locales',
-        input: { entries: localeChunkEntries(pending), locale, languageName },
-        inputForAttempt: () => ({
-          entries: localeChunkEntries(pending.filter((leaf) => !has(leaf))),
-          locale,
-          languageName,
-        }),
+        input: requestInput(),
+        inputForAttempt: requestInput,
         log,
         validate,
         timeoutMs: Math.min(180_000, Math.max(60_000, Math.ceil(requestChars / 3000) * 45_000)),
         shouldFallback: (error) =>
+          !pending
+            .filter((leaf) => !has(leaf))
+            .every((leaf) => exhausted.has(pathString(leaf.path))) &&
           !(
             error instanceof CheckpointPersistenceError ||
             error instanceof LocaleTranslationCancelled
           ),
+        onProviderFailure: async (failure) => {
+          lastFailure = failure;
+          await progress(attempt);
+        },
         onProviderStart: async ({ id, model }) => {
+          await ensureNotStopped();
           currentTranslator = { provider: id, model, locale, chunk: chunkNumber, attempt };
           await progress(attempt);
         },
@@ -356,6 +419,7 @@ export async function translateLocaleFile(
       currentTranslator = null;
       const remaining = pending.filter((leaf) => !has(leaf));
       if (!remaining.length) return;
+      const repeated = remaining.every((leaf) => exhausted.has(pathString(leaf.path)));
       log?.warn(
         {
           locale,
@@ -365,7 +429,11 @@ export async function translateLocaleFile(
         },
         'locale chunk failed',
       );
-      if (attempt >= 3) {
+      if (
+        attempt >= 3 ||
+        repeated ||
+        (error instanceof Error && error.name === 'AiProvidersCoolingDown')
+      ) {
         // Last resort after the full AI chain plus two scoped repair passes.
         // Later chunks still start with AI; one bad sentence never changes engines
         // for the rest of the locale.
@@ -385,6 +453,7 @@ export async function translateLocaleFile(
               };
               await progress(attempt);
             },
+            ensureNotStopped,
           );
           if (!fallback) throw error;
           if (fallback.values.length !== remaining.length)

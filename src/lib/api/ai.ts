@@ -18,8 +18,18 @@ export type AiJob = {
   finishedAt: string | null;
 };
 
+async function readJob<T>(path: string): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    return await apiFetch<T>(path, { signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function getAiJob(jobId: string): Promise<AiJob> {
-  const { job } = await apiFetch<{ job: AiJob }>(`/api/ai/jobs/${jobId}`);
+  const { job } = await readJob<{ job: AiJob }>(`/api/ai/jobs/${jobId}`);
   return job;
 }
 
@@ -43,7 +53,12 @@ export async function getLatestEntityJob(
  */
 export async function waitForAiJob(
   jobId: string,
-  opts: { intervalMs?: number; timeoutMs?: number; stopped?: () => boolean } = {},
+  opts: {
+    intervalMs?: number;
+    timeoutMs?: number;
+    stopped?: () => boolean;
+    onUpdate?: (job: AiJob) => void;
+  } = {},
 ): Promise<AiJob> {
   const intervalMs = opts.intervalMs ?? 2500;
   const timeoutMs = opts.timeoutMs ?? 10 * 60 * 1000;
@@ -51,9 +66,18 @@ export async function waitForAiJob(
   for (;;) {
     if (opts.stopped?.()) throw new Error('cancelled');
     const job = await getAiJob(jobId);
+    opts.onUpdate?.(job);
     if (job.status === 'done') return job;
     if (job.status === 'failed') throw new Error(job.error ?? 'ai job failed');
     if (Date.now() - startedAt > timeoutMs) throw new Error('ai job timed out');
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
+}
+
+export async function getLatestLocaleJob(): Promise<AiJob | null> {
+  const { job } = await readJob<{ job: AiJob | null }>('/api/ai/jobs?purpose=translate.locales');
+  return job;
+}
+export async function stopLocaleJob(id: string): Promise<void> {
+  await apiFetch(`/api/ai/jobs/${id}/stop`, { method: 'POST' });
 }

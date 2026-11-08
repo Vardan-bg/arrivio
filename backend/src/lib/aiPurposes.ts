@@ -1,3 +1,4 @@
+import { PRESERVED_TRANSLATION_TERMS } from './translation-terms';
 import type { AiChatMessage, AiPurposeGroup } from './ai';
 import type { EntityContent } from './translations';
 
@@ -22,6 +23,7 @@ export type LocaleTranslateInput = {
   entries: Record<string, string>;
   locale: string;
   languageName: string;
+  repairs?: Record<string, { previous?: string; issue: string }>;
 };
 
 export type EntityTranslateInput = {
@@ -147,18 +149,25 @@ export const aiPurposes = {
           '- Sound like a native speaker of the target language, not a literal word-for-word ' +
           'rendering. Keep the tone of a polished consumer app: short, friendly, action buttons ' +
           'in the imperative.\n' +
-          "- Write only in the target language's script; never mix scripts and never leave an " +
-          'English word untranslated.\n' +
+          "- Write prose in the target language's script. Translate ordinary English words; " +
+          'the explicit technical and brand exceptions below may keep their original script.\n' +
           '- Keep interpolation placeholders such as {{count}} or {{name}} exactly as written, ' +
           'braces included: never translate, rename, duplicate or drop them. Their position may ' +
           'change to fit the grammar.\n' +
           '- Do not translate: the brand name "attnd.io", and technical tokens (RSVP, QR, AI, UI, ' +
           'URL, email addresses, codes like YYYY-MM-DD or HH:MM).\n' +
+          '- When present in the source, these identifiers/brands may stay unchanged: ' +
+          PRESERVED_TRANSLATION_TERMS.join(', ') +
+          '. Localized brand names are also valid.\n' +
+          '- Prefer natural local terms for concepts such as webhook, cookie and web; the listed borrowed technical terms may also stay unchanged when conventional. Keep protocol ' +
+          'identifiers such as HTTPS and algorithm names such as HMAC-SHA256 intact.\n' +
+          '- If repair feedback is supplied, correct only the requested keys using the previous ' +
+          'candidate and specific issue. Never change placeholders to satisfy script checks.\n' +
           '- Keep empty strings empty. Return only the JSON object.',
       },
       {
         role: 'user',
-        content: `Target language: ${input.languageName} (${input.locale}).\n\n${JSON.stringify(input.entries)}`,
+        content: `Target language: ${input.languageName} (${input.locale}).\n\n${JSON.stringify(input.entries)}${input.locale === 'zh-CN' ? '\nTerminology: webhook = 网络钩子; cookie = Cookie（浏览器数据）; web = 网页/网络 (choose by context).' : input.locale === 'hi' ? '\nTerminology: webhook = वेबहुक; cookie = कुकी; web = वेब.' : ''}${input.repairs ? `\n\nRepair feedback: ${JSON.stringify(input.repairs)}` : ''}`,
       },
     ],
   } satisfies AiPurpose<LocaleTranslateInput>,

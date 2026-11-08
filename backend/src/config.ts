@@ -287,10 +287,7 @@ export const config = {
             .split(',')
             .map((value) => value.trim())
             .filter(Boolean),
-          light: optional(
-            'AI_OPENROUTER_LIGHT_REASONING_MODELS',
-            'liquid/lfm-2.5-2.6b:free,minimax/minimax-m3.1-flash:free',
-          )
+          light: optional('AI_OPENROUTER_LIGHT_REASONING_MODELS', 'liquid/lfm-2.5-2.6b:free')
             .split(',')
             .map((value) => value.trim())
             .filter(Boolean),

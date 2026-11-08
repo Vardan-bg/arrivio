@@ -32,6 +32,7 @@ export class ApiError extends Error {
 type ApiFetchOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
+  signal?: AbortSignal;
   /** Use this token instead of the stored one (e.g. right after sign-in, when
    *  AsyncStorage may not have hydrated yet). */
   token?: string | null;
@@ -46,6 +47,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   try {
     res = await fetch(`${API_URL}${path}`, {
       method: options.method ?? 'GET',
+      signal: options.signal,
       headers: {
         ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -56,9 +58,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     endRequest();
   }
 
-  const json = (await res.json().catch(() => null)) as
-    | { error?: string; code?: string }
-    | null;
+  const json = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
   if (!res.ok) {
     const method = options.method ?? 'GET';
     throw new ApiError(
@@ -89,9 +89,7 @@ export async function apiFetchText(path: string, options: ApiFetchOptions = {}):
     endRequest();
   }
   if (!res.ok) {
-    const json = (await res.json().catch(() => null)) as
-      | { error?: string; code?: string }
-      | null;
+    const json = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
     const method = options.method ?? 'GET';
     throw new ApiError(
       `${method} ${path} → ${json?.error ?? 'request failed'} (HTTP ${res.status})`,

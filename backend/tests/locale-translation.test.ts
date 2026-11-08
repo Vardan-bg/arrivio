@@ -457,3 +457,46 @@ it('rejects an echoed English file from the text-only path', async () => {
     translateLocaleFile(source, 'es', 'Spanish', false, undefined, { values: {} }),
   ).rejects.toThrow('untranslated locale');
 });
+
+it('keeps accepted leaves and passes repair feedback to the next provider', async () => {
+  chat.mockImplementationOnce(async (request) => {
+    await expect(request.validate!(response({ good: '你好', bad: '打开 web' }))).rejects.toThrow(
+      'untranslated Latin words',
+    );
+    const next = request.inputForAttempt!() as { entries: object; repairs: object };
+    expect(next.entries).toEqual({ bad: 'Open web' });
+    expect(next.repairs).toEqual({
+      bad: { previous: '打开 web', issue: 'untranslated Latin words: web' },
+    });
+    const fixed = response({ bad: '打开网页' });
+    await request.validate!(fixed);
+    return fixed;
+  });
+  const result = await translateLocaleFile(
+    { good: 'Hello', bad: 'Open web' },
+    'zh-CN',
+    'Chinese',
+    true,
+  );
+  expect(result.file).toEqual({ good: '你好', bad: '打开网页' });
+  expect(chat).toHaveBeenCalledTimes(1);
+});
+
+it('caps identical validation failures and keeps already accepted strings', async () => {
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  chat.mockResolvedValue(response({ good: '你好', bad: 'Open settings' }));
+  vi.mocked(translateTexts).mockResolvedValue(null);
+  await expect(
+    translateLocaleFile(
+      { good: 'Hello', bad: 'Open settings' },
+      'zh-CN',
+      'Chinese',
+      true,
+      undefined,
+      checkpoint,
+    ),
+  ).rejects.toThrow('locale incomplete');
+  expect(checkpoint.values[pathKey(['good'])]).toBe('你好');
+  expect(checkpoint.values[pathKey(['bad'])]).toBeUndefined();
+  expect(chat).toHaveBeenCalledTimes(3);
+});

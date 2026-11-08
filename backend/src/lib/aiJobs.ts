@@ -5,6 +5,7 @@ import { sql } from '../db';
 import { aiChat } from './ai';
 import {
   translateLocaleFile,
+  LocaleTranslationCancelled,
   type LocaleCheckpoint,
   type LocaleChunkProgress,
   type LocaleTranslator,
@@ -75,8 +76,8 @@ export type AiQuota = { allowed: boolean; used: number; limit: number; retryAt: 
 const QUOTA_WINDOW_DAYS = 7;
 /** Jobs handled per scheduler pass before yielding (bounded work per tick). */
 const MAX_JOBS_PER_PASS = 10;
-/** A 'running' row older than this was left by a crash and is requeued. */
-const STALE_RUNNING_MINUTES = 30;
+/** Activity watchdog is independent of a potentially hours-long queue pass. */
+let lastWorkerActivity = Date.now();
 
 /** Unique, trimmed, non-empty string entries of a request's locale list. */
 export function parseLocaleList(raw: unknown): string[] {
@@ -203,6 +204,7 @@ export async function enqueueLocaleJob(userId: string, input: LocaleJobInput): P
           ...(match.input as Record<string, unknown>),
           useAi: input.useAi !== false,
           force: false,
+          cancelRequested: false,
         };
         const [job] = await tx<AiJob[]>`
           update ai_jobs set status = 'queued', input = ${sql.json(nextInput as never)},
@@ -310,6 +312,7 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
       ?.lastTranslator ?? null;
   const checkpoint = async (currentLocale: string | null) => {
     if (chunkProgress?.lastTranslator) lastTranslator = chunkProgress.lastTranslator;
+    lastWorkerActivity = Date.now();
     const result = {
       progress: {
         completed: Object.keys(files),
@@ -344,6 +347,12 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
         {
           forceCache,
           cache,
+          shouldStop: async () => {
+            const [row] = await sql<
+              { cancel: boolean }[]
+            >`select input->>'cancelRequested' = 'true' as cancel from ai_jobs where id = ${job.id}`;
+            return row?.cancel === true;
+          },
         },
       );
       await saveLanguageResource(locale, translated.file, job.user_id);
@@ -352,6 +361,7 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
       last.meta = translated;
       delete errors[locale];
     } catch (err) {
+      if (err instanceof LocaleTranslationCancelled) throw err;
       errors[locale] = err instanceof Error ? err.message : String(err);
     }
     await checkpoint(null);
@@ -721,7 +731,10 @@ async function finishJob(job: AiJob, log?: FastifyBaseLogger): Promise<void> {
   try {
     const handler = HANDLERS[job.purpose];
     if (!handler) throw new Error(`unknown ai purpose: ${job.purpose}`);
-    const outcome = await handler(job, log);
+    const outcome = await handler(
+      job,
+      log?.child({ jobId: job.id, purpose: job.purpose, scope: job.scope }),
+    );
     await sql`
       update ai_jobs set status = 'done',
         result = ${sql.json(outcome.result as never)},
@@ -731,7 +744,7 @@ async function finishJob(job: AiJob, log?: FastifyBaseLogger): Promise<void> {
       where id = ${job.id}`;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    const failed = job.attempts >= job.max_attempts;
+    const failed = err instanceof LocaleTranslationCancelled || job.attempts >= job.max_attempts;
     await sql`
       update ai_jobs set status = ${failed ? 'failed' : 'queued'},
         error = ${message}, finished_at = ${failed ? new Date() : null}
@@ -743,46 +756,44 @@ async function finishJob(job: AiJob, log?: FastifyBaseLogger): Promise<void> {
   }
 }
 
-/**
- * Requeue 'running' rows that cannot still be running. The default scope is
- * shared by replicas, so it only requeues rows older than
- * STALE_RUNNING_MINUTES (a live replica may own them). Non-default scopes are
- * single-worker by construction (dev/test `JOB_SCOPE`): at startup everything
- * left 'running' belongs to a dead process and is requeued at once — a dev
- * backend restart must not leave the UI polling a stuck job for 30 minutes.
- */
-async function requeueStaleRunningJobs(atStartup = false): Promise<void> {
-  if (atStartup && config.jobScope !== 'default') {
-    // A dev restart is not a failed attempt: requeue and give the job its full
-    // retry budget back, or a long locale run could die after repeated restarts
-    // even though its checkpoint is still resumable.
-    await sql`
-      update ai_jobs set status = 'queued', started_at = null, attempts = 0
-      where status = 'running' and scope = ${config.jobScope}`;
-    return;
-  }
-  await sql`
-    update ai_jobs set status = 'queued', started_at = null
-    where status = 'running' and scope = ${config.jobScope}
-      and started_at < now() - ${STALE_RUNNING_MINUTES} * interval '1 minute'`;
-}
-
 /** Process queued jobs one at a time; returns how many were handled. */
 export async function runAiJobPass(log?: FastifyBaseLogger): Promise<number> {
-  // A crash can leave rows 'running'; requeue them so attempts eventually fail.
-  await requeueStaleRunningJobs();
-  let processed = 0;
-  for (;;) {
-    const job = await claimNextJob();
-    if (!job) break;
-    await finishJob(job, log);
-    processed += 1;
-    if (processed >= MAX_JOBS_PER_PASS) break;
+  // One session lock per scope: a live long job must never be reclaimed by a replica.
+  const connection = await sql.reserve();
+  let locked = false;
+  try {
+    const [row] = await connection<
+      { locked: boolean }[]
+    >`select pg_try_advisory_lock(hashtext('arrivio:ai-worker'), hashtext(${config.jobScope})) as locked`;
+    locked = row.locked;
+    if (!locked) return 0;
+    // Holding the scope lock proves that any running row was orphaned.
+    await sql`update ai_jobs set status = 'queued', started_at = null
+      where status = 'running' and scope = ${config.jobScope}`;
+    let processed = 0;
+    for (;;) {
+      const job = await claimNextJob();
+      if (!job) break;
+      lastWorkerActivity = Date.now();
+      await finishJob(job, log);
+      processed += 1;
+      if (processed >= MAX_JOBS_PER_PASS) break;
+    }
+    return processed;
+  } finally {
+    try {
+      if (locked)
+        await connection`select pg_advisory_unlock(hashtext('arrivio:ai-worker'), hashtext(${config.jobScope}))`;
+    } finally {
+      connection.release();
+    }
   }
-  return processed;
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;
+let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+let heartbeatRunning = false;
+let workerFailed = false;
 let passRunning = false;
 let passQueued = false;
 let listening = false;
@@ -797,8 +808,10 @@ export function startAiJobScheduler(log: FastifyBaseLogger): void {
     passRunning = true;
     try {
       await runAiJobPass(log);
+      workerFailed = false;
       reportHeartbeat('aiJobs');
     } catch (err) {
+      workerFailed = true;
       log.error({ err }, 'ai job pass failed');
       reportHeartbeat('aiJobs', 'fail');
     } finally {
@@ -819,15 +832,31 @@ export function startAiJobScheduler(log: FastifyBaseLogger): void {
   }
   timer = setInterval(() => void tick(), 5000);
   timer.unref?.();
-  // A restart orphaned whatever was running: heal this worker's scope before
-  // the first tick (a job requeued here is claimed on the next pass).
-  void requeueStaleRunningJobs(true).catch((err) =>
-    log.error({ err }, 'startup job requeue failed'),
-  );
+  const heartbeat = async () => {
+    if (heartbeatRunning) return;
+    heartbeatRunning = true;
+    try {
+      await sql`select 1`;
+      const stalled = passRunning && Date.now() - lastWorkerActivity > 10 * 60_000;
+      reportHeartbeat('aiJobs', workerFailed || stalled ? 'fail' : 'ok');
+    } catch (err) {
+      log.error({ err }, 'ai worker heartbeat failed');
+      reportHeartbeat('aiJobs', 'fail');
+    } finally {
+      heartbeatRunning = false;
+    }
+  };
+  heartbeatTimer = setInterval(() => void heartbeat(), 30_000);
+  heartbeatTimer.unref?.();
+  void heartbeat();
   void tick();
 }
 
 export function stopAiJobScheduler(): void {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
   if (timer) {
     clearInterval(timer);
     timer = null;

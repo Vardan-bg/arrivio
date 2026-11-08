@@ -10,7 +10,7 @@ import {
   setLanguageEnabled,
   unpublishLanguageResource,
 } from '@/lib/api/seo-admin';
-import { waitForAiJob } from '@/lib/api/ai';
+import { waitForAiJob, getLatestLocaleJob, stopLocaleJob } from '@/lib/api/ai';
 import { copyText } from '@/lib/clipboard';
 
 jest.mock('react-i18next', () => ({
@@ -55,7 +55,11 @@ jest.mock('@/contexts/locale', () => ({
 }));
 jest.mock('@/lib/i18n/href', () => ({ lhref: (path: string) => `/en${path}` }));
 jest.mock('@/lib/clipboard', () => ({ copyText: jest.fn() }));
-jest.mock('@/lib/api/ai', () => ({ waitForAiJob: jest.fn() }));
+jest.mock('@/lib/api/ai', () => ({
+  waitForAiJob: jest.fn(),
+  getLatestLocaleJob: jest.fn(),
+  stopLocaleJob: jest.fn(),
+}));
 jest.mock('@/lib/api/seo-admin', () => ({
   ...jest.requireActual('@/lib/api/seo-admin'),
   addLanguage: jest.fn(),
@@ -71,6 +75,8 @@ jest.mock('@/lib/api/seo-admin', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(getLatestLocaleJob).mockReset().mockResolvedValue(null);
+  jest.mocked(stopLocaleJob).mockResolvedValue(undefined);
   jest.mocked(setLanguageEnabled).mockReset().mockResolvedValue(undefined);
   jest.mocked(unpublishLanguageResource).mockReset().mockResolvedValue(undefined);
   jest.mocked(getLanguageResourceData).mockResolvedValue({ common: { hello: 'Hello' } });
@@ -399,4 +405,34 @@ it('reveals the add form on demand and closes it after a successful add', async 
     rtl: false,
   });
   expect(ui.queryByLabelText('English name')).toBeNull();
+});
+
+it('restores a running translation with partial errors and supports stopping after refresh', async () => {
+  jest.mocked(getLatestLocaleJob).mockResolvedValue({
+    id: 'existing-job',
+    purpose: 'translate.locales',
+    status: 'running',
+    result: {
+      progress: {
+        currentLocale: 'hy',
+        stringsDone: 17,
+        stringsTotal: 50,
+        completed: [],
+        errors: { 'zh-CN': 'repeated validation failures' },
+      },
+    },
+    error: null,
+    provider: null,
+    model: null,
+    attempts: 1,
+    locales: 2,
+    createdAt: '',
+    startedAt: '',
+    finishedAt: null,
+  });
+  const view = await render(<SeoAdminScreen section="languages" />);
+  await view.findByText(/17\/50 strings/);
+  expect(view.getByText(/repeated validation failures/)).toBeTruthy();
+  fireEvent.press(view.getByText('Stop translation'));
+  await waitFor(() => expect(stopLocaleJob).toHaveBeenCalledWith('existing-job'));
 });

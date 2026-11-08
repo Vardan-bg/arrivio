@@ -16,7 +16,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useLocale } from '@/contexts/locale';
 import { useTheme } from '@/hooks/use-theme';
-import { waitForAiJob } from '@/lib/api/ai';
+import { waitForAiJob, getLatestLocaleJob, stopLocaleJob, type AiJob } from '@/lib/api/ai';
 import {
   addLanguage,
   getLanguageResourceData,
@@ -55,7 +55,14 @@ export function AdminLanguageManager() {
   >(null);
   const [failed, setFailed] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [latestJob, setLatestJob] = useState<AiJob | null>(null);
+  const [jobReadError, setJobReadError] = useState(false);
+  const [observedAt, setObservedAt] = useState(0);
+  const [stopping, setStopping] = useState(false);
   const operationLock = useRef(false);
+  const mounted = useRef(true);
+  const watchingJob = useRef(false);
+  const completedSignature = useRef('');
   const [addOpen, setAddOpen] = useState(false);
   const [lang, setLang] = useState({ code: '', english: '', native: '', flag: '', rtl: false });
 
@@ -78,6 +85,73 @@ export function AdminLanguageManager() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadResources().catch(() => {});
   }, [loadResources]);
+
+  useEffect(() => {
+    mounted.current = true;
+    let disposed = false;
+    let reading = false;
+    let lastReadAt = 0;
+    let active = true;
+    const refresh = async () => {
+      if (reading || watchingJob.current || Date.now() - lastReadAt < (active ? 5000 : 30000))
+        return;
+      lastReadAt = Date.now();
+      reading = true;
+      try {
+        const job = await getLatestLocaleJob();
+        active = job?.status === 'running' || job?.status === 'queued';
+        if (!disposed) {
+          setLatestJob(job);
+          setObservedAt(Date.now());
+          setJobReadError(false);
+          const progress = job?.result?.progress as
+            { completed?: string[]; errors?: Record<string, string> } | undefined;
+          setFailed(Object.keys(progress?.errors ?? {}));
+          const signature = `${job?.id}:${progress?.completed?.join(',')}`;
+          if (progress?.completed?.length && signature !== completedSignature.current) {
+            completedSignature.current = signature;
+            await loadResources();
+          }
+        }
+      } catch {
+        active = true;
+        if (!disposed) setJobReadError(true);
+      } finally {
+        reading = false;
+      }
+    };
+    void refresh();
+    const interval = setInterval(() => void refresh(), 5000);
+    return () => {
+      disposed = true;
+      mounted.current = false;
+      clearInterval(interval);
+    };
+  }, [loadResources]);
+  const jobRunning = latestJob?.status === 'running' || latestJob?.status === 'queued';
+  const jobProgress = latestJob?.result?.progress as
+    | {
+        currentLocale?: string;
+        stringsDone?: number;
+        stringsTotal?: number;
+        completed?: string[];
+        errors?: Record<string, string>;
+        lastFailure?: { provider: string; reason: string };
+        updatedAt?: string;
+      }
+    | undefined;
+  async function stopGeneration() {
+    if (!latestJob || stopping) return;
+    setStopping(true);
+    try {
+      await stopLocaleJob(latestJob.id);
+      setMessage(t('admin.translationStopping'));
+    } catch {
+      setMessage(t('common.error'));
+    } finally {
+      setStopping(false);
+    }
+  }
 
   const resourceByCode = new Map(resources.map((resource) => [resource.code, resource]));
   const rows = allLanguages.map((language) => {
@@ -129,7 +203,7 @@ export function AdminLanguageManager() {
   const allVisibleSelected =
     visibleCodes.length > 0 && visibleCodes.every((code) => selected.includes(code));
   const hiddenSelected = selectedRows.filter((row) => !visibleCodes.includes(row.code)).length;
-  const busy = operation !== null || resourceLoading || resourceError;
+  const busy = operation !== null || resourceLoading || resourceError || jobRunning;
   const nameOf = (code: string) =>
     allLanguages.find((language) => language.code === code)?.nativeName ?? code;
 
@@ -156,7 +230,21 @@ export function AdminLanguageManager() {
     try {
       const jobId = await requestLocaleTranslations(eligible, useAi, force);
       setMessage(t('admin.translateQueued'));
-      const job = await waitForAiJob(jobId, { timeoutMs: 45 * 60 * 1000 });
+      setLatestJob(await getLatestLocaleJob());
+      watchingJob.current = true;
+      const job = await waitForAiJob(jobId, {
+        intervalMs: 5000,
+        onUpdate: (update) => {
+          if (!mounted.current) return;
+          setLatestJob(update);
+          setObservedAt(Date.now());
+          const progress = update.result?.progress as
+            { errors?: Record<string, string> } | undefined;
+          setFailed(Object.keys(progress?.errors ?? {}));
+        },
+        timeoutMs: Number.POSITIVE_INFINITY,
+        stopped: () => !mounted.current,
+      });
       const result = (job.result ?? {}) as {
         files?: Record<string, unknown>;
         errors?: Record<string, string>;
@@ -188,9 +276,10 @@ export function AdminLanguageManager() {
           .filter(Boolean)
           .join(' · ') || t('common.notFound'),
       );
-    } catch {
-      setMessage(t('common.error'));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : t('common.error'));
     } finally {
+      watchingJob.current = false;
       finish();
     }
   }
@@ -573,6 +662,62 @@ export function AdminLanguageManager() {
             >
               {t('admin.languageLoadError')}
             </ThemedText>
+          ) : null}
+          {jobReadError ? (
+            <ThemedText style={{ color: theme.danger }}>
+              {t('admin.translationStatusUnavailable')}
+            </ThemedText>
+          ) : null}
+          {latestJob ? (
+            <View accessibilityLiveRegion="polite" style={{ gap: Spacing.two }}>
+              <ThemedText>
+                {t('admin.translationJobStatus', {
+                  status: latestJob.status,
+                  locale: jobProgress?.currentLocale ?? '—',
+                  done: jobProgress?.stringsDone ?? 0,
+                  total: jobProgress?.stringsTotal ?? 0,
+                  completed: jobProgress?.completed?.length ?? 0,
+                  languages: latestJob.locales,
+                })}
+              </ThemedText>
+              {jobProgress?.updatedAt ? (
+                <ThemedText type="small">
+                  {t('admin.translationUpdatedAt', {
+                    time: new Date(jobProgress.updatedAt).toLocaleTimeString(),
+                  })}
+                </ThemedText>
+              ) : null}
+              {jobRunning &&
+              jobProgress?.updatedAt &&
+              observedAt - Date.parse(jobProgress.updatedAt) > 3 * 60_000 ? (
+                <ThemedText style={{ color: theme.danger }}>
+                  {t('admin.translationNoProgress')}
+                </ThemedText>
+              ) : null}
+              {latestJob.error ? (
+                <ThemedText style={{ color: theme.danger }}>
+                  {latestJob.error.slice(0, 500)}
+                </ThemedText>
+              ) : null}
+              {jobProgress?.lastFailure ? (
+                <ThemedText type="small">
+                  {jobProgress.lastFailure.provider}: {jobProgress.lastFailure.reason}
+                </ThemedText>
+              ) : null}
+              {Object.entries(jobProgress?.errors ?? {}).map(([code, reason]) => (
+                <ThemedText key={code} type="small" style={{ color: theme.danger }}>
+                  {nameOf(code)}: {reason.slice(0, 400)}
+                </ThemedText>
+              ))}
+              {jobRunning ? (
+                <Button
+                  title={t('admin.stopTranslation')}
+                  variant="secondary"
+                  disabled={stopping}
+                  onPress={() => void stopGeneration()}
+                />
+              ) : null}
+            </View>
           ) : null}
           {message ? (
             <ThemedText accessibilityLiveRegion="polite" type="small">

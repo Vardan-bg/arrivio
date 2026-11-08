@@ -1475,7 +1475,13 @@
     "selectForBulk": "Select languages for bulk actions",
     "languageBulkEligibility": "Generate includes enabled languages; Publish includes enabled drafts.",
     "editorialIndexingAll": "Include editorial articles in search",
-    "editorialIndexingHint": "Apply to existing articles and set the default for future imports. Individual articles can still be controlled below."
+    "editorialIndexingHint": "Apply to existing articles and set the default for future imports. Individual articles can still be controlled below.",
+    "translationStopping": "Stop requested. Saved progress will be kept; the current request may take up to a minute to finish.",
+    "translationStatusUnavailable": "Could not refresh translation status. The server may still be working.",
+    "translationJobStatus": "Translation: {{status}} · {{locale}} · {{done}}/{{total}} strings · {{completed}}/{{languages}} languages ready",
+    "stopTranslation": "Stop translation",
+    "translationUpdatedAt": "Last server update: {{time}}",
+    "translationNoProgress": "No server progress for over three minutes. You can stop and resume without losing saved strings."
   },
   "org": {
     "statusBadge": "Not confirmed",

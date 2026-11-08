@@ -9,19 +9,27 @@ import {
   parseLocaleList,
   type AiJob,
 } from '../lib/aiJobs';
+import { sql } from '../db';
 import { isAdmin } from '../lib/orgs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Client-facing job shape: the raw input stays backend-only; the locale
  *  count is derived so a status banner can say "for N languages". */
-function clientJob(job: AiJob) {
+function clientJob(job: AiJob, summary = false) {
+  const result = job.result as { files?: Record<string, unknown> } | null;
   const input = (job.input ?? {}) as { locales?: unknown };
   return {
     id: job.id,
     purpose: job.purpose,
     status: job.status,
-    result: job.result,
+    result:
+      summary && result?.files
+        ? {
+            ...result,
+            files: Object.fromEntries(Object.keys(result.files).map((code) => [code, true])),
+          }
+        : job.result,
     error: job.error,
     provider: job.provider,
     model: job.model,
@@ -40,6 +48,22 @@ function clientJob(job: AiJob) {
  * today, chat and more later); the requester polls until the job is done.
  */
 export async function aiJobRoutes(app: FastifyInstance) {
+  app.post<{ Params: { id: string } }>(
+    '/api/ai/jobs/:id/stop',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!UUID_RE.test(request.params.id)) return reply.code(404).send({ error: 'not_found' });
+      const job = await getAiJob(request.params.id);
+      if (!job || job.purpose !== AI_LOCALES_PURPOSE)
+        return reply.code(404).send({ error: 'not_found' });
+      if (!(await isAdmin(request.userId))) return reply.code(403).send({ error: 'forbidden' });
+      await sql`update ai_jobs set input = jsonb_set(input, '{cancelRequested}', 'true'::jsonb),
+        status = case when status = 'queued' then 'failed' else status end,
+        error = 'cancelled by user'
+        where id = ${job.id} and status in ('queued', 'running')`;
+      return { ok: true };
+    },
+  );
   /** Newest entity-translation job for an org/queue (the "generating" marker). */
   app.get<{ Querystring: { entity?: string; id?: string; purpose?: string } }>(
     '/api/ai/jobs',
@@ -48,7 +72,7 @@ export async function aiJobRoutes(app: FastifyInstance) {
       if (request.query.purpose === AI_LOCALES_PURPOSE) {
         if (!(await isAdmin(request.userId))) return reply.code(403).send({ error: 'forbidden' });
         const job = await getLatestLocaleJob();
-        return { job: job ? clientJob(job) : null };
+        return { job: job ? clientJob(job, true) : null };
       }
       const { entity, id } = request.query;
       if ((entity !== 'org' && entity !== 'queue') || typeof id !== 'string' || !UUID_RE.test(id)) {

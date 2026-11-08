@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "9f056481b7e1b843a2bcb6c055bee1cbfb4b9ff372ef1afca39545838706fe61",
-  "contentRevision": "8e578fc42ee137514e66e430f913369d246b2e4416e114eb0db9552ad4591333",
+  "sourceRevision": "022fdd5a7794fce2e2536a44184820032be262b5ed4ccf8536e6468f7322efc4",
+  "contentRevision": "35dab4502165b03500806a737a5cf4abbb0c034b535086aced2626e2a6f91963",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -1362,6 +1362,9 @@
         },
         {
           "text": "System health is a separate section for operational signals: endpoint and worker checks, production issues, deployment results, server capacity and the age of the last verified backup. The checks panel highlights alerts first; choose Show all to inspect passing checks too. Storage headroom is an estimate, not a billing meter. A stale or missing report is not evidence that services are healthy, and provider access alone does not prove that customer notifications or other actions were delivered."
+        },
+        {
+          "text": "Languages shows the current translation job, completed languages, saved string counts and reasons for incomplete languages. Status refreshes while the page is open and reconnects after reopening it. Stop translation requests a stop after the active request; already saved strings and drafts remain available. Retrying the same language selection without Force regenerate can resume a failed job from its saved progress. Publishing remains a separate action."
         }
       ],
       "outcome": "Use the platform workspace section matching the task.",
@@ -1372,8 +1375,11 @@
       ],
       "labels": {},
       "evidence": [
+        "backend/src/lib/aiJobs.ts",
+        "backend/src/lib/locale-translation.ts",
         "backend/src/lib/service-monitoring.ts",
         "backend/src/routes/admin.ts",
+        "backend/src/routes/ai-jobs.ts",
         "backend/src/routes/pricing.ts",
         "scripts/service-monitoring.mjs",
         "src/app/[locale]/(app)/admin/[section].tsx",
@@ -1391,6 +1397,7 @@
         "src/components/platform-admin-page.tsx",
         "src/lib/admin-routes.ts",
         "src/lib/api/admin.ts",
+        "src/lib/api/ai.ts",
         "supabase/migrations/20261107000500_admin_payment_country.sql",
         "supabase/migrations/20261108000400_subscription_discount_policies.sql"
       ]

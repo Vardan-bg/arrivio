@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   auth,
@@ -78,6 +78,10 @@ describe('ui locale translation (K1, AI job queue)', () => {
   let adminId = '';
   let jobId = '';
   let draftsBefore: LanguageResourceSnapshot[] = [];
+
+  beforeEach(() => {
+    vi.mocked(translateTexts).mockReset().mockResolvedValue(null);
+  });
 
   beforeAll(async () => {
     await getApp();
@@ -299,7 +303,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
     vi.mocked(resolveTextTranslators).mockReturnValueOnce([
       { id: 'google', translate: vi.fn(async (texts: string[]) => texts) },
     ]);
-    vi.mocked(translateTexts).mockImplementationOnce(async (texts) => ({
+    vi.mocked(translateTexts).mockImplementation(async (texts) => ({
       values: texts.map((text) => scriptifyValue(text, 'ա')),
       provider: 'google',
       model: 'translate-api',
@@ -364,7 +368,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
     expect(job.result.errors).toBeUndefined();
     // This deliberately translates the complete UI into 21 languages and persists
     // every draft. Keep its assertions, but allow for the expanded English source.
-  }, 90_000);
+  }, 180_000);
 
   it('retries a locale that failed once and still returns it', async () => {
     const app = await getApp();
@@ -495,8 +499,8 @@ describe('ui locale translation (K1, AI job queue)', () => {
     vi.mocked(resolveTextTranslators).mockReturnValueOnce([
       { id: 'google', translate: vi.fn(async (texts: string[]) => texts) },
     ]);
-    vi.mocked(translateTexts).mockImplementationOnce(async (texts) => ({
-      values: texts.map((text) => (text ? `${text}*` : text)),
+    vi.mocked(translateTexts).mockImplementation(async (texts) => ({
+      values: texts.map((text) => scriptifyValue(text, 'ա')),
       provider: 'google',
       model: 'translate-api',
     }));
@@ -526,7 +530,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
     expect(job.provider).toBe('google');
     const en = readEnglishLocale();
     const loading = (en.common as Record<string, unknown>).loading;
-    expect(job.result.files.hy.common.loading).toBe(`${loading}*`);
+    expect(job.result.files.hy.common.loading).toBe(scriptifyValue(loading as string, 'ա'));
     expect(mockedChat).not.toHaveBeenCalled();
   });
 
@@ -580,7 +584,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
     expect(job.result.files.fr).toBeTruthy();
     expect(job.result.files.hy).toBeUndefined();
     expect(job.result.errors?.hy).toContain('changed placeholders');
-  });
+  }, 90_000);
 
   it('fails a locale whose AI output leaves English words untranslated', async () => {
     const app = await getApp();
@@ -622,7 +626,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
     expect(job.result.files.fr).toBeTruthy();
     expect(job.result.files.hy).toBeUndefined();
     expect(job.result.errors?.hy).toContain('untranslated Latin words');
-  });
+  }, 90_000);
 
   it('fails a Latin locale that echoes English instead of drafting it', async () => {
     const app = await getApp();

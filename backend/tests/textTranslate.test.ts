@@ -10,6 +10,7 @@ vi.mock('../src/config', () => ({ config: { textTranslate: textTranslateConfig }
 
 import {
   createAzureTranslator,
+  clearTextTranslationCooldowns,
   createGoogleTranslator,
   translateTexts,
 } from '../src/lib/textTranslate';
@@ -22,6 +23,7 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 afterEach(() => {
+  clearTextTranslationCooldowns();
   vi.unstubAllGlobals();
 });
 
@@ -355,4 +357,18 @@ describe('text translation chain', () => {
     expect(result).toMatchObject({ provider: 'azure', model: 'translate-api' });
     expect(result?.values).toEqual(['Paso {{number}}']);
   });
+});
+
+it('stops before a text API request without falling through to another service', async () => {
+  textTranslateConfig.googleApiKey = 'g';
+  textTranslateConfig.azureKey = 'a';
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  const stop = new Error('stop requested');
+  await expect(
+    translateTexts(['Hello'], 'en', 'zh-CN', undefined, undefined, async () => {
+      throw stop;
+    }),
+  ).rejects.toBe(stop);
+  expect(fetchMock).not.toHaveBeenCalled();
 });

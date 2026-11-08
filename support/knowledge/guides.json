@@ -1304,7 +1304,11 @@
         "backend/src/routes/admin.ts",
         "src/components/admin-service-monitoring.tsx",
         "backend/src/lib/service-monitoring.ts",
-        "scripts/service-monitoring.mjs"
+        "scripts/service-monitoring.mjs",
+        "src/lib/api/ai.ts",
+        "backend/src/routes/ai-jobs.ts",
+        "backend/src/lib/aiJobs.ts",
+        "backend/src/lib/locale-translation.ts"
       ],
       "steps": [
         {
@@ -1324,6 +1328,9 @@
         },
         {
           "text": "System health is a separate section for operational signals: endpoint and worker checks, production issues, deployment results, server capacity and the age of the last verified backup. The checks panel highlights alerts first; choose Show all to inspect passing checks too. Storage headroom is an estimate, not a billing meter. A stale or missing report is not evidence that services are healthy, and provider access alone does not prove that customer notifications or other actions were delivered."
+        },
+        {
+          "text": "Languages shows the current translation job, completed languages, saved string counts and reasons for incomplete languages. Status refreshes while the page is open and reconnects after reopening it. Stop translation requests a stop after the active request; already saved strings and drafts remain available. Retrying the same language selection without Force regenerate can resume a failed job from its saved progress. Publishing remains a separate action."
         }
       ],
       "outcome": "Use the platform workspace section matching the task.",

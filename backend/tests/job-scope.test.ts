@@ -93,4 +93,48 @@ describe('ai job scope isolation', () => {
 
     await sql`delete from ai_jobs where id in ${sql([foreign.id, own.id])}`;
   });
+  it('does not reclaim an old live job and resumes an orphan from its saved checkpoint', async () => {
+    const connection = await sql.reserve();
+    await connection`select pg_advisory_lock(hashtext('arrivio:ai-worker'), hashtext(${config.jobScope}))`;
+    const job = await enqueueAiJob({
+      userId,
+      purpose: 'translate.locales',
+      input: {
+        locales: ['hy'],
+        localeCheckpoint: {
+          source: { title: 'Hello', subtitle: 'Goodbye' },
+          locales: { hy: { values: { '["title"]': 'Բարեւ' } } },
+        },
+      },
+    });
+    mockedChat.mockClear();
+    await sql`update ai_jobs set status = 'running', started_at = now() - interval '2 hours' where id = ${job.id}`;
+    try {
+      expect(await runAiJobPass()).toBe(0);
+      expect((await getAiJob(job.id))?.status).toBe('running');
+    } finally {
+      await connection`select pg_advisory_unlock(hashtext('arrivio:ai-worker'), hashtext(${config.jobScope}))`;
+      connection.release();
+    }
+    // No owner remains; the next pass recovers immediately, preserving progress.
+    expect(await runAiJobPass()).toBe(1);
+    expect((await getAiJob(job.id))?.status).toBe('done');
+    expect((mockedChat.mock.calls[0][0].input as { entries: object }).entries).toEqual({
+      subtitle: 'Goodbye',
+    });
+    await sql`delete from ai_jobs where id = ${job.id}`;
+  });
+  it('stops a cancelled locale without consuming all retries', async () => {
+    const job = await enqueueAiJob({
+      userId,
+      purpose: 'translate.locales',
+      input: { locales: ['hy'], cancelRequested: true },
+    });
+    await runAiJobPass();
+    const stopped = await getAiJob(job.id);
+    expect(stopped?.status).toBe('failed');
+    expect(stopped?.error).toBe('cancelled by user');
+    expect(stopped?.attempts).toBe(1);
+    await sql`delete from ai_jobs where id = ${job.id}`;
+  });
 });

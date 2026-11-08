@@ -15,8 +15,52 @@ export type TextTranslatorId = 'google' | 'azure';
 export type TextTranslator = {
   id: TextTranslatorId;
   /** Translate each text; same order and count returned (empties preserved). */
-  translate(texts: string[], from: string, to: string): Promise<string[]>;
+  translate(
+    texts: string[],
+    from: string,
+    to: string,
+    beforeRequest?: () => Promise<void>,
+  ): Promise<string[]>;
 };
+
+class TextTranslationControlError extends Error {
+  constructor(readonly original: unknown) {
+    super('translation control interrupted');
+  }
+}
+async function checkControl(callback?: () => Promise<void>) {
+  try {
+    await callback?.();
+  } catch (error) {
+    throw new TextTranslationControlError(error);
+  }
+}
+const textCooldowns = new Map<string, number>();
+export function clearTextTranslationCooldowns(): void {
+  textCooldowns.clear();
+}
+function rememberQuota(provider: string, response: Response, body: string) {
+  if (
+    response.status !== 429 &&
+    !(response.status === 403 && /quota|limitExceeded|dailyLimit/i.test(body))
+  )
+    return;
+  const retry = response.headers.get('retry-after');
+  let delay = retry
+    ? Number.isFinite(Number(retry))
+      ? Number(retry) * 1000
+      : Date.parse(retry) - Date.now()
+    : 60_000;
+  if (!retry && /daily|per.day/i.test(body)) {
+    const next = new Date();
+    next.setUTCHours(24, 0, 0, 0);
+    delay = next.getTime() - Date.now();
+  }
+  textCooldowns.set(
+    provider,
+    Date.now() + Math.max(1000, Math.min(86400000, Number.isFinite(delay) ? delay : 60000)),
+  );
+}
 
 const REQUEST_TIMEOUT_MS = 60_000;
 const MAX_ITEMS = 100;
@@ -194,10 +238,11 @@ async function translateAll(
 
 export const createGoogleTranslator = (apiKey: string): TextTranslator => ({
   id: 'google',
-  async translate(texts, from, to) {
+  async translate(texts, from, to, beforeRequest) {
     try {
       return await translateAll(texts, (subset) =>
         translatePreservingPlaceholders(subset, async (masked, html) => {
+          await checkControl(beforeRequest);
           const res = await fetch(
             `https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(apiKey)}`,
             {
@@ -214,6 +259,7 @@ export const createGoogleTranslator = (apiKey: string): TextTranslator => ({
           );
           if (!res.ok) {
             const body = await res.text().catch(() => '');
+            rememberQuota('google', res, body);
             throw new Error(`HTTP ${res.status} ${body.slice(0, 200)}`);
           }
           const data = (await res.json()) as {
@@ -225,6 +271,7 @@ export const createGoogleTranslator = (apiKey: string): TextTranslator => ({
         }),
       );
     } catch (err) {
+      if (err instanceof TextTranslationControlError) throw err;
       const message = err instanceof Error ? err.message : String(err);
       throw new Error(message.startsWith('google:') ? message : `google: ${message}`);
     }
@@ -233,7 +280,7 @@ export const createGoogleTranslator = (apiKey: string): TextTranslator => ({
 
 export const createAzureTranslator = (apiKey: string, region: string): TextTranslator => ({
   id: 'azure',
-  async translate(texts, from, to) {
+  async translate(texts, from, to, beforeRequest) {
     try {
       return await translateAll(texts, (subset) =>
         translatePreservingPlaceholders(subset, async (masked, html) => {
@@ -243,6 +290,7 @@ export const createAzureTranslator = (apiKey: string, region: string): TextTrans
             to: providerCode(AZURE_CODES, to),
             ...(html ? { textType: 'html' } : {}),
           });
+          await checkControl(beforeRequest);
           const res = await fetch(
             `https://api.cognitive.microsofttranslator.com/translate?${params.toString()}`,
             {
@@ -258,6 +306,7 @@ export const createAzureTranslator = (apiKey: string, region: string): TextTrans
           );
           if (!res.ok) {
             const body = await res.text().catch(() => '');
+            rememberQuota('azure', res, body);
             throw new Error(`HTTP ${res.status} ${body.slice(0, 200)}`);
           }
           const rows = (await res.json()) as { translations?: { text?: string }[] }[];
@@ -265,6 +314,7 @@ export const createAzureTranslator = (apiKey: string, region: string): TextTrans
         }),
       );
     } catch (err) {
+      if (err instanceof TextTranslationControlError) throw err;
       const message = err instanceof Error ? err.message : String(err);
       throw new Error(message.startsWith('azure:') ? message : `azure: ${message}`);
     }
@@ -299,16 +349,23 @@ export async function translateTexts(
   to: string,
   log?: FastifyBaseLogger,
   onProviderStart?: (provider: TextTranslatorId) => void | Promise<void>,
+  beforeRequest?: () => Promise<void>,
 ): Promise<TextTranslationResult | null> {
   const translators = resolveTextTranslators();
   if (translators.length === 0) return null;
   const failures: string[] = [];
   for (const translator of translators) {
+    const retryAt = textCooldowns.get(translator.id) ?? 0;
+    if (retryAt > Date.now()) {
+      failures.push(`${translator.id}: cooling down until ${new Date(retryAt).toISOString()}`);
+      continue;
+    }
     await onProviderStart?.(translator.id);
     try {
-      const values = await translator.translate(texts, from, to);
+      const values = await translator.translate(texts, from, to, beforeRequest);
       return { values, provider: translator.id, model: 'translate-api' };
     } catch (err) {
+      if (err instanceof TextTranslationControlError) throw err.original;
       const message = err instanceof Error ? err.message : String(err);
       failures.push(message);
       log?.warn({ provider: translator.id, err: message }, 'text translate provider failed');
