@@ -3497,5 +3497,14 @@
       "requested": "Requested",
       "pending": "Pending"
     }
+  },
+  "firstVisit": {
+    "title": "What brings you here?",
+    "description": "Choose how you'd like to get started.",
+    "organize": "Create a queue or event",
+    "organizerHint": "Sign up as an organizer to welcome guests and manage attendance.",
+    "participate": "Sign up as a participant",
+    "participantHint": "Join queues, book a time and register for events.",
+    "later": "Explore for now"
   }
 }

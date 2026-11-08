@@ -26,16 +26,16 @@
       "note": "Verified Book now links to the locale-specific booking form; service/date/time selection, final booking submission and post-success redirect are unchanged."
     },
     "app-overview": {
-      "revision": "1060f753a8200a6d3f27c978574532383ae080a833146e25d908995bff7fc1a7",
-      "note": "Reviewed the health dashboard changes; admin monitoring presentation does not alter the product purpose or customer and organizer workflows."
+      "revision": "bb1b960b209d4a7cb7276d9ec4f54d09e0143cabf97b4a362d0c69aa747dbe38",
+      "note": "Reviewed final welcome dialog and English copy; nine regressions verify first-display persistence, auth exclusion, async cancellation and localized signup links."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "bd5a1679f61e9488e0ded07300f082e1c5ffec7ff829deec2403ce8cc4358f7c",
-      "note": "Reviewed final shutdown lifecycle, including an already-closed HTTP transport: roles, operator guidance and normal subscription/reconnect behavior remain accurate; no guide text change."
+      "revision": "8a40367239fd404b8163c28606c9d5625127e332bff1ddfe447cfc0903de1d50",
+      "note": "Reviewed corrected welcome copy and both signup destinations; owner registration sets owner role, participant registration keeps the user role."
     },
     "account-and-booking": {
       "revision": "da75901b28433c0e7cc443b1c91de491c0f76b841287e04d8c90913d26c5c14a",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "329d096346e84e3d193670e126929b5a2d0afd9a2d3c83d9da531bea1b216193",
-    "note": "Reviewed code-review follow-up: tests now await the client close event, and backend unit CI includes both transport shutdown regressions. No production runtime, permissions, user workflow or guide-content changes."
+    "revision": "6f9d3575dc2846d2c9541825817dac780566638534f2c45c3cfc2e4df71252f7",
+    "note": "Reviewed full first-visit diff: anonymous home-only prompt, immediate device marker, responsive modal, dismissal and localized registration links. Other workflows and published locale lifecycle unchanged."
   }
 }
