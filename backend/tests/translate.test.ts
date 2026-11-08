@@ -735,6 +735,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
       payload: { locales: ['hy'], useAi: true },
     });
     const { jobId } = res.json() as { jobId: string };
+    await sql`update ai_jobs set input = input || ${sql.json({ localeCheckpoint: { source: { greeting: 'Hello' }, locales: {} } })} where id = ${jobId}`;
     await runAiJobPass();
     const status = await app.inject({
       method: 'GET',
