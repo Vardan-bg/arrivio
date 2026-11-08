@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "329d096346e84e3d193670e126929b5a2d0afd9a2d3c83d9da531bea1b216193",
-    "note": "Reviewed code-review follow-up: tests now await the client close event, and backend unit CI includes both transport shutdown regressions. No production runtime, permissions, user workflow or guide-content changes."
+    "revision": "225a39705cff1d4444efb144c4ee17fd3b8735c94a9d2ee195f9950c063badd1",
+    "note": "Reviewed Expo SDK 57 patch-only dependency alignment; no routes, permissions, UI flows or support procedures changed. Device acceptance remains separate."
   }
 }

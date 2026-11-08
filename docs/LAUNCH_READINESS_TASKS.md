@@ -462,7 +462,7 @@ signed callback delivery remain open. See
 ## O12 — Observability, backups, restore drill
 
 **Implementation status (Sentry, HTTP monitors and encrypted backups live;
-worker-alert routing still pending).** Sentry is
+worker alerts and a bounded outage drill verified).** Sentry is
 wired for the app (`src/lib/sentry.ts`, root-layout wrap, Expo plugin) and the
 API (`backend/src/lib/sentry.ts`, Fastify integration, unhandled-rejection
 capture, shutdown flush); both use the shared PII scrubber
@@ -548,7 +548,7 @@ Authorization headers or that personal-only offers permit commercial use.
 
 **Prepared 2026-11-08:** Application checks runs on PRs, main pushes and manual
 dispatch. Client: npm ci + npm run check. Backend: pnpm 10.22.0 frozen install,
-typecheck and the existing seven-file unit subset (91 tests passed locally with
+typecheck and the eight-file unit subset (93 tests passed locally with
 an unavailable database URL). Both use Node 22, read-only repository permissions
 and no production secrets; superseded check runs are cancelled.
 
@@ -694,6 +694,8 @@ SHA-256; `public/_headers` was missing and is now present.
 ---
 
 ## O16 — Expo SDK 57 tooling/dependency upgrade
+
+**Rechecked 2026-11-08:** SDK 57 patch dependencies aligned to Expo 57.0.32; expo-doctor 21/21. Live deep-link check still reports the Apple Team ID placeholder and missing Play signing fingerprint. No native build or device acceptance is inferred.
 
 **Status: dependency/tooling done 2026-10-31; native device boot still requires
 a build (O17).** `expo` 57.0.31, RN 0.86.3, Expo packages aligned by
