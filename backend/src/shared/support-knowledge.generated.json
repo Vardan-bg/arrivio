@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "225a39705cff1d4444efb144c4ee17fd3b8735c94a9d2ee195f9950c063badd1",
-  "contentRevision": "b34d5270bdad7755cd78f987b67aa6255b2ea2ffd63dc62fb9bf64c2cb86d0c9",
+  "sourceRevision": "227cc644d0756d50ed2f078b20440c407b9925912556e3f9e63c6ce56a2d7f77",
+  "contentRevision": "6a97d855bb851b5482f42a3c91584776a6347f0f1128df7fe5b3f5c7bdc4f628",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -576,6 +576,9 @@
         },
         {
           "text": "How attnd.io works explains the organizer, visitor and staff workplaces with an isolated appointment or event example. The example creates no real registration, message or print job. New owner items open Preparation & launch, with real configuration checks and the next action."
+        },
+        {
+          "text": "On the first anonymous visit to the home page, a welcome dialog offers organizer registration or participant registration. On small screens it appears at the bottom. Close it, tap outside it or choose Explore for now to continue browsing; the first display is remembered on this device immediately, even if the page is closed without choosing an action. Signed-in visitors do not see this dialog."
         }
       ],
       "outcome": "What would you like to use it for?",
@@ -598,6 +601,7 @@
         "src/components/button.tsx",
         "src/components/cookie-confirmation.tsx",
         "src/components/editorial-feed.tsx",
+        "src/components/first-visit-dialog.tsx",
         "src/components/location-chip.tsx",
         "src/components/process-guide.tsx",
         "src/components/region-confirmation.tsx",

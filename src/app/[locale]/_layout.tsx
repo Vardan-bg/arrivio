@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
+import { FirstVisitDialog } from '@/components/first-visit-dialog';
 import { BottomTabs } from '@/components/bottom-tabs';
 import { HeaderLeft } from '@/components/header-left';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
@@ -86,6 +87,7 @@ export default function LocaleLayout() {
   const tree = (
     <View style={{ flex: 1 }}>
       {isAction ? <NoIndexHead /> : null}
+      <FirstVisitDialog locale={locale} eligible={isHome} />
       <View style={{ flex: 1 }}>
         <Stack
           screenOptions={{
