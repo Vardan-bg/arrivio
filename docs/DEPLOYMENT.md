@@ -527,7 +527,8 @@ is In production, and a complete sign-in with the existing production administra
 returned to System health. The identity linked to the existing admin; permissions
 were preserved. LinkedIn is also configured; its production OAuth callback
 completed and correctly required registration consent for an unmatched LinkedIn
-member. No new profile was created for that test. Telegram remains local-only;
+member. No new profile was created for that test. Telegram is configured in production; the official login page accepts the callback,
+and the live round trip reached the expected registration-consent guard;
 Apple is unconfigured.
 Details and rollback: [PRODUCTION_VERIFICATION_2026-11-08.md](PRODUCTION_VERIFICATION_2026-11-08.md).
 

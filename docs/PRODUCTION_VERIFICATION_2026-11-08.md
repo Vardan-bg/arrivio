@@ -199,6 +199,29 @@ accept the current policies through the normal signup flow. Rollback: remove
 only OAUTH_LINKEDIN_CLIENT_ID/SECRET and restart; restoring the dated backup also
 preserves the prior Google configuration.
 
+## Telegram production configuration
+
+The user added the exact callbacks in BotFather:
+https://api.attnd.io/api/auth/oauth/telegram/callback and
+https://pc.tail45dfdb.ts.net/api/auth/oauth/telegram/callback . Older redirect
+entries were preserved. Existing client 9203109925 matched local configuration.
+Keys were saved locally first, then into root-only VPS env; temporary transfer
+files were removed. Providers now lists google, telegram and linkedin;
+readiness returned HTTP 200. The official Telegram authorization page showed
+Log in with Telegram without a redirect mismatch. The user completed Telegram authorization; the callback returned terms_required
+because this Telegram identity has no app account and registration consent was
+not supplied. This proves the provider round trip and registration guard, not
+a registered-user session. No new manual production account was created.
+
+The first installer used a 30-second restart timeout while systemd allowed
+45 seconds to stop. Journal showed SIGTERM and background workers stopped,
+then systemd killed the old process after 45 seconds; installer rolled back env.
+The underlying shutdown stall is not yet localized to a particular await.
+Retry used a 120-second installer deadline, preserved rollback, and restarted
+successfully without reaching the extended deadline. Backup:
+/etc/attndio/api.env.before-telegram-retry-20261108. No product code was changed
+to conceal the shutdown issue.
+
 ## Remaining gates
 
 - Real venue booking/check-in workload and peak shared-NAT sizing.
