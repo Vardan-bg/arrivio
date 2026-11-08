@@ -70,8 +70,8 @@
       "note": "Reviewed the admin health changes; editorial event import and publication behavior are unchanged."
     },
     "platform-administration": {
-      "revision": "1c7ecb38976678a0b17a8bc6fc22abde9ff4df5b82b991b15d08ebf4c37ae889",
-      "note": "Updated Languages guidance to name the diagnostics disclosure and independent scroll area, while progress and Stop remain visible. Verified drain before DB closure."
+      "revision": "65c2ff719ae9af6f7bfd5845e13020463382b400e970668df5be8fcbaafecc5c",
+      "note": "Reviewed resumed translation behavior: accepted chunks are skipped without redundant persistence; Stop, saved checkpoints, draft publishing and admin instructions remain accurate."
     },
     "account-deletion": {
       "revision": "2ad3ac311095522a0589c122c4b0a0f46d7b00d9b6cb0d1f0fd156338c946786",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "a5bbe6d1c3ae365ec9852fd84310b2b1f6981bdd31d22d124b2a4f9001c036f3",
-    "note": "Final review of user-requested collapsed diagnostics and the confirmed shutdown race: active AI SQL work settles before pool close, no error filtering is used, systemd grace covers configured request deadline. Other user workflows are unchanged."
+    "revision": "07bb275a4652851eeba3b8108bc77520778ecec94f0e6b977f6cc9458d587a0d",
+    "note": "Reviewed narrow locale resume fix and regression: completed chunks no longer rewrite checkpoints before gaps. No navigation, permissions or other product workflows change."
   }
 }

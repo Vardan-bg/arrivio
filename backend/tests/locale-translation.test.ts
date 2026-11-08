@@ -30,6 +30,33 @@ beforeEach(() => {
   aiConfig.localeChunkMaxChars = 6000;
 });
 
+it('reaches a resumed gap without persisting or checking Stop for each completed chunk', async () => {
+  aiConfig.localeChunkMaxChars = 1000;
+  const source = Object.fromEntries(
+    Array.from({ length: 30 }, (_, i) => [`key${i}`, `English sentence ${i} ${'x'.repeat(900)}`]),
+  );
+  const checkpoint: LocaleCheckpoint = {
+    values: Object.fromEntries(
+      Array.from({ length: 29 }, (_, i) => [pathKey([`key${i}`]), `Traducción ${i}`]),
+    ),
+  };
+  const persist = vi.fn(async () => {});
+  const shouldStop = vi.fn(async () => false);
+  chat.mockImplementation(async () => {
+    // One initial snapshot and one before the actual repair, regardless of
+    // the 29 already completed chunks preceding it.
+    expect(persist).toHaveBeenCalledTimes(2);
+    expect(shouldStop).toHaveBeenCalledTimes(2);
+    return response({ key29: 'Última traducción' });
+  });
+  const result = await translateLocaleFile(
+    source, 'es', 'Spanish', true, undefined, checkpoint, persist, { shouldStop },
+  );
+  expect(chat).toHaveBeenCalledTimes(1);
+  expect(result.file.key29).toBe('Última traducción');
+  expect(persist).toHaveBeenCalledTimes(4);
+});
+
 it('sends more than 3000 serialized characters together in a new locale batch', async () => {
   const source = { first: 'a'.repeat(2000), second: 'b'.repeat(2000) };
   const checkpoint: LocaleCheckpoint = { values: {} };

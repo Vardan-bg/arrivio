@@ -571,6 +571,13 @@ export async function translateLocaleFile(
   await progress(0);
   for (const [index, chunk] of chunks.entries()) {
     chunkNumber = index + 1;
+    // Resuming a nearly finished locale must reach its gaps immediately. The
+    // initial progress write already includes these accepted chunks; persisting
+    // each again rewrites every language's checkpoint without changing values.
+    if (chunk.every(has)) {
+      deferred.delete(chunkNumber);
+      continue;
+    }
     try {
       await run(chunk, 1);
       deferred.delete(chunkNumber);
