@@ -284,7 +284,15 @@ export async function translateLocaleFile(
     const pending = batch.filter((leaf) => !has(leaf));
     if (!pending.length) return;
     if (pending.every((leaf) => exhausted.has(pathString(leaf.path))))
-      throw new Error('repeated validation failures; manual review required');
+      throw new Error(
+        `repeated validation failures: ${pending
+          .slice(0, 5)
+          .map(
+            (leaf) =>
+              `${pathString(leaf.path)}: ${repairs[pathString(leaf.path)]?.issue ?? 'invalid translation'}`,
+          )
+          .join('; ')}; manual review required`,
+      );
     await progress(attempt);
     const validate = async (result: AiChatResult) => {
       const json = result.json;

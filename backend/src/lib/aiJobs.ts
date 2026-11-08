@@ -78,6 +78,7 @@ const QUOTA_WINDOW_DAYS = 7;
 const MAX_JOBS_PER_PASS = 10;
 /** Activity watchdog is independent of a potentially hours-long queue pass. */
 let lastWorkerActivity = Date.now();
+let schedulerStopping = false;
 
 /** Unique, trimmed, non-empty string entries of a request's locale list. */
 export function parseLocaleList(raw: unknown): string[] {
@@ -238,7 +239,7 @@ export async function getAiJob(id: string): Promise<AiJob | null> {
 /** Atomically claim the oldest queued job of this scope (skip locked). */
 async function claimNextJob(): Promise<AiJob | null> {
   const [job] = await sql<AiJob[]>`
-    update ai_jobs set status = 'running', started_at = now(), attempts = attempts + 1
+    update ai_jobs set status = 'running', started_at = now(), attempts = attempts + 1, error = null
     where id = (
       select id from ai_jobs
       where status = 'queued' and scope = ${config.jobScope}
@@ -348,6 +349,7 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
           forceCache,
           cache,
           shouldStop: async () => {
+            if (schedulerStopping) return true;
             const [row] = await sql<
               { cancel: boolean }[]
             >`select input->>'cancelRequested' = 'true' as cancel from ai_jobs where id = ${job.id}`;
@@ -744,10 +746,13 @@ async function finishJob(job: AiJob, log?: FastifyBaseLogger): Promise<void> {
       where id = ${job.id}`;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    const failed = err instanceof LocaleTranslationCancelled || job.attempts >= job.max_attempts;
+    const paused = schedulerStopping && err instanceof LocaleTranslationCancelled;
+    const failed =
+      !paused && (err instanceof LocaleTranslationCancelled || job.attempts >= job.max_attempts);
     await sql`
       update ai_jobs set status = ${failed ? 'failed' : 'queued'},
-        error = ${message}, finished_at = ${failed ? new Date() : null}
+        error = ${paused ? 'worker stopped; progress retained' : message}, finished_at = ${failed ? new Date() : null},
+        attempts = case when ${paused} then greatest(attempts - 1, 0) else attempts end
       where id = ${job.id}`;
     log?.warn(
       { jobId: job.id, purpose: job.purpose, attempts: job.attempts, failed, err: message },
@@ -777,7 +782,7 @@ export async function runAiJobPass(log?: FastifyBaseLogger): Promise<number> {
       lastWorkerActivity = Date.now();
       await finishJob(job, log);
       processed += 1;
-      if (processed >= MAX_JOBS_PER_PASS) break;
+      if (schedulerStopping || processed >= MAX_JOBS_PER_PASS) break;
     }
     return processed;
   } finally {
@@ -800,7 +805,9 @@ let listening = false;
 
 export function startAiJobScheduler(log: FastifyBaseLogger): void {
   if (timer) return;
+  schedulerStopping = false;
   const tick = async () => {
+    if (schedulerStopping) return;
     if (passRunning) {
       passQueued = true;
       return;
@@ -853,6 +860,7 @@ export function startAiJobScheduler(log: FastifyBaseLogger): void {
 }
 
 export function stopAiJobScheduler(): void {
+  schedulerStopping = true;
   if (heartbeatTimer) {
     clearInterval(heartbeatTimer);
     heartbeatTimer = null;

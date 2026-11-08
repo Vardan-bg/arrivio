@@ -500,3 +500,26 @@ it('caps identical validation failures and keeps already accepted strings', asyn
   expect(checkpoint.values[pathKey(['bad'])]).toBeUndefined();
   expect(chat).toHaveBeenCalledTimes(3);
 });
+it('persists a text batch before stopping and resumes only the remaining strings', async () => {
+  const source = { first: 'a'.repeat(4000), second: 'b'.repeat(4000) };
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  vi.mocked(translateTexts).mockResolvedValueOnce({
+    values: ['primero'],
+    provider: 'google',
+    model: 'translate-api',
+  });
+  await expect(
+    translateLocaleFile(source, 'es', 'Spanish', false, undefined, checkpoint, undefined, {
+      shouldStop: async () => Object.keys(checkpoint.values).length > 0,
+    }),
+  ).rejects.toBeInstanceOf(LocaleTranslationCancelled);
+  expect(checkpoint.values[pathKey(['first'])]).toBe('primero');
+  vi.mocked(translateTexts).mockResolvedValueOnce({
+    values: ['segundo'],
+    provider: 'google',
+    model: 'translate-api',
+  });
+  const result = await translateLocaleFile(source, 'es', 'Spanish', false, undefined, checkpoint);
+  expect(result.file).toEqual({ first: 'primero', second: 'segundo' });
+  expect(vi.mocked(translateTexts).mock.calls[1][0]).toEqual([source.second]);
+});

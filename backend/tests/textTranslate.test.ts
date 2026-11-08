@@ -372,3 +372,19 @@ it('stops before a text API request without falling through to another service',
   ).rejects.toBe(stop);
   expect(fetchMock).not.toHaveBeenCalled();
 });
+it('skips a text service after 429 until its retry deadline', async () => {
+  textTranslateConfig.googleApiKey = 'g';
+  textTranslateConfig.azureKey = 'a';
+  const fetchMock = vi.fn(async (url: string) =>
+    url.includes('googleapis')
+      ? new Response('{}', { status: 429, headers: { 'Retry-After': '600' } })
+      : jsonResponse([{ translations: [{ text: 'Hola' }] }]),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  await translateTexts(['Hello'], 'en', 'es');
+  await translateTexts(['Hello'], 'en', 'es');
+  expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('googleapis'))).toHaveLength(
+    1,
+  );
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});

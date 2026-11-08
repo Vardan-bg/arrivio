@@ -18,7 +18,7 @@ vi.mock('../src/lib/ai', async (importOriginal) => {
 
 import { config } from '../src/config';
 import { aiChat } from '../src/lib/ai';
-import { enqueueAiJob, getAiJob, runAiJobPass } from '../src/lib/aiJobs';
+import { enqueueAiJob, getAiJob, runAiJobPass, stopAiJobScheduler } from '../src/lib/aiJobs';
 import { sql } from '../src/db';
 
 const mockedChat = vi.mocked(aiChat);
@@ -135,6 +135,31 @@ describe('ai job scope isolation', () => {
     expect(stopped?.status).toBe('failed');
     expect(stopped?.error).toBe('cancelled by user');
     expect(stopped?.attempts).toBe(1);
+    await sql`delete from ai_jobs where id = ${job.id}`;
+  });
+  it('pauses a running locale at shutdown without losing checkpoint values or retry budget', async () => {
+    const job = await enqueueAiJob({
+      userId,
+      purpose: 'translate.locales',
+      input: {
+        locales: ['hy'],
+        localeCheckpoint: {
+          source: { title: 'Hello', subtitle: 'Goodbye' },
+          locales: { hy: { values: { '["title"]': 'Բարեւ' } } },
+        },
+      },
+    });
+    mockedChat.mockImplementationOnce(async () => {
+      stopAiJobScheduler();
+      throw new (await import('../src/lib/locale-translation')).LocaleTranslationCancelled(
+        'cancelled by user',
+      );
+    });
+    await runAiJobPass();
+    const paused = await getAiJob(job.id);
+    expect(paused?.status).toBe('queued');
+    expect(paused?.attempts).toBe(0);
+    expect(JSON.stringify(paused?.input)).toContain('Բարեւ');
     await sql`delete from ai_jobs where id = ${job.id}`;
   });
 });

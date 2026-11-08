@@ -70,8 +70,8 @@
       "note": "Reviewed the admin health changes; editorial event import and publication behavior are unchanged."
     },
     "platform-administration": {
-      "revision": "cb048a455f4537033d0c1c7ca583ae0997866bce226ed9b75d8196bad76437b8",
-      "note": "Reviewed final status polling, partial reasons, stop and resume; inactive jobs poll less frequently and status summaries omit full locale contents."
+      "revision": "1ef073b3e0f69a98a914b553e30ad6cd0bbcb6e626c6c9e65dc4d31d797b98d8",
+      "note": "Verified user Stop remains terminal and resumable; worker shutdown instead queues saved work without consuming retry budget. Specific rejection reasons remain visible."
     },
     "account-deletion": {
       "revision": "2ad3ac311095522a0589c122c4b0a0f46d7b00d9b6cb0d1f0fd156338c946786",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "022fdd5a7794fce2e2536a44184820032be262b5ed4ccf8536e6468f7322efc4",
-    "note": "Final review: term validation and directed repair preserve accepted data; cooldown respects quotas; text batches support stop; worker lock prevents duplicate recovery; status polling and heartbeat are independent and bounded. Customer booking and explicit publishing remain unchanged."
+    "revision": "824df39c7757634b4c8a80b317a799e344ad5e9898a01e7c0ecbed6ca4d20feb",
+    "note": "Reviewed shutdown cooperative pause and existing scope lock: a restart retains checkpoint and retry budget, does not publish drafts, and never treats a live long job as stale by age alone."
   }
 }
