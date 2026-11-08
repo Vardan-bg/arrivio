@@ -34,8 +34,8 @@
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "7091d7c9e223a93f9713765ad0f265b7640fc57a8db83c9a5ab74370db4bfdcd",
-      "note": "Reviewed current admin workspace and health access; monitoring remains platform-admin-only and all customer, owner, operator and reviewer permissions remain unchanged."
+      "revision": "f6a954fef02d4f1f8aa4cf038c6200636ce0f2e99726ae3175efd732c9c8fb35",
+      "note": "Reviewed roles and operator guidance: process teardown only closes transports and clears subscription timers; normal permissions, payloads and reconnect behavior remain unchanged. No guide wording change required."
     },
     "account-and-booking": {
       "revision": "da75901b28433c0e7cc443b1c91de491c0f76b841287e04d8c90913d26c5c14a",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "02dba798a3a1f80c9aa2277a225f162743162c98d737579a15ce5787ad8b90ed",
-    "note": "Reviewed the complete monitoring and health dashboard change: new operational signals, provider usage estimates and admin-only presentation; customer, owner, booking, attendance, payment and support behaviors remain unaffected."
+    "revision": "99d053d3d4f4910055a0a6c86540d64751da7197860fbf0da99e904739cb2485",
+    "note": "Reviewed realtime shutdown diff and regression: only lifecycle cleanup changes. No normal-operation authorization, roles, subscription payloads or user workflows change. Existing role guidance remains accurate."
   }
 }

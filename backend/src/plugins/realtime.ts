@@ -143,8 +143,19 @@ async function startDbListener(app: FastifyInstance) {
 let listenerStarted = false;
 
 async function realtimePlugin(app: FastifyInstance) {
+  let server: WebSocketServer | undefined;
+  // HTTP close waits for upgraded sockets, so these must close before it starts.
+  app.addHook('preClose', async () => {
+    if (!server) return;
+    const closing = new Promise<void>((resolve, reject) => {
+      server!.close((error) => (error ? reject(error) : resolve()));
+    });
+    for (const client of server.clients) client.terminate();
+    await closing;
+  });
   app.addHook('onListen', async () => {
     const wss = new WebSocketServer({ server: app.server, path: '/ws' });
+    server = wss;
 
     wss.on('connection', (ws) => {
       let subscribed = false;
@@ -156,6 +167,7 @@ async function realtimePlugin(app: FastifyInstance) {
           ws.close();
         }
       }, 5000);
+      ws.once('close', () => clearTimeout(timeout));
 
       ws.on('message', async (raw) => {
         let msg: { type?: string; queueId?: string; orgId?: string; token?: string };
