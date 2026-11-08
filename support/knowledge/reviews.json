@@ -70,8 +70,8 @@
       "note": "Reviewed the admin health changes; editorial event import and publication behavior are unchanged."
     },
     "platform-administration": {
-      "revision": "68c8137f3287b8367afa60a5e27810340268fec3fe5851e059046bb774c1d4c4",
-      "note": "Reviewed final partial publication lifecycle: failed and stopped locale work saves sparse drafts, published drafts are reusable, English echoes are excluded, and incomplete rows show coverage. Missing-only retry keeps validated strings."
+      "revision": "8ec79cc40cfe22574bed9e4658114baec321ed238bd5bb97436f16c1c2753194",
+      "note": "Reviewed partial draft publication and final resource refresh error handling: unavailable resource reads retain the existing error state without an unhandled promise."
     },
     "account-deletion": {
       "revision": "2ad3ac311095522a0589c122c4b0a0f46d7b00d9b6cb0d1f0fd156338c946786",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "b947da15e3c6ecde1f7583e1ac8f13658efb8eb6bfcc6623d9d4a6351bb8c79f",
-    "note": "Reviewed final static translation and partial draft lifecycle including corrupt/English-echo protection. User content translation and permissions remain unchanged."
+    "revision": "adea485e4379c7956c429367764d003f2b65f46b9846614947a31961128a6e12",
+    "note": "Reviewed final resource refresh guard; partial locale publication and retries are unchanged, network errors remain visible through resource state."
   }
 }

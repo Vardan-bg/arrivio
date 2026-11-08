@@ -281,7 +281,7 @@ export function AdminLanguageManager() {
       setMessage(error instanceof Error ? error.message : t('common.error'));
     } finally {
       watchingJob.current = false;
-      void loadResources();
+      void loadResources().catch(() => {});
       finish();
     }
   }
