@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import AccountSubscriptionScreen from '@/app/[locale]/(app)/account/subscription';
 import {
@@ -139,6 +140,25 @@ const account = {
 };
 
 describe('regional subscription screen', () => {
+  it('blocks Android checkout even when the backend offers Ameria', async () => {
+    const original = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      jest.mocked(getAccountSubscription).mockResolvedValue({
+        subscription: account,
+        features: {},
+        payments: { available: true, provider: 'ameria' },
+      });
+      const view = await render(<AccountSubscriptionScreen />);
+      const upgrade = await view.findByLabelText('Upgrade to Premium');
+      expect(upgrade).toBeDisabled();
+      await fireEvent.press(upgrade);
+      expect(startSubscriptionRedirect).not.toHaveBeenCalled();
+      expect(mockPaySubscription).not.toHaveBeenCalled();
+    } finally {
+      Platform.OS = original;
+    }
+  });
   beforeEach(() => {
     jest.clearAllMocks();
     mockSubscriptionKind = 'owner';
@@ -156,15 +176,13 @@ describe('regional subscription screen', () => {
     jest.mocked(getSubscriptionPromotions).mockResolvedValue([]);
     jest.mocked(getAccountSubscription).mockResolvedValue({ subscription: account, features: {} });
     jest.mocked(getAccountPlans).mockResolvedValue([free, premium]);
-    jest
-      .mocked(getAccountPlansWithDiscount)
-      .mockImplementation(async (kind, country) => ({
-        plans: country
-          ? await jest.mocked(getAccountPlans)(kind, country)
-          : await jest.mocked(getAccountPlans)(kind),
-        discount: null,
-        discountError: null,
-      }));
+    jest.mocked(getAccountPlansWithDiscount).mockImplementation(async (kind, country) => ({
+      plans: country
+        ? await jest.mocked(getAccountPlans)(kind, country)
+        : await jest.mocked(getAccountPlans)(kind),
+      discount: null,
+      discountError: null,
+    }));
     jest
       .mocked(getAccountRegion)
       .mockResolvedValue({ region: { countryCode: 'AM', city: 'Yerevan', source: 'manual' } });
@@ -198,9 +216,7 @@ describe('regional subscription screen', () => {
       payments: { available: false, provider: 'disabled' },
     });
     const view = await render(<AccountSubscriptionScreen />);
-    expect(
-      await view.findByText('Subscriptions are not available yet — coming soon'),
-    ).toBeTruthy();
+    expect(await view.findByText('Subscriptions are not available yet — coming soon')).toBeTruthy();
     const upgrade = view.getByLabelText('Upgrade to Premium');
     expect(upgrade).toBeDisabled();
     await fireEvent.press(upgrade);

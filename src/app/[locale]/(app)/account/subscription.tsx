@@ -1,7 +1,7 @@
 import { lhref } from '@/lib/i18n/href';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Check } from '@/components/icons';
@@ -65,7 +65,7 @@ export default function AccountSubscriptionScreen() {
   const [accountRegion, setAccountRegion] = useState<AccountRegion | null>(null);
   // Optimistic default: an older backend without the field keeps the CTA live.
   const [payments, setPayments] = useState<PaymentsAvailability>({
-    available: true,
+    available: Platform.OS !== 'android',
     provider: 'ameria',
   });
   const loadRequest = useRef(0);
@@ -97,7 +97,12 @@ export default function AccountSubscriptionScreen() {
       ]);
       if (request !== loadRequest.current) return;
       setSubscription(account.subscription);
-      setPayments(account.payments ?? { available: true, provider: 'ameria' });
+      // Android store release is free-only until Play Billing is implemented.
+      setPayments(
+        Platform.OS === 'android'
+          ? { available: false, provider: 'disabled' }
+          : (account.payments ?? { available: true, provider: 'ameria' }),
+      );
       setPlans(quoteResult.plans);
       setAccountRegion(regionData.region);
       setPromotions(promoRows);

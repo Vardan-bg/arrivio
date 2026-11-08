@@ -54,8 +54,8 @@
       "note": "Reviewed combined navigation and editorial layout: My places links and filters keep their behavior; editorial descriptions remain public articles without bookings."
     },
     "pricing-and-plans": {
-      "revision": "5a4cfde1e296ed05c6f53eb1966d0c6f5c3903af6dd38ec84fceb01efa3adad0",
-      "note": "Reviewed the admin health changes; catalog prices, regional pricing and discount behavior are unchanged."
+      "revision": "b14ea3da2e2e2039caccce287387d65483fc494f8d556424ca81b4ef2f818c14",
+      "note": "Verified Android disables paid checkout regardless of backend availability; free selection and existing entitlement display remain unchanged. Web payment behavior preserved."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "227cc644d0756d50ed2f078b20440c407b9925912556e3f9e63c6ce56a2d7f77",
-    "note": "Reviewed merged first-visit registration prompt and its updated guide; SDK 57 patch dependencies add no user procedures."
+    "revision": "9f056481b7e1b843a2bcb6c055bee1cbfb4b9ff372ef1afca39545838706fe61",
+    "note": "Reviewed Android free-only subscription checkout restriction; pricing guide updated, other procedures unchanged."
   }
 }
