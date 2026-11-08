@@ -1455,6 +1455,7 @@
     "selectLanguage": "Select {{language}}",
     "languageSource": "Source · required",
     "languageMissing": "Not translated",
+    "partialLanguageCoverage": "Partial: {{translated}}/{{total}} strings. Publish with English fallback; generate again without Force to fill gaps.",
     "previousPublication": "Previously published",
     "languageGenerationFailed": "Generation failed",
     "publishLanguageAction": "Publish",

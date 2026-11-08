@@ -281,6 +281,7 @@ export function AdminLanguageManager() {
       setMessage(error instanceof Error ? error.message : t('common.error'));
     } finally {
       watchingJob.current = false;
+      void loadResources();
       finish();
     }
   }
@@ -807,6 +808,16 @@ export function AdminLanguageManager() {
                         {row.englishName} · {row.code}
                       </ThemedText>
                       <View style={styles.statuses}>
+                        {row.resource?.total !== undefined &&
+                        row.resource.translated !== undefined &&
+                        row.resource.translated < row.resource.total ? (
+                          <ThemedText type="small" themeColor="textSecondary">
+                            {t('admin.partialLanguageCoverage', {
+                              translated: row.resource.translated,
+                              total: row.resource.total,
+                            })}
+                          </ThemedText>
+                        ) : null}
                         <ThemedText
                           type="small"
                           style={{ color: row.draft ? theme.primary : theme.textSecondary }}

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "07bb275a4652851eeba3b8108bc77520778ecec94f0e6b977f6cc9458d587a0d",
-  "contentRevision": "fb037577d294c8bc5260b1a9846d12eb2a4a7270e833e06b3c5160bb696a1295",
+  "sourceRevision": "b947da15e3c6ecde1f7583e1ac8f13658efb8eb6bfcc6623d9d4a6351bb8c79f",
+  "contentRevision": "4118047c12db973318aa94f4e78d1c791da1f602d426127400ce41f6384819cd",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -1364,7 +1364,7 @@
           "text": "System health is a separate section for operational signals: endpoint and worker checks, production issues, deployment results, server capacity and the age of the last verified backup. The checks panel highlights alerts first; choose Show all to inspect passing checks too. Storage headroom is an estimate, not a billing meter. A stale or missing report is not evidence that services are healthy, and provider access alone does not prove that customer notifications or other actions were delivered."
         },
         {
-          "text": "Languages shows the current translation job, completed languages, saved string counts and reasons for incomplete languages. Choose Translation diagnostics to expand reasons in a separately scrolling panel; progress and Stop stay visible. Status refreshes while the page is open and reconnects after reopening it. Stop translation requests a stop after the active request; already saved strings and drafts remain available. Retrying the same language selection without Force regenerate can resume a failed job from its saved progress. Publishing remains a separate action."
+          "text": "Languages shows the current translation job, completed languages, saved string counts and reasons for incomplete languages. Choose Translation diagnostics to expand reasons in a separately scrolling panel; progress and Stop stay visible. Status refreshes while the page is open and reconnects after reopening it. Stop translation requests a stop after the active request; already saved strings and drafts remain available. Retrying the same language selection without Force regenerate can resume a failed job from its saved progress. Publishing remains a separate action. Incomplete translations are saved as partial drafts and can be published explicitly. Missing strings use English fallback. The language row shows translated and total string counts. Generate again without Force regenerate to retain valid saved strings and translate only the remaining gaps; this also works after publishing a partial draft."
         }
       ],
       "outcome": "Use the platform workspace section matching the task.",

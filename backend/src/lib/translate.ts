@@ -263,3 +263,22 @@ export function rehydrateLocale(source: LocaleJson, translations: Map<string, st
   apply(clone, []);
   return clone;
 }
+
+/** Sparse drafts deliberately omit gaps so i18next can use English fallback. */
+export function partialLocale(source: LocaleJson, translations: Map<string, string>): LocaleJson {
+  const visit = (node: LocaleJson, path: string[]): LocaleJson => {
+    const result: LocaleJson = {};
+    for (const [key, value] of Object.entries(node)) {
+      const next = [...path, key];
+      if (typeof value === 'string') {
+        const translated = translations.get(pathKey(next));
+        if (translated !== undefined) result[key] = translated;
+      } else if (value && typeof value === 'object' && !Array.isArray(value)) {
+        const child = visit(value as LocaleJson, next);
+        if (Object.keys(child).length) result[key] = child;
+      }
+    }
+    return result;
+  };
+  return visit(source, []);
+}

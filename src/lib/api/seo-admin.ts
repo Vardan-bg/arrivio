@@ -92,6 +92,8 @@ export async function requestLocaleTranslations(
 
 /** Admin-only: draft state of every stored UI locale (drives the panel). */
 export type LanguageResourceMeta = {
+  translated?: number;
+  total?: number;
   code: string;
   version: string;
   updatedAt: string;

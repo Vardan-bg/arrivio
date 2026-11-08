@@ -20,7 +20,14 @@ import {
 } from './translationCache';
 import { translateTexts } from './textTranslate';
 import { reportHeartbeat } from './heartbeat';
-import { readEnglishLocale, flattenLocale, pathKey, type LocaleJson } from './translate';
+import {
+  readEnglishLocale,
+  flattenLocale,
+  pathKey,
+  partialLocale,
+  sourceEchoIssue,
+  type LocaleJson,
+} from './translate';
 import {
   applyAiTranslation,
   contentFromAi,
@@ -301,17 +308,14 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
   } = { meta: null };
 
   // Small checkpoints survive worker restarts without retranslating saved languages.
-  const previous = job.result as { progress?: { completed?: string[] } } | null;
-  const completed = parseLocaleList(previous?.progress?.completed).filter((code) =>
-    locales.includes(code),
-  );
-  if (completed.length) {
+  if (!forceCache) {
     const drafts = await sql<
       { code: string; data: unknown }[]
-    >`select code, data from language_resources where code in ${sql(completed)}`;
+    >`select code, data from language_resources where code in ${sql(locales)}`;
     const sourceLeaves = flattenLocale(source);
     for (const draft of drafts) {
       if (!draft.data || typeof draft.data !== 'object' || Array.isArray(draft.data)) continue;
+      if (sourceEchoIssue(source, draft.data as LocaleJson)) continue;
       const values = new Map(
         flattenLocale(draft.data as LocaleJson).map((leaf) => [pathKey(leaf.path), leaf.value]),
       );
@@ -386,8 +390,25 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
       last.meta = translated;
       delete errors[locale];
     } catch (err) {
-      if (err instanceof LocaleTranslationCancelled) throw err;
       errors[locale] = err instanceof Error ? err.message : String(err);
+      const values = privateState.locales[locale]?.values ?? {};
+      const accepted = new Map(
+        flattenLocale(source)
+          .filter((leaf) => {
+            const value = values[pathKey(leaf.path)];
+            return (
+              typeof value === 'string' && isUsableCachedTranslation(leaf.value, value, locale)
+            );
+          })
+          .map((leaf) => [pathKey(leaf.path), values[pathKey(leaf.path)]]),
+      );
+      const partial = partialLocale(source, accepted);
+      if (accepted.size && !sourceEchoIssue(source, partial)) {
+        // Save a publishable sparse draft, while keeping the incomplete error
+        // and checkpoint. A later selection reuses it and repairs only gaps.
+        await saveLanguageResource(locale, partial, job.user_id);
+      }
+      if (err instanceof LocaleTranslationCancelled) throw err;
     }
     await checkpoint(null);
   };

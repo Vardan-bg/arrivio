@@ -79,8 +79,11 @@ describe('ui locale translation (K1, AI job queue)', () => {
   let jobId = '';
   let draftsBefore: LanguageResourceSnapshot[] = [];
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.mocked(translateTexts).mockReset().mockResolvedValue(null);
+    // Generation now reuses stored drafts, including partial published drafts.
+    // Each provider-behavior test needs its own empty draft state.
+    await sql`delete from language_resources where code in ${sql(TOUCHED_LOCALES)}`;
   });
 
   beforeAll(async () => {
@@ -687,6 +690,17 @@ describe('ui locale translation (K1, AI job queue)', () => {
     expect(stopped.status).toBe('failed');
     expect(stopped.input.localeCheckpoint.locales.fr.values['["first"]']).toBe('Bonjour');
     expect(stopped.result.progress.stringsDone).toBe(1);
+    const [partial] = await sql`select data from language_resources where code = 'fr'`;
+    expect(partial.data).toEqual({ first: 'Bonjour' });
+    const published = await app.inject({
+      method: 'POST',
+      url: '/api/admin/language-resources/fr/publish',
+      headers: auth(adminToken),
+    });
+    expect(published.statusCode, published.body).toBe(200);
+    const [publishedRow] =
+      await sql`select version, published_version from language_resources where code = 'fr'`;
+    expect(publishedRow.published_version).toBe(publishedRow.version);
     const visible = await app.inject({
       method: 'GET',
       url: `/api/ai/jobs/${id}`,

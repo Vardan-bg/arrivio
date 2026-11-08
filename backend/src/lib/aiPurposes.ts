@@ -154,7 +154,8 @@ export const aiPurposes = {
           '- Keep interpolation placeholders such as {{count}} or {{name}} exactly as written, ' +
           'braces included: never translate, rename, duplicate or drop them. Their position may ' +
           'change to fit the grammar.\n' +
-          '- Do not translate: the brand name "attnd.io", and technical tokens (RSVP, QR, AI, UI, ' +
+          '- These are static application UI strings, never user-created organization names. Translate standalone words, headings, button names and quoted UI labels, including Setup, Monitor, Going and RSVP/RSVPs, into natural target-language terms. Capitalization does not make a UI word a proper name. Use the key path as context.\n' +
+          '- Do not translate: the brand name "attnd.io", and technical tokens (QR, AI, UI, ' +
           'URL, email addresses, codes like YYYY-MM-DD or HH:MM).\n' +
           '- When present in the source, these identifiers/brands may stay unchanged: ' +
           [
