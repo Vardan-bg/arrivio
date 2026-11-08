@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "6a76a7abc01808752db8c080823d5734b2e5fe4154f1a98d9c09a18b1fc9f540",
-    "note": "Reviewed final realtime teardown: preClose terminates live sockets; close event clears the server reference for repeated shutdown. Focused transport and operations tests pass. No ordinary product workflow, authorization or payload changes."
+    "revision": "329d096346e84e3d193670e126929b5a2d0afd9a2d3c83d9da531bea1b216193",
+    "note": "Reviewed code-review follow-up: tests now await the client close event, and backend unit CI includes both transport shutdown regressions. No production runtime, permissions, user workflow or guide-content changes."
   }
 }

@@ -608,7 +608,10 @@ verified via DNS for vartan.bg@gmail.com. Submitted sitemap index; the detailed
 report shows processed successfully. Dedicated SEO reader credentials are saved
 locally and on the VPS; Restricted permission and webmasters.readonly reads were
 verified (property, Search Analytics, sitemaps HTTP 200). Traffic/indexing data is
-still processing. Bing verification and scheduled SEO data collection remain open.
+still processing. Bing and Yandex ownership are also verified. Bing sitemap is
+submitted/Processing; Yandex currently disables sitemap additions during a
+provider incident. Yandex token is saved locally/on VPS; host verified via API, summary HOST_NOT_LOADED. Scheduled
+SEO data collection and Bing API access remain open. See SEO_SERVICES.md.
 See the dated production verification record and SERVICE_INVENTORY.md.
 
 **Goal:** serve the exported site on the real origin without breaking the SSG

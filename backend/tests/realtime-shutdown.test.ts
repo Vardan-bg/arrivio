@@ -27,6 +27,7 @@ it('closes HTTP and an open realtime connection without waiting for the client',
   if (!address || typeof address === 'string') throw new Error('Missing test listener');
   const client = new WebSocket(`ws://127.0.0.1:${address.port}/ws`);
   await once(client, 'open');
+  const clientClosed = once(client, 'close');
   const closing = app.close();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -35,6 +36,7 @@ it('closes HTTP and an open realtime connection without waiting for the client',
       new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), 500); }),
     ]);
     expect(closed).toBe(true);
+    await clientClosed;
     expect(client.readyState).not.toBe(WebSocket.OPEN);
   } finally {
     clearTimeout(timer);
