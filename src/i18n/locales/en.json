@@ -1481,7 +1481,8 @@
     "translationJobStatus": "Translation: {{status}} · {{locale}} · {{done}}/{{total}} strings · {{completed}}/{{languages}} languages ready",
     "stopTranslation": "Stop translation",
     "translationUpdatedAt": "Last server update: {{time}}",
-    "translationNoProgress": "No server progress for over three minutes. You can stop and resume without losing saved strings."
+    "translationNoProgress": "No server progress for over three minutes. You can stop and resume without losing saved strings.",
+    "translationDiagnostics": "Translation diagnostics"
   },
   "org": {
     "statusBadge": "Not confirmed",

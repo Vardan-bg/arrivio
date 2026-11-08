@@ -728,6 +728,16 @@ table or environment flag is needed; do not run a second scheduler process
 outside this lock (for example a one-off script that imports the worker
 helpers).
 
+AI translation shutdown is cooperative: stop scheduling, drain the active request
+and checkpoint writes, then close the database pool. Install
+`scripts/ops/attndio-api-drain.conf` as
+`/etc/systemd/system/attndio-api.service.d/20-ai-drain.conf` and run
+`systemctl daemon-reload`. Its 120-second stop budget covers the current
+60-second AI deadline plus checkpoint/connection cleanup; increase it if the
+configured provider deadline grows. A completed request must not write after
+`sql.end()`. An independent AI heartbeat checks DB access and worker activity
+while a long translation pass runs; it does not imply every translation succeeded.
+
 **Worker heartbeats.** Each in-process scheduler pings a per-worker heartbeat
 URL after a successful tick, and `<url>/fail` after a failed tick. Worker tick
 frequency is distinct from monitoring frequency: the sender throttles pings to

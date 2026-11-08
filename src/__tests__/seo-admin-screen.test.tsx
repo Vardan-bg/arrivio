@@ -432,7 +432,12 @@ it('restores a running translation with partial errors and supports stopping aft
   });
   const view = await render(<SeoAdminScreen section="languages" />);
   await view.findByText(/17\/50 strings/);
-  expect(view.getByText(/repeated validation failures/)).toBeTruthy();
+  expect(view.queryByText(/repeated validation failures/)).toBeNull();
+  fireEvent.press(view.getByText('Translation diagnostics'));
+  expect(await view.findByText(/repeated validation failures/)).toBeTruthy();
+  expect(view.getByTestId('translation-diagnostics-scroll')).toBeTruthy();
+  fireEvent.press(view.getByText('Translation diagnostics'));
+  await waitFor(() => expect(view.queryByText(/repeated validation failures/)).toBeNull());
   fireEvent.press(view.getByText('Stop translation'));
   await waitFor(() => expect(stopLocaleJob).toHaveBeenCalledWith('existing-job'));
 });

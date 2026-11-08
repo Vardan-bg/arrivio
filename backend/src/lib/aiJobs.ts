@@ -818,6 +818,13 @@ export async function runAiJobPass(log?: FastifyBaseLogger): Promise<number> {
   }
 }
 
+const activeSchedulerTasks = new Set<Promise<unknown>>();
+function trackSchedulerTask<T>(task: Promise<T>): Promise<T> {
+  activeSchedulerTasks.add(task);
+  void task.finally(() => activeSchedulerTasks.delete(task)).catch(() => {});
+  return task;
+}
+
 let timer: ReturnType<typeof setInterval> | null = null;
 let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 let heartbeatRunning = false;
@@ -837,9 +844,9 @@ export function startAiJobScheduler(log: FastifyBaseLogger): void {
     }
     passRunning = true;
     try {
-      await runAiJobPass(log);
+      await trackSchedulerTask(runAiJobPass(log));
       workerFailed = false;
-      reportHeartbeat('aiJobs');
+      if (!schedulerStopping) reportHeartbeat('aiJobs');
     } catch (err) {
       workerFailed = true;
       log.error({ err }, 'ai job pass failed');
@@ -854,11 +861,11 @@ export function startAiJobScheduler(log: FastifyBaseLogger): void {
   };
   if (!listening) {
     listening = true;
-    void sql
-      .listen('attndio_ai_job', (scope) => {
+    void trackSchedulerTask(
+      sql.listen('attndio_ai_job', (scope) => {
         if (!scope || scope === config.jobScope) void tick();
-      })
-      .catch((err) => log.error({ err }, 'ai job listener failed'));
+      }),
+    ).catch((err) => log.error({ err }, 'ai job listener failed'));
   }
   timer = setInterval(() => void tick(), 5000);
   timer.unref?.();
@@ -876,9 +883,9 @@ export function startAiJobScheduler(log: FastifyBaseLogger): void {
       heartbeatRunning = false;
     }
   };
-  heartbeatTimer = setInterval(() => void heartbeat(), 30_000);
+  heartbeatTimer = setInterval(() => void trackSchedulerTask(heartbeat()), 30_000);
   heartbeatTimer.unref?.();
-  void heartbeat();
+  void trackSchedulerTask(heartbeat());
   void tick();
 }
 
@@ -892,4 +899,10 @@ export function stopAiJobScheduler(): void {
     clearInterval(timer);
     timer = null;
   }
+}
+
+/** Keep the database pool open until in-flight requests have saved their checkpoints. */
+export async function drainAiJobScheduler(): Promise<void> {
+  stopAiJobScheduler();
+  while (activeSchedulerTasks.size) await Promise.allSettled([...activeSchedulerTasks]);
 }

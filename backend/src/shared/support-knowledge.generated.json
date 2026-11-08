@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "692fa14202e63ac1b617773c2b070c52eaedd834e27dd40d637ba9b349032b18",
-  "contentRevision": "35dab4502165b03500806a737a5cf4abbb0c034b535086aced2626e2a6f91963",
+  "sourceRevision": "a5bbe6d1c3ae365ec9852fd84310b2b1f6981bdd31d22d124b2a4f9001c036f3",
+  "contentRevision": "fb037577d294c8bc5260b1a9846d12eb2a4a7270e833e06b3c5160bb696a1295",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -1364,7 +1364,7 @@
           "text": "System health is a separate section for operational signals: endpoint and worker checks, production issues, deployment results, server capacity and the age of the last verified backup. The checks panel highlights alerts first; choose Show all to inspect passing checks too. Storage headroom is an estimate, not a billing meter. A stale or missing report is not evidence that services are healthy, and provider access alone does not prove that customer notifications or other actions were delivered."
         },
         {
-          "text": "Languages shows the current translation job, completed languages, saved string counts and reasons for incomplete languages. Status refreshes while the page is open and reconnects after reopening it. Stop translation requests a stop after the active request; already saved strings and drafts remain available. Retrying the same language selection without Force regenerate can resume a failed job from its saved progress. Publishing remains a separate action."
+          "text": "Languages shows the current translation job, completed languages, saved string counts and reasons for incomplete languages. Choose Translation diagnostics to expand reasons in a separately scrolling panel; progress and Stop stay visible. Status refreshes while the page is open and reconnects after reopening it. Stop translation requests a stop after the active request; already saved strings and drafts remain available. Retrying the same language selection without Force regenerate can resume a failed job from its saved progress. Publishing remains a separate action."
         }
       ],
       "outcome": "Use the platform workspace section matching the task.",
@@ -1373,7 +1373,10 @@
         "editorial-events",
         "app-roles"
       ],
-      "labels": {},
+      "labels": {
+        "admin.translationDiagnostics": "Translation diagnostics",
+        "admin.stopTranslation": "Stop translation"
+      },
       "evidence": [
         "backend/src/lib/aiJobs.ts",
         "backend/src/lib/locale-translation.ts",

@@ -7,7 +7,7 @@ import { config } from './config';
 import { sql } from './db';
 import { startReminderScheduler, stopReminderScheduler } from './lib/reminders';
 import { startFreedSlotScheduler, stopFreedSlotScheduler } from './lib/freedSlots';
-import { startAiJobScheduler, stopAiJobScheduler } from './lib/aiJobs';
+import { startAiJobScheduler, stopAiJobScheduler, drainAiJobScheduler } from './lib/aiJobs';
 import { startEditorialScheduler, stopEditorialScheduler } from './lib/editorial-import';
 import { startWebhookScheduler, stopWebhookScheduler } from './lib/webhooks';
 import { startWorkerLeadership } from './lib/worker-leadership';
@@ -19,10 +19,7 @@ async function main() {
   const heartbeatWorkers = Object.entries(config.heartbeats.urls)
     .filter(([, url]) => Boolean(url))
     .map(([worker]) => worker);
-  app.log.info(
-    { sentry: sentryEnabled(), heartbeatWorkers },
-    'observability configured',
-  );
+  app.log.info({ sentry: sentryEnabled(), heartbeatWorkers }, 'observability configured');
 
   // Fail fast: an unhandled rejection means a caller lost an error and the
   // process may be in an undefined state. Log/capture it, flush, then let the
@@ -64,9 +61,13 @@ async function main() {
     },
   });
 
+  let shuttingDown = false;
   const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     app.log.info({ signal }, 'shutting down');
     await workers.stop();
+    await drainAiJobScheduler();
     await app.close();
     await flushSentry();
     await sql.end();

@@ -7,7 +7,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
 } from '@/components/icons';
-import { Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, TextInput, View, ScrollView } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/button';
@@ -59,6 +59,7 @@ export function AdminLanguageManager() {
   const [jobReadError, setJobReadError] = useState(false);
   const [observedAt, setObservedAt] = useState(0);
   const [stopping, setStopping] = useState(false);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const operationLock = useRef(false);
   const mounted = useRef(true);
   const watchingJob = useRef(false);
@@ -694,21 +695,46 @@ export function AdminLanguageManager() {
                   {t('admin.translationNoProgress')}
                 </ThemedText>
               ) : null}
-              {latestJob.error ? (
-                <ThemedText style={{ color: theme.danger }}>
-                  {latestJob.error.slice(0, 500)}
-                </ThemedText>
+              {latestJob.error ||
+              jobProgress?.lastFailure ||
+              Object.keys(jobProgress?.errors ?? {}).length ? (
+                <View style={{ gap: Spacing.two }}>
+                  <Button
+                    title={t('admin.translationDiagnostics')}
+                    variant="secondary"
+                    icon={diagnosticsOpen ? ChevronUp : ChevronDown}
+                    accessibilityState={{ expanded: diagnosticsOpen }}
+                    onPress={() => setDiagnosticsOpen((open) => !open)}
+                  />
+                  {diagnosticsOpen ? (
+                    <ScrollView
+                      testID="translation-diagnostics-scroll"
+                      nestedScrollEnabled
+                      style={{
+                        maxHeight: 240,
+                        borderWidth: 1,
+                        borderColor: theme.border,
+                        borderRadius: 8,
+                      }}
+                      contentContainerStyle={{ gap: Spacing.two, padding: Spacing.two }}
+                    >
+                      {latestJob.error ? (
+                        <ThemedText style={{ color: theme.danger }}>{latestJob.error}</ThemedText>
+                      ) : null}
+                      {jobProgress?.lastFailure ? (
+                        <ThemedText type="small">
+                          {jobProgress.lastFailure.provider}: {jobProgress.lastFailure.reason}
+                        </ThemedText>
+                      ) : null}
+                      {Object.entries(jobProgress?.errors ?? {}).map(([code, reason]) => (
+                        <ThemedText key={code} type="small" style={{ color: theme.danger }}>
+                          {nameOf(code)}: {reason}
+                        </ThemedText>
+                      ))}
+                    </ScrollView>
+                  ) : null}
+                </View>
               ) : null}
-              {jobProgress?.lastFailure ? (
-                <ThemedText type="small">
-                  {jobProgress.lastFailure.provider}: {jobProgress.lastFailure.reason}
-                </ThemedText>
-              ) : null}
-              {Object.entries(jobProgress?.errors ?? {}).map(([code, reason]) => (
-                <ThemedText key={code} type="small" style={{ color: theme.danger }}>
-                  {nameOf(code)}: {reason.slice(0, 400)}
-                </ThemedText>
-              ))}
               {jobRunning ? (
                 <Button
                   title={t('admin.stopTranslation')}
