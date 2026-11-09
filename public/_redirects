@@ -1,2 +1,4 @@
+# The bare domain must not serve the noindex app shell as its document.
+/ /en/ 301
 # The organization profile owns its public catalog. Do not serve a second SEO page.
 /:locale/browse/org/:id /:locale/org/:id 301

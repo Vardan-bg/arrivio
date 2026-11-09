@@ -51,6 +51,18 @@ describe('public route SEO coverage', () => {
     );
   });
 
+  it('redirects the bare domain to the default-locale home instead of serving the noindex shell', () => {
+    const redirects = readFileSync(join(process.cwd(), 'public', '_redirects'), 'utf8');
+    expect(redirects).toContain('/ /en/ 301');
+    // First match wins on the static hosts; the root rule must precede all others.
+    expect(redirects.trimStart().startsWith('#')).toBe(true);
+    const firstRule = redirects
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) => line && !line.startsWith('#'));
+    expect(firstRule).toBe('/ /en/ 301');
+  });
+
   it('the locale layout pre-renders the build-resolved language set', () => {
     const src = readFileSync(join(LOCALE_DIR, '_layout.tsx'), 'utf8');
     expect(src).toMatch(/generateStaticParams/);

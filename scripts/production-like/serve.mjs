@@ -183,6 +183,10 @@ function sendFile(request, response, file, { fallback = false } = {}) {
 function serveStatic(request, response) {
   const url = new URL(request.url ?? '/', `https://${request.headers.host ?? SITE.hostname}`);
   // Mirrors public/_redirects on the real static hosts.
+  if (url.pathname === '/') {
+    response.writeHead(301, { ...GLOBAL_STATIC_HEADERS, Location: `/en/${url.search}` }).end();
+    return;
+  }
   const legacyOrganization = /^\/([^/]+)\/browse\/org\/([^/]+)\/?$/.exec(url.pathname);
   if (legacyOrganization) {
     response

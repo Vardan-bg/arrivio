@@ -912,6 +912,12 @@ fallback: the shell was rendered for `/`, not for the requested private route,
 so hydrating it would mismatch (React error #418). Full client rendering is the
 correct behavior for fallback loads.
 
+Because the shell is `noindex`, the bare domain must never be served as its
+document: the host must answer `/` with a 301 to the default-locale home
+(`/en/`, see the `_redirects` rules below). Otherwise crawlers see `noindex`
+for the main page. The root shell stays only as the fallback for paths with no
+static file and no rule.
+
 The shell is `noindex,follow`, sets `<html lang>` / `dir` from the URL's locale
 before the bundle runs, serializes the **actual exported locale set** as
 `__seo_langs__`, and keeps the normal app entry/assets. The app keeps `lang`/`dir`
@@ -1102,9 +1108,12 @@ default behavior is enough:
 Explicit rules are only needed if you do not want the default SPA behavior.
 Cloudflare `_redirects` rules are applied even when a static asset matches, so
 never use a broad rule that covers public pages. Use exact patterns for routes
-that have no prerendered file:
+that have no prerendered file. The bare-domain redirect comes first — it must
+fire even though `dist/index.html` exists:
 
 ```text
+/ /en/ 301
+/:locale/browse/org/:id /:locale/org/:id 301
 /:locale/owner/queues/:id        /app-shell.html 200
 /:locale/owner/queues/:id/*      /app-shell.html 200
 /:locale/operator/queues/:id     /app-shell.html 200
@@ -1155,9 +1164,13 @@ Use a broad rewrite and leave static precedence intact:
 `public/_redirects` (copied into `dist` by Expo) or `dist/_redirects`:
 
 ```text
+/ /en/ 301
 /:locale/browse/org/:id /:locale/org/:id 301
 /*    /app-shell.html    200
 ```
+
+The first rule keeps the bare domain (whose `index.html` is the noindex shell)
+off the crawlable surface: `/` answers 301 to the indexable `/en/` home.
 
 Do not add `200!`. Do not add a top-level `404.html` if you want unmatched paths
 to reach the SPA shell. Netlify serves the matching prerendered HTML first;
@@ -1177,6 +1190,7 @@ Vercel gives filesystem precedence to existing files before applying
   "framework": null,
   "cleanUrls": true,
   "redirects": [
+    { "source": "/", "destination": "/en/", "permanent": true },
     { "source": "/:locale/browse/org/:id", "destination": "/:locale/org/:id", "permanent": true }
   ],
   "rewrites": [{ "source": "/(.*)", "destination": "/app-shell" }]

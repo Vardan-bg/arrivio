@@ -22,12 +22,15 @@ createServer((request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
     // Mirror the committed _redirects rule before looking up static files.
+    const redirectsFile = readFileSync(resolve(root, '_redirects'), 'utf8');
+    if (pathname === '/' && redirectsFile.includes('/ /en/ 301')) {
+      response.writeHead(301, { Location: '/en/' }).end();
+      return;
+    }
     const legacyOrganization = /^\/([^/]+)\/browse\/org\/([^/]+)\/?$/.exec(pathname);
     if (
       legacyOrganization &&
-      readFileSync(resolve(root, '_redirects'), 'utf8').includes(
-        '/:locale/browse/org/:id /:locale/org/:id 301',
-      )
+      redirectsFile.includes('/:locale/browse/org/:id /:locale/org/:id 301')
     ) {
       response
         .writeHead(301, {

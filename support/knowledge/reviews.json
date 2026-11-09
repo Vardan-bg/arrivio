@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "b4791bdd50ab55f23db9d179794ef863e77a007a7367b15d013befd83697992f",
-    "note": "Re-reviewed after the internal modal refactor; no product-visible change beyond the documented terminology pinning and diagnostics."
+    "revision": "69aead27009c1fbda39049bd9897b0b3669b643e92d190f43c075d4f28d33daa",
+    "note": "Bare-domain / now 301-redirects to /en/ via public/_redirects so the noindex app shell is no longer served as the main page document. Admin Search indexing controls (incl. the static:/ root row) are unchanged; the redirect is hosting config and invisible in product UI. Reviewed platform-administration and the SEO-related guides: no step, label or URL changed; statements about indexing controls and build/deployment cadence remain true."
   }
 }

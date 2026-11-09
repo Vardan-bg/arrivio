@@ -89,6 +89,20 @@ test('exported public routes hydrate without React hydration errors', async ({
   }
 });
 
+test('the bare domain redirects to the default-locale home instead of serving the noindex shell', async ({
+  playwright,
+  baseURL,
+}) => {
+  const request = await playwright.request.newContext({ baseURL, maxRedirects: 0 });
+  try {
+    const response = await request.get('/');
+    expect(response.status()).toBe(301);
+    expect(response.headers()['location']).toBe('/en/');
+  } finally {
+    await request.dispose();
+  }
+});
+
 test('static HTML revalidates while fingerprinted bundles are immutable', async ({ request }) => {
   const html = await request.get('/en');
   expect(html.headers()['cache-control']).toBe('no-cache');
