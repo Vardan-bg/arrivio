@@ -114,6 +114,58 @@ it('reuses cached strings unless forceCache bypasses the cache', async () => {
   });
 });
 
+it('passes only the pinned terms occurring in the requested chunk', async () => {
+  aiConfig.localeChunkMaxChars = 2000;
+  const source = { first: 'Enable Push notifications', second: 'b'.repeat(4000) };
+  chat.mockImplementation(async ({ input }) => {
+    const { entries } = input as { entries: Record<string, string> };
+    if ('first' in entries) {
+      expect((input as { terms?: { source: string }[] }).terms).toEqual([
+        { source: 'push', translation: 'պուշ' },
+      ]);
+      return response({ first: 'Միացնել պուշ ծանուցումները' });
+    }
+    expect((input as { terms?: unknown }).terms).toBeUndefined();
+    return response({ second: 'բ'.repeat(4000) });
+  });
+  const loadTerms = vi.fn(async () => [
+    { source: 'push', translation: 'պուշ' },
+    { source: 'fallback', translation: 'fallback' },
+  ]);
+  const result = await translateLocaleFile(
+    source,
+    'hy',
+    'Armenian',
+    true,
+    undefined,
+    { values: {} },
+    undefined,
+    { loadTerms },
+  );
+  expect(loadTerms).toHaveBeenCalledWith('hy');
+  expect(result.file.first).toBe('Միացնել պուշ ծանուցումները');
+});
+
+it('keeps translating when the terms lookup fails', async () => {
+  chat.mockResolvedValue(response({ greeting: 'Ողջույն' }));
+  const result = await translateLocaleFile(
+    { greeting: 'Hello' },
+    'hy',
+    'Armenian',
+    true,
+    undefined,
+    { values: {} },
+    undefined,
+    {
+      loadTerms: async () => {
+        throw new Error('db down');
+      },
+    },
+  );
+  expect(result.file).toEqual({ greeting: 'Ողջույն' });
+  expect((chat.mock.calls[0][0].input as { terms?: unknown }).terms).toBeUndefined();
+});
+
 it('stops between chunks and keeps accepted strings for a later resume', async () => {
   const source = { first: 'a'.repeat(3000), second: 'b'.repeat(3000) };
   const checkpoint: LocaleCheckpoint = { values: {} };
@@ -208,13 +260,13 @@ it('keeps valid strings and requests only missing or corrupted strings on retry'
   expect(translateTexts).not.toHaveBeenCalled();
 });
 
-it('bounds repeated JSON/network failures before the last-resort text attempt', async () => {
+it('defers a failed chunk once and uses text only in the final pass', async () => {
   chat.mockRejectedValue(new Error('malformed JSON'));
   await expect(translateLocaleFile({ a: 'Hello' }, 'es', 'Spanish', true)).rejects.toThrow(
     'malformed JSON',
   );
-  expect(chat).toHaveBeenCalledTimes(4); // three immediate passes + one deferred pass
-  expect(translateTexts).toHaveBeenCalledTimes(2);
+  expect(chat).toHaveBeenCalledTimes(2); // first pass + one deferred pass
+  expect(translateTexts).toHaveBeenCalledTimes(1);
   expect(chat).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 60_000 }));
 });
 
@@ -250,7 +302,7 @@ it('finishes later parts before retrying a failed part and completes the same la
     const entries = (input as { entries: Record<string, string> }).entries;
     if ('bad' in entries) {
       order.push('bad');
-      if (++badAttempts <= 3) throw new Error('temporarily unavailable');
+      if (++badAttempts <= 1) throw new Error('temporarily unavailable');
       return response({ bad: 'recuperado' });
     }
     order.push('good');
@@ -269,7 +321,7 @@ it('finishes later parts before retrying a failed part and completes the same la
       states.push({ phase: p.phase, parts: [...p.deferredChunks], missing: p.deferredStrings });
     },
   );
-  expect(order).toEqual(['bad', 'bad', 'bad', 'good', 'bad']);
+  expect(order).toEqual(['bad', 'good', 'bad']);
   expect(result.file).toEqual({ bad: 'recuperado', good: 'listo' });
   expect(states).toContainEqual({ phase: 'translating', parts: [1], missing: 1 });
   expect(states.some((s) => s.phase === 'retrying')).toBe(true);
@@ -296,29 +348,37 @@ it('keeps later accepted parts durable but never returns an incomplete locale as
   expect(chat.mock.calls[0][0].input).toMatchObject({ entries: { bad: source.bad } });
 });
 
-it('repairs the second half even when the first half of the same part stays invalid', async () => {
+it('retries a whole provider-failed chunk only in the final pass', async () => {
   const checkpoint: LocaleCheckpoint = { values: {} };
   const requests: string[][] = [];
   chat.mockImplementation(async ({ input }) => {
     const entries = (input as { entries: Record<string, string> }).entries;
     requests.push(Object.keys(entries));
-    if ('bad' in entries) throw new Error('bad sentence');
-    return response({ good: 'listo' });
+    throw new Error('provider unavailable');
   });
-  vi.mocked(translateTexts).mockResolvedValue(null);
-  await expect(
-    translateLocaleFile(
-      { bad: 'Bad sentence', good: 'Good sentence' },
-      'es',
-      'Spanish',
-      true,
-      undefined,
-      checkpoint,
-    ),
-  ).rejects.toThrow('locale incomplete: 1 strings in parts 1');
-  expect(requests).toEqual([['bad', 'good'], ['bad'], ['bad'], ['good'], ['bad']]);
-  expect(checkpoint.values[pathKey(['good'])]).toBe('listo');
-  expect(checkpoint.deferredChunks).toEqual([1]);
+  vi.mocked(translateTexts).mockResolvedValue({
+    values: ['Mala frase', 'Buena frase'],
+    provider: 'google',
+    model: 'translate-api',
+  });
+  const result = await translateLocaleFile(
+    { bad: 'Bad sentence', good: 'Good sentence' },
+    'es',
+    'Spanish',
+    true,
+    undefined,
+    checkpoint,
+  );
+  expect(result.file).toEqual({ bad: 'Mala frase', good: 'Buena frase' });
+  expect(requests).toEqual([
+    ['bad', 'good'],
+    ['bad', 'good'],
+  ]);
+  expect(translateTexts).toHaveBeenCalledTimes(1);
+  expect(checkpoint.textFallback).toEqual({
+    [pathKey(['bad'])]: 'google',
+    [pathKey(['good'])]: 'google',
+  });
 });
 
 it('does not burn provider retries when checkpoint storage fails', async () => {
@@ -379,14 +439,14 @@ it('uses text only for a repeatedly failing string and starts the next chunk wit
     );
   });
   vi.mocked(translateTexts).mockImplementation(async (texts) => {
-    expect(chat).toHaveBeenCalledTimes(4); // first chunk + 3 attempts for the bad one
+    expect(chat).toHaveBeenCalledTimes(4); // first, first-pass bad, next, final-pass bad
     expect(texts).toEqual([source.bad]);
     return { values: ['Reserva'], provider: 'google', model: 'translate-api' };
   });
   const checkpoint: LocaleCheckpoint = { values: {} };
   const result = await translateLocaleFile(source, 'es', 'Spanish', true, undefined, checkpoint);
   expect(result.file).toEqual({ first: 'Traducido first', bad: 'Reserva', next: 'Traducido next' });
-  expect(chat).toHaveBeenCalledTimes(5);
+  expect(chat).toHaveBeenCalledTimes(4);
   expect(translateTexts).toHaveBeenCalledTimes(1);
   expect(checkpoint.textFallback).toEqual({ '["bad"]': 'google' });
 });
@@ -493,7 +553,11 @@ it('keeps accepted leaves and passes repair feedback to the next provider', asyn
     const next = request.inputForAttempt!() as { entries: object; repairs: object };
     expect(next.entries).toEqual({ bad: 'Open web' });
     expect(next.repairs).toEqual({
-      bad: { previous: '打开 web', issue: 'untranslated Latin words: web' },
+      bad: {
+        previous: '打开 web',
+        issue: 'untranslated Latin words: web',
+        category: 'untranslated',
+      },
     });
     const fixed = response({ bad: '打开网页' });
     await request.validate!(fixed);
@@ -509,8 +573,9 @@ it('keeps accepted leaves and passes repair feedback to the next provider', asyn
   expect(chat).toHaveBeenCalledTimes(1);
 });
 
-it('caps identical validation failures and keeps already accepted strings', async () => {
+it('persists rejected keys and resumes only their repair with a fresh per-run budget', async () => {
   const checkpoint: LocaleCheckpoint = { values: {} };
+  let durable = checkpoint;
   chat.mockResolvedValue(response({ good: '你好', bad: 'Open settings' }));
   vi.mocked(translateTexts).mockResolvedValue(null);
   await expect(
@@ -521,12 +586,73 @@ it('caps identical validation failures and keeps already accepted strings', asyn
       true,
       undefined,
       checkpoint,
+      async () => {
+        durable = structuredClone(checkpoint);
+      },
     ),
   ).rejects.toThrow('locale incomplete');
-  expect(checkpoint.values[pathKey(['good'])]).toBe('你好');
-  expect(checkpoint.values[pathKey(['bad'])]).toBeUndefined();
-  expect(chat).toHaveBeenCalledTimes(3);
+  expect(durable.values[pathKey(['good'])]).toBe('你好');
+  expect(durable.values[pathKey(['bad'])]).toBeUndefined();
+  expect(durable.failures?.bad).toMatchObject({
+    category: 'untranslated',
+    previous: 'Open settings',
+    issue: 'untranslated Latin words: open, settings',
+    attempts: 2,
+    promptVersion: 2,
+  });
+  expect(chat).toHaveBeenCalledTimes(2);
+
+  chat.mockClear().mockResolvedValue(response({ bad: '打开设置' }));
+  const result = await translateLocaleFile(
+    { good: 'Hello', bad: 'Open settings' },
+    'zh-CN',
+    'Chinese',
+    true,
+    undefined,
+    durable,
+  );
+  expect(result.file).toEqual({ good: '你好', bad: '打开设置' });
+  expect(chat).toHaveBeenCalledTimes(1);
+  expect(chat.mock.calls[0][0].input).toMatchObject({
+    entries: { bad: 'Open settings' },
+    repairs: {
+      bad: {
+        previous: 'Open settings',
+        issue: 'untranslated Latin words: open, settings',
+        category: 'untranslated',
+      },
+    },
+  });
+  expect(durable.failures?.bad).toBeUndefined();
 });
+
+it('defers a first-pass validation failure and repairs it after later chunks finish', async () => {
+  const source = { bad: 'Open settings '.repeat(215), good: 'b'.repeat(3000) };
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  const order: string[][] = [];
+  let badCalls = 0;
+  chat.mockImplementation(async ({ input }) => {
+    const typed = input as {
+      entries: Record<string, string>;
+      repairs?: Record<string, { issue: string }>;
+    };
+    order.push(Object.keys(typed.entries));
+    if ('bad' in typed.entries) {
+      badCalls += 1;
+      if (badCalls === 1) return response({ bad: 'Open settings' });
+      expect(typed.repairs?.bad?.issue).toBe('untranslated Latin words: open, settings');
+      return response({ bad: '打开设置' });
+    }
+    return response({ good: '你好' });
+  });
+  const result = await translateLocaleFile(source, 'zh-CN', 'Chinese', true, undefined, checkpoint);
+  expect(order).toEqual([['bad'], ['good'], ['bad']]);
+  expect(chat).toHaveBeenCalledTimes(3);
+  expect(vi.mocked(translateTexts)).not.toHaveBeenCalled();
+  expect(result.file).toEqual({ bad: '打开设置', good: '你好' });
+  expect(checkpoint.failures?.bad).toBeUndefined();
+});
+
 it('persists a text batch before stopping and resumes only the remaining strings', async () => {
   const source = { first: 'a'.repeat(4000), second: 'b'.repeat(4000) };
   const checkpoint: LocaleCheckpoint = { values: {} };
@@ -576,4 +702,49 @@ it('does not resend accepted text values when switching translators', async () =
     false,
   );
   expect(result.file).toEqual({ good: '你好', bad: '打开设置' });
+});
+
+it('continues text-only batches without an immediate retry and resumes only the gap later', async () => {
+  const source = {
+    first: 'a'.repeat(4000),
+    bad: 'b'.repeat(4000),
+    next: 'c'.repeat(4000),
+  };
+  const checkpoint: LocaleCheckpoint = { values: {} };
+  const calls: string[] = [];
+  let badAttempts = 0;
+  vi.mocked(translateTexts).mockImplementation(async (texts) => {
+    const key = texts[0] === source.first ? 'first' : texts[0] === source.bad ? 'bad' : 'next';
+    calls.push(key);
+    const value =
+      key === 'first'
+        ? '第一'
+        : key === 'next'
+          ? '下一个'
+          : ++badAttempts === 1
+            ? 'Open settings'
+            : '打开设置';
+    return { values: [value], provider: 'google', model: 'translate-api' };
+  });
+
+  await expect(
+    translateLocaleFile(source, 'zh-CN', 'Chinese', false, undefined, checkpoint),
+  ).rejects.toThrow('locale incomplete: 1 strings');
+
+  expect(calls).toEqual(['first', 'bad', 'next']);
+  expect(checkpoint.values[pathKey(['first'])]).toBe('第一');
+  expect(checkpoint.values[pathKey(['next'])]).toBe('下一个');
+  expect(checkpoint.failures?.bad).toMatchObject({ category: 'untranslated', attempts: 1 });
+
+  const result = await translateLocaleFile(
+    source,
+    'zh-CN',
+    'Chinese',
+    false,
+    undefined,
+    checkpoint,
+  );
+  expect(calls).toEqual(['first', 'bad', 'next', 'bad']);
+  expect(result.file).toEqual({ first: '第一', bad: '打开设置', next: '下一个' });
+  expect(checkpoint.failures ?? {}).toEqual({});
 });

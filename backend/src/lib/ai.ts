@@ -328,6 +328,11 @@ export async function chatWithProvider(
           Date.now() + Math.max(1000, Math.min(86400000, Number.isFinite(delay) ? delay : 60000)),
         );
       }
+      if (res.status >= 500) {
+        // An overloaded provider recovers on its own schedule; skip it briefly
+        // instead of letting every later chunk pay the same failure latency.
+        providerCooldowns.set(cooldownKey(provider), Date.now() + 120_000);
+      }
       throw new Error(`HTTP ${res.status} ${body.slice(0, 300)}`);
     }
     const data = (await res.json()) as {

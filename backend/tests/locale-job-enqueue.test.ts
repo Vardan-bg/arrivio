@@ -35,7 +35,7 @@ beforeEach(() => {
       const text = parts.join('?');
       queries.push({ text, values });
       if (text.includes("status in ('queued', 'running')")) return active;
-      if (text.includes("status = 'failed'")) return failed;
+      if (text.includes("status in ('failed', 'done')")) return failed;
       if (text.includes('insert into ai_jobs')) return [{ id: 'fresh', input: values.at(-1) }];
       if (text.includes('update ai_jobs')) return [{ id: values.at(-1), input: values[0] }];
       return [];
@@ -44,6 +44,7 @@ beforeEach(() => {
 
 const partial = () => ({
   id: 'failed',
+  status: 'failed',
   input: {
     locales: ['zh-CN'],
     useAi: false,
@@ -59,7 +60,7 @@ it('Force starts a fresh job without looking up old checkpoints', async () => {
   const job = await enqueueLocaleJob('admin', { locales: ['zh-CN'], useAi: false, force: true });
   expect(job.id).toBe('fresh');
   expect(job.input).toEqual({ locales: ['zh-CN'], useAi: false, force: true });
-  expect(queries.some((query) => query.text.includes("status = 'failed'"))).toBe(false);
+  expect(queries.some((query) => query.text.includes("status in ('failed', 'done')"))).toBe(false);
 });
 
 it('reuses a failed job with the same source and languages unless Force is checked', async () => {
@@ -91,4 +92,28 @@ it('refuses a conflicting request instead of returning an unrelated job', async 
     'locale_translation_in_progress',
   );
   expect(queries).toHaveLength(2);
+});
+
+it('resumes the original checkpoint when retrying only a partial-done job errors', async () => {
+  const done = {
+    ...partial(),
+    id: 'partial-done',
+    status: 'done',
+    result: { errors: { 'zh-CN': 'invalid translation' } },
+  };
+  done.input.locales = ['zh-CN', 'fr'];
+  failed = [done];
+  const job = await enqueueLocaleJob('admin', { locales: ['zh-CN'], useAi: true });
+  expect(job.id).toBe('partial-done');
+  expect(job.input).toMatchObject({
+    locales: ['zh-CN'],
+    localeCheckpoint: partial().input.localeCheckpoint,
+    force: false,
+  });
+  expect(queries.some((query) => query.text.includes('insert into ai_jobs'))).toBe(false);
+});
+
+it('does not requeue a fully completed job for an ordinary generation request', async () => {
+  failed = [{ ...partial(), id: 'complete', status: 'done', result: { files: { 'zh-CN': {} } } }];
+  expect((await enqueueLocaleJob('admin', { locales: ['zh-CN'] })).id).toBe('fresh');
 });

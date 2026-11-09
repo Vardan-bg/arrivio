@@ -11,6 +11,7 @@ import {
   type LocaleTranslator,
 } from './locale-translation';
 import { saveLanguageResource } from './locales';
+import { termsForLocale } from './language-terms';
 import { getOrgRole, isAdmin } from './orgs';
 import { getStaffRole } from './tickets';
 import {
@@ -23,6 +24,7 @@ import { reportHeartbeat } from './heartbeat';
 import {
   readEnglishLocale,
   flattenLocale,
+  isTranslatableLeaf,
   pathKey,
   partialLocale,
   sourceEchoIssue,
@@ -186,27 +188,37 @@ export async function enqueueLocaleJob(userId: string, input: LocaleJobInput): P
         return active;
       throw new Error('locale_translation_in_progress');
     }
-    // Without "Force regenerate", reuse the newest failed job for the same
-    // locale set and source snapshot: its checkpoint, completed locales and
-    // deferred chunks are the most precise cache. With "Force regenerate" we skip
-    // all of that and insert a fresh job that starts the selected locales from
-    // zero (the per-string translation cache is bypassed by `forceCache`).
+    // Without "Force regenerate", reuse a failed job with the same locale set,
+    // or the failed-only retry of a partially completed job. Its checkpoint and
+    // deferred chunks are more precise than starting from drafts and cache.
     if (input.force !== true) {
-      const failed = await tx<AiJob[]>`select * from ai_jobs
+      const resumable = await tx<AiJob[]>`select * from ai_jobs
         where purpose = ${AI_LOCALES_PURPOSE} and scope = ${config.jobScope}
-          and status = 'failed'
+          and status in ('failed', 'done')
         order by created_at desc limit 20`;
       const requested = new Set(parseLocaleList(input.locales));
       const currentSource = stableStringify(readEnglishLocale());
-      const match = failed.find((job) => {
+      const match = resumable.find((job) => {
         const previous = (job.input ?? {}) as {
           locales?: unknown;
           localeCheckpoint?: { source?: unknown };
         };
+        const result = (job.result ?? {}) as {
+          errors?: Record<string, string>;
+          progress?: { errors?: Record<string, string> };
+        };
         const codes = parseLocaleList(previous.locales);
-        return (
+        const failedCodes = Object.keys(result.errors ?? result.progress?.errors ?? {});
+        const sameLocales =
+          job.status === 'failed' &&
           codes.length === requested.size &&
-          codes.every((code) => requested.has(code)) &&
+          codes.every((code) => requested.has(code));
+        const failedSubsetRetry =
+          job.status === 'done' &&
+          failedCodes.length === requested.size &&
+          failedCodes.every((code) => requested.has(code));
+        return (
+          (sameLocales || failedSubsetRetry) &&
           previous.localeCheckpoint?.source !== undefined &&
           stableStringify(previous.localeCheckpoint.source) === currentSource
         );
@@ -214,6 +226,7 @@ export async function enqueueLocaleJob(userId: string, input: LocaleJobInput): P
       if (match) {
         const nextInput = {
           ...(match.input as Record<string, unknown>),
+          locales: [...requested],
           useAi: input.useAi !== false,
           force: false,
           cancelRequested: false,
@@ -301,7 +314,17 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
   const files: Record<string, unknown> = {};
   const previousProgress = (job.result as { progress?: { errors?: Record<string, string> } } | null)
     ?.progress;
-  const errors: Record<string, string> = { ...previousProgress?.errors };
+  const errors: Record<string, string> = Object.fromEntries(
+    Object.entries(previousProgress?.errors ?? {}).filter(([locale]) => locales.includes(locale)),
+  );
+  const unresolvedFailures = () => {
+    const failures: Record<string, NonNullable<LocaleCheckpoint['failures']>> = {};
+    for (const locale of locales) {
+      const current = privateState.locales[locale]?.failures;
+      if (current && Object.keys(current).length > 0) failures[locale] = current;
+    }
+    return failures;
+  };
   // Holder object: TS cannot track closure assignments on a plain `let`.
   const last: {
     meta: { provider: string | null; model: string | null; usage: unknown } | null;
@@ -312,7 +335,7 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
     const drafts = await sql<
       { code: string; data: unknown }[]
     >`select code, data from language_resources where code in ${sql(locales)}`;
-    const sourceLeaves = flattenLocale(source);
+    const sourceLeaves = flattenLocale(source).filter(isTranslatableLeaf);
     for (const draft of drafts) {
       if (!draft.data || typeof draft.data !== 'object' || Array.isArray(draft.data)) continue;
       if (sourceEchoIssue(source, draft.data as LocaleJson)) continue;
@@ -348,6 +371,7 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
         currentLocale,
         total: locales.length,
         ...chunkProgress,
+        failures: unresolvedFailures(),
         lastTranslator,
         currentTranslator: currentLocale ? (chunkProgress?.currentTranslator ?? null) : null,
       },
@@ -375,6 +399,7 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
         {
           forceCache,
           cache,
+          loadTerms: termsForLocale,
           shouldStop: async () => {
             if (schedulerStopping) return true;
             const [row] = await sql<
@@ -394,6 +419,7 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
       const values = privateState.locales[locale]?.values ?? {};
       const accepted = new Map(
         flattenLocale(source)
+          .filter(isTranslatableLeaf)
           .filter((leaf) => {
             const value = values[pathKey(leaf.path)];
             return (
@@ -441,6 +467,7 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
         errors,
         currentLocale: null,
         total: locales.length,
+        failures: unresolvedFailures(),
         lastTranslator,
         currentTranslator: null,
       },

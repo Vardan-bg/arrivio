@@ -146,3 +146,36 @@ export async function publishAllLanguageResources(codes?: string[]): Promise<str
   );
   return published;
 }
+
+/** Admin-curated terminology injected into future locale generations. */
+export type LanguageTerm = {
+  code: string;
+  source: string;
+  translation: string;
+  updatedAt: string;
+};
+
+export async function getLanguageTerms(code: string): Promise<LanguageTerm[]> {
+  const { terms } = await apiFetch<{ terms: LanguageTerm[] }>(
+    `/api/admin/language-terms?code=${encodeURIComponent(code)}`,
+  );
+  return terms;
+}
+
+export async function saveLanguageTerm(
+  code: string,
+  source: string,
+  translation: string,
+): Promise<void> {
+  await apiFetch(`/api/admin/language-terms/${encodeURIComponent(code)}`, {
+    method: 'PUT',
+    body: { source, translation },
+  });
+}
+
+export async function deleteLanguageTerm(code: string, source: string): Promise<void> {
+  await apiFetch(`/api/admin/language-terms/${encodeURIComponent(code)}`, {
+    method: 'DELETE',
+    body: { source },
+  });
+}

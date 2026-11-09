@@ -48,6 +48,35 @@ export function flattenLocale(source: LocaleJson): LocaleLeaf[] {
 }
 
 /**
+ * Top-level locale sections that are never machine-translated. Legal documents
+ * stay authoritative in English; every runtime reader (app fallback chain and
+ * the SSG export) already falls back to the bundled `en` resource for missing
+ * keys, so shipping them in English inside a translated locale is a no-op.
+ */
+export const UNTRANSLATED_SECTIONS = new Set(['legal']);
+
+/** True when a locale leaf belongs to the translation feed. */
+export function isTranslatableLeaf(leaf: LocaleLeaf): boolean {
+  return !UNTRANSLATED_SECTIONS.has(leaf.path[0]);
+}
+
+/**
+ * Admin-curated terms whose source word actually occurs in the given English
+ * strings, so a prompt only carries terminology the current chunk can use.
+ * Matching is a case-insensitive whole-word check on the source text.
+ */
+export function termsOccurringIn(
+  terms: { source: string; translation: string }[],
+  values: string[],
+): { source: string; translation: string }[] {
+  const text = values.join('\n');
+  return terms.filter((term) => {
+    const escaped = term.source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?<![\\w-])${escaped}(?![\\w-])`, 'i').test(text);
+  });
+}
+
+/**
  * Dot-joined path: the model-facing key of a locale string. Locale keys never
  * contain dots (guarded by a test), so the join is unambiguous.
  */
@@ -235,6 +264,7 @@ export function sourceEchoIssue(source: LocaleJson, translated: LocaleJson): str
   let compared = 0;
   let identical = 0;
   for (const leaf of flattenLocale(source)) {
+    if (!isTranslatableLeaf(leaf)) continue;
     if ((leaf.value.match(/\p{L}/gu) ?? []).length < 2) continue;
     const value = values.get(pathString(leaf.path));
     if (value === undefined) continue;

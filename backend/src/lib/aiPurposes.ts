@@ -18,13 +18,65 @@ export type AiPurpose<I> = {
   messages: (input: I) => AiChatMessage[];
 };
 
+export const LOCALE_REPAIR_PROMPT_VERSION = 2;
+
+export type LocaleRepairCategory =
+  | 'missing'
+  | 'empty'
+  | 'placeholders'
+  | 'script'
+  | 'untranslated'
+  | 'confirmation_token';
+
 export type LocaleTranslateInput = {
   /** Values to translate, keyed by the dot-joined locale path. */
   entries: Record<string, string>;
   locale: string;
   languageName: string;
-  repairs?: Record<string, { previous?: string; issue: string }>;
+  /** Admin-curated mandatory renderings for source words present in entries. */
+  terms?: { source: string; translation: string }[];
+  repairs?: Record<
+    string,
+    { previous?: string; issue: string; category?: LocaleRepairCategory }
+  >;
 };
+
+function localeRepairInstructions(repairs: LocaleTranslateInput['repairs']): string {
+  const entries = Object.entries(repairs ?? {});
+  if (!entries.length) return '';
+  const keys = (...categories: LocaleRepairCategory[]) =>
+    entries
+      .filter(([, repair]) => categories.includes(repair.category ?? 'script'))
+      .map(([key]) => key)
+      .join(', ');
+  const instructions: string[] = [];
+  const untranslated = keys('untranslated');
+  if (untranslated)
+    instructions.push(
+      `- For ${untranslated}, use the rejected candidate and listed Latin words: translate every ordinary word into natural target-language prose; retain only the explicitly allowed technical terms and brands.`,
+    );
+  const placeholders = keys('placeholders');
+  if (placeholders)
+    instructions.push(
+      `- For ${placeholders}, copy every source interpolation token character-for-character, including its original name and braces; do not translate or rename it.`,
+    );
+  const confirmation = keys('confirmation_token');
+  if (confirmation)
+    instructions.push(
+      `- For ${confirmation}, preserve the literal confirmation input exactly as data while translating only the surrounding instruction.`,
+    );
+  const missing = keys('missing', 'empty');
+  if (missing)
+    instructions.push(
+      `- For ${missing}, return a non-empty translation for every requested key. Return only one valid JSON object with exactly the requested keys.`,
+    );
+  const script = keys('script');
+  if (script)
+    instructions.push(
+      `- For ${script}, correct the rejected script characters without changing placeholders or protected source tokens.`,
+    );
+  return instructions.length ? `\nRepair-specific rules:\n${instructions.join('\n')}` : '';
+}
 
 export type EntityTranslateInput = {
   content: EntityContent;
@@ -169,11 +221,14 @@ export const aiPurposes = {
           '- Preserve literal confirmation inputs that users must type (for example Type \"delete\" to confirm), and ISO country/currency data codes, exactly as written.\n' +
           '- If repair feedback is supplied, correct only the requested keys using the previous ' +
           'candidate and specific issue. Never change placeholders to satisfy script checks.\n' +
-          '- Keep empty strings empty. Return only the JSON object.',
+          '- Terminology listed as mandatory in the user message must be used verbatim, ' +
+          'even when another rendering is more common.\n' +
+          '- Keep empty strings empty. Return only the JSON object.' +
+          localeRepairInstructions(input.repairs),
       },
       {
         role: 'user',
-        content: `Target language: ${input.languageName} (${input.locale}).\n\n${JSON.stringify(input.entries)}${input.locale === 'zh-CN' ? '\nTerminology: webhook = 网络钩子; cookie = Cookie（浏览器数据）; web = 网页/网络 (choose by context).' : input.locale === 'hi' ? '\nTerminology: webhook = वेबहुक; cookie = कुकी; web = वेब.' : ''}${input.repairs ? `\n\nRepair feedback: ${JSON.stringify(input.repairs)}` : ''}`,
+        content: `Target language: ${input.languageName} (${input.locale}).\n\n${JSON.stringify(input.entries)}${input.terms?.length ? `\nMandatory terminology (always use these exact renderings): ${input.terms.map((term) => `${term.source} = ${term.translation}`).join('; ')}.` : ''}${input.locale === 'zh-CN' ? '\nTerminology: webhook = 网络钩子; cookie = Cookie（浏览器数据）; web = 网页/网络 (choose by context).' : input.locale === 'hi' ? '\nTerminology: webhook = वेबहुक; cookie = कुकी; web = वेब.' : ''}${input.repairs ? `\n\nRepair feedback: ${JSON.stringify(input.repairs)}` : ''}`,
       },
     ],
   } satisfies AiPurpose<LocaleTranslateInput>,

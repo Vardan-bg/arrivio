@@ -30,6 +30,10 @@ import {
 } from '@/lib/api/seo-admin';
 import { copyText } from '@/lib/clipboard';
 import { LanguageFlag } from '@/components/language-flag';
+import {
+  AdminLanguageTerms,
+  type LanguageTermsTarget,
+} from '@/components/admin-language-terms';
 
 const FILTERS = ['all', 'draft', 'published', 'missing', 'disabled', 'selected'] as const;
 type LanguageFilter = (typeof FILTERS)[number];
@@ -60,6 +64,8 @@ export function AdminLanguageManager() {
   const [observedAt, setObservedAt] = useState(0);
   const [stopping, setStopping] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [termsTarget, setTermsTarget] = useState<LanguageTermsTarget | null>(null);
+  const [termsPrefill, setTermsPrefill] = useState<string | undefined>(undefined);
   const operationLock = useRef(false);
   const mounted = useRef(true);
   const watchingJob = useRef(false);
@@ -137,10 +143,29 @@ export function AdminLanguageManager() {
         stringsTotal?: number;
         completed?: string[];
         errors?: Record<string, string>;
+        failures?: Record<
+          string,
+          Record<
+            string,
+            {
+              category: string;
+              issue: string;
+              attempts: number;
+              providers: { provider: string; model: string | null }[];
+            }
+          >
+        >;
         lastFailure?: { provider: string; reason: string };
         updatedAt?: string;
       }
     | undefined;
+  const failureRows = Object.entries(jobProgress?.failures ?? {}).flatMap(([code, failures]) =>
+    Object.entries(failures).map(([key, failure]) => ({ code, key, failure })),
+  );
+  const failureCategories = failureRows.reduce<Record<string, number>>((counts, row) => {
+    counts[row.failure.category] = (counts[row.failure.category] ?? 0) + 1;
+    return counts;
+  }, {});
   async function stopGeneration() {
     if (!latestJob || stopping) return;
     setStopping(true);
@@ -207,6 +232,13 @@ export function AdminLanguageManager() {
   const busy = operation !== null || resourceLoading || resourceError || jobRunning;
   const nameOf = (code: string) =>
     allLanguages.find((language) => language.code === code)?.nativeName ?? code;
+  const openTerms = (code: string, prefillSource?: string) => {
+    setTermsTarget({ code, name: nameOf(code) });
+    setTermsPrefill(prefillSource);
+  };
+  /** First rejected Latin word of an 'untranslated' failure, e.g. "web" from "…: web, push". */
+  const untranslatedTermOf = (issue: string) =>
+    issue.match(/^untranslated Latin words: (.+)$/)?.[1]?.split(',')[0]?.trim() || undefined;
 
   function begin(kind: NonNullable<typeof operation>, codes: string[] = []) {
     if (operationLock.current || resourceLoading || resourceError) return false;
@@ -698,7 +730,8 @@ export function AdminLanguageManager() {
               ) : null}
               {latestJob.error ||
               jobProgress?.lastFailure ||
-              Object.keys(jobProgress?.errors ?? {}).length ? (
+              Object.keys(jobProgress?.errors ?? {}).length ||
+              failureRows.length ? (
                 <View style={{ gap: Spacing.two }}>
                   <Button
                     title={t('admin.translationDiagnostics')}
@@ -726,6 +759,43 @@ export function AdminLanguageManager() {
                         <ThemedText type="small">
                           {jobProgress.lastFailure.provider}: {jobProgress.lastFailure.reason}
                         </ThemedText>
+                      ) : null}
+                      {failureRows.length ? (
+                        <View style={{ gap: Spacing.one }}>
+                          <ThemedText type="smallBold">
+                            {t('admin.translationUnresolvedStrings')}
+                          </ThemedText>
+                          <ThemedText type="small" themeColor="textSecondary">
+                            {Object.entries(failureCategories)
+                              .map(
+                                ([category, count]) =>
+                                  `${t(`admin.translationFailureCategories.${category}`)}: ${count}`,
+                              )
+                              .join(' · ')}
+                          </ThemedText>
+                          {failureRows.map(({ code, key, failure }) => (
+                            <View key={`${code}:${key}`} style={{ gap: Spacing.one }}>
+                              <ThemedText type="small" style={{ color: theme.danger }}>
+                                {nameOf(code)} · {key}: {failure.issue} ·{' '}
+                                {t('admin.translationFailureAttempts', {
+                                  count: failure.attempts,
+                                  provider:
+                                    failure.providers[failure.providers.length - 1]?.provider ??
+                                    '—',
+                                })}
+                              </ThemedText>
+                              {failure.category === 'untranslated' ? (
+                                <Button
+                                  title={t('admin.languageTermFix')}
+                                  variant="ghost"
+                                  accessibilityRole="button"
+                                  accessibilityLabel={t('admin.languageTermFix')}
+                                  onPress={() => openTerms(code, untranslatedTermOf(failure.issue))}
+                                />
+                              ) : null}
+                            </View>
+                          ))}
+                        </View>
                       ) : null}
                       {Object.entries(jobProgress?.errors ?? {}).map(([code, reason]) => (
                         <ThemedText key={code} type="small" style={{ color: theme.danger }}>
@@ -894,6 +964,16 @@ export function AdminLanguageManager() {
                             onPress={() => void download(row.code)}
                           />
                         ) : null}
+                        <Button
+                          title={t('admin.languageTerms')}
+                          style={styles.action}
+                          variant="ghost"
+                          accessibilityRole="button"
+                          accessibilityLabel={t('admin.languageTermsTitle', {
+                            language: row.nativeName,
+                          })}
+                          onPress={() => openTerms(row.code)}
+                        />
                         {row.published ? (
                           <Button
                             title={t('admin.unpublish')}
@@ -937,6 +1017,14 @@ export function AdminLanguageManager() {
           ) : null}
         </View>
       </ThemedView>
+      <AdminLanguageTerms
+        target={termsTarget}
+        prefillSource={termsPrefill}
+        onClose={() => {
+          setTermsTarget(null);
+          setTermsPrefill(undefined);
+        }}
+      />
     </>
   );
 }

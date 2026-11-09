@@ -1092,11 +1092,35 @@ TPM and made Gemini slower (3 in parallel: 47s vs 34s sequential).
 gain on 3.1, so leave Gemini at its default. Defaults: groq gpt-oss-20b →
 gemini-3.1-flash-lite → openrouter tiers → cf llama-3.3-70b-fp8-fast → zai
 glm-4.7-flash. Full en.json (1505 strings, 17 × 6KB chunks) is ~4–8 min per locale
-on these free tiers. Admin locale jobs are partial-safe: each locale retries once inside the job, finished
-locales are returned even when others fail (`result: { files, errors }`), the admin screen
-marks failed languages and offers "Retry failed", and `MAX_LOCALES_PER_JOB = 50` covers
-"select all". Every AI attempt logs `ai call ok|failed` (purpose/provider/model/ms/err) via
-the job logger.
+on these free tiers. Admin locale jobs are partial-safe: accepted strings and per-key validation
+failures are checkpointed, later chunks/languages continue after a failure, and unfinished locales
+are saved as partial drafts (`result: { files, errors }`). A first-pass chunk failure (validation or
+provider) is deferred instead of repaired in place: later chunks keep translating, then one shared
+final repair pass retries only the deferred gaps before the locale is reported incomplete. AI repairs
+use bounded, category-specific feedback and the dedicated text APIs as fallback. A rejected AI
+response carries the key, rejected candidate and reason into the next repair; HTTP/network failures
+are not recorded as language errors.
+Dedicated text-only generation validates partial batches and continues, but does not immediately
+repeat rejected strings (its existing provider fallback and protected-placeholder repair still apply).
+The admin diagnostics group unresolved keys by category and show the key, rejection count and last
+provider. A non-Force retry resumes a failed job, or only the failed locales of a partial-done job,
+and translates only the remaining gaps; Force starts a fresh job and bypasses the old checkpoint/cache.
+`MAX_LOCALES_PER_JOB = 50` covers "select all". Every AI attempt logs
+`ai call ok|failed` (purpose/provider/model/ms/err) via the job logger.
+
+**Admin-pinned terminology (`language_terms`).** Some English UI words (push, hash,
+fallback) are repeatedly left untranslated by both AI models and the text APIs, and the
+correct rendering is a product decision. `language_terms` (migration
+`20261122000000_language_terms.sql`, local-only until pushed; RLS on, no policies —
+backend-only like `notifications`) pins an approved `(code, source) → translation`.
+Routes: admin-gated `GET/PUT/DELETE /api/admin/language-terms[/:code]`
+(`backend/src/routes/locales.ts`, lib `backend/src/lib/language-terms.ts`). The locale
+worker loads the language's rows once per locale (`loadTerms` in `aiJobs.ts` →
+`termsForLocale`) and injects only the terms whose source word occurs in the current
+chunk (`termsOccurringIn`, case-insensitive whole-word) as mandatory prompt terminology.
+Admin UI: `AdminLanguageTerms` modal (`src/components/admin-language-terms.tsx`) opened
+from a language row's "Terminology" action and from an `untranslated`-category
+diagnostics row ("Pin a translation", prefilled with the rejected Latin word).
 
 Purpose groups split translation from chat: `AI_CHAT_PROVIDER_ORDER` and
 `AI_<PROVIDER>_CHAT_MODEL` let chat use stronger/reasoning models while translation keeps the

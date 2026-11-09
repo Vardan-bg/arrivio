@@ -2,6 +2,11 @@ import type { FastifyInstance } from 'fastify';
 
 import { sql } from '../db';
 import {
+  deleteLanguageTerm,
+  listLanguageTerms,
+  upsertLanguageTerm,
+} from '../lib/language-terms';
+import {
   getLanguageResource,
   listLanguageResources,
   publishAll,
@@ -99,6 +104,55 @@ export async function localeRoutes(app: FastifyInstance) {
         request.log.error(err);
         return reply.code(502).send({ error: 'unpublish_failed' });
       }
+      return { ok: true };
+    },
+  );
+
+  /** Admin-curated terminology injected into future locale generations. */
+  app.get<{ Querystring: { code?: string } }>(
+    '/api/admin/language-terms',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!(await isAdmin(request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      return { terms: await listLanguageTerms(request.query.code?.trim() || undefined) };
+    },
+  );
+
+  app.put<{ Params: { code: string }; Body: { source?: unknown; translation?: unknown } }>(
+    '/api/admin/language-terms/:code',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!(await isAdmin(request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const { code } = request.params;
+      const source = typeof request.body?.source === 'string' ? request.body.source.trim() : '';
+      const translation =
+        typeof request.body?.translation === 'string' ? request.body.translation.trim() : '';
+      if (!source || !translation || source.length > 200 || translation.length > 200) {
+        return reply.code(400).send({ error: 'term_invalid' });
+      }
+      const [lang] = await sql<{ code: string }[]>`
+        select code from languages where code = ${code}`;
+      if (!lang) return reply.code(404).send({ error: 'unknown_language' });
+      await upsertLanguageTerm(code, source, translation);
+      return { ok: true };
+    },
+  );
+
+  app.delete<{ Params: { code: string }; Body: { source?: unknown } }>(
+    '/api/admin/language-terms/:code',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!(await isAdmin(request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const source = typeof request.body?.source === 'string' ? request.body.source.trim() : '';
+      if (!source) return reply.code(400).send({ error: 'term_invalid' });
+      const removed = await deleteLanguageTerm(request.params.code, source);
+      if (!removed) return reply.code(404).send({ error: 'not_found' });
       return { ok: true };
     },
   );

@@ -2,7 +2,13 @@ import { createHash } from 'node:crypto';
 
 import { sql } from '../db';
 import { uploadPublicObject } from './storage';
-import { flattenLocale, pathKey, readEnglishLocale, type LocaleJson } from './translate';
+import {
+  flattenLocale,
+  isTranslatableLeaf,
+  pathKey,
+  readEnglishLocale,
+  type LocaleJson,
+} from './translate';
 
 export const LOCALES_BUCKET = 'locales';
 /** Versioned files never change → cache forever. */
@@ -156,7 +162,7 @@ export async function listLanguageResources(): Promise<LanguageResourceMeta[]> {
     select code, data, version, updated_at as "updatedAt",
            published_version as "publishedVersion", published_at as "publishedAt"
     from language_resources order by code`;
-  const source = flattenLocale(readEnglishLocale());
+  const source = flattenLocale(readEnglishLocale()).filter(isTranslatableLeaf);
   return rows.map(({ data, ...row }) => {
     const values = new Map(flattenLocale(data).map((leaf) => [pathKey(leaf.path), leaf.value]));
     return {

@@ -167,6 +167,48 @@ describe('ai job scope isolation', () => {
     });
     await sql`delete from ai_jobs where id = ${job.id}`;
   });
+  it('does not carry other locales previous errors into a selective resume', async () => {
+    const job = await enqueueAiJob({
+      userId,
+      purpose: 'translate.locales',
+      input: {
+        locales: ['hy'],
+        localeCheckpoint: {
+          source: { title: 'Hello' },
+          locales: { hy: { values: {} } },
+        },
+      },
+    });
+    await sql`update ai_jobs set result = ${sql.json({
+      progress: { errors: { hy: 'old hy failure', fr: 'unselected fr failure' } },
+    })} where id = ${job.id}`;
+    mockedChat.mockClear();
+    mockedChat.mockImplementation(async ({ input }) => {
+      const { entries, locale } = input as { entries: Record<string, string>; locale: string };
+      if (locale === 'fr') throw new Error('unselected locale was processed');
+      return {
+        json: fakeTranslateEntries(locale, entries),
+        text: '{}',
+        provider: 'gemini',
+        model: 'test-model',
+        usage: null,
+      };
+    });
+
+    await runAiJobPass();
+
+    const finished = await getAiJob(job.id);
+    expect(finished?.status).toBe('done');
+    expect((finished?.result as { errors?: Record<string, string> } | null)?.errors ?? {}).toEqual(
+      {},
+    );
+    expect(
+      mockedChat.mock.calls.every(
+        ([request]) => (request.input as { locale: string }).locale === 'hy',
+      ),
+    ).toBe(true);
+    await sql`delete from ai_jobs where id = ${job.id}`;
+  });
   it('pauses a running locale at shutdown without losing checkpoint values or retry budget', async () => {
     const job = await enqueueAiJob({
       userId,
@@ -174,8 +216,8 @@ describe('ai job scope isolation', () => {
       input: {
         locales: ['hy'],
         localeCheckpoint: {
-          source: { title: 'Hello', subtitle: 'Goodbye' },
-          locales: { hy: { values: { '["title"]': 'Բարեւ' } } },
+          source: { paused: 'Keep this value', subtitle: 'Goodbye' },
+          locales: { hy: { values: { '["paused"]': 'Պահպանված' } } },
         },
       },
     });
@@ -189,7 +231,7 @@ describe('ai job scope isolation', () => {
     const paused = await getAiJob(job.id);
     expect(paused?.status).toBe('queued');
     expect(paused?.attempts).toBe(0);
-    expect(JSON.stringify(paused?.input)).toContain('Բարեւ');
+    expect(JSON.stringify(paused?.input)).toContain('Պահպանված');
     await sql`delete from ai_jobs where id = ${job.id}`;
   });
 });

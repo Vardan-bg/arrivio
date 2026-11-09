@@ -27,7 +27,7 @@ vi.mock('../src/lib/textTranslate', () => ({
 import { aiChat, aiConfigured } from '../src/lib/ai';
 import { runAiJobPass } from '../src/lib/aiJobs';
 import { resolveTextTranslators, translateTexts } from '../src/lib/textTranslate';
-import { readEnglishLocale } from '../src/lib/translate';
+import { readEnglishLocale, UNTRANSLATED_SECTIONS } from '../src/lib/translate';
 import { sql } from '../src/db';
 import { config } from '../src/config';
 
@@ -71,6 +71,18 @@ const toArmenian = (node: unknown): unknown =>
       : node && typeof node === 'object'
         ? Object.fromEntries(Object.entries(node).map(([key, value]) => [key, toArmenian(value)]))
         : node;
+
+/**
+ * Expected stored locale file: translatable sections are scriptified, while
+ * UNTRANSLATED_SECTIONS (legal) stay in the English source by design.
+ */
+const toArmenianFile = (en: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(en).map(([key, value]) => [
+      key,
+      UNTRANSLATED_SECTIONS.has(key) ? value : toArmenian(value),
+    ]),
+  );
 
 describe('ui locale translation (K1, AI job queue)', () => {
   let adminToken = '';
@@ -161,7 +173,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
         expect(running.result.progress.currentLocale).toBe('fr');
         expect(running.result.files).toBeUndefined();
         const [draft] = await sql`select data from language_resources where code = 'hy'`;
-        expect(draft.data).toEqual(toArmenian(readEnglishLocale()));
+        expect(draft.data).toEqual(toArmenianFile(readEnglishLocale()));
       }
       return {
         json: fakeTranslateEntries(locale, entries),
@@ -235,7 +247,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
     expect(job.provider).toBe('gemini');
     expect(Object.keys(job.result.files).sort()).toEqual(['fr', 'hy']);
     const en = readEnglishLocale();
-    expect(job.result.files.hy).toEqual(toArmenian(en));
+    expect(job.result.files.hy).toEqual(toArmenianFile(en));
 
     // Refresh safety: the worker saved both locales as PG drafts while the job
     // ran. The stored content is the new draft; nothing is live until the admin
