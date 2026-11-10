@@ -761,19 +761,6 @@ export function AdminLanguageManager() {
                     accessibilityState={{ expanded: diagnosticsOpen }}
                     onPress={() => setDiagnosticsOpen((open) => !open)}
                   />
-                  {failureRows.length ? (
-                    <Button
-                      title={t('admin.languageFixOpen')}
-                      variant="secondary"
-                      accessibilityRole="button"
-                      onPress={() =>
-                        setFixTarget({
-                          code: failureRows[0].code,
-                          name: nameOf(failureRows[0].code),
-                        })
-                      }
-                    />
-                  ) : null}
                   {diagnosticsOpen ? (
                     <ScrollView
                       testID="translation-diagnostics-scroll"
@@ -1008,6 +995,23 @@ export function AdminLanguageManager() {
                           })}
                           onPress={() => openTerms(row.code)}
                         />
+                        {!row.source &&
+                        (row.resource
+                          ? (row.resource.translated ?? 0) < (row.resource.total ?? 0)
+                          : true) ? (
+                          <Button
+                            title={t('admin.languageFix')}
+                            style={styles.action}
+                            variant="ghost"
+                            accessibilityRole="button"
+                            accessibilityLabel={t('admin.languageFixTitle', {
+                              language: row.nativeName,
+                            })}
+                            onPress={() =>
+                              setFixTarget({ code: row.code, name: row.nativeName })
+                            }
+                          />
+                        ) : null}
                         {row.published ? (
                           <Button
                             title={t('admin.unpublish')}
@@ -1061,12 +1065,6 @@ export function AdminLanguageManager() {
       />
       <AdminLanguageFix
         target={fixTarget}
-        entries={failureRows.map(({ code, key, failure }) => ({
-          code,
-          key,
-          issue: failure.issue,
-          category: failure.category,
-        }))}
         onClose={() => setFixTarget(null)}
         onSaved={() => void loadResources()}
       />

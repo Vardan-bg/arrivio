@@ -1505,13 +1505,14 @@
     "languageTermFix": "Pin a translation",
     "languageTermsLoadError": "Could not load the terminology.",
     "languageFixOpen": "Fix translations",
+    "languageFix": "Fix",
     "languageFixTitle": "Fix translations — {{language}}",
     "languageFixHint": "Pick a string, enter the translation and save. Saved fixes update the draft and are reused by the next generation without an AI call.",
     "languageFixKeyListLabel": "Untranslated strings",
     "languageFixValuePlaceholder": "Translation",
     "languageFixSave": "Save fix",
-    "languageFixPinTerm": "Also pin as terminology",
-    "languageFixEmpty": "No failed strings for this language."
+    "languageFixRemaining": "{{count}} left",
+    "languageFixEmpty": "Everything is translated."
   },
   "org": {
     "statusBadge": "Not confirmed",
