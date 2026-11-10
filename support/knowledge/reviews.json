@@ -26,16 +26,16 @@
       "note": "Verified Book now links to the locale-specific booking form; service/date/time selection, final booking submission and post-success redirect are unchanged."
     },
     "app-overview": {
-      "revision": "c57fc558acb22caefdf047e5619380b5a64c48eda4c4611b3fa33f52e885f224",
-      "note": "no customer-visible change; admin-only language completion tool"
+      "revision": "42182e04915248b0f11116b07bf5a08c32042936192f82190e61a687fc5b54d2",
+      "note": "Terminology button removed from admin language rows; manual fixes now edited/deleted in the Fix dialog. No customer-facing change to the overview flows."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "c237c636dc7ca8180c190038dccc5f9173ad14ef7b6e329bef216336e150baf7",
-      "note": "no role-model change"
+      "revision": "18392d4b9a9b153cf94f4c755844edb1a77587bf9dc71dba10490494af61afdd",
+      "note": "Admin language tools unchanged in scope: Terminology removed, Fix dialog extended (edit/delete of manual fixes); admin role still required."
     },
     "account-and-booking": {
       "revision": "da75901b28433c0e7cc443b1c91de491c0f76b841287e04d8c90913d26c5c14a",
@@ -70,8 +70,8 @@
       "note": "Reviewed the admin health changes; editorial event import and publication behavior are unchanged."
     },
     "platform-administration": {
-      "revision": "94ffa5754f0eae87fa86c23ded6fe7bb1ae14ef4850a7d535a165223bfc2a084",
-      "note": "Fix button moved to every unfinished language row; dialog lists all draft-missing strings (en minus draft, legal excluded), manual saves go to draft + manual cache entry reused without AI calls; no job/diagnostics coupling"
+      "revision": "6917c019412395301d3db6259aef3dd1ccc8b96dfb2fd8c82423a45e95e17d53",
+      "note": "Terminology feature removed; rewrote the Languages step to describe the Fix dialog (backend-computed missing list, manual fixes editable/deletable, delete purges the translation cache so regeneration reprocesses the string)."
     },
     "account-deletion": {
       "revision": "2ad3ac311095522a0589c122c4b0a0f46d7b00d9b6cb0d1f0fd156338c946786",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "04634ab3bf009ac81291070155ceb7d320e57d8a346ec9c3e27236608c7832db",
-    "note": "admin-only completion flow for unfinished UI languages"
+    "revision": "afbd51e1ad0a7e946f40d59d68cb1646524a7f03bcd93b77adaa4d2e34207cbc",
+    "note": "Removed the admin language Terminology feature end-to-end (table, routes, prompt injection, UI, tests); Fix dialog lists are now backend-computed (single source of truth) and manual fixes can be edited/deleted with cache purge. No customer-facing behavior change."
   }
 }

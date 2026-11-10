@@ -130,12 +130,25 @@ export function partitionGeneratedLocales(
   return { saved, unchanged };
 }
 
-/** Admin-only: one stored draft with its data (download). */
-export async function getLanguageResourceData(code: string): Promise<Record<string, unknown>> {
-  const { resource } = await apiFetch<{ resource: { data: Record<string, unknown> } }>(
-    `/api/admin/language-resources/${code}`,
-  );
-  return resource.data;
+/** Admin-only: one stored draft with its data (download). The response also
+ *  carries the Fix-dialog view computed by the backend — missing keys with
+ *  their English source, manually pinned entries and coverage counts — so the
+ *  dialog and the manager row always show the same numbers. */
+export async function getLanguageResourceData(code: string): Promise<{
+  data: Record<string, unknown> | null;
+  missing: { key: string; source: string }[];
+  manual: { key: string; value: string }[];
+  translated: number;
+  total: number;
+}> {
+  const response = await apiFetch<{
+    resource: { data: Record<string, unknown> | null };
+    missing: { key: string; source: string }[];
+    manual: { key: string; value: string }[];
+    translated: number;
+    total: number;
+  }>(`/api/admin/language-resources/${code}`);
+  return { ...response, data: response.resource.data };
 }
 
 /** Admin-only: publish stored drafts (all, or the given codes) + manifest. */
@@ -162,35 +175,15 @@ export async function saveLanguageEntry(
   });
 }
 
-/** Admin-curated terminology injected into future locale generations. */
-export type LanguageTerm = {
-  code: string;
-  source: string;
-  translation: string;
-  updatedAt: string;
-};
-
-export async function getLanguageTerms(code: string): Promise<LanguageTerm[]> {
-  const { terms } = await apiFetch<{ terms: LanguageTerm[] }>(
-    `/api/admin/language-terms?code=${encodeURIComponent(code)}`,
-  );
-  return terms;
-}
-
-export async function saveLanguageTerm(
+/** Admin-only: un-fix one manually pinned string — removes it from the PG
+ *  draft and purges its translation-cache row so the next generation
+ *  re-translates it. The key reappears in the Fix dialog's missing list. */
+export async function deleteLanguageEntry(
   code: string,
-  source: string,
-  translation: string,
-): Promise<void> {
-  await apiFetch(`/api/admin/language-terms/${encodeURIComponent(code)}`, {
-    method: 'PUT',
-    body: { source, translation },
-  });
-}
-
-export async function deleteLanguageTerm(code: string, source: string): Promise<void> {
-  await apiFetch(`/api/admin/language-terms/${encodeURIComponent(code)}`, {
+  key: string,
+): Promise<{ ok: boolean; translated: number; total: number }> {
+  return apiFetch(`/api/admin/language-resources/${encodeURIComponent(code)}/entry`, {
     method: 'DELETE',
-    body: { source },
+    body: { key },
   });
 }

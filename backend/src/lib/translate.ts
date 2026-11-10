@@ -61,22 +61,6 @@ export function isTranslatableLeaf(leaf: LocaleLeaf): boolean {
 }
 
 /**
- * Admin-curated terms whose source word actually occurs in the given English
- * strings, so a prompt only carries terminology the current chunk can use.
- * Matching is a case-insensitive whole-word check on the source text.
- */
-export function termsOccurringIn(
-  terms: { source: string; translation: string }[],
-  values: string[],
-): { source: string; translation: string }[] {
-  const text = values.join('\n');
-  return terms.filter((term) => {
-    const escaped = term.source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`(?<![\\w-])${escaped}(?![\\w-])`, 'i').test(text);
-  });
-}
-
-/**
  * Dot-joined path: the model-facing key of a locale string. Locale keys never
  * contain dots (guarded by a test), so the join is unambiguous.
  */

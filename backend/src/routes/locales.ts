@@ -2,11 +2,6 @@ import type { FastifyInstance } from 'fastify';
 
 import { sql } from '../db';
 import {
-  deleteLanguageTerm,
-  listLanguageTerms,
-  upsertLanguageTerm,
-} from '../lib/language-terms';
-import {
   getLanguageResource,
   listLanguageResources,
   publishAll,
@@ -15,7 +10,10 @@ import {
   unpublishLanguage,
 } from '../lib/locales';
 import { isAdmin } from '../lib/orgs';
-import { saveLocaleTranslationCache } from '../lib/translationCache';
+import {
+  deleteLocaleTranslationCache,
+  saveLocaleTranslationCache,
+} from '../lib/translationCache';
 import {
   flattenLocale,
   isTranslatableLeaf,
@@ -42,6 +40,51 @@ function setLeafValue(node: LocaleJson, path: string[], value: string): void {
   current[path[path.length - 1]] = value;
 }
 
+/** Remove one leaf from a cloned locale JSON draft, pruning empty parents. */
+function deleteLeafValue(node: LocaleJson, path: string[]): boolean {
+  const stack: Record<string, unknown>[] = [node];
+  let current: Record<string, unknown> = node;
+  for (let index = 0; index < path.length - 1; index++) {
+    const child = current[path[index]];
+    if (typeof child !== 'object' || child === null || Array.isArray(child)) return false;
+    current = child as Record<string, unknown>;
+    stack.push(current);
+  }
+  if (typeof current[path[path.length - 1]] !== 'string') return false;
+  delete current[path[path.length - 1]];
+  for (let index = stack.length - 1; index > 0; index--) {
+    const child = stack[index];
+    if (Object.keys(child).length > 0) break;
+    delete stack[index - 1][path[index - 1]];
+  }
+  return true;
+}
+
+type SourceLeaves = ReturnType<typeof sourceTranslatableLeaves>;
+
+function sourceTranslatableLeaves() {
+  return flattenLocale(readEnglishLocale()).filter(isTranslatableLeaf);
+}
+
+/** Draft coverage of one language against the English source (single source of
+ *  truth for both the manager row and the Fix dialog, so their counts can
+ *  never disagree). */
+function coverageOf(sourceLeaves: SourceLeaves, data: unknown) {
+  const values =
+    data && typeof data === 'object' && !Array.isArray(data)
+      ? new Map(
+          flattenLocale(data as LocaleJson).map((leaf) => [pathKey(leaf.path), leaf.value]),
+        )
+      : new Map<string, unknown>();
+  return {
+    values,
+    translated: sourceLeaves.filter(
+      (leaf) => typeof values.get(pathKey(leaf.path)) === 'string',
+    ).length,
+    total: sourceLeaves.length,
+  };
+}
+
 /**
  * Admin-only UI locale publishing. The generated locale JSON is saved to PG
  * (draft, source of truth), then published as a versioned public object in the
@@ -61,7 +104,10 @@ export async function localeRoutes(app: FastifyInstance) {
     },
   );
 
-  /** One stored draft including its data (download). */
+  /** One stored draft including its data, plus the Fix-dialog view of it:
+   *  missing keys with their English source, manually pinned entries and the
+   *  coverage counts — all computed here against the English source so the
+   *  dialog and the manager row always show the same numbers. */
   app.get<{ Params: { code: string } }>(
     '/api/admin/language-resources/:code',
     { preHandler: app.requireAuth },
@@ -70,8 +116,34 @@ export async function localeRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: 'forbidden' });
       }
       const resource = await getLanguageResource(request.params.code);
-      if (!resource) return reply.code(404).send({ error: 'not_found' });
-      return { resource };
+      const sourceLeaves = sourceTranslatableLeaves();
+      if (!resource) {
+        // No draft yet is a normal case for the Fix dialog: everything is
+        // missing, the first fix creates a sparse draft.
+        return {
+          resource: null,
+          missing: sourceLeaves.map((leaf) => ({ key: pathString(leaf.path), source: leaf.value })),
+          manual: [],
+          translated: 0,
+          total: sourceLeaves.length,
+        };
+      }
+      const { values, translated, total } = coverageOf(sourceLeaves, resource.data);
+      const missing = sourceLeaves
+        .filter((leaf) => typeof values.get(pathKey(leaf.path)) !== 'string')
+        .map((leaf) => ({ key: pathString(leaf.path), source: leaf.value }));
+      const manualRows = await sql<{ context_key: string }[]>`
+        select context_key from locale_translation_cache
+        where locale = ${request.params.code} and provider = 'manual'
+        order by context_key`;
+      const manual = manualRows
+        .map((row) => {
+          const leaf = sourceLeaves.find((candidate) => pathString(candidate.path) === row.context_key);
+          const value = leaf ? values.get(pathKey(leaf.path)) : undefined;
+          return typeof value === 'string' ? { key: row.context_key, value } : null;
+        })
+        .filter((entry): entry is { key: string; value: string } => entry !== null);
+      return { resource, missing, manual, translated, total };
     },
   );
 
@@ -150,17 +222,49 @@ export async function localeRoutes(app: FastifyInstance) {
         null,
       );
 
-      const values = new Map(
-        flattenLocale(draft).map((candidate) => [pathKey(candidate.path), candidate.value]),
-      );
-      const sourceLeaves = flattenLocale(source).filter(isTranslatableLeaf);
-      return {
-        ok: true,
-        translated: sourceLeaves.filter(
-          (candidate) => typeof values.get(pathKey(candidate.path)) === 'string',
-        ).length,
-        total: sourceLeaves.length,
-      };
+      const coverage = coverageOf(sourceTranslatableLeaves(), draft);
+      return { ok: true, translated: coverage.translated, total: coverage.total };
+    },
+  );
+
+  /**
+   * Un-fix one manually pinned string: removes the leaf from the PG draft and
+   * purges its `locale_translation_cache` row(s) — without the purge the next
+   * generation would reuse the manual value from the cache and never
+   * re-translate the string. The key then reappears in the Fix dialog's
+   * missing list. Idempotent: absent draft leaf / cache row is not an error.
+   */
+  app.delete<{ Params: { code: string }; Body: { key?: unknown } }>(
+    '/api/admin/language-resources/:code/entry',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!(await isAdmin(request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const { code } = request.params;
+      const key = typeof request.body?.key === 'string' ? request.body.key.trim() : '';
+      if (!key || key.length > 300) return reply.code(400).send({ error: 'key_required' });
+      const [lang] = await sql<{ code: string }[]>`
+        select code from languages where code = ${code}`;
+      if (!lang) return reply.code(404).send({ error: 'unknown_language' });
+
+      const sourceLeaves = sourceTranslatableLeaves();
+      const leaf = sourceLeaves.find((candidate) => pathString(candidate.path) === key);
+      if (!leaf) return reply.code(400).send({ error: 'unknown_key' });
+
+      const existing = await getLanguageResource(code);
+      let draft: unknown = existing?.data;
+      if (draft && typeof draft === 'object' && !Array.isArray(draft)) {
+        const next = structuredClone(draft as LocaleJson);
+        if (deleteLeafValue(next, leaf.path)) {
+          draft = next;
+          await saveLanguageResource(code, next, request.userId);
+        }
+      }
+      await deleteLocaleTranslationCache(code, key);
+
+      const coverage = coverageOf(sourceLeaves, draft);
+      return { ok: true, translated: coverage.translated, total: coverage.total };
     },
   );
 
@@ -198,55 +302,6 @@ export async function localeRoutes(app: FastifyInstance) {
         request.log.error(err);
         return reply.code(502).send({ error: 'unpublish_failed' });
       }
-      return { ok: true };
-    },
-  );
-
-  /** Admin-curated terminology injected into future locale generations. */
-  app.get<{ Querystring: { code?: string } }>(
-    '/api/admin/language-terms',
-    { preHandler: app.requireAuth },
-    async (request, reply) => {
-      if (!(await isAdmin(request.userId))) {
-        return reply.code(403).send({ error: 'forbidden' });
-      }
-      return { terms: await listLanguageTerms(request.query.code?.trim() || undefined) };
-    },
-  );
-
-  app.put<{ Params: { code: string }; Body: { source?: unknown; translation?: unknown } }>(
-    '/api/admin/language-terms/:code',
-    { preHandler: app.requireAuth },
-    async (request, reply) => {
-      if (!(await isAdmin(request.userId))) {
-        return reply.code(403).send({ error: 'forbidden' });
-      }
-      const { code } = request.params;
-      const source = typeof request.body?.source === 'string' ? request.body.source.trim() : '';
-      const translation =
-        typeof request.body?.translation === 'string' ? request.body.translation.trim() : '';
-      if (!source || !translation || source.length > 200 || translation.length > 200) {
-        return reply.code(400).send({ error: 'term_invalid' });
-      }
-      const [lang] = await sql<{ code: string }[]>`
-        select code from languages where code = ${code}`;
-      if (!lang) return reply.code(404).send({ error: 'unknown_language' });
-      await upsertLanguageTerm(code, source, translation);
-      return { ok: true };
-    },
-  );
-
-  app.delete<{ Params: { code: string }; Body: { source?: unknown } }>(
-    '/api/admin/language-terms/:code',
-    { preHandler: app.requireAuth },
-    async (request, reply) => {
-      if (!(await isAdmin(request.userId))) {
-        return reply.code(403).send({ error: 'forbidden' });
-      }
-      const source = typeof request.body?.source === 'string' ? request.body.source.trim() : '';
-      if (!source) return reply.code(400).send({ error: 'term_invalid' });
-      const removed = await deleteLanguageTerm(request.params.code, source);
-      if (!removed) return reply.code(404).send({ error: 'not_found' });
       return { ok: true };
     },
   );

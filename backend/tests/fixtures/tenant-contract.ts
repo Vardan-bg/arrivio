@@ -46,7 +46,6 @@ export const tenantContract = {
     'discovery_runs',
     'email_log',
     'language_resources',
-    'language_terms',
     'locale_translation_cache',
     'oauth_login_codes',
     'oauth_login_states',

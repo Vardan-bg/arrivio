@@ -18,7 +18,6 @@ import {
   rehydrateLocale,
   scriptIssue,
   sourceEchoIssue,
-  termsOccurringIn,
   type LocaleJson,
   type LocaleLeaf,
 } from './translate';
@@ -83,11 +82,6 @@ export type LocaleTranslationOptions = {
   cache?: LocaleTranslationCache;
   /** Checked between chunks/repairs so Stop keeps already accepted strings. */
   shouldStop?: () => Promise<boolean>;
-  /**
-   * Admin-curated terminology (language_terms). Loaded once per locale and
-   * injected into the AI prompt for chunks whose source text mentions a term.
-   */
-  loadTerms?: (locale: string) => Promise<{ source: string; translation: string }[]>;
 };
 
 class CheckpointPersistenceError extends Error {}
@@ -369,14 +363,6 @@ export async function translateLocaleFile(
     ? 3000
     : configuredChunkMaxChars);
   const chunks = chunkLocaleLeaves(leaves, chunkMaxChars);
-  let glossary: { source: string; translation: string }[] = [];
-  if (options.loadTerms) {
-    try {
-      glossary = await options.loadTerms(locale);
-    } catch (error) {
-      log?.warn({ err: error }, 'language terms load failed');
-    }
-  }
   const deferred = new Map<number, unknown>();
   for (const part of checkpoint.deferredChunks ?? [])
     if (Number.isInteger(part) && part > 0 && part <= chunks.length)
@@ -548,12 +534,10 @@ export async function translateLocaleFile(
           .filter((key) => repairs[key])
           .map((key) => [key, repairs[key]]),
       );
-      const terms = termsOccurringIn(glossary, Object.values(entries));
       return {
         entries,
         locale,
         languageName,
-        ...(terms.length ? { terms } : {}),
         ...(Object.keys(feedback).length ? { repairs: feedback } : {}),
       };
     };

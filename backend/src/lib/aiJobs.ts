@@ -12,7 +12,6 @@ import {
   type LocaleTranslator,
 } from './locale-translation';
 import { saveLanguageResource } from './locales';
-import { termsForLocale } from './language-terms';
 import { getOrgRole, isAdmin } from './orgs';
 import { getStaffRole } from './tickets';
 import {
@@ -441,7 +440,6 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
         {
           forceCache,
           cache,
-          loadTerms: termsForLocale,
           shouldStop: async () => {
             if (schedulerStopping) return true;
             const [row] = await sql<

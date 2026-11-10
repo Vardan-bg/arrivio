@@ -114,58 +114,6 @@ it('reuses cached strings unless forceCache bypasses the cache', async () => {
   });
 });
 
-it('passes only the pinned terms occurring in the requested chunk', async () => {
-  aiConfig.localeChunkMaxChars = 2000;
-  const source = { first: 'Enable Push notifications', second: 'b'.repeat(4000) };
-  chat.mockImplementation(async ({ input }) => {
-    const { entries } = input as { entries: Record<string, string> };
-    if ('first' in entries) {
-      expect((input as { terms?: { source: string }[] }).terms).toEqual([
-        { source: 'push', translation: 'պուշ' },
-      ]);
-      return response({ first: 'Միացնել պուշ ծանուցումները' });
-    }
-    expect((input as { terms?: unknown }).terms).toBeUndefined();
-    return response({ second: 'բ'.repeat(4000) });
-  });
-  const loadTerms = vi.fn(async () => [
-    { source: 'push', translation: 'պուշ' },
-    { source: 'fallback', translation: 'fallback' },
-  ]);
-  const result = await translateLocaleFile(
-    source,
-    'hy',
-    'Armenian',
-    true,
-    undefined,
-    { values: {} },
-    undefined,
-    { loadTerms },
-  );
-  expect(loadTerms).toHaveBeenCalledWith('hy');
-  expect(result.file.first).toBe('Միացնել պուշ ծանուցումները');
-});
-
-it('keeps translating when the terms lookup fails', async () => {
-  chat.mockResolvedValue(response({ greeting: 'Ողջույն' }));
-  const result = await translateLocaleFile(
-    { greeting: 'Hello' },
-    'hy',
-    'Armenian',
-    true,
-    undefined,
-    { values: {} },
-    undefined,
-    {
-      loadTerms: async () => {
-        throw new Error('db down');
-      },
-    },
-  );
-  expect(result.file).toEqual({ greeting: 'Ողջույն' });
-  expect((chat.mock.calls[0][0].input as { terms?: unknown }).terms).toBeUndefined();
-});
-
 it('stops between chunks and keeps accepted strings for a later resume', async () => {
   const source = { first: 'a'.repeat(3000), second: 'b'.repeat(3000) };
   const checkpoint: LocaleCheckpoint = { values: {} };

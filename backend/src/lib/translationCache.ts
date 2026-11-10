@@ -70,6 +70,20 @@ export async function loadLocaleTranslationCache(
 }
 
 /**
+ * Drop cached translations for the given context keys of one locale — every
+ * source_hash variant, so a manually pinned string that was un-fixed cannot
+ * be resurrected by the next generation.
+ */
+export async function deleteLocaleTranslationCache(
+  locale: string,
+  contextKey: string,
+): Promise<void> {
+  await sql`
+    delete from locale_translation_cache
+    where locale = ${locale} and context_key = ${contextKey}`;
+}
+
+/**
  * Upsert freshly validated translations. Empty strings are never cached; the
  * caller decides which entries passed validation. Batches keep parameter counts
  * well below PostgreSQL's limit for a full locale file.

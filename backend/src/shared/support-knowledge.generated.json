@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "04634ab3bf009ac81291070155ceb7d320e57d8a346ec9c3e27236608c7832db",
-  "contentRevision": "0f29009304887e20189111166f3d84e56873c88aac1f6041ef55de7ca125638f",
+  "sourceRevision": "afbd51e1ad0a7e946f40d59d68cb1646524a7f03bcd93b77adaa4d2e34207cbc",
+  "contentRevision": "4407f3c4d9defca965b5d98057bcc365f766a574a2f2abf3fe6df1df1b65a943",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 85
@@ -1309,7 +1309,7 @@
         "Where did Search indexing go?",
         "How do I find Event import?",
         "Where can I manage languages?",
-        "How do I pin the approved translation of an English term?",
+        "How do I fix a translation an AI run keeps getting wrong?",
         "Where can an admin check a user’s payment country and location area?",
         "Where do I change subscription prices or discount policies?"
       ],
@@ -1323,7 +1323,6 @@
         "tools",
         "indexing",
         "languages",
-        "terminology",
         "event import",
         "navigation",
         "payment country",
@@ -1366,7 +1365,7 @@
           "text": "System health is a separate section for operational signals: endpoint and worker checks, production issues, deployment results, server capacity and the age of the last verified backup. The checks panel highlights alerts first; choose Show all to inspect passing checks too. Storage headroom is an estimate, not a billing meter. A stale or missing report is not evidence that services are healthy, and provider access alone does not prove that customer notifications or other actions were delivered."
         },
         {
-          "text": "Languages shows the current translation job, completed languages, saved string counts and reasons for incomplete languages. Choose Translation diagnostics to expand reasons in a separately scrolling panel; progress and Stop stay visible. Diagnostics group unresolved strings by reason and list each language, key, rejection count and last provider. Provider, network and timeout failures remain separate from rejected translations. Status refreshes while the page is open and reconnects after reopening it. Stop translation requests a stop after the active request; already saved strings and drafts remain available. AI translation uses bounded repairs with feedback specific to the rejection, then dedicated text translation as fallback. Dedicated text-only generation saves valid rows and continues later batches without immediately repeating rejected rows; its provider fallback and protected-placeholder repair still apply. Retrying the same selection without Force regenerate can resume a failed job or only the incomplete languages of a partially completed job, retaining valid saved strings and translating only remaining gaps. Force regenerate starts a full new generation. Publishing remains a separate action. Incomplete translations are saved as partial drafts and can be published explicitly. Missing strings use English fallback. The language row shows translated and total string counts. Each language row also has a Terminology action, and an untranslated-words diagnostics row has a Pin a translation action: both open the terminology list for that language, where an admin pins the approved rendering of an English term (for example push). Pinned terms are mandatory for every future generation of that language, so a word the providers keep leaving in English is fixed once instead of re-failing on every run."
+          "text": "Languages shows the current translation job, completed languages, saved string counts and reasons for incomplete languages. Choose Translation diagnostics to expand reasons in a separately scrolling panel; progress and Stop stay visible. Diagnostics group unresolved strings by reason and list each language, key, rejection count and last provider. Provider, network and timeout failures remain separate from rejected translations. Status refreshes while the page is open and reconnects after reopening it. Stop translation requests a stop after the active request; already saved strings and drafts remain available. AI translation uses bounded repairs with feedback specific to the rejection, then dedicated text translation as fallback. Dedicated text-only generation saves valid rows and continues later batches without immediately repeating rejected rows; its provider fallback and protected-placeholder repair still apply. Retrying the same selection without Force regenerate can resume a failed job or only the incomplete languages of a partially completed job, retaining valid saved strings and translating only remaining gaps. Force regenerate starts a full new generation. Publishing remains a separate action. Incomplete translations are saved as partial drafts and can be published explicitly. Missing strings use English fallback. The language row shows translated and total string counts. Each language row also has a Fix action that opens the Fix dialog. The dialog lists the untranslated strings (with their English source text) in one section and everything already fixed manually in another. Saving a fix writes it into the draft and the next generation reuses it without an AI call; a saved fix can be edited, or deleted — deleting removes it from the draft and returns the string to the untranslated list, so the next generation translates it again. The dialog's counts come from the same backend source as the language-row counts, so they always match."
         }
       ],
       "outcome": "Use the platform workspace section matching the task.",
@@ -1378,23 +1377,21 @@
       "labels": {
         "admin.translationDiagnostics": "Translation diagnostics",
         "admin.stopTranslation": "Stop translation",
-        "admin.languageTerms": "Terminology",
-        "admin.languageTermFix": "Pin a translation"
+        "admin.languageFix": "Fix"
       },
       "evidence": [
         "backend/src/lib/aiJobs.ts",
         "backend/src/lib/aiPurposes.ts",
-        "backend/src/lib/language-terms.ts",
         "backend/src/lib/locale-translation.ts",
         "backend/src/lib/service-monitoring.ts",
         "backend/src/routes/admin.ts",
         "backend/src/routes/ai-jobs.ts",
+        "backend/src/routes/locales.ts",
         "backend/src/routes/pricing.ts",
         "scripts/service-monitoring.mjs",
         "src/app/[locale]/(app)/admin/[section].tsx",
         "src/app/[locale]/(app)/admin/index.tsx",
         "src/components/admin-language-manager.tsx",
-        "src/components/admin-language-terms.tsx",
         "src/components/admin-org-review.tsx",
         "src/components/admin-payment-country-editor.tsx",
         "src/components/admin-pricing.tsx",
@@ -1410,7 +1407,7 @@
         "src/lib/api/ai.ts",
         "supabase/migrations/20261107000500_admin_payment_country.sql",
         "supabase/migrations/20261108000400_subscription_discount_policies.sql",
-        "supabase/migrations/20261122000000_language_terms.sql"
+        "supabase/migrations/20261123000000_drop_language_terms.sql"
       ]
     },
     {

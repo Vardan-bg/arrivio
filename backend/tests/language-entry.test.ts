@@ -59,6 +59,25 @@ const put = (code: string, body: Record<string, unknown>, useToken = adminToken)
     }),
   );
 
+const del = (code: string, body: Record<string, unknown>, useToken = adminToken) =>
+  getApp().then((app) =>
+    app.inject({
+      method: 'DELETE',
+      url: `/api/admin/language-resources/${code}/entry`,
+      headers: auth(useToken),
+      payload: body,
+    }),
+  );
+
+const getData = (code: string, useToken = adminToken) =>
+  getApp().then((app) =>
+    app.inject({
+      method: 'GET',
+      url: `/api/admin/language-resources/${code}`,
+      headers: auth(useToken),
+    }),
+  );
+
 describe('manual language entry fix', () => {
   it('rejects non-admins and unknown inputs', async () => {
     expect((await put(CODE, { key: KEY, value: 'x' }, token)).statusCode).toBe(403);
@@ -115,5 +134,86 @@ describe('manual language entry fix', () => {
       (leaf) => pathString(leaf.path) === KEY,
     )?.value;
     expect(value).toBe('Исправлено вручную');
+  });
+
+  it('serves the Fix-dialog payload from the same source as the manager counts', async () => {
+    const anon = await getData(CODE, '');
+    expect(anon.statusCode).toBe(401);
+    expect((await getData(CODE, token)).statusCode).toBe(403);
+
+    const res = await getData(CODE);
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      resource: { data: Record<string, unknown> };
+      missing: { key: string; source: string }[];
+      manual: { key: string; value: string }[];
+      translated: number;
+      total: number;
+    };
+    expect(body.total).toBeGreaterThan(2000);
+    expect(body.translated).toBe(1);
+    // The fixed key is saved, everything else is missing with its English source.
+    expect(body.manual).toEqual([{ key: KEY, value: 'Исправлено вручную' }]);
+    expect(body.missing.some((entry) => entry.key === KEY)).toBe(false);
+    const missingLeaf = body.missing[0];
+    const source = flattenLocale(readEnglishLocale()).find(
+      (leaf) => pathString(leaf.path) === missingLeaf.key,
+    );
+    expect(missingLeaf.source).toBe(source?.value);
+  });
+
+  it('returns a full missing list when no draft exists yet', async () => {
+    const empty = `le-empty-${Date.now().toString(36)}`;
+    await sql`
+      insert into languages (code, english_name, native_name)
+      values (${empty}, 'Empty', 'Empty')`;
+    try {
+      const res = await getData(empty);
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as {
+        resource: null;
+        missing: unknown[];
+        manual: unknown[];
+        translated: number;
+        total: number;
+      };
+      expect(body.resource).toBeNull();
+      expect(body.manual).toEqual([]);
+      expect(body.translated).toBe(0);
+      expect(body.total).toBeGreaterThan(2000);
+      expect(body.missing.length).toBe(body.total);
+    } finally {
+      await sql`delete from languages where code = ${empty}`;
+    }
+  });
+
+  it('deleting an entry removes the draft leaf and purges the cache row', async () => {
+    const forbidden = await del(CODE, { key: KEY }, token);
+    expect(forbidden.statusCode).toBe(403);
+    expect((await del(CODE, { key: 'not.a.real.key.path' })).statusCode).toBe(400);
+    expect((await del('nope', { key: KEY })).statusCode).toBe(404);
+
+    const res = await del(CODE, { key: KEY });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { translated: number; total: number };
+    expect(body.translated).toBe(0);
+    expect(body.total).toBeGreaterThan(2000);
+
+    const [row] = await sql<{ data: Record<string, unknown> }[]>`
+      select data from language_resources where code = ${CODE}`;
+    expect(flattenLocale(row.data as never).map((leaf) => pathString(leaf.path))).toEqual([]);
+    const cache = await sql`select 1 from locale_translation_cache where locale = ${CODE}`;
+    expect(cache.length).toBe(0);
+
+    // Idempotent: deleting again is a no-op, not an error.
+    const again = await del(CODE, { key: KEY });
+    expect(again.statusCode).toBe(200);
+    expect((again.json() as { translated: number }).translated).toBe(0);
+
+    // The un-fixed key is missing again.
+    const data = await getData(CODE);
+    expect(
+      (data.json() as { missing: { key: string }[] }).missing.some((entry) => entry.key === KEY),
+    ).toBe(true);
   });
 });

@@ -30,10 +30,6 @@ import {
 } from '@/lib/api/seo-admin';
 import { copyText } from '@/lib/clipboard';
 import { LanguageFlag } from '@/components/language-flag';
-import {
-  AdminLanguageTerms,
-  type LanguageTermsTarget,
-} from '@/components/admin-language-terms';
 import { AdminLanguageFix, type LanguageFixTarget } from '@/components/admin-language-fix';
 
 const FILTERS = ['all', 'draft', 'published', 'missing', 'disabled', 'selected'] as const;
@@ -72,8 +68,6 @@ export function AdminLanguageManager() {
   useEffect(() => {
     diagnosticsOpenRef.current = diagnosticsOpen;
   }, [diagnosticsOpen]);
-  const [termsTarget, setTermsTarget] = useState<LanguageTermsTarget | null>(null);
-  const [termsPrefill, setTermsPrefill] = useState<string | undefined>(undefined);
   const [fixTarget, setFixTarget] = useState<LanguageFixTarget | null>(null);
   const operationLock = useRef(false);
   const mounted = useRef(true);
@@ -252,13 +246,6 @@ export function AdminLanguageManager() {
   const busy = operation !== null || resourceLoading || resourceError || jobRunning;
   const nameOf = (code: string) =>
     allLanguages.find((language) => language.code === code)?.nativeName ?? code;
-  const openTerms = (code: string, prefillSource?: string) => {
-    setTermsTarget({ code, name: nameOf(code) });
-    setTermsPrefill(prefillSource);
-  };
-  /** First rejected Latin word of an 'untranslated' failure, e.g. "web" from "…: web, push". */
-  const untranslatedTermOf = (issue: string) =>
-    issue.match(/^untranslated Latin words: (.+)$/)?.[1]?.split(',')[0]?.trim() || undefined;
 
   function begin(kind: NonNullable<typeof operation>, codes: string[] = []) {
     if (operationLock.current || resourceLoading || resourceError) return false;
@@ -402,8 +389,8 @@ export function AdminLanguageManager() {
 
   async function download(code: string) {
     try {
-      const data = await getLanguageResourceData(code);
-      const json = JSON.stringify(data, null, 2);
+      const resource = await getLanguageResourceData(code);
+      const json = JSON.stringify(resource.data, null, 2);
       if (Platform.OS === 'web') {
         const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
         const link = document.createElement('a');
@@ -805,15 +792,6 @@ export function AdminLanguageManager() {
                                     '—',
                                 })}
                               </ThemedText>
-                              {failure.category === 'untranslated' ? (
-                                <Button
-                                  title={t('admin.languageTermFix')}
-                                  variant="ghost"
-                                  accessibilityRole="button"
-                                  accessibilityLabel={t('admin.languageTermFix')}
-                                  onPress={() => openTerms(code, untranslatedTermOf(failure.issue))}
-                                />
-                              ) : null}
                             </View>
                           ))}
                         </View>
@@ -986,32 +964,17 @@ export function AdminLanguageManager() {
                           />
                         ) : null}
                         <Button
-                          title={t('admin.languageTerms')}
+                          title={t('admin.languageFix')}
                           style={styles.action}
                           variant="ghost"
                           accessibilityRole="button"
-                          accessibilityLabel={t('admin.languageTermsTitle', {
+                          accessibilityLabel={t('admin.languageFixTitle', {
                             language: row.nativeName,
                           })}
-                          onPress={() => openTerms(row.code)}
+                          onPress={() =>
+                            setFixTarget({ code: row.code, name: row.nativeName })
+                          }
                         />
-                        {!row.source &&
-                        (row.resource
-                          ? (row.resource.translated ?? 0) < (row.resource.total ?? 0)
-                          : true) ? (
-                          <Button
-                            title={t('admin.languageFix')}
-                            style={styles.action}
-                            variant="ghost"
-                            accessibilityRole="button"
-                            accessibilityLabel={t('admin.languageFixTitle', {
-                              language: row.nativeName,
-                            })}
-                            onPress={() =>
-                              setFixTarget({ code: row.code, name: row.nativeName })
-                            }
-                          />
-                        ) : null}
                         {row.published ? (
                           <Button
                             title={t('admin.unpublish')}
@@ -1055,14 +1018,6 @@ export function AdminLanguageManager() {
           ) : null}
         </View>
       </ThemedView>
-      <AdminLanguageTerms
-        target={termsTarget}
-        prefillSource={termsPrefill}
-        onClose={() => {
-          setTermsTarget(null);
-          setTermsPrefill(undefined);
-        }}
-      />
       <AdminLanguageFix
         target={fixTarget}
         onClose={() => setFixTarget(null)}

@@ -33,8 +33,6 @@ export type LocaleTranslateInput = {
   entries: Record<string, string>;
   locale: string;
   languageName: string;
-  /** Admin-curated mandatory renderings for source words present in entries. */
-  terms?: { source: string; translation: string }[];
   repairs?: Record<
     string,
     { previous?: string; issue: string; category?: LocaleRepairCategory }
@@ -221,14 +219,12 @@ export const aiPurposes = {
           '- Preserve literal confirmation inputs that users must type (for example Type \"delete\" to confirm), and ISO country/currency data codes, exactly as written.\n' +
           '- If repair feedback is supplied, correct only the requested keys using the previous ' +
           'candidate and specific issue. Never change placeholders to satisfy script checks.\n' +
-          '- Terminology listed as mandatory in the user message must be used verbatim, ' +
-          'even when another rendering is more common.\n' +
           '- Keep empty strings empty. Return only the JSON object.' +
           localeRepairInstructions(input.repairs),
       },
       {
         role: 'user',
-        content: `Target language: ${input.languageName} (${input.locale}).\n\n${JSON.stringify(input.entries)}${input.terms?.length ? `\nMandatory terminology (always use these exact renderings): ${input.terms.map((term) => `${term.source} = ${term.translation}`).join('; ')}.` : ''}${input.locale === 'zh-CN' ? '\nTerminology: webhook = 网络钩子; cookie = Cookie（浏览器数据）; web = 网页/网络 (choose by context).' : input.locale === 'hi' ? '\nTerminology: webhook = वेबहुक; cookie = कुकी; web = वेब.' : ''}${input.repairs ? `\n\nRepair feedback: ${JSON.stringify(input.repairs)}` : ''}`,
+        content: `Target language: ${input.languageName} (${input.locale}).\n\n${JSON.stringify(input.entries)}${input.locale === 'zh-CN' ? '\nTerminology: webhook = 网络钩子; cookie = Cookie（浏览器数据）; web = 网页/网络 (choose by context).' : input.locale === 'hi' ? '\nTerminology: webhook = वेबहुक; cookie = कुकी; web = वेब.' : ''}${input.repairs ? `\n\nRepair feedback: ${JSON.stringify(input.repairs)}` : ''}`,
       },
     ],
   } satisfies AiPurpose<LocaleTranslateInput>,

@@ -1108,19 +1108,17 @@ and translates only the remaining gaps; Force starts a fresh job and bypasses th
 `MAX_LOCALES_PER_JOB = 50` covers "select all". Every AI attempt logs
 `ai call ok|failed` (purpose/provider/model/ms/err) via the job logger.
 
-**Admin-pinned terminology (`language_terms`).** Some English UI words (push, hash,
-fallback) are repeatedly left untranslated by both AI models and the text APIs, and the
-correct rendering is a product decision. `language_terms` (migration
-`20261122000000_language_terms.sql`, local-only until pushed; RLS on, no policies —
-backend-only like `notifications`) pins an approved `(code, source) → translation`.
-Routes: admin-gated `GET/PUT/DELETE /api/admin/language-terms[/:code]`
-(`backend/src/routes/locales.ts`, lib `backend/src/lib/language-terms.ts`). The locale
-worker loads the language's rows once per locale (`loadTerms` in `aiJobs.ts` →
-`termsForLocale`) and injects only the terms whose source word occurs in the current
-chunk (`termsOccurringIn`, case-insensitive whole-word) as mandatory prompt terminology.
-Admin UI: `AdminLanguageTerms` modal (`src/components/admin-language-terms.tsx`) opened
-from a language row's "Terminology" action and from an `untranslated`-category
-diagnostics row ("Pin a translation", prefilled with the rejected Latin word).
+**Manual fixes (Fix dialog) are the single admin tool for bad locale strings.**
+The admin-pinned terminology feature (`language_terms`, migration
+`20261122000000_language_terms.sql`) was removed — table dropped by
+`20261123000000_drop_language_terms.sql`, routes/prompt injection/UI deleted. The Fix
+dialog (`src/components/admin-language-fix.tsx`) is the only manual tool: its missing/saved
+lists are computed by the backend (`GET /api/admin/language-resources/:code` returns
+`missing`/`manual`/`translated`/`total` against the same English source the manager row
+counts — never compute key lists client-side, or the counts diverge). `PUT .../entry`
+validates and saves a fix (cache provider `manual`); `DELETE .../entry` removes the draft
+leaf **and** purges the `locale_translation_cache` row so the next generation re-translates
+the string.
 
 Purpose groups split translation from chat: `AI_CHAT_PROVIDER_ORDER` and
 `AI_<PROVIDER>_CHAT_MODEL` let chat use stronger/reasoning models while translation keeps the

@@ -6,60 +6,33 @@ import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import en from '@/i18n/locales/en.json';
-import { getLanguageResourceData, saveLanguageEntry } from '@/lib/api/seo-admin';
+import {
+  deleteLanguageEntry,
+  getLanguageResourceData,
+  saveLanguageEntry,
+} from '@/lib/api/seo-admin';
 
 export type LanguageFixTarget = { code: string; name: string };
 
-type LocaleNode = Record<string, unknown>;
+type MissingEntry = { key: string; source: string };
+type ManualEntry = { key: string; value: string };
 
-/** All dot-path keys of the bundled English source, minus the `legal`
- *  section that is never machine-translated (mirrors the backend's
- *  flattenLocale + isTranslatableLeaf). */
-function englishKeys(): string[] {
-  const keys: string[] = [];
-  const walk = (node: LocaleNode, path: string[]) => {
-    for (const [key, value] of Object.entries(node)) {
-      if (typeof value === 'string') {
-        if (path[0] !== 'legal') keys.push([...path, key].join('.'));
-      } else if (value && typeof value === 'object' && !Array.isArray(value)) {
-        walk(value as LocaleNode, [...path, key]);
-      }
-    }
-  };
-  walk(en as LocaleNode, []);
-  return keys;
-}
-
-function valueAt(node: LocaleNode | null, key: string): string | undefined {
-  let current: unknown = node;
-  for (const segment of key.split('.')) {
-    if (typeof current !== 'object' || current === null) return undefined;
-    current = (current as LocaleNode)[segment];
-  }
-  return typeof current === 'string' ? current : undefined;
-}
-
-function setValueAt(node: LocaleNode, key: string, value: string): void {
-  const segments = key.split('.');
-  let current = node;
-  for (let index = 0; index < segments.length - 1; index++) {
-    const child = current[segments[index]];
-    if (typeof child !== 'object' || child === null) current[segments[index]] = {};
-    current = current[segments[index]] as LocaleNode;
-  }
-  current[segments[segments.length - 1]] = value;
-}
-
-const EN_KEYS = englishKeys();
+type FixPayload = {
+  missing: MissingEntry[];
+  manual: ManualEntry[];
+  translated: number;
+  total: number;
+};
 
 /**
- * Completes an unfinished language by hand. The list is everything the
- * English source has that the stored draft is missing; entering a
- * translation saves it into the PG draft (bumping its version) and records
- * the pair in the translation cache with provider 'manual', so the next
- * generation takes these strings as-is instead of sending them to a
- * provider.
+ * Completes an unfinished language by hand. The key lists come from the
+ * backend (single source of truth — the same English source and draft the
+ * manager row counts against): the missing list is every untranslated string,
+ * the saved list is everything pinned manually. Entering a translation saves
+ * it into the PG draft (bumping its version) and records the pair in the
+ * translation cache with provider 'manual', so the next generation takes these
+ * strings as-is; deleting a saved fix removes both, so the string is
+ * translated again on the next generation.
  */
 export function AdminLanguageFix({
   target,
@@ -88,19 +61,23 @@ function FixSheet({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const [draftData, setDraftData] = useState<LocaleNode | null>(null);
+  const [payload, setPayload] = useState<FixPayload | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedSource, setSelectedSource] = useState<string | undefined>(undefined);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const load = useCallback(async (code: string) => {
     try {
-      setDraftData((await getLanguageResourceData(code)) as LocaleNode);
+      const data = await getLanguageResourceData(code);
+      setPayload({ missing: data.missing, manual: data.manual, translated: data.translated, total: data.total });
+      setLoadFailed(false);
     } catch {
       // No draft yet is a normal case: everything is missing, the first fix
       // creates a sparse draft.
-      setDraftData(null);
+      setLoadFailed(true);
     }
   }, []);
 
@@ -109,32 +86,42 @@ function FixSheet({
     void load(target.code);
   }, [target.code, load]);
 
-  const missingKeys = useMemo(
-    () => EN_KEYS.filter((key) => valueAt(draftData, key) === undefined),
-    [draftData],
-  );
-  const selected = missingKeys.find((key) => key === selectedKey) ?? null;
-  const selectedSource = selected ? valueAt(en as LocaleNode, selected) : undefined;
+  const missing = useMemo(() => payload?.missing ?? [], [payload]);
+  const manual = useMemo(() => payload?.manual ?? [], [payload]);
+  const selected = missing.find((entry) => entry.key === selectedKey) ?? null;
+  const editingManual = manual.find((entry) => entry.key === selectedKey) ?? null;
 
-  const pick = (key: string) => {
-    setSelectedKey(key);
+  const pick = (entry: MissingEntry) => {
+    setSelectedKey(entry.key);
+    setSelectedSource(entry.source);
     setValue('');
     setSaveError(null);
   };
 
+  const editManual = (entry: ManualEntry) => {
+    setSelectedKey(entry.key);
+    setSelectedSource(undefined);
+    setValue(entry.value);
+    setSaveError(null);
+  };
+
   const save = async () => {
-    if (!selected || !value.trim() || busy) return;
+    if (!selectedKey || !value.trim() || busy) return;
     setBusy(true);
     setSaveError(null);
     try {
-      await saveLanguageEntry(target.code, selected, value.trim());
-      setDraftData((previous) => {
-        const next = structuredClone(previous ?? {});
-        setValueAt(next, selected, value.trim());
-        return next;
-      });
-      // The key is translated now: it leaves the missing list on re-render.
+      const result = await saveLanguageEntry(target.code, selectedKey, value.trim());
+      setPayload((previous) => ({
+        missing: (previous?.missing ?? missing).filter((entry) => entry.key !== selectedKey),
+        manual: [
+          ...(previous?.manual ?? manual).filter((entry) => entry.key !== selectedKey),
+          { key: selectedKey, value: value.trim() },
+        ].sort((a, b) => a.key.localeCompare(b.key)),
+        translated: result.translated,
+        total: result.total,
+      }));
       setSelectedKey(null);
+      setSelectedSource(undefined);
       setValue('');
       onSaved();
     } catch (error) {
@@ -144,6 +131,39 @@ function FixSheet({
       setBusy(false);
     }
   };
+
+  const remove = async (entry: ManualEntry) => {
+    if (busy) return;
+    setBusy(true);
+    setSaveError(null);
+    try {
+      const result = await deleteLanguageEntry(target.code, entry.key);
+      setPayload((previous) => {
+        const current = previous ?? { missing, manual, translated: 0, total: 0 };
+        return {
+          manual: current.manual.filter((item) => item.key !== entry.key),
+          missing: current.missing,
+          translated: result.translated,
+          total: result.total,
+        };
+      });
+      // The un-fixed string is untranslated again: refresh the missing list
+      // from the backend so the dialog stays the mirror of the draft.
+      await load(target.code);
+      if (selectedKey === entry.key) {
+        setSelectedKey(null);
+        setSelectedSource(undefined);
+        setValue('');
+      }
+      onSaved();
+    } catch {
+      setSaveError(t('common.error'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const formOpen = selected !== null || editingManual !== null;
 
   return (
     <View style={styles.backdrop}>
@@ -158,40 +178,83 @@ function FixSheet({
         <ThemedText type="small" themeColor="textSecondary">
           {t('admin.languageFixHint')}
         </ThemedText>
+        {loadFailed ? (
+          <ThemedText type="small" style={{ color: theme.danger }}>
+            {t('common.error')}
+          </ThemedText>
+        ) : null}
+        {manual.length ? (
+          <>
+            <ThemedText type="smallBold">{t('admin.languageFixSavedLabel')}</ThemedText>
+            <ScrollView style={styles.list} nestedScrollEnabled>
+              {manual.map((entry) => (
+                <View
+                  key={entry.key}
+                  style={[styles.manualRow, { borderColor: theme.border }]}
+                >
+                  <ThemedText type="small" style={styles.manualText} numberOfLines={2}>
+                    {'✓ '}
+                    {entry.key}: {entry.value}
+                  </ThemedText>
+                  <View style={styles.manualActions}>
+                    <Button
+                      title="✎"
+                      variant="ghost"
+                      accessibilityRole="button"
+                      accessibilityLabel={t('admin.languageFixEdit', { key: entry.key })}
+                      disabled={busy}
+                      onPress={() => editManual(entry)}
+                    />
+                    <Button
+                      title="🗑"
+                      variant="ghost"
+                      accessibilityRole="button"
+                      accessibilityLabel={t('admin.languageFixDelete', { key: entry.key })}
+                      disabled={busy}
+                      onPress={() => void remove(entry)}
+                    />
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          </>
+        ) : null}
         <ThemedText type="smallBold">{t('admin.languageFixKeyListLabel')}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {t('admin.languageFixRemaining', { count: missingKeys.length })}
+          {t('admin.languageFixRemaining', { count: missing.length })}
         </ThemedText>
         <ScrollView style={styles.list} nestedScrollEnabled>
-          {missingKeys.map((key) => (
+          {missing.map((entry) => (
             <Pressable
-              key={key}
+              key={entry.key}
               accessibilityRole="button"
-              accessibilityLabel={key}
-              accessibilityState={{ selected: key === selectedKey }}
-              onPress={() => pick(key)}
+              accessibilityLabel={entry.key}
+              accessibilityState={{ selected: entry.key === selectedKey }}
+              onPress={() => pick(entry)}
               style={[
                 styles.row,
                 { borderColor: theme.border },
-                key === selectedKey && { backgroundColor: theme.backgroundSelected },
+                entry.key === selectedKey && { backgroundColor: theme.backgroundSelected },
               ]}
             >
               <ThemedText type="small" style={styles.rowKey} numberOfLines={1}>
-                {key}
+                {entry.key}
               </ThemedText>
             </Pressable>
           ))}
-          {!missingKeys.length ? (
+          {!missing.length ? (
             <ThemedText type="small" themeColor="textSecondary">
               {t('admin.languageFixEmpty')}
             </ThemedText>
           ) : null}
         </ScrollView>
-        {selected ? (
+        {formOpen ? (
           <View style={styles.form}>
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={3}>
-              {selectedSource ?? selected}
-            </ThemedText>
+            {selectedSource ? (
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={3}>
+                {selectedSource}
+              </ThemedText>
+            ) : null}
             <TextInput
               value={value}
               onChangeText={setValue}
@@ -243,7 +306,7 @@ const styles = StyleSheet.create({
     padding: Spacing.two,
     gap: Spacing.two,
   },
-  list: { flexGrow: 0, maxHeight: 260 },
+  list: { flexGrow: 0, maxHeight: 200 },
   row: {
     borderWidth: 1,
     borderRadius: 8,
@@ -252,6 +315,16 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.one,
   },
   rowKey: { flexShrink: 1 },
+  manualRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    paddingVertical: 4,
+    gap: Spacing.one,
+  },
+  manualText: { flexShrink: 1, flexGrow: 1 },
+  manualActions: { flexDirection: 'row' },
   form: { gap: Spacing.one },
   input: {
     borderWidth: 1,

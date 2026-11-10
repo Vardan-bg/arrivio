@@ -4,11 +4,9 @@ import {
   addLanguage,
   getLanguageResourceData,
   getLanguageResources,
-  getLanguageTerms,
   getSeoCatalog,
   publishAllLanguageResources,
   requestLocaleTranslations,
-  saveLanguageTerm,
   setLanguageEnabled,
   unpublishLanguageResource,
 } from '@/lib/api/seo-admin';
@@ -67,11 +65,9 @@ jest.mock('@/lib/api/seo-admin', () => ({
   addLanguage: jest.fn(),
   getLanguageResourceData: jest.fn(),
   getLanguageResources: jest.fn(),
-  getLanguageTerms: jest.fn(),
   getSeoCatalog: jest.fn(),
   publishAllLanguageResources: jest.fn(),
   requestLocaleTranslations: jest.fn(),
-  saveLanguageTerm: jest.fn(),
   setIndexable: jest.fn(),
   setLanguageEnabled: jest.fn(),
   unpublishLanguageResource: jest.fn(),
@@ -83,7 +79,13 @@ beforeEach(() => {
   jest.mocked(stopLocaleJob).mockResolvedValue(undefined);
   jest.mocked(setLanguageEnabled).mockReset().mockResolvedValue(undefined);
   jest.mocked(unpublishLanguageResource).mockReset().mockResolvedValue(undefined);
-  jest.mocked(getLanguageResourceData).mockResolvedValue({ common: { hello: 'Hello' } });
+  jest.mocked(getLanguageResourceData).mockResolvedValue({
+    data: { common: { hello: 'Hello' } },
+    missing: [],
+    manual: [],
+    translated: 1,
+    total: 1,
+  });
   jest.mocked(getSeoCatalog).mockResolvedValue({ items: [], total: 0 });
   jest.mocked(getLanguageResources).mockResolvedValue([
     {
@@ -95,8 +97,6 @@ beforeEach(() => {
     },
     { code: 'hy', version: 'draft-hy', publishedVersion: null, publishedAt: null, updatedAt: '' },
   ]);
-  jest.mocked(getLanguageTerms).mockReset().mockResolvedValue([]);
-  jest.mocked(saveLanguageTerm).mockReset().mockResolvedValue(undefined);
   jest.mocked(publishAllLanguageResources).mockResolvedValue(['hy']);
   jest.mocked(requestLocaleTranslations).mockResolvedValue('job-1');
   jest.mocked(waitForAiJob).mockResolvedValue({
@@ -459,53 +459,4 @@ it('restores a running translation with partial errors and supports stopping aft
   await waitFor(() => expect(view.queryByText(/repeated validation failures/)).toBeNull());
   fireEvent.press(view.getByText('Stop translation'));
   await waitFor(() => expect(stopLocaleJob).toHaveBeenCalledWith('existing-job'));
-});
-
-it('opens the terminology modal from a language row and saves a pinned term', async () => {
-  const view = await render(<SeoAdminScreen section="languages" />);
-  await fireEvent.press(await view.findByLabelText('Terminology for Español'));
-  expect(await view.findByText('No pinned terms yet.')).toBeTruthy();
-  await waitFor(() => expect(getLanguageTerms).toHaveBeenCalledWith('es'));
-
-  await fireEvent.changeText(view.getByPlaceholderText('English term, e.g. push'), 'push');
-  await fireEvent.changeText(view.getByPlaceholderText('Approved translation'), 'empuje');
-  await fireEvent.press(view.getByText('Save term'));
-  await waitFor(() =>
-    expect(saveLanguageTerm).toHaveBeenCalledWith('es', 'push', 'empuje'),
-  );
-});
-
-it('prefills the pinned term from an untranslated-words diagnostics row', async () => {
-  jest.mocked(getLatestLocaleJob).mockResolvedValue({
-    id: 'existing-job',
-    purpose: 'translate.locales',
-    status: 'done',
-    result: {
-      progress: {
-        failures: {
-          hy: {
-            'mode.booking': {
-              category: 'untranslated',
-              issue: 'untranslated Latin words: appointments, bookings',
-              attempts: 1,
-              providers: [{ provider: 'groq', model: 'test-model' }],
-            },
-          },
-        },
-      },
-    },
-    error: null,
-    provider: null,
-    model: null,
-    attempts: 1,
-    locales: 1,
-    createdAt: '',
-    startedAt: '',
-    finishedAt: '',
-  });
-  const view = await render(<SeoAdminScreen section="languages" />);
-  await fireEvent.press(await view.findByText('Translation diagnostics'));
-  await fireEvent.press(await view.findByText('Pin a translation'));
-  await waitFor(() => expect(getLanguageTerms).toHaveBeenCalledWith('hy'));
-  expect(await view.findByDisplayValue('appointments')).toBeTruthy();
 });
