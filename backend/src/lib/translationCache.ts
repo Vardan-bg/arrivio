@@ -39,10 +39,19 @@ export async function loadLocaleTranslationCache(
   const translations = new Map<string, string>();
   if (leaves.length === 0) return translations;
 
-  const rows = await sql<{ context_key: string; source_hash: string; translated_text: string }[]>`
-    select context_key, source_hash, translated_text
-    from locale_translation_cache
-    where locale = ${locale}`;
+  // Filter by the requested keys — a full per-locale read returns every cached
+  // string (~650 KB) even for a single chunk and was repeated per chunk.
+  const keys = [...new Set(leaves.map((leaf) => pathString(leaf.path)))];
+  const rows: { context_key: string; source_hash: string; translated_text: string }[] = [];
+  for (let index = 0; index < keys.length; index += 500) {
+    const batch = keys.slice(index, index + 500);
+    rows.push(
+      ...(await sql<{ context_key: string; source_hash: string; translated_text: string }[]>`
+        select context_key, source_hash, translated_text
+        from locale_translation_cache
+        where locale = ${locale} and context_key in ${sql(batch)}`),
+    );
+  }
   const byKey = new Map(
     rows.map((row) => [`${row.context_key}\u0000${row.source_hash}`, row.translated_text]),
   );

@@ -28,8 +28,9 @@ async function readJob<T>(path: string): Promise<T> {
   }
 }
 
-export async function getAiJob(jobId: string): Promise<AiJob> {
-  const { job } = await readJob<{ job: AiJob }>(`/api/ai/jobs/${jobId}`);
+export async function getAiJob(jobId: string, opts?: { details?: boolean }): Promise<AiJob> {
+  const suffix = opts?.details ? '?details=1' : '';
+  const { job } = await readJob<{ job: AiJob }>(`/api/ai/jobs/${jobId}${suffix}`);
   return job;
 }
 
@@ -49,7 +50,10 @@ export async function getLatestEntityJob(
 /**
  * Poll a queued AI job until it finishes; throws with the job error on failure.
  * `stopped` is checked every iteration so an unmounted screen cancels its poll
- * instead of stacking another request loop on the same job.
+ * instead of stacking another request loop on the same job. `details` is
+ * re-evaluated every iteration: the heavy per-key failure records are only
+ * requested while the admin diagnostics panel is open, so a closed panel never
+ * pulls them (defense against future payload regressions).
  */
 export async function waitForAiJob(
   jobId: string,
@@ -57,15 +61,16 @@ export async function waitForAiJob(
     intervalMs?: number;
     timeoutMs?: number;
     stopped?: () => boolean;
+    details?: () => boolean;
     onUpdate?: (job: AiJob) => void;
   } = {},
 ): Promise<AiJob> {
-  const intervalMs = opts.intervalMs ?? 2500;
+  const intervalMs = opts.intervalMs ?? 10_000;
   const timeoutMs = opts.timeoutMs ?? 10 * 60 * 1000;
   const startedAt = Date.now();
   for (;;) {
     if (opts.stopped?.()) throw new Error('cancelled');
-    const job = await getAiJob(jobId);
+    const job = await getAiJob(jobId, { details: opts.details?.() === true });
     opts.onUpdate?.(job);
     if (job.status === 'done') return job;
     if (job.status === 'failed') throw new Error(job.error ?? 'ai job failed');
@@ -74,8 +79,9 @@ export async function waitForAiJob(
   }
 }
 
-export async function getLatestLocaleJob(): Promise<AiJob | null> {
-  const { job } = await readJob<{ job: AiJob | null }>('/api/ai/jobs?purpose=translate.locales');
+export async function getLatestLocaleJob(opts?: { details?: boolean }): Promise<AiJob | null> {
+  const suffix = opts?.details ? '?purpose=translate.locales&details=1' : '?purpose=translate.locales';
+  const { job } = await readJob<{ job: AiJob | null }>(`/api/ai/jobs${suffix}`);
   return job;
 }
 export async function stopLocaleJob(id: string): Promise<void> {

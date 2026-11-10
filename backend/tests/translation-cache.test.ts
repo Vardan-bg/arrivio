@@ -42,6 +42,23 @@ describe('locale translation cache', () => {
     expect(loaded.size).toBe(0);
   });
 
+  it('filters by the requested keys: other keys in the locale are not read', async () => {
+    // A second key stored under the same locale must not leak into a load
+    // that only asks for `count` — the query filters by context_key.
+    const onlyCount = await loadLocaleTranslationCache(locale, [
+      { path: ['count'], value: '{{count}} places' },
+    ]);
+    expect(onlyCount.size).toBe(1);
+    expect(onlyCount.get(pathKey(['count']))).toBe('{{count}} мест');
+    expect([...onlyCount.keys()]).not.toContain(pathKey(['book', 'title']));
+
+    // An unknown key is a plain miss.
+    const unknown = await loadLocaleTranslationCache(locale, [
+      { path: ['unknown', 'key'], value: 'Whatever' },
+    ]);
+    expect(unknown.size).toBe(0);
+  });
+
   it('rejects corrupted placeholders and wrong-script values', () => {
     expect(isUsableCachedTranslation('{{count}} places', '{{otro}} lugares', 'es')).toBe(false);
     expect(isUsableCachedTranslation('Book', 'Book', 'ru')).toBe(false);

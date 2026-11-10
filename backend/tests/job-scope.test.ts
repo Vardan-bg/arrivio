@@ -228,7 +228,11 @@ describe('ai job scope isolation', () => {
       );
     });
     await runAiJobPass();
-    const paused = await getAiJob(job.id);
+    // getAiJob reads slim columns (input can reach multiple MB mid-job); this
+    // assertion needs the checkpoint, so read the row directly.
+    const [paused] = await sql<
+      { status: string; attempts: number; input: unknown }[]
+    >`select status, attempts, input from ai_jobs where id = ${job.id}`;
     expect(paused?.status).toBe('queued');
     expect(paused?.attempts).toBe(0);
     expect(JSON.stringify(paused?.input)).toContain('Պահպանված');

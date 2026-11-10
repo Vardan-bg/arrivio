@@ -64,6 +64,13 @@ export function AdminLanguageManager() {
   const [observedAt, setObservedAt] = useState(0);
   const [stopping, setStopping] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  // Mirror for poll callbacks (waitForAiJob loop, refresh interval) so they can
+  // request heavy failure details only while the panel is open, without
+  // restarting loops on each toggle.
+  const diagnosticsOpenRef = useRef(false);
+  useEffect(() => {
+    diagnosticsOpenRef.current = diagnosticsOpen;
+  }, [diagnosticsOpen]);
   const [termsTarget, setTermsTarget] = useState<LanguageTermsTarget | null>(null);
   const [termsPrefill, setTermsPrefill] = useState<string | undefined>(undefined);
   const operationLock = useRef(false);
@@ -105,7 +112,7 @@ export function AdminLanguageManager() {
       lastReadAt = Date.now();
       reading = true;
       try {
-        const job = await getLatestLocaleJob();
+        const job = await getLatestLocaleJob({ details: diagnosticsOpenRef.current });
         active = job?.status === 'running' || job?.status === 'queued';
         if (!disposed) {
           setLatestJob(job);
@@ -159,8 +166,19 @@ export function AdminLanguageManager() {
         updatedAt?: string;
       }
     | undefined;
+  // While a job runs the backend sends a compact failures summary
+  // ({ total, categories }) instead of the per-key records; finished jobs send
+  // the full per-locale map. Only entries that look like failure records render
+  // as rows — the summary's `categories` map must not become a locale row for
+  // one poll between opening the panel and the next details=1 response.
   const failureRows = Object.entries(jobProgress?.failures ?? {}).flatMap(([code, failures]) =>
-    Object.entries(failures).map(([key, failure]) => ({ code, key, failure })),
+    typeof failures === 'object' && failures !== null
+      ? Object.entries(failures).flatMap(([key, failure]) =>
+          failure && typeof failure === 'object' && 'category' in failure
+            ? [{ code, key, failure }]
+            : [],
+        )
+      : [],
   );
   const failureCategories = failureRows.reduce<Record<string, number>>((counts, row) => {
     counts[row.failure.category] = (counts[row.failure.category] ?? 0) + 1;
@@ -267,6 +285,7 @@ export function AdminLanguageManager() {
       watchingJob.current = true;
       const job = await waitForAiJob(jobId, {
         intervalMs: 5000,
+        details: () => diagnosticsOpenRef.current,
         onUpdate: (update) => {
           if (!mounted.current) return;
           setLatestJob(update);

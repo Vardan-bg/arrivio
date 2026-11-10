@@ -48,7 +48,12 @@ export function EntityTranslationsStatus({ entity, id }: { entity: 'org' | 'queu
       try {
         // `stopped` ends the poll on unmount: a page visit must not leave a
         // request loop running (visits used to stack polls on the same job).
-        const done = await waitForAiJob(job.id, { stopped: () => cancelled });
+        // Entity jobs are small rows and were never the egress problem: keep
+        // the snappy 2.5 s poll (the 10 s default exists for fat locale jobs).
+        const done = await waitForAiJob(job.id, {
+          intervalMs: 2500,
+          stopped: () => cancelled,
+        });
         if (cancelled) return;
         const applied = (done.result as { applied?: unknown } | null)?.applied;
         if (Array.isArray(applied)) setCount(applied.length);

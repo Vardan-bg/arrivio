@@ -8,6 +8,7 @@ import {
   LocaleTranslationCancelled,
   type LocaleCheckpoint,
   type LocaleChunkProgress,
+  type LocaleKeyFailure,
   type LocaleTranslator,
 } from './locale-translation';
 import { saveLanguageResource } from './locales';
@@ -247,16 +248,33 @@ export async function enqueueLocaleJob(userId: string, input: LocaleJobInput): P
   });
 }
 
+/** Columns the status-polling routes read. `input` (the locale checkpoint can
+ *  reach multiple MB mid-job) and `usage` are excluded: a fat row polled every
+ *  few seconds was metered as database egress and burned ~7 GB/day (Nov 2026).
+ *  `input_locales` carries just the locale list so clientJob() can render the
+ *  "for N languages" count without the full input. */
+const SLIM_JOB_COLUMNS = sql`
+  id, user_id, purpose, scope, status, result, error, provider, model,
+  attempts, max_attempts, created_at, started_at, finished_at,
+  input -> 'locales' as input_locales`;
+
 export async function getLatestLocaleJob(): Promise<AiJob | null> {
-  const [job] = await sql<AiJob[]>`select * from ai_jobs
+  const [job] = await sql<AiJob[]>`select ${SLIM_JOB_COLUMNS} from ai_jobs
     where purpose = ${AI_LOCALES_PURPOSE} and scope = ${config.jobScope}
     order by (status in ('queued', 'running')) desc, created_at desc limit 1`;
   return job ?? null;
 }
 
-/** One job by id; callers are responsible for the access check. */
-export async function getAiJob(id: string): Promise<AiJob | null> {
-  const [job] = await sql<AiJob[]>`select * from ai_jobs where id = ${id}`;
+/** One job by id; callers are responsible for the access check. Slim columns by
+ *  default (status polling); pass `withInput` when the caller reads the job
+ *  input — the locale checkpoint can reach multiple MB mid-job. */
+export async function getAiJob(id: string, opts?: { withInput?: boolean }): Promise<AiJob | null> {
+  if (opts?.withInput) {
+    const [job] = await sql<AiJob[]>`
+      select ${SLIM_JOB_COLUMNS}, input, usage from ai_jobs where id = ${id}`;
+    return job ?? null;
+  }
+  const [job] = await sql<AiJob[]>`select ${SLIM_JOB_COLUMNS} from ai_jobs where id = ${id}`;
   return job ?? null;
 }
 
@@ -288,6 +306,23 @@ async function languageNames(codes: string[]): Promise<Map<string, string>> {
   const rows = await sql<{ code: string; english_name: string }[]>`
     select code, english_name from languages where code in ${sql(codes)}`;
   return new Map(rows.map((row) => [row.code, row.english_name]));
+}
+
+/** The rejected candidate string (`previous`) is kept in memory (and in
+ * `input.localeCheckpoint`) for the repair prompt but stripped from the
+ * persisted progress: the row is polled every few seconds while a job runs
+ * and a large failures blob became metered database egress. Category, issue,
+ * attempts and providers stay for diagnostics. */
+export function slimLocaleFailures(
+  failures: Record<string, LocaleKeyFailure> | undefined,
+): Record<string, Omit<LocaleKeyFailure, 'previous'>> | undefined {
+  if (!failures) return undefined;
+  return Object.fromEntries(
+    Object.entries(failures).map(([key, failure]) => {
+      const { previous: _previous, ...rest } = failure;
+      return [key, rest];
+    }),
+  );
 }
 
 /**
@@ -361,7 +396,7 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
   let lastTranslator =
     (job.result as { progress?: { lastTranslator?: LocaleTranslator } } | null)?.progress
       ?.lastTranslator ?? null;
-  const checkpoint = async (currentLocale: string | null) => {
+    const checkpoint = async (currentLocale: string | null) => {
     if (chunkProgress?.lastTranslator) lastTranslator = chunkProgress.lastTranslator;
     lastWorkerActivity = Date.now();
     const result = {
@@ -370,8 +405,15 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
         errors,
         currentLocale,
         total: locales.length,
-        ...chunkProgress,
-        failures: unresolvedFailures(),
+        ...(chunkProgress
+          ? { ...chunkProgress, failures: slimLocaleFailures(chunkProgress.failures) }
+          : null),
+        failures: Object.fromEntries(
+          Object.entries(unresolvedFailures()).map(([locale, failures]) => [
+            locale,
+            slimLocaleFailures(failures),
+          ]),
+        ),
         lastTranslator,
         currentTranslator: currentLocale ? (chunkProgress?.currentTranslator ?? null) : null,
       },

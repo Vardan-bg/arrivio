@@ -15,28 +15,71 @@ import { isAdmin } from '../lib/orgs';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Client-facing job shape: the raw input stays backend-only; the locale
- *  count is derived so a status banner can say "for N languages". */
-function clientJob(job: AiJob, summary = false) {
-  const result = job.result as { files?: Record<string, unknown> } | null;
+ *  count is derived (from input or the slim input_locales slice) so a status
+ *  banner can say "for N languages". Payload compaction — file contents to
+ *  locale keys and per-key failure records to a {total, categories} summary —
+ *  applies to queued/running jobs, and to the list endpoint (`summary`) for
+ *  finished jobs too; `?details=1` disables it. A running job's multi-MB
+ *  payloads were metered as database egress (~7 GB/day, Nov 2026); the admin
+ *  UI requests details only while its diagnostics panel is open. */
+function clientJob(job: AiJob, summary = false, details = false) {
+  const result = job.result as {
+    files?: Record<string, unknown>;
+    progress?: { failures?: unknown };
+  } | null;
+  const running = !details && (job.status === 'queued' || job.status === 'running');
+  let clientResult = job.result;
+  if (result && !details && (summary || running)) {
+    const compact: Record<string, unknown> = { ...result };
+    // File contents are polled only while the job runs; finished jobs may be
+    // read in full (tests/diagnostics) but a running job's multi-MB payloads
+    // were metered as database egress (~7 GB/day, Nov 2026).
+    if (result.files) {
+      compact.files = Object.fromEntries(Object.keys(result.files).map((code) => [code, true]));
+    }
+    // The failure map is nested per locale ({locale: {key: failure}}); tally
+    // categories across both levels and drop the per-key records.
+    const failures = (
+      result.progress as { failures?: Record<string, unknown> } | undefined
+    )?.failures;
+    if (failures && typeof failures === 'object') {
+      const categories: Record<string, number> = {};
+      let total = 0;
+      const tally = (entries: Record<string, unknown>) => {
+        for (const value of Object.values(entries)) {
+          if (!value || typeof value !== 'object') continue;
+          if ('category' in value) {
+            total += 1;
+            const category = (value as { category?: string }).category ?? 'unknown';
+            categories[category] = (categories[category] ?? 0) + 1;
+          } else {
+            tally(value as Record<string, unknown>);
+          }
+        }
+      };
+      tally(failures);
+      compact.progress = {
+        ...result.progress,
+        failures: { total, categories },
+      };
+    }
+    clientResult = compact;
+  }
   const input = (job.input ?? {}) as { locales?: unknown };
+  // Slim rows carry only input->'locales' as input_locales; full rows have input.
+  const slimLocales = (job as { input_locales?: unknown }).input_locales;
   return {
     id: job.id,
     purpose: job.purpose,
     status: job.status,
-    result:
-      summary && result?.files
-        ? {
-            ...result,
-            files: Object.fromEntries(Object.keys(result.files).map((code) => [code, true])),
-          }
-        : job.result,
+    result: clientResult,
     error: job.error,
     provider: job.provider,
     model: job.model,
     attempts: job.attempts,
     maxAttempts: job.max_attempts,
     /** Target language count, so a status banner can say "for N languages". */
-    locales: parseLocaleList(input.locales).length,
+    locales: parseLocaleList(input.locales ?? slimLocales).length,
     createdAt: job.created_at,
     startedAt: job.started_at,
     finishedAt: job.finished_at,
@@ -65,14 +108,15 @@ export async function aiJobRoutes(app: FastifyInstance) {
     },
   );
   /** Newest entity-translation job for an org/queue (the "generating" marker). */
-  app.get<{ Querystring: { entity?: string; id?: string; purpose?: string } }>(
+  app.get<{ Querystring: { entity?: string; id?: string; purpose?: string; details?: string } }>(
     '/api/ai/jobs',
     { preHandler: app.requireAuth },
     async (request, reply) => {
       if (request.query.purpose === AI_LOCALES_PURPOSE) {
         if (!(await isAdmin(request.userId))) return reply.code(403).send({ error: 'forbidden' });
         const job = await getLatestLocaleJob();
-        return { job: job ? clientJob(job, true) : null };
+        // Heavy progress data only on explicit request (open diagnostics).
+        return { job: job ? clientJob(job, true, request.query.details === '1') : null };
       }
       const { entity, id } = request.query;
       if ((entity !== 'org' && entity !== 'queue') || typeof id !== 'string' || !UUID_RE.test(id)) {
@@ -88,7 +132,7 @@ export async function aiJobRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get<{ Params: { id: string } }>(
+  app.get<{ Params: { id: string }; Querystring: { details?: string } }>(
     '/api/ai/jobs/:id',
     { preHandler: app.requireAuth },
     async (request, reply) => {
@@ -99,7 +143,7 @@ export async function aiJobRoutes(app: FastifyInstance) {
       if (job.user_id !== request.userId && !(await isAdmin(request.userId))) {
         return reply.code(403).send({ error: 'forbidden' });
       }
-      return { job: clientJob(job) };
+      return { job: clientJob(job, false, request.query.details === '1') };
     },
   );
 }

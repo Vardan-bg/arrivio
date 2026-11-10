@@ -170,7 +170,7 @@ async function loadAiOrigin(
   locale: string,
   jobId: string,
 ): Promise<AiOrigin | null> {
-  const job = await getAiJob(jobId);
+  const job = await getAiJob(jobId, { withInput: true });
   if (!job) return null;
   if (job.purpose !== AI_ENTITY_PURPOSE || job.user_id !== userId || job.status !== 'done') {
     return null;

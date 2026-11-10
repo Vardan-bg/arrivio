@@ -314,7 +314,12 @@ export const TranslationEditor = forwardRef<
         draftOnly: true,
         source: contentOf(sourceSnapshot()),
       });
-      const job = await waitForAiJob(jobId, { stopped: () => !alive.current });
+      // Entity jobs are small rows and were never the egress problem: keep the
+      // snappy 2.5 s poll here (the 10 s default exists for fat locale jobs).
+      const job = await waitForAiJob(jobId, {
+        intervalMs: 2500,
+        stopped: () => !alive.current,
+      });
       const result = (job.result ?? {}) as {
         translations?: Record<string, GeneratedRow | undefined>;
       };
