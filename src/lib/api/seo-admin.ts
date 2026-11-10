@@ -147,6 +147,21 @@ export async function publishAllLanguageResources(codes?: string[]): Promise<str
   return published;
 }
 
+/** Admin-only: manual fix of one untranslated string. Patches the PG draft
+ *  (bumping its version) and records the pair in the translation cache with
+ *  provider 'manual', so the next generation takes it without a provider
+ *  call. Returns the fresh translated/total counts. */
+export async function saveLanguageEntry(
+  code: string,
+  key: string,
+  value: string,
+): Promise<{ ok: boolean; translated: number; total: number }> {
+  return apiFetch(`/api/admin/language-resources/${encodeURIComponent(code)}/entry`, {
+    method: 'PUT',
+    body: { key, value },
+  });
+}
+
 /** Admin-curated terminology injected into future locale generations. */
 export type LanguageTerm = {
   code: string;

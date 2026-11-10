@@ -34,6 +34,7 @@ import {
   AdminLanguageTerms,
   type LanguageTermsTarget,
 } from '@/components/admin-language-terms';
+import { AdminLanguageFix, type LanguageFixTarget } from '@/components/admin-language-fix';
 
 const FILTERS = ['all', 'draft', 'published', 'missing', 'disabled', 'selected'] as const;
 type LanguageFilter = (typeof FILTERS)[number];
@@ -73,6 +74,7 @@ export function AdminLanguageManager() {
   }, [diagnosticsOpen]);
   const [termsTarget, setTermsTarget] = useState<LanguageTermsTarget | null>(null);
   const [termsPrefill, setTermsPrefill] = useState<string | undefined>(undefined);
+  const [fixTarget, setFixTarget] = useState<LanguageFixTarget | null>(null);
   const operationLock = useRef(false);
   const mounted = useRef(true);
   const watchingJob = useRef(false);
@@ -759,6 +761,19 @@ export function AdminLanguageManager() {
                     accessibilityState={{ expanded: diagnosticsOpen }}
                     onPress={() => setDiagnosticsOpen((open) => !open)}
                   />
+                  {failureRows.length ? (
+                    <Button
+                      title={t('admin.languageFixOpen')}
+                      variant="secondary"
+                      accessibilityRole="button"
+                      onPress={() =>
+                        setFixTarget({
+                          code: failureRows[0].code,
+                          name: nameOf(failureRows[0].code),
+                        })
+                      }
+                    />
+                  ) : null}
                   {diagnosticsOpen ? (
                     <ScrollView
                       testID="translation-diagnostics-scroll"
@@ -1043,6 +1058,17 @@ export function AdminLanguageManager() {
           setTermsTarget(null);
           setTermsPrefill(undefined);
         }}
+      />
+      <AdminLanguageFix
+        target={fixTarget}
+        entries={failureRows.map(({ code, key, failure }) => ({
+          code,
+          key,
+          issue: failure.issue,
+          category: failure.category,
+        }))}
+        onClose={() => setFixTarget(null)}
+        onSaved={() => void loadResources()}
       />
     </>
   );

@@ -15,6 +15,32 @@ import {
   unpublishLanguage,
 } from '../lib/locales';
 import { isAdmin } from '../lib/orgs';
+import { saveLocaleTranslationCache } from '../lib/translationCache';
+import {
+  flattenLocale,
+  isTranslatableLeaf,
+  partialLocale,
+  pathKey,
+  pathString,
+  placeholdersMatch,
+  readEnglishLocale,
+  scriptIssue,
+  type LocaleJson,
+} from '../lib/translate';
+
+/** Write one leaf (dot-path segments) into a cloned locale JSON draft. */
+function setLeafValue(node: LocaleJson, path: string[], value: string): void {
+  let current: Record<string, unknown> = node;
+  for (let index = 0; index < path.length - 1; index++) {
+    const segment = path[index];
+    const child = current[segment];
+    if (typeof child !== 'object' || child === null || Array.isArray(child)) {
+      current[segment] = {};
+    }
+    current = current[segment] as Record<string, unknown>;
+  }
+  current[path[path.length - 1]] = value;
+}
 
 /**
  * Admin-only UI locale publishing. The generated locale JSON is saved to PG
@@ -67,6 +93,74 @@ export async function localeRoutes(app: FastifyInstance) {
 
       const version = await saveLanguageResource(code, resources, request.userId);
       return { ok: true, version };
+    },
+  );
+
+  /**
+   * Manual fix of one untranslated UI string, straight from the diagnostics
+   * panel. Validates against the English source with the same guards as the
+   * translation cache, writes the value into the PG draft (bumping its
+   * content-hash version), and records it in `locale_translation_cache` with
+   * provider 'manual' so the next generation takes it without any provider
+   * call. Publishing is untouched — the fix reaches the app on "Publish".
+   */
+  app.put<{ Params: { code: string }; Body: { key?: unknown; value?: unknown } }>(
+    '/api/admin/language-resources/:code/entry',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      if (!(await isAdmin(request.userId))) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
+      const { code } = request.params;
+      const key = typeof request.body?.key === 'string' ? request.body.key.trim() : '';
+      const value = typeof request.body?.value === 'string' ? request.body.value : '';
+      if (!key || key.length > 300) return reply.code(400).send({ error: 'key_required' });
+      if (!value.trim()) return reply.code(400).send({ error: 'value_required' });
+      const [lang] = await sql<{ code: string }[]>`
+        select code from languages where code = ${code}`;
+      if (!lang) return reply.code(404).send({ error: 'unknown_language' });
+
+      const source = readEnglishLocale();
+      const leaf = flattenLocale(source)
+        .filter(isTranslatableLeaf)
+        .find((candidate) => pathString(candidate.path) === key);
+      if (!leaf) return reply.code(400).send({ error: 'unknown_key' });
+
+      // Same guards the cache applies on load, so a stored manual value is
+      // always accepted by the next generation instead of re-failing.
+      const issue = !placeholdersMatch(leaf.value, value)
+        ? 'changed placeholders'
+        : scriptIssue(value, code, leaf.value);
+      if (issue) return reply.code(400).send({ error: 'invalid_translation', issue });
+
+      const existing = await getLanguageResource(code);
+      const hasDraft =
+        existing?.data && typeof existing.data === 'object' && !Array.isArray(existing.data);
+      const draft: LocaleJson = hasDraft
+        ? structuredClone(existing!.data as LocaleJson)
+        : // No draft yet: a sparse one-key draft, so the admin counts only
+          // what is actually translated (a full English clone would).
+          partialLocale(source, new Map([[pathKey(leaf.path), value]]));
+      if (hasDraft) setLeafValue(draft, leaf.path, value);
+      await saveLanguageResource(code, draft, request.userId);
+      await saveLocaleTranslationCache(
+        code,
+        [{ key: pathString(leaf.path), source: leaf.value, translated: value }],
+        'manual',
+        null,
+      );
+
+      const values = new Map(
+        flattenLocale(draft).map((candidate) => [pathKey(candidate.path), candidate.value]),
+      );
+      const sourceLeaves = flattenLocale(source).filter(isTranslatableLeaf);
+      return {
+        ok: true,
+        translated: sourceLeaves.filter(
+          (candidate) => typeof values.get(pathKey(candidate.path)) === 'string',
+        ).length,
+        total: sourceLeaves.length,
+      };
     },
   );
 

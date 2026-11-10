@@ -1503,7 +1503,15 @@
     "languageTermDelete": "Remove term {{term}}",
     "languageTermsEmpty": "No pinned terms yet.",
     "languageTermFix": "Pin a translation",
-    "languageTermsLoadError": "Could not load the terminology."
+    "languageTermsLoadError": "Could not load the terminology.",
+    "languageFixOpen": "Fix translations",
+    "languageFixTitle": "Fix translations — {{language}}",
+    "languageFixHint": "Pick a string, enter the translation and save. Saved fixes update the draft and are reused by the next generation without an AI call.",
+    "languageFixKeyListLabel": "Untranslated strings",
+    "languageFixValuePlaceholder": "Translation",
+    "languageFixSave": "Save fix",
+    "languageFixPinTerm": "Also pin as terminology",
+    "languageFixEmpty": "No failed strings for this language."
   },
   "org": {
     "statusBadge": "Not confirmed",
