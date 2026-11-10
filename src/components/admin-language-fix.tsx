@@ -15,11 +15,13 @@ import {
 export type LanguageFixTarget = { code: string; name: string };
 
 type MissingEntry = { key: string; source: string };
-type ManualEntry = { key: string; value: string };
+type ManualEntry = { key: string; value: string; source: string };
+type FailedEntry = { key: string; issue: string; previous: string | null };
 
 type FixPayload = {
   missing: MissingEntry[];
   manual: ManualEntry[];
+  failed: FailedEntry[];
   translated: number;
   total: number;
 };
@@ -27,11 +29,13 @@ type FixPayload = {
 /**
  * Completes an unfinished language by hand. The key lists come from the
  * backend (single source of truth — the same English source and draft the
- * manager row counts against): the missing list is every untranslated string,
- * the saved list is everything pinned manually. Entering a translation saves
+ * manager row counts against): the missing list is every untranslated
+ * string, the saved list is everything pinned manually, the rejected list is
+ * the still-unresolved strings whose last candidate failed validation (the
+ * candidate is offered as the starting value). Entering a translation saves
  * it into the PG draft (bumping its version) and records the pair in the
- * translation cache with provider 'manual', so the next generation takes these
- * strings as-is; deleting a saved fix removes both, so the string is
+ * translation cache with provider 'manual', so the next generation takes
+ * these strings as-is; deleting a saved fix removes both, so the string is
  * translated again on the next generation.
  */
 export function AdminLanguageFix({
@@ -72,7 +76,13 @@ function FixSheet({
   const load = useCallback(async (code: string) => {
     try {
       const data = await getLanguageResourceData(code);
-      setPayload({ missing: data.missing, manual: data.manual, translated: data.translated, total: data.total });
+      setPayload({
+        missing: data.missing,
+        manual: data.manual,
+        failed: data.failed,
+        translated: data.translated,
+        total: data.total,
+      });
       setLoadFailed(false);
     } catch {
       // No draft yet is a normal case: everything is missing, the first fix
@@ -88,7 +98,16 @@ function FixSheet({
 
   const missing = useMemo(() => payload?.missing ?? [], [payload]);
   const manual = useMemo(() => payload?.manual ?? [], [payload]);
+  const failed = useMemo(() => payload?.failed ?? [], [payload]);
+  // Failed keys are still missing, but they render in their own section —
+  // listing them twice would double the rows and the a11y labels.
+  const failedKeys = useMemo(() => new Set(failed.map((entry) => entry.key)), [failed]);
+  const missingShown = useMemo(
+    () => missing.filter((entry) => !failedKeys.has(entry.key)),
+    [missing, failedKeys],
+  );
   const selected = missing.find((entry) => entry.key === selectedKey) ?? null;
+  const selectedFailed = failed.find((entry) => entry.key === selectedKey) ?? null;
   const editingManual = manual.find((entry) => entry.key === selectedKey) ?? null;
 
   const pick = (entry: MissingEntry) => {
@@ -98,9 +117,19 @@ function FixSheet({
     setSaveError(null);
   };
 
+  // A rejected candidate opens the same form pre-filled: the admin tweaks the
+  // provider's attempt instead of translating from scratch. Failed keys are a
+  // subset of missing keys, so the English source comes from the missing list.
+  const pickFailed = (entry: FailedEntry) => {
+    setSelectedKey(entry.key);
+    setSelectedSource(missing.find((candidate) => candidate.key === entry.key)?.source);
+    setValue(entry.previous ?? '');
+    setSaveError(null);
+  };
+
   const editManual = (entry: ManualEntry) => {
     setSelectedKey(entry.key);
-    setSelectedSource(undefined);
+    setSelectedSource(entry.source);
     setValue(entry.value);
     setSaveError(null);
   };
@@ -115,8 +144,13 @@ function FixSheet({
         missing: (previous?.missing ?? missing).filter((entry) => entry.key !== selectedKey),
         manual: [
           ...(previous?.manual ?? manual).filter((entry) => entry.key !== selectedKey),
-          { key: selectedKey, value: value.trim() },
+          {
+            key: selectedKey,
+            value: value.trim(),
+            source: selectedSource ?? missing.find((entry) => entry.key === selectedKey)?.source ?? '',
+          },
         ].sort((a, b) => a.key.localeCompare(b.key)),
+        failed: (previous?.failed ?? failed).filter((entry) => entry.key !== selectedKey),
         translated: result.translated,
         total: result.total,
       }));
@@ -139,10 +173,11 @@ function FixSheet({
     try {
       const result = await deleteLanguageEntry(target.code, entry.key);
       setPayload((previous) => {
-        const current = previous ?? { missing, manual, translated: 0, total: 0 };
+        const current = previous ?? { missing, manual, failed, translated: 0, total: 0 };
         return {
           manual: current.manual.filter((item) => item.key !== entry.key),
           missing: current.missing,
+          failed: current.failed,
           translated: result.translated,
           total: result.total,
         };
@@ -163,7 +198,7 @@ function FixSheet({
     }
   };
 
-  const formOpen = selected !== null || editingManual !== null;
+  const formOpen = selected !== null || selectedFailed !== null || editingManual !== null;
 
   return (
     <View style={styles.backdrop}>
@@ -219,12 +254,44 @@ function FixSheet({
             </ScrollView>
           </>
         ) : null}
+        {failed.length ? (
+          <>
+            <ThemedText type="smallBold">{t('admin.languageFixFailedLabel')}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('admin.languageFixFailedHint')}
+            </ThemedText>
+            <ScrollView style={styles.list} nestedScrollEnabled>
+              {failed.map((entry) => (
+                <Pressable
+                  key={entry.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={entry.key}
+                  accessibilityState={{ selected: entry.key === selectedKey }}
+                  onPress={() => pickFailed(entry)}
+                  style={[
+                    styles.row,
+                    { borderColor: theme.border },
+                    entry.key === selectedKey && { backgroundColor: theme.backgroundSelected },
+                  ]}
+                >
+                  <ThemedText type="small" style={styles.rowKey} numberOfLines={1}>
+                    {'⚠ '}
+                    {entry.key}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                    {entry.issue}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </>
+        ) : null}
         <ThemedText type="smallBold">{t('admin.languageFixKeyListLabel')}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {t('admin.languageFixRemaining', { count: missing.length })}
         </ThemedText>
         <ScrollView style={styles.list} nestedScrollEnabled>
-          {missing.map((entry) => (
+          {missingShown.map((entry) => (
             <Pressable
               key={entry.key}
               accessibilityRole="button"

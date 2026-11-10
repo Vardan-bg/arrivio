@@ -307,20 +307,24 @@ async function languageNames(codes: string[]): Promise<Map<string, string>> {
   return new Map(rows.map((row) => [row.code, row.english_name]));
 }
 
-/** The rejected candidate string (`previous`) is kept in memory (and in
- * `input.localeCheckpoint`) for the repair prompt but stripped from the
- * persisted progress: the row is polled every few seconds while a job runs
- * and a large failures blob became metered database egress. Category, issue,
- * attempts and providers stay for diagnostics. */
+/** Persist the rejected candidate (`previous`, bounded) alongside the
+ *  diagnostic fields: the admin Fix dialog offers it as the starting point
+ *  for a manual edit. Polling compaction (`clientJob` in routes/ai-jobs)
+ *  still strips per-key records from API responses, so the rejected strings
+ *  never become polling egress; per-chunk checkpoint writes only grow by a
+ *  few hundred bytes per unresolved key. */
+const PREVIOUS_MAX_CHARS = 300;
 export function slimLocaleFailures(
   failures: Record<string, LocaleKeyFailure> | undefined,
-): Record<string, Omit<LocaleKeyFailure, 'previous'>> | undefined {
+): Record<string, LocaleKeyFailure> | undefined {
   if (!failures) return undefined;
   return Object.fromEntries(
-    Object.entries(failures).map(([key, failure]) => {
-      const { previous: _previous, ...rest } = failure;
-      return [key, rest];
-    }),
+    Object.entries(failures).map(([key, failure]) => [
+      key,
+      failure.previous && failure.previous.length > PREVIOUS_MAX_CHARS
+        ? { ...failure, previous: failure.previous.slice(0, PREVIOUS_MAX_CHARS) }
+        : failure,
+    ]),
   );
 }
 

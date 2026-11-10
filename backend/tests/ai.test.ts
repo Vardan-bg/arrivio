@@ -473,7 +473,7 @@ describe('translation script guard', () => {
   it('allows explicit source language-code examples without allowing arbitrary English', () => {
     expect(scriptIssue('رمز، مثلاً hy', 'ar', 'code, e.g. hy')).toBeNull();
     expect(scriptIssue('رمز hy', 'ar', 'Language code')).toContain('untranslated Latin words');
-    expect(scriptIssue('رمز indexing', 'ar', 'Search indexing is disabled.')).toContain(
+    expect(scriptIssue('رمز frobnicate', 'ar', 'Search indexing is disabled.')).toContain(
       'untranslated Latin words',
     );
   });
@@ -509,7 +509,30 @@ describe('translation script guard', () => {
       'untranslated Latin words',
     );
     expect(scriptIssue('Google अनुवाद', 'hi', 'Translation')).toContain('untranslated Latin words');
-    expect(scriptIssue('SEO export देखें', 'hi', 'View SEO export')).toContain('export');
+    expect(scriptIssue('SEO frobnicate देखें', 'hi', 'View SEO export')).toContain('frobnicate');
+  });
+  it('accepts Latin source tokens kept verbatim (units, brands, services)', () => {
+    // Source-passthrough: a Latin word that occurs in the English source is a
+    // brand/unit/service name the translation may keep. Real prod failures
+    // (zh-CN 2026-11-10, attempts 21-23 across every provider): providers
+    // correctly keep these tokens and the old guard failed the whole locale.
+    expect(scriptIssue('最近 GitHub 操作', 'zh-CN', 'Recent GitHub Actions')).toBeNull();
+    expect(
+      scriptIssue('负载均值 / vCPU 数量', 'zh-CN', 'load average / vCPU count'),
+    ).toBeNull();
+    expect(scriptIssue('最大桶容量 / 10 GB-月', 'zh-CN', 'Largest bucket / 10 GB-month')).toBeNull();
+    expect(scriptIssue('Servitro · 预配 VPS', 'zh-CN', 'Servitro · provisioned VPS')).toBeNull();
+    expect(scriptIssue('Healthchecks.io · 检查', 'zh-CN', 'Healthchecks.io · checks')).toBeNull();
+    expect(scriptIssue('Хранилище Supabase', 'ru', 'Supabase storage')).toBeNull();
+    expect(scriptIssue('OpenStreetMap (Nominatim)', 'ar', 'OpenStreetMap (Nominatim)')).toBeNull();
+    expect(scriptIssue('iOS / Android', 'ko', 'iOS / Android')).toBeNull();
+  });
+  it('still flags English prose that is absent from the source', () => {
+    // Source-passthrough must not become an echo loophole for novel leaks.
+    expect(scriptIssue('翻译 frobnicate 文本', 'zh-CN', 'Translate the source text')).toContain(
+      'frobnicate',
+    );
+    expect(scriptIssue('Սա test է', 'hy', 'This is fine')).toContain('test');
   });
   it('accepts native script, Latin brand tokens and placeholders', () => {
     expect(scriptIssue('लोड हो रहा है…', 'hi')).toBeNull();

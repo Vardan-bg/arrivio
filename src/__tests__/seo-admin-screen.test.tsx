@@ -83,6 +83,7 @@ beforeEach(() => {
     data: { common: { hello: 'Hello' } },
     missing: [],
     manual: [],
+    failed: [],
     translated: 1,
     total: 1,
   });

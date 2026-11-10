@@ -165,6 +165,63 @@ describe('UI locale publishing', () => {
     expect(forbidden.statusCode).toBe(403);
   });
 
+  it('serves rejected candidates and manual sources for the Fix dialog', async () => {
+    // The draft at this point holds common.save + greeting only, so
+    // common.loading is missing and eligible for the failed list.
+    const jobId = '22222222-2222-4222-8222-222222222222';
+    await sql`
+      insert into ai_jobs (id, user_id, purpose, scope, status, input, result)
+      values (${jobId}, ${userIds[0]}, 'translate.locales', 'test', 'failed',
+        ${sql.json({ locales: ['hy'] })},
+        ${sql.json({
+          progress: {
+            failures: {
+              hy: {
+                'common.loading': {
+                  category: 'untranslated',
+                  issue: 'untranslated Latin words: loading',
+                  previous: 'loading բացել',
+                  attempts: 3,
+                },
+                // A failure for a key that is no longer missing must be
+                // filtered out of the dialog list.
+                'common.save': { category: 'script', issue: 'stale' },
+              },
+            },
+          },
+        })})`;
+    await sql`
+      insert into locale_translation_cache
+        (locale, context_key, source_hash, source_text, translated_text, provider, model)
+      values ('hy', 'common.save', 'test-hash', 'Save', 'Պահպանված', 'manual', null)`;
+    try {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/admin/language-resources/${CODE}`,
+        headers: auth(adminToken),
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      const body = res.json() as {
+        manual: { key: string; value: string; source: string }[];
+        failed: { key: string; issue: string; previous: string }[];
+      };
+      expect(body.manual).toHaveLength(1);
+      expect(body.manual[0].key).toBe('common.save');
+      expect(body.manual[0].source).toBe('Save');
+      expect(typeof body.manual[0].value).toBe('string');
+      expect(body.failed).toEqual([
+        {
+          key: 'common.loading',
+          issue: 'untranslated Latin words: loading',
+          previous: 'loading բացել',
+        },
+      ]);
+    } finally {
+      await sql`delete from ai_jobs where id = ${jobId}`;
+      await sql`delete from locale_translation_cache where locale = 'hy' and provider = 'manual'`;
+    }
+  });
+
   it('publishes the selected stored languages', async () => {
     const res = await app.inject({
       method: 'POST',

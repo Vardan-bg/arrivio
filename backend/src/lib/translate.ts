@@ -170,6 +170,26 @@ const ALLOWED_LATIN_WORDS = new Set([
   'url',
   'dd',
   'yyyy',
+  // Units, providers and service names observed in production locale jobs
+  // (2026-11): every provider correctly keeps these Latin, so the guard must
+  // not fail the whole locale over them.
+  'gb',
+  'kb',
+  'cpu',
+  'vcpu',
+  'vps',
+  'usd',
+  'io',
+  'ipwho',
+  'github',
+  'servitro',
+  'supabase',
+  'resend',
+  'expo',
+  'ios',
+  'android',
+  'healthchecks',
+  'nominatim',
 ]);
 
 const LATIN_WORD_RE = /\p{Script=Latin}[\p{Script=Latin}\p{M}'’]*/gu;
@@ -192,6 +212,20 @@ function latinLeakWords(value: string, source = ''): string[] {
   if (/\bWhat-if\b/i.test(source)) {
     codes.add('what');
     codes.add('if');
+  }
+  // Brand passthrough: a source token written in camelCase/PascalCase or as a
+  // short ALL-CAPS acronym is a brand/unit the translation may keep verbatim
+  // (GitHub, OpenStreetMap, vCPU, GB, USD). Ordinary Capitalized sentence
+  // words (Open, Sign, Use) and lowercase prose (in, create, settings) stay
+  // flagged — brands are Capitalized mid-sentence or acronym-shaped, English
+  // prose is not. Observed prod failures (zh-CN 2026-11-10, 21-23 attempts
+  // across every provider) are covered by this plus the static allowlist.
+  for (const match of source.matchAll(LATIN_WORD_RE)) {
+    const word = match[0];
+    if (word.length < 2) continue;
+    if (/[A-Z]/.test(word.slice(1)) || /^[A-Z]{2,5}$/.test(word)) {
+      codes.add(word.toLowerCase());
+    }
   }
   const stripped = value
     .replace(/\battnd\.io\b/gi, ' ')

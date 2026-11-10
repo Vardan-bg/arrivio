@@ -174,7 +174,8 @@
     "theme": "Theme",
     "themeSystem": "System",
     "themeLight": "Light",
-    "themeDark": "Dark"
+    "themeDark": "Dark",
+    "close": "Close"
   },
   "nav": {
     "explore": "Explore",
@@ -1497,7 +1498,7 @@
     "languageFixOpen": "Fix translations",
     "languageFix": "Fix",
     "languageFixTitle": "Fix translations — {{language}}",
-    "languageFixHint": "Pick a string, enter the translation and save. Saved fixes update the draft and are reused by the next generation without an AI call. Deleting a saved fix removes it from the draft so the next generation translates it again.",
+    "languageFixHint": "Pick a string, enter the translation and save. Saved fixes update the draft and are reused by the next generation without an AI call. Rejected candidates can be edited and saved the same way. Deleting a saved fix removes it from the draft so the next generation translates it again.",
     "languageFixKeyListLabel": "Untranslated strings",
     "languageFixSavedLabel": "Fixed manually",
     "languageFixValuePlaceholder": "Translation",
@@ -1505,7 +1506,9 @@
     "languageFixRemaining": "{{count}} left",
     "languageFixEmpty": "Everything is translated.",
     "languageFixEdit": "Edit fix {{key}}",
-    "languageFixDelete": "Delete fix {{key}}"
+    "languageFixDelete": "Delete fix {{key}}",
+    "languageFixFailedLabel": "Rejected by validation",
+    "languageFixFailedHint": "The last generated candidate failed a quality check. Tap to edit it, fix the flagged problem and save — it then moves to the saved list."
   },
   "org": {
     "statusBadge": "Not confirmed",

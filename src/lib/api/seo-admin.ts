@@ -137,14 +137,16 @@ export function partitionGeneratedLocales(
 export async function getLanguageResourceData(code: string): Promise<{
   data: Record<string, unknown> | null;
   missing: { key: string; source: string }[];
-  manual: { key: string; value: string }[];
+  manual: { key: string; value: string; source: string }[];
+  failed: { key: string; issue: string; previous: string | null }[];
   translated: number;
   total: number;
 }> {
   const response = await apiFetch<{
     resource: { data: Record<string, unknown> | null };
     missing: { key: string; source: string }[];
-    manual: { key: string; value: string }[];
+    manual: { key: string; value: string; source: string }[];
+    failed: { key: string; issue: string; previous: string | null }[];
     translated: number;
     total: number;
   }>(`/api/admin/language-resources/${code}`);

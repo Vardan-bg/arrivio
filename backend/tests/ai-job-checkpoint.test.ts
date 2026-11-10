@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { slimLocaleFailures } from '../src/lib/aiJobs';
 
-/** The egress fix hinges on this invariant: persisted running progress must
- * never carry the rejected candidate strings (`previous`), while the in-memory
- * / input.localeCheckpoint copy keeps them for the repair pass. */
+/** Persisted progress keeps the diagnostic fields plus the bounded rejected
+ *  candidate (`previous`): the admin Fix dialog offers it as the starting
+ *  point for a manual edit. Polling egress protection lives in the API layer
+ *  (`clientJob` in routes/ai-jobs compacts per-key records from responses),
+ *  not in the stored row. */
 describe('slimLocaleFailures', () => {
   const failures = {
     'common.open': {
@@ -18,19 +20,18 @@ describe('slimLocaleFailures', () => {
     },
   };
 
-  it('drops previous but keeps the diagnostic fields', () => {
+  it('keeps previous alongside the diagnostic fields', () => {
     const slim = slimLocaleFailures(failures);
-    expect(slim?.['common.open']).toEqual({
-      category: 'untranslated',
-      issue: 'untranslated Latin words: web',
-      attempts: 2,
-      providers: [{ provider: 'gemini', model: 'test' }],
-      promptVersion: 1,
-      updatedAt: '2026-11-10T00:00:00.000Z',
-    });
-    expect(slim?.['common.open']).not.toHaveProperty('previous');
-    // The source object is not mutated — repair still sees the candidate.
-    expect(failures['common.open'].previous).toBe('web բացել');
+    expect(slim?.['common.open']).toEqual(failures['common.open']);
+    expect(slim?.['common.open'].previous).toBe('web բացել');
+  });
+
+  it('bounds an over-long rejected candidate', () => {
+    const long = { ...failures['common.open'], previous: 'x'.repeat(500) };
+    const slim = slimLocaleFailures({ 'common.open': long });
+    expect(slim?.['common.open'].previous).toHaveLength(300);
+    // The in-memory source object is not mutated.
+    expect(long.previous).toHaveLength(500);
   });
 
   it('passes undefined through', () => {

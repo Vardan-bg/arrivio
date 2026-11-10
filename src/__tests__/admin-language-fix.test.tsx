@@ -35,7 +35,8 @@ function payload(overrides: Partial<Awaited<ReturnType<typeof getLanguageResourc
   return {
     data: {},
     missing: [] as { key: string; source: string }[],
-    manual: [] as { key: string; value: string }[],
+    manual: [] as { key: string; value: string; source: string }[],
+    failed: [] as { key: string; issue: string; previous: string | null }[],
     translated: 0,
     total: 3,
     ...overrides,
@@ -105,7 +106,9 @@ describe('AdminLanguageFix', () => {
   it('deleting a saved fix removes it and refreshes the missing list', async () => {
     const onSaved = jest.fn();
     jest.mocked(getLanguageResourceData).mockResolvedValue(
-      payload({ manual: [{ key: 'common.save', value: 'Պահպանված' }] }),
+      payload({
+        manual: [{ key: 'common.save', value: 'Պահպանված', source: 'Save' }],
+      }),
     );
     await render(
       <AdminLanguageFix
@@ -130,7 +133,9 @@ describe('AdminLanguageFix', () => {
 
   it('editing a saved fix loads its value into the form', async () => {
     jest.mocked(getLanguageResourceData).mockResolvedValue(
-      payload({ manual: [{ key: 'common.save', value: 'Պահպանված' }] }),
+      payload({
+        manual: [{ key: 'common.save', value: 'Պահպանված', source: 'Save' }],
+      }),
     );
     await render(
       <AdminLanguageFix
@@ -147,6 +152,8 @@ describe('AdminLanguageFix', () => {
     });
     const input = await screen.findByPlaceholderText(placeholder);
     expect(input.props.value).toBe('Պահպանված');
+    // The English source stays visible while editing a saved fix.
+    expect(screen.getByText('Save')).toBeTruthy();
     await act(async () => {
       fireEvent.changeText(input, 'Պահել');
     });
@@ -156,5 +163,70 @@ describe('AdminLanguageFix', () => {
     await waitFor(() => {
       expect(saveLanguageEntry).toHaveBeenCalledWith('hy', 'common.save', 'Պահել');
     });
+  });
+
+  it('shows rejected candidates pre-filled and moves them to saved on fix', async () => {
+    const onSaved = jest.fn();
+    jest.mocked(getLanguageResourceData).mockResolvedValue(
+      payload({
+        missing: [
+          { key: 'common.open', source: 'Open' },
+          { key: 'common.save', source: 'Save' },
+        ],
+        failed: [
+          {
+            key: 'common.open',
+            issue: 'untranslated Latin words: web',
+            previous: 'web բացել',
+          },
+        ],
+      }),
+    );
+    await render(
+      <AdminLanguageFix
+        target={{ code: 'hy', name: 'Armenian' }}
+        onClose={() => {}}
+        onSaved={onSaved}
+      />,
+    );
+    const row = await screen.findByLabelText('common.open');
+    expect(screen.getByText(en.admin.languageFixFailedLabel)).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(row);
+    });
+    const input = await screen.findByPlaceholderText(placeholder);
+    // The rejected candidate is the starting value; the English source shows.
+    expect(input.props.value).toBe('web բացել');
+    expect(screen.getByText('Open')).toBeTruthy();
+    await act(async () => {
+      fireEvent.changeText(input, 'Բացել');
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: saveTitle }));
+    });
+    await waitFor(() => {
+      expect(saveLanguageEntry).toHaveBeenCalledWith('hy', 'common.open', 'Բացել');
+    });
+    // The key leaves the rejected and missing lists and shows under saved.
+    expect(screen.queryByLabelText('common.open')).toBeNull();
+    expect(screen.getByText(/✓ common\.open: Բացել/)).toBeTruthy();
+    expect(onSaved).toHaveBeenCalled();
+  });
+
+  it('closes via the localized close button', async () => {
+    const onClose = jest.fn();
+    jest.mocked(getLanguageResourceData).mockResolvedValue(payload());
+    await render(
+      <AdminLanguageFix
+        target={{ code: 'hy', name: 'Armenian' }}
+        onClose={onClose}
+        onSaved={() => {}}
+      />,
+    );
+    const close = await screen.findByRole('button', { name: en.common.close });
+    await act(async () => {
+      fireEvent.press(close);
+    });
+    expect(onClose).toHaveBeenCalled();
   });
 });

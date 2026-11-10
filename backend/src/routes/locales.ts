@@ -14,6 +14,7 @@ import {
   deleteLocaleTranslationCache,
   saveLocaleTranslationCache,
 } from '../lib/translationCache';
+import { AI_LOCALES_PURPOSE } from '../lib/aiJobs';
 import {
   flattenLocale,
   isTranslatableLeaf,
@@ -105,9 +106,11 @@ export async function localeRoutes(app: FastifyInstance) {
   );
 
   /** One stored draft including its data, plus the Fix-dialog view of it:
-   *  missing keys with their English source, manually pinned entries and the
-   *  coverage counts — all computed here against the English source so the
-   *  dialog and the manager row always show the same numbers. */
+   *  missing keys with their English source, manually pinned entries (with
+   *  their source for editing), the coverage counts and the still-unresolved
+   *  rejected candidates from the latest translation job — all computed here
+   *  against the English source so the dialog and the manager row always show
+   *  the same numbers. */
   app.get<{ Params: { code: string } }>(
     '/api/admin/language-resources/:code',
     { preHandler: app.requireAuth },
@@ -117,21 +120,24 @@ export async function localeRoutes(app: FastifyInstance) {
       }
       const resource = await getLanguageResource(request.params.code);
       const sourceLeaves = sourceTranslatableLeaves();
+      const noDraft = {
+        resource: null,
+        missing: sourceLeaves.map((leaf) => ({ key: pathString(leaf.path), source: leaf.value })),
+        manual: [],
+        failed: [],
+        translated: 0,
+        total: sourceLeaves.length,
+      };
       if (!resource) {
         // No draft yet is a normal case for the Fix dialog: everything is
         // missing, the first fix creates a sparse draft.
-        return {
-          resource: null,
-          missing: sourceLeaves.map((leaf) => ({ key: pathString(leaf.path), source: leaf.value })),
-          manual: [],
-          translated: 0,
-          total: sourceLeaves.length,
-        };
+        return noDraft;
       }
       const { values, translated, total } = coverageOf(sourceLeaves, resource.data);
       const missing = sourceLeaves
         .filter((leaf) => typeof values.get(pathKey(leaf.path)) !== 'string')
         .map((leaf) => ({ key: pathString(leaf.path), source: leaf.value }));
+      const missingKeys = new Set(missing.map((entry) => entry.key));
       const manualRows = await sql<{ context_key: string }[]>`
         select context_key from locale_translation_cache
         where locale = ${request.params.code} and provider = 'manual'
@@ -140,10 +146,45 @@ export async function localeRoutes(app: FastifyInstance) {
         .map((row) => {
           const leaf = sourceLeaves.find((candidate) => pathString(candidate.path) === row.context_key);
           const value = leaf ? values.get(pathKey(leaf.path)) : undefined;
-          return typeof value === 'string' ? { key: row.context_key, value } : null;
+          return typeof value === 'string' && leaf
+            ? { key: row.context_key, value, source: leaf.value }
+            : null;
         })
-        .filter((entry): entry is { key: string; value: string } => entry !== null);
-      return { resource, missing, manual, translated, total };
+        .filter((entry): entry is { key: string; value: string; source: string } => entry !== null);
+      // Rejected candidates from the latest locale job: offered in the Fix
+      // dialog as the editable starting point instead of being discarded.
+      // Filtered to keys that are still missing — once a value is saved the
+      // entry leaves this list and shows up under `manual` instead.
+      const [job] = await sql<
+        { result: unknown; input: unknown }[]
+      >`select result, input from ai_jobs
+        where purpose = ${AI_LOCALES_PURPOSE} and input->'locales' ? ${request.params.code}
+        order by created_at desc limit 1`;
+      const jobResult = (job?.result ?? null) as {
+        progress?: { failures?: Record<string, Record<string, unknown>> };
+      } | null;
+      const jobInput = (job?.input ?? null) as {
+        localeCheckpoint?: { locales?: Record<string, { failures?: Record<string, unknown> }> };
+      } | null;
+      const stored =
+        jobResult?.progress?.failures?.[request.params.code] ??
+        jobInput?.localeCheckpoint?.locales?.[request.params.code]?.failures ??
+        {};
+      const failed = Object.entries(stored)
+        .filter(([key]) => missingKeys.has(key))
+        .map(([key, failure]) => ({
+          key,
+          issue: typeof (failure as { issue?: unknown }).issue === 'string'
+            ? (failure as { issue: string }).issue
+            : 'rejected',
+          previous:
+            typeof (failure as { previous?: unknown }).previous === 'string'
+              ? (failure as { previous: string }).previous
+              : null,
+        }))
+        .sort((a, b) => a.key.localeCompare(b.key))
+        .slice(0, 200);
+      return { resource, missing, manual, failed, translated, total };
     },
   );
 
