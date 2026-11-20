@@ -66,6 +66,7 @@ export function PublicNav() {
             <ChevronDown size={16} color={theme.textSecondary} />
           )}
         </Pressable>
+        {link('/download', 'marketing.nav.download')}
         {link('/pricing', 'marketing.nav.pricing')}
         {link('/features', 'marketing.nav.features')}
         {link('/how-it-works', 'marketing.nav.howItWorks')}

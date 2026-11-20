@@ -14,5 +14,6 @@ values
   ('static:/solutions/retail'),
   ('static:/solutions/government'),
   ('static:/about'),
-  ('static:/help')
+  ('static:/help'),
+  ('static:/download')
 on conflict (route_id) do nothing;

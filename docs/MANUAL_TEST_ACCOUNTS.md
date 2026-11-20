@@ -45,6 +45,21 @@ in session data: inspect the actual error event and the server email field. The 
 2026-10-29; do not treat it as a working email domain until mail/DNS setup is
 verified. A real-looking address alone does not prove that a provider accepts it.
 
+## Google Play review demo (production)
+
+Created on 2026-11-20 through the production signup API for the Android store
+review. The password is intentionally not committed; it lives in the gitignored
+`.tmp/play-demo-account.json` together with the sample-data URLs.
+
+| Account | Email | State |
+| --- | --- | --- |
+| Play Owner | `tester.vasya.pupkin+attndio-play-owner-playreview@gmail.com` | owner + operator, Demo Clinic |
+| Play Guest | `tester.vasya.pupkin+attndio-play-guest-playreview@gmail.com` | customer |
+
+Demo Clinic has an active booking queue **Consultations** (30-minute slots, one
+staffed service) and an attendance event **Open Day** with one dated occurrence
+and capacity. Use the owner account in Play Console → App access.
+
 ## Billing check
 
 Selecting another country/city on the home page changes discovery location,

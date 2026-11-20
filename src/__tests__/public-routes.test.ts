@@ -53,8 +53,8 @@ describe('public route SEO coverage', () => {
     expect(src).toMatch(/<SeoHead/);
   });
 
-  it('the about and help pages render metadata', () => {
-    for (const page of ['about.tsx', 'help.tsx']) {
+  it('the about, help and download pages render metadata', () => {
+    for (const page of ['about.tsx', 'help.tsx', 'download.tsx']) {
       const src = readFileSync(join(LOCALE_DIR, page), 'utf8');
       expect(src).toMatch(/<SeoHead/);
     }

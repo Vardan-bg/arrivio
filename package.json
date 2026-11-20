@@ -128,6 +128,7 @@
     "test:bundle": "node --test scripts/tests/web-bundle.test.mjs",
     "test:deep-links": "node --test scripts/tests/deep-links.test.mjs",
     "verify:deep-links": "node scripts/verify-deep-links.mjs",
+    "verify:play-assetlinks": "node scripts/verify-play-assetlinks.mjs",
     "check": "npm run knowledge:check && npm run test:knowledge && npm run test:production-env && npm run test:deep-links && npm run test:bundle && npm run typecheck && npm run lint && npm test -- --silent",
     "test": "jest",
     "test:watch": "jest --watch",

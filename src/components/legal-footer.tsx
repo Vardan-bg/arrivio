@@ -53,6 +53,11 @@ export function LegalFooter({ locale, compact = false }: { locale?: string; comp
             {t('marketing.nav.help')}
           </ThemedText>
         </PublicLink>
+        <PublicLink href={lhref('/download', locale)} label={t('marketing.nav.download')}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('marketing.nav.download')}
+          </ThemedText>
+        </PublicLink>
         {LEGAL_DOCUMENTS.map((id) => {
           const meta = LEGAL_DOC_META[id];
           return (

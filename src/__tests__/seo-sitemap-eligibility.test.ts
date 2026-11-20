@@ -66,6 +66,7 @@ describe('sitemap entity eligibility', () => {
       '/solutions/government',
       '/about',
       '/help',
+      '/download',
       `/org/${orgId}`,
       `/queues/${queueId}`,
       `/events/${queueId}-active`,

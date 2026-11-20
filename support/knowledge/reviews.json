@@ -26,16 +26,16 @@
       "note": "Verified Book now links to the locale-specific booking form; service/date/time selection, final booking submission and post-success redirect are unchanged."
     },
     "app-overview": {
-      "revision": "76a5df08507c571d1da3650422da99f5277a27eef99564f86992b05da5b7653c",
-      "note": "Reviewed the About/Help page title changes and the public trust pages. Product behavior and the overview text are unchanged."
+      "revision": "8d76c76919191f8d3f66c61b2f12c41a72ce0be55509dac77dbbb9846afba743",
+      "note": "Reviewed the Android download page, the privacy clarifications for Sentry/camera/CSV, and the Play demo account data. Product behavior is unchanged; these are public launch and disclosure surfaces."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "850c05d6b809d5558671e42bb53516f624dacb4ca231f4b63a5d9ce53bc14767",
-      "note": "Reviewed the About/Help page title changes. Roles, switching and operator behavior are unchanged."
+      "revision": "1537bc63c5c4007f63d67dc179542c1c31d8578a8619eabd93d045f630758c2a",
+      "note": "Reviewed the Android download page and Play demo account setup. Roles, account switching and operator behavior are unchanged."
     },
     "account-and-booking": {
       "revision": "da75901b28433c0e7cc443b1c91de491c0f76b841287e04d8c90913d26c5c14a",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "40f702ef01425b87bdd28057b0221e67d17a8b32d3dac6bf9f975a85bab690b2",
-    "note": "Wired the public LinkedIn and Telegram profiles into the client env files and the dev-host generator. Footer links and Organization sameAs now include them when set; no product behavior changed."
+    "revision": "d7de0f174182576532c19789c4565c2b1a1f38407d1699d713afe2046c1c5237",
+    "note": "Reviewed the Android launch prep: production demo account script, download page, Play store env, App Links verification script, privacy clarifications (Sentry/camera/CSV) and Play launch docs. No operational behavior changed."
   }
 }

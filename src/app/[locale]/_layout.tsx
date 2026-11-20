@@ -112,6 +112,7 @@ export default function LocaleLayout() {
           <Stack.Screen name="solutions/[industry]" options={{ headerShown: false }} />
           <Stack.Screen name="about" options={{ headerShown: false }} />
           <Stack.Screen name="help" options={{ headerShown: false }} />
+          <Stack.Screen name="download" options={{ headerShown: false }} />
           <Stack.Screen name="how-it-works" options={{ headerShown: false }} />
           <Stack.Screen name="features" options={{ headerTitle: () => null }} />
           <Stack.Screen name="features/[kind]" options={{ headerTitle: () => null }} />

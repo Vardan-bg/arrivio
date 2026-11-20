@@ -49,6 +49,7 @@ const PRODUCT_PATHS = [
   '/solutions/government',
   '/about',
   '/help',
+  '/download',
   '/features/owner',
   '/how-it-works',
 ];

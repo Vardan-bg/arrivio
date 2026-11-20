@@ -374,7 +374,27 @@
       "toggle": "Toggle solutions",
       "allSolutions": "All solutions",
       "about": "About",
-      "help": "Help"
+      "help": "Help",
+      "download": "Download"
+    },
+    "download": {
+      "seoTitle": "Get attnd.io for Android",
+      "seoDescription": "Download attnd.io for Android. Run live queues, appointments and event check-in from your phone. Free plan available.",
+      "h1": "Get attnd.io for Android",
+      "intro": "Run queues, bookings and event check-in from your phone. Customers join from a browser link or QR code; your team manages the day from the app.",
+      "scan": "Scan to open this page on your phone",
+      "ios": "iOS is coming later.",
+      "featuresTitle": "What you get",
+      "feature1": "Live queue dashboard and staff view",
+      "feature2": "Bookings and event registration",
+      "feature3": "Check-in and guest lists",
+      "feature4": "Free plan: 1 active queue, basic booking, manual verification and CSV guest import",
+      "installTitle": "How to install",
+      "install1": "Tap the Google Play button or scan the QR code.",
+      "install2": "Install the app and sign in with your organizer account.",
+      "install3": "Create a queue or event and share its link or QR code.",
+      "note": "Android paid checkout is not available yet; the Free plan works without payment.",
+      "help": "Need help? Read the help and guides."
     },
     "about": {
       "seoTitle": "About — queues, bookings and events",
@@ -3137,7 +3157,7 @@
           },
           "s2": {
             "heading": "Data we collect",
-            "body": "Account data: name, email address, password hash, interface language, account roles (customer, business owner, operator, reviewer or administrator), optional phone number and avatar, and the policies you accepted.\n\nBooking and queue data: the services, time slots, ticket or confirmation codes, queue position, status, check-in and cancellation history, and the organization you interacted with.\n\nAttendance and RSVP data: your RSVP status, guest name, email and phone number when you register as a guest, check-in status, and a manage/recovery credential stored as a hash or encrypted value.\n\nOrganization content: the organization profile, queues, events, service descriptions, opening hours, addresses, coordinates, images, page-builder content and translations that organizers submit.\n\nPayment and subscription data: plan, billing period, amount, currency, payment status, order identifiers, the card issuer country returned by the payment provider, discount code and redemption status. Card numbers and security codes are entered on the payment provider's page and are not stored by attnd.io.\n\nRegion data: the country and city you confirm, and how you supplied it (manual choice, device location or IP suggestion). We do not store a street address or precise coordinates as your account region.\n\nDevice and technical data: push notification token, app version, platform, language, IP address, user agent, request path, response status and timestamps. Application request logs omit URL query values and authorization headers.\n\nSupport data: messages you send through the in-app support chat or support assistant, the account context needed to answer, and support conversation identifiers.\n\nWhen an organizer connects an entrance terminal or call display, we store its chosen label, purpose, approving account, access expiry, revocation and last-contact time. This lets the organizer control and revoke device access. A call display receives ticket numbers and statuses rather than guest names or contact details."
+            "body": "Account data: name, email address, password hash, interface language, account roles (customer, business owner, operator, reviewer or administrator), optional phone number and avatar, and the policies you accepted.\n\nBooking and queue data: the services, time slots, ticket or confirmation codes, queue position, status, check-in and cancellation history, and the organization you interacted with.\n\nAttendance and RSVP data: your RSVP status, guest name, email and phone number when you register as a guest, check-in status, and a manage/recovery credential stored as a hash or encrypted value.\n\nOrganization content: the organization profile, queues, events, service descriptions, opening hours, addresses, coordinates, images, page-builder content and translations that organizers submit.\n\nCamera and QR data: when you scan a check-in code, the camera image is processed on the device to read the code. We do not store photos or camera frames.\n\nGuest list files: organizers may import a CSV of attendees; the file is processed to create registrations and is not kept as a separate file.\n\nPayment and subscription data: plan, billing period, amount, currency, payment status, order identifiers, the card issuer country returned by the payment provider, discount code and redemption status. Card numbers and security codes are entered on the payment provider's page and are not stored by attnd.io.\n\nRegion data: the country and city you confirm, and how you supplied it (manual choice, device location or IP suggestion). We do not store a street address or precise coordinates as your account region.\n\nDevice and technical data: push notification token, app version, platform, language, IP address, user agent, request path, response status and timestamps. Application request logs omit URL query values and authorization headers.\n\nSupport data: messages you send through the in-app support chat or support assistant, the account context needed to answer, and support conversation identifiers.\n\nWhen an organizer connects an entrance terminal or call display, we store its chosen label, purpose, approving account, access expiry, revocation and last-contact time. This lets the organizer control and revoke device access. A call display receives ticket numbers and statuses rather than guest names or contact details."
           },
           "s3": {
             "heading": "Data we do not collect",
@@ -3153,7 +3173,7 @@
           },
           "s6": {
             "heading": "Sharing and processors",
-            "body": "We share data only as needed to run the service:\n\n• Supabase — database, file storage and authentication infrastructure.\n• Ameria Bank — hosted card payment processing and payment status.\n• Resend — transactional email delivery (confirmations, reminders, security messages).\n• Crisp — optional in-app support chat.\n• AI model providers configured by the operator (for example Google, Groq, OpenRouter, Cloudflare, Mistral, Cohere, NVIDIA or Z.ai) — translating organization content and interface text, and answering support questions. We send only the text needed for the task and do not send passwords or payment credentials.\n• OpenStreetMap/Nominatim and the native map provider — address lookup and map display.\n• Cloudflare — website hosting and delivery, and an approximate region from the connection IP address.\n• Expo — push notification delivery.\n\nOrganizers receive the attendee and booking data for their own queues and events. We may also disclose data to professional advisers, authorities or a successor in a merger or acquisition when required or permitted by law, and to protect rights, safety and the integrity of the service.\n\nWe do not share personal data with advertisers."
+            "body": "We share data only as needed to run the service:\n\n• Supabase — database, file storage and authentication infrastructure.\n• Ameria Bank — hosted card payment processing and payment status.\n• Resend — transactional email delivery (confirmations, reminders, security messages).\n• Sentry — crash and error diagnostics.\n• Crisp — optional in-app support chat.\n• AI model providers configured by the operator (for example Google, Groq, OpenRouter, Cloudflare, Mistral, Cohere, NVIDIA or Z.ai) — translating organization content and interface text, and answering support questions. We send only the text needed for the task and do not send passwords or payment credentials.\n• OpenStreetMap/Nominatim and the native map provider — address lookup and map display.\n• Cloudflare — website hosting and delivery, and an approximate region from the connection IP address.\n• Expo — push notification delivery.\n\nOrganizers receive the attendee and booking data for their own queues and events. We may also disclose data to professional advisers, authorities or a successor in a merger or acquisition when required or permitted by law, and to protect rights, safety and the integrity of the service.\n\nWe do not share personal data with advertisers."
           },
           "s7": {
             "heading": "International transfers",

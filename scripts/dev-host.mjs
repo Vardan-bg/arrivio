@@ -203,6 +203,7 @@ function writeEnv(profile) {
     'EXPO_PUBLIC_PAYMENT_PROVIDER=mock',
     `EXPO_PUBLIC_LINKEDIN_URL=${local.EXPO_PUBLIC_LINKEDIN_URL ?? 'https://www.linkedin.com/company/attnd-io'}`,
     `EXPO_PUBLIC_TELEGRAM_URL=${local.EXPO_PUBLIC_TELEGRAM_URL ?? 'https://t.me/attnd_io'}`,
+    `EXPO_PUBLIC_ANDROID_STORE_URL=${local.EXPO_PUBLIC_ANDROID_STORE_URL ?? 'https://play.google.com/store/apps/details?id=com.tanches.attndio'}`,
     `REACT_NATIVE_PACKAGER_HOSTNAME=${profile.host}`,
     `EXPO_PACKAGER_PROXY_URL=${profile.nativeUrl}`,
     '',

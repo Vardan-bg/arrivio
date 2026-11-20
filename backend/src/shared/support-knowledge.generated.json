@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "40f702ef01425b87bdd28057b0221e67d17a8b32d3dac6bf9f975a85bab690b2",
+  "sourceRevision": "d7de0f174182576532c19789c4565c2b1a1f38407d1699d713afe2046c1c5237",
   "contentRevision": "28ca20fa779675d31abe712709d7a93a998fa1fda21a92a04e5932c52b694a7e",
   "coverage": {
     "approvedGuides": 29,
-    "discoveredPages": 93
+    "discoveredPages": 94
   },
   "guides": [
     {

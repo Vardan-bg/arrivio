@@ -86,6 +86,9 @@ tokens are implemented.
 | Supabase for database/storage | `src/lib/supabase.ts`, backend `DATABASE_URL`, storage buckets. |
 | Resend for transactional email | `backend/src/lib/email.ts` (`api.resend.com`). |
 | Crisp for optional support chat | `src/lib/support-chat*.ts`, `routes/crisp-bot.ts`. |
+| Sentry for crash and error diagnostics | `src/lib/sentry.ts`, `backend/src/lib/sentry.ts`, `backend/src/shared/observability.ts`. |
+| Camera/QR frames processed on device, not stored | `src/components/qr-scanner.tsx`, monitor check-in flow. |
+| CSV guest-list import processed into registrations | `src/app/[locale]/owner/queues/[id]/attendees/import.tsx`, backend attendance import. |
 | AI providers for translation/support | `backend/src/lib/ai.ts`, `aiPurposes.ts`, `support-bot.ts`. |
 | OpenStreetMap/Nominatim for geocoding | `src/lib/geocode.ts`, `backend/src/routes/geo.ts`. |
 | Cloudflare edge geolocation for IP region suggestions | `functions/geo/ip-region.ts`, `src/lib/ip-region.ts`. |

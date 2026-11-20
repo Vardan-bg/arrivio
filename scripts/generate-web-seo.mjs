@@ -598,6 +598,7 @@ export async function indexableMeta(read = rest) {
     '/solutions/government',
     '/about',
     '/help',
+    '/download',
   ];
   const routes = await read('static_route_indexing', {
     select: 'route_id,is_indexable,updated_at',
