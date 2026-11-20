@@ -1105,6 +1105,17 @@ default behavior is enough:
 4. Verify `/en/owner/queues/<id>` and `/en/verify/<queueId>/<code>` directly
    (not only by client navigation) and refresh the page.
 
+**Pages Functions.** The repo keeps `functions/` (currently `functions/geo/ip-region.ts`)
+at the project root. Run `npx wrangler pages deploy dist` **from the repository
+root** so Wrangler bundles that folder with the deployment; drag-and-drop uploads
+from the dashboard cannot compile it. The function reads `request.cf` (country,
+city, region, rounded latitude/longitude) and returns JSON with
+`Cache-Control: no-store`. `request.cf` is available on the Free plan and needs
+no API key or external service, so region suggestions have no third-party quota.
+Verify `https://attnd.io/geo/ip-region` returns a 2xx JSON payload after deploy
+(it returns `{"success":false}` when the country is unknown, which is expected
+for some VPN/Tor exits).
+
 Explicit rules are only needed if you do not want the default SPA behavior.
 Cloudflare `_redirects` rules are applied even when a static asset matches, so
 never use a broad rule that covers public pages. Use exact patterns for routes

@@ -45,8 +45,14 @@ managed ruleset). Одно Free rate-limit правило `attndio-api-flood-300
 1. `node scripts/production-env.mjs check` — валидный production env
    (загружаются только `.env.production` + gitignored `.env.production.local`,
    `EXPO_NO_DOTENV=1`; origin-guard требует `EXPO_PUBLIC_SITE_URL=https://attnd.io`).
-2. `npm run build:web:prod` → чистый `dist/` (~123 файла).
-3. `npx wrangler pages deploy dist --project-name attndio --branch main --commit-hash <sha>`.
+2. `npm run build:web:prod` → чистый `dist/` (~2542 файла на 2026-11-20:
+   42 локали, ~2436 локализованных HTML; растёт с числом языков — держать
+   ниже лимита Cloudflare Pages Free в 20 000 файлов на деплой).
+3. `npx wrangler pages deploy dist --project-name attndio --branch main --commit-hash <sha>`
+   из корня репозитория: `functions/` (Pages Function `/geo/ip-region`) читается
+   только из рабочей директории wrangler. Drag-and-drop в дашборде её не собирает.
+   После деплоя проверить `https://attnd.io/geo/ip-region` (2xx JSON; при
+   неизвестной стране `{"success":false}` — это нормально).
 4. CI-вариант без публикации: workflow **Production web artifact** (manual),
    секреты/vars: `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `vars.EXPO_PUBLIC_SITE_URL`,
    `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_PAYMENT_PROVIDER`,
@@ -56,18 +62,22 @@ managed ruleset). Одно Free rate-limit правило `attndio-api-flood-300
 
 Лейаут: релизы `/opt/attndio/releases/<commit-sha>`, симлинк
 `/opt/attndio/current`, сервис `attndio-api` (пользователь `attndio`), env
-`/etc/attndio/api.env` (root, `0600`). Механика выкатки (по факту использована,
-скрипты-образцы в `.tmp/deploy-*.cjs`):
+`/etc/attndio/api.env` (root, `0600`). Текущий релиз на 2026-11-20:
+`a17c0668`; предыдущий для откатa — `364e3342`. Механика выкатки (по факту
+использована, скрипты-образцы в `.tmp/deploy-*.cjs`):
 
 1. Локально: прогнать гейты (`npm run check` в корне, `npm test` в `backend/`),
    `npm run build` в `backend/` → `backend/dist`.
 2. tar с `backend/dist` (+ при необходимости monitoring-collector), sha256
    каждого архива; `scp` в `/home/deploy/.attndio-setup/` на VPS.
-3. Через SSH выполнить remote-скрипт: проверка checksum → `cp -r` текущего
+3. Через SSH выполнить remote-скрипт: проверка checksum → `cp -a` текущего
    релиза в новый → распаковка dist → бэкап api.env → правка `SENTRY_RELEASE`
    → атомарный swap симлинка → `systemctl restart attndio-api` → ожидание
    `http://127.0.0.1:3000/health` (15–20 попыток) → при провале откат env и
-   симлинка на предыдущий релиз.
+   симлинка на предыдущий релиз. Шаг пишет в `/opt/attndio` и `/etc/attndio` и
+   перезапускает сервис, поэтому идёт под `sudo` (`sudo -S -p '' ...`, пароль
+   deploy подаётся на stdin). SSH-ключ `attndio_servitro` разблокируется
+   passphrase в `ssh-agent`; сам `sudo` требует отдельный пароль.
 4. Таймауты: systemd даёт stop до 45 c — установщик должен ждать ≥120 c.
 
 Systemd-юниты бэкапа/мониторинга и инсталляторы лежат в `scripts/ops/`
@@ -127,7 +137,11 @@ Production OAuth включены: **google, telegram, linkedin**. Пароль�
 ## 6. Быстрые проверки живости
 
 - `curl https://attnd.io/en/` → 200; `/health` и `/health/live` API → 200.
-- `curl https://api.attnd.io/api/server` → 1 vCPU/4096 MB/25 GB (Servitro).
+- `ssh deploy@85.93.31.221 "readlink -f /opt/attndio/current; systemctl is-active attndio-api"`
+  → путь ожидаемого релиза и `active` (публичного route с данными сервера нет —
+  прежняя проверка `/api/server` ошибочна).
+- `curl -s https://attnd.io/sitemap.xml` → индекс sitemap'ов по числу
+  экспортированных локалей (на 2026-11-20 — 42).
 - UptimeRobot dashboard: оба монитора Up; Healthchecks: 7 checks Up.
 - `docs/PRODUCTION_VERIFICATION_2026-11-08.md` — полный аудит (edge rule,
   CORS/HSTS/CSP, missed-heartbeat дрилл, Google/Telegram/LinkedIn round trip,

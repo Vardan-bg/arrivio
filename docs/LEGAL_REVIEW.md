@@ -88,7 +88,7 @@ tokens are implemented.
 | Crisp for optional support chat | `src/lib/support-chat*.ts`, `routes/crisp-bot.ts`. |
 | AI providers for translation/support | `backend/src/lib/ai.ts`, `aiPurposes.ts`, `support-bot.ts`. |
 | OpenStreetMap/Nominatim for geocoding | `src/lib/geocode.ts`, `backend/src/routes/geo.ts`. |
-| ipwho.is for IP region suggestions | `src/lib/ip-region.ts`. |
+| Cloudflare edge geolocation for IP region suggestions | `functions/geo/ip-region.ts`, `src/lib/ip-region.ts`. |
 | Apple/Google maps on native | `src/components/location-picker.tsx` (`react-native-maps`). |
 | Expo push delivery | `src/lib/push.ts`, `lib/notify.ts`. |
 | No advertising/cross-site analytics | No ad SDK/pixel; metrics are first-party SQL (`routes/admin.ts`). |

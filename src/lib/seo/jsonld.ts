@@ -9,11 +9,24 @@ import { SITE_URL, localizedUrl } from '@/lib/seo/site';
 import { publicHttpUrl } from '@/lib/discoverability';
 import { OG_IMAGE_SIZE, isOgSized, ogImageUrl } from '@/lib/images/variants';
 import { normalizeStorageUrl } from '@/lib/storage-url';
+import { ANDROID_STORE_URL, IOS_STORE_URL } from '@/lib/constants/store-links';
+import { SOCIAL_LINKS } from '@/lib/constants/social-links';
+import { LEGAL_CONTACT_EMAIL } from '@/lib/legal';
 
 const SITE_NAME = 'attnd.io';
 
 /** Brand fallback image for pages without a cover (social + schema). */
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-default.png`;
+
+/** Real store listings only; the App Store fallback is a search URL until configured. */
+function installUrls(): string[] {
+  return [ANDROID_STORE_URL, IOS_STORE_URL].filter((url) => !/\/search(?:\?|$)/.test(url));
+}
+
+/** Store listings + configured social profiles for `Organization.sameAs`. */
+function profileUrls(): string[] {
+  return [...installUrls(), ...SOCIAL_LINKS.map((link) => link.url)];
+}
 
 function imageObject(url: string | null | undefined, caption?: string): JsonLd | undefined {
   const resolved = normalizeStorageUrl(url);
@@ -303,10 +316,79 @@ export function webSiteJsonLd(locale: string): JsonLd {
     inLanguage: locale,
     publisher: {
       '@type': 'Organization',
+      '@id': `${SITE_URL}/#organization`,
       name: SITE_NAME,
       url: SITE_URL,
       logo: { '@type': 'ImageObject', url: DEFAULT_OG_IMAGE, ...OG_IMAGE_SIZE },
+      ...(profileUrls().length ? { sameAs: profileUrls() } : {}),
     },
+  };
+}
+
+/**
+ * Standalone Organization node for the home and About pages. Search engines and
+ * answer engines use it to resolve the brand, contact and social/app profiles.
+ */
+export function brandOrganizationJsonLd(locale: string): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    '@id': `${SITE_URL}/#organization`,
+    name: SITE_NAME,
+    url: SITE_URL,
+    logo: { '@type': 'ImageObject', url: DEFAULT_OG_IMAGE, ...OG_IMAGE_SIZE },
+    description:
+      'Free-to-start queue management, appointment booking and event registration for local services.',
+    contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'customer support',
+      email: LEGAL_CONTACT_EMAIL,
+    },
+    ...(profileUrls().length ? { sameAs: profileUrls() } : {}),
+    inLanguage: locale,
+  };
+}
+
+/**
+ * Product node for the marketing landing pages. Google and AI answer engines
+ * use this to identify the product category, platform, free offer and feature
+ * set without inferring it from marketing prose.
+ */
+export function softwareApplicationJsonLd(input: {
+  name: string;
+  description: string | null;
+  locale: string;
+  path: string;
+  features?: string[];
+}): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: SITE_NAME,
+    alternateName: input.name,
+    applicationCategory: 'BusinessApplication',
+    applicationSubCategory: 'Queue management, appointment booking and event registration',
+    operatingSystem: 'Web, iOS, Android',
+    url: localizedUrl(input.locale, input.path),
+    ...(input.description ? { description: input.description } : {}),
+    ...(input.features?.length ? { featureList: input.features } : {}),
+    isAccessibleForFree: true,
+    offers: {
+      '@type': 'Offer',
+      price: 0,
+      priceCurrency: 'USD',
+      description: 'Free plan available',
+    },
+    screenshot: { '@type': 'ImageObject', url: DEFAULT_OG_IMAGE, ...OG_IMAGE_SIZE },
+    publisher: {
+      '@type': 'Organization',
+      '@id': `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      ...(profileUrls().length ? { sameAs: profileUrls() } : {}),
+    },
+    ...(installUrls().length ? { installUrl: installUrls() } : {}),
+    inLanguage: input.locale,
   };
 }
 

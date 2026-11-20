@@ -36,7 +36,7 @@ export function HeaderLeft() {
       )}
       <PublicLink href={homeForPath(pathname, locale)} label="attnd.io" replace>
         <View testID="header-brand" style={[styles.btn, styles.brand]}>
-          <AttndioLogo size={24} gradient />
+          <AttndioLogo size={24} gradient id="attndio-logo" />
           <ThemedText testID="header-wordmark" style={styles.wordmark}>
             attnd.io
           </ThemedText>

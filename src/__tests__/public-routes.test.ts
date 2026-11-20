@@ -11,7 +11,13 @@ const LOCALE_DIR = join(process.cwd(), 'src', 'app', '[locale]');
 
 // Dynamic pages that must be crawlable. `book`/`watch` are user-action screens
 // (no static HTML, not indexed) and are intentionally excluded.
-const SEO_PAGES = ['queues/[id].tsx', 'browse/[category].tsx', 'events/[id].tsx', 'org/[id].tsx'];
+const SEO_PAGES = [
+  'queues/[id].tsx',
+  'browse/[category].tsx',
+  'events/[id].tsx',
+  'org/[id].tsx',
+  'solutions/[industry].tsx',
+];
 
 describe('public route SEO coverage', () => {
   it('renders the header brand once inside the shared home link', () => {
@@ -36,9 +42,48 @@ describe('public route SEO coverage', () => {
     }
   });
 
-  it('the public home renders metadata', () => {
+  it('the public home renders metadata and the anonymous product nav', () => {
     const src = readFileSync(join(LOCALE_DIR, 'index.tsx'), 'utf8');
     expect(src).toMatch(/<SeoHead/);
+    expect(src).toContain('<PublicNav />');
+  });
+
+  it('the solutions hub renders metadata', () => {
+    const src = readFileSync(join(LOCALE_DIR, 'solutions.tsx'), 'utf8');
+    expect(src).toMatch(/<SeoHead/);
+  });
+
+  it('the about and help pages render metadata', () => {
+    for (const page of ['about.tsx', 'help.tsx']) {
+      const src = readFileSync(join(LOCALE_DIR, page), 'utf8');
+      expect(src).toMatch(/<SeoHead/);
+    }
+  });
+
+  it('the public marketing pages render metadata and locale-bound links', () => {
+    for (const page of [
+      'queue-management.tsx',
+      'appointment-booking.tsx',
+      'event-registration.tsx',
+    ]) {
+      const src = readFileSync(join(LOCALE_DIR, page), 'utf8');
+      expect(src).toContain('MarketingLandingPage');
+    }
+    for (const rel of [
+      'src/components/marketing/landing-page.tsx',
+      'src/app/[locale]/pricing.tsx',
+    ]) {
+      const src = readFileSync(join(process.cwd(), ...rel.split('/')), 'utf8');
+      expect(src).toMatch(/<SeoHead/);
+      const links = src
+        .split('\n')
+        .map((line) => /(?:href|titleHref)=\{[^}]*lhref\(([^)]*)\)/.exec(line))
+        .filter((m): m is RegExpExecArray => m !== null);
+      expect(links.length).toBeGreaterThan(0);
+      for (const match of links) {
+        expect(match[1]).toContain('locale');
+      }
+    }
   });
 
   it('keeps the retired organization catalog as a noindex redirect without a second export', () => {

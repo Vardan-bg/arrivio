@@ -153,7 +153,9 @@ export async function rest(resource, params) {
 }
 
 export function localized(locale, path) {
-  const clean = path === '/' ? '' : path;
+  // Locale roots are served as `/en/` (the host 308-redirects `/en`), so
+  // canonical/hreflang/sitemap must name the final URL.
+  const clean = path === '/' ? '/' : path;
   return `${SITE}/${locale}${clean}`;
 }
 
@@ -444,14 +446,12 @@ export function sitemapIndexXml(locales, lastmod) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</sitemapindex>\n`;
 }
 
-export function robotsTxt(locales = []) {
-  const localizedAreas = locales.flatMap((locale) =>
-    INTERNAL_AREAS.map((area) => `/${locale}/${area}`),
-  );
-  const localizedActions = locales.flatMap((locale) => [
-    `/${locale}/queues/*/operator`,
-    `/${locale}/operations-preview`,
-  ]);
+export function robotsTxt() {
+  // robots.txt supports `*`, so one rule per area covers every locale. The old
+  // per-locale expansion produced a ~178 KB file (13 crawler groups × 42
+  // locales) for no extra coverage.
+  const localizedAreas = INTERNAL_AREAS.map((area) => `/*/${area}`);
+  const localizedActions = ['/*/queues/*/operator', '/*/operations-preview'];
   const disallow = [...INTERNAL_DISALLOW, ...localizedAreas, ...localizedActions]
     .map((p) => `Disallow: ${p}`)
     .join('\n');
@@ -495,7 +495,6 @@ export function webSecurityHeaders(source = env) {
       "'self'",
       ...origins,
       ...origins.map((origin) => origin.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:')),
-      'https://ipwho.is',
       'https://basemaps.cartocdn.com',
       'https://*.basemaps.cartocdn.com',
       'https://client.crisp.chat',
@@ -584,13 +583,35 @@ function rewriteHtmlLang(languages) {
 export async function indexableMeta(read = rest) {
   const meta = new Map();
 
+  // Marketing routes are shipped by code; include them until the admin panel
+  // has a row for them, but never override an explicit is_indexable=false.
+  const DEFAULT_MARKETING_ROUTES = [
+    '/queue-management',
+    '/appointment-booking',
+    '/event-registration',
+    '/pricing',
+    '/solutions',
+    '/solutions/healthcare',
+    '/solutions/beauty',
+    '/solutions/restaurants',
+    '/solutions/retail',
+    '/solutions/government',
+    '/about',
+    '/help',
+  ];
   const routes = await read('static_route_indexing', {
     select: 'route_id,is_indexable,updated_at',
-    is_indexable: 'eq.true',
+    limit: '1000',
   });
-  for (const r of routes) {
-    if (/^static:\/browse\/org(?:\/|$)/.test(r.route_id)) continue;
-    meta.set(r.route_id.replace(/^static:/, ''), { lastmod: r.updated_at, images: [] });
+  const byPath = new Map(
+    routes.map((r) => [r.route_id.replace(/^static:/, ''), r]),
+  );
+  for (const path of DEFAULT_MARKETING_ROUTES) {
+    if (!byPath.has(path)) byPath.set(path, { is_indexable: true, updated_at: undefined });
+  }
+  for (const [path, r] of byPath) {
+    if (!r.is_indexable || /^\/browse\/org(?:\/|$)/.test(path)) continue;
+    meta.set(path, { lastmod: r.updated_at, images: [] });
   }
 
   const orgs = await read('organizations', {
@@ -722,7 +743,7 @@ async function main() {
     writeFileSync(join(sitemapDir, `${locale}.xml`), sitemapXml(urls));
   }
   writeFileSync(join(DIST, 'sitemap.xml'), sitemapIndexXml(locales, new Date().toISOString()));
-  writeFileSync(join(DIST, 'robots.txt'), robotsTxt(buildLocales));
+  writeFileSync(join(DIST, 'robots.txt'), robotsTxt());
   const publicHeadersFile = join('public', '_headers');
   const extraHeaders = existsSync(publicHeadersFile)
     ? readFileSync(publicHeadersFile, 'utf8')

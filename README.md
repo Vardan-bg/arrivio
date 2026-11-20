@@ -136,7 +136,7 @@ Frontend env vars (`EXPO_PUBLIC_*` are embedded in the client bundle — never p
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key (public) |
 | `EXPO_PUBLIC_API_URL` | Backend base URL, e.g. `http://localhost:3000` |
 | `EXPO_PUBLIC_PAYMENT_PROVIDER` | `mock` \| `vpos-test` \| `vpos-live` |
-| `EXPO_PUBLIC_SITE_URL` | Public origin of the web build — baked into canonical/og:url/hreflang, the sitemaps and `robots.txt`. `npm run build:web` **refuses** a localhost/missing value; set `SEO_ALLOW_DEV_SITE_URL=1` for a local preview export |
+| `EXPO_PUBLIC_SITE_URL` | Public origin of the web build — baked into canonical/og:url/hreflang, the sitemaps and `robots.txt`, and used by native builds to reach the `/geo/ip-region` Pages Function. `npm run build:web` **refuses** a localhost/missing value; set `SEO_ALLOW_DEV_SITE_URL=1` for a local preview export |
 | `SEO_ALLOW_DEV_SITE_URL` | `1` opts a local preview export out of the origin guard above |
 
 Build-time-only (read by `app.config.js`, never in the JS bundle):

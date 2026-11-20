@@ -561,8 +561,10 @@ the session token; there is no Supabase Auth usage here).
   CSP, frame/referrer/permissions/COOP. It **merges `public/_headers`** — do not
   overwrite the file outright or the AASA/assetlinks `application/json` rules
   disappear. CSP allows the Expo inline scripts/styles, API + Supabase
-  http/ws origins, ipwho.is, CARTO map style/tiles, flag icons and Crisp
-  (including the relay socket). An HTTP preview keeps http/ws origins and omits
+  http/ws origins, CARTO map style/tiles, flag icons and Crisp
+  (including the relay socket). IP region detection is same-origin (the Pages
+  Function `/geo/ip-region`), so it needs no foreign connect origin. An HTTP
+  preview keeps http/ws origins and omits
   `upgrade-insecure-requests`. Rebuild after changing API/Supabase origins.
 - **Failed logins** log `auth.login_failed` with reason, hashed email and IP —
   never the password, token or raw email. Request logging already strips query

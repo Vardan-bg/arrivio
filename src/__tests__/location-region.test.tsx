@@ -45,7 +45,9 @@ jest.mock('@/lib/api/account', () => ({
 }));
 jest.mock('@/lib/ip-region', () => ({ detectIpRegion: jest.fn() }));
 jest.mock('@/lib/geocode', () => ({ reverseGeocode: jest.fn(async () => null) }));
-jest.mock('@/lib/storage', () => ({ storage: { get: jest.fn(), set: jest.fn() } }));
+jest.mock('@/lib/storage', () => ({
+  storage: { get: jest.fn(), set: jest.fn(), remove: jest.fn() },
+}));
 jest.mock('expo-location', () => ({
   getForegroundPermissionsAsync: jest.fn(async () => ({ status: 'denied' })),
   requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
@@ -475,6 +477,38 @@ describe('shared selected region and change notification', () => {
       </LocationProvider>,
     );
     await waitFor(() => expect(detectIpRegion).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not repeat a failed IP lookup within the hour and retries after it', async () => {
+    jest
+      .mocked(storage.get)
+      .mockImplementation(async (key) =>
+        key === '@attndio/ip_region_failure' ? String(Date.now() - 10 * 60 * 1000) : null,
+      );
+    const first = await render(
+      <LocationProvider>
+        <Probe />
+      </LocationProvider>,
+    );
+    await first.findByTestId('region-confirmation');
+    expect(detectIpRegion).not.toHaveBeenCalled();
+    await first.unmount();
+
+    jest
+      .mocked(storage.get)
+      .mockImplementation(async (key) =>
+        key === '@attndio/ip_region_failure' ? String(Date.now() - 2 * 3600000) : null,
+      );
+    jest.mocked(detectIpRegion).mockResolvedValue(null);
+    await render(
+      <LocationProvider>
+        <Probe />
+      </LocationProvider>,
+    );
+    await waitFor(() => expect(detectIpRegion).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(storage.set).toHaveBeenCalledWith('@attndio/ip_region_failure', expect.any(String)),
+    );
   });
 
   it('requires map selection when IP fails and does not retain a street address', async () => {

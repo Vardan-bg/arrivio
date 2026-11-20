@@ -11,10 +11,12 @@ export function absoluteUrl(path: string): string {
 
 /**
  * Localized path: the public site puts the locale first.
- * `localizedPath('hy', '/org/123')` -> '/hy/org/123'; the home path is '/hy'.
+ * `localizedPath('hy', '/org/123')` -> '/hy/org/123'; the home path is
+ * '/hy/' because the host serves locale roots with a trailing slash (the
+ * canonical, hreflang and sitemap must name the final URL, not a redirect).
  */
 export function localizedPath(locale: string, path: string): string {
-  const clean = path === '/' || path === '' ? '' : path.startsWith('/') ? path : `/${path}`;
+  const clean = path === '/' || path === '' ? '/' : path.startsWith('/') ? path : `/${path}`;
   return `/${locale}${clean}`;
 }
 

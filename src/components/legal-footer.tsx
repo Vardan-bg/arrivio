@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { useCookieConsent } from '@/contexts/cookie-consent';
 import { PublicLink } from '@/components/public-link';
+import { SocialLinks } from '@/components/social-links';
 import { StoreBadges } from '@/components/store-badges';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -22,9 +23,34 @@ export function LegalFooter({ locale, compact = false }: { locale?: string; comp
     <View style={[styles.footer, compact && styles.compact]}>
       {compact ? null : <StoreBadges />}
       <View testID="legal-footer-links" style={[styles.links, compact && styles.linksCompact]}>
+        <PublicLink href={lhref('/solutions', locale)} label={t('marketing.nav.solutions')}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('marketing.nav.solutions')}
+          </ThemedText>
+        </PublicLink>
+        <PublicLink href={lhref('/pricing', locale)} label={t('marketing.nav.pricing')}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('marketing.nav.pricing')}
+          </ThemedText>
+        </PublicLink>
+        <PublicLink href={lhref('/features', locale)} label={t('marketing.nav.features')}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('marketing.nav.features')}
+          </ThemedText>
+        </PublicLink>
         <PublicLink href={lhref('/how-it-works', locale)} label={t('launch.how')}>
           <ThemedText type="small" themeColor="textSecondary">
             {t('launch.how')}
+          </ThemedText>
+        </PublicLink>
+        <PublicLink href={lhref('/about', locale)} label={t('marketing.nav.about')}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('marketing.nav.about')}
+          </ThemedText>
+        </PublicLink>
+        <PublicLink href={lhref('/help', locale)} label={t('marketing.nav.help')}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('marketing.nav.help')}
           </ThemedText>
         </PublicLink>
         {LEGAL_DOCUMENTS.map((id) => {
@@ -38,6 +64,7 @@ export function LegalFooter({ locale, compact = false }: { locale?: string; comp
           );
         })}
       </View>
+      <SocialLinks />
       {Platform.OS === 'web' ? (
         <Button variant="ghost" title={t('cookies.settings')} onPress={reopen} />
       ) : null}

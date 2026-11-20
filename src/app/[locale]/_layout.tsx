@@ -101,8 +101,20 @@ export default function LocaleLayout() {
             headerRight: () => <HeaderLocaleAuth />,
           }}
         >
-          <Stack.Screen name="index" options={{ title: '' }} />
+          {/* No header title: React Navigation renders an empty <h1> otherwise. */}
+          <Stack.Screen name="index" options={{ headerTitle: () => null }} />
           <Stack.Screen name="browse" options={{ title: 'Browse' }} />
+          <Stack.Screen name="queue-management" options={{ headerShown: false }} />
+          <Stack.Screen name="appointment-booking" options={{ headerShown: false }} />
+          <Stack.Screen name="event-registration" options={{ headerShown: false }} />
+          <Stack.Screen name="pricing" options={{ headerShown: false }} />
+          <Stack.Screen name="solutions" options={{ headerShown: false }} />
+          <Stack.Screen name="solutions/[industry]" options={{ headerShown: false }} />
+          <Stack.Screen name="about" options={{ headerShown: false }} />
+          <Stack.Screen name="help" options={{ headerShown: false }} />
+          <Stack.Screen name="how-it-works" options={{ headerShown: false }} />
+          <Stack.Screen name="features" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="features/[kind]" options={{ headerTitle: () => null }} />
           <Stack.Screen name="browse/[category]" options={{ title: '' }} />
           <Stack.Screen name="browse/org/[id]" options={{ title: '' }} />
           <Stack.Screen name="org/[id]" options={{ title: '' }} />

@@ -187,7 +187,7 @@ test('mobile categories stay compact through hydration and region controls do no
   const context = await browser.newContext({ baseURL, viewport: { width: 375, height: 800 } });
   const page = await context.newPage();
   let ipRequest: Route | undefined;
-  await page.route('https://ipwho.is/**', (route) => {
+  await page.route('**/geo/ip-region', (route) => {
     ipRequest = route;
   });
   try {

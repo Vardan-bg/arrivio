@@ -2,9 +2,10 @@ import { lhref } from '@/lib/i18n/href';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 
 import { AttndioLogo } from '@/components/attndio-logo';
+import { Heading } from '@/components/heading';
 import { LegalFooter } from '@/components/legal-footer';
 import { PublicLink } from '@/components/public-link';
 import { SeoHead } from '@/components/seo-head';
@@ -44,12 +45,13 @@ export default function FeaturesHubScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: t('features.title') }} />
       <SeoHead meta={meta} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
           <AttndioLogo size={72} gradient />
-          <ThemedText type="title">{t('features.title')}</ThemedText>
+          <Heading level={1} type="title">
+            {t('features.title')}
+          </Heading>
           <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
             {t('features.subtitle')}
           </ThemedText>
@@ -64,9 +66,9 @@ export default function FeaturesHubScreen() {
             <ThemedView style={[styles.card, { borderColor: theme.premium }]}>
               <View style={styles.cardHeader}>
                 <AttndioLogo size={20} color={theme.premium} />
-                <ThemedText type="subtitle" style={{ color: theme.premium }}>
+                <Heading level={2} type="subtitle" themeColor="premium">
                   {t(`features.${kind}.title`)}
-                </ThemedText>
+                </Heading>
               </View>
               <ThemedText type="small" themeColor="textSecondary">
                 {t(`features.${kind}.intro`)}
@@ -76,10 +78,14 @@ export default function FeaturesHubScreen() {
         ))}
 
         <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-          <ThemedText type="subtitle">{t('features.faq.title')}</ThemedText>
+          <Heading level={2} type="subtitle">
+            {t('features.faq.title')}
+          </Heading>
           {faq.map((item) => (
             <View key={item.question} style={styles.faqItem}>
-              <ThemedText type="smallBold">{item.question}</ThemedText>
+              <Heading level={3} type="smallBold">
+                {item.question}
+              </Heading>
               <ThemedText type="small" themeColor="textSecondary">
                 {item.answer}
               </ThemedText>

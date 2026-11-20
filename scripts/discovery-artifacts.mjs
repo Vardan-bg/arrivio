@@ -27,6 +27,32 @@ function pageSummary(html, url) {
   };
 }
 
+/**
+ * Product summary for AI crawlers. Keep this short and factual: it is the
+ * first thing an answer engine reads, and it should still be true after a
+ * pricing or positioning change. Update it with the landing pages when the
+ * free plan or main use cases change.
+ */
+export const PRODUCT_LLMS_SUMMARY =
+  'attnd.io is a free-to-start queue management, appointment booking and event registration app for local services. Customers join a live queue by link or QR code and follow their place; organizers manage the line, bookings and event check-in from a phone or laptop, without a terminal, printer or extra hardware. The Free plan includes 1 active queue, basic booking, manual verification and CSV guest import. Premium adds unlimited queues, QR auto check-in, analytics, team and operator tools, webhooks, embeds and priority support; Personal adds booking reminders and freed-slot alerts.';
+
+const PRODUCT_PATHS = [
+  '/queue-management',
+  '/appointment-booking',
+  '/event-registration',
+  '/pricing',
+  '/solutions',
+  '/solutions/healthcare',
+  '/solutions/beauty',
+  '/solutions/restaurants',
+  '/solutions/retail',
+  '/solutions/government',
+  '/about',
+  '/help',
+  '/features/owner',
+  '/how-it-works',
+];
+
 const PUBLIC_FACT_LABELS = {
   description: 'Description',
   location: 'Location',
@@ -162,7 +188,13 @@ export function writeDiscoveryArtifacts(dist, entries, origin, options = {}) {
   };
   const overview = pages.filter((page) => {
     const [locale, ...path] = new URL(page.url).pathname.split('/').filter(Boolean);
-    return locale === primaryLocale && !page.document && (path.length <= 1 || path[0] === 'legal');
+    const routePath = path.length ? `/${path.join('/')}` : '/';
+    return (
+      locale === primaryLocale &&
+      !page.document &&
+      !PRODUCT_PATHS.includes(routePath) &&
+      (path.length <= 1 || path[0] === 'legal')
+    );
   });
   const sections = [
     ['Organizations', 'organization'],
@@ -192,15 +224,20 @@ export function writeDiscoveryArtifacts(dist, entries, origin, options = {}) {
         : '';
     })
     .filter(Boolean);
-  const entryLinks = pages
-    .filter((page) =>
-      /^\/[a-z]{2,3}(?:-[a-z0-9]+)*(?:\/browse)?$/i.test(new URL(page.url).pathname),
-    )
-    .map((page) => `- [${new URL(page.url).pathname}](${page.url})`);
-  writeFileSync(
-    join(dist, 'llms.txt'),
-    `# attnd.io\n\n> Discover public organizations and services, join walk-in queues, book scheduled visits and register for attendance events.\n\nPublic pages describe services and dated events. Independent event articles link to external sources and do not create an attnd.io booking. Availability, dates and registration fees can change: consult the canonical page before acting. Private tickets and account data are not part of this catalog.\n\nThe Markdown documents below contain only facts published on their canonical pages. Registration fees describe the ticket or registration, not the price of an underlying service. The sitemap contains the full exported catalog; the machine-readable publication manifest lists page URLs, languages and public facts.\n\n## Start here\n\n${overview.map((page) => link(page)).join('\n')}\n\n${sections.join('\n')}\n## Catalog\n\n- [Sitemap](${origin}/sitemap.xml): Full list of exported public pages by language.\n- [Publication manifest](${origin}/.well-known/attndio-discovery.json): Exported URLs and public entity facts.\n\n## Optional\n\n${entryLinks.join('\n')}\n`,
-  );
+  const pagePath = (page) => {
+    const [locale, ...rest] = new URL(page.url).pathname.split('/').filter(Boolean);
+    return { locale, path: rest.length ? `/${rest.join('/')}` : '/' };
+  };
+  const productPages = pages.filter((page) => {
+    const { locale, path } = pagePath(page);
+    return locale === primaryLocale && PRODUCT_PATHS.includes(path);
+  });
+  const productLinks = productPages.map((page) => link(page)).join('\n');
+  const llms = `# attnd.io\n\n> ${PRODUCT_LLMS_SUMMARY}\n\nPublic pages describe services, queues and dated events. Independent event articles link to external sources and do not create an attnd.io booking. Availability, dates and registration fees can change: consult the canonical page before acting. Private tickets and account data are not part of this catalog.\n\nThe Markdown documents below contain only facts published on their canonical pages. Registration fees describe the ticket or registration, not the price of an underlying service. The sitemap contains the full exported catalog; the machine-readable publication manifest lists page URLs, languages and public facts.\n\n## Product\n\n${productLinks || '- Product pages are not exported in this build.'}\n\n## Start here\n\n${overview.map((page) => link(page)).join('\n')}\n\n${sections.join('\n')}\n## Catalog\n\n- [Sitemap](${origin}/sitemap.xml): Full list of exported public pages by language.\n- [Publication manifest](${origin}/.well-known/attndio-discovery.json): Exported URLs and public entity facts.\n\n## Languages\n\nExported public languages: ${manifest.locales.join(', ')}. Each language has a home page at \`/<code>/\`; category and entity pages are listed in the sitemap.\n`;
+  if (!llms.includes('Free plan')) {
+    throw new Error('[seo] llms.txt must state what the Free plan covers');
+  }
+  writeFileSync(join(dist, 'llms.txt'), llms);
   if (options.indexNowKey) {
     if (!/^[a-zA-Z0-9-]{8,128}$/.test(options.indexNowKey)) throw new Error('Invalid INDEXNOW_KEY');
     writeFileSync(join(dist, `${options.indexNowKey}.txt`), options.indexNowKey);

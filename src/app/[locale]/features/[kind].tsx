@@ -2,10 +2,11 @@ import { lhref } from '@/lib/i18n/href';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 
 import { AttndioLogo } from '@/components/attndio-logo';
 import { Button } from '@/components/button';
+import { Heading } from '@/components/heading';
 import { LegalFooter } from '@/components/legal-footer';
 import { PublicLink } from '@/components/public-link';
 import { SeoHead } from '@/components/seo-head';
@@ -60,12 +61,13 @@ export default function FeaturesKindScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: t(`features.${k}.title`) }} />
       <SeoHead meta={meta} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
           <AttndioLogo size={72} gradient />
-          <ThemedText type="title">{t(`features.${k}.title`)}</ThemedText>
+          <Heading level={1} type="title">
+            {t(`features.${k}.title`)}
+          </Heading>
           <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
             {t(`features.${k}.intro`)}
           </ThemedText>
@@ -74,13 +76,15 @@ export default function FeaturesKindScreen() {
         <ThemedView style={[styles.card, { borderColor: theme.premium }]}>
           <View style={styles.cardHeader}>
             <AttndioLogo size={20} color={theme.premium} />
-            <ThemedText type="subtitle" style={{ color: theme.premium }}>
+            <Heading level={2} type="subtitle" themeColor="premium">
               {t('features.title')}
-            </ThemedText>
+            </Heading>
           </View>
           {keys.map((key) => (
             <View key={key} style={styles.item}>
-              <ThemedText type="smallBold">{t(`features.${k}.${key}.title`)}</ThemedText>
+              <Heading level={3} type="smallBold">
+                {t(`features.${k}.${key}.title`)}
+              </Heading>
               <ThemedText type="small" themeColor="textSecondary">
                 {t(`features.${k}.${key}.desc`)}
               </ThemedText>

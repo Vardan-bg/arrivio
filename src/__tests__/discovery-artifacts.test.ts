@@ -57,7 +57,9 @@ it('publishes concise labeled navigation and Markdown facts without inventing un
   expect(llms).toContain('[Explore & book](https://example.test/en): Public services');
   expect(llms).toContain('[Privacy policy](https://example.test/en/legal/privacy)');
   expect(llms).toContain('https://example.test/en/org/one.md');
-  expect(llms).toContain('## Optional');
+  expect(llms).toContain('## Languages');
+  expect(llms).toContain('Exported public languages: en');
+  expect(llms).toContain('free-to-start queue management');
   expect(llms).not.toContain('/features');
   expect(llms).not.toContain('/account');
   const markdown = readFileSync(join(root, 'en/org/one.md'), 'utf8');
@@ -68,6 +70,44 @@ it('publishes concise labeled navigation and Markdown facts without inventing un
   const second = writeDiscoveryArtifacts(root, entries, origin);
   expect(second.pages.map((page) => page.hash)).toEqual(first.pages.map((page) => page.hash));
   expect(readFileSync(join(root, 'en/org/one.html'), 'utf8')).not.toContain('rel="alternate"');
+});
+
+it('puts product landing pages before the catalog for AI discovery', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attndio-llms-product-'));
+  mkdirSync(join(root, 'en'), { recursive: true });
+  writeFileSync(
+    join(root, 'en/index.html'),
+    '<html><title>Home</title><meta name="description" content="Book services"></html>',
+  );
+  writeFileSync(
+    join(root, 'en/queue-management.html'),
+    '<html><title>Free queue management app</title><meta name="description" content="Live queue"></html>',
+  );
+  writeFileSync(
+    join(root, 'en/pricing.html'),
+    '<html><title>Pricing</title><meta name="description" content="Free plan"></html>',
+  );
+  writeDiscoveryArtifacts(
+    root,
+    new Map([
+      [
+        'en',
+        [
+          { loc: 'https://example.test/en/' },
+          { loc: 'https://example.test/en/queue-management' },
+          { loc: 'https://example.test/en/pricing' },
+        ],
+      ],
+    ]),
+    'https://example.test',
+  );
+  const llms = readFileSync(join(root, 'llms.txt'), 'utf8');
+  expect(llms).toContain('## Product');
+  expect(llms).toContain(
+    '[Free queue management app](https://example.test/en/queue-management): Live queue',
+  );
+  expect(llms.indexOf('## Product')).toBeLessThan(llms.indexOf('## Start here'));
+  expect(llms).toContain('The Free plan includes 1 active queue');
 });
 
 it('derives the manifest and llms index from published targets only', () => {
@@ -86,7 +126,9 @@ it('derives the manifest and llms index from published targets only', () => {
   expect(manifest.pages).toHaveLength(2);
   expect(manifest.pages[0].hash).toHaveLength(64);
   expect(readFileSync(join(root, 'llms.txt'), 'utf8')).not.toContain('/browse');
-  expect(readFileSync(join(root, 'llms.txt'), 'utf8')).toContain('[/en](https://example.test/en)');
+  expect(readFileSync(join(root, 'llms.txt'), 'utf8')).toContain(
+    'Exported public languages: en',
+  );
   expect(
     JSON.parse(readFileSync(join(root, '.well-known/attndio-discovery.json'), 'utf8'))
       .publicationId,

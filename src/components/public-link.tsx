@@ -20,13 +20,17 @@ export function PublicLink({
   children,
   label,
   replace,
+  onPress,
 }: {
   href: string;
   children: ReactNode;
   label?: string;
   replace?: boolean;
+  /** Ordinary same-tab activation only; modifier-clicks stay native. */
+  onPress?: () => void;
 }) {
   const navigate = () => {
+    onPress?.();
     if (replace) router.replace(href as never);
     else router.push(href as never);
   };

@@ -8,10 +8,12 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, ChevronUp } from '@/components/icons';
+import { Heading } from '@/components/heading';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { EventCard } from '@/components/event-card';
 import { PublicLink } from '@/components/public-link';
+import { PublicNav } from '@/components/public/public-nav';
 import { MyPlacesList } from '@/components/my-places';
 import { HomeNavigation, type HomeTab } from '@/components/home-navigation';
 import { LegalFooter } from '@/components/legal-footer';
@@ -42,6 +44,8 @@ const FEED_RANGES: { value: FeedRange; labelKey: string }[] = [
   { value: 'weekend', labelKey: 'home.thisWeekend' },
   { value: 'upcoming', labelKey: 'home.upcoming' },
 ];
+
+const FAQ_ITEMS = [1, 2, 3, 4] as const;
 
 export default function UserDashboard() {
   const { t } = useTranslation();
@@ -196,12 +200,18 @@ export default function UserDashboard() {
     </PublicLink>
   );
 
+  const faq = FAQ_ITEMS.map((n) => ({
+    question: t(`home.faq${n}q`),
+    answer: t(`home.faq${n}a`),
+  }));
   const homeSeo = generateSeo({
     entity: {
       kind: 'static',
       path: '/',
       name: t('home.seoTitle'),
       description: t('home.seoDescription'),
+      faq,
+      brandOrganization: true,
     },
     locale,
     availableLocales: availableLocales(),
@@ -217,6 +227,7 @@ export default function UserDashboard() {
     >
       <SeoHead meta={homeSeo} />
       {initialFeed ? <SeoData cacheKey={`home:${locale}`} data={initialFeed} /> : null}
+      <PublicNav />
       {/* Guests have no places: show only the browse feed, and no tab row (a
           lone tab would be dead chrome; the header already offers Sign in).
           Native and mobile web move this switch to the bottom bar. */}
@@ -233,6 +244,19 @@ export default function UserDashboard() {
           onRefresh={handleRefresh}
         >
           {user && <SubscriptionPromoBanner kind="consumer" />}
+
+          {/* The home is both a working feed and the public landing page. Keeping
+              this copy in the prerendered HTML gives search engines and AI
+              crawlers a real product statement before the (sometimes empty)
+              catalog. */}
+          <View style={styles.hero}>
+            <Heading level={1} type="subtitle">
+              {t('home.heroTitle')}
+            </Heading>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('home.heroSubtitle')}
+            </ThemedText>
+          </View>
 
           <View style={styles.catBlock}>
             {/* Native and tablet/phone-sized web views get the compact
@@ -358,6 +382,21 @@ export default function UserDashboard() {
               )}
             </View>
           )}
+          <View style={styles.section}>
+            <Heading level={2} type="subtitle">
+              {t('home.faqTitle')}
+            </Heading>
+            {faq.map((item) => (
+              <View key={item.question} style={styles.faqItem}>
+                <Heading level={3} type="smallBold">
+                  {item.question}
+                </Heading>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {item.answer}
+                </ThemedText>
+              </View>
+            ))}
+          </View>
           <LegalFooter locale={locale} />
         </RefreshableScrollView>
       ) : (
@@ -370,6 +409,7 @@ export default function UserDashboard() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn(MaxWideWidth) },
+  hero: { gap: Spacing.two },
   chipRow: { gap: Spacing.two, paddingVertical: Spacing.one },
   chipWrap: {
     flexDirection: 'row',
@@ -395,6 +435,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one,
   },
   section: { gap: Spacing.two, marginTop: Spacing.three },
+  faqItem: { gap: Spacing.half },
   sectionTitle: { fontWeight: '700' },
   viewToggleRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: Spacing.two },
 });

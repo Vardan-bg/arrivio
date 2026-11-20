@@ -83,7 +83,7 @@ describe('generate-web-seo', () => {
   });
 
   it('localizes paths under the site origin', () => {
-    expect(localized('en', '/')).toBe(`${SITE}/en`);
+    expect(localized('en', '/')).toBe(`${SITE}/en/`);
     expect(localized('fr', '/browse/food')).toBe(`${SITE}/fr/browse/food`);
   });
 
@@ -256,7 +256,7 @@ describe('generate-web-seo', () => {
 
     const en = entries.get('en')!;
     expect(en.map((u: { loc: string }) => u.loc).sort()).toEqual([
-      `${SITE}/en`,
+      `${SITE}/en/`,
       `${SITE}/en/org/1`,
     ]);
     const org1 = en.find((u: { loc: string }) => u.loc.endsWith('/org/1'))!;
@@ -268,7 +268,7 @@ describe('generate-web-seo', () => {
     // The home exists in both locales; /org/1 alternates exist only where exported.
     const hy = entries.get('hy')!;
     expect(hy.map((u: { loc: string }) => u.loc).sort()).toEqual([
-      `${SITE}/hy`,
+      `${SITE}/hy/`,
       `${SITE}/hy/org/1`,
     ]);
   });
@@ -293,14 +293,15 @@ describe('generate-web-seo', () => {
   it('renders a urlset and a sitemap index', () => {
     const xml = sitemapXml([
       {
-        loc: `${SITE}/en`,
+        loc: `${SITE}/en/`,
         alternates: alternates(['en', 'hy'], '/', 'en'),
         images: ['https://img.example/cover.jpg'],
       },
     ]);
     expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
     expect(xml).toContain('<urlset');
-    expect(xml).toContain(`<loc>${SITE}/en</loc>`);
+    expect(xml).toContain(`<loc>${SITE}/en/</loc>`);
+    expect(xml).toContain(`href="${SITE}/hy/"`);
     expect(xml).toContain('hreflang="hy"');
     expect(xml).toContain('hreflang="x-default"');
     expect(xml).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
@@ -313,15 +314,16 @@ describe('generate-web-seo', () => {
     expect(index).toContain('<lastmod>2026-01-02T03:04:05.000Z</lastmod>');
   });
 
-  it('renders locale-aware robots.txt allowing public and disallowing internal routes', () => {
-    const txt = robotsTxt(['en', 'es']);
+  it('renders compact robots.txt allowing public and disallowing internal routes', () => {
+    const txt = robotsTxt();
     expect(txt).toContain('User-agent: *');
     expect(txt).toContain('Allow: /');
     expect(txt).toContain('Disallow: /owner');
     expect(txt).toContain('Disallow: /admin');
-    expect(txt).toContain('Disallow: /en/owner');
-    expect(txt).toContain('Disallow: /es/verify');
-    expect(txt).toContain('Disallow: /en/queues/*/operator');
+    expect(txt).toContain('Disallow: /*/owner');
+    expect(txt).toContain('Disallow: /*/verify');
+    expect(txt).toContain('Disallow: /*/queues/*/operator');
+    expect(txt).not.toContain('/en/owner');
     expect(txt).toContain('Disallow: /_sitemap');
     expect(txt).toContain('Disallow: /+not-found');
     expect(txt).toContain('Disallow: /app-shell');

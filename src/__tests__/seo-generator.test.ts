@@ -358,9 +358,33 @@ describe('generateSeo', () => {
       locale: 'de',
       availableLocales: AVAILABLE,
     });
-    expect(meta.canonical).toBe(`${SITE_URL}/en`);
+    expect(meta.canonical).toBe(`${SITE_URL}/en/`);
     expect(meta.robots).toBe('noindex,follow');
     expect(meta.alternates.map((a) => a.hreflang)).not.toContain('de');
+  });
+
+  it('emits SoftwareApplication and FAQPage for a marketing landing page', () => {
+    const faq = [{ question: 'Is there a free plan?', answer: 'Yes.' }];
+    const meta = generateSeo({
+      entity: {
+        kind: 'static',
+        path: '/queue-management',
+        name: 'Free queue management app',
+        description: 'Run a live queue.',
+        faq,
+        softwareApplication: { features: ['Live queue dashboard'] },
+      },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+    });
+    expect(meta.canonical).toBe(`${SITE_URL}/en/queue-management`);
+    const types = meta.jsonLd.map((node) => node['@type']);
+    expect(types).toContain('SoftwareApplication');
+    expect(types).toContain('FAQPage');
+    const app = meta.jsonLd.find((node) => node['@type'] === 'SoftwareApplication');
+    expect(app?.applicationCategory).toBe('BusinessApplication');
+    expect(app?.offers).toMatchObject({ price: 0 });
+    expect(app?.featureList).toEqual(['Live queue dashboard']);
   });
 });
 

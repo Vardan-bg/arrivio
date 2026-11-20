@@ -64,10 +64,12 @@ Currency stays USD. Features, commissions and subscription duration do not chang
 
 - LocationProvider starts without a geographic fallback. There is no implicit
   Armenia/Yerevan region.
-- On the first visit, an HTTPS request from the browser/device to ipwho.is
-  suggests an approximate country and city. It sends no app token or referrer;
-  the app does not retain the IP. Approximate coordinates are rounded to two
-  decimal places locally; account-region APIs retain no coordinates or street.
+- On the first visit, a same-origin request to the Cloudflare Pages Function
+  `/geo/ip-region` suggests an approximate country and city from the edge
+  connection metadata (`request.cf`). Native builds call the same route on
+  `EXPO_PUBLIC_SITE_URL`. It sends no app token or referrer and the app does not
+  retain the IP. Coordinates are rounded to two decimal places; account-region
+  APIs retain no coordinates or street.
 - RegionConfirmation shows a compact nonblocking card on every first landing.
   The visitor explicitly accepts the suggestion, requests device geolocation,
   or chooses a city/area using the shared LocationChip map. Public browsing
@@ -78,8 +80,10 @@ Currency stays USD. Features, commissions and subscription duration do not chang
 - The cache lasts six hours for IP detection. Saved manual/GPS choices retain
   precedence. A refreshed IP suggestion in a different country needs confirmation
   again; a late response never overwrites a newer manual selection.
-- IP failure, rate limiting, malformed responses or a five-second timeout leave
-  the location unknown and retain the map/GPS choices.
+- A failed (or unavailable) IP lookup is not retried for one hour per device;
+  the successful result still caches for six hours. IP failure, malformed
+  responses or a five-second timeout leave the location unknown and retain the
+  map/GPS choices.
 - Confirmed country/city/source are synchronized to account_regions on use and
   before loading subscription prices. The backend requires confirmed=true.
   RLS denies direct client table access. A locale, event country, IP header or
@@ -87,11 +91,11 @@ Currency stays USD. Features, commissions and subscription duration do not chang
 - The shared picker works on the home page and Subscription page. There is no
   separate billing-country dropdown or permanent country lock.
 
-[IP service documentation](https://ipwhois.io/documentation) currently permits
-commercial use of its free HTTPS/CORS endpoint and documents a 1,000/day shared
-domain limit for browser requests. Detection is a best-effort suggestion with a
-manual fallback; it does not establish residency or detect VPN abuse. No new
-runtime library, API key, paid service or automatic purchase is introduced.
+Cloudflare geolocates the connection at its edge and the Pages Function returns
+only country, city/region and rounded coordinates; there is no third-party
+lookup, API key, paid service or quota. The free plan includes `request.cf`, so
+this adds no cost. Detection is a best-effort suggestion with a manual fallback;
+it does not establish residency or detect VPN abuse.
 
 ## Paid periods and region-change notifications
 

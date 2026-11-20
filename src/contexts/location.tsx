@@ -38,6 +38,10 @@ const DEFAULT_LOCATION: UserLocation = {
 };
 
 const STORAGE_KEY = '@attndio/manual_location';
+// A failed or unavailable region lookup is retried after an hour, not on every
+// reload, so a provider outage cannot turn into a request storm per visitor.
+const IP_FAILURE_KEY = '@attndio/ip_region_failure';
+const IP_FAILURE_TTL = 60 * 60 * 1000;
 
 type LocationContextValue = {
   location: UserLocation;
@@ -184,11 +188,21 @@ export function LocationProvider({ children }: PropsWithChildren) {
       // visitors can now use the map/GPS while this best-effort lookup runs.
       if (selectionRevision.current !== 0) return;
       setLocating(false);
+      const lastFailure = Number(await storage.get(IP_FAILURE_KEY));
+      if (selectionRevision.current !== 0) return;
+      if (
+        Number.isFinite(lastFailure) &&
+        lastFailure > 0 &&
+        Date.now() - lastFailure < IP_FAILURE_TTL
+      ) {
+        return;
+      }
       const ipRegion = await detectIpRegion();
       if (selectionRevision.current !== 0) {
         return;
       }
       if (ipRegion) {
+        void storage.remove(IP_FAILURE_KEY);
         const next = {
           ...ipRegion,
           confirmed:
@@ -199,6 +213,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
         setLocating(false);
         return;
       }
+      void storage.set(IP_FAILURE_KEY, String(Date.now()));
       // GPS is requested only by an explicit button in the first-visit prompt.
       setLocating(false);
     })().finally(() => setInitializing(false));

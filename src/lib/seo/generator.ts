@@ -8,11 +8,13 @@ import {
   type PublicQueue,
 } from '@/lib/public/entities';
 import {
+  brandOrganizationJsonLd,
   breadcrumbJsonLd,
   eventJsonLd,
   faqJsonLd,
   organizationJsonLd,
   queueJsonLd,
+  softwareApplicationJsonLd,
   webPageJsonLd,
   webSiteJsonLd,
   DEFAULT_OG_IMAGE,
@@ -36,6 +38,10 @@ export type SeoEntity =
       name: string;
       description: string | null;
       faq?: { question: string; answer: string }[];
+      /** Marketing landing pages also emit a SoftwareApplication node. */
+      softwareApplication?: { features?: string[] };
+      /** Home/About pages also emit a standalone Organization node. */
+      brandOrganization?: boolean;
     }
   | { kind: 'category'; path: string; name: string; description: string | null };
 
@@ -246,6 +252,20 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
             : 'WebPage';
       jsonLd.push(webPageJsonLd(path, entity.name, description, locale, pageType));
       if (path === '/') jsonLd.push(webSiteJsonLd(locale));
+      if (entity.kind === 'static' && entity.brandOrganization) {
+        jsonLd.push(brandOrganizationJsonLd(locale));
+      }
+      if (entity.kind === 'static' && entity.softwareApplication) {
+        jsonLd.push(
+          softwareApplicationJsonLd({
+            name: entity.name,
+            description,
+            locale,
+            path,
+            features: entity.softwareApplication.features,
+          }),
+        );
+      }
       if (entity.kind === 'static' && entity.faq?.length) {
         jsonLd.push(faqJsonLd(entity.faq, locale));
       }

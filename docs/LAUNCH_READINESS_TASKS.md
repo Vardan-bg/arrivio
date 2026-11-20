@@ -354,8 +354,9 @@ this as legal advice or publish without the review in that checklist.
 
 - Privacy Policy, Terms of Service, cookie/analytics notice (if Sentry/Crisp/
   analytics set cookies), and a support/contact page.
-- Describe the actual data flows: Supabase, Resend, Crisp, Sentry, ipwho.is,
-  maps/geocoding, AI translation, payment provider, attendance/RSVP data.
+- Describe the actual data flows: Supabase, Cloudflare (hosting and edge
+  geolocation), Resend, Crisp, Sentry, maps/geocoding, AI translation, payment
+  provider, attendance/RSVP data.
 - Add locale-prefixed public routes (e.g. `/[locale]/privacy`, `/terms`,
   `/cookies`, `/support`), footer/auth/signup links, and store-listing URLs.
 - Keep them indexable or noindex deliberately; document the choice.

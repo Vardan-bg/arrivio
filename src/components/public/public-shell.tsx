@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Heading } from '@/components/heading';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { AttndioLogo } from '@/components/attndio-logo';
@@ -52,7 +53,7 @@ export function PublicShell({
             from every public page back to the index. */}
             <PublicLink href={lhref('/', locale)} label="attnd.io">
               <View style={styles.brand}>
-                <AttndioLogo size={28} gradient />
+                <AttndioLogo size={28} gradient id="attndio-logo" />
                 <ThemedText type="subtitle">attnd.io</ThemedText>
               </View>
             </PublicLink>
@@ -65,10 +66,14 @@ export function PublicShell({
           {!hideTitle &&
             (titleHref ? (
               <PublicLink href={titleHref} label={title}>
-                <ThemedText type="title">{title}</ThemedText>
+                <Heading level={1} type="title">
+                  {title}
+                </Heading>
               </PublicLink>
             ) : (
-              <ThemedText type="title">{title}</ThemedText>
+              <Heading level={1} type="title">
+                {title}
+              </Heading>
             ))}
           {!hideTitle && description ? <ThemedText>{description}</ThemedText> : null}
           {children}
