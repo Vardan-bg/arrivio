@@ -211,13 +211,19 @@ export async function localeRoutes(app: FastifyInstance) {
 
   /**
    * Manual fix of one untranslated UI string, straight from the diagnostics
-   * panel. Validates against the English source with the same guards as the
-   * translation cache, writes the value into the PG draft (bumping its
-   * content-hash version), and records it in `locale_translation_cache` with
-   * provider 'manual' so the next generation takes it without any provider
-   * call. Publishing is untouched — the fix reaches the app on "Publish".
+   * panel. Placeholder integrity is enforced against the English source; a
+   * script/latin-leak finding is reported as `overridable` and the admin
+   * confirms with `allowIssues: true` (heuristic guards false-positive on
+   * brand terms the static allowlist does not know yet). Writes the value
+   * into the PG draft (bumping its content-hash version) and records it in
+   * `locale_translation_cache` with provider 'manual' so the next generation
+   * takes it without any provider call. Publishing is untouched — the fix
+   * reaches the app on "Publish".
    */
-  app.put<{ Params: { code: string }; Body: { key?: unknown; value?: unknown } }>(
+  app.put<{
+    Params: { code: string };
+    Body: { key?: unknown; value?: unknown; allowIssues?: unknown };
+  }>(
     '/api/admin/language-resources/:code/entry',
     { preHandler: app.requireAuth },
     async (request, reply) => {
@@ -227,6 +233,7 @@ export async function localeRoutes(app: FastifyInstance) {
       const { code } = request.params;
       const key = typeof request.body?.key === 'string' ? request.body.key.trim() : '';
       const value = typeof request.body?.value === 'string' ? request.body.value : '';
+      const allowIssues = request.body?.allowIssues === true;
       if (!key || key.length > 300) return reply.code(400).send({ error: 'key_required' });
       if (!value.trim()) return reply.code(400).send({ error: 'value_required' });
       const [lang] = await sql<{ code: string }[]>`
@@ -239,12 +246,17 @@ export async function localeRoutes(app: FastifyInstance) {
         .find((candidate) => pathString(candidate.path) === key);
       if (!leaf) return reply.code(400).send({ error: 'unknown_key' });
 
-      // Same guards the cache applies on load, so a stored manual value is
-      // always accepted by the next generation instead of re-failing.
-      const issue = !placeholdersMatch(leaf.value, value)
-        ? 'changed placeholders'
-        : scriptIssue(value, code, leaf.value);
-      if (issue) return reply.code(400).send({ error: 'invalid_translation', issue });
+      // Placeholder integrity is a hard fail (i18next breaks at runtime). A
+      // script/latin-leak finding is a heuristic an admin may override — the
+      // dialog re-sends with allowIssues after showing the warning. Manual
+      // cache rows skip the script check on load, so the override sticks.
+      if (!placeholdersMatch(leaf.value, value)) {
+        return reply.code(400).send({ error: 'invalid_translation', issue: 'changed placeholders' });
+      }
+      const issue = scriptIssue(value, code, leaf.value);
+      if (issue && !allowIssues) {
+        return reply.code(400).send({ error: 'invalid_translation', issue, overridable: true });
+      }
 
       const existing = await getLanguageResource(code);
       const hasDraft =

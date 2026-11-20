@@ -72,6 +72,9 @@ function FixSheet({
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Set when the backend rejects the value only on a heuristic guard
+  // (script/latin-leak): the admin may confirm and save anyway.
+  const [overrideOffered, setOverrideOffered] = useState(false);
 
   const load = useCallback(async (code: string) => {
     try {
@@ -115,6 +118,7 @@ function FixSheet({
     setSelectedSource(entry.source);
     setValue('');
     setSaveError(null);
+    setOverrideOffered(false);
   };
 
   // A rejected candidate opens the same form pre-filled: the admin tweaks the
@@ -125,6 +129,7 @@ function FixSheet({
     setSelectedSource(missing.find((candidate) => candidate.key === entry.key)?.source);
     setValue(entry.previous ?? '');
     setSaveError(null);
+    setOverrideOffered(false);
   };
 
   const editManual = (entry: ManualEntry) => {
@@ -132,14 +137,16 @@ function FixSheet({
     setSelectedSource(entry.source);
     setValue(entry.value);
     setSaveError(null);
+    setOverrideOffered(false);
   };
 
-  const save = async () => {
+  const save = async (allowIssues = false) => {
     if (!selectedKey || !value.trim() || busy) return;
     setBusy(true);
     setSaveError(null);
+    setOverrideOffered(false);
     try {
-      const result = await saveLanguageEntry(target.code, selectedKey, value.trim());
+      const result = await saveLanguageEntry(target.code, selectedKey, value.trim(), allowIssues);
       setPayload((previous) => ({
         missing: (previous?.missing ?? missing).filter((entry) => entry.key !== selectedKey),
         manual: [
@@ -159,8 +166,9 @@ function FixSheet({
       setValue('');
       onSaved();
     } catch (error) {
-      const issue = (error as { details?: { issue?: string } }).details?.issue;
-      setSaveError(issue ?? t('common.error'));
+      const details = (error as { details?: { issue?: string; overridable?: boolean } }).details;
+      setSaveError(details?.issue ?? t('common.error'));
+      setOverrideOffered(details?.overridable === true);
     } finally {
       setBusy(false);
     }
@@ -343,6 +351,15 @@ function FixSheet({
               disabled={!value.trim()}
               onPress={() => void save()}
             />
+            {overrideOffered ? (
+              <Button
+                title={t('admin.languageFixSaveAnyway')}
+                variant="ghost"
+                accessibilityRole="button"
+                loading={busy}
+                onPress={() => void save(true)}
+              />
+            ) : null}
           </View>
         ) : null}
         <Button

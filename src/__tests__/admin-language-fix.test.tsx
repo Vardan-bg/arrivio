@@ -95,7 +95,7 @@ describe('AdminLanguageFix', () => {
       fireEvent.press(screen.getByRole('button', { name: saveTitle }));
     });
     await waitFor(() => {
-      expect(saveLanguageEntry).toHaveBeenCalledWith('hy', 'common.loading', 'Բեռնում');
+      expect(saveLanguageEntry).toHaveBeenCalledWith('hy', 'common.loading', 'Բեռնում', false);
     });
     expect(onSaved).toHaveBeenCalled();
     // The fixed key leaves the missing list and shows in the saved section.
@@ -161,7 +161,7 @@ describe('AdminLanguageFix', () => {
       fireEvent.press(screen.getByRole('button', { name: saveTitle }));
     });
     await waitFor(() => {
-      expect(saveLanguageEntry).toHaveBeenCalledWith('hy', 'common.save', 'Պահել');
+      expect(saveLanguageEntry).toHaveBeenCalledWith('hy', 'common.save', 'Պահել', false);
     });
   });
 
@@ -205,12 +205,58 @@ describe('AdminLanguageFix', () => {
       fireEvent.press(screen.getByRole('button', { name: saveTitle }));
     });
     await waitFor(() => {
-      expect(saveLanguageEntry).toHaveBeenCalledWith('hy', 'common.open', 'Բացել');
+      expect(saveLanguageEntry).toHaveBeenCalledWith('hy', 'common.open', 'Բացել', false);
     });
     // The key leaves the rejected and missing lists and shows under saved.
     expect(screen.queryByLabelText('common.open')).toBeNull();
     expect(screen.getByText(/✓ common\.open: Բացել/)).toBeTruthy();
     expect(onSaved).toHaveBeenCalled();
+  });
+
+  it('offers save-anyway when the backend flags an overridable guard warning', async () => {
+    jest.mocked(getLanguageResourceData).mockResolvedValue(
+      payload({ missing: [{ key: 'common.loading', source: 'Loading' }] }),
+    );
+    const overridable = Object.assign(new Error('invalid_translation'), {
+      details: { issue: 'untranslated Latin words: zebra', overridable: true },
+    });
+    jest
+      .mocked(saveLanguageEntry)
+      .mockRejectedValueOnce(overridable)
+      .mockResolvedValueOnce({ ok: true, translated: 1, total: 3 });
+    await render(
+      <AdminLanguageFix
+        target={{ code: 'hy', name: 'Armenian' }}
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+    const row = await screen.findByLabelText('common.loading');
+    await act(async () => {
+      fireEvent.press(row);
+    });
+    const input = await screen.findByPlaceholderText(placeholder);
+    await act(async () => {
+      fireEvent.changeText(input, 'zebra Բեռնում');
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: saveTitle }));
+    });
+    // The warning shows with the override action; nothing is saved yet.
+    expect(await screen.findByText('untranslated Latin words: zebra')).toBeTruthy();
+    expect(saveLanguageEntry).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: en.admin.languageFixSaveAnyway }));
+    });
+    await waitFor(() => {
+      expect(saveLanguageEntry).toHaveBeenLastCalledWith(
+        'hy',
+        'common.loading',
+        'zebra Բեռնում',
+        true,
+      );
+    });
+    expect(screen.getByText(/✓ common\.loading: zebra Բեռնում/)).toBeTruthy();
   });
 
   it('closes via the localized close button', async () => {

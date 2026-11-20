@@ -190,6 +190,7 @@ const ALLOWED_LATIN_WORDS = new Set([
   'android',
   'healthchecks',
   'nominatim',
+  'restic',
 ]);
 
 const LATIN_WORD_RE = /\p{Script=Latin}[\p{Script=Latin}\p{M}'’]*/gu;

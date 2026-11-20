@@ -165,15 +165,17 @@ export async function publishAllLanguageResources(codes?: string[]): Promise<str
 /** Admin-only: manual fix of one untranslated string. Patches the PG draft
  *  (bumping its version) and records the pair in the translation cache with
  *  provider 'manual', so the next generation takes it without a provider
- *  call. Returns the fresh translated/total counts. */
+ *  call. Returns the fresh translated/total counts. `allowIssues` confirms a
+ *  heuristic script/latin-leak warning the backend reported as overridable. */
 export async function saveLanguageEntry(
   code: string,
   key: string,
   value: string,
+  allowIssues = false,
 ): Promise<{ ok: boolean; translated: number; total: number }> {
   return apiFetch(`/api/admin/language-resources/${encodeURIComponent(code)}/entry`, {
     method: 'PUT',
-    body: { key, value },
+    body: { key, value, ...(allowIssues ? { allowIssues: true } : {}) },
   });
 }
 

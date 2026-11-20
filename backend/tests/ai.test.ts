@@ -526,6 +526,21 @@ describe('translation script guard', () => {
     expect(scriptIssue('Хранилище Supabase', 'ru', 'Supabase storage')).toBeNull();
     expect(scriptIssue('OpenStreetMap (Nominatim)', 'ar', 'OpenStreetMap (Nominatim)')).toBeNull();
     expect(scriptIssue('iOS / Android', 'ko', 'iOS / Android')).toBeNull();
+    // Restic (backup tool): a plain Capitalized product name the allowlist
+    // must know — the brand passthrough only covers camelCase/ALL-CAPS.
+    expect(scriptIssue('Розмір репозиторію Restic', 'uk', 'Restic repository size')).toBeNull();
+  });
+  it('flags a wrong-language candidate: Latin-script prose is never Thai', () => {
+    // Prod case (th job, 2026-11): a provider answered in Hiligaynon — the
+    // guard correctly rejected it even though every word is a valid word in
+    // *some* language.
+    expect(
+      scriptIssue(
+        'Ang pagtipig amo ang pinakadaku nga kadakuon sang balde',
+        'th',
+        'Storage is the largest observed bucket size',
+      ),
+    ).toContain('untranslated Latin words');
   });
   it('still flags English prose that is absent from the source', () => {
     // Source-passthrough must not become an echo loophole for novel leaks.

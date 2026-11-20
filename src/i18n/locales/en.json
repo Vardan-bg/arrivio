@@ -1503,6 +1503,7 @@
     "languageFixSavedLabel": "Fixed manually",
     "languageFixValuePlaceholder": "Translation",
     "languageFixSave": "Save fix",
+    "languageFixSaveAnyway": "Save anyway (override warning)",
     "languageFixRemaining": "{{count}} left",
     "languageFixEmpty": "Everything is translated.",
     "languageFixEdit": "Edit fix {{key}}",

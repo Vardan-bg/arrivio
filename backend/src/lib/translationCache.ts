@@ -16,11 +16,12 @@ export function isUsableCachedTranslation(
   source: string,
   translated: string,
   locale: string,
+  options: { skipScriptCheck?: boolean } = {},
 ): boolean {
   return (
     (!source.trim() || Boolean(translated.trim())) &&
     placeholdersMatch(source, translated) &&
-    !scriptIssue(translated, locale, source)
+    (options.skipScriptCheck === true || !scriptIssue(translated, locale, source))
   );
 }
 
@@ -31,6 +32,9 @@ export function isUsableCachedTranslation(
  * changed source or a different usage of the same word misses the cache. Cached
  * values are re-checked against the same placeholder/script guards as fresh
  * provider output; a stale or corrupted entry is ignored instead of returned.
+ * Rows with provider 'manual' skip only the script check: the admin already
+ * reviewed that value (the entry route lets them override the heuristic), and
+ * re-failing it here would silently undo the fix on the next generation.
  */
 export async function loadLocaleTranslationCache(
   locale: string,
@@ -42,28 +46,45 @@ export async function loadLocaleTranslationCache(
   // Filter by the requested keys — a full per-locale read returns every cached
   // string (~650 KB) even for a single chunk and was repeated per chunk.
   const keys = [...new Set(leaves.map((leaf) => pathString(leaf.path)))];
-  const rows: { context_key: string; source_hash: string; translated_text: string }[] = [];
+  const rows: {
+    context_key: string;
+    source_hash: string;
+    translated_text: string;
+    provider: string | null;
+  }[] = [];
   for (let index = 0; index < keys.length; index += 500) {
     const batch = keys.slice(index, index + 500);
     rows.push(
-      ...(await sql<{ context_key: string; source_hash: string; translated_text: string }[]>`
-        select context_key, source_hash, translated_text
+      ...(await sql<
+        {
+          context_key: string;
+          source_hash: string;
+          translated_text: string;
+          provider: string | null;
+        }[]
+      >`
+        select context_key, source_hash, translated_text, provider
         from locale_translation_cache
         where locale = ${locale} and context_key in ${sql(batch)}`),
     );
   }
   const byKey = new Map(
-    rows.map((row) => [`${row.context_key}\u0000${row.source_hash}`, row.translated_text]),
+    rows.map((row) => [
+      `${row.context_key} ${row.source_hash}`,
+      { translated: row.translated_text, provider: row.provider },
+    ]),
   );
 
   for (const leaf of leaves) {
     const key = pathString(leaf.path);
-    const translated = byKey.get(`${key}\u0000${sourceHash(leaf.value)}`);
+    const cached = byKey.get(`${key} ${sourceHash(leaf.value)}`);
     if (
-      typeof translated === 'string' &&
-      isUsableCachedTranslation(leaf.value, translated, locale)
+      typeof cached?.translated === 'string' &&
+      isUsableCachedTranslation(leaf.value, cached.translated, locale, {
+        skipScriptCheck: cached.provider === 'manual',
+      })
     ) {
-      translations.set(pathKey(leaf.path), translated);
+      translations.set(pathKey(leaf.path), cached.translated);
     }
   }
   return translations;

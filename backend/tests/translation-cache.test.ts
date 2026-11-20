@@ -64,4 +64,41 @@ describe('locale translation cache', () => {
     expect(isUsableCachedTranslation('Book', 'Book', 'ru')).toBe(false);
     expect(isUsableCachedTranslation('Book', 'Забронировать', 'ru')).toBe(true);
   });
+
+  it('skipScriptCheck accepts a latin leak but never a placeholder break', () => {
+    const leaking = 'Розмір репозиторію Zebra';
+    expect(isUsableCachedTranslation('Zebra repository size', leaking, 'uk')).toBe(false);
+    expect(
+      isUsableCachedTranslation('Zebra repository size', leaking, 'uk', {
+        skipScriptCheck: true,
+      }),
+    ).toBe(true);
+    expect(
+      isUsableCachedTranslation('{{count}} places', 'sin marcador', 'es', {
+        skipScriptCheck: true,
+      }),
+    ).toBe(false);
+  });
+
+  it('loads a manually pinned value past the script guard (admin override)', async () => {
+    // The script guard only fires for locales in LOCALE_SCRIPTS, so this case
+    // uses the real `uk` locale with a unique key and surgical cleanup.
+    const key = `test.manual.${Date.now()}`;
+    const source = 'Zebra repository size';
+    const translated = 'Розмір репозиторію Zebra';
+    try {
+      await saveLocaleTranslationCache('uk', [{ key, source, translated }], 'manual', null);
+      const loaded = await loadLocaleTranslationCache('uk', [{ path: key.split('.'), value: source }]);
+      expect(loaded.get(pathKey(key.split('.')))).toBe(translated);
+
+      // A provider (non-manual) row with the same leak is still re-validated.
+      await saveLocaleTranslationCache('uk', [{ key, source, translated }], 'groq', 'm');
+      const reloaded = await loadLocaleTranslationCache('uk', [
+        { path: key.split('.'), value: source },
+      ]);
+      expect(reloaded.size).toBe(0);
+    } finally {
+      await sql`delete from locale_translation_cache where locale = 'uk' and context_key = ${key}`;
+    }
+  });
 });

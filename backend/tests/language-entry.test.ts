@@ -100,6 +100,52 @@ describe('manual language entry fix', () => {
     expect((bad.json() as { issue: string }).issue).toBe('changed placeholders');
   });
 
+  it('reports a script-guard finding as overridable and saves with allowIssues', async () => {
+    // The override needs a locale the guard actually checks (LOCALE_SCRIPTS),
+    // so this case uses the real `uk` language; its draft/cache are snapshotted
+    // and restored around the test.
+    const before = await snapshotLanguageResources(['uk']);
+    const key = KEY;
+    const value = 'Тестовий переклад Zebra';
+    try {
+      const rejected = await put('uk', { key, value });
+      expect(rejected.statusCode).toBe(400);
+      const body = rejected.json() as { error: string; issue: string; overridable?: boolean };
+      expect(body.error).toBe('invalid_translation');
+      expect(body.issue).toContain('untranslated Latin words');
+      expect(body.overridable).toBe(true);
+
+      const saved = await put('uk', { key, value, allowIssues: true });
+      expect(saved.statusCode).toBe(200);
+
+      const [cache] = await sql<{ provider: string | null; translated_text: string }[]>`
+        select provider, translated_text from locale_translation_cache
+        where locale = 'uk' and context_key = ${key}`;
+      expect(cache?.provider).toBe('manual');
+      expect(cache?.translated_text).toBe(value);
+
+      // Cleanup: the DELETE route purges draft leaf + cache row.
+      expect((await del('uk', { key })).statusCode).toBe(200);
+    } finally {
+      await sql`delete from locale_translation_cache where locale = 'uk' and context_key = ${key}`;
+      await restoreLanguageResources(['uk'], before);
+    }
+  });
+
+  it('never lets allowIssues bypass the placeholder guard', async () => {
+    const [withPlaceholder] = flattenLocale(readEnglishLocale()).filter(
+      (leaf) => typeof leaf.value === 'string' && leaf.value.includes('{{'),
+    );
+    const res = await put(CODE, {
+      key: pathString(withPlaceholder.path),
+      value: 'sin marcador',
+      allowIssues: true,
+    });
+    expect(res.statusCode).toBe(400);
+    expect((res.json() as { issue: string }).issue).toBe('changed placeholders');
+    expect((res.json() as { overridable?: boolean }).overridable).toBeUndefined();
+  });
+
   it('creates a sparse draft, counts it, and records a manual cache entry', async () => {
     const res = await put(CODE, { key: KEY, value: 'Тестовый перевод' });
     expect(res.statusCode).toBe(200);
@@ -153,7 +199,7 @@ describe('manual language entry fix', () => {
     expect(body.total).toBeGreaterThan(2000);
     expect(body.translated).toBe(1);
     // The fixed key is saved, everything else is missing with its English source.
-    expect(body.manual).toEqual([{ key: KEY, value: 'Исправлено вручную' }]);
+    expect(body.manual).toEqual([{ key: KEY, value: 'Исправлено вручную', source: sourceLeaf.value }]);
     expect(body.missing.some((entry) => entry.key === KEY)).toBe(false);
     const missingLeaf = body.missing[0];
     const source = flattenLocale(readEnglishLocale()).find(

@@ -63,6 +63,9 @@ export type LocaleCheckpoint = {
   textFallback?: Record<string, string>;
   lastTranslator?: LocaleTranslator;
   deferredChunks?: number[];
+  /** Keys accepted by latin-leak consensus; keeps the resume-time guard from
+   *  re-dropping them (they intentionally fail the heuristic script check). */
+  latinConsensus?: string[];
 };
 
 /** Persisted translation memory for UI locale strings (see translationCache.ts). */
@@ -161,11 +164,42 @@ export async function translateLocaleFile(
       updatedAt: new Date().toISOString(),
     };
   };
-  // A checkpoint never bypasses the same guards applied to fresh provider output.
+  // Latin-leak consensus: the static allowlist can never know every brand or
+  // product term, so when independent providers keep the same Latin token it
+  // is a deliberate passthrough, not an untranslated word. Accept a candidate
+  // once the same key + leaked-token fingerprint is rejected by >=2 distinct
+  // providers across >=3 attempts. Only this failure class is negotiable —
+  // placeholders, empty values and unexpected scripts stay hard fails.
+  const LATIN_LEAK_PREFIX = 'untranslated Latin words';
+  const latinConsensus = new Map<string, { providers: Set<string>; attempts: number }>();
+  const latinLeakConsensusReached = (
+    leaf: LocaleLeaf,
+    issue: string,
+    provider: string,
+    model: string | null,
+  ): boolean => {
+    if (!issue.startsWith(LATIN_LEAK_PREFIX)) return false;
+    const fingerprint = `${pathString(leaf.path)}|${issue.slice(LATIN_LEAK_PREFIX.length).trim()}`;
+    const entry = latinConsensus.get(fingerprint) ?? { providers: new Set(), attempts: 0 };
+    entry.attempts += 1;
+    entry.providers.add(`${provider}:${model ?? ''}`);
+    latinConsensus.set(fingerprint, entry);
+    return entry.attempts >= 3 && entry.providers.size >= 2;
+  };
+  const rememberLatinConsensus = (leaf: LocaleLeaf) => {
+    const key = pathString(leaf.path);
+    checkpoint.latinConsensus ??= [];
+    if (!checkpoint.latinConsensus.includes(key)) checkpoint.latinConsensus.push(key);
+  };
+  // A checkpoint never bypasses the same guards applied to fresh provider
+  // output — except keys already accepted by latin-leak consensus: they fail
+  // the heuristic by definition and must survive a resume.
+  const consensusKeys = new Set(checkpoint.latinConsensus ?? []);
   for (const leaf of leaves) {
     const value = checkpoint.values[pathKey(leaf.path)];
     if (
       typeof value === 'string' &&
+      !consensusKeys.has(pathKey(leaf.path)) &&
       (!placeholdersMatch(leaf.value, value) || scriptIssue(value, locale, leaf.value))
     )
       delete checkpoint.values[pathKey(leaf.path)];
@@ -237,9 +271,17 @@ export async function translateLocaleFile(
               ? 'empty translation'
               : scriptIssue(value, locale, leaf.value);
           if (issue) {
-            rememberFailure(leaf, issue, value, translated.provider, translated.model);
-            invalid.push(`${pathString(leaf.path)}: ${issue}`);
-            return;
+            if (latinLeakConsensusReached(leaf, issue, translated.provider, translated.model)) {
+              log?.info(
+                { locale, key: pathString(leaf.path), issue },
+                'latin consensus accept',
+              );
+              rememberLatinConsensus(leaf);
+            } else {
+              rememberFailure(leaf, issue, value, translated.provider, translated.model);
+              invalid.push(`${pathString(leaf.path)}: ${issue}`);
+              return;
+            }
           }
           checkpoint.values[pathKey(leaf.path)] = value;
           clearFailure(leaf);
@@ -458,6 +500,19 @@ export async function translateLocaleFile(
                 ? 'changed placeholders'
                 : scriptIssue(value, locale, leaf.value);
         if (issue) {
+          if (
+            typeof value === 'string' &&
+            latinLeakConsensusReached(leaf, issue, result.provider, result.model)
+          ) {
+            log?.info({ locale, key, issue }, 'latin consensus accept');
+            rememberLatinConsensus(leaf);
+            checkpoint.values[pathKey(leaf.path)] = value;
+            clearFailure(leaf);
+            delete repairs[key];
+            accepted.push(leaf);
+            changed = true;
+            continue;
+          }
           const fingerprint = `${key}:${issue}`;
           const count = (rejectionCounts.get(fingerprint) ?? 0) + 1;
           rejectionCounts.set(fingerprint, count);

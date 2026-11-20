@@ -696,3 +696,114 @@ it('continues text-only batches without an immediate retry and resumes only the 
   expect(result.file).toEqual({ first: '第一', bad: '打开设置', next: '下一个' });
   expect(checkpoint.failures ?? {}).toEqual({});
 });
+
+it('accepts a latin-leak candidate once distinct providers keep the same token', async () => {
+  // Every provider keeps a brand word Latin (Zebra) that the static allowlist
+  // does not know: >=3 identical rejections from >=2 providers means it is a
+  // deliberate passthrough, not an untranslated word.
+  const source = { good: 'Hello', bad: 'Zebra NAS backup' };
+  const leak = { bad: 'Резервна копія на Zebra NAS' };
+  chat.mockImplementationOnce(async (request) => {
+    await expect(
+      request.validate!({ ...response({ good: 'Привіт', ...leak }), provider: 'p1' }),
+    ).rejects.toThrow('untranslated Latin words');
+    await expect(
+      request.validate!({ ...response(leak), provider: 'p2' }),
+    ).rejects.toThrow('untranslated Latin words');
+    const third = { ...response(leak), provider: 'p3' };
+    await request.validate!(third);
+    return third;
+  });
+  const result = await translateLocaleFile(source, 'uk', 'Ukrainian', true);
+  expect(result.file).toEqual({ good: 'Привіт', bad: 'Резервна копія на Zebra NAS' });
+  expect(chat).toHaveBeenCalledTimes(1);
+});
+
+it('does not accept a latin leak repeated by a single provider', async () => {
+  const source = { good: 'Hello', bad: 'Zebra NAS backup' };
+  const leak = { bad: 'Резервна копія на Zebra NAS' };
+  chat.mockImplementationOnce(async (request) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await expect(
+        request.validate!({ ...response({ good: 'Привіт', ...leak }) }),
+      ).rejects.toThrow('untranslated Latin words');
+    }
+    const fixed = response({ bad: 'Резервна копія на Зебра NAS' });
+    await request.validate!(fixed);
+    return fixed;
+  });
+  const result = await translateLocaleFile(source, 'uk', 'Ukrainian', true);
+  expect(result.file.bad).toBe('Резервна копія на Зебра NAS');
+});
+
+it('never consensus-accepts a wrong script or changed placeholders', async () => {
+  const source = { good: 'Hello', bad: '{{name}} backup' };
+  chat.mockImplementationOnce(async (request) => {
+    for (const provider of ['p1', 'p2', 'p3']) {
+      await expect(
+        request.validate!({
+          ...response({ good: 'Привіт', bad: 'резервна копія' }),
+          provider,
+        }),
+      ).rejects.toThrow('changed placeholders');
+    }
+    const fixed = response({ bad: '{{name}} резервна копія' });
+    await request.validate!(fixed);
+    return fixed;
+  });
+  const result = await translateLocaleFile(source, 'uk', 'Ukrainian', true);
+  expect(result.file.bad).toBe('{{name}} резервна копія');
+});
+
+it('consensus-accepts a latin leak on the text-api path across providers', async () => {
+  vi.mocked(translateTexts).mockImplementation(
+    async (_texts, _from, _to, _log, _start, _control, validation) => {
+      await expect(
+        validation!.validate({
+          values: ['Привіт', 'Резервна копія на Zebra NAS'],
+          provider: 'google',
+          model: 'translate-api',
+        }),
+      ).rejects.toThrow('invalid translations');
+      expect(validation?.inputForAttempt?.()).toEqual(['Zebra NAS backup']);
+      await expect(
+        validation!.validate({
+          values: ['Резервна копія на Zebra NAS'],
+          provider: 'azure',
+          model: 'translate-api',
+        }),
+      ).rejects.toThrow('invalid translations');
+      validation?.inputForAttempt?.();
+      const third = {
+        values: ['Резервна копія на Zebra NAS'],
+        provider: 'google' as const,
+        model: 'translate-api',
+      };
+      await validation!.validate(third);
+      return third;
+    },
+  );
+  const result = await translateLocaleFile(
+    { good: 'Hello', bad: 'Zebra NAS backup' },
+    'uk',
+    'Ukrainian',
+    false,
+  );
+  expect(result.file).toEqual({ good: 'Привіт', bad: 'Резервна копія на Zebra NAS' });
+});
+
+it('keeps consensus-accepted values when a checkpoint resumes', async () => {
+  // Without the recorded consensus the resume-time guard would drop the
+  // brand-token value as a latin leak and re-translate it.
+  const source = { good: 'Hello', bad: 'Zebra NAS backup' };
+  const checkpoint: LocaleCheckpoint = {
+    values: {
+      [pathKey(['good'])]: 'Привіт',
+      [pathKey(['bad'])]: 'Резервна копія на Zebra NAS',
+    },
+    latinConsensus: [pathKey(['bad'])],
+  };
+  const result = await translateLocaleFile(source, 'uk', 'Ukrainian', true, undefined, checkpoint);
+  expect(result.file).toEqual({ good: 'Привіт', bad: 'Резервна копія на Zebra NAS' });
+  expect(chat).not.toHaveBeenCalled();
+});
