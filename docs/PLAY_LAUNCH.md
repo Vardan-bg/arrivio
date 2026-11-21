@@ -38,9 +38,9 @@ public document or chat.
   (`SENTRY_DISABLE_AUTO_UPLOAD=true`) because no `SENTRY_AUTH_TOKEN` is stored.
   Add the token, remove the disable variable and rebuild to symbolicate native
   crashes. JS errors still reach Sentry without it.
-- After the first upload, copy the **Play App Signing key certificate SHA-256**
-  from Play Console → App integrity and replace the fingerprint in
-  `public/.well-known/assetlinks.json`.
+- Play App Signing SHA-256:
+  `99:ED:4D:91:46:31:1C:54:93:7F:37:93:C3:C5:EE:EE:36:98:81:1B:5A:02:50:9F:2F:C4:83:7A:DE:E8:4F:D8`
+  (published in `public/.well-known/assetlinks.json` and verified live).
 - Verify the deployed statement:
   `PLAY_APP_SIGNING_SHA256=... npm run verify:play-assetlinks`
 - Verify App Links on a device:
@@ -197,10 +197,14 @@ the next `build:web`.
 
 ## Release sequence
 
-1. Internal testing: AAB, pre-launch report, crash/ANR fixes.
-2. Closed testing: if the developer account is personal, verify the current
-   Google requirement (historically 12 testers for 14 days); organization
-   accounts may be exempt.
+1. Internal testing: **live** as `1.0.0 (4)` (R8, 28.4 MB new install) at
+   `https://play.google.com/apps/internaltest/4700172436097601672`. Current
+   tester list: `vartan.bg@gmail.com` and `tester.vasya.pupkin@gmail.com`
+   (both need to accept the invite). Temporary app name
+   `com.tanches.attndio (unreviewed)` is expected until Play reviews the app.
+2. Closed testing: create a closed track and tester list; this personal
+   developer account needs **12 testers opted in for 14 days** before applying
+   for production access.
 3. Production staged rollout: 20% → 50% → 100%.
 4. Watch Android vitals (crash-free, ANR), ratings and store-listing conversion.
 

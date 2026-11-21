@@ -17,7 +17,7 @@ it('aligns the native identity, web links and all configured assets', () => {
   );
   expect(assetlinks[0].target.package_name).toBe(app.android.package);
   expect(assetlinks[0].target.sha256_cert_fingerprints).toEqual([
-    'D8:F7:7E:DE:0D:55:E8:2E:D2:9B:2E:F4:02:6A:33:A8:D2:1E:33:01:3F:11:44:21:89:D0:06:57:96:80:1E:6C',
+    '99:ED:4D:91:46:31:1C:54:93:7F:37:93:C3:C5:EE:EE:36:98:81:1B:5A:02:50:9F:2F:C4:83:7A:DE:E8:4F:D8',
   ]);
   const assets = [
     app.icon,
