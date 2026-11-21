@@ -15,7 +15,11 @@ Created through the production signup API and stored outside git:
 The owner account controls **Demo Clinic** with:
 
 - **Consultations** — booking queue, 30-minute slots, one staffed service.
+  The owner account also holds a demo booking (`TKT-002`, position #2) so the
+  localized ticket screenshot in My Places is reproducible.
 - **Open Day** — attendance event with one dated occurrence and capacity.
+  Queue/event/organization text is translated into the 41 published UI locales;
+  the custom service name remains “Consultation”.
 
 In Play Console → App access, instruct the reviewer to sign in with the owner
 account and open the owner dashboard → Queues. Do not paste the password into a
@@ -126,13 +130,17 @@ to enumerate every processor.
 
 The source copy lives in `scripts/play-store-listing-translations.mjs`:
 
-- **Name (30):** `attnd.io: Queue & Booking` (unchanged in every language)
+- **Name (30):** `attnd.io: Queue & Booking` for en-US; the descriptor is
+  translated in every locale and falls back to “Queues”/“Bookings”/`attnd.io`
+  when the 30-character limit would be exceeded.
 - **Short description (80):** `Queues, bookings and event check-in.`
 - **Full description:** customer and team benefits, QR check-in, staff roles,
   analytics, public page, supported segments, free account.
-- **Store graphics:** `attndio-icon` (512×512), brand feature graphic
-  (1,024×500), and six 1080×1920 phone screenshots (event page, owner dashboard,
-  booking date picker, My places, public queue page, preparation & launch).
+- **Store graphics:** `attndio-icon` (512×512), a localized 1,024×500 feature
+  graphic per locale, and four 1080×1920 dark-theme phone screenshots per locale:
+  owner queues, event page, public booking page and a ticket in My Places. The
+  screenshots are captured natively from the Android emulator with each locale's
+  per-app language; the ticket screen proves queue position/status.
 - **AI asset declaration:** Don't label assets.
 
 The default listing is en-US. The listing is also localized into the app's
@@ -141,23 +149,40 @@ es-419, fa-IR, fi-FI, fil, fr-FR, gu, iw-IL, hi-IN, hu-HU, hy-AM, id, it-IT,
 ja-JP, kn-IN, ko-KR, mr-IN, ms, nl-NL, no-NO, pl-PL, pt-BR, pt-PT, ro, ru-RU,
 sv-SE, sw, ta-IN, te-IN, th, tr-TR, uk, ur, vi and zh-CN.
 
-To change the store copy later:
+To change the store copy and graphics later:
 
 ```sh
-npm run play:store-copy
+npm run play:store-copy       # refresh translated text + localized app names
+npm run play:store-graphics   # render localized feature graphics
+npm run play:store-upload     # text + 4 screenshots + feature graphic, then commit
 ```
 
-Then Play Console → Store listing → language menu → **Import translations with
-AI** → upload `.tmp/play-store/store-listing-translations.csv` → review the
-detected languages → overwrite existing languages when prompted. App names stay
-untranslated on purpose. `pt-PT` reuses the `pt` translation and `es-419` reuses
-`es`; refine those two later if regional conversion matters. Hausa is not offered
-as a Play store-listing locale, so the app's `ha` UI falls back to the default
-English store text.
+`play:store-upload` uses the Google Play Developer API and needs
+`.tmp/play-service-account.json` (service account
+`play-store-uploader@arrivio-2beb4.iam.gserviceaccount.com`, Android Publisher
+API enabled, invited in Play Console → Users and permissions with app access).
+It replaces each locale's image set atomically (`deleteall` then upload), so it
+also repairs partial mobile UI uploads. The default en-US listing is the same
+four screenshots in English.
+
+`pt-PT` reuses the `pt` translation and `es-419` reuses `es`; refine those two
+later if regional conversion matters. Hausa is not offered as a Play
+store-listing locale, so the app's `ha` UI falls back to the default English
+store text.
 
 Store-listing languages are separate from SEO export languages. Publishing a UI
 language updates the runtime manifest; it does not rebuild the static site until
 the next `build:web`.
+
+### Play Console optimization messages
+
+- **“Your app text is not automatically translated”** is Play's Gemini
+  app-strings translation, which only applies to Android `strings.xml`. attnd.io
+  ships its own runtime translations, so this stays off; store-listing text is
+  localized separately.
+- **“Play isn't generating optimized APKs”** is expected for a draft release
+  with no testers installed. Play generates device splits when a release is
+  actually served to testers/users; it is not a code defect.
 
 ## Release sequence
 

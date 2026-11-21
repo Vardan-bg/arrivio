@@ -130,6 +130,8 @@
     "verify:deep-links": "node scripts/verify-deep-links.mjs",
     "verify:play-assetlinks": "node scripts/verify-play-assetlinks.mjs",
     "play:store-copy": "node scripts/play-store-listing-translations.mjs",
+    "play:store-graphics": "node scripts/play-store-feature-graphics.mjs",
+    "play:store-upload": "node scripts/play-store-api-upload.mjs",
     "check": "npm run knowledge:check && npm run test:knowledge && npm run test:production-env && npm run test:deep-links && npm run test:bundle && npm run typecheck && npm run lint && npm test -- --silent",
     "test": "jest",
     "test:watch": "jest --watch",
