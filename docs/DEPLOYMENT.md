@@ -17,6 +17,8 @@ OAuth, native delivery or the complete recovery/worker-alert matrix are proven.
 The opt-in discovery deployment workflow remains disabled. See
 [production backups](PRODUCTION_BACKUPS.md) for the encrypted R2 recovery utility
 and its capacity guards; the rest of this document defines the deployment contract.
+Post-deploy checks, the DataEase Brand Analyzer refresh prompt and its baseline
+live in [POST_DEPLOY.md](POST_DEPLOY.md).
 
 ## Cost-conscious launch profile (Cloudflare Free)
 

@@ -20,8 +20,6 @@
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.CAMERA"
       ],
       "package": "com.tanches.attndio",
@@ -72,16 +70,27 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow attnd.io to choose a cover image for your queue or event."
+          "photosPermission": "Allow attnd.io to choose a cover image for your queue or event.",
+          "microphonePermission": false
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow attnd.io to use your camera to scan QR codes."
+          "cameraPermission": "Allow attnd.io to use your camera to scan QR codes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
-      "expo-audio"
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

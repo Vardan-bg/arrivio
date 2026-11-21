@@ -45,9 +45,40 @@ public document or chat.
   implemented)
 - Category: Business
 - Tags: Business, Productivity, Events
-- Target audience: 16+ (not designed for children)
+- Target audience: 18+ (not designed for children)
 - Privacy policy: `https://attnd.io/en/legal/privacy`
 - Account deletion: `https://attnd.io/en/legal/account-deletion`
+
+### Current App content declarations (2026-11-21)
+
+These are the answers saved for app ID `4975079706117554955` under developer
+account `8231594919762305500`. Play Console remains the source of truth; this
+table exists so a later product change can be checked against what was declared.
+
+| Section | Saved answer |
+| --- | --- |
+| Privacy policy | `https://attnd.io/en/legal/privacy` |
+| App access | Restricted; owner demo account + sign-in instructions |
+| Ads | No ads |
+| Content rating | IARC questionnaire completed; ESRB Everyone, PEGI 3, USK All ages, ClassInd All ages, Generic 3+ |
+| Target audience | 18 and over; not designed for children |
+| Data safety | Collected: name, email, user IDs, phone (optional), approximate and precise location (optional), support messages (optional), photos (optional), files/docs (optional), app interactions, other UGC (optional), crash logs, diagnostics, device IDs. No data shared, encrypted in transit, account deletion URL |
+| Government apps | No |
+| Financial features | My app doesn't provide any financial features |
+| Health | My app does not have any health features |
+| Trader status | Trader applies to this app; Terms URL `https://attnd.io/en/legal/terms` |
+| Category | Business |
+| Store listing contact | `support@attnd.io`, `https://attnd.io` |
+| AI asset declaration | Don't label assets (brand icon, generated brand graphic and real screenshots; not AI-generated content) |
+
+Revisit these declarations in the same change whenever product behavior changes:
+
+- adding payments, ads, subscriptions, health/medical features, child-directed
+  content, government affiliation or user-generated public content;
+- adding a permission, SDK, data type or retention/deletion behavior;
+- changing the privacy policy, account deletion or sign-in flow;
+- changing the app name, icon, category, target audience or store graphics;
+- adding or removing a published UI language (also update the store copy set).
 
 ### Billing choice
 
@@ -64,8 +95,9 @@ Review against the privacy policy before submitting:
 | Data type | Collected | Purpose |
 | --- | --- | --- |
 | Email address, name, user IDs | Yes | Account, app functionality |
+| Phone number | Optional | Account and booking contact |
 | Approximate location | Yes (edge/IP suggestion) | Regional discovery and pricing |
-| Precise location | Only when the user taps “Use my current location” | Region selection |
+| Precise location | Optional; only when the user taps “Use my current location” | Region selection |
 | Photos | Organizer-uploaded covers/logos | App functionality |
 | Files and docs | Organizer CSV guest-list import | App functionality |
 | App interactions / other UGC | Bookings, queue joins, RSVPs, event pages | App functionality |
@@ -84,20 +116,42 @@ diagnostics and images but not Sentry by name, camera/QR processing, or CSV
 guest-list import. Add those lines before submission if the policy is expected
 to enumerate every processor.
 
-## Store listing copy
+## Store listing copy and languages
 
-- **Name (30):** `attnd.io: Queue & Booking`
-- **Short description (80):**
-  `Run live queues, bookings and event check-in from your phone. Free to start.`
-- **Full description:** see the launch plan; keep queue management, virtual
-  queue, waitlist, appointment booking, event registration, QR check-in and the
-  free plan in the first half.
-- **Screenshots:** queue dashboard, customer queue page, booking slots, event
-  check-in, free plan. Localize captions later.
-- **Feature graphic:** logo + “Queues, bookings & event check-in” + phone mockup
-  + “Free to start”.
-- **Localize first:** EN, ES, PT-BR, HI, AR, ID, RU, TR, VI; then FR, DE, IT, JA,
-  KO, ZH-CN.
+The source copy lives in `scripts/play-store-listing-translations.mjs`:
+
+- **Name (30):** `attnd.io: Queue & Booking` (unchanged in every language)
+- **Short description (80):** `Queues, bookings and event check-in.`
+- **Full description:** customer and team benefits, QR check-in, staff roles,
+  analytics, public page, supported segments, free account.
+- **Store graphics:** `attndio-icon` (512×512), brand feature graphic
+  (1,024×500), and six 1080×1920 phone screenshots (event page, owner dashboard,
+  booking date picker, My places, public queue page, preparation & launch).
+- **AI asset declaration:** Don't label assets.
+
+The default listing is en-US. The listing is also localized into the app's
+published UI languages: am, ar, bn-BD, cs-CZ, da-DK, de-DE, el-GR, es-ES,
+es-419, fa-IR, fi-FI, fil, fr-FR, gu, iw-IL, hi-IN, hu-HU, hy-AM, id, it-IT,
+ja-JP, kn-IN, ko-KR, mr-IN, ms, nl-NL, no-NO, pl-PL, pt-BR, pt-PT, ro, ru-RU,
+sv-SE, sw, ta-IN, te-IN, th, tr-TR, uk, ur, vi and zh-CN.
+
+To change the store copy later:
+
+```sh
+npm run play:store-copy
+```
+
+Then Play Console → Store listing → language menu → **Import translations with
+AI** → upload `.tmp/play-store/store-listing-translations.csv` → review the
+detected languages → overwrite existing languages when prompted. App names stay
+untranslated on purpose. `pt-PT` reuses the `pt` translation and `es-419` reuses
+`es`; refine those two later if regional conversion matters. Hausa is not offered
+as a Play store-listing locale, so the app's `ha` UI falls back to the default
+English store text.
+
+Store-listing languages are separate from SEO export languages. Publishing a UI
+language updates the runtime manifest; it does not rebuild the static site until
+the next `build:web`.
 
 ## Release sequence
 
