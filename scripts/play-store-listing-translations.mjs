@@ -20,7 +20,15 @@ const OUT_JSON = join(OUT_DIR, 'store-listing-translations.json');
 
 const APP_NAME = 'attnd.io: Queue & Booking';
 const APP_DESCRIPTOR = 'Queue & Booking';
-const SHORT_DESCRIPTION = 'Queues, bookings and event check-in.';
+const SHORT_DESCRIPTION = 'Queues, appointment booking and event check-in.';
+const SHORT_FALLBACK = 'Queues, bookings and event check-in.';
+const APP_NAME_OVERRIDES = {
+  ar: 'attnd.io: قوائم وحجوزات',
+  'fr-FR': 'attnd.io: Files et réservation',
+  'hu-HU': 'attnd.io: Sorok és foglalás',
+  'nl-NL': 'attnd.io: Wachtrijen & boeken',
+  'ru-RU': 'attnd.io: Очереди и запись',
+};
 const FULL_DESCRIPTION = `attnd.io helps organizations run queues, appointments and events from one simple app.
 
 For customers:
@@ -149,21 +157,26 @@ async function main() {
 
   const rows = [{ locale: 'en-US', appName: APP_NAME, short: SHORT_DESCRIPTION, full: FULL_DESCRIPTION }];
   for (const [locale, target] of Object.entries(LOCALES)) {
-    const [descriptor, queues, bookings, short, full] = await translate(key, target, [
+    const [descriptor, queues, bookings, short, shortFallback, full] = await translate(key, target, [
       APP_DESCRIPTOR,
       'Queues',
       'Bookings',
       SHORT_DESCRIPTION,
+      SHORT_FALLBACK,
       FULL_DESCRIPTION,
     ]);
-    let appName = `attnd.io: ${descriptor.trim()}`;
+    let appName = APP_NAME_OVERRIDES[locale] ?? `attnd.io: ${descriptor.trim()}`;
     if (appName.length > 30) appName = `attnd.io: ${queues.trim()}`;
     if (appName.length > 30) appName = `attnd.io: ${bookings.trim()}`;
     if (appName.length > 30) appName = 'attnd.io';
+    let chosenShort = short;
     if (short.length > 80) {
-      console.warn(`${locale}: short description is ${short.length}/80 characters`);
+      chosenShort = shortFallback;
+      if (chosenShort.length > 80) {
+        console.warn(`${locale}: short description fallback is ${chosenShort.length}/80 characters`);
+      }
     }
-    rows.push({ locale, appName, short, full });
+    rows.push({ locale, appName, short: chosenShort, full });
     process.stdout.write(`${locale} `);
   }
   process.stdout.write('\n');

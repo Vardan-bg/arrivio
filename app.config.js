@@ -59,7 +59,16 @@ module.exports = ({ config }) => ({
   plugins: [
     ...(config.plugins ?? []),
     sentryPlugin,
-    ['expo-build-properties', { android: { usesCleartextTraffic: allowCleartextTraffic } }],
+    [
+      'expo-build-properties',
+      {
+        android: {
+          usesCleartextTraffic: allowCleartextTraffic,
+          enableMinifyInReleaseBuilds: true,
+          enableShrinkResourcesInReleaseBuilds: true,
+        },
+      },
+    ],
   ],
   android: {
     ...config.android,

@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "12bfdb293f98c5571a1f3c9b2950a114178386911b7ea348d3525121c486cc7b",
-    "note": "Reviewed Play listing automation and localized store assets; updated app names and four native screenshots per locale, plus the service-account API upload path. No in-app workflow or support-answer change."
+    "revision": "2aaf3489dd9fe96e7c53749a4f24f4a8e901a21d3a6803ff27623b4c0ac93d83",
+    "note": "Reviewed Android release configuration: enabled R8 minification and resource shrinking, smoke-tested the release APK, uploaded AAB versionCode 4 as a draft, and localized internal release notes. No user-facing workflow change."
   }
 }

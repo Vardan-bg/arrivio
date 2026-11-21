@@ -30,7 +30,10 @@ public document or chat.
 - Package: `com.tanches.attndio` (permanent; comes from `app.json`).
 - Production build: `npx eas-cli build -p android --profile production` (AAB).
   `autoIncrement` uses the local app config; commit the bumped
-  `expo.android.versionCode` after a successful build.
+  `expo.android.versionCode` after a successful build. Release builds enable
+  R8 minification and resource shrinking (`expo-build-properties`); smoke-test a
+  release APK after changing native dependencies. The Play Console AGP 9
+  suggestion is not actionable here because AGP is managed by Expo SDK 57.
 - Sentry source-map upload is currently disabled in EAS production
   (`SENTRY_DISABLE_AUTO_UPLOAD=true`) because no `SENTRY_AUTH_TOKEN` is stored.
   Add the token, remove the disable variable and rebuild to symbolicate native
@@ -155,7 +158,15 @@ To change the store copy and graphics later:
 npm run play:store-copy       # refresh translated text + localized app names
 npm run play:store-graphics   # render localized feature graphics
 npm run play:store-upload     # text + 4 screenshots + feature graphic, then commit
+npm run play:store-verify     # titles, lengths and image counts for every locale
+npm run play:store-notes      # localize internal-testing release notes
+npm run play:store-bundle -- <.aab> "<release name>"  # upload AAB draft
 ```
+
+Release notes are localized for all 43 listing languages, not only en-US.
+The current internal draft is `1.0.0 (4)` with R8 minification and resource
+shrinking enabled; the release APK was smoke-tested on the emulator before the
+AAB upload.
 
 `play:store-upload` uses the Google Play Developer API and needs
 `.tmp/play-service-account.json` (service account
