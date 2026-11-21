@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * Translate the Play Store listing into the app's published UI languages.
  *
@@ -20,8 +20,8 @@ const OUT_JSON = join(OUT_DIR, 'store-listing-translations.json');
 
 const APP_NAME = 'attnd.io: Queue & Booking';
 const APP_DESCRIPTOR = 'Queue & Booking';
-const SHORT_DESCRIPTION = 'Queues, appointment booking and event check-in.';
-const SHORT_FALLBACK = 'Queues, bookings and event check-in.';
+const SHORT_DESCRIPTION = 'Queues, appointment booking and event registration.';
+const SHORT_FALLBACK = 'Queues, bookings and event registration.';
 const APP_NAME_OVERRIDES = {
   ar: 'attnd.io: قوائم وحجوزات',
   'fr-FR': 'attnd.io: Files et réservation',
@@ -197,3 +197,4 @@ main().catch((error) => {
   console.error(error.message);
   process.exit(1);
 });
+
