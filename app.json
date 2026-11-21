@@ -9,7 +9,9 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/images/attndio-icon.png",
-      "associatedDomains": ["applinks:attnd.io"],
+      "associatedDomains": [
+        "applinks:attnd.io"
+      ],
       "bundleIdentifier": "com.tanches.attndio"
     },
     "android": {
@@ -33,9 +35,13 @@
               "host": "attnd.io"
             }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
-      ]
+      ],
+      "versionCode": 3
     },
     "web": {
       "output": "static",

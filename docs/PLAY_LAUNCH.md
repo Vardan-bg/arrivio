@@ -25,6 +25,12 @@ public document or chat.
 
 - Package: `com.tanches.attndio` (permanent; comes from `app.json`).
 - Production build: `npx eas-cli build -p android --profile production` (AAB).
+  `autoIncrement` uses the local app config; commit the bumped
+  `expo.android.versionCode` after a successful build.
+- Sentry source-map upload is currently disabled in EAS production
+  (`SENTRY_DISABLE_AUTO_UPLOAD=true`) because no `SENTRY_AUTH_TOKEN` is stored.
+  Add the token, remove the disable variable and rebuild to symbolicate native
+  crashes. JS errors still reach Sentry without it.
 - After the first upload, copy the **Play App Signing key certificate SHA-256**
   from Play Console → App integrity and replace the fingerprint in
   `public/.well-known/assetlinks.json`.

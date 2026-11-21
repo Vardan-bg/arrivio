@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "b4623d1fb8b9911797d9d79ee6b8bb5ae31cbe8ba683c177e0682f2877f0a29c",
-    "note": "Reviewed the Android manifest config: only removed unused microphone and background-audio permissions; no user-visible workflow, route or support answer changed. Store-listing translations are Play Console metadata, not in-app behavior."
+    "revision": "faaede8714e74d24a97613c24c4d1e46239d67e53c1e2cb75c61cc4a4cc5a2f3",
+    "note": "Reviewed the Android build metadata change: app versionCode 2/3 only, no user-visible behavior or support answer changed. Production build also disables Sentry source-map upload until an auth token is configured."
   }
 }
