@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "4005c79c77587dab3acf3f82610f92e32a8d3316f32aa188457c1eea651dab38",
-    "note": "Reviewed the release: browse name search with country-first results, country-scoped home/browse/category discovery, home category Show all at every width, social sign-up consent hint, Android portrait-feature optional plugin, Play docs/versionCode. Attendance, booking, payments and admin workflows are unaffected."
+    "revision": "a1d91ffb377e2ba476d55e165640e39ad867523d3fe431f21b8ad9198fe992da",
+    "note": "Hydration-only fix on the new browse search page: query-dependent results now appear after mount; search matching and country-first ordering are unchanged. E2E coverage extended."
   }
 }

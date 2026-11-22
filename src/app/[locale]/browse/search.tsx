@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -33,6 +33,15 @@ export default function BrowseSearchScreen() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The route is exported once per locale without a query string. Rendering the
+  // query, loading state or results during hydration would change the markup
+  // (React #418); `getServerSnapshot` keeps the first render identical and the
+  // client re-renders with the real URL query right after hydration.
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
   const query = q.trim();
   const countryCode = regionConfirmed ? (location.countryCode ?? '').trim().toUpperCase() : '';
@@ -94,7 +103,9 @@ export default function BrowseSearchScreen() {
       <NoIndexHead />
       <View style={styles.content}>
         <ThemedText type="title">{t('home.searchResults')}</ThemedText>
-        {query ? (
+        {mounted ? (
+          <>
+            {query ? (
           <ThemedText type="small" themeColor="textSecondary">
             “{query}”
           </ThemedText>
@@ -155,6 +166,8 @@ export default function BrowseSearchScreen() {
             )}
           </View>
         )}
+          </>
+        ) : null}
       </View>
     </SafeAreaView>
   );

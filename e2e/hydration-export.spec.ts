@@ -15,7 +15,15 @@ function representativeRoutes(): string[] {
   const manifest = JSON.parse(
     readFileSync(resolve(dist, '.well-known/attndio-discovery.json'), 'utf8'),
   ) as { pages: DiscoveryPage[] };
-  const routes = new Set(['/en', '/en/features', '/en/browse', '/en/legal/privacy']);
+  const routes = new Set([
+    '/en',
+    '/en/features',
+    '/en/browse',
+    '/en/legal/privacy',
+    // Query-dependent results must appear after mount without changing the
+    // prerendered markup during hydration.
+    '/en/browse/search?q=Play%20Tester',
+  ]);
   const localized = manifest.pages.find((page) => page.document && page.document.locale !== 'en');
   if (localized) routes.add(new URL(localized.url).pathname);
   for (const kind of ['queue', 'event', 'organization'] as const) {
