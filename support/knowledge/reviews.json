@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "1788e6a15eaeef14b032edd829143ea1cc3d4dcb6ec985b5b1c61ed80354fe51",
-    "note": "Final review of the tab-scope tightening, selected-tab navigation to root, pending-pin removal, entitlement cache on failure, and explicit GOOGLE_MAPS_BILLING_ENABLED in production/preview profiles. Firebase remains Spark; map uses attndio-maps."
+    "revision": "0214081b9b4e976f62d3050063febfbf31912f21ddc316a08ad756dbfd6049ea",
+    "note": "Release metadata only: Android versionCode bumped to 9 for the final Play AAB after the review fixes; no product behavior changed."
   }
 }
