@@ -231,10 +231,10 @@ npm run play:store-bundle -- <.aab> "<release name>"  # upload AAB draft
 ```
 
 Release notes are localized for all 43 listing languages, not only en-US.
-The current closed-testing release is `1.0.0 (6)` (R8, 28.4 MB new install) and
+The current closed-testing release is `1.0.0 (7)` (R8, same EAS upload key) and
 is in Google review. Internal testing still points at `1.0.0 (4)` until it is
-updated. The release APK was smoke-tested on the emulator; the AAB was signed
-with the same EAS upload key as the earlier builds.
+updated. The AAB was built from production configuration; the earlier release
+APK was smoke-tested on the emulator.
 
 `play:store-upload` uses the Google Play Developer API and needs
 `.tmp/play-service-account.json` (service account
@@ -269,9 +269,9 @@ the next `build:web`.
    `https://play.google.com/apps/internaltest/4700172436097601672`. Tester list:
    `vartan.bg@gmail.com` and `tester.vasya.pupkin@gmail.com`; temporary app name
    `com.tanches.attndio (unreviewed)` is expected until Play reviews the app.
-2. Closed testing: `1.0.0 (6)` is live for selected testers; 178 countries and
-   `crossindie-testers@googlegroups.com` are attached (tester-group change in
-   review). The link is
+2. Closed testing: `1.0.0 (7)` is live for selected testers; 178 countries and
+   `crossindie-testers@googlegroups.com` plus `attndio@googlegroups.com`
+   (`https://groups.google.com/g/attndio`) are attached. The link is
    `https://play.google.com/apps/testing/com.tanches.attndio` for group members.
    This personal developer account needs **12 testers opted in for 14 days**
    before production access. Testers must join the Google Group before opening

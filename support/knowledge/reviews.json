@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "a1d91ffb377e2ba476d55e165640e39ad867523d3fe431f21b8ad9198fe992da",
-    "note": "Hydration-only fix on the new browse search page: query-dependent results now appear after mount; search matching and country-first ordering are unchanged. E2E coverage extended."
+    "revision": "86c9260a3257e807752213e6c119e428a7a8c60edcadf7a70dfc17954d258f40",
+    "note": "Android versionCode 7 production build shipped to Play closed testing; app behavior and knowledge guides are unchanged. Docs record the new release and tester group."
   }
 }
