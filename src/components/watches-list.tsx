@@ -263,15 +263,6 @@ export function WatchesList() {
               />
             </>
           )}
-          <ThemedText type="small" themeColor="textSecondary">
-            {t('alerts.placesHint')}
-          </ThemedText>
-          <Button
-            title={t('alerts.openPlaces')}
-            variant="ghost"
-            href={lhref('/my')}
-            style={styles.upgrade}
-          />
         </>
       )}
     </RefreshableScrollView>

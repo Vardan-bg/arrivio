@@ -145,7 +145,6 @@ describe('WatchesList (alerts tab)', () => {
 
     expect(await findByText('freedSlots.locked')).toBeTruthy();
     expect(getByText('freedSlots.noWatches')).toBeTruthy();
-    expect(getByText('alerts.placesHint')).toBeTruthy();
     expect(queryByText(/freedSlots\.quota/)).toBeNull();
   });
 });

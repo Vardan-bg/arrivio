@@ -2161,10 +2161,6 @@
     "emptyPast": "No past bookings or events yet.",
     "emptyFilter": "Nothing here yet."
   },
-  "alerts": {
-    "placesHint": "Queue tickets and bookings are in My places.",
-    "openPlaces": "Open My places"
-  },
   "payment": {
     "title": "Payment",
     "processing": "Confirming your payment…",
