@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { Pressable } from '@/components/ui/pressable';
 import { Spacing } from '@/constants/theme';
+import { useTabBadges } from '@/hooks/use-tab-badges';
 import { useTheme } from '@/hooks/use-theme';
 import { activeTabKey, type AppTabItem } from '@/lib/app-tabs';
 import { lhref } from '@/lib/i18n/href';
@@ -30,6 +31,10 @@ export function BottomTabs({ tabs, testID = 'bottom-tabs' }: BottomTabsProps) {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const selectedKey = activeTabKey(pathname, tabs);
+  const badges = useTabBadges({
+    places: tabs.some((tab) => tab.key === 'places'),
+    alerts: tabs.some((tab) => tab.key === 'alerts'),
+  });
   // Prefer the locale in the current URL, not the (possibly not-yet-synced)
   // UI locale, so a tab press cannot switch the visitor back to English.
   const localeSegment = pathname.split('/')[1];
@@ -86,6 +91,18 @@ export function BottomTabs({ tabs, testID = 'bottom-tabs' }: BottomTabsProps) {
                       strokeWidth={selected ? 2.3 : 1.9}
                       color={selected ? theme.primary : theme.textSecondary}
                     />
+                    {((tab.key === 'places' && badges.places) ||
+                      (tab.key === 'alerts' && badges.alerts)) ? (
+                      <View
+                        testID={`${tab.key}-dot`}
+                        accessible={false}
+                        pointerEvents="none"
+                        style={[
+                          styles.dot,
+                          { backgroundColor: theme.danger, borderColor: theme.background },
+                        ]}
+                      />
+                    ) : null}
                   </View>
                   <ThemedText
                     numberOfLines={1}
@@ -132,6 +149,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 14,
     overflow: 'hidden',
+  },
+  dot: {
+    position: 'absolute',
+    top: 3,
+    right: 9,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    borderWidth: 1.5,
   },
   label: {
     fontSize: 11,

@@ -297,7 +297,7 @@ describe('regional subscription screen', () => {
     const view = await render(<AccountSubscriptionScreen />);
     expect(await view.findByText('Shared region picker')).toBeTruthy();
     expect(
-      view.getByText('Choose your city or area to complete your profile before subscribing.'),
+      view.getByText('Choose your country and city to complete your profile before subscribing.'),
     ).toBeTruthy();
     await fireEvent.press(view.getByLabelText('Upgrade to Premium'));
     expect(mockPaySubscription).not.toHaveBeenCalled();

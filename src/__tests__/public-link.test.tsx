@@ -5,10 +5,10 @@ import { router } from 'expo-router';
 import { PublicLink } from '@/components/public-link';
 
 // babel-jest hoists this above the imports, so `router` below is the mock.
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), dismissTo: jest.fn() } }));
 
 const push = router.push as unknown as jest.Mock;
-const replace = router.replace as unknown as jest.Mock;
+const dismissTo = router.dismissTo as unknown as jest.Mock;
 const ORIGINAL_OS = Platform.OS;
 
 type AnchorJson = {
@@ -20,7 +20,7 @@ type ModifierClick = { preventDefault: () => void; metaKey?: boolean; button?: n
 describe('PublicLink', () => {
   afterEach(() => {
     push.mockClear();
-    replace.mockClear();
+    dismissTo.mockClear();
     Platform.OS = ORIGINAL_OS;
   });
 
@@ -67,7 +67,7 @@ describe('PublicLink', () => {
     expect(push).toHaveBeenCalledWith('/en/queues/9');
   });
 
-  it('replaces history when replace is set (header logo → home)', async () => {
+  it('pops to the target when replace is set (header logo → home)', async () => {
     Platform.OS = 'ios';
     const tree = await render(
       <PublicLink href="/en" label="attnd.io" replace>
@@ -75,7 +75,7 @@ describe('PublicLink', () => {
       </PublicLink>,
     );
     fireEvent.press(tree.getByLabelText('attnd.io'));
-    expect(replace).toHaveBeenCalledWith('/en');
+    expect(dismissTo).toHaveBeenCalledWith('/en');
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -91,7 +91,7 @@ describe('PublicLink', () => {
     expect(json.props.href).toBe('/en');
     expect(json.props['aria-label']).toBeUndefined();
     json.props.onClick({ preventDefault: jest.fn() });
-    expect(replace).toHaveBeenCalledWith('/en');
+    expect(dismissTo).toHaveBeenCalledWith('/en');
     expect(push).not.toHaveBeenCalled();
   });
 });

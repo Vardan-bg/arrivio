@@ -398,8 +398,12 @@ describe('shared selected region and change notification', () => {
       expect(await view.findByText(/Current location is unavailable on this page/)).toBeTruthy();
       expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
       expect(setAccountRegion).not.toHaveBeenCalled();
-      await fireEvent.press(view.getByText('Choose on map'));
-      await fireEvent.press(view.getByText('Use Paris area'));
+      await fireEvent.press(view.getByText('Choose country and city'));
+      await fireEvent.press(view.getByTestId('location-country-field'));
+      await fireEvent.press(view.getByTestId('location-country-FR'));
+      await fireEvent.press(view.getByTestId('location-city-field'));
+      await fireEvent.press(view.getByTestId('location-city-Paris'));
+      await fireEvent.press(view.getByText('Use this location'));
       await waitFor(() => expect(view.queryByTestId('region-confirmation')).toBeNull());
     } finally {
       os.restore();
@@ -408,13 +412,13 @@ describe('shared selected region and change notification', () => {
     }
   });
 
-  it('scrolls all dialog content together in map and list modes', async () => {
+  it('keeps map and country/city selection in one scrolling sheet', async () => {
     const view = await render(
       <LocationProvider>
         <LocationChip startOnMap />
       </LocationProvider>,
     );
-    await fireEvent.press(await view.findByText('Germany'));
+    await fireEvent.press(await view.findByText('Germany / Berlin'));
     const scroll = view.getByTestId('location-dialog-scroll');
     const expectInsideScroll = (node: typeof scroll) => {
       let parent = node.parent;
@@ -422,12 +426,18 @@ describe('shared selected region and change notification', () => {
       expect(parent).toBe(scroll);
     };
     expect(view.getAllByTestId('location-dialog-scroll')).toHaveLength(1);
-    expectInsideScroll(view.getByText('Choose location'));
-    expectInsideScroll(view.getByText('Use my current location'));
+    expectInsideScroll(view.getByText('Choose country and city'));
     expectInsideScroll(view.getByText('Use Paris area'));
+
     await fireEvent.press(view.getByText('Choose country and city'));
+    expectInsideScroll(view.getByText('Country'));
+    expectInsideScroll(view.getByText('City'));
+    expectInsideScroll(view.getByText('Use this location'));
+
+    await fireEvent.press(view.getByTestId('location-country-field'));
     expect(view.getAllByTestId('location-dialog-scroll')).toHaveLength(1);
-    expectInsideScroll(view.getByText('Berlin'));
+    expectInsideScroll(view.getByLabelText('Search countries'));
+    expectInsideScroll(view.getByText('France'));
     expectInsideScroll(view.getByText('Back'));
   });
 
@@ -440,7 +450,7 @@ describe('shared selected region and change notification', () => {
         <LocationChip />
       </LocationProvider>,
     );
-    await fireEvent.press(await view.findByText('Germany'));
+    await fireEvent.press(await view.findByText('Germany / Berlin'));
     await fireEvent.press(view.getByText('Use my current location'));
     expect(await view.findByText(/Location access is blocked/)).toBeTruthy();
     expect(view.getByText('Choose location')).toBeTruthy();
@@ -453,7 +463,7 @@ describe('shared selected region and change notification', () => {
     ]);
     await fireEvent.press(view.getByText('Use my current location'));
     await waitFor(() => expect(view.queryByText('Choose location')).toBeNull());
-    expect(view.getByText('Armenia')).toBeTruthy();
+    expect(view.getByText('Armenia / Yerevan')).toBeTruthy();
   });
 
   it('reuses a fresh IP cache and refreshes an expired one', async () => {
@@ -520,6 +530,7 @@ describe('shared selected region and change notification', () => {
     );
     expect(await view.findByTestId('region-confirmation')).toBeTruthy();
     expect(setAccountRegion).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByText('Choose country and city'));
     await fireEvent.press(view.getByText('Choose on map'));
     await fireEvent.press(view.getByText('Use Paris area'));
     await waitFor(() =>

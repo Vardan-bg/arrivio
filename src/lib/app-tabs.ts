@@ -69,20 +69,57 @@ export function pathWithoutLocale(pathname: string): string {
   return parts.length > 0 ? `/${parts.join('/')}` : '/';
 }
 
+/** Paths that render without the app tab bar even for a signed-in account. */
+const NO_TABS_PREFIXES = ['/operator', '/monitor', '/admin', '/verify', '/embed'];
+const AUTH_PATH = /(\/(?:sign-in|sign-up|register|oauth-callback|forgot-password|reset-password))(?:\/|$)/;
+
+function matchesPrefix(path: string, prefix: string): boolean {
+  return path === prefix || path.startsWith(`${prefix}/`);
+}
+
 /**
- * Which tab set owns this pathname. Returns null for every non-root screen, so
- * the bar disappears on details, forms and action pages.
+ * Which tab set owns this pathname. The bar stays on every signed-in surface
+ * (details and forms included); only focused workspaces, auth screens and the
+ * Operations Room hide it. The exceptions are deliberate: operator/monitor are
+ * full-screen consoles and the Operations Room already owns its own navigation.
  */
 export function tabScopeForPath(pathname: string): TabScope | null {
   const path = pathWithoutLocale(pathname);
-  if (USER_TABS.some((tab) => tab.path === path)) return 'user';
-  if (OWNER_TABS.some((tab) => tab.path === path)) return 'owner';
-  return null;
+  if (NO_TABS_PREFIXES.some((prefix) => matchesPrefix(path, prefix))) return null;
+  if (AUTH_PATH.test(path)) return null;
+  if (/^\/owner\/queues\/[^/]+\/operations(?:\/|$)/.test(path)) return null;
+  if (path === '/owner' || path.startsWith('/owner/')) return 'owner';
+  return 'user';
 }
+
+/** True on a primary destination, where a back chevron makes no sense. */
+export function isTabRoot(pathname: string): boolean {
+  const path = pathWithoutLocale(pathname);
+  return (
+    path === '/' || [...USER_TABS, ...OWNER_TABS].some((tab) => tab.path === path)
+  );
+}
+
+/** Discover/browse surfaces that belong under the Explore tab. */
+const EXPLORE_PREFIXES = ['/browse', '/queues', '/org', '/events', '/news'];
 
 export function activeTabKey(pathname: string, tabs: AppTabItem[]): AppTabKey | null {
   const path = pathWithoutLocale(pathname);
-  return tabs.find((tab) => tab.path === path)?.key ?? null;
+  let best: AppTabItem | null = null;
+  for (const tab of tabs) {
+    if (tab.path === '/') {
+      if (path === '/') best = tab;
+      continue;
+    }
+    if (matchesPrefix(path, tab.path) && (!best || tab.path.length > best.path.length)) {
+      best = tab;
+    }
+  }
+  if (best) return best.key;
+  if (tabs.some((tab) => tab.key === 'explore') && EXPLORE_PREFIXES.some((p) => matchesPrefix(path, p))) {
+    return 'explore';
+  }
+  return null;
 }
 
 /**

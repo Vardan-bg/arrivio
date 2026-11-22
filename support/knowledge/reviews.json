@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guides": {
     "create-booking-or-event": {
-      "revision": "9f8dfceff3b9bf1801789837ae9087ed578d4040afce90a485b4ee92aeee17de",
-      "note": "Verified create-entry links and owner queue cards retain destinations. Creation, adding the owner role, solo service setup and activation still execute explicit actions."
+      "revision": "a0ebc58eedd6165fdf538d907d27b053db5c568ede8e9486b138ab064662d3ac",
+      "note": "No impact: owner address creation and Find coordinates are unchanged; the map is available again through the separate attndio-maps project."
     },
     "find-management-page": {
       "revision": "dd0fa5336226eec991bb03917ad60657d921cb2cdd1efd67be8d8127f8c3d35c",
@@ -23,19 +23,19 @@
     },
     "book-a-ticket": {
       "revision": "83e94d07b756a5b26ce6f73cd54d504c488644cded73e97015ad2503413b0735",
-      "note": "Verified Book now links to the locale-specific booking form; service/date/time selection, final booking submission and post-success redirect are unchanged."
+      "note": "No impact: service, date, time and final booking steps are unchanged; My places and Alerts only changed their post-booking listing scope."
     },
     "app-overview": {
-      "revision": "495e05b88affe03397b78553289deb0df2e68234ecd89c7a7de898495806341c",
-      "note": "Updated the overview for home name search, country-first cross-country results and country-scoped category/browse feeds; service cards are now described in Browse and search, not the home feed."
+      "revision": "a84e9594f6c0a53350ca5f2d05047afd7db8cecabc38fc13cf66d0572fddb757",
+      "note": "Verified My places no longer shows the Alerts shortcut; the map is enabled again via the separate attndio-maps project and the country/city picker remains."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "dfe5431e840e38175b6151bae1c2c31aebcd690ccfee05f54e0ed3072c9d4eb4",
-      "note": "No impact: role dashboards, owner/operator workspaces and role switching are unchanged; en.json only gained home search, category toggle and social sign-up hint labels."
+      "revision": "3f6d04d32468f21a2f167a785fb770fd0890b7e72431915aea22ff02d0471bbb",
+      "note": "No impact: role dashboards, switching and operator flows are unchanged."
     },
     "account-and-booking": {
       "revision": "da75901b28433c0e7cc443b1c91de491c0f76b841287e04d8c90913d26c5c14a",
@@ -46,16 +46,16 @@
       "note": "No impact: password reset/change flows and social passwordless guidance are unchanged; the sign-in screen only maps a social attempt with no account to a create-account message."
     },
     "cancel-booking": {
-      "revision": "bce7a6a4987586eb5a0cd3ef0a76cdb231e1e760a04ad77ee93bcfce3aa342cc",
-      "note": "Verified queue ticket cancellation and My places cancellation still call their mutation handlers; card details and Manage are sibling links, avoiding nested interactive anchors."
+      "revision": "88f8e78093541163bdc6180e506669fd51441ea066cfbd968152ff8f80c9d326",
+      "note": "No impact: Cancel booking remains on the queue page and booking/event entries in My places; removing the My places Alerts shortcut does not affect cancellation."
     },
     "find-my-bookings": {
-      "revision": "b3c49c03d32123c6da9064f1a828d9315fa11175be912925586671802201f0e4",
-      "note": "No impact: My places, ticket and event filters and the queue-page ticket lookup are unchanged; the home gained search and country-scoped popular events only."
+      "revision": "4686b40eab2e03ed2666944b24dea652768ba94652f7a9a3d8e2fab45c8aa985",
+      "note": "No impact: My places still shows bookings and events with the past toggle; the removed Alerts shortcut was only a link, and freed-slot alerts remain on the Alerts tab."
     },
     "pricing-and-plans": {
-      "revision": "c426a67c5fff25fb27e0fb4963c5d7b5ca4cca2fc37535f47df43db7b66cb113",
-      "note": "Reviewed the public Pricing page against subscription_plans: Free has 1 active queue, basic booking, manual verification and CSV guest import; Premium is the owner plan and is marketed as Business; Personal and Pro are customer plans. Added the public page as a source and clarified that regional prices remain in the signed-in Subscription page."
+      "revision": "f7b5a232f4b0cdb872744a6615dd3a14139679f70dd810276635caaffa332109",
+      "note": "No semantic change: the country/city lists remain primary, the map stays build-dependent, and the location prompt now uses a full-width button plus a clearer country/city label."
     },
     "support-language": {
       "revision": "b3d8309f67c1f080bc9516eeca64d6c1852edd35bbd157c48fd11b0b90e83ced",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "86c9260a3257e807752213e6c119e428a7a8c60edcadf7a70dfc17954d258f40",
-    "note": "Android versionCode 7 production build shipped to Play closed testing; app behavior and knowledge guides are unchanged. Docs record the new release and tester group."
+    "revision": "580b55d3bc3b876a1a6fb0c4de2ef3a3e4fe0c5b0444bf8a1b038b1322664b9c",
+    "note": "Final review: My places shows only bookings/events, Alerts only freed-slot alerts with per-tab dots; signed-in bottom tabs persist except focused consoles/Operations Room/auth; country/city picker with optional Android map in the separate attndio-maps project (Firebase Spark), center/remove-pin controls, logo home without a back arrow."
   }
 }

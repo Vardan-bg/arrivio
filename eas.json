@@ -34,6 +34,17 @@
       "android": {
         "buildType": "apk"
       }
+    },
+    "android-apk": {
+      "distribution": "internal",
+      "environment": "production",
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "GOOGLE_MAPS_BILLING_ENABLED": "true"
+      },
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {

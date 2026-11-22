@@ -12,8 +12,10 @@ import { router } from 'expo-router';
  * content instead (the chip/card `ThemedView`), as `EventCard`/`ServiceCard` do,
  * so both platforms look the same.
  *
- * `replace` mirrors `router.replace` for links that must not stack history
- * (the header logo's "go home").
+ * `replace` is for links that must not stack history (the header logo's
+ * "go home"): it pops back to the target when that screen is already in the
+ * stack and falls back to replacing the current route otherwise. The screen
+ * left behind therefore has no back entry either way.
  */
 export function PublicLink({
   href,
@@ -31,7 +33,7 @@ export function PublicLink({
 }) {
   const navigate = () => {
     onPress?.();
-    if (replace) router.replace(href as never);
+    if (replace) router.dismissTo(href as never);
     else router.push(href as never);
   };
   if (Platform.OS === 'web') {

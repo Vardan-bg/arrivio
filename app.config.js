@@ -28,11 +28,16 @@ function resolveGoogleServicesFile() {
   return target;
 }
 
-// Google Maps SDK key (react-native-maps). Free for native map display;
-// restricted by app package + SHA-1 (and iOS bundle id) in Google Cloud. Passed
-// to Android (required) and to iOS (only used if the Google provider is
-// selected — iOS defaults to Apple Maps). Build time: GOOGLE_MAPS_API_KEY.
+// Google Maps SDK key (react-native-maps). The Android Maps SDK requires a
+// Cloud Billing account (Blaze). Attndio uses a separate billed maps project
+// (`attndio-maps`) so the Firebase project can stay on Spark;
+// GOOGLE_MAPS_BILLING_ENABLED must be true for builds that include the map.
+// Restricted by app package + SHA-1 (and iOS bundle id) in Google Cloud.
+// Passed to Android (required) and to iOS (only used if the Google provider is
+// selected — iOS defaults to Apple Maps and needs no billing). Build time:
+// GOOGLE_MAPS_API_KEY.
 const googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY;
+const googleMapsBillingEnabled = process.env.GOOGLE_MAPS_BILLING_ENABLED === 'true';
 
 // Local development and internal preview builds may use HTTP LAN/Tailscale APIs.
 // Store builds retain Android's HTTPS-only default.
@@ -56,6 +61,12 @@ const sentryPlugin = [
 
 module.exports = ({ config }) => ({
   ...config,
+  extra: {
+    ...config.extra,
+    // Read by `src/lib/maps.ts`: without a key and billing the Android map
+    // would render black. Default off keeps the project on the free plan.
+    mapsEnabled: Boolean(googleMapsApiKey) && googleMapsBillingEnabled,
+  },
   plugins: [
     ...(config.plugins ?? []),
     './plugins/with-optional-screen-portrait',

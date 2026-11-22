@@ -1,6 +1,6 @@
 import { Pressable } from '@/components/ui/pressable';
 import { lhref } from '@/lib/i18n/href';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -17,49 +17,35 @@ import { useBottomTabsContentInset } from '@/hooks/use-bottom-tabs-content-inset
 import { useRecordsView } from '@/hooks/use-records-view';
 import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { getMyPlaces, type Place, type PlaceAction, type PlaceKind } from '@/lib/api/places';
+import { getMyPlaces, type Place, type PlaceAction } from '@/lib/api/places';
 import { cancelTicket } from '@/lib/api/tickets';
 import { cancelAttendanceRegistration } from '@/lib/api/attendance';
-import { claimFreedSlot, removeSlotWatch } from '@/lib/api/freed-slots';
 import { formatDateTime } from '@/lib/datetime';
 import { getCurrentLocale } from '@/lib/i18n/current';
 
-type PlaceFilter = 'all' | PlaceKind;
+type PlaceFilter = 'all' | 'booking' | 'event';
 
-const FILTERS: PlaceFilter[] = ['all', 'booking', 'event', 'watch'];
+const FILTERS: PlaceFilter[] = ['all', 'booking', 'event'];
 const FILTER_LABEL: Record<PlaceFilter, string> = {
   all: 'places.all',
   booking: 'places.bookings',
   event: 'places.events',
-  watch: 'places.alerts',
 };
 
-/** m:ss left until (or since) an instant — drives the offer countdown. */
-function remainingLabel(expiresAt: string, now: number): string {
-  const ms = Math.max(0, new Date(expiresAt).getTime() - now);
-  return `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
-}
-
-/** Navigation target for one entry: its queue, event page, or watch screen. */
+/** Navigation target for one entry: its queue or event page. */
 function pathFor(place: Place): string {
   if (place.kind === 'event' && place.occurrenceId) {
     return `${lhref('/events/')}${place.occurrenceId}`;
-  }
-  if (place.kind === 'watch') {
-    const params = [place.assignmentId ? `assignment=${place.assignmentId}` : '', 'mode=claim']
-      .filter(Boolean)
-      .join('&');
-    return `${lhref('/queues/')}${place.queueId}/watch?${params}`;
   }
   return `${lhref('/queues/')}${place.queueId}`;
 }
 
 /**
- * "My places" (J5) — the single account overview: every booking, upcoming
- * attendance registration and freed-slot alert, unified in one ordered list and
- * filtered by type. It replaces the separate My and Alerts home tabs. Data comes
- * from the aggregate `GET /api/me/places`; each entry offers at most two actions
- * chosen by state, and the whole card navigates to its queue/event/watch.
+ * "My places" (J5) — the account's bookings and event registrations in one
+ * ordered list, filtered by type, with past entries behind a toggle. Freed-slot
+ * watches live only on the Alerts tab; the aggregate response may still include
+ * them, so this screen deliberately drops `kind === 'watch'` to avoid listing
+ * the same record in two tabs.
  */
 export function MyPlacesList({ locale }: { locale?: string }) {
   const { t } = useTranslation();
@@ -73,16 +59,7 @@ export function MyPlacesList({ locale }: { locale?: string }) {
   const [view, setView] = useRecordsView('recordsView.myPlaces');
   const [showPast, setShowPast] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [nowTick, setNowTick] = useState(() => Date.now());
   const activeLocale = locale ?? getCurrentLocale();
-
-  // Tick every second only while an offer is live, so its claim countdown runs.
-  const anyOffer = places.some((place) => place.offer);
-  useEffect(() => {
-    if (!anyOffer) return;
-    const timer = setInterval(() => setNowTick(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [anyOffer]);
 
   const load = useCallback(
     async (silent = false) => {
@@ -122,14 +99,10 @@ export function MyPlacesList({ locale }: { locale?: string }) {
     setBusyId(place.id);
     setError(null);
     try {
-      if (action === 'claim' && place.offer) {
-        await claimFreedSlot(place.offer.id);
-      } else if (place.kind === 'booking') {
+      if (place.kind === 'booking') {
         await cancelTicket(place.sourceId);
       } else if (place.kind === 'event') {
         await cancelAttendanceRegistration(place.sourceId);
-      } else if (place.kind === 'watch') {
-        await removeSlotWatch(place.queueId, place.assignmentId);
       }
       await load(true);
     } catch (e) {
@@ -140,36 +113,26 @@ export function MyPlacesList({ locale }: { locale?: string }) {
     }
   }
 
-  function actionLabel(place: Place, action: PlaceAction): string {
-    if (action === 'claim') return t('places.claim');
-    if (action === 'manage') return t('places.manage');
-    if (place.kind === 'watch') return t('places.remove');
+  function actionLabel(place: Place): string {
     if (place.kind === 'event') return t('attendance.cancelRsvp');
     return t('queue.cancelBooking');
   }
 
   function actionVariant(action: PlaceAction): ButtonVariant {
-    if (action === 'claim') return 'primary';
-    if (action === 'cancel') return 'danger';
-    return 'secondary';
+    return action === 'cancel' ? 'danger' : 'secondary';
   }
 
   function statusLabel(place: Place): string {
     if (place.kind === 'booking') return t(`queue.ticketStatus.${place.status}`);
-    if (place.kind === 'event') return t(`attendance.rsvp.${place.status}`);
-    if (place.status === 'ready') return t('freedSlots.alertReady');
-    if (place.status === 'missed') return t('freedSlots.alertMissed');
-    return t('freedSlots.alertWaiting');
+    return t(`attendance.rsvp.${place.status}`);
   }
 
   function timeLabel(place: Place): string | null {
-    if (place.kind === 'watch') {
-      return `${formatDateTime(place.startsAt!, activeLocale)} → ${formatDateTime(place.endsAt!, activeLocale)}`;
-    }
     return place.startsAt ? formatDateTime(place.startsAt, activeLocale) : null;
   }
 
-  const byKind = places.filter((place) => filter === 'all' || place.kind === filter);
+  const visiblePlaces = places.filter((place) => place.kind !== 'watch');
+  const byKind = visiblePlaces.filter((place) => filter === 'all' || place.kind === filter);
   const archivedCount = byKind.filter((place) => place.archived).length;
   const shown = byKind.filter((place) => (showPast ? place.archived : !place.archived));
 
@@ -221,10 +184,7 @@ export function MyPlacesList({ locale }: { locale?: string }) {
               <ThemedView key={place.id} style={[styles.card, { borderColor: theme.border }]}>
                 <Pressable href={pathFor(place)} style={{ gap: Spacing.one }}>
                   <View style={styles.titleRow}>
-                    <ThemedText type="smallBold">
-                      {place.title}
-                      {place.watch?.assignmentName ? ` — ${place.watch.assignmentName}` : ''}
-                    </ThemedText>
+                    <ThemedText type="smallBold">{place.title}</ThemedText>
                     {place.reminder && <Bell size={14} color={theme.textSecondary} />}
                   </View>
                   {place.organizationName && (
@@ -249,20 +209,13 @@ export function MyPlacesList({ locale }: { locale?: string }) {
                   <ThemedText type="small" themeColor="textSecondary">
                     {statusLabel(place)}
                   </ThemedText>
-                  {place.offer && (
-                    <ThemedText type="smallBold" style={{ color: theme.premium }}>
-                      {t('freedSlots.offerTimer', {
-                        time: remainingLabel(place.offer.expiresAt, nowTick),
-                      })}
-                    </ThemedText>
-                  )}
                 </Pressable>
                 {place.actions.length > 0 && (
                   <View style={styles.actionRow}>
                     {place.actions.map((action) => (
                       <Button
                         key={action}
-                        title={actionLabel(place, action)}
+                        title={actionLabel(place)}
                         variant={actionVariant(action)}
                         disabled={busyId === place.id}
                         href={action === "manage" ? pathFor(place) : undefined}

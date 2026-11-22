@@ -15,6 +15,10 @@ jest.mock('react-native-safe-area-context', () => ({
 
 jest.mock('@/hooks/use-theme', () => ({ useTheme: jest.fn() }));
 
+jest.mock('@/hooks/use-tab-badges', () => ({
+  useTabBadges: jest.fn(() => ({ places: false, alerts: false })),
+}));
+
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) =>
@@ -44,6 +48,9 @@ describe('BottomTabs', () => {
     mockRouter().replace.mockClear();
     setPathname('/en');
     jest.requireMock('@/hooks/use-theme').useTheme.mockReturnValue(Colors.light);
+    jest
+      .requireMock('@/hooks/use-tab-badges')
+      .useTabBadges.mockReturnValue({ places: false, alerts: false });
   });
 
   it('renders the user set with the current route selected', async () => {
@@ -86,11 +93,21 @@ describe('BottomTabs', () => {
     expect(getByRole('tab', { name: 'More', selected: false })).toBeVisible();
   });
 
-  it('leaves every owner tab unselected on a detail route', async () => {
+  it('keeps the nearest owner tab selected on a detail route', async () => {
     setPathname('/en/owner/webhooks');
     const { getByRole } = await render(<BottomTabs tabs={OWNER_TABS} testID="owner-tabs" />);
 
-    expect(getByRole('tab', { name: 'Overview', selected: false })).toBeVisible();
+    expect(getByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
     expect(getByRole('tab', { name: 'Queues', selected: false })).toBeVisible();
+  });
+
+  it('shows a dot on the tab that has a non-past update', async () => {
+    jest
+      .requireMock('@/hooks/use-tab-badges')
+      .useTabBadges.mockReturnValue({ places: true, alerts: true });
+    const { getByTestId } = await render(<BottomTabs tabs={USER_TABS} testID="user-tabs" />);
+
+    expect(getByTestId('places-dot')).toBeVisible();
+    expect(getByTestId('alerts-dot')).toBeVisible();
   });
 });

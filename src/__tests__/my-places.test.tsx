@@ -25,15 +25,10 @@ jest.mock('@/lib/i18n/href', () => ({ lhref: () => '/' }));
 jest.mock('@/lib/api/places', () => ({ getMyPlaces: jest.fn() }));
 jest.mock('@/lib/api/tickets', () => ({ cancelTicket: jest.fn() }));
 jest.mock('@/lib/api/attendance', () => ({ cancelAttendanceRegistration: jest.fn() }));
-jest.mock('@/lib/api/freed-slots', () => ({
-  claimFreedSlot: jest.fn(),
-  removeSlotWatch: jest.fn(),
-}));
 
 const placesApi = () => jest.requireMock('@/lib/api/places');
 const ticketsApi = () => jest.requireMock('@/lib/api/tickets');
 const attendanceApi = () => jest.requireMock('@/lib/api/attendance');
-const freedApi = () => jest.requireMock('@/lib/api/freed-slots');
 
 function booking(over: Partial<Place> = {}): Place {
   return {
@@ -113,14 +108,12 @@ function watch(over: Partial<Place> = {}): Place {
   };
 }
 
-describe('MyPlacesList (unified My Places tab)', () => {
+describe('MyPlacesList (bookings and events)', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     placesApi().getMyPlaces.mockResolvedValue([]);
     ticketsApi().cancelTicket.mockResolvedValue(undefined);
     attendanceApi().cancelAttendanceRegistration.mockResolvedValue(undefined);
-    freedApi().claimFreedSlot.mockResolvedValue(undefined);
-    freedApi().removeSlotWatch.mockResolvedValue(undefined);
   });
   afterEach(() => {
     jest.runOnlyPendingTimers();
@@ -137,38 +130,27 @@ describe('MyPlacesList (unified My Places tab)', () => {
     return result;
   }
 
-  it('shows bookings, events and alerts in one list, filtered by type', async () => {
-    placesApi().getMyPlaces.mockResolvedValue([booking(), event(), watch()]);
+  it('shows bookings and events in one list, filtered by type', async () => {
+    placesApi().getMyPlaces.mockResolvedValue([booking(), event()]);
     const { getByText, queryByText } = await renderPlaces();
 
     expect(getByText('Clinic')).toBeTruthy();
     expect(getByText('Jazz Night')).toBeTruthy();
-    expect(getByText('Bank — Teller')).toBeTruthy();
 
-    // Filter to bookings: the other kinds are hidden.
+    // Filter to bookings: events are hidden.
     await act(async () => {
       fireEvent.press(getByText('places.bookings'));
     });
     expect(queryByText('Jazz Night')).toBeNull();
-    expect(queryByText('Bank — Teller')).toBeNull();
     expect(getByText('Clinic')).toBeTruthy();
   });
 
-  it('claims a freed-slot offer from the entry', async () => {
-    placesApi().getMyPlaces.mockResolvedValue([
-      watch({
-        status: 'ready',
-        offer: { id: 'offer1', slotStart: null, expiresAt: '2026-11-02T10:00:00.000Z', auto: false },
-        actions: ['claim', 'manage'],
-      }),
-    ]);
-    const { getByText } = await renderPlaces();
+  it('does not list freed-slot alerts in My places', async () => {
+    placesApi().getMyPlaces.mockResolvedValue([booking(), watch()]);
+    const { getByText, queryByText } = await renderPlaces();
 
-    await act(async () => {
-      fireEvent.press(getByText('places.claim'));
-      await Promise.resolve();
-    });
-    expect(freedApi().claimFreedSlot).toHaveBeenCalledWith('offer1');
+    expect(getByText('Clinic')).toBeTruthy();
+    expect(queryByText('Bank')).toBeNull();
   });
 
   it('cancels a booking from the entry', async () => {

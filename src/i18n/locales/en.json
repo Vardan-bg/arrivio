@@ -1300,10 +1300,14 @@
     "gpsError": "Could not get GPS position.",
     "notSupported": "Geolocation not supported.",
     "hint": "Open the map to pick your location and load the address.",
-    "mapHint": "Click on the map to drop a pin, then press the button to load the address.",
+    "mapHint": "Tap the map to drop a pin, or pan and place it at the center. Then load the address.",
+    "useCenter": "Place pin at map center",
+    "removePin": "Remove pin",
     "apply": "Use this location",
     "centering": "Locating you…",
-    "lookupFailed": "Could not load this location. Your address has not changed; try again or enter it manually."
+    "lookupFailed": "Could not load this location. Your address has not changed; try again or enter it manually.",
+    "unavailable": "The map is not available in this build. Choose a country and city instead.",
+    "blankHint": "If the map stays blank, go back and choose your country and city instead."
   },
   "days": {
     "mon": "Mon",
@@ -1963,11 +1967,20 @@
     "confirmSuggestion": "Your approximate region is {{region}}. Confirm it, use your location or choose another area. A street address is not needed.",
     "confirmMissing": "We could not detect your region. Use your location or choose your city or area on the map. Public listings are available while you choose.",
     "confirm": "Use this region",
-    "regionHint": "Your IP can suggest an approximate region. Correct it by choosing your city or area. A street address is not needed.",
+    "regionHint": "Your IP can suggest an approximate region. Correct it by choosing your country and city. A street address is not needed.",
     "notSelected": "No region selected",
     "chooseOnMap": "Choose on map",
     "chooseFromList": "Choose country and city",
     "choose": "Choose location",
+    "country": "Country",
+    "city": "City",
+    "chooseCountry": "Choose country",
+    "chooseCity": "Choose city",
+    "searchCountries": "Search countries",
+    "searchCities": "Search cities or areas",
+    "useCity": "Use \"{{city}}\"",
+    "citySuggestions": "Cities are suggestions — type another city or pick on the map.",
+    "apply": "Use this location",
     "current": "Current location",
     "useGps": "Use my current location",
     "gpsError": {
@@ -1976,10 +1989,10 @@
       "unavailable": "We could not determine your location. Try again or choose your country and city."
     },
     "setupTitle": "Choose your location",
-    "setupSuggestion": "Is {{region}} your location? Confirm it or choose your city or area to set up event filters, maps and recommendations. A street address is not needed.",
-    "setupMissing": "Choose your city or area to set up event filters, maps and recommendations. Use your location or select an area on the map.",
-    "setupHint": "Your city or area helps us show nearby events, set up maps and make recommendations. You can change it here or on the home page. A street address is not needed.",
-    "setupRequired": "Choose your city or area to complete your profile before subscribing."
+    "setupSuggestion": "Is {{region}} your location? Confirm it or choose your country and city to set up event filters, maps and recommendations. A street address is not needed.",
+    "setupMissing": "Choose your country and city to set up event filters, maps and recommendations. Use your location or pick them from the lists.",
+    "setupHint": "Your country and city help us show nearby events, set up maps and make recommendations. You can change them here or on the home page. A street address is not needed.",
+    "setupRequired": "Choose your country and city to complete your profile before subscribing."
   },
   "browse": {
     "categoryHint": "Find a service to book or an event to attend. Choose your address at the top to see your country.",
@@ -2123,10 +2136,11 @@
     "pickServiceHint": "Freed-slot alerts are per service — pick the one you want.",
     "noServices": "No staffed services yet.",
     "watchLimit": "You have used all your freed-slot watches this month.",
-    "quota": "{{used}} of {{limit}} alerts used this month",
-    "myWatches": "My alerts",
+    "quota": "{{used}} of {{limit}} freed-slot alerts used this month",
+    "quotaHint": "Saving a new alert uses one of this month's alerts. Cancelling before a slot frees does not count.",
+    "myWatches": "Freed-slot alerts",
     "openOffers": "Open offers",
-    "noWatches": "You have no active alerts.",
+    "noWatches": "You have no freed-slot alerts.",
     "alertWaiting": "Waiting for a slot",
     "alertReady": "A slot freed up — claim it",
     "alertMissed": "Missed — re-arm to keep watching",
@@ -2141,15 +2155,15 @@
     "all": "All",
     "bookings": "Bookings",
     "events": "Events",
-    "alerts": "Alerts",
-    "claim": "Claim",
-    "manage": "Manage",
-    "remove": "Remove",
     "showPast": "Show past",
     "showActive": "Show active",
     "emptyActive": "Nothing active right now. Book a service or sign up for an event to see it here.",
     "emptyPast": "No past bookings or events yet.",
     "emptyFilter": "Nothing here yet."
+  },
+  "alerts": {
+    "placesHint": "Queue tickets and bookings are in My places.",
+    "openPlaces": "Open My places"
   },
   "payment": {
     "title": "Payment",

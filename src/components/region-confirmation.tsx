@@ -42,7 +42,7 @@ export function RegionConfirmation() {
           onPress={() => void detectLocation()}
         />
       </View>
-      <LocationChip labelOverride={t('location.chooseOnMap')} startOnMap />
+      <LocationChip labelOverride={t('location.chooseFromList')} trigger="button" />
     </ConsentCard>
   );
 }

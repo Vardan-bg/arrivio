@@ -1,3 +1,4 @@
+import { isTabRoot } from '@/lib/app-tabs';
 import { lhref, pathInArea } from '@/lib/i18n/href';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
@@ -29,7 +30,7 @@ export function HeaderLeft() {
   const locale = pathname.split('/')[1] || undefined;
   return (
     <View style={styles.row}>
-      {router.canGoBack() && (
+      {router.canGoBack() && !isTabRoot(pathname) && (
         <Pressable onPress={() => router.back()} hitSlop={8} style={styles.btn}>
           <ChevronLeft size={24} color={theme.text} />
         </Pressable>

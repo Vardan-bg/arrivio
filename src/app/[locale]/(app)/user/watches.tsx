@@ -9,7 +9,7 @@ export default function MyWatchesScreen() {
   const { t } = useTranslation();
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <Stack.Screen options={{ title: t('freedSlots.myWatches'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen options={{ title: t('nav.alerts'), headerBackTitle: t('common.back') }} />
       <WatchesList />
     </SafeAreaView>
   );

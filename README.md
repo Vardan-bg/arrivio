@@ -143,7 +143,7 @@ Build-time-only (read by `app.config.js`, never in the JS bundle):
 
 | Var | Meaning |
 |---|---|
-| `GOOGLE_MAPS_API_KEY` | Google Maps SDK key for the native map picker (Android required, iOS only if the Google provider is used). Restrict it by package + SHA-1 in Google Cloud |
+| `GOOGLE_MAPS_API_KEY` | Google Maps SDK key for the native map picker (Android required, iOS only if the Google provider is used). Restrict it by package + SHA-1 in Google Cloud. Android also requires `GOOGLE_MAPS_BILLING_ENABLED=true` and Cloud Billing on the key's project (attndio uses a separate `attndio-maps` project so Firebase can stay on Spark); false uses the country/city picker |
 
 ### Run
 

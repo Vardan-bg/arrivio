@@ -97,6 +97,15 @@ above for the public customer path.
 - Play App Signing SHA-256:
   `99:ED:4D:91:46:31:1C:54:93:7F:37:93:C3:C5:EE:EE:36:98:81:1B:5A:02:50:9F:2F:C4:83:7A:DE:E8:4F:D8`
   (published in `public/.well-known/assetlinks.json` and verified live).
+- Play App Signing SHA-1 (the value the Android Maps key restriction needs):
+  `EE:16:E7:3A:13:16:51:D7:2F:C0:38:2B:C0:64:4F:25:6C:D0:BC:8C` (read from the
+  installed v7 closed-testing APK). The key allows this fingerprint plus the EAS
+  and debug SHA-1s. Maps now live in the separate Google Cloud project
+  `attndio-maps` (number `268835367557`) with billing and only Maps SDK for
+  Android; the Firebase project `arrivio-2beb4` stays on Spark. EAS all
+  environments use the new `attndio Android Maps` key and
+  `GOOGLE_MAPS_BILLING_ENABLED=true`. The old v7 Play build stays black until the
+  new AAB/APK is uploaded/installed.
 - Verify the deployed statement:
   `PLAY_APP_SIGNING_SHA256=... npm run verify:play-assetlinks`
 - Verify App Links on a device:

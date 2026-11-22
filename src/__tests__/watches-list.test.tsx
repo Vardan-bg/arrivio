@@ -24,13 +24,20 @@ jest.mock('@/lib/api/freed-slots', () => ({
   removeSlotWatch: jest.fn(),
 }));
 
+jest.mock('@/lib/api/account', () => ({ getAccountSubscription: jest.fn() }));
+
 const api = () => jest.requireMock('@/lib/api/freed-slots');
+const accountApi = () => jest.requireMock('@/lib/api/account');
 
 describe('WatchesList (alerts tab)', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     api().listMyWatches.mockResolvedValue({ watches: [], quota: { used: 0, limit: 3 } });
     api().removeSlotWatch.mockResolvedValue(undefined);
+    accountApi().getAccountSubscription.mockResolvedValue({
+      subscription: null,
+      features: { freed_slots: true },
+    });
   });
   afterEach(() => {
     jest.runOnlyPendingTimers();
@@ -127,5 +134,18 @@ describe('WatchesList (alerts tab)', () => {
     expect(await findByTestId('alert-badge-found')).toBeTruthy();
     expect(await findByTestId('alert-badge-waiting')).toBeTruthy();
     expect(await findByTestId('alert-badge-missed')).toBeTruthy();
+  });
+
+  it('hides the monthly freed-slot quota from accounts without the Personal feature', async () => {
+    accountApi().getAccountSubscription.mockResolvedValue({
+      subscription: null,
+      features: {},
+    });
+    const { findByText, getByText, queryByText } = await render(<WatchesList />);
+
+    expect(await findByText('freedSlots.locked')).toBeTruthy();
+    expect(getByText('freedSlots.noWatches')).toBeTruthy();
+    expect(getByText('alerts.placesHint')).toBeTruthy();
+    expect(queryByText(/freedSlots\.quota/)).toBeNull();
   });
 });

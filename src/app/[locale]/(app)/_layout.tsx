@@ -129,7 +129,7 @@ export default function AppLayout() {
         />
         <Stack.Screen
           name="user/watches"
-          options={{ title: t('freedSlots.myWatches'), headerBackTitle: t('common.back') }}
+          options={{ title: t('nav.alerts'), headerBackTitle: t('common.back') }}
         />
         <Stack.Screen
           name="payment/callback"

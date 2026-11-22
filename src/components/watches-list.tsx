@@ -13,6 +13,7 @@ import { RefreshableScrollView } from '@/components/refreshable';
 import { Spacing, contentColumn } from '@/constants/theme';
 import { useBottomTabsContentInset } from '@/hooks/use-bottom-tabs-content-inset';
 import { useTheme } from '@/hooks/use-theme';
+import { getAccountSubscription } from '@/lib/api/account';
 import {
   listMyWatches,
   removeSlotWatch,
@@ -91,10 +92,12 @@ function remainingLabel(expiresAt: string, now: number): string {
 }
 
 /**
- * The subscriber's freed-slot alerts: every active alert (one per service) with
- * View / Remove, plus the quota. Shared by the dashboard "Alerts" tab and the
- * standalone screen. Claiming a freed slot and editing the range both live on
- * the watch screen that View opens.
+ * The Alerts tab manages **freed-slot alerts**: watched ranges, including a
+ * live offer that must be claimed before it expires. Queue tickets and event
+ * registrations stay in My places, so the two tabs do not duplicate records;
+ * the footer link points there. The monthly quota is part of the Personal plan,
+ * so it is shown only to entitled accounts; a free account sees a quiet upgrade
+ * hint instead of a misleading "0 of 3".
  */
 export function WatchesList() {
   const { t } = useTranslation();
@@ -102,6 +105,7 @@ export function WatchesList() {
   const bottomInset = useBottomTabsContentInset();
   const [watches, setWatches] = useState<MyWatch[]>([]);
   const [quota, setQuota] = useState<WatchQuota>({ used: 0, limit: 3 });
+  const [freedUnlocked, setFreedUnlocked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -116,18 +120,23 @@ export function WatchesList() {
     return () => clearInterval(timer);
   }, [anyOffer]);
 
-  const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const w = await listMyWatches();
-      setWatches(w.watches);
-      setQuota(w.quota);
-    } catch {
-      // not a subscriber, or offline — leave the list empty
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const [watchData, subscription] = await Promise.all([
+          listMyWatches().catch(() => ({ watches: [] as MyWatch[], quota: { used: 0, limit: 3 } })),
+          getAccountSubscription('consumer').catch(() => null),
+        ]);
+        setWatches(watchData.watches);
+        setQuota(watchData.quota);
+        setFreedUnlocked(subscription?.features.freed_slots === true);
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [],
+  );
 
   // Load on focus, then poll while focused so a freed-slot assignment shows up
   // without leaving the tab.
@@ -166,6 +175,43 @@ export function WatchesList() {
     return `${lhref('/queues/')}${w.queue_id}/watch?${params}`;
   }
 
+  function renderWatch(w: MyWatch) {
+    const state = badgeState(w);
+    return (
+      <ThemedView key={w.id} style={[styles.card, { borderColor: theme.border }]}>
+        <ThemedText type="smallBold">
+          {w.queue_name}
+          {w.assignment_name ? ` — ${w.assignment_name}` : ''}
+        </ThemedText>
+        <ThemedText type="small">
+          {formatDateTime(w.range_start)} → {formatDateTime(w.range_end)}
+        </ThemedText>
+        {w.auto_apply && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('freedSlots.autoApply')}
+          </ThemedText>
+        )}
+        {state === 'found' && w.offer_expires_at && (
+          <ThemedText type="smallBold" style={{ color: theme.premium }}>
+            {t('freedSlots.offerTimer', {
+              time: remainingLabel(w.offer_expires_at, nowTick),
+            })}
+          </ThemedText>
+        )}
+        <View style={styles.row}>
+          <Button title={state === 'missed' ? t('freedSlots.update') : t('freedSlots.view')} href={watchPath(w)} />
+          <Button
+            title={t('freedSlots.remove')}
+            variant="danger"
+            disabled={busy}
+            onPress={() => void cancelWatch(w)}
+          />
+          <WatchStatusBadge state={state} />
+        </View>
+      </ThemedView>
+    );
+  }
+
   return (
     <RefreshableScrollView
       contentContainerStyle={[
@@ -180,52 +226,52 @@ export function WatchesList() {
       ) : (
         <>
           <ThemedText type="subtitle">{t('freedSlots.myWatches')}</ThemedText>
-          {watches.length === 0 && (
-            <ThemedText type="small">{t('freedSlots.noWatches')}</ThemedText>
+          {freedUnlocked ? (
+            <>
+              {watches.length === 0 && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('freedSlots.noWatches')}
+                </ThemedText>
+              )}
+              {watches.map(renderWatch)}
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('freedSlots.quota', { used: quota.used, limit: quota.limit })}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('freedSlots.quotaHint')}
+              </ThemedText>
+            </>
+          ) : (
+            <>
+              {watches.length === 0 && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('freedSlots.noWatches')}
+                </ThemedText>
+              )}
+              {watches.length > 0 ? watches.map(renderWatch) : null}
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('freedSlots.locked')}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('freedSlots.lockedHint')}
+              </ThemedText>
+              <Button
+                title={t('freedSlots.lockedCta')}
+                variant="secondary"
+                href={lhref('/account/subscription')}
+                style={styles.upgrade}
+              />
+            </>
           )}
-          {watches.map((w) => {
-            const state = badgeState(w);
-            return (
-              <ThemedView key={w.id} style={[styles.card, { borderColor: theme.border }]}>
-                <ThemedText type="smallBold">
-                  {w.queue_name}
-                  {w.assignment_name ? ` — ${w.assignment_name}` : ''}
-                </ThemedText>
-                <ThemedText type="small">
-                  {formatDateTime(w.range_start)} → {formatDateTime(w.range_end)}
-                </ThemedText>
-                {w.auto_apply && (
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {t('freedSlots.autoApply')}
-                  </ThemedText>
-                )}
-                {state === 'found' && w.offer_expires_at && (
-                  <ThemedText type="smallBold" style={{ color: theme.premium }}>
-                    {t('freedSlots.offerTimer', {
-                      time: remainingLabel(w.offer_expires_at, nowTick),
-                    })}
-                  </ThemedText>
-                )}
-                <View style={styles.row}>
-                  <Button
-                    title={state === 'missed' ? t('freedSlots.update') : t('freedSlots.view')}
-                    href={watchPath(w)}
-                  />
-                  <Button
-                    title={t('freedSlots.remove')}
-                    variant="danger"
-                    disabled={busy}
-                    onPress={() => void cancelWatch(w)}
-                  />
-                  <WatchStatusBadge state={state} />
-                </View>
-              </ThemedView>
-            );
-          })}
-
           <ThemedText type="small" themeColor="textSecondary">
-            {t('freedSlots.quota', { used: quota.used, limit: quota.limit })}
+            {t('alerts.placesHint')}
           </ThemedText>
+          <Button
+            title={t('alerts.openPlaces')}
+            variant="ghost"
+            href={lhref('/my')}
+            style={styles.upgrade}
+          />
         </>
       )}
     </RefreshableScrollView>
@@ -237,4 +283,5 @@ const styles = StyleSheet.create({
   card: { gap: Spacing.one, padding: Spacing.three, borderWidth: 1, borderRadius: Spacing.three },
   row: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.one },
   badge: { marginLeft: 'auto', alignSelf: 'center' },
+  upgrade: { alignSelf: 'flex-start' },
 });

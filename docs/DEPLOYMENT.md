@@ -143,9 +143,11 @@ Recorded during setup on 2026-10-22; verify against EAS and Play before release:
 | Android EAS keystore configuration | `Eizb3mVFJH` (Default) |
 | EAS certificate SHA-1 | `24:DA:4E:D2:FC:ED:44:66:95:7B:BF:4C:D3:CF:91:4A:40:9F:86:4C` |
 | EAS certificate SHA-256 | `D8:F7:7E:DE:0D:55:E8:2E:D2:9B:2E:F4:02:6A:33:A8:D2:1E:33:01:3F:11:44:21:89:D0:06:57:96:80:1E:6C` |
+| Play app-signing SHA-1 | `EE:16:E7:3A:13:16:51:D7:2F:C0:38:2B:C0:64:4F:25:6C:D0:BC:8C` |
+| Play app-signing SHA-256 | `99:ED:4D:91:46:31:1C:54:93:7F:37:93:C3:C5:EE:EE:36:98:81:1B:5A:02:50:9F:2F:C4:83:7A:DE:E8:4F:D8` |
 | Firebase app configuration | New Android client registered; `GOOGLE_SERVICES_JSON` uploaded to all three EAS environments (operator reported) |
 | FCM V1 | Existing Firebase service account assigned to the new EAS project/application |
-| Maps key | Updated locally; `GOOGLE_MAPS_API_KEY` created in all three EAS environments (operator reported); dashboard restrictions and installed-app behavior still need verification |
+| Maps project / key | Separate Google Cloud project `attndio-maps` (number `268835367557`) with Cloud Billing, Maps SDK for Android and the `attndio Android Maps` key restricted to package `com.tanches.attndio` + EAS/Play/debug SHA-1s + Maps SDK only. Firebase `arrivio-2beb4` stays on Spark. |
 
 Keep `app.json` and the effective dynamic `app.config.js` aligned with that
 identity. Firebase project IDs/storage bucket names do not need a branding rename.
@@ -199,6 +201,45 @@ Maps key. If switching iOS to the Google provider, first add a separate iOS key
 restricted by bundle ID and Maps SDK for iOS, and split the current shared config
 input; one Android-restricted key cannot serve iOS. Google Translation and Gemini
 need separate backend keys, not this Maps key.
+
+**A black map on an Android Play-installed build is an authorization failure, not
+an app bug.** Play re-signs the AAB with the app-signing certificate, so the key's
+Android restriction must include the Play app-signing SHA-1
+`EE:16:E7:3A:13:16:51:D7:2F:C0:38:2B:C0:64:4F:25:6C:D0:BC:8C` (Play Console → App
+integrity; also add the EAS keystore SHA-1 used by directly installed APKs). The
+key must also have **Cloud Billing (Blaze)** linked; Maps SDK for Android renders
+tiles only for an authorized, billable request. On 2026-11-22 the v7
+closed-testing build showed the Google logo on a black rectangle: billing was
+disabled and the key allowed only the EAS keystore SHA-1. Billing was linked for
+diagnosis, the Play/debug SHA-1s were added, and both builds rendered the map; the
+billing link was then **unlinked again** to keep the Firebase project on the free
+Spark plan.
+
+**Maps live in their own Google Cloud project.** Billing, Maps SDK for Android
+and the `attndio Android Maps` key belong to `attndio-maps`, not the Firebase
+project. Linking billing there does not upgrade `arrivio-2beb4` to Blaze.
+`GOOGLE_MAPS_API_KEY` in all EAS environments points to the new key, and
+`GOOGLE_MAPS_BILLING_ENABLED=true` enables the native map at build time. Mobile
+Maps SDK usage is unlimited/no-charge, but Google still requires billing on the
+project to authorize the SDK; keep only Maps SDK for Android enabled in that
+project and set a budget alert. If the maps project or key is deleted, or billing
+is unlinked, the Android map falls back to the black authorization failure; set
+`GOOGLE_MAPS_BILLING_ENABLED=false` or rebuild with the country/city picker.
+
+The old key in `arrivio-2beb4` remains but is unused. The installed v7 Play build
+still contains the old key and will stay black until a new AAB/APK with the new
+key is installed. The country/city picker does not need a map and remains the
+fallback on every platform.
+
+If a free Android map without Google billing is preferred later, replace the
+native Google provider with MapLibre/OSM instead of moving billing again.
+
+Key restrictions now contain all three SHA-1s even though billing is off; they
+are harmless without billing and avoid another key edit if option 1 is chosen:
+
+- EAS keystore: `24:DA:4E:D2:FC:ED:44:66:95:7B:BF:4C:D3:CF:91:4A:40:9F:86:4C`
+- Play app signing: `EE:16:E7:3A:13:16:51:D7:2F:C0:38:2B:C0:64:4F:25:6C:D0:BC:8C`
+- Android debug keystore: `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`
 
 Firebase's auto-created Android/browser keys are app configuration keys, separate
 from the FCM service account. Review their permitted APIs against the Firebase
