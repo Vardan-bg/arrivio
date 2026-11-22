@@ -121,7 +121,7 @@ export function LocationPicker({ onLocationSelect, latitude, longitude, defaultC
         disabled={!pending}
         loading={applying}
       />
-      {pin && (
+      {pending && (
         <Button
           title={t('locationPicker.removePin')}
           variant="ghost"

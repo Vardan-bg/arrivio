@@ -46,8 +46,8 @@ export const USER_TABS: AppTabItem[] = [
 
 /**
  * Primary destinations for the owner (business) area. "More" is the hub for
- * organization, webhooks, subscription and security; deep queue screens keep
- * the tab bar hidden.
+ * organization, webhooks, subscription and security; the bar stays on owner
+ * details except the Operations Room.
  */
 export const OWNER_TABS: AppTabItem[] = [
   { key: 'overview', labelKey: 'nav.overview', path: '/owner', icon: Home },
@@ -70,8 +70,28 @@ export function pathWithoutLocale(pathname: string): string {
 }
 
 /** Paths that render without the app tab bar even for a signed-in account. */
-const NO_TABS_PREFIXES = ['/operator', '/monitor', '/admin', '/verify', '/embed'];
+const NO_TABS_PREFIXES = [
+  '/operator',
+  '/monitor',
+  '/admin',
+  '/verify',
+  '/embed',
+  '/device',
+  '/payment',
+  '/queues/create',
+  '/organizations',
+  '/invitations',
+  '/pricing',
+  '/solutions',
+  '/about',
+  '/help',
+  '/download',
+  '/how-it-works',
+  '/features',
+  '/legal',
+];
 const AUTH_PATH = /(\/(?:sign-in|sign-up|register|oauth-callback|forgot-password|reset-password))(?:\/|$)/;
+const OPERATOR_LANDING = /\/queues\/[^/]+\/operator(?:\/|$)/;
 
 function matchesPrefix(path: string, prefix: string): boolean {
   return path === prefix || path.startsWith(`${prefix}/`);
@@ -86,7 +106,7 @@ function matchesPrefix(path: string, prefix: string): boolean {
 export function tabScopeForPath(pathname: string): TabScope | null {
   const path = pathWithoutLocale(pathname);
   if (NO_TABS_PREFIXES.some((prefix) => matchesPrefix(path, prefix))) return null;
-  if (AUTH_PATH.test(path)) return null;
+  if (AUTH_PATH.test(path) || OPERATOR_LANDING.test(path)) return null;
   if (/^\/owner\/queues\/[^/]+\/operations(?:\/|$)/.test(path)) return null;
   if (path === '/owner' || path.startsWith('/owner/')) return 'owner';
   return 'user';
@@ -116,7 +136,10 @@ export function activeTabKey(pathname: string, tabs: AppTabItem[]): AppTabKey | 
     }
   }
   if (best) return best.key;
-  if (tabs.some((tab) => tab.key === 'explore') && EXPLORE_PREFIXES.some((p) => matchesPrefix(path, p))) {
+  if (
+    tabs.some((tab) => tab.key === 'explore') &&
+    EXPLORE_PREFIXES.some((prefix) => matchesPrefix(path, prefix))
+  ) {
     return 'explore';
   }
   return null;

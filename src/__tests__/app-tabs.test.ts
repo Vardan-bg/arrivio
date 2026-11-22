@@ -43,7 +43,7 @@ describe('tabScopeForPath', () => {
     expect(tabScopeForPath('/en/owner/queues/abc/operations')).toBeNull();
   });
 
-  it('hides the bar on focused workspaces, auth, verify and embed screens', () => {
+  it('hides the bar on focused workspaces, auth, owner forms and public marketing/legal pages', () => {
     expect(tabScopeForPath('/en/operator/queues/abc')).toBeNull();
     expect(tabScopeForPath('/en/monitor/abc')).toBeNull();
     expect(tabScopeForPath('/en/admin')).toBeNull();
@@ -52,6 +52,13 @@ describe('tabScopeForPath', () => {
     expect(tabScopeForPath('/en/queues/abc/operator/sign-in')).toBeNull();
     expect(tabScopeForPath('/en/verify/queue/code')).toBeNull();
     expect(tabScopeForPath('/en/embed/event')).toBeNull();
+    expect(tabScopeForPath('/en/device')).toBeNull();
+    expect(tabScopeForPath('/en/payment/callback')).toBeNull();
+    expect(tabScopeForPath('/en/queues/create')).toBeNull();
+    expect(tabScopeForPath('/en/organizations/abc')).toBeNull();
+    expect(tabScopeForPath('/en/invitations')).toBeNull();
+    expect(tabScopeForPath('/en/pricing')).toBeNull();
+    expect(tabScopeForPath('/en/legal/privacy')).toBeNull();
   });
 });
 

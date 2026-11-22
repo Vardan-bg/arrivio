@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guides": {
     "create-booking-or-event": {
-      "revision": "a0ebc58eedd6165fdf538d907d27b053db5c568ede8e9486b138ab064662d3ac",
-      "note": "No impact: owner address creation and Find coordinates are unchanged; the map is available again through the separate attndio-maps project."
+      "revision": "6bdc49b925421ecf7bfab954669025ef4141d8ac31218f4cd18d0c6f2d44330d",
+      "note": "No impact on creation: the owner wizard now correctly hides the customer bottom tabs; address, map availability and activation steps are unchanged."
     },
     "find-management-page": {
       "revision": "dd0fa5336226eec991bb03917ad60657d921cb2cdd1efd67be8d8127f8c3d35c",
@@ -26,16 +26,16 @@
       "note": "No impact: service, date, time and final booking steps are unchanged; My places and Alerts only changed their post-booking listing scope."
     },
     "app-overview": {
-      "revision": "30c07b46cd2d37b36fd6abdd54fcff5de22d47f278101a1b4978b15208118c4c",
-      "note": "Verified the Alerts tab no longer shows the My places shortcut; freed-slot alerts and the Personal quota remain self-contained, and My places shows bookings/events only."
+      "revision": "02f441c67282afdc23db3b36bc9af46b595f2003ee07000e7d4964f861bcf391",
+      "note": "Reviewed the final tab scope: signed-in detail screens keep the bar, but owner forms, kiosk/payment/operator-landing routes, auth, Operations Room and public marketing/legal pages opt out. Map center/remove controls are included."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "80b98704629cc07874323511ee70704eaf7fdca69d3d48584fe7843f50ec51a8",
-      "note": "No impact: role dashboards, switching and operator flows are unchanged."
+      "revision": "3dfd0eac03a7c579eac00f811cd97c7f99c8e0a3b685d2c717a81fa9826bf715",
+      "note": "Owner-only forms and organization/invitation routes now hide the customer tabs, and the logo returns to the owner dashboard there; role dashboards and switching are unchanged."
     },
     "account-and-booking": {
       "revision": "da75901b28433c0e7cc443b1c91de491c0f76b841287e04d8c90913d26c5c14a",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "74407edbb6f3976418d264cffa8ffd01f80ed2c6b2c6bdf6a24da31ccb26058f",
-    "note": "Release metadata only: Android versionCode bumped to 8 for the new Play AAB; no product behavior changed."
+    "revision": "1788e6a15eaeef14b032edd829143ea1cc3d4dcb6ec985b5b1c61ed80354fe51",
+    "note": "Final review of the tab-scope tightening, selected-tab navigation to root, pending-pin removal, entitlement cache on failure, and explicit GOOGLE_MAPS_BILLING_ENABLED in production/preview profiles. Firebase remains Spark; map uses attndio-maps."
   }
 }

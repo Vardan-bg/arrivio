@@ -213,7 +213,8 @@ closed-testing build showed the Google logo on a black rectangle: billing was
 disabled and the key allowed only the EAS keystore SHA-1. Billing was linked for
 diagnosis, the Play/debug SHA-1s were added, and both builds rendered the map; the
 billing link was then **unlinked again** to keep the Firebase project on the free
-Spark plan.
+Spark plan. The map was later moved to the separate `attndio-maps` project below,
+so billing stays off `arrivio-2beb4` while the map remains enabled.
 
 **Maps live in their own Google Cloud project.** Billing, Maps SDK for Android
 and the `attndio Android Maps` key belong to `attndio-maps`, not the Firebase
@@ -234,8 +235,7 @@ fallback on every platform.
 If a free Android map without Google billing is preferred later, replace the
 native Google provider with MapLibre/OSM instead of moving billing again.
 
-Key restrictions now contain all three SHA-1s even though billing is off; they
-are harmless without billing and avoid another key edit if option 1 is chosen:
+The `attndio-maps` key has billing enabled and allows all three SHA-1s:
 
 - EAS keystore: `24:DA:4E:D2:FC:ED:44:66:95:7B:BF:4C:D3:CF:91:4A:40:9F:86:4C`
 - Play app signing: `EE:16:E7:3A:13:16:51:D7:2F:C0:38:2B:C0:64:4F:25:6C:D0:BC:8C`

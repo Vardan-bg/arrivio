@@ -74,13 +74,22 @@ describe('BottomTabs', () => {
     expect(mockRouter().replace).toHaveBeenCalledWith('/en/my');
   });
 
-  it('does not navigate when the selected tab is tapped again', async () => {
+  it('does not navigate when the selected tab is tapped again at its root', async () => {
     const { getByRole } = await render(<BottomTabs tabs={USER_TABS} testID="user-tabs" />);
 
     const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
     await fireEvent.press(getByRole('tab', { name: 'Explore' }), event);
 
     expect(mockRouter().replace).not.toHaveBeenCalled();
+  });
+
+  it('navigates a highlighted tab to its root from a descendant screen', async () => {
+    setPathname('/en/account/security');
+    const { getByRole } = await render(<BottomTabs tabs={USER_TABS} testID="user-tabs" />);
+
+    await fireEvent.press(getByRole('tab', { name: 'Account' }));
+
+    expect(mockRouter().replace).toHaveBeenCalledWith('/en/account');
   });
 
   it('renders the owner set and marks the active queue tab', async () => {

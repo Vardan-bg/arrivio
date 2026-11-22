@@ -1,5 +1,6 @@
 import { isTabRoot } from '@/lib/app-tabs';
-import { lhref, pathInArea } from '@/lib/i18n/href';
+import { lhref } from '@/lib/i18n/href';
+import { roleForPath } from '@/lib/role-dashboards';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { ChevronLeft } from '@/components/icons';
@@ -11,8 +12,9 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 function homeForPath(pathname: string, locale?: string): string {
-  if (pathInArea(pathname, 'owner')) return `${lhref('', locale)}/owner`;
-  if (pathInArea(pathname, 'operator')) return `${lhref('', locale)}/operator`;
+  const role = roleForPath(pathname);
+  if (role === 'owner') return `${lhref('', locale)}/owner`;
+  if (role === 'operator') return `${lhref('', locale)}/operator`;
   return lhref('/', locale);
 }
 

@@ -50,7 +50,8 @@ export default function LocaleLayout() {
   const pathname = usePathname();
   const { user, activeView, availableRoles, switchView } = useAuth();
   const mobileTabs = useMobileTabs();
-  // The bottom bar owns top-level user screens on native and mobile web only.
+  // The bottom bar owns signed-in user screens on native and mobile web only;
+  // focused workspaces and a few action/marketing routes opt out in app-tabs.
   // Desktop web keeps the existing header/in-content navigation.
   const showUserTabs = Boolean(user) && mobileTabs && tabScopeForPath(pathname) === 'user';
   // Location control belongs to the home and browse surfaces because it

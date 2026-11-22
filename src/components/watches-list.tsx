@@ -94,10 +94,10 @@ function remainingLabel(expiresAt: string, now: number): string {
 /**
  * The Alerts tab manages **freed-slot alerts**: watched ranges, including a
  * live offer that must be claimed before it expires. Queue tickets and event
- * registrations stay in My places, so the two tabs do not duplicate records;
- * the footer link points there. The monthly quota is part of the Personal plan,
- * so it is shown only to entitled accounts; a free account sees a quiet upgrade
- * hint instead of a misleading "0 of 3".
+ * registrations stay in My places, so the two tabs do not duplicate records.
+ * The monthly quota is part of the Personal plan, so it is shown only to
+ * entitled accounts; a free account sees a quiet upgrade hint instead of a
+ * misleading "0 of 3".
  */
 export function WatchesList() {
   const { t } = useTranslation();
@@ -126,11 +126,17 @@ export function WatchesList() {
       try {
         const [watchData, subscription] = await Promise.all([
           listMyWatches().catch(() => ({ watches: [] as MyWatch[], quota: { used: 0, limit: 3 } })),
-          getAccountSubscription('consumer').catch(() => null),
+          // The 10s poll only refreshes watches/offers; entitlement changes on
+          // focus or manual refresh. A failed read keeps the last known plan.
+          silent
+            ? Promise.resolve(undefined)
+            : getAccountSubscription('consumer').catch(() => undefined),
         ]);
         setWatches(watchData.watches);
         setQuota(watchData.quota);
-        setFreedUnlocked(subscription?.features.freed_slots === true);
+        if (subscription !== undefined) {
+          setFreedUnlocked(subscription?.features.freed_slots === true);
+        }
       } finally {
         if (!silent) setLoading(false);
       }

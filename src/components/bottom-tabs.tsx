@@ -8,7 +8,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { Spacing } from '@/constants/theme';
 import { useTabBadges } from '@/hooks/use-tab-badges';
 import { useTheme } from '@/hooks/use-theme';
-import { activeTabKey, type AppTabItem } from '@/lib/app-tabs';
+import { activeTabKey, pathWithoutLocale, type AppTabItem } from '@/lib/app-tabs';
 import { lhref } from '@/lib/i18n/href';
 import { findLanguage } from '@/lib/i18n/languages';
 
@@ -31,6 +31,7 @@ export function BottomTabs({ tabs, testID = 'bottom-tabs' }: BottomTabsProps) {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const selectedKey = activeTabKey(pathname, tabs);
+  const currentPath = pathWithoutLocale(pathname);
   const badges = useTabBadges({
     places: tabs.some((tab) => tab.key === 'places'),
     alerts: tabs.some((tab) => tab.key === 'alerts'),
@@ -68,7 +69,10 @@ export function BottomTabs({ tabs, testID = 'bottom-tabs' }: BottomTabsProps) {
               href={lhref(tab.path, urlLocale)}
               replace
               onPress={(event) => {
-                if (selected) event?.preventDefault();
+                // A descendant keeps its tab highlighted, but pressing it must
+                // still go to the tab root instead of doing nothing.
+                const atRoot = tab.path === '/' ? currentPath === '/' : currentPath === tab.path;
+                if (selected && atRoot) event?.preventDefault();
               }}
               style={styles.tab}
             >
