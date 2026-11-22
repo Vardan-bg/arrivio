@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "b2fe99a9efed5131412910774055454f21b0a3efde9911db655ae32aecb8654a",
-    "note": "Final review: removed both redundant cross-links between My places and Alerts. My places is bookings/events; Alerts is freed-slot alerts with the Personal quota; per-tab non-past dots remain."
+    "revision": "74407edbb6f3976418d264cffa8ffd01f80ed2c6b2c6bdf6a24da31ccb26058f",
+    "note": "Release metadata only: Android versionCode bumped to 8 for the new Play AAB; no product behavior changed."
   }
 }
