@@ -40,6 +40,7 @@ export default function CategoryOrgsScreen() {
   const { location, regionConfirmed } = useLocation();
   const latitude = regionConfirmed ? location.latitude : null;
   const longitude = regionConfirmed ? location.longitude : null;
+  const countryCode = regionConfirmed ? (location.countryCode ?? '').trim().toUpperCase() : '';
 
   const seoMeta = generateSeo({
     entity: {
@@ -74,14 +75,20 @@ export default function CategoryOrgsScreen() {
     setError(false);
     setLoadingMore(false);
     const [orgRows, eventRows] = await Promise.all([
-      getOrgsByCategory(category, latitude, longitude, locale),
-      getOccurrenceFeed({ category, period, limit: 30, locale }),
+      getOrgsByCategory(category, latitude, longitude, locale, countryCode || null),
+      getOccurrenceFeed({
+        category,
+        period,
+        limit: 30,
+        locale,
+        ...(countryCode ? { country: countryCode } : {}),
+      }),
     ]);
     if (current !== requestId.current) return;
     setOrgs(orgRows);
     setEvents(eventRows);
     setMore(eventRows.length === 30);
-  }, [category, latitude, longitude, locale, period]);
+  }, [category, countryCode, latitude, longitude, locale, period]);
 
   useFocusEffect(
     useCallback(() => {
@@ -123,6 +130,7 @@ export default function CategoryOrgsScreen() {
         locale,
         offset: events.length,
         limit: 30,
+        ...(countryCode ? { country: countryCode } : {}),
       });
       if (current !== requestId.current) return;
       setEvents((previous) => [...previous, ...rows]);
@@ -150,7 +158,11 @@ export default function CategoryOrgsScreen() {
           <View style={styles.headingText}>
             <ThemedText type="subtitle">{title}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              {t('browse.categoryHint')}
+              {countryCode
+                ? t('browse.categoryCountryHint', {
+                    country: location.country?.trim() || countryCode,
+                  })
+                : t('browse.categoryHint')}
             </ThemedText>
           </View>
         </View>

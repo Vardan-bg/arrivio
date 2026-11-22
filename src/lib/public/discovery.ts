@@ -235,6 +235,7 @@ function buildLocale(raw: RawDiscovery, locale: string): void {
         category: q.category,
         coverImageUrl: normalizeStorageUrl(q.cover_image_url),
         organizationName: q.organization_id ? (orgName.get(q.organization_id) ?? null) : null,
+        countryCode: text.country_code,
         city: text.city,
         latitude: q.latitude,
         longitude: q.longitude,

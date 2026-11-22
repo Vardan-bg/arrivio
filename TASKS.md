@@ -178,6 +178,24 @@ earned state. First wizard step chooses scope, with inline descriptions.
   - `/<locale>/q/<code>` resolves the alias and redirects to `/queues/<uuid>`
     (noindex; client-resolved only, so the static export has no alias pages).
     Copied direct-link shares use the short form.
+- [ ] **G10 — Pinned direct-link items (concept, not approved)**
+  - Problem: an unlisted queue/event is reachable only by its link/QR. After the
+    visitor leaves, there is no in-app way back. Public discovery deliberately
+    excludes it, so the shared link is lost unless the visitor keeps it.
+  - Concept: when someone opens a direct-link queue/event, offer **Pin** (or
+    auto-pin with Undo). Pinned items appear on a separate “Pinned” page under
+    My/My Places. Each row shows the item, owner/org, active/paused/ended state,
+    and **Unpin**. A pin is a private bookmark only — never discovery, access
+    control, follow, notification consent or proof of attendance.
+  - First-open prompt vs explicit pin; dedupe by canonical id/alias; pin public
+    items too or direct-link only; local device storage vs account sync; how
+    ended/deleted/paused items look; deep link back to the canonical public URL;
+    no PII in analytics; unpin only removes the bookmark.
+  - Design exploration: compare pinned items, recent links, QR scan history,
+    “continue where you left off” and saved places. Decide whether the right
+    primitive is a local bookmark or an account-synced saved place; do not
+    silently turn a pin into a follow. This is a concept, not an accepted
+    product requirement.
 
 ---
 

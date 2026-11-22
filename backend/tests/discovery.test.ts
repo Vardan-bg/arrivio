@@ -78,7 +78,7 @@ describe('attendance discovery feed', () => {
     ids.queueIds.push(queueId);
     await sql`update queues set visibility = 'listed', category = 'community'
               where id = ${queueId}`;
-    await sql`update queue_translations set city = 'Yerevan'
+    await sql`update queue_translations set city = 'Yerevan', country_code = 'AM'
               where queue_id = ${queueId} and locale = 'en'`;
     // Non-source locale rows: the feed must render them when asked (locale param).
     await sql`insert into queue_translations (queue_id, locale, name)
@@ -279,6 +279,12 @@ describe('attendance discovery feed', () => {
 
     const otherCity = await feed(`?city=Nowhere-${Date.now()}`);
     expect(otherCity.occurrences.map((o) => o.id)).not.toContain(occurrenceId);
+
+    const byCountry = await feed('?country=AM');
+    expect(byCountry.occurrences.map((o) => o.id)).toContain(occurrenceId);
+
+    const otherCountry = await feed('?country=US');
+    expect(otherCountry.occurrences.map((o) => o.id)).not.toContain(occurrenceId);
   });
 
   it('filters by from/to window', async () => {

@@ -128,15 +128,19 @@ export default function BusinessRegisterScreen() {
         fullWidth
       />
 
-      <SocialAuthButtons
-        redirect={withAuthIntent(lhref('/owner'), 'owner-signup')}
-        locale={locale}
-        disabled={loading || !acceptedTerms}
-        acceptedTerms={acceptedTerms}
-        onError={(code) =>
-          setError(acceptedTerms ? authErrorCodeMessage(code, t) : t('auth.errTermsRequired'))
-        }
-      />
+      {acceptedTerms ? (
+        <SocialAuthButtons
+          redirect={withAuthIntent(lhref('/owner'), 'owner-signup')}
+          locale={locale}
+          disabled={loading}
+          acceptedTerms
+          onError={(code) => setError(authErrorCodeMessage(code, t))}
+        />
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
+          {t('auth.socialSignUpHint')}
+        </ThemedText>
+      )}
 
       <AuthSwitch
         question={t('auth.haveAccount')}

@@ -41,7 +41,7 @@
           ]
         }
       ],
-      "versionCode": 4
+      "versionCode": 6
     },
     "web": {
       "output": "static",

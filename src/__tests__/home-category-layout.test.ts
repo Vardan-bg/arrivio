@@ -16,11 +16,15 @@ describe('resolveHomeCategoryLayout', () => {
     ).toEqual({ expanded: true, showToggle: true });
   });
 
-  it('shows the wrapped grid without a toggle on desktop web', () => {
-    expect(resolveHomeCategoryLayout(base)).toEqual({ expanded: true, showToggle: false });
+  it('starts desktop web with the compact row and toggle', () => {
+    expect(resolveHomeCategoryLayout(base)).toEqual({ expanded: false, showToggle: true });
+    expect(resolveHomeCategoryLayout({ ...base, showAll: true })).toEqual({
+      expanded: true,
+      showToggle: true,
+    });
   });
 
-  it('gives tablet- and phone-sized web views the app toggle', () => {
+  it('gives tablet- and phone-sized web views the same one-row toggle', () => {
     expect(resolveHomeCategoryLayout({ ...base, desktopWeb: false })).toEqual({
       expanded: false,
       showToggle: true,

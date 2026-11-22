@@ -24,13 +24,18 @@ export default function OAuthCallbackScreen() {
   const params = useLocalSearchParams<{ code?: string; error?: string }>();
   const [error, setError] = useState<string | null>(null);
   const handled = useRef(false);
+  const missingAccount = params.error === 'terms_required';
 
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
     void (async () => {
       if (params.error) {
-        setError(authErrorCodeMessage(params.error, t));
+        setError(
+          missingAccount
+            ? t('auth.socialAccountMissing')
+            : authErrorCodeMessage(params.error, t),
+        );
         return;
       }
       if (!params.code) {
@@ -47,7 +52,7 @@ export default function OAuthCallbackScreen() {
         : (safeRedirectPath(result.redirect) ?? lhref('/'));
       router.replace(target as never);
     })();
-  }, [completeOAuth, params.code, params.error, t]);
+  }, [completeOAuth, missingAccount, params.code, params.error, t]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -59,8 +64,9 @@ export default function OAuthCallbackScreen() {
               {error}
             </ThemedText>
             <Button
-              title={t('auth.backToSignIn')}
-              href={lhref('/sign-in')} replace
+              title={missingAccount ? t('auth.signUp') : t('auth.backToSignIn')}
+              href={lhref(missingAccount ? '/sign-up' : '/sign-in')}
+              replace
             />
           </>
         ) : (

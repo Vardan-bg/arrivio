@@ -118,21 +118,6 @@ body {
  * `support-bubble.web.tsx`; the height mirrors `BOTTOM_TABS_HEIGHT`.
  */
 @media (max-width: 1023.98px) {
-  /* Keep the same category DOM in SSG and hydration. CSS applies the compact
-     row before first paint, instead of shifting the event feed after mount. */
-  html [data-testid='home-categories'] {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  html [data-testid='home-categories'] > a,
-  html [data-testid='home-categories-expanded'] > a {
-    flex-shrink: 0;
-  }
-  html [data-testid='home-category-toggle'] {
-    display: flex;
-  }
-
   html.has-bottom-tabs #crisp-chatbox div[role='button'][aria-expanded] {
     bottom: calc(
       14px + var(--bottom-tab-bar-height, 62px) + 12px + env(safe-area-inset-bottom, 0px)
@@ -140,10 +125,11 @@ body {
   }
 }
 
-@media (min-width: 1024px) {
-  html [data-testid='home-category-toggle'] {
-    display: none;
-  }
+/* The expanded category grid keeps its chips at natural width on every
+   viewport; the collapsed row is a real ScrollView, not a CSS override, and the
+   "Show all" toggle is rendered by the home screen at all widths. */
+html [data-testid='home-categories-expanded'] > a {
+  flex-shrink: 0;
 }
 
 /* Native-stack positions left/right header slots independently on web. Keep

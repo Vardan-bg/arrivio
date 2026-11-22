@@ -14,8 +14,8 @@
       "note": "Verified event-editor and public-preview navigation now receive href values with their original locales; draft save, publish and in-page editing remain actions."
     },
     "change-attendance-reminders": {
-      "revision": "b31bf4df3f24fe535389c2195f12c8b39610a427f1a1a3e851f2cf1329308f9e",
-      "note": "Verified Messages and reminders remains an inline toggle and reminder save/refresh handlers are unchanged; other date-row destinations become links."
+      "revision": "89db5b52aba7f282fc266fd7629e2d950fdcfcc6ace114a76b7156e22adb36f6",
+      "note": "No impact: date reminders panel, toggles, save and delivery refresh are unchanged; the attendance route only gained an optional country filter for the public occurrence feed."
     },
     "send-attendance-update": {
       "revision": "e868d989e0e5339ae156405d5d9495cbf7f43d1f3d9b859757ad92263bd4f6ab",
@@ -26,32 +26,32 @@
       "note": "Verified Book now links to the locale-specific booking form; service/date/time selection, final booking submission and post-success redirect are unchanged."
     },
     "app-overview": {
-      "revision": "8d76c76919191f8d3f66c61b2f12c41a72ce0be55509dac77dbbb9846afba743",
-      "note": "Reviewed the Android download page, the privacy clarifications for Sentry/camera/CSV, and the Play demo account data. Product behavior is unchanged; these are public launch and disclosure surfaces."
+      "revision": "495e05b88affe03397b78553289deb0df2e68234ecd89c7a7de898495806341c",
+      "note": "Updated the overview for home name search, country-first cross-country results and country-scoped category/browse feeds; service cards are now described in Browse and search, not the home feed."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "1537bc63c5c4007f63d67dc179542c1c31d8578a8619eabd93d045f630758c2a",
-      "note": "Reviewed the Android download page and Play demo account setup. Roles, account switching and operator behavior are unchanged."
+      "revision": "dfe5431e840e38175b6151bae1c2c31aebcd690ccfee05f54e0ed3072c9d4eb4",
+      "note": "No impact: role dashboards, owner/operator workspaces and role switching are unchanged; en.json only gained home search, category toggle and social sign-up hint labels."
     },
     "account-and-booking": {
       "revision": "da75901b28433c0e7cc443b1c91de491c0f76b841287e04d8c90913d26c5c14a",
       "note": "Verified the booking flow still requires sign-in; only the route to the booking form and freed-slot page become links, not ticket confirmation or RSVP submissions."
     },
     "reset-password": {
-      "revision": "505d3e3b5cc0bdea618f0f2b1a7bf7bf8482ca858e1431185aa0daed1cef751c",
-      "note": "Verified forgot-password and return-to-sign-in destinations preserve existing paths and history replacement; reset requests and password submissions remain actions."
+      "revision": "581b1f1579d95d7ab661c1bf75a43c5722720e1554e908b59536e766819716d1",
+      "note": "No impact: password reset/change flows and social passwordless guidance are unchanged; the sign-in screen only maps a social attempt with no account to a create-account message."
     },
     "cancel-booking": {
       "revision": "bce7a6a4987586eb5a0cd3ef0a76cdb231e1e760a04ad77ee93bcfce3aa342cc",
       "note": "Verified queue ticket cancellation and My places cancellation still call their mutation handlers; card details and Manage are sibling links, avoiding nested interactive anchors."
     },
     "find-my-bookings": {
-      "revision": "fa9845375a15bd9eeddb44467c0015b93b8fa870d295a24c514406c12d983fc8",
-      "note": "Reviewed the About/Help pages and footer links. My places and booking lookup behavior are unchanged."
+      "revision": "b3c49c03d32123c6da9064f1a828d9315fa11175be912925586671802201f0e4",
+      "note": "No impact: My places, ticket and event filters and the queue-page ticket lookup are unchanged; the home gained search and country-scoped popular events only."
     },
     "pricing-and-plans": {
       "revision": "c426a67c5fff25fb27e0fb4963c5d7b5ca4cca2fc37535f47df43db7b66cb113",
@@ -82,28 +82,28 @@
       "note": "Verified owner and organization analytics links preserve their respective scope and premium-upgrade destination; report filters and data calculations are unchanged."
     },
     "import-attendance-participants": {
-      "revision": "1b1ed2c8a01e58035693784b57aed06fb425fa35c4850815ee841bcd93aa3d09",
-      "note": "Verified per-date import links preserve occurrenceId and locale and remain gated to unfinished non-cancelled dates. CSV validation/import and invitation sends stay explicit actions."
+      "revision": "3cb8c910a4f9d2e72478be8d10c30849db15d2e4cdeb1d01412112a3703c8efe",
+      "note": "No impact: CSV mapping, preview, commit and explicit invite flow are unchanged; only the public discovery feed gained an optional country filter."
     },
     "give-attendance-feedback": {
-      "revision": "1d6744ec6e2f293ca379ec4559a30f3dd0ea5149801a54a5c0621ff77168cbc4",
-      "note": "Reviewed attendance route diff; feedback and invitation opt-in remain unchanged and no demo or device action submits feedback."
+      "revision": "cb6327b1a4a0558184d3039b33ba373da1085ba7fddcc7be4208b75a86f86051",
+      "note": "No impact: star rating, comment, future-event opt-in and update flows are unchanged; only the public discovery feed gained an optional country filter."
     },
     "review-attendance-feedback": {
-      "revision": "74c728185d7222103762af163ca7b314a5a04f6b33c2b4ba8cce3628790f5dd0",
-      "note": "Verified past-date feedback links preserve occurrenceId and locale; feedback eligibility and next-event invitation sends remain unchanged."
+      "revision": "74ec5d12984a591c7433ee6fdb4522ad2ac3e441fa19f03f384449f3a196c15e",
+      "note": "No impact: feedback report counts, comments and next-date invitation are unchanged; only the public discovery feed gained an optional country filter."
     },
     "manage-webhooks": {
       "revision": "1bbe98120f8e7a80d5bb45db850c4eee80b175d0f331422900783039658917f9",
       "note": "Verified owner dashboard and More hub links open the same webhook settings; create/test/rotate/pause/delete handlers and premium gates are unchanged."
     },
     "embed-attendance-registration": {
-      "revision": "ee1c09983b6588535f2ffa41128a4fb3c3a5aebadd7289cf2f352f90134665db",
-      "note": "Verified date embed links retain occurrenceId and locale; preview is a real link with new-tab behavior. Copying snippets and premium/finished-date gates remain unchanged."
+      "revision": "0babc9949ae82f37e04e72a7f56396ad7c987f97cdd037a807e297690bfe3a8d",
+      "note": "No impact: embed snippet, copy and preview are unchanged; only the public discovery feed gained an optional country filter."
     },
     "review-attendance-funnel": {
-      "revision": "0d4fb9ebc4e32a421f0a98c290bd993ea322ac4c567397784d8d455c4fd9c15f",
-      "note": "Verified date funnel links retain occurrenceId and locale and non-cancelled-date visibility; report metrics, tracking and premium gates are unchanged."
+      "revision": "c41cd780219b7098843bbd42b4cd2c97a169a501057cb6255bac88abe65b5c39",
+      "note": "No impact: funnel counts and conversion rates are unchanged; only the public discovery feed gained an optional country filter."
     },
     "understand-workplaces": {
       "revision": "d8bc6f4c650168e336425e59d26f4c2331c654924e6eeff5e7cfe2c72b65043a",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "e64d3137962fa3fdfaf23f919b6adcb84094649f2e6263b473bd9db8747ce83a",
-    "note": "Reviewed the App Links assetlinks fingerprint update to the Play App Signing certificate; no in-app workflow change."
+    "revision": "4005c79c77587dab3acf3f82610f92e32a8d3316f32aa188457c1eea651dab38",
+    "note": "Reviewed the release: browse name search with country-first results, country-scoped home/browse/category discovery, home category Show all at every width, social sign-up consent hint, Android portrait-feature optional plugin, Play docs/versionCode. Attendance, booking, payments and admin workflows are unaffected."
   }
 }

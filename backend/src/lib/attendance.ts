@@ -836,6 +836,8 @@ export type OccurrenceFeedFilters = {
   offset?: number;
   category?: string;
   city?: string;
+  /** ISO country code; scopes public discovery without changing visibility. */
+  country?: string;
   from?: string;
   to?: string;
   limit?: number;
@@ -897,6 +899,9 @@ export async function listOccurrences(
 ): Promise<DiscoveryOccurrence[]> {
   const categoryClause = filters.category ? sql`and q.category = ${filters.category}` : sql``;
   const cityClause = filters.city ? sql`and q.city = ${filters.city}` : sql``;
+  const countryClause = filters.country
+    ? sql`and upper(q.country_code) = ${filters.country.toUpperCase()}`
+    : sql``;
   const fromDate = filters.from ? new Date(filters.from) : null;
   const toDate = filters.to ? new Date(filters.to) : null;
   const fromClause =
@@ -935,6 +940,7 @@ export async function listOccurrences(
       ${periodClause}
       ${categoryClause}
       ${cityClause}
+      ${countryClause}
       ${fromClause}
       ${toClause}
     ${orderClause}
@@ -956,6 +962,7 @@ export async function listOccurrences(
       ${filters.period === 'past' ? sql`and ends_at < now()` : sql`and ends_at >= now()`}
       ${filters.category ? sql`and category=any(${editorialCategories})` : sql``}
       ${filters.city ? sql`and facts->>'city'=${filters.city}` : sql``}
+      ${filters.country ? sql`and upper(country_code)=${filters.country.toUpperCase()}` : sql``}
       ${fromDate && Number.isFinite(fromDate.getTime()) ? sql`and starts_at>=${fromDate.toISOString()}` : sql``}
       ${toDate && Number.isFinite(toDate.getTime()) ? sql`and starts_at<${toDate.toISOString()}` : sql``}
       order by starts_at ${filters.period === 'past' ? sql`desc` : sql`asc`},id ${filters.period === 'past' ? sql`desc` : sql`asc`}

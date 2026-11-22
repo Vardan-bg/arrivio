@@ -9,7 +9,10 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
 }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'View' }));
-const mockLocation = { location: { latitude: 40.18, longitude: 44.51 }, regionConfirmed: false };
+const mockLocation = {
+  location: { latitude: 40.18, longitude: 44.51, country: 'United States', countryCode: 'US' },
+  regionConfirmed: false,
+};
 jest.mock('@/contexts/location', () => ({ useLocation: () => mockLocation }));
 jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
@@ -49,16 +52,19 @@ beforeEach(() => {
 it('does not sort category organizations by unconfirmed IP coordinates', async () => {
   const view = await render(<CategoryScreen />);
   await view.findByText('Community center');
-  expect(orgs).toHaveBeenCalledWith('community', null, null, 'en');
+  expect(orgs).toHaveBeenCalledWith('community', null, null, 'en', null);
 });
 
-it('reloads category organizations with coordinates after region confirmation', async () => {
+it('reloads category organizations with coordinates and country after region confirmation', async () => {
   const view = await render(<CategoryScreen />);
   await view.findByText('Community center');
-  expect(orgs).toHaveBeenLastCalledWith('community', null, null, 'en');
+  expect(orgs).toHaveBeenLastCalledWith('community', null, null, 'en', null);
   mockLocation.regionConfirmed = true;
   await view.rerender(<CategoryScreen />);
-  await waitFor(() => expect(orgs).toHaveBeenLastCalledWith('community', 40.18, 44.51, 'en'));
+  await waitFor(() =>
+    expect(orgs).toHaveBeenLastCalledWith('community', 40.18, 44.51, 'en', 'US'),
+  );
+  expect(view.getByText('browse.categoryCountryHint')).toBeTruthy();
 });
 
 it('shows organizations without counts, then flat events with history opt-in', async () => {

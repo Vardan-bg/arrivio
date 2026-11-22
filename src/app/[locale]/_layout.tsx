@@ -53,8 +53,11 @@ export default function LocaleLayout() {
   // The bottom bar owns top-level user screens on native and mobile web only.
   // Desktop web keeps the existing header/in-content navigation.
   const showUserTabs = Boolean(user) && mobileTabs && tabScopeForPath(pathname) === 'user';
-  // Location control belongs to the main home only (it decides the feed).
+  // Location control belongs to the home and browse surfaces because it
+  // changes what the discovery feeds and category pages show.
   const isHome = /^\/[^/]+\/?$/.test(pathname);
+  const isBrowse = /^\/[^/]+\/browse(\/|$)/.test(pathname);
+  const showsLocationChip = isHome || isBrowse;
   // Booking/watch are user actions — keep them out of search results.
   const isAction = /\/(book|watch)(\/|$)/.test(pathname);
 
@@ -94,7 +97,7 @@ export default function LocaleLayout() {
             headerLeft: () => (
               <View testID="public-header-leading" style={styles.headerLeading}>
                 <HeaderLeft />
-                {isHome ? <LocationChip /> : null}
+                {showsLocationChip ? <LocationChip /> : null}
                 {isHome ? <StoreBadges variant="compact" /> : null}
               </View>
             ),
@@ -116,6 +119,7 @@ export default function LocaleLayout() {
           <Stack.Screen name="how-it-works" options={{ headerShown: false }} />
           <Stack.Screen name="features" options={{ headerTitle: () => null }} />
           <Stack.Screen name="features/[kind]" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="browse/search" options={{ title: '' }} />
           <Stack.Screen name="browse/[category]" options={{ title: '' }} />
           <Stack.Screen name="browse/org/[id]" options={{ title: '' }} />
           <Stack.Screen name="org/[id]" options={{ title: '' }} />

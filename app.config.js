@@ -58,6 +58,7 @@ module.exports = ({ config }) => ({
   ...config,
   plugins: [
     ...(config.plugins ?? []),
+    './plugins/with-optional-screen-portrait',
     sentryPlugin,
     [
       'expo-build-properties',

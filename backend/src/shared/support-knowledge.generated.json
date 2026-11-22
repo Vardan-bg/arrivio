@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "e64d3137962fa3fdfaf23f919b6adcb84094649f2e6263b473bd9db8747ce83a",
-  "contentRevision": "28ca20fa779675d31abe712709d7a93a998fa1fda21a92a04e5932c52b694a7e",
+  "sourceRevision": "4005c79c77587dab3acf3f82610f92e32a8d3316f32aa188457c1eea651dab38",
+  "contentRevision": "e4c4f55aeba8b2f89686b9f9f9524a2452668014a0d59bb18cf65fb1a4aa475b",
   "coverage": {
     "approvedGuides": 29,
-    "discoveredPages": 94
+    "discoveredPages": 95
   },
   "guides": [
     {
@@ -537,7 +537,7 @@
       "prerequisites": [],
       "steps": [
         {
-          "text": "attnd.io helps people book visits to local services and reserve places at events. For example, you can choose an appointment time at a clinic, salon or office, or RSVP to an event. Organizers can also run a live queue with a monitoring dashboard. On the home page, event and service cards show an available description on one line; open the card to see its details."
+          "text": "attnd.io helps people book visits to local services and reserve places at events. For example, you can choose an appointment time at a clinic, salon or office, or RSVP to an event. Organizers can also run a live queue with a monitoring dashboard. On the home page, event cards show an available description on one line; open the card to see its details. Service and organization cards in Browse and in search results behave the same way."
         },
         {
           "text": "On a phone or a mobile-sized browser window, the main sections appear in a bottom bar. Customers see Explore, My places, Alerts and Account; organizers see Overview, Queues, Analytics and More. Desktop browsers keep the top navigation instead."
@@ -567,7 +567,10 @@
           "text": "A per-date funnel shows page views, registration starts, registrations and attended counts, so organizers can see where visitors drop off."
         },
         {
-          "text": "On your first visit, confirm the region suggested from your IP or correct it using device location or the map. A city or area is enough. A successful device lookup closes the prompt or picker; a failed lookup shows an explanation and keeps manual selection available without confirming a guessed location. Browser device location requires HTTPS or localhost. The location prompt stays hidden on sign-in and registration pages and returns afterward if confirmation is pending. Public browsing is available while you choose. Without a confirmed region, the home page shows popular events from the worldwide public catalog and general services, rather than claiming they are nearby. The page language follows its URL and does not imply a country."
+          "text": "On your first visit, confirm the region suggested from your IP or correct it using device location or the map. A city or area is enough. A successful device lookup closes the prompt or picker; a failed lookup shows an explanation and keeps manual selection available without confirming a guessed location. Browser device location requires HTTPS or localhost. The location prompt stays hidden on sign-in and registration pages and returns afterward if confirmation is pending. Public browsing is available while you choose. Without a confirmed region, the home page shows popular events from the worldwide public catalog rather than claiming they are nearby. With a confirmed country, popular events and category pages favor that country, and Browse and category results are limited to the selected country. The page language follows its URL and does not imply a country."
+        },
+        {
+          "text": "Use Find by name on the home page to search public services and upcoming events. Results in the selected country are listed first and remain actionable; matches from another country stay visible but are disabled and marked as being in another country, so change the address at the top to switch. Browse by category starts as one scrolling row; Show all expands it into a wrapped grid."
         },
         {
           "text": "Independent articles about external events appear in the regular event sections and category/date/city filters, using the same cards as attendance events. Their cards and pages say booking is unavailable on attnd.io; they have no price labels or participant counters and no booking, RSVP or attendance passes on attnd.io. Source-supported prices may appear in their prose. Use the source link to confirm details; a country alone is sufficient as the location."

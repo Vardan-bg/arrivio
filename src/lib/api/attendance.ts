@@ -186,6 +186,8 @@ export type OccurrenceFeedParams = {
   offset?: number;
   category?: string;
   city?: string;
+  /** ISO country code; scopes discovery to a country when available. */
+  country?: string;
   from?: string;
   to?: string;
   limit?: number;
@@ -204,6 +206,7 @@ export async function getOccurrenceFeed(
   if (params.offset != null) query.set('offset', String(params.offset));
   if (params.category) query.set('category', params.category);
   if (params.city) query.set('city', params.city);
+  if (params.country) query.set('country', params.country);
   if (params.from) query.set('from', params.from);
   if (params.to) query.set('to', params.to);
   if (params.limit) query.set('limit', String(params.limit));

@@ -137,7 +137,13 @@ export default function SignInScreen() {
         redirect={redirect}
         locale={locale}
         disabled={loading}
-        onError={(code) => setError(authErrorCodeMessage(code, t))}
+        onError={(code) =>
+          setError(
+            code === 'terms_required'
+              ? t('auth.socialAccountMissing')
+              : authErrorCodeMessage(code, t),
+          )
+        }
       />
 
       <AuthLinks

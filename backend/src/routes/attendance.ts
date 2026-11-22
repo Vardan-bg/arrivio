@@ -362,6 +362,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
     Querystring: {
       category?: string;
       city?: string;
+      country?: string;
       from?: string;
       to?: string;
       limit?: string;
@@ -372,7 +373,8 @@ export async function attendanceRoutes(app: FastifyInstance) {
       locale?: string;
     };
   }>('/api/attendance/occurrences', async (request, reply) => {
-    const { category, city, from, to, limit, sort, locale, period, offset } = request.query;
+    const { category, city, country, from, to, limit, sort, locale, period, offset } =
+      request.query;
     if (period && period !== 'upcoming' && period !== 'past') {
       return reply.code(400).send({ error: 'Invalid period' });
     }
@@ -399,6 +401,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
       includeEditorial: request.query.includeEditorial === 'true',
       category,
       city,
+      country: country?.trim() || undefined,
       from,
       to,
       limit: parsedLimit,

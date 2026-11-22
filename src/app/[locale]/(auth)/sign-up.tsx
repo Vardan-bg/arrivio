@@ -135,15 +135,19 @@ export default function SignUpScreen() {
         fullWidth
       />
 
-      <SocialAuthButtons
-        redirect={redirect}
-        locale={locale}
-        disabled={loading || !acceptedTerms}
-        acceptedTerms={acceptedTerms}
-        onError={(code) =>
-          setError(acceptedTerms ? authErrorCodeMessage(code, t) : t('auth.errTermsRequired'))
-        }
-      />
+      {acceptedTerms ? (
+        <SocialAuthButtons
+          redirect={redirect}
+          locale={locale}
+          disabled={loading}
+          acceptedTerms
+          onError={(code) => setError(authErrorCodeMessage(code, t))}
+        />
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
+          {t('auth.socialSignUpHint')}
+        </ThemedText>
+      )}
 
       <AuthSwitch
         question={t('auth.haveAccount')}

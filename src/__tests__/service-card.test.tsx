@@ -25,6 +25,7 @@ const service = (values: Partial<ServiceDiscoverItem>): ServiceDiscoverItem => (
   category: 'health',
   coverImageUrl: null,
   organizationName: 'Org',
+  countryCode: 'AM',
   city: 'Yerevan',
   latitude: null,
   longitude: null,

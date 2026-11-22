@@ -17,13 +17,18 @@ const restGet = jest.requireMock('@/lib/public/rest').restGet as jest.Mock;
 
 it('limits Booking organizations and their queue lists to listed service queues', async () => {
   const query: Record<string, jest.Mock> = {};
-  for (const method of ['select', 'eq', 'in', 'not', 'order']) query[method] = jest.fn(() => query);
+  for (const method of ['select', 'eq', 'in', 'not', 'order', 'limit'])
+    query[method] = jest.fn(() => query);
   // Empty results avoid unrelated localization/ticket fetches.
   Object.assign(query, { then: (resolve: (data: unknown) => void) => resolve({ data: [] }) });
   from.mockReturnValue(query);
   await getOrgsByCategory('community', null, null, 'en');
   expect(query.in).toHaveBeenCalledWith('mode', ['booking', 'queue']);
   expect(query.eq).toHaveBeenCalledWith('visibility', 'listed');
+  await getOrgsByCategory('community', null, null, 'en', 'am');
+  expect(query.eq).toHaveBeenCalledWith('country_code', 'AM');
+  await getDiscoverServices(null, null, 10, 'en', 'gb');
+  expect(query.eq).toHaveBeenCalledWith('country_code', 'GB');
   jest.clearAllMocks();
   await getOrgActiveQueues('org', 'community', 'en');
   expect(query.in).toHaveBeenCalledWith('mode', ['booking', 'queue']);

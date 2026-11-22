@@ -1,13 +1,10 @@
 /**
  * Layout rule for the home category chips.
  *
- * Native always uses the compact one-row scroller with a "Show all categories"
- * toggle. On web only a desktop-width viewport keeps the fully wrapped grid;
- * tablet- and phone-sized web views behave like the app.
- *
- * On web the home page keeps the expanded DOM and applies the compact row
- * through CSS before first paint. The pure rule below still controls native
- * expansion; other consumers can subscribe to the shared desktop breakpoint.
+ * Every platform starts with one compact row of categories. "Show all
+ * categories" expands that row into the wrapped grid; collapsing returns to
+ * the single-line scroller. This keeps the first screen focused on discovery
+ * instead of a wall of category chips on desktop web.
  */
 export const DESKTOP_CATEGORY_BREAKPOINT = 1024;
 export const DESKTOP_CATEGORY_MEDIA_QUERY = `(min-width: ${DESKTOP_CATEGORY_BREAKPOINT}px)`;
@@ -36,10 +33,7 @@ export type HomeCategoryLayout = {
 };
 
 export function resolveHomeCategoryLayout({
-  isWeb,
-  desktopWeb,
   showAll,
 }: HomeCategoryLayoutInput): HomeCategoryLayout {
-  const wide = isWeb && desktopWeb;
-  return { expanded: showAll || wide, showToggle: !wide };
+  return { expanded: showAll, showToggle: true };
 }

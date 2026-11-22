@@ -6,11 +6,13 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, ChevronUp } from '@/components/icons';
 import { Heading } from '@/components/heading';
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/button';
 import { ThemedView } from '@/components/themed-view';
+import { ThemedInput } from '@/components/themed-input';
 import { EventCard } from '@/components/event-card';
 import { PublicLink } from '@/components/public-link';
 import { PublicNav } from '@/components/public/public-nav';
@@ -20,7 +22,6 @@ import { LegalFooter } from '@/components/legal-footer';
 import { RefreshableScrollView } from '@/components/refreshable';
 import { RecordGrid } from '@/components/record-grid';
 import { SegmentedControl } from '@/components/segmented-control';
-import { ServiceCard } from '@/components/service-card';
 import { SubscriptionPromoBanner } from '@/components/subscription-promo-banner';
 import { ViewModeToggle } from '@/components/view-mode-toggle';
 import { Spacing, contentColumn, MaxWideWidth } from '@/constants/theme';
@@ -31,7 +32,6 @@ import { useMobileTabs } from '@/hooks/use-mobile-tabs';
 import { useAuth } from '@/contexts/auth';
 import { useLocation } from '@/contexts/location';
 import { getOccurrenceFeed, type DiscoveryOccurrence } from '@/lib/api/attendance';
-import { getDiscoverServices, type ServiceDiscoverItem } from '@/lib/api/browse';
 import { readInitialDiscovery, type HomeFeed } from '@/lib/public/discovery';
 import { feedRanges } from '@/lib/discovery';
 import { QUEUE_CATEGORIES } from '@/lib/constants/categories';
@@ -60,7 +60,7 @@ export default function UserDashboard() {
   const effectiveTab: HomeTab = mobileTabs ? 'browse' : tab;
   const [refreshKey, setRefreshKey] = useState(0);
   const { location, regionConfirmed } = useLocation();
-  const nearby = regionConfirmed && location.latitude != null && location.longitude != null;
+  const countryCode = regionConfirmed ? (location.countryCode ?? '').trim().toUpperCase() : '';
   // Prerendered discovery feed (build cache during SSG, serialized payload on
   // hydration) so the static home has real content; the client effect below
   // then refines it with the user's location.
@@ -70,10 +70,10 @@ export default function UserDashboard() {
   const [popularEvents, setPopularEvents] = useState<DiscoveryOccurrence[]>(
     initialFeed?.popular ?? [],
   );
-  const [services, setServices] = useState<ServiceDiscoverItem[]>(initialFeed?.services ?? []);
   const [feedRange, setFeedRange] = useState<FeedRange>(initialFeed?.range ?? 'today');
   const [feedReady, setFeedReady] = useState(initialFeed != null);
   const [showAllCats, setShowAllCats] = useState(false);
+  const [search, setSearch] = useState('');
   // Web keeps one DOM tree: CSS picks the viewport layout before hydration.
   // Every category remains crawlable without collapsing a server-rendered grid
   // after mount (which shifted the feed by several rows on phones).
@@ -85,7 +85,6 @@ export default function UserDashboard() {
   const [view, setView] = useRecordsView('recordsView.home');
   const [refreshing, setRefreshing] = useState(false);
   const eventsRequestRef = useRef(0);
-  const servicesRequestRef = useRef(0);
 
   const loadEvents = useCallback(
     async (range: FeedRange) => {
@@ -102,9 +101,15 @@ export default function UserDashboard() {
    */
   const loadEventsFeed = useCallback(async () => {
     const requestId = ++eventsRequestRef.current;
-    const [today, popular] = await Promise.all([
+    const [today, countryPopular, globalPopular] = await Promise.all([
       regionConfirmed ? loadEvents('today').catch(() => []) : Promise.resolve([]),
-      // K5: worldwide most-attended events (no city filter, by registration count).
+      // Country-scoped list first; keep the global list as the fallback when
+      // the current country has no popular public events.
+      countryCode
+        ? getOccurrenceFeed({ sort: 'popular', limit: 10, country: countryCode, locale }).catch(
+            () => null,
+          )
+        : Promise.resolve(null),
       getOccurrenceFeed({ sort: 'popular', limit: 10, locale }).catch(() => null),
     ]);
     let range: FeedRange = 'today';
@@ -133,34 +138,15 @@ export default function UserDashboard() {
     setEvents(rows);
     setFeedRange(range);
     setEventsAvailable(any);
+    const popular = countryPopular?.length ? countryPopular : globalPopular;
     if (popular !== null) setPopularEvents(popular);
-  }, [loadEvents, locale, regionConfirmed]);
-
-  /** Services are the only part of the home feed that reacts to location. */
-  const loadServices = useCallback(async () => {
-    const requestId = ++servicesRequestRef.current;
-    const serviceRows = await getDiscoverServices(
-      nearby ? location.latitude : null,
-      nearby ? location.longitude : null,
-      10,
-      locale,
-    ).catch(() => null);
-    if (servicesRequestRef.current !== requestId) return;
-    // Keep the crawlable exported cards if the runtime API is unavailable.
-    if (serviceRows !== null) setServices(serviceRows);
-  }, [location.latitude, location.longitude, locale, nearby]);
+  }, [countryCode, loadEvents, locale, regionConfirmed]);
 
   useFocusEffect(
     useCallback(() => {
       void loadEventsFeed();
     }, [loadEventsFeed]),
   );
-  useFocusEffect(
-    useCallback(() => {
-      void loadServices();
-    }, [loadServices]),
-  );
-
   // Tabs don't refocus the screen, so remount the places list on switch (a
   // remount re-runs its focus load).
   function switchTab(next: HomeTab) {
@@ -178,7 +164,7 @@ export default function UserDashboard() {
 
   async function handleRefresh() {
     setRefreshing(true);
-    await Promise.all([loadEventsFeed(), loadServices()]);
+    await loadEventsFeed();
     setRefreshing(false);
   }
 
@@ -204,6 +190,12 @@ export default function UserDashboard() {
     question: t(`home.faq${n}q`),
     answer: t(`home.faq${n}a`),
   }));
+  function goSearch() {
+    const value = search.trim();
+    if (!value) return;
+    router.push(`${lhref('/browse/search', locale)}?q=${encodeURIComponent(value)}` as never);
+  }
+
   const homeSeo = generateSeo({
     entity: {
       kind: 'static',
@@ -258,130 +250,125 @@ export default function UserDashboard() {
             </ThemedText>
           </View>
 
-          <View style={styles.catBlock}>
-            {/* Native and tablet/phone-sized web views get the compact
-                scrollable row with a toggle; only desktop web shows the fully
-                wrapped grid (no familiar horizontal gesture there is worth
-                collapsing on a wide screen). */}
-            {categoryLayout.expanded ? (
-              <View
-                testID={showAllCats ? 'home-categories-expanded' : 'home-categories'}
-                style={styles.chipWrap}
-              >
-                {QUEUE_CATEGORIES.map(renderCategoryChip)}
-              </View>
-            ) : (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipRow}
-              >
-                {QUEUE_CATEGORIES.map(renderCategoryChip)}
-              </ScrollView>
-            )}
-            {(Platform.OS === 'web' || categoryLayout.showToggle) && (
-              <Pressable
-                testID="home-category-toggle"
-                accessibilityRole="button"
-                accessibilityState={{ expanded: showAllCats }}
-                style={styles.catToggle}
-                onPress={() => setShowAllCats((open) => !open)}
-              >
-                <ThemedText type="small" themeColor="link">
-                  {t(showAllCats ? 'home.showFewerCategories' : 'home.showAllCategories')}
-                </ThemedText>
-                {showAllCats ? (
-                  <ChevronUp size={14} color={theme.link} />
-                ) : (
-                  <ChevronDown size={14} color={theme.link} />
-                )}
-              </Pressable>
-            )}
+          <View style={styles.searchBlock}>
+            <View style={styles.searchRow}>
+              <ThemedInput
+                placeholder={t('home.searchPlaceholder')}
+                value={search}
+                onChangeText={setSearch}
+                onSubmitEditing={goSearch}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                style={styles.searchInput}
+              />
+              <Button
+                title={t('home.searchButton')}
+                onPress={goSearch}
+                disabled={!search.trim()}
+              />
+            </View>
           </View>
+            <>
+              <View style={styles.catBlock}>
+                <View style={styles.sectionHeader}>
+                  <ThemedText style={styles.sectionTitle}>{t('home.categoriesTitle')}</ThemedText>
+                  {categoryLayout.showToggle ? (
+                    <Pressable
+                      testID="home-category-toggle"
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: showAllCats }}
+                      style={[styles.catToggle, { borderColor: theme.buttonBorder }]}
+                      onPress={() => setShowAllCats((open) => !open)}
+                    >
+                      <ThemedText type="small" themeColor="link">
+                        {t(showAllCats ? 'home.showFewerCategoriesShort' : 'home.showAllCategoriesShort')}
+                      </ThemedText>
+                      {showAllCats ? (
+                        <ChevronUp size={14} color={theme.link} />
+                      ) : (
+                        <ChevronDown size={14} color={theme.link} />
+                      )}
+                    </Pressable>
+                  ) : null}
+                </View>
+                {/* Every platform starts with a single compact row; the toggle
+                    expands it into the wrapped grid. */}
+                {categoryLayout.expanded ? (
+                  <View
+                    testID={showAllCats ? 'home-categories-expanded' : 'home-categories'}
+                    style={styles.chipWrap}
+                  >
+                    {QUEUE_CATEGORIES.map(renderCategoryChip)}
+                  </View>
+                ) : (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.chipRow}
+                  >
+                    {QUEUE_CATEGORIES.map(renderCategoryChip)}
+                  </ScrollView>
+                )}
+              </View>
 
-          {feedReady && (
-            <View style={styles.viewToggleRow}>
-              <ViewModeToggle value={view} onChange={setView} />
-            </View>
-          )}
-
-          {feedReady && (regionConfirmed ? eventsAvailable : popularEvents.length > 0) && (
-            <View style={styles.section}>
-              <ThemedText style={styles.sectionTitle}>
-                {t(regionConfirmed ? 'home.happeningSoon' : 'home.mostAttended')}
-              </ThemedText>
-              {!regionConfirmed ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  {t('home.worldwideEvents')}
-                </ThemedText>
-              ) : null}
-              {regionConfirmed ? (
-                <SegmentedControl
-                  options={FEED_RANGES.map((r) => ({ value: r.value, label: t(r.labelKey) }))}
-                  value={feedRange}
-                  onChange={(value) => void switchFeedRange(value as FeedRange)}
-                />
-              ) : null}
-              {(regionConfirmed ? events : popularEvents).length > 0 ? (
-                <RecordGrid view={view} minItemWidth={300} gap={Spacing.two}>
-                  {(regionConfirmed ? events : popularEvents).map((event) => (
-                    <EventCard
-                      key={event.id}
-                      occurrence={event}
-                      href={`${lhref('/events/', locale)}${event.id}`}
-                      locale={locale}
-                      showDescription
+              {feedReady && (regionConfirmed ? eventsAvailable : popularEvents.length > 0) && (
+                <View style={styles.section}>
+                  <View style={styles.sectionHeader}>
+                    <ThemedText style={styles.sectionTitle}>
+                      {t(regionConfirmed ? 'home.happeningSoon' : 'home.mostAttended')}
+                    </ThemedText>
+                    <ViewModeToggle value={view} onChange={setView} />
+                  </View>
+                  {!regionConfirmed ? (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {t('home.worldwideEvents')}
+                    </ThemedText>
+                  ) : null}
+                  {regionConfirmed ? (
+                    <SegmentedControl
+                      options={FEED_RANGES.map((r) => ({ value: r.value, label: t(r.labelKey) }))}
+                      value={feedRange}
+                      onChange={(value) => void switchFeedRange(value as FeedRange)}
                     />
-                  ))}
-                </RecordGrid>
-              ) : (
-                <ThemedText type="small" themeColor="textSecondary">
-                  {t('home.noEvents')}
-                </ThemedText>
+                  ) : null}
+                  {(regionConfirmed ? events : popularEvents).length > 0 ? (
+                    <RecordGrid view={view} minItemWidth={300} gap={Spacing.two}>
+                      {(regionConfirmed ? events : popularEvents).map((event) => (
+                        <EventCard
+                          key={event.id}
+                          occurrence={event}
+                          href={`${lhref('/events/', locale)}${event.id}`}
+                          locale={locale}
+                          showDescription
+                        />
+                      ))}
+                    </RecordGrid>
+                  ) : (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {t('home.noEvents')}
+                    </ThemedText>
+                  )}
+                </View>
               )}
-            </View>
-          )}
 
-          {feedReady && regionConfirmed && popularEvents.length > 0 && (
-            <View style={styles.section}>
-              <ThemedText style={styles.sectionTitle}>{t('home.mostAttended')}</ThemedText>
-              <RecordGrid view={view} minItemWidth={300} gap={Spacing.two}>
-                {popularEvents.map((event) => (
-                  <EventCard
-                    key={event.id}
-                    occurrence={event}
-                    href={`${lhref('/events/', locale)}${event.id}`}
-                    locale={locale}
-                    showDescription
-                  />
-                ))}
-              </RecordGrid>
-            </View>
-          )}
-
-          {feedReady && (
-            <View style={styles.section}>
-              <ThemedText style={styles.sectionTitle}>
-                {t(nearby ? 'home.bookNearby' : 'home.bookServices')}
-              </ThemedText>
-              {services.length > 0 ? (
-                <RecordGrid view={view} minItemWidth={320} maxColumns={4} gap={Spacing.two}>
-                  {services.map((service) => (
-                    <ServiceCard
-                      key={service.id}
-                      service={service}
-                      showDescription
-                      href={`${lhref('/queues/', locale)}${service.id}`}
-                    />
-                  ))}
-                </RecordGrid>
-              ) : (
-                <ThemedText type="small" themeColor="textSecondary">
-                  {t(nearby ? 'home.noServices' : 'home.noServicesAvailable')}
-                </ThemedText>
+              {feedReady && regionConfirmed && popularEvents.length > 0 && (
+                <View style={styles.section}>
+                  <ThemedText style={styles.sectionTitle}>{t('home.mostAttended')}</ThemedText>
+                  <RecordGrid view={view} minItemWidth={300} gap={Spacing.two}>
+                    {popularEvents.map((event) => (
+                      <EventCard
+                        key={event.id}
+                        occurrence={event}
+                        href={`${lhref('/events/', locale)}${event.id}`}
+                        locale={locale}
+                        showDescription
+                      />
+                    ))}
+                  </RecordGrid>
+                </View>
               )}
-            </View>
-          )}
+            </>
           <View style={styles.section}>
             <Heading level={2} type="subtitle">
               {t('home.faqTitle')}
@@ -410,6 +397,9 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   list: { padding: Spacing.four, gap: Spacing.three, ...contentColumn(MaxWideWidth) },
   hero: { gap: Spacing.two },
+  searchBlock: { gap: Spacing.one },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  searchInput: { flex: 1 },
   chipRow: { gap: Spacing.two, paddingVertical: Spacing.one },
   chipWrap: {
     flexDirection: 'row',
@@ -429,13 +419,24 @@ const styles = StyleSheet.create({
   },
   catToggle: {
     flexDirection: 'row',
+    flexShrink: 0,
     alignItems: 'center',
     gap: Spacing.one,
     alignSelf: 'flex-start',
-    paddingVertical: Spacing.one,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingVertical: Spacing.half,
+    paddingHorizontal: Spacing.two,
   },
   section: { gap: Spacing.two, marginTop: Spacing.three },
   faqItem: { gap: Spacing.half },
   sectionTitle: { fontWeight: '700' },
-  viewToggleRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: Spacing.two },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    columnGap: Spacing.two,
+    rowGap: Spacing.one,
+  },
 });

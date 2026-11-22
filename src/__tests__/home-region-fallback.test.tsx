@@ -1,8 +1,7 @@
-import { act, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import Home from '@/app/[locale]/index';
 import { getOccurrenceFeed } from '@/lib/api/attendance';
-import { getDiscoverServices } from '@/lib/api/browse';
 import { readInitialDiscovery } from '@/lib/public/discovery';
 
 const mockLocation = {
@@ -37,6 +36,7 @@ jest.mock('expo-router', () => {
   return {
     useLocalSearchParams: () => ({ locale: 'es' }),
     usePathname: () => '/es',
+    router: { push: jest.fn() },
     useFocusEffect: (callback: () => void) =>
       React.useEffect(() => {
         if (mockRunFocus) return callback();
@@ -44,8 +44,6 @@ jest.mock('expo-router', () => {
   };
 });
 jest.mock('@/lib/api/attendance', () => ({ getOccurrenceFeed: jest.fn() }));
-jest.mock('@/lib/api/browse', () => ({ getDiscoverServices: jest.fn() }));
-jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
 jest.mock('@/lib/public/discovery', () => ({ readInitialDiscovery: jest.fn() }));
 jest.mock('@/lib/seo/generator', () => ({ generateSeo: () => ({}) }));
 jest.mock('@/lib/seo/available-locales', () => ({ availableLocales: () => ['en', 'es'] }));
@@ -83,6 +81,28 @@ jest.mock('@/components/service-card', () => ({
   },
 }));
 
+function popularEvent(id: string, queueName: string) {
+  return {
+    id,
+    queueId: null,
+    queueName,
+    description: null,
+    category: 'community',
+    organizationName: 'Demo Clinic',
+    address: null,
+    city: null,
+    country: null,
+    latitude: null,
+    longitude: null,
+    coverImageUrl: null,
+    startsAt: '2026-12-12T10:00:00.000Z',
+    endsAt: '2026-12-12T16:00:00.000Z',
+    timezone: 'UTC',
+    capacity: 100,
+    goingCount: 1,
+  };
+}
+
 describe('localized public home without confirmed geodata', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -96,7 +116,6 @@ describe('localized public home without confirmed geodata', () => {
       popular: [{ id: 'popular', queueName: 'Popular exported event', goingCount: 100 }],
       range: 'today',
     });
-    jest.mocked(getDiscoverServices).mockRejectedValue(new Error('API offline'));
     jest.mocked(getOccurrenceFeed).mockRejectedValue(new Error('API offline'));
   });
 
@@ -104,8 +123,8 @@ describe('localized public home without confirmed geodata', () => {
     const view = await render(<Home />);
     expect(view.getByText('home.mostAttended')).toBeTruthy();
     expect(view.getByLabelText('/es/events/popular')).toBeTruthy();
-    expect(view.getByText('Exported service')).toBeTruthy();
-    expect(view.getByText('home.bookServices')).toBeTruthy();
+    expect(view.getByText('home.categoriesTitle')).toBeTruthy();
+    expect(view.getByPlaceholderText('home.searchPlaceholder')).toBeTruthy();
     expect(view.queryByText('Chronological event')).toBeNull();
     expect(view.queryByText('Date filters')).toBeNull();
     expect(readInitialDiscovery).toHaveBeenCalledWith('home:es');
@@ -119,32 +138,19 @@ describe('localized public home without confirmed geodata', () => {
       expect(getOccurrenceFeed).toHaveBeenCalledWith({ sort: 'popular', limit: 10, locale: 'es' }),
     );
     expect(getOccurrenceFeed).toHaveBeenCalledTimes(1);
-    expect(getDiscoverServices).toHaveBeenCalledWith(null, null, 10, 'es');
     expect(view.getByText('Popular exported event')).toBeTruthy();
-    expect(view.getByText('Exported service')).toBeTruthy();
   });
 
-  it('retains exported services when the real helper receives a resolved PostgREST error', async () => {
-    const query: Record<string, jest.Mock> = {};
-    for (const method of ['select', 'eq', 'in', 'not', 'order', 'limit'])
-      query[method] = jest.fn(() => query);
-    Object.assign(query, {
-      then: (resolve: (data: unknown) => void) =>
-        resolve({
-          data: null,
-          error: { message: 'PostgREST unavailable' },
-        }),
-    });
-    const from = jest.requireMock('@/lib/supabase').supabase.from as jest.Mock;
-    from.mockReturnValue(query);
-    jest
-      .mocked(getDiscoverServices)
-      .mockImplementation(jest.requireActual('@/lib/api/browse').getDiscoverServices);
-    mockRunFocus = true;
+  it('sends a name search to the browse search page', async () => {
+    const push = jest.requireMock('expo-router').router.push as jest.Mock;
     const view = await render(<Home />);
-    await act(async () => {});
-    expect(from).toHaveBeenCalledWith('queues_with_content');
-    expect(view.getByText('Exported service')).toBeTruthy();
+    await act(async () => {
+      fireEvent.changeText(view.getByPlaceholderText('home.searchPlaceholder'), 'Play Tester');
+    });
+    await act(async () => {
+      fireEvent.press(view.getByRole('button', { name: 'home.searchButton' }));
+    });
+    expect(push).toHaveBeenCalledWith('/es/browse/search?q=Play%20Tester');
   });
 
   it('retains date segments for a visitor who has confirmed a region', async () => {
@@ -153,21 +159,56 @@ describe('localized public home without confirmed geodata', () => {
     expect(view.getByText('home.happeningSoon')).toBeTruthy();
     expect(view.getByText('Date filters')).toBeTruthy();
     expect(view.getByText('Chronological event')).toBeTruthy();
-    expect(view.getByText('home.bookNearby')).toBeTruthy();
   });
 
-  it('reloads only nearby services when confirmed coordinates change', async () => {
+  it('uses country-scoped popular events when the country has results', async () => {
+    mockRunFocus = true;
+    mockLocation.regionConfirmed = true;
+    mockLocation.location.countryCode = 'US';
+    jest.mocked(getOccurrenceFeed).mockImplementation(async (params) => {
+      if (params?.sort === 'popular' && params.country === 'US') {
+        return [popularEvent('country', 'Country popular')];
+      }
+      if (params?.sort === 'popular') return [popularEvent('global', 'Global popular')];
+      return [];
+    });
+    const view = await render(<Home />);
+    await waitFor(() => expect(view.getByText('Country popular')).toBeTruthy());
+    expect(getOccurrenceFeed).toHaveBeenCalledWith({
+      sort: 'popular',
+      limit: 10,
+      country: 'US',
+      locale: 'es',
+    });
+  });
+
+  it('falls back to global popular events when the country list is empty', async () => {
+    mockRunFocus = true;
+    mockLocation.regionConfirmed = true;
+    mockLocation.location.countryCode = 'US';
+    jest.mocked(getOccurrenceFeed).mockImplementation(async (params) => {
+      if (params?.sort === 'popular' && params.country === 'US') return [];
+      if (params?.sort === 'popular') return [popularEvent('global', 'Global popular')];
+      return [];
+    });
+    const view = await render(<Home />);
+    await waitFor(() => expect(view.getByText('Global popular')).toBeTruthy());
+    expect(getOccurrenceFeed).toHaveBeenCalledWith({
+      sort: 'popular',
+      limit: 10,
+      locale: 'es',
+    });
+  });
+
+  it('does not refetch events when only coordinates change', async () => {
     mockRunFocus = true;
     mockLocation.regionConfirmed = true;
     jest.mocked(getOccurrenceFeed).mockResolvedValue([]);
-    jest.mocked(getDiscoverServices).mockResolvedValue([]);
     const view = await render(<Home />);
     await act(async () => {});
     const eventRequests = jest.mocked(getOccurrenceFeed).mock.calls.length;
-    jest.mocked(getDiscoverServices).mockClear();
     mockLocation.location.latitude = 41;
     await view.rerender(<Home />);
-    await waitFor(() => expect(getDiscoverServices).toHaveBeenCalledWith(41, -74.01, 10, 'es'));
     expect(getOccurrenceFeed).toHaveBeenCalledTimes(eventRequests);
   });
 });

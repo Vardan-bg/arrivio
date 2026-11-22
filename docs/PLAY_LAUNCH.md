@@ -25,6 +25,62 @@ In Play Console → App access, instruct the reviewer to sign in with the owner
 account and open the owner dashboard → Queues. Do not paste the password into a
 public document or chat.
 
+## Closed-test demo content
+
+The public customer path does not require the demo owner's credentials:
+
+- Booking queue (direct link; unlisted but public-by-link):
+  `https://attnd.io/en/queues/7b465279-560d-45a8-b9c7-d7c63720b42b`
+- Listed test queue in the **Health & Wellness** category:
+  `https://attnd.io/en/queues/b208b108-31f0-4846-866c-7a1b8af3f73b`
+  — **Play Tester Appointments**, 30-minute slots, **1 Test Street, London,
+  United Kingdom**. It appears in search and in **Browse → Health & Wellness**
+  while Demo Clinic is temporarily confirmed. Remove it after testing.
+- Public event (capacity 100, temporary):
+  `https://attnd.io/en/events/0fbb59c5-f6aa-4cc4-a758-644519fea912`
+  — **Play Tester Open House**, Dec 12, 2026, **1 Test Street, London, United
+  Kingdom**. Remove this queue after the closed test; it exists only so testers
+  can RSVP without consuming the original Open Day capacity. Demo Clinic was
+  temporarily confirmed as a public organization for this test (review note:
+  “Temporary confirmation for Play closed testing”); revert the org to draft and
+  remove the event after testing.
+
+**How testers see listed queues:** listed categories are country-scoped. Set
+the address at the top to **United Kingdom → London**, then open **Browse →
+Health & Wellness → Demo Clinic**. If another country is selected, the test
+queue and event will not appear there; change the address at the top. The
+home **Find by name → Search** results are global: your country is listed
+first, and results from another country are visible but disabled with an
+“In another country” label.
+
+A newly registered owner gets a draft organization and blank owner pages. That
+is expected: draft organizations are not in browse/search until an admin
+confirms them. Testers should create their own direct-link queue (immediately
+usable by its public link) to exercise owner tools, while using the demo event
+above for the public customer path.
+
+### Tester prompt — customer path
+
+> Open **Play Tester Open House** from Home → Most attended. Reserve a place as
+> Going, then Maybe. Reopen the confirmation, try cancelling and reserving
+> again, and check the ticket/recovery code. To see the listed test queue, use
+> **Find by name → Search** for **Play Tester Appointments**, or set the address
+> at the top to **United Kingdom → London**, then open **Browse → Health &
+> Wellness → Demo Clinic → Play Tester Appointments**, choose a date and time,
+> and complete a booking. Search results from another country are visible but
+> disabled; change the address at the top to make them active. Check the ticket
+> in **My Places**, cancel and rebook once. Switch the app language and repeat
+> one flow.
+
+### Tester prompt — new owner path
+
+> Create a new account, choose **Add business tools**, and create a
+> **Direct link only** queue with a service and yourself as operator. Copy its
+> public link/QR, open it as a customer, book a slot, then verify/cancel the
+> ticket from the owner or operator view. Your draft organization and unlisted
+> queue will not appear in Browse until approved; that is expected. Report the
+> exact step, device, language and screenshot if something is unclear.
+
 ## Package and signing
 
 - Package: `com.tanches.attndio` (permanent; comes from `app.json`).
@@ -46,6 +102,16 @@ public document or chat.
 - Verify App Links on a device:
   `adb shell pm get-app-links com.tanches.attndio`
   `adb shell am start -a android.intent.action.VIEW -d "https://attnd.io/en/queues/<id>"`
+
+### Screen rotation and required features
+
+The app leaves `MainActivity` at `android:screenOrientation="unspecified"`, so
+pages rotate normally. The only portrait activity is ML Kit's barcode scanner
+inside `expo-camera`; it otherwise makes Play treat
+`android.hardware.screen.portrait` as a required feature and excludes some
+landscape-only devices. `plugins/with-optional-screen-portrait.js` declares that
+feature `required=false` in the merged manifest. Do not remove it to “fix” page
+rotation—it does not affect our activity.
 
 ## Play Console creation
 
@@ -82,6 +148,7 @@ table exists so a later product change can be checked against what was declared.
 | Trader status | Trader applies to this app; Terms URL `https://attnd.io/en/legal/terms` |
 | Category | Business |
 | Store listing contact | `support@attnd.io`, `https://attnd.io` |
+| Advertising ID | No — app and bundled SDKs do not use advertising ID |
 | AI asset declaration | Don't label assets (brand icon, generated brand graphic and real screenshots; not AI-generated content) |
 
 Revisit these declarations in the same change whenever product behavior changes:
@@ -136,7 +203,7 @@ The source copy lives in `scripts/play-store-listing-translations.mjs`:
 - **Name (30):** `attnd.io: Queue & Booking` for en-US; the descriptor is
   translated in every locale and falls back to “Queues”/“Bookings”/`attnd.io`
   when the 30-character limit would be exceeded.
-- **Short description (80):** `Queues, bookings and event check-in.`
+- **Short description (80):** `Queues, appointment booking and event registration.`
 - **Full description:** customer and team benefits, QR check-in, staff roles,
   analytics, public page, supported segments, free account.
 - **Store graphics:** `attndio-icon` (512×512), a localized 1,024×500 feature
@@ -164,9 +231,10 @@ npm run play:store-bundle -- <.aab> "<release name>"  # upload AAB draft
 ```
 
 Release notes are localized for all 43 listing languages, not only en-US.
-The current internal draft is `1.0.0 (4)` with R8 minification and resource
-shrinking enabled; the release APK was smoke-tested on the emulator before the
-AAB upload.
+The current closed-testing release is `1.0.0 (6)` (R8, 28.4 MB new install) and
+is in Google review. Internal testing still points at `1.0.0 (4)` until it is
+updated. The release APK was smoke-tested on the emulator; the AAB was signed
+with the same EAS upload key as the earlier builds.
 
 `play:store-upload` uses the Google Play Developer API and needs
 `.tmp/play-service-account.json` (service account
@@ -197,14 +265,17 @@ the next `build:web`.
 
 ## Release sequence
 
-1. Internal testing: **live** as `1.0.0 (4)` (R8, 28.4 MB new install) at
-   `https://play.google.com/apps/internaltest/4700172436097601672`. Current
-   tester list: `vartan.bg@gmail.com` and `tester.vasya.pupkin@gmail.com`
-   (both need to accept the invite). Temporary app name
+1. Internal testing: live as `1.0.0 (4)` at
+   `https://play.google.com/apps/internaltest/4700172436097601672`. Tester list:
+   `vartan.bg@gmail.com` and `tester.vasya.pupkin@gmail.com`; temporary app name
    `com.tanches.attndio (unreviewed)` is expected until Play reviews the app.
-2. Closed testing: create a closed track and tester list; this personal
-   developer account needs **12 testers opted in for 14 days** before applying
-   for production access.
+2. Closed testing: `1.0.0 (6)` is live for selected testers; 178 countries and
+   `crossindie-testers@googlegroups.com` are attached (tester-group change in
+   review). The link is
+   `https://play.google.com/apps/testing/com.tanches.attndio` for group members.
+   This personal developer account needs **12 testers opted in for 14 days**
+   before production access. Testers must join the Google Group before opening
+   the link; a tester group is not proof of real testing.
 3. Production staged rollout: 20% → 50% → 100%.
 4. Watch Android vitals (crash-free, ANR), ratings and store-listing conversion.
 

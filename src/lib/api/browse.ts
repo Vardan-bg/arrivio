@@ -23,8 +23,9 @@ export async function getOrgsByCategory(
   userLat: number | null,
   userLng: number | null,
   locale?: string,
+  countryCode?: string | null,
 ): Promise<OrgWithDistance[]> {
-  const { data: queues } = await supabase
+  let query = supabase
     .from('queues_with_content')
     .select('organization_id, latitude, longitude')
     .eq('category', category)
@@ -32,6 +33,10 @@ export async function getOrgsByCategory(
     .eq('visibility', 'listed')
     .in('mode', ['booking', 'queue'])
     .not('organization_id', 'is', null);
+  // Discovery is country-scoped when the visitor has confirmed a region; a
+  // queue in another country is not something they can realistically attend.
+  if (countryCode) query = query.eq('country_code', countryCode.toUpperCase());
+  const { data: queues } = await query;
   if (!queues || queues.length === 0) return [];
 
   const byOrg = new Map<string, { count: number; bestKm: number | null }>();
@@ -156,6 +161,7 @@ export type ServiceDiscoverItem = {
   category: string;
   coverImageUrl: string | null;
   organizationName: string | null;
+  countryCode: string | null;
   city: string | null;
   latitude: number | null;
   longitude: number | null;
@@ -172,8 +178,9 @@ export async function getDiscoverServices(
   userLng: number | null,
   limit = 10,
   locale?: string,
+  countryCode?: string | null,
 ): Promise<ServiceDiscoverItem[]> {
-  const { data: queues, error } = await supabase
+  let query = supabase
     .from('queues_with_content')
     .select('*')
     .eq('status', 'active')
@@ -183,6 +190,8 @@ export async function getDiscoverServices(
     .in('mode', ['booking', 'queue'])
     .order('created_at', { ascending: false })
     .limit(50);
+  if (countryCode) query = query.eq('country_code', countryCode.toUpperCase());
+  const { data: queues, error } = await query;
   if (error) throw new Error(error.message);
   if (!queues || queues.length === 0) return [];
   const rows = queues.map((row) => localizedQueue(row, locale));
@@ -206,6 +215,7 @@ export async function getDiscoverServices(
     category: q.category,
     coverImageUrl: normalizeStorageUrl(q.cover_image_url),
     organizationName: q.organization_name,
+    countryCode: q.country_code,
     city: q.city,
     latitude: q.latitude,
     longitude: q.longitude,
