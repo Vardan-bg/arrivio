@@ -102,12 +102,11 @@ describe('ai job scope isolation', () => {
       purpose: 'translate.locales',
       input: {
         locales: ['hy'],
-        localeCheckpoint: {
-          source: { title: 'Hello', subtitle: 'Goodbye' },
-          locales: { hy: { values: { '["title"]': 'Բարեւ' } } },
-        },
+        source: { title: 'Hello', subtitle: 'Goodbye' },
       },
     });
+    await sql`insert into ai_job_checkpoints (job_id, locale, checkpoint)
+      values (${job.id}, 'hy', ${sql.json({ values: { '["title"]': 'Բարեւ' } } as never)})`;
     mockedChat.mockClear();
     await sql`update ai_jobs set status = 'running', started_at = now() - interval '2 hours' where id = ${job.id}`;
     try {
@@ -129,8 +128,9 @@ describe('ai job scope isolation', () => {
     const job = await enqueueAiJob({
       userId,
       purpose: 'translate.locales',
-      input: { locales: ['hy'], cancelRequested: true },
+      input: { locales: ['hy'] },
     });
+    await sql`update ai_jobs set cancel_requested = true where id = ${job.id}`;
     await runAiJobPass();
     const stopped = await getAiJob(job.id);
     expect(stopped?.status).toBe('failed');
@@ -145,10 +145,7 @@ describe('ai job scope isolation', () => {
       purpose: 'translate.locales',
       input: {
         locales: ['hy'],
-        localeCheckpoint: {
-          source: { title: 'Hello', confirm: 'Type "delete" to confirm' },
-          locales: {},
-        },
+        source: { title: 'Hello', confirm: 'Type "delete" to confirm' },
       },
     });
     await sql`update ai_jobs set result = ${sql.json({ progress: { completed: ['hy'] } })} where id = ${job.id}`;
@@ -173,10 +170,7 @@ describe('ai job scope isolation', () => {
       purpose: 'translate.locales',
       input: {
         locales: ['hy'],
-        localeCheckpoint: {
-          source: { title: 'Hello' },
-          locales: { hy: { values: {} } },
-        },
+        source: { title: 'Hello' },
       },
     });
     await sql`update ai_jobs set result = ${sql.json({
@@ -215,12 +209,11 @@ describe('ai job scope isolation', () => {
       purpose: 'translate.locales',
       input: {
         locales: ['hy'],
-        localeCheckpoint: {
-          source: { paused: 'Keep this value', subtitle: 'Goodbye' },
-          locales: { hy: { values: { '["paused"]': 'Պահպանված' } } },
-        },
+        source: { paused: 'Keep this value', subtitle: 'Goodbye' },
       },
     });
+    await sql`insert into ai_job_checkpoints (job_id, locale, checkpoint)
+      values (${job.id}, 'hy', ${sql.json({ values: { '["paused"]': 'Պահպանված' } } as never)})`;
     mockedChat.mockImplementationOnce(async () => {
       stopAiJobScheduler();
       throw new (await import('../src/lib/locale-translation')).LocaleTranslationCancelled(
@@ -228,14 +221,16 @@ describe('ai job scope isolation', () => {
       );
     });
     await runAiJobPass();
-    // getAiJob reads slim columns (input can reach multiple MB mid-job); this
-    // assertion needs the checkpoint, so read the row directly.
+    // getAiJob reads slim columns; the pause state lives in the checkpoint row.
     const [paused] = await sql<
-      { status: string; attempts: number; input: unknown }[]
-    >`select status, attempts, input from ai_jobs where id = ${job.id}`;
+      { status: string; attempts: number }[]
+    >`select status, attempts from ai_jobs where id = ${job.id}`;
     expect(paused?.status).toBe('queued');
     expect(paused?.attempts).toBe(0);
-    expect(JSON.stringify(paused?.input)).toContain('Պահպանված');
+    const [checkpoint] = await sql<
+      { checkpoint: unknown }[]
+    >`select checkpoint from ai_job_checkpoints where job_id = ${job.id} and locale = 'hy'`;
+    expect(JSON.stringify(checkpoint?.checkpoint)).toContain('Պահպանված');
     await sql`delete from ai_jobs where id = ${job.id}`;
   });
 });

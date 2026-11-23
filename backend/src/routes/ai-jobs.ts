@@ -100,7 +100,7 @@ export async function aiJobRoutes(app: FastifyInstance) {
       if (!job || job.purpose !== AI_LOCALES_PURPOSE)
         return reply.code(404).send({ error: 'not_found' });
       if (!(await isAdmin(request.userId))) return reply.code(403).send({ error: 'forbidden' });
-      await sql`update ai_jobs set input = jsonb_set(input, '{cancelRequested}', 'true'::jsonb),
+      await sql`update ai_jobs set cancel_requested = true,
         status = case when status = 'queued' then 'failed' else status end,
         error = 'cancelled by user'
         where id = ${job.id} and status in ('queued', 'running')`;

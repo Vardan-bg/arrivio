@@ -428,6 +428,22 @@ it('pauses interrupted claims and drops expired or superseded input', async () =
     await sql`select status, payload from crisp_bot_events where website_id = ${websiteId}`;
   expect(row).toMatchObject({ status: 'uncertain', payload: null });
 });
+it('leaves already-clean old events untouched during maintenance', async () => {
+  // The event FK requires the conversation row; ingest one fresh message first.
+  await receive('seed conversation');
+  const eventKey = `old-${randomUUID()}`;
+  await sql`insert into crisp_bot_events
+    (event_key, website_id, session_id, revision, status, payload, response, fingerprint, created_at)
+    values (${eventKey}, ${websiteId}, ${session}, 0, 'done', null, null, 1,
+      now() - interval '8 days')`;
+  const [before] = await sql<{ xmin: string }[]>`
+    select xmin from crisp_bot_events where event_key = ${eventKey}`;
+  await bot.maintain();
+  const [after] = await sql<{ xmin: string }[]>`
+    select xmin from crisp_bot_events where event_key = ${eventKey}`;
+  // The 7-day cleanup must not rewrite rows that are already empty.
+  expect(after.xmin).toBe(before.xmin);
+});
 it('requires explicit authorized resume and never revives an old pending question', async () => {
   await receive('stop');
   await receive('old question');

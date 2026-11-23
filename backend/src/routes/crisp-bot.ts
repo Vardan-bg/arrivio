@@ -191,11 +191,16 @@ export async function crispBotRoutes(app: FastifyInstance) {
   let timer: ReturnType<typeof setInterval> | undefined;
   let running: Promise<void> | undefined;
   let stopped = false;
+  let lastMaintainAt = 0;
   const tick = () => {
     if (stopped || running) return;
+    // New events are claimed every 2s; the recovery/cleanup sweep is
+    // intentionally rare — it touches every old event row.
+    const maintain = Date.now() - lastMaintainAt >= 60_000;
+    if (maintain) lastMaintainAt = Date.now();
     running = (async () => {
       try {
-        await crispBot.maintain();
+        if (maintain) await crispBot.maintain();
         await crispBot.processNext();
       } catch {
         app.log.warn('crisp bot worker failed');

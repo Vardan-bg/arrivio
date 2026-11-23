@@ -589,7 +589,8 @@ export function createCrispBot(
         and e.website_id = c.website_id and e.session_id = c.session_id and e.status = 'pending'
         and ((c.disabled and c.reason not in ('human_requested','visitor_stop')) or e.revision <> c.revision or e.created_at < now() - interval '24 hours')`;
       await tx`update crisp_bot_events set response = null, payload = null
-        where website_id = ${settings.websiteId} and created_at < now() - interval '7 days'`;
+        where website_id = ${settings.websiteId} and created_at < now() - interval '7 days'
+          and (response is not null or payload is not null)`;
     });
   }
   async function setEnabled(session: string, enabled: boolean) {

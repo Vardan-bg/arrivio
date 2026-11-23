@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+﻿import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   const tx = vi.fn();
@@ -34,6 +34,7 @@ beforeEach(() => {
     .mockImplementation(async (parts: TemplateStringsArray, ...values: unknown[]) => {
       const text = parts.join('?');
       queries.push({ text, values });
+      console.error('TX', JSON.stringify({ text: text.slice(0, 50), values }));
       if (text.includes("status in ('queued', 'running')")) return active;
       if (text.includes("status in ('failed', 'done')")) return failed;
       if (text.includes('insert into ai_jobs')) return [{ id: 'fresh', input: values.at(-1) }];
@@ -48,10 +49,7 @@ const partial = () => ({
   input: {
     locales: ['zh-CN'],
     useAi: false,
-    localeCheckpoint: {
-      source: { greeting: 'Hello' },
-      locales: { 'zh-CN': { values: { '["greeting"]': '你好' } } },
-    },
+    source: { greeting: 'Hello' },
   },
 });
 
@@ -59,7 +57,7 @@ it('Force starts a fresh job without looking up old checkpoints', async () => {
   failed = [partial()];
   const job = await enqueueLocaleJob('admin', { locales: ['zh-CN'], useAi: false, force: true });
   expect(job.id).toBe('fresh');
-  expect(job.input).toEqual({ locales: ['zh-CN'], useAi: false, force: true });
+  expect(job.input).toEqual({ locales: ['zh-CN'], useAi: false, force: true, source: { greeting: 'Hello' } });
   expect(queries.some((query) => query.text.includes("status in ('failed', 'done')"))).toBe(false);
 });
 
@@ -74,7 +72,7 @@ it('reuses a failed job with the same source and languages unless Force is check
 
 it('starts fresh when English changed instead of resuming an obsolete source', async () => {
   const old = partial();
-  old.input.localeCheckpoint.source.greeting = 'An old greeting';
+  old.input.source.greeting = 'An old greeting';
   failed = [old];
   expect((await enqueueLocaleJob('admin', { locales: ['zh-CN'] })).id).toBe('fresh');
 });
@@ -107,7 +105,7 @@ it('resumes the original checkpoint when retrying only a partial-done job errors
   expect(job.id).toBe('partial-done');
   expect(job.input).toMatchObject({
     locales: ['zh-CN'],
-    localeCheckpoint: partial().input.localeCheckpoint,
+    source: partial().input.source,
     force: false,
   });
   expect(queries.some((query) => query.text.includes('insert into ai_jobs'))).toBe(false);

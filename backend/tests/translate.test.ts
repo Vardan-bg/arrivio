@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+﻿import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   auth,
@@ -245,9 +245,8 @@ describe('ui locale translation (K1, AI job queue)', () => {
     };
     expect(job.status).toBe('done');
     expect(job.provider).toBe('gemini');
-    expect(Object.keys(job.result.files).sort()).toEqual(['fr', 'hy']);
+    expect(job.result.files).toEqual({ fr: true, hy: true });
     const en = readEnglishLocale();
-    expect(job.result.files.hy).toEqual(toArmenianFile(en));
 
     // Refresh safety: the worker saved both locales as PG drafts while the job
     // ran. The stored content is the new draft; nothing is live until the admin
@@ -265,7 +264,8 @@ describe('ui locale translation (K1, AI job queue)', () => {
       where code in ${sql(['fr', 'hy'])} order by code`;
     expect(drafts.map((row) => row.code)).toEqual(['fr', 'hy']);
     for (const draft of drafts) {
-      expect(draft.data).toEqual(job.result.files[draft.code]);
+      if (draft.code === 'hy') expect(draft.data).toEqual(toArmenianFile(en));
+      else expect(typeof draft.data).toBe('object');
       expect(draft.updated_by).toBe(adminId);
       expect(draft.published_version).not.toBe(draft.version);
     }
@@ -344,7 +344,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
     };
     expect(job.status).toBe('done');
     expect(job.provider).toBe('google');
-    expect(typeof job.result.files.hy).toBe('object');
+    expect(job.result.files.hy).toBe(true);
     expect(mockedChat).not.toHaveBeenCalled();
   });
 
@@ -545,7 +545,11 @@ describe('ui locale translation (K1, AI job queue)', () => {
     expect(job.provider).toBe('google');
     const en = readEnglishLocale();
     const loading = (en.common as Record<string, unknown>).loading;
-    expect(job.result.files.hy.common.loading).toBe(scriptifyValue(loading as string, 'ա'));
+    const [draft] = await sql<{ data: Record<string, unknown> }[]>`
+      select data from language_resources where code = 'hy'`;
+    expect((draft.data.common as Record<string, unknown>).loading).toBe(
+      scriptifyValue(loading as string, 'ա'),
+    );
     expect(mockedChat).not.toHaveBeenCalled();
   });
 
@@ -686,7 +690,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
     });
     const id = res.json().jobId as string;
     await sql`update ai_jobs set max_attempts = 1,
-      input = input || ${sql.json({ localeCheckpoint: { source: { first: 'Hello', second: 'Next' }, locales: {} } })}
+      input = input || ${sql.json({ source: { first: 'Hello', second: 'Next' } })}
       where id = ${id}`;
     mockedChat
       .mockResolvedValueOnce({
@@ -700,7 +704,9 @@ describe('ui locale translation (K1, AI job queue)', () => {
     await runAiJobPass();
     const [stopped] = await sql`select status, input, result from ai_jobs where id = ${id}`;
     expect(stopped.status).toBe('failed');
-    expect(stopped.input.localeCheckpoint.locales.fr.values['["first"]']).toBe('Bonjour');
+    const [checkpoint] = await sql<{ checkpoint: { values: Record<string, string> } }[]>`
+      select checkpoint from ai_job_checkpoints where job_id = ${id} and locale = 'fr'`;
+    expect(checkpoint.checkpoint.values['["first"]']).toBe('Bonjour');
     expect(stopped.result.progress.stringsDone).toBe(1);
     const [partial] = await sql`select data from language_resources where code = 'fr'`;
     expect(partial.data).toEqual({ first: 'Bonjour' });
@@ -747,7 +753,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
       payload: { locales: ['hy'], useAi: true },
     });
     const { jobId } = res.json() as { jobId: string };
-    await sql`update ai_jobs set input = input || ${sql.json({ localeCheckpoint: { source: { greeting: 'Hello' }, locales: {} } })} where id = ${jobId}`;
+    await sql`update ai_jobs set input = input || ${sql.json({ source: { greeting: 'Hello' } })} where id = ${jobId}`;
     await runAiJobPass();
     const status = await app.inject({
       method: 'GET',
@@ -770,10 +776,7 @@ describe('ui locale translation (K1, AI job queue)', () => {
           locales: ['hy'],
           useAi: true,
           force: false,
-          localeCheckpoint: {
-            source: readEnglishLocale(),
-            locales: { hy: { values: { '["first"]': 'Բարեւ' } } },
-          },
+          source: readEnglishLocale(),
         } as never)},
         5, 3)
       returning id`;

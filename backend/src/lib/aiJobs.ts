@@ -78,6 +78,8 @@ export type AiJob = {
   usage: unknown;
   attempts: number;
   max_attempts: number;
+  /** Durable stop flag; checked between chunks without detoasting `input`. */
+  cancel_requested?: boolean;
   created_at: Date;
   started_at: Date | null;
   finished_at: Date | null;
@@ -201,7 +203,7 @@ export async function enqueueLocaleJob(userId: string, input: LocaleJobInput): P
       const match = resumable.find((job) => {
         const previous = (job.input ?? {}) as {
           locales?: unknown;
-          localeCheckpoint?: { source?: unknown };
+          source?: unknown;
         };
         const result = (job.result ?? {}) as {
           errors?: Record<string, string>;
@@ -219,29 +221,32 @@ export async function enqueueLocaleJob(userId: string, input: LocaleJobInput): P
           failedCodes.every((code) => requested.has(code));
         return (
           (sameLocales || failedSubsetRetry) &&
-          previous.localeCheckpoint?.source !== undefined &&
-          stableStringify(previous.localeCheckpoint.source) === currentSource
+          previous.source !== undefined &&
+          stableStringify(previous.source) === currentSource
         );
       });
       if (match) {
-        const nextInput = {
-          ...(match.input as Record<string, unknown>),
+        const previous = (match.input ?? {}) as Record<string, unknown>;
+        const nextInput: Record<string, unknown> = {
+          ...previous,
           locales: [...requested],
           useAi: input.useAi !== false,
           force: false,
-          cancelRequested: false,
+          source: previous.source ?? readEnglishLocale(),
         };
+        delete nextInput.cancelRequested;
         const [job] = await tx<AiJob[]>`
           update ai_jobs set status = 'queued', input = ${sql.json(nextInput as never)},
             attempts = 0, started_at = null, finished_at = null,
-            error = null
+            error = null, cancel_requested = false
           where id = ${match.id} returning *`;
         await tx`select pg_notify('attndio_ai_job', ${config.jobScope})`;
         return job;
       }
     }
     const [job] = await tx<AiJob[]>`insert into ai_jobs (user_id, purpose, scope, input)
-      values (${userId}, ${AI_LOCALES_PURPOSE}, ${config.jobScope}, ${sql.json(input as never)}) returning *`;
+      values (${userId}, ${AI_LOCALES_PURPOSE}, ${config.jobScope},
+        ${sql.json({ ...input, source: readEnglishLocale() } as never)}) returning *`;
     await tx`select pg_notify('attndio_ai_job', ${config.jobScope})`;
     return job;
   });
@@ -348,12 +353,48 @@ export function slimLocaleFailures(
 }
 
 /**
+ * Per-locale resume state lives outside `ai_jobs.input`: a chunk write touches
+ * one small row instead of the whole multi-MB checkpoint blob. The job input
+ * keeps only the locale list, provider choice and the source snapshot.
+ */
+async function loadLocaleCheckpoints(
+  jobId: string,
+  locales: string[],
+): Promise<Map<string, LocaleCheckpoint>> {
+  const rows = await sql<{ locale: string; checkpoint: LocaleCheckpoint }[]>`
+    select locale, checkpoint from ai_job_checkpoints
+    where job_id = ${jobId} and locale in ${sql(locales)}`;
+  return new Map(rows.map((row) => [row.locale, row.checkpoint]));
+}
+
+async function saveLocaleCheckpoint(
+  jobId: string,
+  locale: string,
+  checkpoint: LocaleCheckpoint,
+): Promise<void> {
+  await sql`
+    insert into ai_job_checkpoints (job_id, locale, checkpoint, updated_at)
+    values (${jobId}, ${locale}, ${sql.json(checkpoint as never)}, now())
+    on conflict (job_id, locale) do update set
+      checkpoint = excluded.checkpoint, updated_at = now()`;
+}
+
+async function deleteLocaleCheckpoint(jobId: string, locale: string): Promise<void> {
+  await sql`delete from ai_job_checkpoints where job_id = ${jobId} and locale = ${locale}`;
+}
+
+/**
  * Translate the English locale file into every requested locale. Partial-safe:
  * finished locales are saved as PG drafts and returned even when others fail
  * (reported in `result.errors`), with one retry pass over the failures.
  */
 async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Promise<JobOutcome> {
-  const input = (job.input ?? {}) as { locales?: unknown; useAi?: unknown; force?: unknown };
+  const input = (job.input ?? {}) as {
+    locales?: unknown;
+    useAi?: unknown;
+    force?: unknown;
+    source?: unknown;
+  };
   const useAi = input.useAi !== false;
   const forceCache = input.force === true;
   const cache = config.ai.localeCache
@@ -362,13 +403,13 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
   const locales = parseLocaleList(input.locales);
   if (locales.length === 0) throw new Error('locales_required');
   if (locales.length > MAX_LOCALES_PER_JOB) throw new Error('too_many_locales');
-  const stored = input as typeof input & {
-    localeCheckpoint?: { source: LocaleJson; locales: Record<string, LocaleCheckpoint> };
-  };
-  const privateState = stored.localeCheckpoint ?? { source: readEnglishLocale(), locales: {} };
-  const source = privateState.source;
+  const source =
+    input.source && typeof input.source === 'object' && !Array.isArray(input.source)
+      ? (input.source as LocaleJson)
+      : readEnglishLocale();
+  const checkpoints = await loadLocaleCheckpoints(job.id, locales);
   const names = await languageNames(locales);
-  const files: Record<string, unknown> = {};
+  const files: Record<string, true> = {};
   const previousProgress = (job.result as { progress?: { errors?: Record<string, string> } } | null)
     ?.progress;
   const errors: Record<string, string> = Object.fromEntries(
@@ -377,7 +418,7 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
   const unresolvedFailures = () => {
     const failures: Record<string, NonNullable<LocaleCheckpoint['failures']>> = {};
     for (const locale of locales) {
-      const current = privateState.locales[locale]?.failures;
+      const current = checkpoints.get(locale)?.failures;
       if (current && Object.keys(current).length > 0) failures[locale] = current;
     }
     return failures;
@@ -405,12 +446,13 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
           typeof value === 'string' && isUsableCachedTranslation(leaf.value, value, draft.code)
         );
       });
-      if (accepted.length === sourceLeaves.length) files[draft.code] = draft.data;
+      if (accepted.length === sourceLeaves.length) files[draft.code] = true;
       else {
         // Recheck completed drafts after a validator update; retain every usable leaf.
-        const state = (privateState.locales[draft.code] ??= { values: {} });
+        const state = (checkpoints.get(draft.code) ?? { values: {} });
         for (const leaf of accepted)
           state.values[pathKey(leaf.path)] = values.get(pathKey(leaf.path))!;
+        checkpoints.set(draft.code, state);
       }
     }
   }
@@ -418,7 +460,7 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
   let lastTranslator =
     (job.result as { progress?: { lastTranslator?: LocaleTranslator } } | null)?.progress
       ?.lastTranslator ?? null;
-    const checkpoint = async (currentLocale: string | null) => {
+  const checkpoint = async (currentLocale: string | null) => {
     if (chunkProgress?.lastTranslator) lastTranslator = chunkProgress.lastTranslator;
     lastWorkerActivity = Date.now();
     const result = {
@@ -440,15 +482,21 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
         currentTranslator: currentLocale ? (chunkProgress?.currentTranslator ?? null) : null,
       },
     };
-    await sql`update ai_jobs set result = ${sql.json(result)},
-      input = jsonb_set(input, '{localeCheckpoint}', ${sql.json(privateState as never)})
-      where id = ${job.id}`;
+    await sql`update ai_jobs set result = ${sql.json(result)} where id = ${job.id}`;
+    if (currentLocale) {
+      const state = checkpoints.get(currentLocale);
+      if (state) await saveLocaleCheckpoint(job.id, currentLocale, state);
+    }
   };
   const translateOne = async (locale: string) => {
     chunkProgress = null;
     await checkpoint(locale);
+    let localeCheckpoint = checkpoints.get(locale);
+    if (!localeCheckpoint) {
+      localeCheckpoint = { values: {} };
+      checkpoints.set(locale, localeCheckpoint);
+    }
     try {
-      const localeCheckpoint = (privateState.locales[locale] ??= { values: {} });
       const translated = await translateLocaleFile(
         source,
         locale,
@@ -467,19 +515,20 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
             if (schedulerStopping) return true;
             const [row] = await sql<
               { cancel: boolean }[]
-            >`select input->>'cancelRequested' = 'true' as cancel from ai_jobs where id = ${job.id}`;
+            >`select cancel_requested as cancel from ai_jobs where id = ${job.id}`;
             return row?.cancel === true;
           },
         },
       );
       await saveLanguageResource(locale, translated.file, job.user_id);
-      files[locale] = translated.file;
-      delete privateState.locales[locale];
+      files[locale] = true;
+      checkpoints.delete(locale);
+      await deleteLocaleCheckpoint(job.id, locale);
       last.meta = translated;
       delete errors[locale];
     } catch (err) {
       errors[locale] = err instanceof Error ? err.message : String(err);
-      const values = privateState.locales[locale]?.values ?? {};
+      const values = localeCheckpoint.values;
       const accepted = new Map(
         flattenLocale(source)
           .filter(isTranslatableLeaf)
@@ -497,6 +546,7 @@ async function handleTranslateLocales(job: AiJob, log?: FastifyBaseLogger): Prom
         // and checkpoint. A later selection reuses it and repairs only gaps.
         await saveLanguageResource(locale, partial, job.user_id);
       }
+      await saveLocaleCheckpoint(job.id, locale, localeCheckpoint);
       if (err instanceof LocaleTranslationCancelled) throw err;
     }
     await checkpoint(null);
@@ -886,13 +936,36 @@ async function finishJob(job: AiJob, log?: FastifyBaseLogger): Promise<void> {
     await sql`
       update ai_jobs set status = ${failed ? 'failed' : 'queued'},
         error = ${paused ? 'worker stopped; progress retained' : message}, finished_at = ${failed ? new Date() : null},
-        attempts = case when ${paused} then greatest(attempts - 1, 0) else attempts end
+        attempts = case when ${paused} then greatest(attempts - 1, 0) else attempts end,
+        cancel_requested = case when ${failed} then cancel_requested else false end
       where id = ${job.id}`;
     log?.warn(
       { jobId: job.id, purpose: job.purpose, attempts: job.attempts, failed, err: message },
       'ai job failed',
     );
   }
+}
+
+/** Reclaim job bloat at most once an hour, from the worker pass (never a
+ *  request path). Finished locale jobs keep only their locale list after a
+ *  day, per-locale checkpoints are dropped after a week, and old jobs after a
+ *  month. The source snapshot is what the resume matcher needs. */
+let lastCleanupAt = 0;
+const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+export async function cleanupAiJobs(now = Date.now()): Promise<void> {
+  if (now - lastCleanupAt < CLEANUP_INTERVAL_MS) return;
+  lastCleanupAt = now;
+  await sql`
+    update ai_jobs set input = jsonb_build_object('locales', input -> 'locales')
+    where purpose = ${AI_LOCALES_PURPOSE} and status in ('done', 'failed')
+      and finished_at < now() - interval '1 day' and input ? 'source'`;
+  await sql`
+    delete from ai_job_checkpoints c using ai_jobs j
+    where c.job_id = j.id and j.status in ('done', 'failed')
+      and j.finished_at < now() - interval '7 days'`;
+  await sql`
+    delete from ai_jobs
+    where status in ('done', 'failed') and finished_at < now() - interval '30 days'`;
 }
 
 /** Process queued jobs one at a time; returns how many were handled. */
@@ -918,6 +991,7 @@ export async function runAiJobPass(log?: FastifyBaseLogger): Promise<number> {
       processed += 1;
       if (schedulerStopping || processed >= MAX_JOBS_PER_PASS) break;
     }
+    await cleanupAiJobs().catch((err) => log?.warn({ err }, 'ai job cleanup failed'));
     return processed;
   } finally {
     try {

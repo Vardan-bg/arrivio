@@ -34,7 +34,7 @@ it('requests cooperative stop without deleting checkpoint data', async () => {
   expect(result.statusCode).toBe(200);
   expect(
     (sql as unknown as { mock: { calls: [TemplateStringsArray][] } }).mock.calls[0][0].join(''),
-  ).toContain("jsonb_set(input, '{cancelRequested}'");
+  ).toContain('cancel_requested = true');
 });
 it('rejects stop from a non-admin', async () => {
   vi.mocked(isAdmin).mockResolvedValue(false);

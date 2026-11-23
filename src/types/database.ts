@@ -249,6 +249,7 @@ account_subscriptions: {
       ai_jobs: {
         Row: {
           attempts: number
+          cancel_requested: boolean
           created_at: string
           error: string | null
           finished_at: string | null
@@ -267,6 +268,7 @@ account_subscriptions: {
         }
         Insert: {
           attempts?: number
+          cancel_requested?: boolean
           created_at?: string
           error?: string | null
           finished_at?: string | null
@@ -285,6 +287,7 @@ account_subscriptions: {
         }
         Update: {
           attempts?: number
+          cancel_requested?: boolean
           created_at?: string
           error?: string | null
           finished_at?: string | null
@@ -307,6 +310,35 @@ account_subscriptions: {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_job_checkpoints: {
+        Row: {
+          checkpoint: Json
+          job_id: string
+          locale: string
+          updated_at: string
+        }
+        Insert: {
+          checkpoint: Json
+          job_id: string
+          locale: string
+          updated_at?: string
+        }
+        Update: {
+          checkpoint?: Json
+          job_id?: string
+          locale?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_job_checkpoints_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "ai_jobs"
             referencedColumns: ["id"]
           },
         ]

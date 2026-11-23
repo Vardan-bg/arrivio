@@ -367,6 +367,27 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
 ## Session work
 
+### DB load: per-locale AI checkpoints, job retention, Crisp sweep (2026-11-24)
+
+The Free Supabase instance was swapping during locale jobs. `pg_stat_statements` showed the top
+statements were `update ai_jobs set result=..., input=jsonb_set(...)` (285 calls / 614 s) and the
+cancel check (223 / 88 s), both detoasting the multi-MB `input`; `crisp_bot_events` also took ~133k
+UPDATEs from the 2-second `maintain()` sweep (every old event was re-cleared unconditionally).
+
+- `ai_job_checkpoints(job_id, locale, checkpoint)` (migration `20261124000100`) holds per-locale resume
+  state, so a chunk write touches KBs instead of the whole input. `ai_jobs.cancel_requested` replaces
+  the input flag. `input.source` keeps the source snapshot; the migration moved existing checkpoints
+  and trimmed old inputs and `result.files` bodies.
+- `result.files` is codes only (`{code:true}`); drafts remain in `language_resources`.
+- `cleanupAiJobs` (hourly from the worker pass) drops the source after 1 day, checkpoints after 7 days
+  and old jobs after 30 days. The Fix dialog reads the locale's checkpoint row, falling back to
+  `result.progress.failures`.
+- Crisp `maintain()` runs every 60 s (not 2 s) and only updates old events that still have a payload
+  or response; `processNext` keeps its 2 s cadence.
+- Pool `max` stays 10: five `LISTEN` connections (realtime, AI jobs, freed slots) are permanent.
+- Tests: `ai-job-cleanup.test.ts`, the Crisp clean-event `xmin` case, and updated
+  `translate`/`job-scope`/`locale-job-enqueue`/`ai-job-stop` suites.
+
 ### Admin locale egress: stored counts + compact job polling (2026-11-24)
 
 The Languages panel was pulling multi-MB JSON from the live DB every 5 seconds while a
@@ -375,8 +396,8 @@ translation job ran (Supabase metered it as network egress): the resource list r
 
 - `language_resources.translated_count` (migration `20261124000000`) stores source-key coverage
   on write (`countTranslatedLeaves`); `listLanguageResources` reads one integer per row. The Fix
-  dialog reads only its locale's `result #> {progress,failures,<code>}` /
-  `input #> {localeCheckpoint,locales,<code>,failures}` slices instead of the whole job.
+  dialog reads the locale's `ai_job_checkpoints` row (falling back to the result progress slice)
+  instead of the whole job.
 - Locale-job polling (`getLatestLocaleJob`) returns `progress` plus file codes rebuilt from
   `progress.completed`; the `result.files` bodies are never selected. `getAiJob(/:id)` keeps the
   full result for the single post-completion read and tests.

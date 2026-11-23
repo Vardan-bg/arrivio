@@ -154,18 +154,27 @@ export async function localeRoutes(app: FastifyInstance) {
       // Rejected candidates from the latest locale job: offered in the Fix
       // dialog as the editable starting point instead of being discarded.
       // Filtered to keys that are still missing — once a value is saved the
-      // entry leaves this list and shows up under `manual` instead.
-      // Read only this locale's rejected candidates: `result.files` and the
-      // full `localeCheckpoint` are multi-MB blobs and the dialog needs a
-      // handful of keys, not the whole job.
-      const [job] = await sql<
-        { result: unknown; input: unknown }[]
-      >`select result #> array['progress','failures',${request.params.code}] as result,
-               input #> array['localeCheckpoint','locales',${request.params.code},'failures'] as input
+      // entry leaves this list and shows up under `manual` instead. The
+      // per-locale checkpoint row is authoritative while/failed; the job
+      // result carries the failures of a completed partial run.
+      const [job] = await sql<{ id: string; result: unknown }[]>`
+        select id, result #> array['progress','failures',${request.params.code}] as result
         from ai_jobs
         where purpose = ${AI_LOCALES_PURPOSE} and input->'locales' ? ${request.params.code}
         order by created_at desc limit 1`;
-      const stored = (job?.result ?? job?.input ?? {}) as Record<string, unknown>;
+      let stored = (job?.result ?? {}) as Record<string, unknown>;
+      if (job?.id) {
+        const [localeCheckpoint] = await sql<{ failures: unknown }[]>`
+          select checkpoint -> 'failures' as failures
+          from ai_job_checkpoints where job_id = ${job.id} and locale = ${request.params.code}`;
+        if (
+          localeCheckpoint?.failures &&
+          typeof localeCheckpoint.failures === 'object' &&
+          !Array.isArray(localeCheckpoint.failures)
+        ) {
+          stored = localeCheckpoint.failures as Record<string, unknown>;
+        }
+      }
       const failed = Object.entries(stored)
         .filter(([key]) => missingKeys.has(key))
         .map(([key, failure]) => ({
