@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "44a815698d05a69fb275cc2b7c785626b140fc9e1967f39af48fc30083f647d5",
-    "note": "Raised the web entry-bundle guard by 50 KB after GA4 and the expanded legal copy pushed the audited entry 544 bytes over the old 3.5 MB line; the guard still fails on accidental SDK re-imports."
+    "revision": "10b0e6b62e469d83335e0051895a3143aeca69562c53150cb657eb43c5d0731a",
+    "note": "CSP now allows the GA4 tag host and collection endpoints so the consent-gated analytics request is no longer blocked; no other origin was opened and the tag still loads only after analytics consent."
   }
 }

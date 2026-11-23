@@ -373,7 +373,11 @@ describe('generate-web-seo', () => {
     const script = directives.find((directive: string) => directive.startsWith('script-src '));
     const connect = directives.find((directive: string) => directive.startsWith('connect-src '));
     expect(script?.split(' ')).toContain('https://static.cloudflareinsights.com');
+    expect(script?.split(' ')).toContain('https://www.googletagmanager.com');
     expect(connect?.split(' ')).toContain('https://cloudflareinsights.com');
+    expect(connect?.split(' ')).toContain('https://www.google-analytics.com');
+    expect(connect?.split(' ')).toContain('https://*.google-analytics.com');
+    expect(connect?.split(' ')).toContain('https://*.analytics.google.com');
   });
 
   it('renders deployable security headers without localhost origins', () => {

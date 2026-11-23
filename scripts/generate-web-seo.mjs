@@ -520,6 +520,13 @@ export function webSecurityHeaders(source = env) {
       'wss://client.relay.crisp.chat',
       // Cloudflare may inject its analytics beacon at the edge.
       'https://cloudflareinsights.com',
+      // Google Analytics 4 (gtag.js + collection endpoints). The tag itself is
+      // loaded only after the visitor allows analytics in Cookie settings.
+      'https://www.googletagmanager.com',
+      'https://www.google-analytics.com',
+      'https://*.google-analytics.com',
+      'https://analytics.google.com',
+      'https://*.analytics.google.com',
       // Regional and self-hosted Sentry DSNs need their configured origin.
       ...(sentryOrigin ? [sentryOrigin] : []),
       'https://*.ingest.sentry.io',
@@ -531,7 +538,7 @@ export function webSecurityHeaders(source = env) {
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
-    "script-src 'self' 'unsafe-inline' https://client.crisp.chat https://static.cloudflareinsights.com",
+    "script-src 'self' 'unsafe-inline' https://client.crisp.chat https://static.cloudflareinsights.com https://www.googletagmanager.com",
     "style-src 'self' 'unsafe-inline' https://client.crisp.chat",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data: https://client.crisp.chat",
