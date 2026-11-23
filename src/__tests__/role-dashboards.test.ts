@@ -20,8 +20,8 @@ describe('role dashboards', () => {
     expect(dashboardForRole('owner')).toBe('/hy/owner');
     expect(dashboardForRole('operator')).toBe('/hy/operator');
     expect(dashboardForRole('reviewer')).toBe('/hy/admin/orgs');
-    expect(dashboardForRole('user')).toBe('/hy');
-    expect(dashboardForRole('monitor')).toBe('/hy');
+    expect(dashboardForRole('user')).toBe('/hy/');
+    expect(dashboardForRole('monitor')).toBe('/hy/');
   });
 
   it('follows a locale change after import', () => {
@@ -42,9 +42,9 @@ describe('sign-out landing', () => {
 
   it('sends the user pages to the home page, whatever roles the account has', () => {
     setCurrentLocale('en');
-    expect(signOutLanding('/en')).toBe('/en');
-    expect(signOutLanding('/en/events/abc')).toBe('/en');
-    expect(signOutLanding('/en/user/watches')).toBe('/en');
+    expect(signOutLanding('/en')).toBe('/en/');
+    expect(signOutLanding('/en/events/abc')).toBe('/en/');
+    expect(signOutLanding('/en/user/watches')).toBe('/en/');
   });
 
   it('keeps the owner and operator areas on their own sign-in', () => {
@@ -58,7 +58,7 @@ describe('sign-out landing', () => {
   it('builds routes from the locale at call time', () => {
     setCurrentLocale('hy');
     expect(signOutLanding('/hy/owner')).toBe('/hy/owner/sign-in');
-    expect(signOutLanding('/hy')).toBe('/hy');
+    expect(signOutLanding('/hy')).toBe('/hy/');
   });
 });
 

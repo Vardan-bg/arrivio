@@ -30,9 +30,19 @@ export function CookieConfirmation() {
         <Button
           variant="secondary"
           title={t('cookies.necessary')}
-          onPress={() => choose('necessary')}
+          onPress={() => choose('none')}
         />
-        <Button title={t('cookies.allowSupport')} onPress={() => choose('support')} />
+        <Button
+          variant="secondary"
+          title={t('cookies.analytics')}
+          onPress={() => choose('analytics')}
+        />
+        <Button
+          variant="secondary"
+          title={t('cookies.allowSupport')}
+          onPress={() => choose('support')}
+        />
+        <Button title={t('cookies.allowBoth')} onPress={() => choose('all')} />
       </View>
     </ConsentCard>
   );

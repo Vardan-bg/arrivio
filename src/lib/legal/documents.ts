@@ -34,7 +34,7 @@ export const LEGAL_DOC_META: Record<LegalDocumentId, LegalDocumentMeta> = {
     path: '/legal/cookies',
     titleKey: 'legal.docs.cookies.title',
     summaryKey: 'legal.docs.cookies.summary',
-    sectionCount: 7,
+    sectionCount: 8,
   },
   registration: {
     id: 'registration',

@@ -1,21 +1,34 @@
 import { Pressable } from '@/components/ui/pressable';
 import { lhref, pathInArea } from '@/lib/i18n/href';
-import { useEffect, useState } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  Modal,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, usePathname } from 'expo-router';
 import {
   Bell,
+  Building2,
   Check,
+  ChevronRight,
   LogOut,
   Monitor,
   Moon,
   Scale,
   Settings,
+  Settings2,
   ShieldCheck,
   Sparkles,
   Sun,
+  User,
   Users,
+  type LucideIcon,
 } from '@/components/icons';
 
 import { ThemedText } from '@/components/themed-text';
@@ -37,13 +50,148 @@ const THEME_OPTIONS: {
   { value: 'dark', icon: Moon, labelKey: 'common.themeDark' },
 ];
 
+function rowBackground(hovered: boolean, pressed: boolean, theme: ReturnType<typeof useTheme>) {
+  if (pressed) return { backgroundColor: theme.buttonPressedBackground };
+  if (hovered) return { backgroundColor: theme.backgroundElement };
+  return undefined;
+}
+
+type MenuRowProps = {
+  icon?: LucideIcon;
+  label: string;
+  href?: string;
+  onPress?: () => void;
+  danger?: boolean;
+  trailing?: ReactNode;
+  testID?: string;
+};
+
+function MenuRow({ icon: Icon, label, href, onPress, danger, trailing, testID }: MenuRowProps) {
+  const theme = useTheme();
+  const [hovered, setHovered] = useState(false);
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      href={href}
+      onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      style={({ pressed }) => [
+        styles.menuItem,
+        rowBackground(hovered, pressed, theme),
+      ]}
+    >
+      {Icon ? (
+        <Icon size={16} color={danger ? theme.danger : theme.textSecondary} />
+      ) : null}
+      <View style={styles.menuItemBody}>
+        <ThemedText
+          testID={testID ? `${testID}-label` : undefined}
+          themeColor={danger ? 'danger' : 'text'}
+          numberOfLines={1}
+        >
+          {label}
+        </ThemedText>
+      </View>
+      {trailing}
+    </Pressable>
+  );
+}
+
+function Divider() {
+  const theme = useTheme();
+  return <View style={[styles.divider, { backgroundColor: theme.border }]} />;
+}
+
+function ThemeOption({
+  active,
+  icon: Icon,
+  label,
+  onPress,
+}: {
+  active: boolean;
+  icon: typeof Sun;
+  label: string;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  const [hovered, setHovered] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      style={({ pressed }) => [
+        styles.themeOption,
+        active && { backgroundColor: theme.backgroundSelected },
+        !active && rowBackground(hovered, pressed, theme),
+      ]}
+    >
+      <Icon size={14} color={active ? theme.primary : theme.textSecondary} />
+    </Pressable>
+  );
+}
+
+function RoleChip({
+  label,
+  selected,
+  href,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  href: string;
+  onPress: (event?: GestureResponderEvent) => void;
+}) {
+  const theme = useTheme();
+  const [hovered, setHovered] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      href={href}
+      replace
+      onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      style={({ pressed }) => [
+        styles.roleChip,
+        {
+          borderColor: selected ? theme.primary : theme.border,
+          backgroundColor: selected
+            ? theme.backgroundSelected
+            : pressed
+              ? theme.buttonPressedBackground
+              : hovered
+                ? theme.backgroundElement
+                : 'transparent',
+        },
+      ]}
+    >
+      <ThemedText
+        type="small"
+        themeColor={selected ? 'primary' : 'textSecondary'}
+        style={selected ? styles.roleChipSelected : undefined}
+      >
+        {label}
+      </ThemedText>
+      {selected && <Check size={12} color={theme.primary} />}
+    </Pressable>
+  );
+}
+
 export function HeaderRight() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const windowSize = useWindowDimensions();
   const { availableRoles, switchView, signOut, activeView, user, profile, enableOwnerRole } =
     useAuth();
   const { preference, setPreference } = useThemeContext();
-  const [showRoles, setShowRoles] = useState(false);
   const pathname = usePathname();
   const [showDropdown, setShowDropdown] = useState(false);
   // Keyed by user id so a previous account's entitlements never leak.
@@ -64,7 +212,6 @@ export function HeaderRight() {
   }, [user?.id]);
 
   const features = user && ent?.userId === user.id ? ent.features : null;
-  const freedUnlocked = features?.freed_slots === true;
   const clientsUnlocked = features?.clients === true;
 
   const switchableRoles = availableRoles;
@@ -78,6 +225,11 @@ export function HeaderRight() {
   }
 
   const close = () => setShowDropdown(false);
+
+  const roleLabel = t(`role.${activeView}`);
+  const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ');
+  const identityLabel = user?.email || name || roleLabel;
+  const accountHref = `${lhref('')}/account`;
 
   return (
     <View style={styles.wrapper}>
@@ -99,232 +251,182 @@ export function HeaderRight() {
         also closes it on outside tap.
       */}
       <Modal visible={showDropdown} transparent animationType="fade" onRequestClose={close}>
-        <View style={styles.backdrop}>
+        <View
+          style={[styles.backdrop, { paddingTop: insets.top + 48 }]}
+        >
           {/* Backdrop is a sibling of the menu, not its parent: a tap on the
               menu must not bubble to the close handler (RN's stopPropagation
               on Pressable is unreliable). */}
           <Pressable style={StyleSheet.absoluteFill} onPress={close} />
-          <Pressable
+          <View
+            accessibilityRole="menu"
             style={[
               styles.dropdown,
-              { backgroundColor: theme.backgroundSelected, borderColor: theme.border },
+              { backgroundColor: theme.background, borderColor: theme.border },
             ]}
           >
-            {/* Who is signed in — first line, so it is always answerable. */}
-            {user?.email && (
-              <>
-                <View style={styles.identity}>
-                  <ThemedText type="smallBold" numberOfLines={1}>
-                    {user.email}
-                  </ThemedText>
-                </View>
-                <View style={[styles.divider, { backgroundColor: theme.border }]} />
-              </>
-            )}
-            {switchableRoles.length > 1 && (
-              <>
-                {/* Collapsed role selector: one line until tapped, so a long
-                    role list doesn't dominate the menu. */}
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.menuItem}
-                  onPress={() => setShowRoles((v) => !v)}
-                >
-                  <View style={styles.menuItemLeft}>
-                    <ThemedText>
-                      {t('common.settings')}: {t(`role.${activeView}`)}
-                    </ThemedText>
-                  </View>
-                  <ThemedText themeColor="textSecondary">{showRoles ? '▾' : '▸'}</ThemedText>
-                </Pressable>
-                {showRoles &&
-                  switchableRoles.map((r) => (
-                    <Pressable
-                      key={r}
-                      href={dashboardForRole(r)}
-                      replace
-                      accessibilityRole="button"
-                      style={styles.menuItem}
-                      onPress={() => {
-                        handleSwitch(r);
-                        setShowRoles(false);
-                      }}
-                    >
-                      <ThemedText>{t(`role.${r}`)}</ThemedText>
-                      {r === activeView && <Check size={14} color={theme.text} />}
-                    </Pressable>
-                  ))}
-                <View style={[styles.divider, { backgroundColor: theme.border }]} />
-              </>
-            )}
-            <View style={styles.menuItem}>
-              <View style={styles.menuItemLeft}>
-                {preference === 'light' ? (
-                  <Sun size={14} color={theme.text} />
-                ) : preference === 'dark' ? (
-                  <Moon size={14} color={theme.text} />
-                ) : (
-                  <Monitor size={14} color={theme.text} />
-                )}
-                <ThemedText>{t('common.theme')}</ThemedText>
-              </View>
-              {/* System / Light / Dark — a manual choice always wins over the OS. */}
-              <View style={styles.themeOptions}>
-                {THEME_OPTIONS.map((option) => (
-                  <Pressable
-                    key={option.value}
-                    accessibilityRole="button"
-                    accessibilityLabel={t(option.labelKey)}
-                    accessibilityState={{ selected: preference === option.value }}
-                    onPress={() => setPreference(option.value)}
-                    style={[
-                      styles.themeOption,
-                      preference === option.value && { backgroundColor: theme.backgroundSelected },
-                    ]}
-                  >
-                    <option.icon
-                      size={14}
-                      color={preference === option.value ? theme.primary : theme.textSecondary}
-                    />
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-            <View style={[styles.divider, { backgroundColor: theme.border }]} />
-            {/* User area → Personal plans, owner area → Business plans.
-                Operators have no subscription product, so the entry is hidden. */}
-            {activeView !== 'operator' && (
-              <>
-                {/* Subscriber feature: locked (dimmed, inert, hinted) for free accounts. */}
-                <PremiumLock
-                  locked={!freedUnlocked}
-                  onLockedHref={`${lhref('')}/features`}
-                  onLockedPress={close}
-                >
-                  <Pressable
-                    accessibilityRole="button"
-                    href={`${lhref('')}/user/watches`}
-                    onPress={close}
-                    style={styles.menuItem}
-                  >
-                    <View style={styles.menuItemLeft}>
-                      <Bell size={14} color={theme.text} />
-                      <ThemedText>{t('freedSlots.myWatches')}</ThemedText>
-                    </View>
-                  </Pressable>
-                </PremiumLock>
-                <View style={[styles.divider, { backgroundColor: theme.border }]} />
-                {/* Pro workspace lives in the consumer area. */}
-                {subscriptionKind === 'consumer' && (
-                  <>
-                    <PremiumLock
-                      locked={!clientsUnlocked}
-                      onLockedHref={`${lhref('')}/features`}
-                      onLockedPress={close}
-                    >
-                      <Pressable
-                        accessibilityRole="button"
-                        href={`${lhref('')}/user/clients`}
-                        onPress={close}
-                        style={styles.menuItem}
-                      >
-                        <View style={styles.menuItemLeft}>
-                          <Users size={14} color={theme.text} />
-                          <ThemedText>{t('clients.title')}</ThemedText>
-                        </View>
-                      </Pressable>
-                    </PremiumLock>
-                <View style={[styles.divider, { backgroundColor: theme.border }]} />
-              </>
-            )}
-            {/* Roles are additive on one account: a customer adds the business
-                role here, no sign-out or second account. */}
-            {user && profile && !profile.is_queue_owner && (
-              <>
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.menuItem}
-                  onPress={() => {
-                    close();
-                    void (async () => {
-                      const result = await enableOwnerRole();
-                      if (!result.error) {
-                        switchView('owner');
-                        router.replace(dashboardForRole('owner') as any);
-                      }
-                    })();
-                  }}
-                >
-                  <View style={styles.menuItemLeft}>
-                    <ThemedText>{t('auth.addBusinessTools')}</ThemedText>
-                  </View>
-                </Pressable>
-                <View style={[styles.divider, { backgroundColor: theme.border }]} />
-              </>
-            )}
-                <Pressable
-                  accessibilityRole="button"
-                  href={
-                      `${lhref('')}/account/subscription?kind=${subscriptionKind}`}
-                  onPress={close}
-                  style={styles.menuItem}
-                >
-                  <View style={styles.menuItemLeft}>
-                    <Sparkles size={14} color={theme.text} />
-                    <ThemedText>{t('account.subscription')}</ThemedText>
-                  </View>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  href={`${lhref('')}/account/security`}
-                  onPress={close}
-                  style={styles.menuItem}
-                >
-                  <View style={styles.menuItemLeft}>
-                    <ShieldCheck size={14} color={theme.text} />
-                    <ThemedText>{t('account.security.title')}</ThemedText>
-                  </View>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  href={`${lhref('')}/legal`}
-                  onPress={close}
-                  style={styles.menuItem}
-                >
-                  <View style={styles.menuItemLeft}>
-                    <Scale size={14} color={theme.text} />
-                    <ThemedText>{t('legal.title')}</ThemedText>
-                  </View>
-                </Pressable>
-                <View style={[styles.divider, { backgroundColor: theme.border }]} />
-              </>
-            )}
-            {profile?.is_admin && (
-              <>
-                <Pressable
-                  accessibilityRole="button"
-                  href={`${lhref('')}/admin`}
-                  onPress={close}
-                  style={styles.menuItem}
-                >
-                  <View style={styles.menuItemLeft}>
-                    <ThemedText>{t('adminDash.title')}</ThemedText>
-                  </View>
-                </Pressable>
-                <View style={[styles.divider, { backgroundColor: theme.border }]} />
-              </>
-            )}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => signOut(signOutLanding(pathname))}
-              style={styles.menuItem}
+            <ScrollView
+              style={{ maxHeight: Math.max(240, windowSize.height - insets.top - 112) }}
+              contentContainerStyle={styles.dropdownContent}
             >
-              <View style={styles.menuItemLeft}>
-                <LogOut size={14} color={theme.danger} />
-                <ThemedText themeColor="danger">{t('auth.signOut')}</ThemedText>
+              {user && (
+                <>
+                  <MenuRow
+                    testID="settings-identity"
+                    icon={User}
+                    label={identityLabel}
+                    href={accountHref}
+                    onPress={close}
+                    trailing={<ChevronRight size={16} color={theme.textSecondary} />}
+                  />
+                  <Divider />
+                </>
+              )}
+
+              {switchableRoles.length > 1 && (
+                <>
+                  <View style={styles.section}>
+                    <ThemedText
+                      type="small"
+                      themeColor="textSecondary"
+                      style={styles.sectionTitle}
+                    >
+                      {t('settingsHub.switchMode')}
+                    </ThemedText>
+                    <View style={styles.roleRow}>
+                      {switchableRoles.map((r) => (
+                        <RoleChip
+                          key={r}
+                          label={t(`role.${r}`)}
+                          selected={r === activeView}
+                          href={dashboardForRole(r)}
+                          onPress={(event) => {
+                            if (r === activeView) {
+                              event?.preventDefault();
+                              close();
+                            } else {
+                              handleSwitch(r);
+                            }
+                          }}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                  <Divider />
+                </>
+              )}
+
+              <MenuRow
+                testID="settings-alerts"
+                icon={Bell}
+                label={t('nav.alerts')}
+                href={`${lhref('')}/user/watches`}
+                onPress={close}
+              />
+              <Divider />
+
+              {/* Pro workspace lives in the consumer area. */}
+              {subscriptionKind === 'consumer' && (
+                <>
+                  <PremiumLock
+                    locked={!clientsUnlocked}
+                    onLockedHref={`${lhref('')}/features`}
+                    onLockedPress={close}
+                  >
+                    <MenuRow
+                      testID="settings-clients"
+                      icon={Users}
+                      label={t('clients.title')}
+                      href={`${lhref('')}/user/clients`}
+                      onPress={close}
+                    />
+                  </PremiumLock>
+                  <Divider />
+                </>
+              )}
+
+              {/* Roles are additive on one account: a customer adds the business
+                  role here, no sign-out or second account. */}
+              {user && profile && !profile.is_queue_owner && (
+                <>
+                  <MenuRow
+                    icon={Building2}
+                    label={t('auth.addBusinessTools')}
+                    onPress={() => {
+                      close();
+                      void (async () => {
+                        const result = await enableOwnerRole();
+                        if (!result.error) {
+                          switchView('owner');
+                          router.replace(dashboardForRole('owner') as any);
+                        }
+                      })();
+                    }}
+                  />
+                  <Divider />
+                </>
+              )}
+
+              <MenuRow
+                icon={Sparkles}
+                label={t('account.subscription')}
+                href={`${lhref('')}/account/subscription?kind=${subscriptionKind}`}
+                onPress={close}
+              />
+              <MenuRow
+                icon={ShieldCheck}
+                label={t('account.security.title')}
+                href={`${lhref('')}/account/security`}
+                onPress={close}
+              />
+              <MenuRow
+                icon={Scale}
+                label={t('legal.title')}
+                href={`${lhref('')}/legal`}
+                onPress={close}
+              />
+              {profile?.is_admin && (
+                <>
+                  <Divider />
+                  <MenuRow
+                    icon={Settings2}
+                    label={t('adminDash.title')}
+                    href={`${lhref('')}/admin`}
+                    onPress={close}
+                  />
+                </>
+              )}
+
+              <Divider />
+
+              <View style={styles.menuItem}>
+                <View style={styles.menuItemBody}>
+                  <ThemedText>{t('common.theme')}</ThemedText>
+                </View>
+                {/* System / Light / Dark — a manual choice always wins over the OS. */}
+                <View style={styles.themeOptions}>
+                  {THEME_OPTIONS.map((option) => (
+                    <ThemeOption
+                      key={option.value}
+                      active={preference === option.value}
+                      icon={option.icon}
+                      label={t(option.labelKey)}
+                      onPress={() => setPreference(option.value)}
+                    />
+                  ))}
+                </View>
               </View>
-            </Pressable>
-          </Pressable>
+
+              <Divider />
+
+              <MenuRow
+                icon={LogOut}
+                label={t('auth.signOut')}
+                danger
+                onPress={() => signOut(signOutLanding(pathname))}
+              />
+            </ScrollView>
+          </View>
         </View>
       </Modal>
     </View>
@@ -343,33 +445,45 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'flex-end',
     justifyContent: 'flex-start',
-    paddingTop: 44,
     paddingRight: Spacing.three,
   },
   dropdown: {
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     paddingVertical: Spacing.one,
-    minWidth: 190,
+    minWidth: 240,
+    maxWidth: 320,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
   },
-  menuLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    paddingHorizontal: Spacing.two,
-    paddingTop: Spacing.one,
-    opacity: 0.6,
-  },
-  identity: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.two, maxWidth: 260 },
+  dropdownContent: { paddingVertical: Spacing.half },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: Spacing.two,
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.two,
+    marginHorizontal: Spacing.one,
+    borderRadius: 8,
   },
-  menuItemLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  divider: { height: 1, marginVertical: Spacing.one },
+  menuItemBody: { flex: 1, gap: Spacing.half },
+  divider: { height: 1, marginVertical: Spacing.one, marginHorizontal: Spacing.one },
+  section: { paddingHorizontal: Spacing.one, paddingVertical: Spacing.one, gap: Spacing.one },
+  sectionTitle: { paddingHorizontal: Spacing.one },
+  roleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
+  roleChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.half,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+  },
+  roleChipSelected: { fontWeight: '700' },
   themeOptions: { flexDirection: 'row', gap: Spacing.one },
   themeOption: {
     padding: Spacing.one,

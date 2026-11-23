@@ -204,6 +204,29 @@ describe('generate-web-seo', () => {
     ]);
   });
 
+  it('lists English-only legal pages once, without hreflang', () => {
+    const byLocale = new Map([
+      ['en', new Set(['/legal', '/legal/privacy'])],
+      ['hy', new Set(['/legal', '/legal/privacy'])],
+    ]);
+    const entries = buildLocaleEntries(
+      byLocale,
+      new Map([
+        ['/legal', {}],
+        ['/legal/privacy', {}],
+      ]),
+      'en',
+    );
+    expect(entries.get('hy')).toHaveLength(0);
+    expect(entries.get('en')!.map((u: { loc: string }) => u.loc).sort()).toEqual([
+      `${SITE}/en/legal`,
+      `${SITE}/en/legal/privacy`,
+    ]);
+    expect(
+      entries.get('en')!.every((u: { alternates: unknown[] }) => u.alternates.length === 0),
+    ).toBe(true);
+  });
+
   it('never advertises a retired organization alias even if stale flags and HTML still exist', () => {
     const byLocale = new Map([
       ['en', new Set(['/org/one', '/browse/org/one'])],

@@ -223,7 +223,9 @@ export default function UserDashboard() {
       {/* Guests have no places: show only the browse feed, and no tab row (a
           lone tab would be dead chrome; the header already offers Sign in).
           Native and mobile web move this switch to the bottom bar. */}
-      {user && !mobileTabs && <HomeNavigation value={tab} onChange={switchTab} />}
+      {user && !mobileTabs && (
+        <HomeNavigation value={tab} onChange={switchTab} locale={locale} />
+      )}
 
       {!user || effectiveTab === 'browse' ? (
         <RefreshableScrollView

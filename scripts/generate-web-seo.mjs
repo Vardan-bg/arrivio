@@ -397,6 +397,21 @@ export function scanDist(distDir, knownLocales) {
  * indexable, with alternates for the same path in locales that actually
  * exported it.
  */
+/**
+ * Pages that exist only in English (legal notices are excluded from machine
+ * translation). Only the default-locale URL is listed and canonical; translated
+ * locale paths for these documents are not advertised as alternates.
+ */
+export const ENGLISH_ONLY_PATHS = new Set([
+  '/legal',
+  '/legal/privacy',
+  '/legal/terms',
+  '/legal/cookies',
+  '/legal/registration',
+  '/legal/subscriptions',
+  '/legal/account-deletion',
+]);
+
 export function buildLocaleEntries(byLocale, indexable, defaultLocale) {
   const locales = [...byLocale.keys()].sort();
   const entries = new Map();
@@ -404,13 +419,15 @@ export function buildLocaleEntries(byLocale, indexable, defaultLocale) {
     const urls = [];
     for (const path of [...byLocale.get(locale)].sort()) {
       if (!indexable.has(path) || /^\/browse\/org(?:\/|$)/.test(path)) continue;
+      const englishOnly = ENGLISH_ONLY_PATHS.has(path);
+      if (englishOnly && locale !== defaultLocale) continue;
       const meta = indexable.get(path) ?? {};
       const present = locales.filter((code) => byLocale.get(code).has(path));
       urls.push({
         loc: localized(locale, path),
         lastmod: meta.lastmod ?? undefined,
         images: meta.images ?? [],
-        alternates: alternates(present, path, defaultLocale),
+        alternates: englishOnly ? [] : alternates(present, path, defaultLocale),
       });
     }
     entries.set(locale, urls);

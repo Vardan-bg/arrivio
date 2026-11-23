@@ -135,7 +135,7 @@
     "play:store-verify": "node scripts/play-store-verify-listing.mjs",
     "play:store-notes": "node scripts/play-store-release-notes.mjs",
     "play:store-bundle": "node scripts/play-store-upload-bundle.mjs",
-    "check": "npm run knowledge:check && npm run test:knowledge && npm run test:production-env && npm run test:deep-links && npm run test:bundle && npm run typecheck && npm run lint && npm test -- --silent",
+    "check": "node scripts/generate-backend-locale.mjs --check && npm run knowledge:check && npm run test:knowledge && npm run test:production-env && npm run test:deep-links && npm run test:bundle && npm run typecheck && npm run lint && npm test -- --silent",
     "test": "jest",
     "test:watch": "jest --watch",
     "db:seed": "npm --prefix backend run seed:local",
@@ -144,7 +144,8 @@
     "test:e2e": "playwright test",
     "test:e2e:export": "playwright test -c e2e/hydration-export.config.ts",
     "build:web:verify": "npm run build:web && npm run test:e2e:export",
-    "prepare": "node scripts/install-hooks.mjs"
+    "prepare": "node scripts/install-hooks.mjs",
+    "locale:sync": "node scripts/generate-backend-locale.mjs"
   },
   "private": true,
   "jest": {

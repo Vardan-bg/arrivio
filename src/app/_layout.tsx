@@ -10,8 +10,9 @@ import { LocaleProvider } from '@/contexts/locale';
 import { LoadingBar } from '@/components/loading-bar';
 import { LocationProvider } from '@/contexts/location';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CookieConsentProvider } from '@/contexts/cookie-consent';
+import { CookieConsentProvider, useCookieConsent } from '@/contexts/cookie-consent';
 import { CookieConfirmation } from '@/components/cookie-confirmation';
+import { useGoogleAnalytics } from '@/hooks/use-google-analytics';
 import { RegionConfirmation } from '@/components/region-confirmation';
 import { ThemeProvider, useThemeContext } from '@/contexts/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -32,6 +33,13 @@ if (Platform.OS !== 'web') {
 
 // Show reminders as banners even while the app is open (J1); no-op on web.
 configureForegroundNotifications();
+
+// Web-only and gated on the analytics consent purpose inside the hook/provider.
+function WebAnalytics() {
+  const { analyticsAllowed } = useCookieConsent();
+  useGoogleAnalytics(analyticsAllowed);
+  return null;
+}
 
 function RootLayoutInner() {
   const { scheme } = useThemeContext();
@@ -64,6 +72,7 @@ function RootLayout() {
       <AuthProvider>
         <LocaleProvider>
           <CookieConsentProvider>
+            <WebAnalytics />
             <SupportProvider>
               <LocationProvider>
                 <AnimatedSplashOverlay />

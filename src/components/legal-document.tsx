@@ -61,6 +61,7 @@ export function LegalDocument({ id }: { id: LegalDocumentId }) {
       path: meta.path,
       name: title,
       description: summary,
+      englishOnly: true,
     },
     locale,
     availableLocales: availableLocales(),

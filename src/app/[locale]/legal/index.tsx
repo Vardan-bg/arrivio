@@ -41,6 +41,7 @@ export default function LegalHubScreen() {
       path: '/legal',
       name: title,
       description: summary,
+      englishOnly: true,
     },
     locale,
     availableLocales: availableLocales(),

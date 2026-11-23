@@ -42,6 +42,12 @@ export type SeoEntity =
       softwareApplication?: { features?: string[] };
       /** Home/About pages also emit a standalone Organization node. */
       brandOrganization?: boolean;
+      /**
+       * Documents that only exist in English (the legal notices are excluded
+       * from machine translation). Every locale serves the same text, so only
+       * the /en URL is canonical and there is no hreflang cluster.
+       */
+      englishOnly?: boolean;
     }
   | { kind: 'category'; path: string; name: string; description: string | null };
 
@@ -125,7 +131,11 @@ function buildAlternates(
  */
 export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInput): SeoMeta {
   const path = entityPath(entity);
-  const dir: 'ltr' | 'rtl' = isRtl(locale) ? 'rtl' : 'ltr';
+  // English-only documents are canonical on /en and declare English content
+  // language even when served under a translated locale path.
+  const englishOnly = entity.kind === 'static' && entity.englishOnly === true;
+  const contentLocale = englishOnly ? DEFAULT_LOCALE : locale;
+  const dir: 'ltr' | 'rtl' = isRtl(contentLocale) ? 'rtl' : 'ltr';
   const siteLocales = availableLocales.length > 0 ? availableLocales : [DEFAULT_LOCALE];
 
   let title: string;
@@ -238,36 +248,44 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
     case 'static': {
       title = `${entity.name} · ${SITE_NAME}`;
       description = clamp(sanitize(entity.description) ?? `${entity.name} on ${SITE_NAME}`, 300);
-      // A fallback load can request a runtime-only locale that has no exported
-      // page. Canonicalize to a build locale; the shell/SEO layer marks it
-      // noindex until the next export.
-      canonical = localizedUrl(canonicalLocale(siteLocales, locale, DEFAULT_LOCALE), path);
-      alternates = buildAlternates(siteLocales, path, DEFAULT_LOCALE);
-      indexable = staticRouteIndexable(path) && siteLocales.includes(locale);
+      if (entity.kind === 'static' && entity.englishOnly) {
+        // One English document served at every locale path: consolidate all
+        // copies on /en and advertise no hreflang alternates.
+        canonical = localizedUrl(DEFAULT_LOCALE, path);
+        alternates = [];
+        indexable = staticRouteIndexable(path);
+      } else {
+        // A fallback load can request a runtime-only locale that has no exported
+        // page. Canonicalize to a build locale; the shell/SEO layer marks it
+        // noindex until the next export.
+        canonical = localizedUrl(canonicalLocale(siteLocales, locale, DEFAULT_LOCALE), path);
+        alternates = buildAlternates(siteLocales, path, DEFAULT_LOCALE);
+        indexable = staticRouteIndexable(path) && siteLocales.includes(locale);
+      }
       const pageType =
         entity.kind === 'category'
           ? 'CollectionPage'
           : path.startsWith('/features')
             ? 'AboutPage'
             : 'WebPage';
-      jsonLd.push(webPageJsonLd(path, entity.name, description, locale, pageType));
-      if (path === '/') jsonLd.push(webSiteJsonLd(locale));
+      jsonLd.push(webPageJsonLd(path, entity.name, description, contentLocale, pageType));
+      if (path === '/') jsonLd.push(webSiteJsonLd(contentLocale));
       if (entity.kind === 'static' && entity.brandOrganization) {
-        jsonLd.push(brandOrganizationJsonLd(locale));
+        jsonLd.push(brandOrganizationJsonLd(contentLocale));
       }
       if (entity.kind === 'static' && entity.softwareApplication) {
         jsonLd.push(
           softwareApplicationJsonLd({
             name: entity.name,
             description,
-            locale,
+            locale: contentLocale,
             path,
             features: entity.softwareApplication.features,
           }),
         );
       }
       if (entity.kind === 'static' && entity.faq?.length) {
-        jsonLd.push(faqJsonLd(entity.faq, locale));
+        jsonLd.push(faqJsonLd(entity.faq, contentLocale));
       }
       jsonLd.push(
         breadcrumbJsonLd(
@@ -275,7 +293,7 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
             { name: SITE_NAME, path: '/' },
             { name: entity.name, path },
           ],
-          locale,
+          contentLocale,
         ),
       );
       break;
@@ -289,7 +307,7 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
     canonical,
     alternates,
     robots: indexable && siteLocales.includes(locale) ? 'index,follow' : 'noindex,follow',
-    locale,
+    locale: contentLocale,
     dir,
     og: {
       title,

@@ -2,14 +2,26 @@ import { sourceTranslationTerms, requiredSourceTokens } from './translation-term
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import packagedEnglishLocale from '../shared/en-locale.generated.json';
+
 export type LocaleJson = Record<string, unknown>;
 
 /**
- * Read the app's English UI locale file. The backend normally runs from
- * `backend/`, so the file lives one directory up; a couple of candidate paths
- * keep it working when started from the repo root.
+ * Read the app's English UI locale file.
+ *
+ * The packaged copy (`en-locale.generated.json`, refreshed with
+ * `npm run locale:sync`) is the source of truth: API releases ship only
+ * `backend/dist`, so the repository path below is frozen at whatever version
+ * the release directory happened to contain. Relying on it silently kept the
+ * translation pipeline on an old 2826-string source while `en.json` had 3127.
+ *
+ * The file paths remain as a development fallback for checkouts where the
+ * generated copy was not built/refreshed yet.
  */
 export function readEnglishLocale(): LocaleJson {
+  if (packagedEnglishLocale && typeof packagedEnglishLocale === 'object') {
+    return packagedEnglishLocale as LocaleJson;
+  }
   const candidates = [
     resolve(process.cwd(), '..', 'src/i18n/locales/en.json'),
     resolve(process.cwd(), 'src/i18n/locales/en.json'),

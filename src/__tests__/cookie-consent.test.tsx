@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Button, Platform } from 'react-native';
+import { Button, Platform, Text } from 'react-native';
 import {
   CookieConsentProvider,
   COOKIE_CONSENT_KEY,
@@ -45,32 +45,56 @@ const App = () => (
   </CookieConsentProvider>
 );
 
-it.each(['necessary', 'support'])(
-  'persists %s and gates chat before and after remount',
-  async (choice) => {
+const choices = [
+  { label: 'cookies.necessary', stored: 'none', support: false },
+  { label: 'cookies.analytics', stored: 'analytics', support: false },
+  { label: 'cookies.allowSupport', stored: 'support', support: true },
+  { label: 'cookies.allowBoth', stored: 'all', support: true },
+];
+
+it.each(choices)(
+  'persists "$stored" and gates chat before and after remount',
+  async ({ label, stored, support }) => {
     const ui = await render(<App />);
     await waitFor(() => expect(ui.getByTestId('cookie-confirmation')).toBeTruthy());
     expect(supportChat.show).not.toHaveBeenCalled();
-    await fireEvent.press(
-      ui.getByText(choice === 'support' ? 'cookies.allowSupport' : 'cookies.necessary'),
-    );
+    await fireEvent.press(ui.getByText(label));
     await waitFor(() => expect(ui.queryByTestId('cookie-confirmation')).toBeNull());
     await waitFor(async () =>
-      expect(await AsyncStorage.getItem(COOKIE_CONSENT_KEY)).toBe(`${COOKIE_VERSION}:${choice}`),
+      expect(await AsyncStorage.getItem(COOKIE_CONSENT_KEY)).toBe(`${COOKIE_VERSION}:${stored}`),
     );
-    if (choice === 'support') await waitFor(() => expect(supportChat.show).toHaveBeenCalled());
+    if (support) await waitFor(() => expect(supportChat.show).toHaveBeenCalled());
     else expect(supportChat.show).not.toHaveBeenCalled();
     await ui.unmount();
     jest.clearAllMocks();
     const restored = await render(<App />);
     await waitFor(async () =>
-      expect(await AsyncStorage.getItem(COOKIE_CONSENT_KEY)).toBe(`${COOKIE_VERSION}:${choice}`),
+      expect(await AsyncStorage.getItem(COOKIE_CONSENT_KEY)).toBe(`${COOKIE_VERSION}:${stored}`),
     );
     expect(restored.queryByTestId('cookie-confirmation')).toBeNull();
-    if (choice === 'support') await waitFor(() => expect(supportChat.show).toHaveBeenCalled());
+    if (support) await waitFor(() => expect(supportChat.show).toHaveBeenCalled());
     else expect(supportChat.show).not.toHaveBeenCalled();
   },
 );
+
+it('exposes the analytics purpose separately from support chat', async () => {
+  function Probe() {
+    const { analyticsAllowed, supportAllowed } = useCookieConsent();
+    return (
+      <Text testID="probe">{`analytics=${analyticsAllowed} support=${supportAllowed}`}</Text>
+    );
+  }
+  await AsyncStorage.setItem(COOKIE_CONSENT_KEY, `${COOKIE_VERSION}:analytics`);
+  const ui = await render(
+    <CookieConsentProvider>
+      <Probe />
+    </CookieConsentProvider>,
+  );
+  await waitFor(() =>
+    expect(ui.getByTestId('probe').props.children).toBe('analytics=true support=false'),
+  );
+  expect(supportChat.show).not.toHaveBeenCalled();
+});
 
 it('asks again for an old policy version', async () => {
   await AsyncStorage.setItem(COOKIE_CONSENT_KEY, 'old:support');
@@ -108,7 +132,7 @@ it('reopens settings and withdraws permission, unloading the running chat', asyn
   await fireEvent.press(ui.getByText('cookies.necessary'));
   await waitFor(() => expect(reload).toHaveBeenCalled());
   expect(supportChat.hide).toHaveBeenCalled();
-  expect(await AsyncStorage.getItem(COOKIE_CONSENT_KEY)).toBe(`${COOKIE_VERSION}:necessary`);
+  expect(await AsyncStorage.getItem(COOKIE_CONSENT_KEY)).toBe(`${COOKIE_VERSION}:none`);
   await ui.unmount();
   Object.defineProperty(global, 'window', { value: priorWindow, configurable: true });
 });

@@ -19,6 +19,7 @@ jobs:
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
       EXPO_PUBLIC_SENTRY_ENVIRONMENT: production
       EXPO_PUBLIC_SENTRY_RELEASE: ${{ github.sha }}
+      EXPO_PUBLIC_GA_MEASUREMENT_ID: ${{ vars.EXPO_PUBLIC_GA_MEASUREMENT_ID || 'G-GQVTMQTX1L' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

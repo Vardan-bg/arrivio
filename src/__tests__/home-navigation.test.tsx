@@ -4,9 +4,17 @@ import { HomeNavigation } from '@/components/home-navigation';
 import { Colors } from '@/constants/theme';
 
 jest.mock('@/hooks/use-theme', () => ({ useTheme: jest.fn() }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn() },
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => ({ 'home.browse': 'Browse', 'places.title': 'My places' })[key] ?? key,
+    t: (key: string) =>
+      ({
+        'home.browse': 'Browse',
+        'places.title': 'My places',
+        'nav.alerts': 'Alerts',
+      })[key] ?? key,
   }),
 }));
 
@@ -49,5 +57,15 @@ describe.each(['light', 'dark'] as const)('HomeNavigation (%s)', (scheme) => {
     await fireEvent.press(getByRole('tab', { name: 'My places' }));
 
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('offers Alerts next to the home sections without marking it selected', async () => {
+    const view = await render(<HomeNavigation value="browse" onChange={jest.fn()} locale="en" />);
+    const routerMock = jest.requireMock('expo-router').router as { push: jest.Mock };
+
+    expect(view.getByRole('tab', { name: 'Alerts', selected: false })).toBeVisible();
+    await fireEvent.press(view.getByRole('tab', { name: 'Alerts' }));
+
+    expect(routerMock.push).toHaveBeenCalledWith('/en/user/watches');
   });
 });

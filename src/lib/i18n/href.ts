@@ -12,12 +12,17 @@ import { getCurrentLocale } from '@/lib/i18n/current';
 export function lhref(path: string, locale?: string): string {
   const active = locale || getCurrentLocale();
   let p = path;
+  // `''` is the bare locale prefix used by `${lhref('')}/owner` call sites; it
+  // has no trailing slash. Real home links get one: the host 308-redirects
+  // `/en` to `/en/`, so internal links must name the final URL.
+  const prefixOnly = p === '';
   if (p === '/(app)/user') p = '/';
   else if (p.startsWith('/(app)/user/')) p = p.slice('/(app)/user'.length);
   else if (p.startsWith('/(app)/')) p = p.slice('/(app)'.length);
   else if (p.startsWith('/attendance/')) p = '/events/' + p.slice('/attendance/'.length);
   if (!p.startsWith('/')) p = `/${p}`;
-  return `/${active}${p === '/' ? '' : p}`;
+  if (p === '/') return `/${active}${prefixOnly ? '' : '/'}`;
+  return `/${active}${p}`;
 }
 
 /**

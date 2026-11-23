@@ -246,6 +246,12 @@ Invariants (do not regress):
   `src/lib/i18n/build.ts`. The build **fails** if the language list or a required
   locale resource cannot be loaded; `SEO_ALLOW_FALLBACK=1` is the only opt-out
   (offline local builds).
+- **Legal notices are English-only.** They are excluded from machine
+  translation (`UNTRANSLATED_SECTIONS`), so `generateSeo({ englishOnly: true })`
+  canonicalizes every locale path to `/en/legal/...`, emits no hreflang
+  alternates, and `ENGLISH_ONLY_PATHS` in `scripts/generate-web-seo.mjs` lists
+  them only in the `en` sitemap. Do not add them to the translatable feed or a
+  non-en sitemap.
 - **hreflang/canonical and sitemaps only reference exported pages.** The HTML
   uses the same set via `src/lib/seo/available-locales.ts` (serialized as
   `__seo_langs__` so the client matches the prerendered HTML); sitemaps are

@@ -47,7 +47,7 @@
       ],
       "steps": [
         {
-          "text": "On the website, choose Allow support chat in Cookie settings before using support. Only necessary keeps the chat disabled. You can reopen Cookie settings from the page footer and change your choice. Withdrawing permission hides support and reloads the page; existing browser data and remote conversations are not deleted."
+          "text": "On the website, choose Allow support chat (or Allow both) in Cookie settings before using support. Only necessary and Allow analytics keep the chat disabled. You can reopen Cookie settings from the page footer and change your choice. Withdrawing permission hides support and reloads the page; existing browser data and remote conversations are not deleted."
         },
         {
           "text": "Sign in to the same account on each device to continue the same support conversation. Signing out disconnects that account's chat from the device without deleting its remote history. Signing back in restores it. Switching to another account switches to that account's own chat history. For signed-in accounts, the account email is supplied to support automatically and reapplied after the web chat finishes restoring its session, so you do not need to enter it again. Signing out or switching accounts clears the previous email before another session is shown."
@@ -455,9 +455,9 @@
         "backend/src/shared/legal.ts",
         "supabase/migrations/20261108000100_subscription_pricing_control.sql",
         "supabase/migrations/20261108000400_subscription_discount_policies.sql",
-                    "src/app/[locale]/legal/subscriptions.tsx",
-                    "src/app/[locale]/pricing.tsx"
-                ],
+        "src/app/[locale]/legal/subscriptions.tsx",
+        "src/app/[locale]/pricing.tsx"
+      ],
       "steps": [
         {
           "text": "The app has free and paid subscription plans in separate user and owner catalogs, both with a Free plan. Personal and Pro are user plans; Personal adds booking reminders before your slot and freed-slot alerts, and Pro adds those plus booking on behalf of clients, client tracking and export. My places holds queue tickets and event registrations. Freed-slot alerts and their three-alerts-a-month quota live on the Alerts tab and belong to the Personal plan; the quota is not shown to accounts without that plan. Premium (marketed as Business) is the owner plan for managing an organization. The public Pricing page lists the plan features and base USD prices; your signed-in Subscription page shows the exact regional quote. One account can hold a user subscription and an owner subscription independently; buying Pro does not grant owner or staff access. Sign in and open the Subscription page from the account menu to compare current plans and prices for your personal or business area. A service or event may have its own price; check its page before confirming. Paid subscriptions may not be available yet during launch: the Subscription page then shows a coming-soon notice and the paid checkout buttons are disabled, while the free plan stays fully usable. The assistant cannot quote a regional price or promise that every booking is free. Android currently does not offer paid subscription checkout; free plans remain available and existing subscription access is unchanged."
@@ -552,7 +552,7 @@
           "text": "attnd.io helps people book visits to local services and reserve places at events. For example, you can choose an appointment time at a clinic, salon or office, or RSVP to an event. Organizers can also run a live queue with a monitoring dashboard. On the home page, event cards show an available description on one line; open the card to see its details. Service and organization cards in Browse and in search results behave the same way."
         },
         {
-          "text": "On a phone or a mobile-sized browser window, the main sections appear in a bottom bar. Customers see Explore, My places, Alerts and Account; organizers see Overview, Queues, Analytics and More. The bar stays visible on signed-in detail and form screens; only focused consoles such as the operator workspace and entrance monitor, the Operations Room and sign-in or registration screens hide it. Desktop browsers keep the top navigation instead."
+          "text": "On a phone or a mobile-sized browser window, the main sections appear in a bottom bar. Customers see Explore, My places, Alerts and Account; organizers see Overview, Queues, Analytics and More. The bar stays visible on signed-in detail and form screens; only focused consoles such as the operator workspace and entrance monitor, the Operations Room and sign-in or registration screens hide it. Desktop browsers keep the top navigation instead: on the home page, Browse, My places and Alerts sit in the top row, while the settings menu from the gear icon holds the account entries and view switching."
         },
         {
           "text": "My places lists booking tickets and event registrations; past entries sit behind a Show past toggle and freed-slot alerts do not appear here. Freed-slot alerts live on the Alerts tab: watched ranges for one service, with a live freed slot showing a countdown until it must be claimed. Alerts and their monthly quota belong to the Personal plan: a new alert uses one of three monthly alerts, and cancelling before a slot frees does not count. Accounts without Personal see a quiet upgrade note instead of a quota. A dot on My places means a non-past booking ticket; a dot on Alerts means a non-past freed-slot alert (a waiting watch or a live offer)."
@@ -591,7 +591,7 @@
           "text": "Independent articles about external events appear in the regular event sections and category/date/city filters, using the same cards as attendance events. Their cards and pages say booking is unavailable on attnd.io; they have no price labels or participant counters and no booking, RSVP or attendance passes on attnd.io. Source-supported prices may appear in their prose. Use the source link to confirm details; a country alone is sufficient as the location."
         },
         {
-          "text": "On the website, the cookie prompt lets you keep only necessary storage or allow optional support chat. Cookie and location prompts share the same card style and stack without overlapping. Cookie settings in the page footer lets you change your choice later. Necessary storage remains enabled; advertising and analytics cookies are not used."
+          "text": "On the website, the cookie prompt lets you keep only necessary storage, allow analytics, allow support chat, or allow both. Analytics (Google Analytics) and support chat load only after you allow them. Cookie and location prompts share the same card style and stack without overlapping. Cookie settings in the page footer lets you change your choice later. Necessary storage remains enabled; advertising and cross-site tracking cookies are not used."
         },
         {
           "text": "How attnd.io works explains the organizer, visitor and staff workplaces with an isolated appointment or event example. The example creates no real registration, message or print job. New owner items open Preparation & launch, with real configuration checks and the next action."

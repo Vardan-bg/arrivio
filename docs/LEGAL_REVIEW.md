@@ -19,8 +19,8 @@ and consent versions in `backend/src/shared/legal.ts` when a document changes.
 | Postal address | `EXPO_PUBLIC_LEGAL_ENTITY_ADDRESS` | empty | Add if your jurisdiction requires a published address. |
 | Governing law | `EXPO_PUBLIC_LEGAL_JURISDICTION` | `the Republic of Armenia` | Confirm with counsel. Place of establishment, not the bank's country. |
 | Minimum age | `LEGAL_MIN_AGE` in `backend/src/shared/legal.ts` | 16 | Confirm against local child-consent rules. |
-| Effective date | `LEGAL_EFFECTIVE_DATE` | `2026-10-31` | Set the actual publication date. |
-| Policy versions | `TERMS_VERSION`, `PRIVACY_VERSION`, `COOKIE_VERSION` | `2026-10-31` | Signup records the first two; bump on material changes. |
+| Effective date | `LEGAL_EFFECTIVE_DATE` | `2026-11-23` | Set the actual publication date. |
+| Policy versions | `TERMS_VERSION`, `PRIVACY_VERSION`, `COOKIE_VERSION` | `2026-10-31` / `2026-11-23` / `2026-11-23` | Signup records the first two; bump on material changes. |
 
 The app cannot invent a company address or jurisdiction. Publishing with the
 fallbacks is acceptable only if the operator really trades as `attnd.io`, uses
@@ -86,6 +86,7 @@ tokens are implemented.
 | Supabase for database/storage | `src/lib/supabase.ts`, backend `DATABASE_URL`, storage buckets. |
 | Resend for transactional email | `backend/src/lib/email.ts` (`api.resend.com`). |
 | Crisp for optional support chat | `src/lib/support-chat*.ts`, `routes/crisp-bot.ts`. |
+| Google Analytics 4 for consent-gated website usage statistics | `src/lib/web-analytics.ts`, `src/hooks/use-google-analytics.ts`, Cookie settings. |
 | Sentry for crash and error diagnostics | `src/lib/sentry.ts`, `backend/src/lib/sentry.ts`, `backend/src/shared/observability.ts`. |
 | Camera/QR frames processed on device, not stored | `src/components/qr-scanner.tsx`, monitor check-in flow. |
 | CSV guest-list import processed into registrations | `src/app/[locale]/owner/queues/[id]/attendees/import.tsx`, backend attendance import. |
@@ -94,7 +95,7 @@ tokens are implemented.
 | Cloudflare edge geolocation for IP region suggestions | `functions/geo/ip-region.ts`, `src/lib/ip-region.ts`. |
 | Apple/Google maps on native | `src/components/location-picker.tsx` (`react-native-maps`). |
 | Expo push delivery | `src/lib/push.ts`, `lib/notify.ts`. |
-| No advertising/cross-site analytics | No ad SDK/pixel; metrics are first-party SQL (`routes/admin.ts`). |
+| No advertising or cross-site analytics | No ad SDK, pixel or remarketing. Product metrics are first-party SQL (`routes/admin.ts`); website analytics is consent-gated GA4 with advertising features off (`src/lib/web-analytics.ts`). |
 | Application logs omit query values and auth headers | `backend/src/lib/request-logging.ts`, `api-client.ts`, `ApiError`. |
 
 ### Cookies / browser storage
@@ -104,7 +105,9 @@ tokens are implemented.
 | Auth token and preferences use browser local storage | `src/lib/token-store.ts`, `src/lib/storage.ts`, theme/locale/records-view hooks. |
 | Crisp loads only when support is opened | `support-chat.web.ts` (`autoload: false`, `load()` inside `show/open`). |
 | Ameria hosted page may set its own cookies | External redirect in `lib/api/payment.ts` / `payment/redirect.ts`. |
-| No cookie banner | Only strictly necessary storage plus optional chat loaded on interaction; reassess if analytics/marketing is added. |
+| Granular optional consent in the cookie banner | `src/components/cookie-confirmation.tsx`, `src/contexts/cookie-consent.tsx`: necessary only, analytics, support chat, or both; both optional purposes are independent. |
+| Google Analytics loads only after analytics consent | `src/lib/web-analytics.ts`, `src/hooks/use-google-analytics.ts`: loader plus explicit SPA page views, `send_page_view: false`, embed/device frames excluded, withdrawal reloads to stop the tag. |
+| GA4 property scope | Property `attnd.io` (555140722), web stream `G-GQVTMQTX1L`; page path, referrer, approximate IP region and device info only; no names, emails, bookings or support messages; advertising/remarketing features disabled. |
 
 ### Account deletion and retention
 

@@ -314,6 +314,24 @@ describe('generateSeo', () => {
     expect(without.jsonLd.some((n) => n['@type'] === 'FAQPage')).toBe(false);
   });
 
+  it('canonicalizes English-only documents to /en and drops hreflang', () => {
+    const meta = generateSeo({
+      entity: {
+        kind: 'static',
+        path: '/legal/privacy',
+        name: 'Privacy Policy',
+        description: 'Desc',
+        englishOnly: true,
+      },
+      locale: 'hy',
+      availableLocales: AVAILABLE,
+    });
+    expect(meta.canonical).toBe(`${SITE_URL}/en/legal/privacy`);
+    expect(meta.alternates).toEqual([]);
+    expect(meta.robots).toBe('index,follow');
+    expect(meta.locale).toBe('en');
+  });
+
   it('emits WebSite + WebPage nodes for static pages', () => {
     const meta = generateSeo({
       entity: {

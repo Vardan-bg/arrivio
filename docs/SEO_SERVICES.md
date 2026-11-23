@@ -57,3 +57,35 @@ record observation time and period with each snapshot.
 Sources: [Google authorization](https://developers.google.com/webmaster-tools/v1/how-tos/authorizing),
 [Bing OAuth scopes](https://learn.microsoft.com/en-gb/bingwebmaster/oauth2),
 [Yandex authorization](https://www.yandex.ru/dev/webmaster/doc/ru/tasks/how-to-get-oauth).
+
+## Agent access (MCP, 2026-11-23)
+
+Two local MCP servers in `opencode.json` expose this data to coding agents. Credentials
+stay outside the repository; nothing is added to the static client or API responses.
+
+| MCP server | Auth | Scope |
+| --- | --- | --- |
+| `google-search-console` | `@infinitnet/google-search-console-gsc-mcp-server` with the dedicated service-account key (`GSC_KEY_FILE`, stored under `~/.config/opencode/secrets/`) | `webmasters.readonly`; Search Console permission is Restricted, so write tools cannot act |
+| `google-analytics` | Official `analytics-mcp` (`uvx --from analytics-mcp google-analytics-mcp`) with Application Default Credentials from the `attndio-agent-cli` OAuth desktop client | `analytics.readonly`, quota project `arrivio-2beb4` |
+
+The service account key is a base64 field in `backend/.env.production.local`; decode it to
+the secrets path rather than committing it. ADC is refreshed with:
+
+```sh
+gcloud auth application-default login \
+  --client-id-file="$HOME/.config/opencode/secrets/attndio-agent-oauth-client.json" \
+  --scopes="https://www.googleapis.com/auth/analytics.readonly,https://www.googleapis.com/auth/webmasters.readonly,https://www.googleapis.com/auth/cloud-platform"
+```
+
+Add `https://www.googleapis.com/auth/analytics.edit` only when an agent must create or
+change GA resources. The default gcloud client ID is blocked for the Analytics scopes, which
+is why the dedicated desktop client exists; re-run the command with `analytics.edit` when
+creating properties or data streams.
+
+Google Analytics is not an SEO provider, but it shares the same Google identity: GA4
+property `attnd.io` (`properties/555140722`, formerly displayed as `arrivio-2beb4`) lives in
+the owner's `tanches` account and was auto-created by Firebase on 2026-09-20. A web stream
+`attnd.io Web` (`G-GQVTMQTX1L`) was added on 2026-11-23. The web build loads the GA4 tag only
+after the visitor allows analytics in Cookie settings (`src/lib/web-analytics.ts`,
+`src/hooks/use-google-analytics.ts`), so visitors who keep only necessary storage send nothing.
+

@@ -12,7 +12,7 @@ describe('lhref', () => {
 
   it('maps the legacy /(app)/user home to the localized root', () => {
     setCurrentLocale('en');
-    expect(lhref('/(app)/user')).toBe('/en');
+    expect(lhref('/(app)/user')).toBe('/en/');
   });
 
   it('translates legacy /(app)/... and /attendance/... paths', () => {
