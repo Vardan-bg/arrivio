@@ -47,6 +47,16 @@ const allowCleartextTraffic =
   buildProfile === 'preview' ||
   (!buildProfile && process.env.NODE_ENV !== 'production');
 
+// Firebase Analytics is Android-only until the iOS app is registered in
+// Firebase and a GoogleService-Info.plist exists. The Expo plugin throws on an
+// iOS prebuild without that file, so it is skipped for iOS builds; the iOS
+// modules are also excluded from autolinking in react-native.config.js.
+const firebasePlugins =
+  process.env.EAS_BUILD_PLATFORM === 'ios' ||
+  /prebuild\b[^\n]*--platform[= ]ios\b/.test(process.argv.join(' '))
+    ? []
+    : ['@react-native-firebase/app'];
+
 // Sentry native config (source maps / native crashes). Organization and project
 // are build-time values supplied by EAS/the shell; the auth token is only read
 // by the Sentry CLI and must never be committed or bundled.
@@ -71,7 +81,7 @@ module.exports = ({ config }) => ({
     ...(config.plugins ?? []),
     './plugins/with-optional-screen-portrait',
     sentryPlugin,
-    '@react-native-firebase/app',
+    ...firebasePlugins,
     [
       'expo-build-properties',
       {

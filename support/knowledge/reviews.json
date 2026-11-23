@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "a1b442eaff1bbc6df6d89de30869961a8c1c2854e9dddc1c1f818a00a6f0086d",
-    "note": "Added opt-in Firebase Analytics for Android and simplified the web cookie prompt to Only necessary or Allow all; the packaged English locale now includes the new analytics strings for the API pipeline."
+    "revision": "85a4c73712e1186301dbe35135e64e83dda6b0070e603ed4101f115f44be2eaa",
+    "note": "Android-only Firebase plugin selection: iOS builds skip the Expo plugin until a GoogleService-Info.plist is registered, so iOS native builds keep working; no user-facing behavior changed."
   }
 }
