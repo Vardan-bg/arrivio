@@ -139,6 +139,8 @@ full shared schema to the user directly.
 
 ## Conventions
 
+- **Native analytics is opt-in.** Firebase Analytics auto-collection is disabled in `firebase.json`; collection starts only after the first-run app prompt or the Account → Security toggle. `src/lib/firebase-analytics.ts` no-ops on web, Expo Go and iOS (no `GoogleService-Info.plist` yet, so iOS is excluded from autolinking in `react-native.config.js`).
+
 - **Navigation uses links.** Give shared `Button` / `components/ui/pressable`
   an `href` for a known destination; keep the existing style and use `replace`
   when the transition replaces history. Web renders a real anchor so browser

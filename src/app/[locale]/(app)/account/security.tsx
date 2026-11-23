@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, router } from 'expo-router';
 
@@ -12,6 +12,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing, contentColumn } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/contexts/auth';
+import { useAppAnalytics } from '@/contexts/app-analytics';
 import { authErrorMessage } from '@/lib/auth-utils';
 import { lhref } from '@/lib/i18n/href';
 
@@ -25,6 +26,7 @@ export default function AccountSecurityScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { user, profile, changePassword, deleteAccount } = useAuth();
+  const appAnalytics = useAppAnalytics();
   // Social-only accounts have no password to compare. They can still set one
   // through the password-reset flow, and they delete with the typed
   // confirmation alone.
@@ -148,6 +150,22 @@ export default function AccountSecurityScreen() {
             </>
           )}
         </ThemedView>
+
+        {Platform.OS !== 'web' ? (
+          <ThemedView style={[styles.card, { borderColor: theme.border }]}>
+            <ThemedText type="subtitle">{t('appAnalytics.settingsTitle')}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('appAnalytics.settingsBody')}
+            </ThemedText>
+            <Button
+              title={
+                appAnalytics.enabled ? t('appAnalytics.disable') : t('appAnalytics.enable')
+              }
+              variant={appAnalytics.enabled ? 'secondary' : undefined}
+              onPress={() => appAnalytics.choose(appAnalytics.enabled ? 'denied' : 'granted')}
+            />
+          </ThemedView>
+        ) : null}
 
         <ThemedView style={[styles.card, { borderColor: theme.danger }]}>
           <ThemedText type="subtitle" style={{ color: theme.danger }}>

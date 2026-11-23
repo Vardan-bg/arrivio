@@ -71,6 +71,7 @@ module.exports = ({ config }) => ({
     ...(config.plugins ?? []),
     './plugins/with-optional-screen-portrait',
     sentryPlugin,
+    '@react-native-firebase/app',
     [
       'expo-build-properties',
       {

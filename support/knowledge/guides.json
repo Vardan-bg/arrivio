@@ -47,7 +47,7 @@
       ],
       "steps": [
         {
-          "text": "On the website, choose Allow support chat (or Allow both) in Cookie settings before using support. Only necessary and Allow analytics keep the chat disabled. You can reopen Cookie settings from the page footer and change your choice. Withdrawing permission hides support and reloads the page; existing browser data and remote conversations are not deleted."
+          "text": "On the website, choose Allow all in Cookie settings before using support. Only necessary keeps the chat disabled. You can reopen Cookie settings from the page footer and change your choice. Withdrawing permission hides support and reloads the page; existing browser data and remote conversations are not deleted."
         },
         {
           "text": "Sign in to the same account on each device to continue the same support conversation. Signing out disconnects that account's chat from the device without deleting its remote history. Signing back in restores it. Switching to another account switches to that account's own chat history. For signed-in accounts, the account email is supplied to support automatically and reapplied after the web chat finishes restoring its session, so you do not need to enter it again. Signing out or switching accounts clears the previous email before another session is shown."
@@ -545,7 +545,10 @@
         "src/components/social-auth-buttons.tsx",
         "src/components/settings-hub.tsx",
         "src/components/bottom-tabs.tsx",
-        "src/components/first-visit-dialog.tsx"
+        "src/components/first-visit-dialog.tsx",
+        "src/contexts/app-analytics.tsx",
+        "src/components/app-analytics-consent.tsx",
+        "src/lib/firebase-analytics.ts"
       ],
       "steps": [
         {
@@ -591,7 +594,10 @@
           "text": "Independent articles about external events appear in the regular event sections and category/date/city filters, using the same cards as attendance events. Their cards and pages say booking is unavailable on attnd.io; they have no price labels or participant counters and no booking, RSVP or attendance passes on attnd.io. Source-supported prices may appear in their prose. Use the source link to confirm details; a country alone is sufficient as the location."
         },
         {
-          "text": "On the website, the cookie prompt lets you keep only necessary storage, allow analytics, allow support chat, or allow both. Analytics (Google Analytics) and support chat load only after you allow them. Cookie and location prompts share the same card style and stack without overlapping. Cookie settings in the page footer lets you change your choice later. Necessary storage remains enabled; advertising and cross-site tracking cookies are not used."
+          "text": "On the website, the cookie prompt offers Only necessary or Allow all, which covers both site analytics and support chat. Analytics (Google Analytics) and support chat load only after you allow them. Cookie and location prompts share the same card style and stack without overlapping. Cookie settings in the page footer lets you change your choice later. Necessary storage remains enabled; advertising and cross-site tracking cookies are not used."
+        },
+        {
+          "text": "On a phone or tablet, the first launch also asks whether to share anonymous usage analytics. No thanks keeps collection off, and Account → Security can turn it on or off later. The app never sends names, emails, bookings or support messages to analytics."
         },
         {
           "text": "How attnd.io works explains the organizer, visitor and staff workplaces with an isolated appointment or event example. The example creates no real registration, message or print job. New owner items open Preparation & launch, with real configuration checks and the next action."

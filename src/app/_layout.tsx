@@ -13,6 +13,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CookieConsentProvider, useCookieConsent } from '@/contexts/cookie-consent';
 import { CookieConfirmation } from '@/components/cookie-confirmation';
 import { useGoogleAnalytics } from '@/hooks/use-google-analytics';
+import { AppAnalyticsProvider } from '@/contexts/app-analytics';
+import { AppAnalyticsConsent } from '@/components/app-analytics-consent';
 import { RegionConfirmation } from '@/components/region-confirmation';
 import { ThemeProvider, useThemeContext } from '@/contexts/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -71,7 +73,8 @@ function RootLayout() {
     <ThemeProvider>
       <AuthProvider>
         <LocaleProvider>
-          <CookieConsentProvider>
+          <AppAnalyticsProvider>
+            <CookieConsentProvider>
             <WebAnalytics />
             <SupportProvider>
               <LocationProvider>
@@ -94,6 +97,7 @@ function RootLayout() {
                     keyboardShouldPersistTaps="handled"
                   >
                     <RegionConfirmation />
+                    <AppAnalyticsConsent />
                     <CookieConfirmation />
                   </ScrollView>
                 </SafeAreaView>
@@ -102,6 +106,7 @@ function RootLayout() {
               </LocationProvider>
             </SupportProvider>
           </CookieConsentProvider>
+          </AppAnalyticsProvider>
         </LocaleProvider>
       </AuthProvider>
     </ThemeProvider>

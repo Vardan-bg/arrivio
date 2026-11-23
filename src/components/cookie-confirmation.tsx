@@ -23,6 +23,15 @@ export function CookieConfirmation() {
     <ConsentCard testID="cookie-confirmation">
       <ThemedText type="smallBold">{t('cookies.title')}</ThemedText>
       <ThemedText type="small">{t('cookies.description')}</ThemedText>
+      <View style={{ gap: Spacing.one }}>
+        {(['chat', 'storage', 'siteAnalytics'] as const).map((item) => (
+          <ThemedText key={item} type="small">
+            <ThemedText type="smallBold">{t(`cookies.items.${item}.label`)}</ThemedText>
+            {' — '}
+            {t(`cookies.items.${item}.text`)}
+          </ThemedText>
+        ))}
+      </View>
       <PublicLink href={lhref('/legal/cookies')} label={t('legal.docs.cookies.title')}>
         <ThemedText type="small">{t('legal.docs.cookies.title')}</ThemedText>
       </PublicLink>
@@ -32,17 +41,7 @@ export function CookieConfirmation() {
           title={t('cookies.necessary')}
           onPress={() => choose('none')}
         />
-        <Button
-          variant="secondary"
-          title={t('cookies.analytics')}
-          onPress={() => choose('analytics')}
-        />
-        <Button
-          variant="secondary"
-          title={t('cookies.allowSupport')}
-          onPress={() => choose('support')}
-        />
-        <Button title={t('cookies.allowBoth')} onPress={() => choose('all')} />
+        <Button title={t('cookies.allowAll')} onPress={() => choose('all')} />
       </View>
     </ConsentCard>
   );

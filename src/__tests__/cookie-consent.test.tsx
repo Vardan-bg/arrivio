@@ -47,9 +47,7 @@ const App = () => (
 
 const choices = [
   { label: 'cookies.necessary', stored: 'none', support: false },
-  { label: 'cookies.analytics', stored: 'analytics', support: false },
-  { label: 'cookies.allowSupport', stored: 'support', support: true },
-  { label: 'cookies.allowBoth', stored: 'all', support: true },
+  { label: 'cookies.allowAll', stored: 'all', support: true },
 ];
 
 it.each(choices)(

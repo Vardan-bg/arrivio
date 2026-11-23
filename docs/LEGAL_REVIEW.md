@@ -87,6 +87,7 @@ tokens are implemented.
 | Resend for transactional email | `backend/src/lib/email.ts` (`api.resend.com`). |
 | Crisp for optional support chat | `src/lib/support-chat*.ts`, `routes/crisp-bot.ts`. |
 | Google Analytics 4 for consent-gated website usage statistics | `src/lib/web-analytics.ts`, `src/hooks/use-google-analytics.ts`, Cookie settings. |
+| Google Analytics for Firebase (optional app usage statistics) | `src/lib/firebase-analytics.ts`, `src/contexts/app-analytics.tsx`, `firebase.json` (`analytics_auto_collection_enabled: false`). |
 | Sentry for crash and error diagnostics | `src/lib/sentry.ts`, `backend/src/lib/sentry.ts`, `backend/src/shared/observability.ts`. |
 | Camera/QR frames processed on device, not stored | `src/components/qr-scanner.tsx`, monitor check-in flow. |
 | CSV guest-list import processed into registrations | `src/app/[locale]/owner/queues/[id]/attendees/import.tsx`, backend attendance import. |
