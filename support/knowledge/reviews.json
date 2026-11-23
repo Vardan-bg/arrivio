@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "85a4c73712e1186301dbe35135e64e83dda6b0070e603ed4101f115f44be2eaa",
-    "note": "Android-only Firebase plugin selection: iOS builds skip the Expo plugin until a GoogleService-Info.plist is registered, so iOS native builds keep working; no user-facing behavior changed."
+    "revision": "311f9190a0facf61ea3ae2adb6197e864137fae51ecdcf67caa1494c12e81d39",
+    "note": "Registered the iOS Firebase app and wired its plist through a file secret, removed the iOS autolinking exclusion, enabled dynamic frameworks, and updated the native-analytics invariant; Android behavior is unchanged."
   }
 }

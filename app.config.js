@@ -28,6 +28,23 @@ function resolveGoogleServicesFile() {
   return target;
 }
 
+/**
+ * iOS equivalent. Firebase client configs are not committed (`.gitignore` keeps
+ * both platform files out); EAS supplies a secret file whose path lands in this
+ * variable, or the raw plist contents when provided inline.
+ */
+function resolveGoogleServiceInfoFile() {
+  const raw = process.env.GOOGLE_SERVICE_INFO_PLIST;
+  if (!raw) return './GoogleService-Info.plist';
+
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('<') && fs.existsSync(trimmed)) return trimmed;
+
+  const target = path.join(os.tmpdir(), 'GoogleService-Info.plist');
+  fs.writeFileSync(target, raw);
+  return target;
+}
+
 // Google Maps SDK key (react-native-maps). The Android Maps SDK requires a
 // Cloud Billing account (Blaze). Attndio uses a separate billed maps project
 // (`attndio-maps`) so the Firebase project can stay on Spark;
@@ -47,15 +64,8 @@ const allowCleartextTraffic =
   buildProfile === 'preview' ||
   (!buildProfile && process.env.NODE_ENV !== 'production');
 
-// Firebase Analytics is Android-only until the iOS app is registered in
-// Firebase and a GoogleService-Info.plist exists. The Expo plugin throws on an
-// iOS prebuild without that file, so it is skipped for iOS builds; the iOS
-// modules are also excluded from autolinking in react-native.config.js.
-const firebasePlugins =
-  process.env.EAS_BUILD_PLATFORM === 'ios' ||
-  /prebuild\b[^\n]*--platform[= ]ios\b/.test(process.argv.join(' '))
-    ? []
-    : ['@react-native-firebase/app'];
+// Firebase Analytics runs on Android and iOS now that both app configs exist.
+const firebasePlugins = ['@react-native-firebase/app'];
 
 // Sentry native config (source maps / native crashes). Organization and project
 // are build-time values supplied by EAS/the shell; the auth token is only read
@@ -90,6 +100,10 @@ module.exports = ({ config }) => ({
           enableMinifyInReleaseBuilds: true,
           enableShrinkResourcesInReleaseBuilds: true,
         },
+        // React Native Firebase requires dynamic frameworks on iOS.
+        ios: {
+          useFrameworks: 'dynamic',
+        },
       },
     ],
   ],
@@ -107,6 +121,7 @@ module.exports = ({ config }) => ({
   },
   ios: {
     ...config.ios,
+    googleServicesFile: resolveGoogleServiceInfoFile(),
     ...(googleMapsApiKey
       ? {
           config: {
