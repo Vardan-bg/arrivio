@@ -141,12 +141,23 @@ describe('UI locale publishing', () => {
     });
     expect(list.statusCode, list.body).toBe(200);
     const { resources } = list.json() as {
-      resources: { code: string; version: string; publishedVersion: string | null }[];
+      resources: {
+        code: string;
+        version: string;
+        publishedVersion: string | null;
+        translated?: number;
+        total?: number;
+      }[];
     };
     const row = resources.find((r) => r.code === CODE);
     expect(row?.version).toBe(version);
     // Published by the previous test: versions match → UI shows "Published".
     expect(row?.publishedVersion).toBe(version);
+    // The list reports the stored counter, not a re-count of `data`.
+    const [counted] = await sql<{ translated_count: number }[]>`
+      select translated_count from language_resources where code = ${CODE}`;
+    expect(row?.translated).toBe(counted.translated_count);
+    expect(row?.total).toBeGreaterThan(0);
 
     const one = await app.inject({
       method: 'GET',

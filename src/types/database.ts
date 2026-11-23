@@ -649,6 +649,7 @@ account_subscriptions: {
           data: Json
           published_at: string | null
           published_version: string | null
+          translated_count: number
           updated_at: string
           updated_by: string | null
           version: string
@@ -658,6 +659,7 @@ account_subscriptions: {
           data: Json
           published_at?: string | null
           published_version?: string | null
+          translated_count?: number
           updated_at?: string
           updated_by?: string | null
           version: string
@@ -667,6 +669,7 @@ account_subscriptions: {
           data?: Json
           published_at?: string | null
           published_version?: string | null
+          translated_count?: number
           updated_at?: string
           updated_by?: string | null
           version?: string

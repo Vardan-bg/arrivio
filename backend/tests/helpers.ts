@@ -248,6 +248,7 @@ export type LanguageResourceSnapshot = {
   code: string;
   data: unknown;
   version: string;
+  translated_count: number;
   updated_by: string | null;
   updated_at: Date;
   published_version: string | null;
@@ -259,7 +260,8 @@ export async function snapshotLanguageResources(
   codes: string[],
 ): Promise<LanguageResourceSnapshot[]> {
   return sql<LanguageResourceSnapshot[]>`
-    select code, data, version, updated_by, updated_at, published_version, published_at
+    select code, data, version, translated_count, updated_by, updated_at,
+           published_version, published_at
     from language_resources where code in ${sql(codes)}`;
 }
 
@@ -272,8 +274,10 @@ export async function restoreLanguageResources(
   for (const row of snapshot) {
     await sql`
       insert into language_resources
-        (code, data, version, updated_by, updated_at, published_version, published_at)
+        (code, data, version, translated_count, updated_by, updated_at,
+         published_version, published_at)
       values (${row.code}, ${sql.json(row.data as never)}, ${row.version},
+              ${row.translated_count},
               (select id from profiles where id = ${row.updated_by}),
               ${row.updated_at}, ${row.published_version}, ${row.published_at})`;
   }

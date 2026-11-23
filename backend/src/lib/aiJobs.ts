@@ -248,17 +248,35 @@ export async function enqueueLocaleJob(userId: string, input: LocaleJobInput): P
 }
 
 /** Columns the status-polling routes read. `input` (the locale checkpoint can
- *  reach multiple MB mid-job) and `usage` are excluded: a fat row polled every
- *  few seconds was metered as database egress and burned ~7 GB/day (Nov 2026).
+ *  reach multiple MB mid-job) is excluded: a fat row polled every few seconds
+ *  was metered as database egress and burned ~7 GB/day (Nov 2026).
  *  `input_locales` carries just the locale list so clientJob() can render the
  *  "for N languages" count without the full input. */
 const SLIM_JOB_COLUMNS = sql`
-  id, user_id, purpose, scope, status, result, error, provider, model,
+  id, user_id, purpose, scope, status, error, provider, model,
   attempts, max_attempts, created_at, started_at, finished_at,
   input -> 'locales' as input_locales`;
 
+/** Locale-job `result` without the generated file bodies: the panel only needs
+ *  `progress` and the completed locale codes. `progress.completed` is exactly
+ *  the set of saved locales (`Object.keys(files)` on every checkpoint), so the
+ *  multi-MB `result.files` blob is never touched. Selecting it on each 5s poll
+ *  was metered as database egress on the live project. */
+const COMPACT_RESULT = sql`
+  jsonb_build_object(
+    'progress', result -> 'progress',
+    'files', coalesce(
+      (select jsonb_object_agg(code, true)
+       from jsonb_array_elements_text(
+         coalesce(result -> 'progress' -> 'completed', '[]'::jsonb)
+       ) code),
+      '{}'::jsonb
+    )
+  )`;
+
 export async function getLatestLocaleJob(): Promise<AiJob | null> {
-  const [job] = await sql<AiJob[]>`select ${SLIM_JOB_COLUMNS} from ai_jobs
+  const [job] = await sql<AiJob[]>`select ${SLIM_JOB_COLUMNS}, ${COMPACT_RESULT} as result
+    from ai_jobs
     where purpose = ${AI_LOCALES_PURPOSE} and scope = ${config.jobScope}
     order by (status in ('queued', 'running')) desc, created_at desc limit 1`;
   return job ?? null;
@@ -270,10 +288,11 @@ export async function getLatestLocaleJob(): Promise<AiJob | null> {
 export async function getAiJob(id: string, opts?: { withInput?: boolean }): Promise<AiJob | null> {
   if (opts?.withInput) {
     const [job] = await sql<AiJob[]>`
-      select ${SLIM_JOB_COLUMNS}, input, usage from ai_jobs where id = ${id}`;
+      select ${SLIM_JOB_COLUMNS}, result, input, usage from ai_jobs where id = ${id}`;
     return job ?? null;
   }
-  const [job] = await sql<AiJob[]>`select ${SLIM_JOB_COLUMNS} from ai_jobs where id = ${id}`;
+  const [job] = await sql<AiJob[]>`
+    select ${SLIM_JOB_COLUMNS}, result from ai_jobs where id = ${id}`;
   return job ?? null;
 }
 

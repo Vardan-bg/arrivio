@@ -70,8 +70,8 @@
       "note": "Reviewed the admin health changes; editorial event import and publication behavior are unchanged."
     },
     "platform-administration": {
-      "revision": "192808c16fb0ecb2700948f788e4481df903622d72e2b2e72a2724589de1621f",
-      "note": "Reviewed the settings-menu refactor: Platform dashboard is still admin-only and links to /admin, the section list and direct section URLs are unchanged, and the reviewer organization-review route remains available. No documented admin flow changed."
+      "revision": "a45770225b24cdb65f57e59dfac79e65646db0cd4f1d1fe55666538f39ab8f04",
+      "note": "Verified the Languages step against the implemented behavior: admin UI, publishing, diagnostics and the Fix dialog are unchanged. Only how the row's translated-count and the job status are obtained changed (stored counter; progress plus completed codes instead of generated file bodies), so the row and dialog still show identical values."
     },
     "account-deletion": {
       "revision": "ec9cbca67886a2f3c210d384cd1e0b05b0bd77984759dc069b466b7316867bc2",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "252a7ee0d4b127b036075f19e084bcb0431892175572db06bdc4fef1f47c51e8",
-    "note": "Android versionCode moved from 9 to 10 for the production build that includes opt-in Firebase Analytics; no product behavior changed."
+    "revision": "681a7e001fc23a8c505afb4fd097b9f7fe3e3012c2fbefc1fc63a9f92455c97a",
+    "note": "Reviewed the combined main + locale-egress diff: a backend performance fix for the admin Languages panel (stored translated-count; status polling no longer selects generated locale JSON). No user-facing workflow, publishing, diagnostics or copy changes; only database/network behavior behind the same screen."
   }
 }

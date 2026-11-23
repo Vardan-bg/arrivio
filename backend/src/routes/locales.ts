@@ -155,21 +155,17 @@ export async function localeRoutes(app: FastifyInstance) {
       // dialog as the editable starting point instead of being discarded.
       // Filtered to keys that are still missing — once a value is saved the
       // entry leaves this list and shows up under `manual` instead.
+      // Read only this locale's rejected candidates: `result.files` and the
+      // full `localeCheckpoint` are multi-MB blobs and the dialog needs a
+      // handful of keys, not the whole job.
       const [job] = await sql<
         { result: unknown; input: unknown }[]
-      >`select result, input from ai_jobs
+      >`select result #> array['progress','failures',${request.params.code}] as result,
+               input #> array['localeCheckpoint','locales',${request.params.code},'failures'] as input
+        from ai_jobs
         where purpose = ${AI_LOCALES_PURPOSE} and input->'locales' ? ${request.params.code}
         order by created_at desc limit 1`;
-      const jobResult = (job?.result ?? null) as {
-        progress?: { failures?: Record<string, Record<string, unknown>> };
-      } | null;
-      const jobInput = (job?.input ?? null) as {
-        localeCheckpoint?: { locales?: Record<string, { failures?: Record<string, unknown> }> };
-      } | null;
-      const stored =
-        jobResult?.progress?.failures?.[request.params.code] ??
-        jobInput?.localeCheckpoint?.locales?.[request.params.code]?.failures ??
-        {};
+      const stored = (job?.result ?? job?.input ?? {}) as Record<string, unknown>;
       const failed = Object.entries(stored)
         .filter(([key]) => missingKeys.has(key))
         .map(([key, failure]) => ({

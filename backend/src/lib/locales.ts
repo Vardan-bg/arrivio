@@ -21,6 +21,30 @@ export function hashJson(value: unknown): string {
 }
 
 /**
+ * Source-language keys the translation feed carries (everything except the
+ * untranslated `legal` section). Used to count a stored draft's coverage
+ * without re-reading every locale's JSON in the admin list.
+ */
+const SOURCE_TRANSLATABLE_KEYS = new Set(
+  flattenLocale(readEnglishLocale())
+    .filter(isTranslatableLeaf)
+    .map((leaf) => pathKey(leaf.path)),
+);
+
+/**
+ * Translated leaves in a stored draft: source keys present as strings. Only
+ * the translation worker and the manual fix editor write drafts, so "source
+ * key present" is the same number the Fix dialog's `coverageOf` computes.
+ * Stored on write so the admin list never has to read `data` again.
+ */
+export function countTranslatedLeaves(data: unknown): number {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return 0;
+  return flattenLocale(data as LocaleJson).filter((leaf) =>
+    SOURCE_TRANSLATABLE_KEYS.has(pathKey(leaf.path)),
+  ).length;
+}
+
+/**
  * Save a generated locale JSON as the PG draft source. Never publishes — the
  * row lands as "generated, not published" (`published_version` stays behind
  * `version`), so a translation job is safe to save before anyone reviews it.
@@ -32,10 +56,12 @@ export async function saveLanguageResource(
 ): Promise<string> {
   const version = hashJson(data);
   await sql`
-    insert into language_resources (code, data, version, updated_by, updated_at)
-    values (${code}, ${sql.json(data as never)}, ${version}, ${updatedBy}, now())
+    insert into language_resources (code, data, version, translated_count, updated_by, updated_at)
+    values (${code}, ${sql.json(data as never)}, ${version}, ${countTranslatedLeaves(data)},
+            ${updatedBy}, now())
     on conflict (code) do update set
       data = excluded.data, version = excluded.version,
+      translated_count = excluded.translated_count,
       updated_by = excluded.updated_by, updated_at = now()`;
   return version;
 }
@@ -156,21 +182,14 @@ export type LanguageResourceMeta = {
   total: number;
 };
 
-/** Draft state for the admin panel (no file data). */
+/** Draft state for the admin panel — the stored count, never the draft JSON. */
 export async function listLanguageResources(): Promise<LanguageResourceMeta[]> {
-  const rows = await sql<(LanguageResourceMeta & { data: LocaleJson })[]>`
-    select code, data, version, updated_at as "updatedAt",
+  const rows = await sql<Omit<LanguageResourceMeta, 'total'>[]>`
+    select code, translated_count as "translated", version, updated_at as "updatedAt",
            published_version as "publishedVersion", published_at as "publishedAt"
     from language_resources order by code`;
-  const source = flattenLocale(readEnglishLocale()).filter(isTranslatableLeaf);
-  return rows.map(({ data, ...row }) => {
-    const values = new Map(flattenLocale(data).map((leaf) => [pathKey(leaf.path), leaf.value]));
-    return {
-      ...row,
-      translated: source.filter((leaf) => values.has(pathKey(leaf.path))).length,
-      total: source.length,
-    };
-  });
+  const total = SOURCE_TRANSLATABLE_KEYS.size;
+  return rows.map((row) => ({ ...row, total }));
 }
 
 export async function getLanguageResource(code: string): Promise<{

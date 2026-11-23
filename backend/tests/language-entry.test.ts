@@ -167,6 +167,24 @@ describe('manual language entry fix', () => {
     expect(cache?.translated_text).toBe('Тестовый перевод');
   });
 
+  it('manager list reads the stored count instead of every draft JSON', async () => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/admin/language-resources',
+      headers: auth(adminToken),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const { resources } = res.json() as {
+      resources: { code: string; translated?: number; total?: number }[];
+    };
+    const row = resources.find((candidate) => candidate.code === CODE);
+    // The sparse draft above holds exactly one real source key; the list reads
+    // `language_resources.translated_count` (no `data` fetch).
+    expect(row?.translated).toBe(1);
+    expect(row?.total).toBeGreaterThan(2000);
+  });
+
   it('overwrites an existing draft key and bumps the version', async () => {
     const first = await sql<{ version: string }[]>`
       select version from language_resources where code = ${CODE}`;

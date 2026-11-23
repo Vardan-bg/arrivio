@@ -353,9 +353,10 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
   past a handful of files — jump to/edit a symbol directly instead of
   dumping full file contents.
 - **supabase** — direct DB/schema access. **Enabled** in `opencode.json` with
-  `--project-ref=rovtsngskplyehdcfarr` + `SUPABASE_ACCESS_TOKEN`. Migrations marked
-  "applied live" were run through this MCP (`execute_sql`); use it for schema
-  inspection, ad-hoc SQL, and `generate_typescript_types`.
+  `--project-ref=fyzchsflflierppheiix` + `SUPABASE_ACCESS_TOKEN` (the production
+  project; the old hosted development project `rovtsngskplyehdcfarr` was
+  removed, so local development uses the Docker stack via `npm run env:local`).
+  Use it for schema inspection, ad-hoc SQL, and `generate_typescript_types`.
 - **sentry** — remote MCP (`https://mcp.sentry.dev/mcp/attndio`, OAuth, org
   `attndio`; projects `attndio-app` / `attndio-api`). Configured in the **global**
   `~/.config/opencode/opencode.json`, not this repo's. Use `search_issues` /
@@ -365,6 +366,22 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
   error events, never logs.
 
 ## Session work
+
+### Admin locale egress: stored counts + compact job polling (2026-11-24)
+
+The Languages panel was pulling multi-MB JSON from the live DB every 5 seconds while a
+translation job ran (Supabase metered it as network egress): the resource list re-read every
+`language_resources.data` and the job poll selected `result.files` (every generated locale file).
+
+- `language_resources.translated_count` (migration `20261124000000`) stores source-key coverage
+  on write (`countTranslatedLeaves`); `listLanguageResources` reads one integer per row. The Fix
+  dialog reads only its locale's `result #> {progress,failures,<code>}` /
+  `input #> {localeCheckpoint,locales,<code>,failures}` slices instead of the whole job.
+- Locale-job polling (`getLatestLocaleJob`) returns `progress` plus file codes rebuilt from
+  `progress.completed`; the `result.files` bodies are never selected. `getAiJob(/:id)` keeps the
+  full result for the single post-completion read and tests.
+- Regression: `backend/tests/ai-job-compact.test.ts` (no file bodies over the poll query),
+  extended `locales`/`language-entry` suites (stored count), backend `translate`/`job-scope`.
 
 ### SEO image dimensions + sharing on queue/org/event (2026-11-01)
 
