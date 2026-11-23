@@ -99,7 +99,7 @@ describe('gtag installation and page views', () => {
     expect(win.dataLayer).toHaveLength(2);
 
     expect(trackPageView('/en/queues/abc', 'G-TEST123')).toBe(true);
-    expect(win.dataLayer?.at(-1)).toEqual([
+    expect(Array.from(win.dataLayer?.at(-1) as ArrayLike<unknown>)).toEqual([
       'event',
       'page_view',
       { page_path: '/en/queues/abc', page_location: 'https://attnd.io/en/queues/abc', page_title: 'attnd.io' },

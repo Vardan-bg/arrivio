@@ -62,9 +62,11 @@ export function installGoogleAnalytics(id: string = GA_MEASUREMENT_ID): boolean 
   win.dataLayer = win.dataLayer ?? [];
   win.gtag =
     win.gtag ??
-    ((...args: unknown[]) => {
-      win.dataLayer!.push(args);
-    });
+    // The official snippet forwards the `arguments` object. gtag.js ignores
+    // plain arrays pushed by an arrow shim, which silently disabled collection.
+    (function gtag(this: unknown) {
+      win.dataLayer!.push(arguments as unknown as unknown[]);
+    } as Gtag);
   if (win.__attndioGa === id) return true;
   win.gtag('js', new Date());
   win.gtag('config', id, { send_page_view: false });

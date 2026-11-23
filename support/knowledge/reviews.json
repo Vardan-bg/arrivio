@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "10b0e6b62e469d83335e0051895a3143aeca69562c53150cb657eb43c5d0731a",
-    "note": "CSP now allows the GA4 tag host and collection endpoints so the consent-gated analytics request is no longer blocked; no other origin was opened and the tag still loads only after analytics consent."
+    "revision": "13a8651727eac86ce179b73d2617a8b3467b94ad420599faeebdb5f4a6cfc595",
+    "note": "Fixed the Google Analytics bootstrap: the loader now queues commands as the arguments object like the official snippet, because gtag.js ignored the array-pushed config and never collected data."
   }
 }
