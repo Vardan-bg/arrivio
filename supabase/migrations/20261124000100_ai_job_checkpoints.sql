@@ -18,6 +18,7 @@ create table if not exists public.ai_job_checkpoints (
 );
 
 alter table public.ai_job_checkpoints enable row level security;
+revoke all on public.ai_job_checkpoints from anon, authenticated;
 
 -- Move the checkpoints of existing jobs (the failed locale run in production)
 -- out of the fat input before it is trimmed below.

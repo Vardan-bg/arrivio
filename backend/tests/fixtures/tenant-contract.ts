@@ -21,6 +21,7 @@ export const tenantContract = {
     'account_regions',
     'account_billing_countries',
     'account_billing_country_changes',
+    'ai_job_checkpoints',
     'ai_jobs',
     'attendance_checkin_events',
     'attendance_announcements',

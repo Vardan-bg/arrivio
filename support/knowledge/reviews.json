@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "c90df38bb3c2c20f162ec0cfa9585686d3f7475eec41e821531978a28c2abba8",
-    "note": "Reviewed the combined diff: locale-job resume state moved to per-locale rows, job retention runs hourly, result file bodies are codes only, and the Crisp maintenance sweep is rarer and no longer rewrites clean rows. No admin/visitor workflow, publishing, diagnostics or copy changes; database load only."
+    "revision": "c6443bd6dc46dccad07d3dfb48ccbc116907c0317ad5790b5178391152cb61e6",
+    "note": "Classified the new backend-only ai_job_checkpoints table in the tenant catalog and revoked PostgREST access; no user-facing behavior change."
   }
 }
