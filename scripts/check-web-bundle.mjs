@@ -3,9 +3,10 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-// The audited entry was 6.15 MB. Keep a little headroom above the fixed 3.3 MB
-// build so accidentally re-importing an entire SDK/icon set fails the build.
-export const WEB_ENTRY_BUDGET_BYTES = 3_500_000;
+// The audited entry was 6.15 MB. Keep a little headroom above the current
+// ~3.50 MB build (GA4 + expanded legal copy) so accidentally re-importing an
+// entire SDK/icon set still fails the build.
+export const WEB_ENTRY_BUDGET_BYTES = 3_550_000;
 
 export function checkWebBundle(dist = 'dist', budget = WEB_ENTRY_BUDGET_BYTES) {
   const directory = resolve(dist, '_expo/static/js/web');
