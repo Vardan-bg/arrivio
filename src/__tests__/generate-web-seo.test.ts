@@ -10,8 +10,10 @@ import {
   buildLocaleEntries,
   createAppShell,
   headersFile,
+  indexableMeta,
   injectSeoLangs,
   injectStaticIndexing,
+  latestIso,
   localized,
   normalizeStorageUrl,
   normalizeStorageUrls,
@@ -202,6 +204,24 @@ describe('generate-web-seo', () => {
       { hreflang: 'fr', href: `${SITE}/fr/browse/food` },
       { hreflang: 'x-default', href: `${SITE}/en/browse/food` },
     ]);
+  });
+
+  it('stamps static sitemap entries with the locale-publish time', async () => {
+    const rows: Record<string, unknown[]> = {
+      static_route_indexing: [
+        { route_id: 'static:/pricing', is_indexable: true, updated_at: '2026-11-20T00:00:00Z' },
+      ],
+      organizations: [],
+      queues: [],
+      attendance_occurrences: [],
+      editorial_events: [],
+    };
+    const read = async (resource: string) => rows[resource] ?? [];
+    const freshness = '2026-11-24T19:35:00.000Z';
+    expect(latestIso(null, 'bad', '2026-11-21T00:00:00Z', freshness)).toBe(freshness);
+    expect(latestIso(undefined)).toBeNull();
+    const meta = await indexableMeta(read, freshness);
+    expect(meta.get('/pricing')?.lastmod).toBe(freshness);
   });
 
   it('lists English-only legal pages once, without hreflang', () => {
@@ -430,3 +450,4 @@ it('keeps hashed bundles immutable and HTML revalidating in the committed header
   expect(headers).toContain('/*.html');
   expect(headers).toContain('Cache-Control: no-cache');
 });
+

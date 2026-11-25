@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "e7daf326a933fcb6004b87588bd8df1aaf56394debc288eb303c44560898966d",
-    "note": "Android versionCode moved from 11 to 12 for the production build that includes the published locale translations and the opt-in analytics configuration; no product behavior changed."
+    "revision": "680aef28f862fb32da4ea3afd9d84771e6e8fa70078799ef9d7e472cc21c4c3e",
+    "note": "Static sitemap entries take the later of the admin route update and the locale manifest upload time; JSDoc only clarifies the test seam. No product behavior changed."
   }
 }

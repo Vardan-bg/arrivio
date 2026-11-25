@@ -61,6 +61,37 @@ const SUPABASE_URL = env.EXPO_PUBLIC_SUPABASE_URL;
 const ANON = env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 const DEFAULT_SITE_URL = 'https://attnd.io';
 export const SITE = (env.EXPO_PUBLIC_SITE_URL ?? DEFAULT_SITE_URL).replace(/\/$/, '');
+
+/**
+ * Latest valid ISO timestamp among the inputs. Used to give static routes a
+ * freshness signal when translated UI resources are republished, because their
+ * own `static_route_indexing.updated_at` only tracks admin route edits.
+ */
+export function latestIso(...values) {
+  let best = null;
+  let bestTs = -Infinity;
+  for (const value of values) {
+    if (!value) continue;
+    const ts = Date.parse(value);
+    if (Number.isNaN(ts) || ts <= bestTs) continue;
+    bestTs = ts;
+    best = new Date(ts).toISOString();
+  }
+  return best;
+}
+
+/** Last upload time of the public locale manifest (translation publish time). */
+export async function manifestLastModified() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/locales/manifest.json`, {
+      method: 'HEAD',
+    });
+    const value = res.headers.get('last-modified');
+    return value && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : null;
+  } catch {
+    return null;
+  }
+}
 export const DEFAULT_LOCALE = 'en';
 
 /** Loopback origins that must never end up in a deployed artifact. */
@@ -604,7 +635,11 @@ function rewriteHtmlLang(languages) {
  * from `static_route_indexing` (so the admin toggles work); entities carry their
  * `updated_at` and cover/logo image.
  */
-export async function indexableMeta(read = rest) {
+/**
+ * @param {(resource: string, params?: Record<string, string>) => Promise<any[]>} [read]
+ * @param {string | null} [freshness]
+ */
+export async function indexableMeta(read = rest, freshness = null) {
   const meta = new Map();
 
   // Marketing routes are shipped by code; include them until the admin panel
@@ -636,7 +671,10 @@ export async function indexableMeta(read = rest) {
   }
   for (const [path, r] of byPath) {
     if (!r.is_indexable || /^\/browse\/org(?:\/|$)/.test(path)) continue;
-    meta.set(path, { lastmod: r.updated_at, images: [] });
+    // A locale republish changes every translated static page even though the
+    // admin row itself was not edited; without this, sitemap lastmod stayed at
+    // the original route date and Google had no freshness signal.
+    meta.set(path, { lastmod: latestIso(r.updated_at, freshness), images: [] });
   }
 
   const orgs = await read('organizations', {
@@ -753,7 +791,8 @@ async function main() {
     if (next !== html) writeFileSync(file, next);
   }
 
-  const indexable = await indexableMeta();
+  const freshness = await manifestLastModified();
+  const indexable = await indexableMeta(rest, freshness);
   const entries = buildLocaleEntries(byLocale, indexable, DEFAULT_LOCALE);
   assertSitemapTargets(DIST, entries);
 
