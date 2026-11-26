@@ -33,6 +33,10 @@ export const securityHeaders = fastifyPlugin(async (app: FastifyInstance) => {
     reply.header('Cross-Origin-Opener-Policy', 'same-origin');
     reply.header('Cross-Origin-Resource-Policy', 'same-site');
     reply.header('Content-Security-Policy', API_CSP);
+    // The API subdomain belongs to the same Search Console domain property;
+    // JSON endpoints (especially OAuth start redirects) must never be treated
+    // as indexable pages.
+    reply.header('X-Robots-Tag', 'noindex, nofollow');
     if (process.env.NODE_ENV === 'production') {
       reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }

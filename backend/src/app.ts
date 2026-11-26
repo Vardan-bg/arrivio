@@ -129,6 +129,13 @@ export async function buildApp(
   // API that cannot reach Postgres is broken even if the event loop is alive.
   // Uptime monitors use /health; orchestrators use /health/ready.
   app.get('/health/live', async () => ({ ok: true, service: 'attndio-api' }));
+
+  // The API host shares the attnd.io domain property. Keep crawlers out of its
+  // JSON endpoints; OAuth start redirects were discovered as pages.
+  app.get('/robots.txt', async (_request, reply) =>
+    reply.type('text/plain').send('User-agent: *\nDisallow: /\n'),
+  );
+
   const readiness = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       await sql`select 1`;

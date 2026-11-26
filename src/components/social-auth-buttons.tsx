@@ -95,6 +95,7 @@ export function SocialAuthButtons({
                 ? buildStartUrl(provider, { redirect, locale, acceptedTerms })
                 : undefined
             }
+            rel={Platform.OS === 'web' ? 'nofollow' : undefined}
             onPress={Platform.OS === 'web' ? undefined : () => void handle(provider)}
             style={({ pressed }) => [
               styles.button,

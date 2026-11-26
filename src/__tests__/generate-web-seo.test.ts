@@ -366,6 +366,7 @@ describe('generate-web-seo', () => {
     expect(txt).toContain('Disallow: /*/owner');
     expect(txt).toContain('Disallow: /*/verify');
     expect(txt).toContain('Disallow: /*/queues/*/operator');
+    expect(txt).toContain('Disallow: /*?redirect=');
     expect(txt).not.toContain('/en/owner');
     expect(txt).toContain('Disallow: /_sitemap');
     expect(txt).toContain('Disallow: /+not-found');

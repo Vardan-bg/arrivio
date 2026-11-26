@@ -2,3 +2,30 @@
 / /en/ 301
 # The organization profile owns its public catalog. Do not serve a second SEO page.
 /:locale/browse/org/:id /:locale/org/:id 301
+
+# Locale-less public URLs used to render the noindex app shell and were reported
+# by Search Console as excluded pages. Send them to the English page instead so
+# crawlers and visitors reach real content in one hop.
+/pricing /en/pricing 308
+/solutions /en/solutions 308
+/solutions/* /en/solutions/:splat 308
+/about /en/about 308
+/help /en/help 308
+/download /en/download 308
+/queue-management /en/queue-management 308
+/appointment-booking /en/appointment-booking 308
+/event-registration /en/event-registration 308
+/how-it-works /en/how-it-works 308
+/features /en/features 308
+/features/* /en/features/:splat 308
+/legal /en/legal 308
+/legal/* /en/legal/:splat 308
+/news /en/news 308
+/news/* /en/news/:splat 308
+/browse/org/:id /en/org/:id 308
+/browse /en/browse 308
+/browse/* /en/browse/:splat 308
+/org/* /en/org/:splat 308
+/events/* /en/events/:splat 308
+/queues/* /en/queues/:splat 308
+/q/* /en/q/:splat 308

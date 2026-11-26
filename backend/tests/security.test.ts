@@ -32,8 +32,16 @@ describe('API security hardening', () => {
     expect(response.headers['cross-origin-opener-policy']).toBe('same-origin');
     expect(response.headers['content-security-policy']).toContain("default-src 'none'");
     expect(response.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(response.headers['x-robots-tag']).toBe('noindex, nofollow');
     // HSTS is a production-only header; localhost must not be pinned.
     expect(response.headers['strict-transport-security']).toBeUndefined();
+  });
+
+  it('serves a disallow-all robots.txt for the API host', async () => {
+    const response = await (await getApp()).inject({ method: 'GET', url: '/robots.txt' });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toContain('text/plain');
+    expect(response.body).toContain('Disallow: /');
   });
 
   it('marks credential-bearing responses as non-cacheable', async () => {

@@ -29,6 +29,7 @@ it('renders the web OAuth destination with the displayed consent and redirect op
     acceptedTerms: true,
   });
   expect(link.props.href).toBe('https://example.com/oauth/google/start?platform=web');
+  expect(link.props.hrefAttrs?.rel).toBe('nofollow');
   const event = { ctrlKey: true, preventDefault: jest.fn() };
   await fireEvent.press(link, event);
   expect(event.preventDefault).not.toHaveBeenCalled();

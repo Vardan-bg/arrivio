@@ -499,7 +499,7 @@ export function robotsTxt() {
   // per-locale expansion produced a ~178 KB file (13 crawler groups × 42
   // locales) for no extra coverage.
   const localizedAreas = INTERNAL_AREAS.map((area) => `/*/${area}`);
-  const localizedActions = ['/*/queues/*/operator', '/*/operations-preview'];
+  const localizedActions = ['/*/queues/*/operator', '/*/operations-preview', '/*?redirect='];
   const disallow = [...INTERNAL_DISALLOW, ...localizedAreas, ...localizedActions]
     .map((p) => `Disallow: ${p}`)
     .join('\n');
