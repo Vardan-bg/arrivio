@@ -15,3 +15,16 @@ export const SOCIAL_LINKS = [
   { id: 'linkedin', url: LINKEDIN_URL },
   { id: 'telegram', url: TELEGRAM_URL },
 ].filter((link) => link.url);
+
+/**
+ * Live public profile pages used only for `Organization.sameAs` (entity
+ * disambiguation). These are not footer links; add a URL only after the public
+ * profile exists, so the structured data never advertises a pending/private page.
+ */
+export const PROFILE_LINKS = [
+  'https://www.crunchbase.com/organization/attnd-io',
+  'https://www.indiehackers.com/product/attnd-io',
+  'https://www.saashub.com/attnd-io',
+  'https://www.g2.com/sellers/attnd-io',
+  'https://www.g2.com/products/attnd-io/reviews',
+];

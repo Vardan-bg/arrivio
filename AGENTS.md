@@ -365,6 +365,24 @@ Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
   `pinoIntegration`, `error`/`fatal` become issues) — the app still sends only
   error events, never logs.
 
+## SEO mode
+
+When the user says "start seo mode" / "запускай seo mode" / "SEO mode", read
+`docs/SEO_MODE.md` and follow its daily cycle: pull GSC/Bing/Yandex/GA data, pick
+prioritized actions, implement, verify, log, report. It is the standing
+discoverability operator playbook — SEO plus AEO/GEO/LLMO/AIO, Bing AI
+Performance and Yandex Webmaster/Alice AI, not just indexed pages. Goal:
+organic clicks and AI citations.
+Each run starts by executing the previous report's "План на завтра" from
+`docs/SEO_DAILY.md`, then does new work and rewrites today/tomorrow. Keep its
+state, keyword map, backlog and daily log up to date; re-evaluate strategy
+weekly and monthly instead of repeating the same tactics. Prefer bulk APIs and
+repeatable scripts over manual work (Bing URL Submission API, IndexNow, Yandex
+recrawl UI), research current best practices for each engine, and test
+policy-safe new channels. Browser work is allowed in this mode: open any
+public/GSC/directory/competitor page and act manually via Playwright or T3
+preview, following the guardrails in the playbook.
+
 ## Session work
 
 ### DB load: per-locale AI checkpoints, job retention, Crisp sweep (2026-11-24)

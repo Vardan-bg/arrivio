@@ -52,6 +52,7 @@ const PRODUCT_PATHS = [
   '/download',
   '/features/owner',
   '/how-it-works',
+  '/best/',
 ];
 
 const PUBLIC_FACT_LABELS = {

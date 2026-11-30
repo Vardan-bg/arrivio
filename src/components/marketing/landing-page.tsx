@@ -17,7 +17,7 @@ import { generateSeo } from '@/lib/seo/generator';
 
 export type LandingKind = 'queue' | 'booking' | 'event';
 
-const FAQ_COUNTS: Record<LandingKind, number> = { queue: 5, booking: 4, event: 4 };
+const FAQ_COUNTS: Record<LandingKind, number> = { queue: 7, booking: 4, event: 4 };
 
 const OTHER_PAGES: { kind: LandingKind; path: string; labelKey: string }[] = [
   { kind: 'queue', path: '/queue-management', labelKey: 'marketing.common.otherQueue' },

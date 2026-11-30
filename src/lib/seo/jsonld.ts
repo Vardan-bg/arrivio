@@ -10,7 +10,7 @@ import { publicHttpUrl } from '@/lib/discoverability';
 import { OG_IMAGE_SIZE, isOgSized, ogImageUrl } from '@/lib/images/variants';
 import { normalizeStorageUrl } from '@/lib/storage-url';
 import { ANDROID_STORE_URL, IOS_STORE_URL } from '@/lib/constants/store-links';
-import { SOCIAL_LINKS } from '@/lib/constants/social-links';
+import { PROFILE_LINKS, SOCIAL_LINKS } from '@/lib/constants/social-links';
 import { LEGAL_CONTACT_EMAIL } from '@/lib/legal';
 
 const SITE_NAME = 'attnd.io';
@@ -23,9 +23,13 @@ function installUrls(): string[] {
   return [ANDROID_STORE_URL, IOS_STORE_URL].filter((url) => !/\/search(?:\?|$)/.test(url));
 }
 
-/** Store listings + configured social profiles for `Organization.sameAs`. */
+/** Store listings + live profiles for `Organization.sameAs`. */
 function profileUrls(): string[] {
-  return [...installUrls(), ...SOCIAL_LINKS.map((link) => link.url)];
+  return [
+    ...installUrls(),
+    ...SOCIAL_LINKS.map((link) => link.url),
+    ...PROFILE_LINKS,
+  ];
 }
 
 function imageObject(url: string | null | undefined, caption?: string): JsonLd | undefined {

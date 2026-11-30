@@ -532,7 +532,7 @@
     },
     "queue": {
       "seoTitle": "Free Queue Management App — Live Queue & Monitoring",
-      "seoDescription": "Run a live queue from any phone or laptop. Customers join by link or QR, follow their place in real time, and your team sees the whole line. Free to start.",
+      "seoDescription": "Run an online queue system from any phone or laptop. Customers join by link or QR, follow their place in real time, and your team sees the whole line. Free to start.",
       "h1": "Free queue management app with live monitoring",
       "intro": "Customers join from their phone, follow their place live, and your team manages the whole line from one dashboard. Use it for walk-ins, booked slots or both — no terminal, printer or extra hardware.",
       "feature1Title": "Live queue dashboard",
@@ -555,7 +555,11 @@
       "faq4q": "Do I need a terminal, printer or display?",
       "faq4a": "No. Staff use their own phones or a tablet; a waiting-area display is optional.",
       "faq5q": "Does it work in my language?",
-      "faq5a": "The interface is available in 40+ languages; customer-facing pages follow the language of the link."
+      "faq5a": "The interface is available in 40+ languages; customer-facing pages follow the language of the link.",
+      "faq6q": "Is attnd.io an online queue system?",
+      "faq6a": "Yes. attnd.io is a cloud-based online queue system: customers join from a link or QR code in their browser, follow their place live, and your team runs the line from a dashboard on any phone or laptop.",
+      "faq7q": "Is there a free alternative to Waitwhile or Qminder?",
+      "faq7a": "For small teams, yes. attnd.io's Free plan includes one active queue, basic booking and event registration. Paid plans add unlimited queues, QR auto check-in, analytics, team tools and embeds."
     },
     "booking": {
       "seoTitle": "Free Appointment Booking App — Services & Time Slots",

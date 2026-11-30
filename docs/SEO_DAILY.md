@@ -1,0 +1,91 @@
+# SEO daily report — attnd.io
+
+> Обновляется при каждом «start seo mode». Вверху — отчёт за сегодня и план на завтра.
+> Ниже — краткая история. Полный плейбук: [SEO_MODE.md](SEO_MODE.md).
+
+## Сегодня — 2026-11-30
+
+### Метрики
+
+- **GSC 28d:** 171 показ, 0 кликов, средняя позиция 14.
+- **GSC 90d по странам:** 54 страны, но всего 171 показ; верхние: Belgium 23, USA 23,
+  Sweden 17 (в основном случайный запрос), UK 13, Bangladesh 9, Vietnam 9, Brazil 8,
+  Israel 8, India 6, Japan 5. Кликов — 0.
+- **GA4 по странам (90d):** Armenia 11 сессий, Australia 2, Brazil 2, Italy 1, Spain 1;
+  AI-referrals — 0.
+- **DataEase (`brands.dataease.ai/attnd.io`):** Brand Score **71/100** (Brand-Ready);
+  AI visibility **28/100** (visibility 0, trust 41, recommendation 64); Moz DA **3**;
+  Wikipedia/Wikidata — нет; Reddit — 0; schema 21/25; robots/sitemap/llms — сильные.
+  Конкуренты: Qminder 84, Calendly 96, Eventbrite 95, Waitwhile 86.
+- **Bing:** API-квота **0/день, 0/месяц** (189/189 использовано); IndexNow — 369 URL
+  приняты; `/en/queue-management` всё ещё **«Discovered but not crawled»** (проверено).
+  Site Explorer последний известный: 3 indexed / 3 excluded.
+- **Яндекс:** предыдущие 50 URL — **«Заявка обработана»**; новые 50 — **«В очереди»**.
+  `host_data_status=NOT_LOADED`; summary/indexing/queries → 404; sitemaps пусты.
+
+### Ожидания по Bing
+
+- **24–72 ч:** API/IndexNow-очередь обрабатывается; Site Explorer может не измениться.
+- **3–14 дней:** первые crawl по отправленным URL (URL Inspection: «Discovered» → «Crawled»).
+- **1–4 недели:** первые проиндексированные страницы в Site Explorer/Search Performance.
+- **AI Performance:** после индексации, обычно 2–6 недель; 0 сейчас — нормально.
+- Сегодня проверка показала: crawl ещё не начался. Гарантий нет.
+
+### Сделано
+
+- **Bing API:** добавлен state-файл `.tmp/bing-submitted.json`; отправлены партии
+  **89 + 14 + 86 = 189 URL** за два дня; месячная квота исчерпана. Повторно одни и те же
+  URL не отправляются.
+- **IndexNow:** 369 URL приняты (HTTP 200); proof-файл live.
+- **Яндекс:** UI-переобход — 50 URL обработано (робот посетил), ещё 50 в очереди.
+- **Проверка Bing:** `/en/queue-management` всё ещё «Discovered but not crawled» —
+  ожидание crawl подтверждено.
+- **Стратегия:** добавлены ярусы рынков (Tier 1/2/3), DataEase-разбор и сезонный приём
+  «забежать в 2027» в [SEO_MODE.md](SEO_MODE.md) §7, §10, §17.
+- **Данные:** сняты страновые срезы GSC/GA4, DataEase baseline; выбраны сигналы для
+  beachhead-рынков.
+- **DataEase quick win:** Organization `sameAs` теперь включает Crunchbase, Indie Hackers,
+  SaaSHub, G2 seller/product; собран и задеплоен production; live JSON-LD проверен.
+  Следующий скан DataEase должен увидеть больше knowledge-graph anchors; балл сразу не
+  гарантирован.
+- **2027 guides:** добавлен раздел `/en/best/` + 5 статей (queue, booking, events,
+  Waitwhile/Qminder alternatives), English-only canonical, только en-sitemap, ссылка из
+  `/en/help`; UI не раздут. Live: hub и статьи 200, canonical на `/en/`.
+
+### Заблокировано / риски
+
+- Bing: 189 API URL + 369 IndexNow URL отправлены, но crawl/index ещё не начался;
+  новый домен без ссылок идёт медленно.
+- Bing API месячная квота 0 до 1 декабря; следующая партия — после сброса.
+- Яндекс: host `NOT_LOADED`, sitemap tool read-only; переобход обработан, но индексация
+  не гарантирована. Алиса AI — данных нет.
+- DataEase visibility 0 из-за отсутствия Wikipedia/Wikidata, низкого DA и 0 Reddit;
+  это authority/entity-проблема, не техническая.
+- BetaList claim истекает **2026-12-02 18:15 UTC**; G2/Capterra cross-publish pending.
+
+## План на завтра — 2026-12-01
+
+1. **Bing API:** после сброса месячной квоты отправить следующую партию (до 89/189) через
+   `node scripts/bing-submit.mjs`; проверить `GetUrlSubmissionQuota`.
+2. **Bing индексация:** проверить Site Explorer и URL Inspection по выборке; зафиксировать
+   первые crawl/index, если появились.
+3. **Яндекс:** отправить следующие 50 URL (остальные локали/сущности) через UI; проверить
+   «В очереди» → «Заявка обработана».
+4. **DataEase quick wins:** `sameAs` с live-профилями уже задеплоен; дальше — 5 отзывов/кейсов,
+   LinkedIn-консистентность, Reddit/Quora по правилам; пересканировать DataEase через неделю.
+5. **2027:** страницы уже опубликованы (EN, `/en/best/`); отправить их на Request indexing/
+   IndexNow, проверить индексацию; в январе обновить цифры и даты. RU-версии — следующим
+   батчем через переводы.
+6. **Beachhead-рынок:** выбрать 1–2 из US/UK/IN, BR, DE/ES по scorecard; native-контент
+   и локальные каталоги.
+7. **Prompt-set baseline:** 10–15 вопросов (EN+RU) в ChatGPT/Copilot/Perplexity/Алиса;
+   зафиксировать упоминания/цитаты.
+8. **Контент:** comparison/answer-first блок; проверить RU title/meta/H1.
+9. **Off-page:** G2 public URL, cross-publish, решение по BetaList.
+
+## История
+
+| Дата | GSC 28d показы | Клики | Ср. позиция | Bing AI citations | Яндекс | Сделано | План |
+|---|---:|---:|---:|---:|---|---|---|
+| 2026-11-29 | 171 | 0 | 14 | 0 | NOT_LOADED | API Owner + sitemap 204; Bing bulk 89 URL; Yandex UI recrawl 50 URL; deploy live; IndexNow 369 URL accepted | Bing next 89; Yandex next 50; Site Explorer 24–72h; AI Performance; prompt-set; comparison |
+| 2026-11-30 | 171 | 0 | 14 | 0 | NOT_LOADED | Bing API 189/189 cumulative + state; Yandex 50 processed + 50 queued; Bing still discovered; DataEase/country analysis; 2027 guides published and linked; sameAs deployed | Bing reset batch; Yandex next 50; reviews/case studies; 2027 indexing; beachhead; prompt-set |
