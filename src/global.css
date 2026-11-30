@@ -117,12 +117,29 @@ body {
  * Lift Crisp's web launcher above the mobile bottom tabs. The class is set by
  * `support-bubble.web.tsx`; the height mirrors `BOTTOM_TABS_HEIGHT`.
  */
-@media (max-width: 1023.98px) {
-  html.has-bottom-tabs #crisp-chatbox div[role='button'][aria-expanded] {
-    bottom: calc(
-      14px + var(--bottom-tab-bar-height, 62px) + 12px + env(safe-area-inset-bottom, 0px)
-    ) !important;
-  }
+html.has-bottom-tabs #crisp-chatbox div[role='button'][aria-expanded] {
+  bottom: calc(
+    14px + var(--bottom-tab-bar-height, 62px) + 12px + env(safe-area-inset-bottom, 0px)
+  ) !important;
+}
+
+/*
+ * Peek the launcher half behind the right edge. `support-bubble.web.tsx` adds
+ * `crisp-mobile` on mobile widths (JS, not a CSS media query: the bundler
+ * rewrites media queries to `(width <= …)` range syntax that older Chromium
+ * builds such as Yandex Browser ignore). State comes from Crisp's own
+ * `aria-expanded`, so the launcher is half-hidden from its first paint and
+ * slides fully in as soon as the chat opens.
+ *
+ * Do not reveal it on hover/press: moving the element under the pointer cancels
+ * the click that opens the chat.
+ */
+#crisp-chatbox div[role='button'][aria-expanded] {
+  transition: transform 0.18s ease;
+}
+html.crisp-mobile #crisp-chatbox div[role='button'][aria-expanded]:not([aria-expanded='true']) {
+  right: calc(16px + env(safe-area-inset-right, 0px)) !important;
+  transform: translateX(calc(50% + 16px + env(safe-area-inset-right, 0px))) !important;
 }
 
 /* The expanded category grid keeps its chips at natural width on every

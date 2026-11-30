@@ -11,10 +11,34 @@ import { startAiJobScheduler, stopAiJobScheduler, drainAiJobScheduler } from './
 import { startEditorialScheduler, stopEditorialScheduler } from './lib/editorial-import';
 import { startWebhookScheduler, stopWebhookScheduler } from './lib/webhooks';
 import { startWorkerLeadership } from './lib/worker-leadership';
+import { ensureAiInitialized, refreshAiConfig } from './lib/ai-config-db';
 import { captureException, flushSentry, sentryEnabled } from './lib/sentry';
 
 async function main() {
   const app = await buildApp();
+
+  // Admin-managed credentials: env stays active until the table is initialized,
+  // then DB wins. Refresh periodically so another replica's edits (and this
+  // process's own admin writes) are picked up without a restart.
+  let aiConfigFailed = false;
+  const reloadAiConfig = async (initialize = false) => {
+    try {
+      if (initialize) await ensureAiInitialized();
+      await refreshAiConfig();
+      if (aiConfigFailed) {
+        app.log.info('ai credentials loaded from the database');
+        aiConfigFailed = false;
+      }
+    } catch (error) {
+      if (!aiConfigFailed) {
+        app.log.warn({ err: error }, 'ai credential reload failed; keeping the current config');
+        aiConfigFailed = true;
+      }
+    }
+  };
+  await reloadAiConfig(true);
+  const aiConfigTimer = setInterval(() => void reloadAiConfig(), 30_000);
+  aiConfigTimer.unref();
 
   const heartbeatWorkers = Object.entries(config.heartbeats.urls)
     .filter(([, url]) => Boolean(url))
@@ -66,6 +90,7 @@ async function main() {
     if (shuttingDown) return;
     shuttingDown = true;
     app.log.info({ signal }, 'shutting down');
+    clearInterval(aiConfigTimer);
     await workers.stop();
     await drainAiJobScheduler();
     await app.close();

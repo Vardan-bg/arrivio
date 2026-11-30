@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 
-import { config } from '../config';
+import { currentTextTranslateConfig, type TextTranslatorId } from './ai-runtime';
 import { placeholdersMatch } from './translate';
 import { mapConfirmationTokens } from './translation-terms';
 
@@ -11,7 +11,7 @@ import { mapConfirmationTokens } from './translation-terms';
  * before the AI chain, which stays as the automatic fallback (unsupported
  * language, quota, outage, or no provider configured).
  */
-export type TextTranslatorId = 'google' | 'azure';
+export type { TextTranslatorId } from './ai-runtime';
 
 export type TextTranslator = {
   id: TextTranslatorId;
@@ -326,12 +326,15 @@ export const createAzureTranslator = (apiKey: string, region: string): TextTrans
   },
 });
 
-/** Configured text-translation APIs in priority order (Google, then Azure). */
+/** Configured text-translation APIs in their managed priority order. */
 export function resolveTextTranslators(): TextTranslator[] {
-  const { googleApiKey, azureKey, azureRegion } = config.textTranslate;
+  const { order, googleApiKey, azureKey, azureRegion } = currentTextTranslateConfig();
   const translators: TextTranslator[] = [];
-  if (googleApiKey) translators.push(createGoogleTranslator(googleApiKey));
-  if (azureKey) translators.push(createAzureTranslator(azureKey, azureRegion));
+  for (const id of order) {
+    if (id === 'google' && googleApiKey) translators.push(createGoogleTranslator(googleApiKey));
+    if (id === 'azure' && azureKey)
+      translators.push(createAzureTranslator(azureKey, azureRegion));
+  }
   return translators;
 }
 

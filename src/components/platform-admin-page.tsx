@@ -13,6 +13,7 @@ import { AdminPromotions } from '@/components/admin-promotions';
 import { AdminPricing } from '@/components/admin-pricing';
 import { AdminEditorial } from '@/components/admin-editorial';
 import { AdminSupportBots } from '@/components/admin-support-bots';
+import { AdminAiSettings } from '@/components/admin-ai-settings';
 import { BarChart } from '@/components/bar-chart';
 import { Button } from '@/components/button';
 import { AdminWorkspace, type AdminSection } from '@/components/admin-workspace';
@@ -514,6 +515,7 @@ export default function PlatformAdminPage({ section: tab }: { section: AdminSect
               {tab === 'editorial' && <AdminEditorial />}
               {tab === 'discovery' ? <AdminDiscoveryPanel /> : null}
               {tab === 'support' ? <AdminSupportBots /> : null}
+              {tab === 'ai' ? <AdminAiSettings /> : null}
             </ScrollView>
           )}
         </View>

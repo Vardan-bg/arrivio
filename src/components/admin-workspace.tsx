@@ -13,6 +13,7 @@ import {
   LifeBuoy,
   List,
   Megaphone,
+  Sparkles,
   Tag,
   Users,
   ChevronDown,
@@ -50,6 +51,7 @@ const navigation = [
       { id: 'promotions', icon: Megaphone },
       { id: 'pricing', icon: Tag },
       { id: 'support', icon: LifeBuoy },
+      { id: 'ai', icon: Sparkles },
     ],
   },
 ] as const;

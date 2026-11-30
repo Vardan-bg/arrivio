@@ -11,6 +11,7 @@ export const ADMIN_SECTIONS = [
   'promotions',
   'pricing',
   'support',
+  'ai',
 ] as const;
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
 export function adminSectionPath(section: AdminSection): string {

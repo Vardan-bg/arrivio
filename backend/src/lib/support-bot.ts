@@ -8,6 +8,7 @@ import {
   findSupportGuides,
   getSupportExplanations,
   getSupportGuide,
+  supportGuideVisible,
 } from './support-knowledge';
 
 const topics = knowledge.guides.map(({ id, title, summary }) => ({ id, title, summary }));
@@ -243,10 +244,27 @@ export async function supportBotReply(request: SupportBotRequest): Promise<Suppo
     );
 
   const deadline = Date.now() + DEADLINE_MS;
-  const fallbackExplanation = findSupportExplanation(message);
+  // Admin-only material must never reach a customer/owner prompt, offline answer
+  // or verification source, even when the request carries no explicit role.
+  const adminAccount =
+    request.context.role === 'admin' || request.context.account?.roles.includes('admin');
+  const knowledgeContext = {
+    ...request.context,
+    ...(!request.context.role && adminAccount ? { role: 'admin' as const } : {}),
+  };
+  const fallbackExplanation = findSupportExplanation(message, knowledgeContext);
+  const visibleExplanations = knowledge.guides
+    .filter(
+      (guide) => guide.kind === 'explanation' && supportGuideVisible(guide, knowledgeContext),
+    )
+    .map((guide) => ({
+      id: guide.id,
+      title: guide.title,
+      paragraphs: guide.steps.map((step) => step.text),
+    }));
   const input = {
     message,
-    context: request.context,
+    context: knowledgeContext,
     history: request.history
       ?.filter((item) => !containsSupportSecret(item.content))
       .slice(-8)
@@ -259,9 +277,12 @@ export async function supportBotReply(request: SupportBotRequest): Promise<Suppo
     previousSourceIds: (request.previousSourceIds ?? [])
       .filter((id) => topicIds.has(id))
       .slice(0, 3),
-    explanations,
+    explanations: visibleExplanations,
     guides: knowledge.guides
-      .filter(({ id }) => !explanationIds.has(id))
+      .filter(
+        (guide) =>
+          !explanationIds.has(guide.id) && supportGuideVisible(guide, knowledgeContext),
+      )
       .map(
         ({
           id,
@@ -299,15 +320,26 @@ export async function supportBotReply(request: SupportBotRequest): Promise<Suppo
         timeoutMs: Math.min(4000, remaining),
       });
       const selection = parseSelection(result.json);
-      if (selection.kind === 'guide') return renderGuide(selection.guideId, request, 'ai');
+      const visibleGuide = (id: string) => {
+        const guide = knowledge.guides.find((item) => item.id === id);
+        return Boolean(guide && supportGuideVisible(guide, knowledgeContext));
+      };
+      if (selection.kind === 'guide') {
+        if (visibleGuide(selection.guideId)) {
+          return renderGuide(selection.guideId, request, 'ai');
+        }
+        continue;
+      }
       if (selection.kind === 'answer') {
         const remaining = deadline - Date.now();
         if (remaining <= 0) break;
+        const sources = selection.sourceIds.filter(visibleGuide);
+        if (sources.length === 0) continue;
         const verification = await chatWithProvider(provider, {
           messages: aiPurposes['support.verify'].messages({
             question: message,
             answer: selection.text,
-            sources: selection.sourceIds.flatMap((id) => {
+            sources: sources.flatMap((id) => {
               const source = knowledge.guides.find((guide) => guide.id === id)!;
               return [
                 ...source.prerequisites,
@@ -326,7 +358,7 @@ export async function supportBotReply(request: SupportBotRequest): Promise<Suppo
           return reply('answer', selection.text, {
             engine: 'ai',
             textLocale: request.context.locale,
-            sourceIds: selection.sourceIds,
+            sourceIds: sources,
           });
         break;
       }

@@ -3122,6 +3122,55 @@
       }
     }
   },
+  "adminAi": {
+    "title": "AI & translation services",
+    "intro": "Keys and models used for translation, chat and dedicated translation APIs. Keys are encrypted on the server and visible only to platform admins.",
+    "loadError": "Could not load AI settings.",
+    "saveError": "Could not save. Check the values and try again.",
+    "aiTitle": "AI providers",
+    "aiHint": "Tried in priority order; failures fall back to the next provider.",
+    "textTitle": "Dedicated translators",
+    "textHint": "Used for UI text before the AI chain. The first success wins.",
+    "noConnections": "No connections yet.",
+    "addAi": "Add AI provider",
+    "addText": "Add translator",
+    "delete": "Delete",
+    "key": "API key",
+    "keyDeleteHint": "Clear the field and choose Update to remove the key.",
+    "checkLimits": "Check limits",
+    "probeOk": "Connection OK",
+    "probeFailed": "Probe failed",
+    "probeRequestFailed": "Could not run the limits check.",
+    "probeModel": "Configured model",
+    "probeRateLimits": "Rate-limit headers",
+    "probeUsage": "Usage and credits",
+    "probeModels": "{{count}} models available",
+    "probeNotes": "Notes",
+    "showModels": "Show models",
+    "hideModels": "Hide models",
+    "probeRemainingRequests": "Requests left: {{remaining}} of {{limit}} · reset {{reset}}",
+    "probeRemainingTokens": "Tokens left: {{remaining}} of {{limit}} · reset {{reset}}",
+    "probeCreditRemaining": "Credit remaining: {{remaining}} of {{limit}}",
+    "probeFreeRequests": "Free-model requests left: {{remaining}} of {{limit}}",
+    "model": "Model",
+    "chatModel": "Chat model (optional)",
+    "baseUrl": "Base URL (optional)",
+    "accountId": "Cloudflare account ID",
+    "region": "Azure region (optional)",
+    "tierNonReasoning": "Non-reasoning models (comma separated)",
+    "tierLight": "Light reasoning models",
+    "tierHeavy": "Heavy reasoning models",
+    "priority": "Priority",
+    "chatPriority": "Chat priority (optional)",
+    "chatPriorityHint": "Lower numbers are tried first. Empty uses the translation order.",
+    "enabled": "Enabled",
+    "update": "Update",
+    "add": "Add",
+    "cancel": "Cancel",
+    "loading": "Loading…",
+    "readOnly": "Import the environment values to edit them here.",
+    "emptyImport": "No keys in the environment. You can add them manually."
+  },
   "adminWorkspace": {
     "title": "Administration",
     "groups": {
@@ -3141,7 +3190,8 @@
       "discovery": "Discovery health",
       "promotions": "Promotions",
       "support": "Support bots",
-      "pricing": "Pricing"
+      "pricing": "Pricing",
+      "ai": "AI & translators"
     },
     "hints": {
       "overview": "A clear view of platform activity and subscriptions.",
@@ -3155,7 +3205,8 @@
       "discovery": "Check crawler access and search discovery signals.",
       "promotions": "Manage subscription offers and campaigns.",
       "support": "Configure the platform’s support assistants.",
-      "pricing": "Control regional prices, fixed overrides and discount codes."
+      "pricing": "Control regional prices, fixed overrides and discount codes.",
+      "ai": "Manage AI and translation credentials and their fallback order."
     },
     "switchSection": "Change admin section"
   },

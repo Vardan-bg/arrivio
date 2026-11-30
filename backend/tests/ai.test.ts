@@ -251,6 +251,23 @@ describe('chatWithProvider', () => {
     expect(JSON.parse(init.body as string).temperature).toBe(0);
   });
 
+  it('sends provider routing headers and a stable client identity', async () => {
+    const fetchMock = vi.fn(async () => chatResponse('{"a":1}'));
+    vi.stubGlobal('fetch', fetchMock);
+    await chatWithProvider(
+      {
+        ...provider,
+        headers: { 'x-opencode-session': 'session-1', 'user-agent': 'attnd.io/1.0' },
+      },
+      { messages: [], json: true, timeoutMs: 1000 },
+    );
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const headers = init.headers as Record<string, string>;
+    expect(headers.authorization).toBe('Bearer test-key');
+    expect(headers['user-agent']).toBe('attnd.io/1.0');
+    expect(headers['x-opencode-session']).toBe('session-1');
+  });
+
   it('merges per-provider options into the request body', async () => {
     const fetchMock = vi.fn(async () => chatResponse('{"a":1}'));
     vi.stubGlobal('fetch', fetchMock);
@@ -324,6 +341,25 @@ describe('providerChainForGroup', () => {
     expect(providerChainForGroup(chatConfig, 'chat').map((p) => `${p.id}:${p.model}`)).toEqual([
       'gemini:pro',
     ]);
+  });
+
+  it('adds the OpenCode Go routing headers', () => {
+    const opencode: AiConfigShape = {
+      ...groupConfig,
+      providerOrder: ['opencode'],
+      providers: {
+        opencode: {
+          apiKey: 'oc_sk_test',
+          model: 'deepseek-v4.1-flash',
+          chatModel: '',
+          baseUrl: '',
+        },
+      },
+    };
+    const [provider] = providerChainForGroup(opencode, 'translate');
+    expect(provider.headers?.['user-agent']).toBe('attnd.io/1.0');
+    expect(provider.headers?.['x-opencode-session']).toBeTruthy();
+    expect(provider.baseUrl).toBe('https://opencode.ai/inference/go/openai/v1');
   });
 
   it('enforces the OpenRouter free guard on chat models too', () => {

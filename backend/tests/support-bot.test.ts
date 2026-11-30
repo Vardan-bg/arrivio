@@ -32,6 +32,53 @@ it('works without an AI provider through explicit reviewed topics', async () => 
   expect(result.guide?.steps.every((step) => !step.href?.includes('[id]'))).toBe(true);
   expect(chatWithProvider).not.toHaveBeenCalled();
 });
+it('never sends admin-only knowledge to a non-admin support context', async () => {
+  const answer = {
+    json: { kind: 'answer', text: 'Use the app settings.', sourceIds: ['app-overview'] },
+    text: 'Use the app settings.',
+    provider: 'test',
+    model: 'mock',
+    usage: null,
+  };
+  const verified = {
+    json: { supported: true },
+    text: '',
+    provider: 'test',
+    model: 'mock',
+    usage: null,
+  };
+  vi.mocked(resolveAiProviders).mockReturnValue([provider]);
+  const call = vi.mocked(chatWithProvider).mockResolvedValueOnce(answer).mockResolvedValueOnce(verified);
+  await supportBotReply({
+    message: 'Tell me how the platform dashboard handles AI keys',
+    context: { locale: 'en' },
+  });
+  const input = JSON.parse(call.mock.calls[0][1].messages[1].content);
+  expect(input.explanations.some((item: { id: string }) => item.id === 'platform-administration')).toBe(
+    false,
+  );
+  expect(input.guides.some((item: { id: string }) => item.id === 'platform-administration')).toBe(
+    false,
+  );
+
+  vi.clearAllMocks();
+  vi.mocked(resolveAiProviders).mockReturnValue([provider]);
+  const adminCall = vi
+    .mocked(chatWithProvider)
+    .mockResolvedValueOnce(answer)
+    .mockResolvedValueOnce(verified);
+  await supportBotReply({
+    message: 'Tell me how the platform dashboard handles AI keys',
+    context: { role: 'admin', locale: 'en' },
+  });
+  const adminInput = JSON.parse(adminCall.mock.calls[0][1].messages[1].content);
+  expect(
+    adminInput.explanations.some(
+      (item: { id: string }) => item.id === 'platform-administration',
+    ),
+  ).toBe(true);
+});
+
 it.each([
   'how to schedule a ticket in a queue',
   'How do I book an appointment?',

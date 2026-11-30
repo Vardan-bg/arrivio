@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "3db324a2c723a880d1a1557d08cebe876054dcb071e481cd431e1d2635225650",
-  "contentRevision": "7becba126ff76edba444aff4e8ca3998102f53eff77e22ff1c8b9c272ce0512a",
+  "sourceRevision": "a36c8852815abab52e1e47ec98dfb4e0dd0bacdc23b019927a3fe81113a89ccd",
+  "contentRevision": "6f347a9cc3316b3fed75e8ce9cfdc1276793652e3567cfdf47f4f9a130443a75",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 97
@@ -1286,7 +1286,7 @@
           "text": "Discovery uses free Wikidata data and direct pages with structured Event data. The bot searches the current six-month window and checks source identities and edition titles before generation. Numbered stages, sessions and structured sub-events are skipped. Matching titles and close edition variants are rejected conservatively even when sources, dates or venues differ. Different annual editions stay separate; belonging to the same sports season does not make different races duplicates. Consolidated aliases retain their identity/source audit, remain disabled and are hidden from the article library. Country-only locations, unknown times and a single open-data source are published with admin attention markers. Each preview creates at most one article. Scheduled attempts may publish a batch; the daily limit counts attempts, not posts. Sources gain or lose priority separately for each country and search language. If ranked sources yield no new eligible event, the model may propose up to three public pages; it has no live browsing, so every proposal is only a guess until the server validates it. Proposals should be stable event index, calendar or feed pages, never individual event details. Event-detail addresses are reduced to the nearest event-index section such as /events, while a bare site root is not assumed to work. The server reads structured data, ordinary HTML or RSS and saves a proposed source only after grounded eligible facts are found. Past or otherwise ineligible structured events do not suppress ordinary page extraction. Observed same-site links are deduplicated before visiting at most two; one unavailable child does not block the other. If a new proposed page is unavailable or empty, the importer tries that site’s homepage once and retains the working address when it yields eligible facts. Proposals are not a live web-search API. Pages requiring JavaScript or inaccessible pages are skipped. Disabled identities are retained to prevent automatic republication. Disabled source URLs remain excluded from automatic rediscovery. Before publication, generated copy must pass a separate automated factual review against its source facts, using another configured model when one is available. Sparse or empty source descriptions are accepted when a title, country and date are known: the writer creates one first-person introduction using those facts and omits unsupported highlights. A limited-source marker informs the administrator. The prompt provides a voice checklist and good/bad examples; a deterministic English-introduction guard and model review request a repair if the author’s voice is lost. Other languages may use natural implicit first-person grammar. Local phrase checks compare source wording and same-language opinions found within the last 20 published articles, including CJK text without spaces; these are not a web-wide plagiarism guarantee. Unsupported assertions trigger a bounded repair attempt; unresolved failures are not published. Published source facts, dates and editorial text are never automatically refreshed for reschedules, venue changes or cancellations. The Decision journal records accepted, duplicate, skipped and failed candidates, matching source evidence and manual actions. An administrator can explicitly create one private article for review from a duplicate decision or disable an accepted article. Automatically rejected duplicates do not generate another article."
         },
         {
-          "text": "Custom enabled AI connections take priority. The optional system-model switch is used only when there are no enabled custom connections. Server-held keys are encrypted and never returned to the app. The generated description is one first-person paragraph of 2–3 sentences; there are no separate opinion or audience fields, and an admin can edit the draft before publication. The article byline and Article structured author are Tanchez V.; the external event does not claim this person as its organizer. Generated text and language versions can be edited while still drafts. Prices in prose are allowed when grounded in the source; internal pricing fields remain absent. Publication timestamps are actual, not randomized or backdated. Public editorial changes queue the existing website publication worker when it is configured. Static SEO pages and sitemaps reflect publication/moderation only after the next web build and deployment. News paths are included in verified manifests and IndexNow delivery; article metadata is read in pages so large collections are not truncated by database response limits. The publication worker also rebuilds upcoming lists when an article’s start day passes, without changing the stored article."
+          "text": "Custom enabled AI connections take priority. The optional system-model switch is used only when there are no enabled custom connections; those system models are the AI providers managed under Settings → Platform dashboard → AI & translators, including any imported from the server-held configuration. Keys are encrypted and never returned to the app. The generated description is one first-person paragraph of 2–3 sentences; there are no separate opinion or audience fields, and an admin can edit the draft before publication. The article byline and Article structured author are Tanchez V.; the external event does not claim this person as its organizer. Generated text and language versions can be edited while still drafts. Prices in prose are allowed when grounded in the source; internal pricing fields remain absent. Publication timestamps are actual, not randomized or backdated. Public editorial changes queue the existing website publication worker when it is configured. Static SEO pages and sitemaps reflect publication/moderation only after the next web build and deployment. News paths are included in verified manifests and IndexNow delivery; article metadata is read in pages so large collections are not truncated by database response limits. The publication worker also rebuilds upcoming lists when an article’s start day passes, without changing the stored article."
         }
       ],
       "outcome": "Confirm the event details with its original source. An independent event article does not constitute an attnd.io registration.",
@@ -1327,10 +1327,11 @@
         "Where can I manage languages?",
         "How do I fix a translation an AI run keeps getting wrong?",
         "Where can an admin check a user’s payment country and location area?",
-        "Where do I change subscription prices or discount policies?"
+        "Where do I change subscription prices or discount policies?",
+        "Where do I manage AI and translation keys?"
       ],
       "title": "Platform dashboard and administrator tools",
-      "summary": "Find platform health, editorial, pricing, search and language administration in one workspace.",
+      "summary": "Find platform health, editorial, AI credentials, pricing, search and language administration in one workspace.",
       "locale": "en",
       "keywords": [
         "platform dashboard",
@@ -1347,7 +1348,12 @@
         "pricing",
         "discount",
         "price",
-        "promotion"
+        "promotion",
+        "AI key",
+        "API key",
+        "model",
+        "translator",
+        "credentials"
       ],
       "roles": [
         "admin"
@@ -1363,13 +1369,16 @@
       ],
       "steps": [
         {
-          "text": "Open Settings and choose Platform dashboard. All platform administration is grouped in this workspace: Overview, System health, Users, Queues & events, Organizations, Event import, Search indexing, Languages, Discovery health, Promotions, Pricing and Support bots. A desktop sidebar shows the groups; on smaller screens use the current-section selector to open the section menu."
+          "text": "Open Settings and choose Platform dashboard. All platform administration is grouped in this workspace: Overview, System health, Users, Queues & events, Organizations, Event import, Search indexing, Languages, Discovery health, Promotions, Pricing, Support bots and AI & translators. A desktop sidebar shows the groups; on smaller screens use the current-section selector to open the section menu."
         },
         {
           "text": "Search indexing contains existing indexing controls plus a separate Editorial articles category, individual article switches and a common switch for existing articles and the default for future imports. Search indexing changes reach static HTML and sitemaps only after the next build/deployment. Languages contains the existing language-generation and publishing tools; switching dashboard sections retains the opened language manager. Each section has a direct address, such as /admin/editorial, /admin/languages and /admin/indexing. Obsolete Search indexing and Discovery health routes have been removed without bookmark redirects. Organization reviewers retain their existing organization-review route; the full platform workspace is admin-only."
         },
         {
           "text": "Event import has focused tabs for Overview, Articles, Countries, Sources, AI connections and Decision journal. Start with Generate one draft in Overview, then review it in Articles. Optional AI-key and source forms open only after choosing Add. Enable automatic search and publication controls scheduled searches over successive six-month windows. Run one search performs one manual publishing attempt without switching on the schedule; Generate one draft creates at most one private test article. Manual actions work while automatic search is off and count toward the daily attempt allowance."
+        },
+        {
+          "text": "AI & translators holds the AI provider connections used for translation and chat, plus the dedicated Google Cloud Translation and Azure Translator services. Until an administrator imports the current server-held values, the configured providers are shown read-only and remain active exactly as before. Import copies them into the database once; afterwards this list is authoritative even if every row is deleted. Add a provider or translator, edit its model, endpoint, region, priority or enabled state, and delete a row to stop using it. Keys are encrypted on the server and visible only to platform admins; clear the key field and choose Update to remove a key. Lower priority numbers are tried first, a failing AI provider falls back to the next one, and dedicated translation services are tried before the AI chain. Check limits probes the provider and reports the model catalog, rate-limit response headers, remaining requests and tokens with reset windows, model input/output limits, and credits or usage where the provider exposes them. Providers that only publish quota in their own dashboard are noted. Custom AI connections for Event import still take precedence there; the system-model option uses the providers managed in this section."
         },
         {
           "text": "In Users, search for an account and open Payment details on its card. The view shows the current selected country and city or area, location source and update time, and the saved payment country with its source and recorded time. Ameria does not provide a billing address here; card issuer country does not verify residence or an address. Mock bank records are clearly identified as simulated development evidence. Paginated subscription history shows the agreed price, maximum temporary hold, checkout country snapshots, and whether collection, release or refund is pending or confirmed. The area shown above the history is current, not a historical address. Only platform admins can access this view; organization owners and organization reviewers do not have permission. Each user card shows Location and Payment country-code tags in that order, even while details are closed; a missing country uses a dash. In Payment details, a platform admin can choose Edit payment country, enter a supported two-letter code and a reason, then explicitly save. Corrections are marked as set by an administrator and audit the old country, new country, actor and reason. They affect future quotes without changing the current location area or paid access; bank checks still apply at checkout. Pending payments or holds block corrections, and competing edits require refreshing rather than overwriting the newer value. The view cannot capture money or issue refunds and does not expose raw provider credentials or error responses."
@@ -1396,10 +1405,13 @@
         "admin.languageFix": "Fix"
       },
       "evidence": [
+        "backend/src/lib/ai-config-db.ts",
+        "backend/src/lib/ai-runtime.ts",
         "backend/src/lib/aiJobs.ts",
         "backend/src/lib/aiPurposes.ts",
         "backend/src/lib/locale-translation.ts",
         "backend/src/lib/service-monitoring.ts",
+        "backend/src/routes/admin-ai.ts",
         "backend/src/routes/admin.ts",
         "backend/src/routes/ai-jobs.ts",
         "backend/src/routes/locales.ts",
@@ -1407,6 +1419,7 @@
         "scripts/service-monitoring.mjs",
         "src/app/[locale]/(app)/admin/[section].tsx",
         "src/app/[locale]/(app)/admin/index.tsx",
+        "src/components/admin-ai-settings.tsx",
         "src/components/admin-language-manager.tsx",
         "src/components/admin-org-review.tsx",
         "src/components/admin-payment-country-editor.tsx",
@@ -1419,11 +1432,13 @@
         "src/components/header-right.tsx",
         "src/components/platform-admin-page.tsx",
         "src/lib/admin-routes.ts",
+        "src/lib/api/admin-ai.ts",
         "src/lib/api/admin.ts",
         "src/lib/api/ai.ts",
         "supabase/migrations/20261107000500_admin_payment_country.sql",
         "supabase/migrations/20261108000400_subscription_discount_policies.sql",
-        "supabase/migrations/20261123000000_drop_language_terms.sql"
+        "supabase/migrations/20261123000000_drop_language_terms.sql",
+        "supabase/migrations/20261201000000_ai_connections.sql"
       ]
     },
     {

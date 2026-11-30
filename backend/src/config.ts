@@ -333,6 +333,12 @@ export const config = {
         chatModel: optional('AI_ZAI_CHAT_MODEL', ''),
         baseUrl: optional('AI_ZAI_BASE_URL', ''),
       },
+      opencode: {
+        apiKey: optional('AI_OPENCODE_API_KEY', ''),
+        model: optional('AI_OPENCODE_MODEL', 'deepseek-v4.1-flash'),
+        chatModel: optional('AI_OPENCODE_CHAT_MODEL', ''),
+        baseUrl: optional('AI_OPENCODE_BASE_URL', ''),
+      },
     },
     /** Any other OpenAI-compatible endpoint. */
     custom: {

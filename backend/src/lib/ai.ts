@@ -2,13 +2,30 @@ import type { FastifyBaseLogger } from 'fastify';
 
 import { config } from '../config';
 import { aiPurposes } from './aiPurposes';
+import {
+  AI_USER_AGENT,
+  BASE_URLS,
+  DEFAULT_PROVIDER_ORDER,
+  LABELS,
+  OPENCODE_SESSION,
+  currentAiConfig,
+  type AiConfigShape,
+  type AiProviderEntry,
+  type AiReasoningTier,
+} from './ai-runtime';
 
 /**
  * Provider-agnostic AI layer. Every free/paid provider that speaks the
- * OpenAI-compatible chat completions API is one registry entry; the env
- * decides which are configured and in which order. Calls fall back to the
- * next configured provider, which keeps free tiers (429s) usable.
+ * OpenAI-compatible chat completions API is one registry entry; the runtime
+ * snapshot (DB-managed `ai_connections`, or env until initialized) decides
+ * which are configured and in which order. Calls fall back to the next
+ * configured provider, which keeps free tiers (429s) usable.
+ *
+ * The provider/catalog types live in `ai-runtime.ts` so this module stays
+ * importable by pure unit tests without the database.
  */
+export { BASE_URLS } from './ai-runtime';
+export type { AiConfigShape, AiProviderEntry } from './ai-runtime';
 
 export type AiChatMessage = { role: 'system' | 'user'; content: string };
 
@@ -20,6 +37,8 @@ export type AiProvider = {
   model: string;
   /** Extra request-body fields specific to this provider/model (thinking off, caps). */
   options?: Record<string, unknown>;
+  /** Required routing/identity headers (OpenCode Go session and client name). */
+  headers?: Record<string, string>;
 };
 
 export type AiChatResult = {
@@ -37,54 +56,7 @@ export type AiChatResult = {
  */
 export type AiPurposeGroup = 'translate' | 'chat';
 
-/** Reasoning weight of an OpenRouter free model. Ordered light → heavy. */
-export type AiReasoningTier = 'nonReasoning' | 'light' | 'heavy';
-
 const REASONING_TIER_ORDER: AiReasoningTier[] = ['nonReasoning', 'light', 'heavy'];
-
-type AiProviderEntry = {
-  apiKey: string;
-  model: string;
-  chatModel: string;
-  baseUrl: string;
-  accountId?: string;
-  /**
-   * OpenRouter only: ordered free models grouped by reasoning weight. When any
-   * tier has models, `model`/`chatModel` are ignored and every model becomes
-   * its own chain entry, so a dead pin cannot disable the fallback.
-   */
-  tiers?: Partial<Record<AiReasoningTier, string[]>>;
-};
-
-/** The part of `config.ai` the provider chain depends on (also a test seam). */
-export type AiConfigShape = {
-  providerOrder: string[];
-  chatProviderOrder: string[];
-  providers: Record<string, AiProviderEntry>;
-  custom: { apiKey: string; baseUrl: string; model: string };
-};
-
-export const BASE_URLS: Record<string, string> = {
-  gemini: 'https://generativelanguage.googleapis.com/v1beta/openai',
-  groq: 'https://api.groq.com/openai/v1',
-  openrouter: 'https://openrouter.ai/api/v1',
-  mistral: 'https://api.mistral.ai/v1',
-  cohere: 'https://api.cohere.ai/compatibility/v1',
-  nvidia: 'https://integrate.api.nvidia.com/v1',
-  zai: 'https://api.z.ai/api/paas/v4',
-};
-
-const LABELS: Record<string, string> = {
-  gemini: 'Google AI Studio (Gemini)',
-  groq: 'Groq',
-  openrouter: 'OpenRouter',
-  cloudflare: 'Cloudflare Workers AI',
-  mistral: 'Mistral La Plateforme',
-  cohere: 'Cohere',
-  nvidia: 'NVIDIA NIM',
-  zai: 'Z.ai (GLM)',
-  custom: 'Custom OpenAI-compatible endpoint',
-};
 
 /**
  * Per-provider request-body extras. Translation never benefits from thinking
@@ -152,20 +124,7 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
       ? ai.chatProviderOrder
       : ai.providerOrder.length > 0
         ? ai.providerOrder
-        : [
-            // Fastest measured first (6KB chunk, 2026-10-20): Groq ~2-4s,
-            // Gemini Flash-Lite ~11-30s, OpenRouter free ~12-20s, Cloudflare
-            // ~30-90s, Z.ai ~45s. Providers without a key are skipped.
-            'groq',
-            'gemini',
-            'openrouter',
-            'cloudflare',
-            'mistral',
-            'cohere',
-            'nvidia',
-            'zai',
-            'custom',
-          ];
+        : DEFAULT_PROVIDER_ORDER;
   const providers: AiProvider[] = [];
   const baseUrlFor = (id: string, entry: AiProviderEntry) => {
     const defaultBase =
@@ -178,12 +137,25 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
   };
   const isFreeOpenrouterModel = (model: string) =>
     model === 'openrouter/free' || model.endsWith(':free');
+  // OpenCode Go routes on this header and rejects generic HTTP client names.
+  // The custom endpoint carries it too so a manual "OpenCode Go" entry works.
+  const gatewayHeaders = (id: string) =>
+    id === 'opencode' || id === 'custom'
+      ? { 'x-opencode-session': OPENCODE_SESSION, 'user-agent': AI_USER_AGENT }
+      : undefined;
 
   for (const id of order) {
     if (id === 'custom') {
       const { apiKey, baseUrl, model } = ai.custom;
       if (apiKey && baseUrl && model) {
-        providers.push({ id, label: LABELS[id], baseUrl, apiKey, model });
+        providers.push({
+          id,
+          label: LABELS[id],
+          baseUrl,
+          apiKey,
+          model,
+          headers: gatewayHeaders(id),
+        });
       }
       continue;
     }
@@ -207,6 +179,7 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
             apiKey: entry.apiKey,
             model,
             options: providerOptions(id, model, tier),
+            headers: gatewayHeaders(id),
           });
         }
         continue;
@@ -231,6 +204,7 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
         apiKey: entry.apiKey,
         model,
         options: group === 'translate' ? providerOptions(id, model) : undefined,
+        headers: gatewayHeaders(id),
       });
     }
   }
@@ -239,7 +213,7 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
 
 /** The configured provider chain for a purpose group (empty = AI unavailable). */
 export function resolveAiProviders(group: AiPurposeGroup = 'translate'): AiProvider[] {
-  return providerChainForGroup(config.ai as AiConfigShape, group);
+  return providerChainForGroup(currentAiConfig(), group);
 }
 
 /** True when at least one provider is configured for translation. */
@@ -286,6 +260,8 @@ export async function chatWithProvider(
       headers: {
         'content-type': 'application/json',
         authorization: `Bearer ${provider.apiKey}`,
+        'user-agent': AI_USER_AGENT,
+        ...(provider.headers ?? {}),
       },
       body: JSON.stringify({
         model: provider.model,

@@ -56,13 +56,25 @@ export function getSupportExplanations() {
     }));
 }
 
-function relevant(guide: Guide, context: SupportContext): boolean {
+/**
+ * Admin-only guides never reach a customer/owner support context, even when no
+ * role was supplied (the previous missing-role bypass let admin material into
+ * AI prompts and offline answers).
+ */
+export function supportGuideVisible(
+  guide: { roles: string[]; modes: string[]; platforms: string[] },
+  context: SupportContext,
+): boolean {
+  const adminOnly = guide.roles.length === 1 && guide.roles[0] === 'admin';
+  if (adminOnly && context.role !== 'admin') return false;
   return (
     (!context.role || guide.roles.includes(context.role)) &&
     (!context.mode || !guide.modes.length || guide.modes.includes(context.mode)) &&
     (!context.platform || guide.platforms.includes(context.platform))
   );
 }
+
+const relevant = supportGuideVisible;
 
 function words(text: string): string[] {
   return [
@@ -145,12 +157,13 @@ export function getSupportGuide(id: string, context: SupportContext = {}): Suppo
 }
 
 /** Offline fallback for reviewed FAQ examples; weak keyword overlap never triggers an answer. */
-export function findSupportExplanation(query: string) {
+export function findSupportExplanation(query: string, context: SupportContext = {}) {
   const normalize = (value: string) => words(value).join(' ');
   const normalized = normalize(query);
   return guides.find(
     (guide) =>
       guide.kind === 'explanation' &&
+      relevant(guide, context) &&
       guide.questions?.some((question) => normalize(question) === normalized),
   )?.id;
 }

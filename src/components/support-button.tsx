@@ -8,7 +8,14 @@ import { useSupport } from '@/contexts/support';
 import { useAuth } from '@/contexts/auth';
 import { useTheme } from '@/hooks/use-theme';
 
-export function SupportButton() {
+type SupportButtonProps = {
+  /** Fired before the chat opens, so the host can reveal a peeking launcher. */
+  onPressStart?: () => void;
+  /** Reports whether the chat opened; a failed open may re-hide the launcher. */
+  onPressDone?: (opened: boolean) => void;
+};
+
+export function SupportButton({ onPressStart, onPressDone }: SupportButtonProps = {}) {
   const { t, i18n } = useTranslation();
   const open = useSupport();
   const theme = useTheme();
@@ -28,10 +35,13 @@ export function SupportButton() {
         disabled={isLoading}
         loading={busy}
         onPress={async () => {
+          onPressStart?.();
           setBusy(true);
           setError(null);
+          let opened = false;
           try {
             await open(i18n.resolvedLanguage ?? i18n.language);
+            opened = true;
           } catch (cause) {
             // The localized copy is the same for every failure mode; keep the
             // machine reason (`support_build_required:expo-go`,
@@ -40,6 +50,7 @@ export function SupportButton() {
             setError(__DEV__ ? ((cause as Error)?.message ?? 'support_unavailable') : '');
           } finally {
             setBusy(false);
+            onPressDone?.(opened);
           }
         }}
       />
