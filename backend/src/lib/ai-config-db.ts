@@ -31,6 +31,7 @@ export type AiConnectionRow = {
   chat_model: string | null;
   account_id: string | null;
   region: string | null;
+  reasoning: string | null;
   tiers: unknown;
   enabled: boolean;
   priority: number;
@@ -51,6 +52,7 @@ export type AiConnectionView = {
   chatModel: string | null;
   accountId: string | null;
   region: string | null;
+  reasoning: string | null;
   tiers: Record<AiReasoningTier, string[]> | null;
   enabled: boolean;
   priority: number;
@@ -106,6 +108,7 @@ function view(row: AiConnectionRow): AiConnectionView {
     chatModel: row.chat_model,
     accountId: row.account_id,
     region: row.region,
+    reasoning: row.reasoning,
     tiers: tiersFrom(row.tiers),
     enabled: row.enabled,
     priority: row.priority,
@@ -145,6 +148,7 @@ export function snapshotFromRows(rows: AiConnectionRow[]): AiRuntimeConfig {
       chatModel: row.chat_model ?? '',
       baseUrl: row.base_url ?? '',
       ...(row.account_id ? { accountId: row.account_id } : {}),
+      ...(row.reasoning ? { reasoning: row.reasoning } : {}),
       ...(tiersFrom(row.tiers) ? { tiers: tiersFrom(row.tiers) ?? undefined } : {}),
     };
   }
@@ -191,7 +195,7 @@ export async function refreshAiConfig(): Promise<AiRuntimeConfig> {
   }
   const rows = await sql<AiConnectionRow[]>`
     select id, kind, provider, api_key_encrypted, base_url, model, chat_model,
-      account_id, region, tiers, enabled, priority, chat_priority, updated_at
+      account_id, region, reasoning, tiers, enabled, priority, chat_priority, updated_at
     from ai_connections order by priority, provider`;
   const next = snapshotFromRows(rows);
   setAiRuntimeSnapshot(next);
@@ -221,7 +225,7 @@ export async function aiAdminConfigView(): Promise<AiAdminConfigView> {
   const catalog = { ai: aiProviderCatalog(), text: textProviderCatalog() };
   const rows = await sql<AiConnectionRow[]>`
     select id, kind, provider, api_key_encrypted, base_url, model, chat_model,
-      account_id, region, tiers, enabled, priority, chat_priority, updated_at
+      account_id, region, reasoning, tiers, enabled, priority, chat_priority, updated_at
     from ai_connections order by kind, priority, provider`;
   return {
     initialized: true,
@@ -240,6 +244,7 @@ type EnvConnectionRow = {
   chat_model: string | null;
   account_id: string | null;
   region: string | null;
+  reasoning: string | null;
   tiers: unknown;
   priority: number;
   chat_priority: number | null;
@@ -261,6 +266,7 @@ function envAiRows(env: AiRuntimeConfig): EnvConnectionRow[] {
         chat_model: null,
         account_id: null,
         region: null,
+        reasoning: null,
         tiers: null,
         priority: priority++,
         chat_priority: env.ai.chatProviderOrder.includes(provider)
@@ -280,6 +286,7 @@ function envAiRows(env: AiRuntimeConfig): EnvConnectionRow[] {
       chat_model: entry.chatModel || null,
       account_id: entry.accountId ?? null,
       region: null,
+      reasoning: entry.reasoning ?? null,
       tiers: entry.tiers ?? null,
       priority: priority++,
       chat_priority: env.ai.chatProviderOrder.includes(provider)
@@ -299,6 +306,7 @@ function envAiRows(env: AiRuntimeConfig): EnvConnectionRow[] {
       chat_model: null,
       account_id: null,
       region: provider === 'azure' ? env.text.azureRegion || null : null,
+      reasoning: null,
       tiers: null,
       priority: index,
       chat_priority: null,

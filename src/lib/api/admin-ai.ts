@@ -23,6 +23,7 @@ export type AdminAiConnection = {
   chatModel: string | null;
   accountId: string | null;
   region: string | null;
+  reasoning: string | null;
   tiers: AdminAiTiers | null;
   enabled: boolean;
   priority: number;
@@ -80,6 +81,7 @@ export type AdminAiConnectionInput = {
   chatModel?: string | null;
   accountId?: string | null;
   region?: string | null;
+  reasoning?: string | null;
   tiers?: Partial<AdminAiTiers> | null;
   enabled?: boolean;
   priority?: number;

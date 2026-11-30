@@ -17,6 +17,8 @@ export type AiProviderEntry = {
   chatModel: string;
   baseUrl: string;
   accountId?: string;
+  /** OpenAI-style reasoning_effort sent to OpenCode Go / custom endpoints. */
+  reasoning?: string;
   /** OpenRouter only: ordered free models grouped by reasoning weight. */
   tiers?: Partial<Record<AiReasoningTier, string[]>>;
 };

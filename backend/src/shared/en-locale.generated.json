@@ -3157,6 +3157,8 @@
     "baseUrl": "Base URL (optional)",
     "accountId": "Cloudflare account ID",
     "region": "Azure region (optional)",
+    "reasoning": "Reasoning effort (optional)",
+    "reasoningHint": "OpenCode Go: none disables thinking where supported (Hy4 Flash). Use low/high/max only if the model offers them; empty keeps the model default.",
     "tierNonReasoning": "Non-reasoning models (comma separated)",
     "tierLight": "Light reasoning models",
     "tierHeavy": "Heavy reasoning models",

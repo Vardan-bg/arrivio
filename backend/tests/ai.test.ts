@@ -360,6 +360,29 @@ describe('providerChainForGroup', () => {
     expect(provider.headers?.['user-agent']).toBe('attnd.io/1.0');
     expect(provider.headers?.['x-opencode-session']).toBeTruthy();
     expect(provider.baseUrl).toBe('https://opencode.ai/inference/go/openai/v1');
+    expect(provider.options).toBeUndefined();
+  });
+
+  it('forwards the configured OpenCode Go reasoning effort', () => {
+    const opencode: AiConfigShape = {
+      ...groupConfig,
+      providerOrder: ['opencode'],
+      providers: {
+        opencode: {
+          apiKey: 'oc_sk_test',
+          model: 'hy4-flash',
+          chatModel: '',
+          baseUrl: '',
+          reasoning: 'none',
+        },
+      },
+    };
+    expect(providerChainForGroup(opencode, 'translate')[0].options).toEqual({
+      reasoning_effort: 'none',
+    });
+    expect(providerChainForGroup(opencode, 'chat')[0].options).toEqual({
+      reasoning_effort: 'none',
+    });
   });
 
   it('enforces the OpenRouter free guard on chat models too', () => {

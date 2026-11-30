@@ -197,13 +197,19 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
     }
     const baseUrl = baseUrlFor(id, entry);
     if (entry.apiKey && baseUrl) {
+      const options = {
+        ...(group === 'translate' ? providerOptions(id, model) : {}),
+        ...(id === 'opencode' && entry.reasoning
+          ? { reasoning_effort: entry.reasoning }
+          : {}),
+      };
       providers.push({
         id,
         label: LABELS[id] ?? id,
         baseUrl,
         apiKey: entry.apiKey,
         model,
-        options: group === 'translate' ? providerOptions(id, model) : undefined,
+        options: Object.keys(options).length ? options : undefined,
         headers: gatewayHeaders(id),
       });
     }

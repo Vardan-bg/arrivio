@@ -26,16 +26,16 @@
       "note": "No impact: service, date, time and final booking steps are unchanged; My places and Alerts only changed their post-booking listing scope."
     },
     "app-overview": {
-      "revision": "1965c766c23e640e47c2f8eadc02ac9346da06212d654dceb16a20c815ca20d4",
-      "note": "Reviewed: only admin-only strings changed; public app purpose and workflows are unchanged."
+      "revision": "896a44184e06249cc129762807a3cfc37bb953ff3cead9cbde759a50ce83223d",
+      "note": "Reviewed: only admin-only AI strings and the optional reasoning field changed; public workflows are unchanged."
     },
     "booking-and-attendance": {
       "revision": "0e1ec52699146737a3844a6fccd490490e9a5eb35c9f4eea2457271806fa480c",
       "note": "Reviewed final wizard; mode and schedule behavior remains accurate with optional location coordinates."
     },
     "app-roles": {
-      "revision": "a91637fabc720b83bffd77312928c53c0895dffe43781c11b39345ecc0af1d2a",
-      "note": "Reviewed: admin workspace changes are admin-only; customer, owner and operator roles are unchanged, and admin guides are excluded from non-admin AI answers."
+      "revision": "1622500a7f4361f87b98c652564945c9dec6f7a31f011ca45528d50da2830e76",
+      "note": "Reviewed: administrator can set an optional reasoning effort on AI connections; account roles are unchanged."
     },
     "account-and-booking": {
       "revision": "da75901b28433c0e7cc443b1c91de491c0f76b841287e04d8c90913d26c5c14a",
@@ -70,8 +70,8 @@
       "note": "Reviewed the Event import AI explanation: custom editorial connections still win, while the system-model switch now uses the centrally managed AI providers."
     },
     "platform-administration": {
-      "revision": "f63afcd295b6246c376460ea17a72d51e1e1cafdcf54ede98cd2cebee966ce31",
-      "note": "Reviewed: added an OpenCode Go provider (base URL, default model, required session/user-agent headers, usage probe) and negative priorities; admin workflows otherwise unchanged."
+      "revision": "79930a8bd6230cacf6894f3005af7200aeff4f4b700c0e093a49bb5c52ccf3c5",
+      "note": "Reviewed: added the per-connection Reasoning effort field (none disables thinking on Hy4 Flash), and the first-use auto-import wording; keys remain admin-visible, priorities and check limits unchanged."
     },
     "account-deletion": {
       "revision": "ec9cbca67886a2f3c210d384cd1e0b05b0bd77984759dc069b466b7316867bc2",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "a36c8852815abab52e1e47ec98dfb4e0dd0bacdc23b019927a3fe81113a89ccd",
-    "note": "Reviewed: OpenCode Go is a first-class OpenAI-compatible provider with required routing headers and usage discovery; no customer-facing behavior changed. Negative priorities order providers ahead of zero."
+    "revision": "00d7cef3207432123cca2c44bf6a0831a4945b89a3710345524a5526c28059e0",
+    "note": "Reviewed: admins can set reasoning_effort per AI connection; OpenCode Go forwards it when set, so none disables thinking on supporting models such as Hy4 Flash. Provider fallback and existing behavior are unchanged."
   }
 }

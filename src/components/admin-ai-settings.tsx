@@ -34,6 +34,7 @@ type Draft = {
   chatModel: string;
   accountId: string;
   region: string;
+  reasoning: string;
   tiers: TierDraft;
   enabled: boolean;
   priority: string;
@@ -57,6 +58,7 @@ function draftFrom(connection: AdminAiConnection): Draft {
     chatModel: connection.chatModel ?? '',
     accountId: connection.accountId ?? '',
     region: connection.region ?? '',
+    reasoning: connection.reasoning ?? '',
     tiers: connection.tiers
       ? {
           nonReasoning: connection.tiers.nonReasoning.join(', '),
@@ -83,6 +85,7 @@ function emptyDraft(
     chatModel: '',
     accountId: '',
     region: '',
+    reasoning: '',
     tiers: EMPTY_TIERS,
     enabled: true,
     priority: String(index),
@@ -109,6 +112,7 @@ function inputFrom(kind: AdminAiKind, draft: Draft): AdminAiConnectionInput {
     chatModel: kind === 'ai' ? draft.chatModel.trim() || null : null,
     accountId: draft.accountId.trim() || null,
     region: draft.region.trim() || null,
+    reasoning: kind === 'ai' ? draft.reasoning.trim() || null : null,
     tiers: kind === 'ai' ? tiers : null,
     enabled: draft.enabled,
     priority: Number(draft.priority) || 0,
@@ -240,6 +244,21 @@ function ConnectionFields({
               draft={draft}
               onChange={(tiers) => setDraft({ ...draft, tiers })}
             />
+          ) : null}
+          {draft.provider === 'opencode' ? (
+            <>
+              <ThemedInput
+                label={t('adminAi.reasoning')}
+                value={draft.reasoning}
+                onChangeText={(reasoning) => setDraft({ ...draft, reasoning })}
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder="none / low / high / max"
+              />
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('adminAi.reasoningHint')}
+              </ThemedText>
+            </>
           ) : null}
         </>
       ) : draft.provider === 'azure' ? (

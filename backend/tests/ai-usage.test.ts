@@ -15,6 +15,7 @@ const row: AiConnectionRow = {
   chat_model: null,
   account_id: null,
   region: null,
+  reasoning: null,
   tiers: null,
   enabled: true,
   priority: -1,

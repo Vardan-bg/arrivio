@@ -225,6 +225,30 @@ describe('admin AI credentials', () => {
       headers: auth(adminToken),
     });
 
+    const opencode = await app.inject({
+      method: 'POST',
+      url: '/api/admin/ai/connections',
+      headers: auth(adminToken),
+      payload: {
+        kind: 'ai',
+        provider: 'opencode',
+        apiKey: 'oc_sk_test',
+        model: 'hy4-flash',
+        reasoning: 'none',
+        priority: -2,
+      },
+    });
+    expect(opencode.statusCode).toBe(200);
+    const opencodeId = (
+      opencode.json() as { connections: { id: string; provider: string; reasoning: string }[] }
+    ).connections.find((row) => row.provider === 'opencode')!.id;
+    expect(resolveAiProviders('translate')[0].options).toEqual({ reasoning_effort: 'none' });
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/admin/ai/connections/${opencodeId}`,
+      headers: auth(adminToken),
+    });
+
     const disabled = await app.inject({
       method: 'PATCH',
       url: `/api/admin/ai/connections/${aiId}`,

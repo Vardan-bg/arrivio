@@ -35,6 +35,8 @@ const tiersSchema = {
   ),
 } as const;
 
+const REASONING_VALUES = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+
 const connectionFields = {
   provider: { type: 'string', minLength: 1, maxLength: 60 },
   apiKey: { type: 'string', maxLength: MAX_KEY },
@@ -43,6 +45,9 @@ const connectionFields = {
   chatModel: { type: ['string', 'null'], maxLength: 200 },
   accountId: { type: ['string', 'null'], maxLength: 200 },
   region: { type: ['string', 'null'], maxLength: 60 },
+  reasoning: {
+    anyOf: [{ type: 'string', enum: REASONING_VALUES }, { type: 'null' }],
+  },
   tiers: { anyOf: [tiersSchema, { type: 'null' }] },
   enabled: { type: 'boolean' },
   priority: { type: 'integer', minimum: -10_000, maximum: 10_000 },
@@ -62,6 +67,7 @@ type ConnectionBody = {
   chatModel?: string;
   accountId?: string;
   region?: string;
+  reasoning?: string | null;
   tiers?: Partial<Record<AiReasoningTier, string[]>>;
   enabled?: boolean;
   priority?: number;
@@ -131,7 +137,7 @@ export async function adminAiRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const [row] = await sql<AiConnectionRow[]>`
         select id, kind, provider, api_key_encrypted, base_url, model, chat_model,
-          account_id, region, tiers, enabled, priority, chat_priority, updated_at
+          account_id, region, reasoning, tiers, enabled, priority, chat_priority, updated_at
         from ai_connections where id = ${request.params.id}`;
       if (!row) return reply.code(404).send({ error: 'not_found' });
       const apiKey = decryptSecret(row.api_key_encrypted);
@@ -175,11 +181,12 @@ export async function adminAiRoutes(app: FastifyInstance) {
         await sql`
           insert into ai_connections(
             kind, provider, api_key_encrypted, base_url, model, chat_model,
-            account_id, region, tiers, enabled, priority, chat_priority
+            account_id, region, reasoning, tiers, enabled, priority, chat_priority
           ) values (
             ${kind}, ${provider}, ${encryptSecret(apiKey)}, ${baseUrl}, ${model},
             ${text(request.body.chatModel)}, ${text(request.body.accountId)},
-            ${text(request.body.region)}, ${tiers ? sql.json(tiers) : null},
+            ${text(request.body.region)}, ${text(request.body.reasoning)},
+            ${tiers ? sql.json(tiers) : null},
             ${request.body.enabled ?? true}, ${request.body.priority ?? max?.next ?? 0},
             ${request.body.chatPriority ?? null}
           )`;
@@ -213,7 +220,7 @@ export async function adminAiRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const [row] = await sql<AiConnectionRow[]>`
         select id, kind, provider, api_key_encrypted, base_url, model, chat_model,
-          account_id, region, tiers, enabled, priority, chat_priority, updated_at
+          account_id, region, reasoning, tiers, enabled, priority, chat_priority, updated_at
         from ai_connections where id = ${request.params.id}`;
       if (!row) return reply.code(404).send({ error: 'not_found' });
 
@@ -244,6 +251,9 @@ export async function adminAiRoutes(app: FastifyInstance) {
           chat_model = ${body.chatModel === undefined ? row.chat_model : text(body.chatModel)},
           account_id = ${body.accountId === undefined ? row.account_id : text(body.accountId)},
           region = ${body.region === undefined ? row.region : text(body.region)},
+          reasoning = ${
+            body.reasoning === undefined ? row.reasoning : text(body.reasoning)
+          },
           tiers = ${nextTiers ? sql.json(nextTiers) : null},
           enabled = ${body.enabled ?? row.enabled},
           priority = ${body.priority ?? row.priority},
