@@ -4,8 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "predev": "node ../scripts/switch-env.mjs check && node ../scripts/check-support-dev.mjs",
+    "predev": "node ../scripts/switch-env.mjs check && node ../scripts/check-support-dev.mjs && node ../scripts/generate-backend-locale.mjs",
     "build": "tsc -p tsconfig.json",
+    "prebuild": "node ../scripts/generate-backend-locale.mjs",
     "start": "node dist/server.js",
     "prestart": "node ../scripts/switch-env.mjs check",
     "typecheck": "tsc --noEmit",

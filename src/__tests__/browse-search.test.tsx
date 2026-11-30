@@ -21,6 +21,7 @@ jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => jest.requireActual('@/constants/theme').Colors.light,
 }));
 jest.mock('@/components/no-index-head', () => ({ NoIndexHead: () => null }));
+jest.mock('@/components/public/public-nav', () => ({ PublicNav: () => null }));
 jest.mock('@/lib/api/attendance', () => ({ getOccurrenceFeed: jest.fn() }));
 jest.mock('@/lib/api/browse', () => ({ getDiscoverServices: jest.fn() }));
 jest.mock('@/lib/i18n/href', () => ({ lhref: (path: string) => `/en${path}` }));

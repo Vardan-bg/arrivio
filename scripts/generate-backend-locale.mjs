@@ -31,8 +31,7 @@ function translatableLeaves(locale) {
   return leaves(locale) - leaves(locale.legal ?? {});
 }
 
-const raw = readFileSync(SOURCE, 'utf8');
-const locale = JSON.parse(raw);
+const locale = JSON.parse(readFileSync(SOURCE, 'utf8'));
 const total = leaves(locale);
 const translatable = translatableLeaves(locale);
 if (translatable < MIN_TRANSLATABLE) {
@@ -56,7 +55,7 @@ if (process.argv.includes('--check')) {
   console.log(`locale source in sync: ${translatable} translatable / ${total} total strings`);
 } else {
   mkdirSync(dirname(TARGET), { recursive: true });
-  writeFileSync(TARGET, `${raw.trimEnd()}\n`);
+  writeFileSync(TARGET, `${JSON.stringify(locale, null, 2)}\n`);
   console.log(
     `packaged ${translatable} translatable / ${total} total strings into backend/src/shared/en-locale.generated.json`,
   );

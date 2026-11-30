@@ -12,7 +12,13 @@ import {
   type LanguageResourceSnapshot,
 } from './helpers';
 import { sql } from '../src/db';
-import { flattenLocale, pathString, readEnglishLocale } from '../src/lib/translate';
+import { saveLanguageResource } from '../src/lib/locales';
+import {
+  flattenLocale,
+  isTranslatableLeaf,
+  pathString,
+  readEnglishLocale,
+} from '../src/lib/translate';
 
 const CODE = `xx-${Date.now().toString(36)}`;
 const ids = { orgIds: [] as string[], queueIds: [] as string[], userIds: [] as string[] };
@@ -279,5 +285,38 @@ describe('manual language entry fix', () => {
     expect(
       (data.json() as { missing: { key: string }[] }).missing.some((entry) => entry.key === KEY),
     ).toBe(true);
+  });
+
+  it('reports an English key added after the draft was generated', async () => {
+    // A draft translated from an older source: every translatable key except
+    // one. This is what the live panel sees after new UI strings are shipped.
+    const source = readEnglishLocale();
+    const translatable = flattenLocale(source).filter(isTranslatableLeaf);
+    const added = translatable[translatable.length - 1];
+    const draft = structuredClone(source) as Record<string, unknown>;
+    let current: Record<string, unknown> = draft;
+    for (const segment of added.path.slice(0, -1)) {
+      current = current[segment] as Record<string, unknown>;
+    }
+    delete current[added.path[added.path.length - 1]];
+    await saveLanguageResource(CODE, draft, null);
+
+    const app = await getApp();
+    const list = await app.inject({
+      method: 'GET',
+      url: '/api/admin/language-resources',
+      headers: auth(adminToken),
+    });
+    const row = (list.json() as { resources: { code: string; translated: number; total: number }[] })
+      .resources.find((candidate) => candidate.code === CODE);
+    expect(row).toBeTruthy();
+    expect(row!.translated).toBe(row!.total - 1);
+
+    const detail = await getData(CODE);
+    const body = detail.json() as { missing: { key: string; source: string }[]; total: number };
+    expect(body.missing).toEqual([
+      { key: pathString(added.path), source: added.value },
+    ]);
+    expect(body.total).toBe(row!.total);
   });
 });

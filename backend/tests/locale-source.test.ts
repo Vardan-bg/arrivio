@@ -22,5 +22,6 @@ describe('packaged English locale', () => {
   it('carries the current translatable surface', () => {
     const leaves = flattenLocale(readEnglishLocale()).filter(isTranslatableLeaf);
     expect(leaves.length).toBeGreaterThan(3000);
+    expect(leaves.some((leaf) => leaf.path[0] === 'best')).toBe(true);
   });
 });

@@ -441,12 +441,6 @@ export const ENGLISH_ONLY_PATHS = new Set([
   '/legal/registration',
   '/legal/subscriptions',
   '/legal/account-deletion',
-  '/best/',
-  '/best/queue-management-2027',
-  '/best/appointment-booking-2027',
-  '/best/event-registration-2027',
-  '/best/waitwhile-alternatives-2027',
-  '/best/qminder-alternatives-2027',
 ]);
 
 export function buildLocaleEntries(byLocale, indexable, defaultLocale) {

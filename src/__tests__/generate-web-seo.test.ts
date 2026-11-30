@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  ENGLISH_ONLY_PATHS,
   SITE,
   alternates,
   assertDeployableSiteUrl,
@@ -245,6 +246,26 @@ describe('generate-web-seo', () => {
     expect(
       entries.get('en')!.every((u: { alternates: unknown[] }) => u.alternates.length === 0),
     ).toBe(true);
+  });
+
+  it('lists the translated 2027 guides for every locale with hreflang alternates', () => {
+    expect(ENGLISH_ONLY_PATHS.has('/best/')).toBe(false);
+    expect(ENGLISH_ONLY_PATHS.has('/best/queue-management-2027')).toBe(false);
+
+    const path = '/best/queue-management-2027';
+    const byLocale = new Map([
+      ['en', new Set([path])],
+      ['es', new Set([path])],
+    ]);
+    const entries = buildLocaleEntries(byLocale, new Map([[path, {}]]), 'en');
+    const es = entries.get('es')!;
+    expect(es).toHaveLength(1);
+    expect(es[0].loc).toBe(`${SITE}/es${path}`);
+    expect(es[0].alternates.map((alternate: { hreflang: string }) => alternate.hreflang)).toEqual([
+      'en',
+      'es',
+      'x-default',
+    ]);
   });
 
   it('never advertises a retired organization alias even if stale flags and HTML still exist', () => {

@@ -4,6 +4,7 @@ import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { LocaleMenu } from '@/components/locale-menu';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { HeaderRight } from '@/components/header-right';
 import { ThemedText } from '@/components/themed-text';
 import { PublicLink } from '@/components/public-link';
@@ -21,6 +22,10 @@ export function HeaderLocaleAuth() {
   return (
     <View testID="header-locale-auth" style={styles.row}>
       <LocaleMenu />
+      {/* Guests have no settings menu: give them a one-tap light/dark switch
+          next to the language flag. Signed-in users choose the full
+          System/Light/Dark option inside HeaderRight. */}
+      {!user && <ThemeToggle />}
       {user ? (
         <HeaderRight />
       ) : (

@@ -6,6 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 
 import { EventCard } from '@/components/event-card';
 import { NoIndexHead } from '@/components/no-index-head';
+import { PublicNav } from '@/components/public/public-nav';
 import { ServiceCard } from '@/components/service-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -101,6 +102,7 @@ export default function BrowseSearchScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <NoIndexHead />
+      <PublicNav />
       <View style={styles.content}>
         <ThemedText type="title">{t('home.searchResults')}</ThemedText>
         {mounted ? (

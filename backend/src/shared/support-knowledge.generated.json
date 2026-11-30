@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "effc40b23d806f32ae5e8fe5228f8130f05b4ac1dd40fda03539020be862c8bd",
-  "contentRevision": "113a9970bdb77601aaef30b47bb784fbb41ab262796e9afce90d2173cf8cd603",
+  "sourceRevision": "3db324a2c723a880d1a1557d08cebe876054dcb071e481cd431e1d2635225650",
+  "contentRevision": "7becba126ff76edba444aff4e8ca3998102f53eff77e22ff1c8b9c272ce0512a",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 97
@@ -541,6 +541,9 @@
         },
         {
           "text": "On a phone or a mobile-sized browser window, the main sections appear in a bottom bar. Customers see Explore, My places, Alerts and Account; organizers see Overview, Queues, Analytics and More. The bar stays visible on signed-in detail and form screens; only focused consoles such as the operator workspace and entrance monitor, the Operations Room and sign-in or registration screens hide it. Desktop browsers keep the top navigation instead: on the home page, Browse, My places and Alerts sit in the top row, while the settings menu from the gear icon holds the account entries and view switching."
+        },
+        {
+          "text": "Anyone browsing without signing in can switch between light and dark appearance with the sun or moon button next to the language flag in the top bar. Signed-in users choose System, Light or Dark from the settings menu instead; a manual choice overrides the device setting until changed. While signed out, public pages also keep the product navigation row (Solutions, Download, Pricing, Features, How it works) below the top bar, so you can move between marketing and discovery pages without returning to the home page."
         },
         {
           "text": "My places lists booking tickets and event registrations; past entries sit behind a Show past toggle and freed-slot alerts do not appear here. Freed-slot alerts live on the Alerts tab: watched ranges for one service, with a live freed slot showing a countdown until it must be claimed. Alerts and their monthly quota belong to the Personal plan: a new alert uses one of three monthly alerts, and cancelling before a slot frees does not count. Accounts without Personal see a quiet upgrade note instead of a quota. A dot on My places means a non-past booking ticket; a dot on Alerts means a non-past freed-slot alert (a waiting watch or a live offer)."

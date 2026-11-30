@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PublicLink } from '@/components/public-link';
+import { PublicNav } from '@/components/public/public-nav';
 import { OrganizationProfile } from '@/components/public/organization-profile';
 import { ShareRow } from '@/components/share-row';
 import { NoIndexHead } from '@/components/no-index-head';
@@ -65,6 +66,7 @@ export default function PublicOrganizationPage() {
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ headerShown: true, title: t('publicOrganization.label') }} />
         <NoIndexHead />
+        <PublicNav />
         <ScrollView contentContainerStyle={styles.content}>
           <ThemedText>
             {t(
@@ -95,6 +97,7 @@ export default function PublicOrganizationPage() {
       <Stack.Screen options={{ headerShown: true, title: text.name }} />
       <SeoHead meta={meta} />
       <SeoData cacheKey={`organization:${id}`} data={org} />
+      <PublicNav />
       <ScrollView contentContainerStyle={styles.content}>
         <OrganizationProfile org={org} locale={locale} />
         <DiscoveryQuestions {...content} />

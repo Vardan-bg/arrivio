@@ -23,6 +23,7 @@ jest.mock('@/lib/seo/available-locales', () => ({ availableLocales: () => ['en']
 jest.mock('@/lib/public/discovery', () => ({ readInitialDiscovery: () => null }));
 jest.mock('@/lib/i18n/href', () => ({ lhref: (path: string) => `/en${path}` }));
 jest.mock('@/components/entity-cover', () => ({ EntityCover: () => null }));
+jest.mock('@/components/public/public-nav', () => ({ PublicNav: () => null }));
 jest.mock('@/components/public-link', () => ({
   PublicLink: ({ children }: { children: React.ReactNode }) => children,
 }));

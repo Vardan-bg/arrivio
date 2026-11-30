@@ -102,39 +102,30 @@ export default function HelpScreen() {
         {links(ACCOUNT_LINKS)}
       </View>
 
-      {locale === 'en' ? (
-        <View style={styles.section}>
-          <Heading level={2} type="subtitle">
-            2027 buyer’s guides
-          </Heading>
-          <ThemedText type="small" themeColor="textSecondary">
-            Practical comparisons for queue, booking and event software in 2027.
-          </ThemedText>
-          <View style={styles.links}>
-            <PublicLink href={lhref('/best/', locale)} label="All 2027 guides">
-              <ThemedText type="linkPrimary">All 2027 guides</ThemedText>
+      <View style={styles.section}>
+        <Heading level={2} type="subtitle">
+          {t('best.index.title')}
+        </Heading>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('best.index.description')}
+        </ThemedText>
+        <View style={styles.links}>
+          <PublicLink href={lhref('/best/', locale)} label={t('best.index.allGuides')}>
+            <ThemedText type="linkPrimary">{t('best.index.allGuides')}</ThemedText>
+          </PublicLink>
+          {(
+            [
+              ['/best/queue-management-2027', 'best.index.queueGuide'],
+              ['/best/appointment-booking-2027', 'best.index.bookingGuide'],
+              ['/best/event-registration-2027', 'best.index.eventGuide'],
+            ] as const
+          ).map(([href, labelKey]) => (
+            <PublicLink key={href} href={lhref(href, locale)} label={t(labelKey)}>
+              <ThemedText type="linkPrimary">{t(labelKey)}</ThemedText>
             </PublicLink>
-            <PublicLink
-              href={lhref('/best/queue-management-2027', locale)}
-              label="Best queue management apps 2027"
-            >
-              <ThemedText type="linkPrimary">Queue management</ThemedText>
-            </PublicLink>
-            <PublicLink
-              href={lhref('/best/appointment-booking-2027', locale)}
-              label="Best appointment booking apps 2027"
-            >
-              <ThemedText type="linkPrimary">Appointment booking</ThemedText>
-            </PublicLink>
-            <PublicLink
-              href={lhref('/best/event-registration-2027', locale)}
-              label="Best event registration tools 2027"
-            >
-              <ThemedText type="linkPrimary">Event registration</ThemedText>
-            </PublicLink>
-          </View>
+          ))}
         </View>
-      ) : null}
+      </View>
 
       <View style={styles.section}>
         <Heading level={2} type="subtitle">

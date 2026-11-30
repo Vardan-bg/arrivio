@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { AttndioLogo } from '@/components/attndio-logo';
 import { HeaderLocaleAuth } from '@/components/header-locale-auth';
+import { PublicNav } from '@/components/public/public-nav';
 import { LegalFooter } from '@/components/legal-footer';
 import { PublicLink } from '@/components/public-link';
 import { Spacing, contentColumn, MaxWideWidth } from '@/constants/theme';
@@ -44,24 +45,32 @@ export function PublicShell({
   const pathname = usePathname();
   const locale = pathname.split('/')[1] || undefined;
   return (
-    <ThemedView style={[styles.root, !stackHeader && styles.customHeaderRoot]}>
+    <ThemedView style={styles.root}>
       {!stackHeader ? (
         <>
           <Stack.Screen options={{ headerShown: false }} />
-          <View style={styles.header}>
-            {/* Brand → home is a real <a href> on web: a crawlable internal link
-            from every public page back to the index. */}
-            <PublicLink href={lhref('/', locale)} label="attnd.io">
-              <View style={styles.brand}>
-                <AttndioLogo size={28} gradient id="attndio-logo" />
-                <ThemedText type="subtitle">attnd.io</ThemedText>
-              </View>
-            </PublicLink>
-            <HeaderLocaleAuth />
-          </View>
+          {/* Own top inset only: the custom bar stands in for the native stack
+              header, so the page body must not add another top inset. */}
+          <SafeAreaView edges={['top']} style={styles.headerSafe}>
+            <View style={styles.header}>
+              {/* Brand → home is a real <a href> on web: a crawlable internal link
+              from every public page back to the index. */}
+              <PublicLink href={lhref('/', locale)} label="attnd.io">
+                <View style={styles.brand}>
+                  <AttndioLogo size={28} gradient id="attndio-logo" />
+                  <ThemedText type="subtitle">attnd.io</ThemedText>
+                </View>
+              </PublicLink>
+              <HeaderLocaleAuth />
+            </View>
+          </SafeAreaView>
         </>
       ) : null}
-      <SafeAreaView edges={stackHeader ? ['left', 'right', 'bottom'] : []} style={styles.content}>
+      {/* Guest-only product/marketing nav. Rendered for both header variants:
+          stack-header public pages (news) and custom-header pages (pricing,
+          help, browse, queue/event detail). Home keeps its own row. */}
+      <PublicNav />
+      <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.content}>
         <ScrollView contentContainerStyle={[styles.body, { maxWidth: contentMaxWidth }]}>
           {!hideTitle &&
             (titleHref ? (
@@ -87,11 +96,14 @@ export function PublicShell({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { flex: 1 },
-  customHeaderRoot: { paddingTop: Spacing.six },
+  headerSafe: { flexGrow: 0 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    // Match the native/web stack-header height so the chrome does not jump
+    // between stack-header and custom-header public pages.
+    minHeight: Platform.select({ web: 64, ios: 44, default: 56 }),
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
   },

@@ -51,12 +51,20 @@
 - **2027 guides:** добавлен раздел `/en/best/` + 5 статей (queue, booking, events,
   Waitwhile/Qminder alternatives), English-only canonical, только en-sitemap, ссылка из
   `/en/help`; UI не раздут. Live: hub и статьи 200, canonical на `/en/`.
+- **2027 guides — мультиязычность:** тексты статей теперь в `en.json` (`best.*`) и идут через
+  общий пайплайн перевода; поддержаны все 42 локали (canonical на свою локаль, hreflang в
+  sitemap). Ссылка из help показывается во всех языках. После перегенерации локалей в
+  админке статьи отдаются на языке страницы, до неё — английский fallback.
+- **Индексация 2027:** GSC sitemap отправлен повторно; все 6 URL — Request indexing
+  (priority crawl queue). Bing IndexNow 6 URL приняты; hub и appointment уже
+  **Discovered on 30 Nov** (crawl ещё нет). Yandex IndexNow 6 URL → **202 success**.
+  Bing URL Inspection упёрся в дневную квоту 100; API-квота 0 до 1 декабря.
 
 ### Заблокировано / риски
 
-- Bing: 189 API URL + 369 IndexNow URL отправлены, но crawl/index ещё не начался;
-  новый домен без ссылок идёт медленно.
-- Bing API месячная квота 0 до 1 декабря; следующая партия — после сброса.
+- Bing: 189 API URL + 369 IndexNow URL + 6 best-page IndexNow отправлены; hub/appointment
+  discovered 30.11, но crawl/index ещё не начался. URL Inspection quota 100/day exceeded;
+  API monthly 0 до 1 декабря.
 - Яндекс: host `NOT_LOADED`, sitemap tool read-only; переобход обработан, но индексация
   не гарантирована. Алиса AI — данных нет.
 - DataEase visibility 0 из-за отсутствия Wikipedia/Wikidata, низкого DA и 0 Reddit;
@@ -73,9 +81,9 @@
    «В очереди» → «Заявка обработана».
 4. **DataEase quick wins:** `sameAs` с live-профилями уже задеплоен; дальше — 5 отзывов/кейсов,
    LinkedIn-консистентность, Reddit/Quora по правилам; пересканировать DataEase через неделю.
-5. **2027:** страницы уже опубликованы (EN, `/en/best/`); отправить их на Request indexing/
-   IndexNow, проверить индексацию; в январе обновить цифры и даты. RU-версии — следующим
-   батчем через переводы.
+5. **2027:** страницы опубликованы и отправлены (GSC Request indexing, Bing/Yandex
+   IndexNow); проверить crawl/index, при сбросе Bing-квоты — Request indexing. RU-версии —
+   следующим батчем через переводы; в январе обновить цифры.
 6. **Beachhead-рынок:** выбрать 1–2 из US/UK/IN, BR, DE/ES по scorecard; native-контент
    и локальные каталоги.
 7. **Prompt-set baseline:** 10–15 вопросов (EN+RU) в ChatGPT/Copilot/Perplexity/Алиса;
@@ -88,4 +96,4 @@
 | Дата | GSC 28d показы | Клики | Ср. позиция | Bing AI citations | Яндекс | Сделано | План |
 |---|---:|---:|---:|---:|---|---|---|
 | 2026-11-29 | 171 | 0 | 14 | 0 | NOT_LOADED | API Owner + sitemap 204; Bing bulk 89 URL; Yandex UI recrawl 50 URL; deploy live; IndexNow 369 URL accepted | Bing next 89; Yandex next 50; Site Explorer 24–72h; AI Performance; prompt-set; comparison |
-| 2026-11-30 | 171 | 0 | 14 | 0 | NOT_LOADED | Bing API 189/189 cumulative + state; Yandex 50 processed + 50 queued; Bing still discovered; DataEase/country analysis; 2027 guides published and linked; sameAs deployed | Bing reset batch; Yandex next 50; reviews/case studies; 2027 indexing; beachhead; prompt-set |
+| 2026-11-30 | 171 | 0 | 14 | 0 | NOT_LOADED | Bing API 189/189 cumulative + state; Yandex 50 processed + 50 queued; DataEase/country analysis; 2027 guides live + GSC Request indexing 6 / IndexNow Bing+Yandex 6; sameAs deployed | Bing reset batch; Yandex next 50; reviews/case studies; 2027 crawl check; beachhead; prompt-set |

@@ -175,6 +175,8 @@
     "themeSystem": "System",
     "themeLight": "Light",
     "themeDark": "Dark",
+    "themeToggleToDark": "Switch to dark mode",
+    "themeToggleToLight": "Switch to light mode",
     "close": "Close"
   },
   "nav": {
@@ -3904,5 +3906,786 @@
     "disable": "Turn off usage analytics",
     "settingsTitle": "Usage analytics",
     "settingsBody": "When allowed, Google Analytics for Firebase records screens, app launches and sessions, app version, device model and operating system. It never receives your name, email, bookings or support messages."
+  },
+  "best": {
+    "updated": "Updated {{date}}",
+    "index": {
+      "seoTitle": "Best of 2027: queue, booking and event software",
+      "seoDescription": "Practical 2027 buyer’s guides for queue management, appointment booking, event registration and alternatives to Waitwhile and Qminder.",
+      "title": "Best of 2027",
+      "description": "Practical guides for choosing queue, booking and event software in 2027. We name our own product where it appears.",
+      "intro": "These guides are written for small and mid-size teams. Each one ranks a paid platform first, a mainstream alternative second and attnd.io third; attnd.io is our product, and we say so in every article.",
+      "howToTitle": "How to use these guides",
+      "howToBody": "Start with the flow that causes the most waiting. If customers walk in, read the queue guide. If they book a service, read the booking guide. If they register for a date, read the event guide. If you already use Waitwhile or Qminder, start with the alternatives guide and run a small pilot before switching.",
+      "readGuide": "Read the guide",
+      "helpLink": "Help and guides",
+      "commonQuestions": "Common questions",
+      "allGuides": "All 2027 guides",
+      "queueGuide": "Queue management 2027",
+      "bookingGuide": "Appointment booking 2027",
+      "eventGuide": "Event registration 2027"
+    },
+    "articles": {
+      "queue-management-2027": {
+        "title": "Best Queue Management Apps for 2027: Paid Leaders, a Mid-Market Pick and a Free Start",
+        "description": "Compare queue management apps for 2027 — Qminder, queueapp.us and free-to-start attnd.io — by pricing, hardware, booking and events.",
+        "h1": "Best queue management apps for 2027",
+        "intro": "Queue software in 2027 is a two-speed market. At the top, Qminder sells a complete, paid service-desk platform for staffed counters, kiosks and reporting. In the middle sits queueapp.us, a browser-based queue-and-ticketing tool that pairs a live line with event tickets and guest lists. At the bottom of the price curve, attnd.io gives a small team a free start with queue, booking and event check-in. We list all three, say what each is worth today, and disclose which one is ours.",
+        "cta": "Start a free queue and test it with real customers.",
+        "sections": {
+          "0": {
+            "heading": "What changed in 2027",
+            "paragraphs": {
+              "0": "Buyers now compare queue apps on three questions: can customers join without installing an app, does the same account handle booked slots and event check-in, and can the product explain itself to search engines and AI assistants?",
+              "1": "The answers split the market. Paid platforms bundle kiosks, waiting-room screens and service analytics for staffed lobbies. Free-to-start tools assume a public link or QR code and a phone at the counter. Hardware-heavy systems still exist for banks and large public agencies, but small clinics, salons, restaurants and service desks increasingly begin with a browser link."
+            }
+          },
+          "1": {
+            "heading": "How we ranked",
+            "paragraphs": {
+              "0": "We rank by the team each product is built for, not by a single score. The first pick is deliberately paid-only: if you need kiosks, counters and reporting, a free tool will not replace it. The second pick is a mid-market cloud tool that combines a queue with ticketing, which suits venues and small service businesses selling tickets alongside a line. The third pick is attnd.io, which we build — we say so, and we rank it third because it is the smaller product, not because it costs the least. Links in the table go to each vendor’s site. Verify current pricing before you commit."
+            },
+            "bullets": {
+              "0": "Paid depth first: does the platform support real counters, kiosks and reporting, and is its pricing honest about that?",
+              "1": "Continuity second: is the product still operating, and could you rely on it next year?",
+              "2": "Free start third: can a small team run one real queue before paying?",
+              "3": "Customer access: link, QR code or browser join without an app install.",
+              "4": "One account for walk-ins, appointments and events where possible.",
+              "5": "Practical migration: CSV import, public links and clear pricing.",
+              "6": "AI/search readability: clean HTML, structured data and crawlable public pages."
+            }
+          },
+          "2": {
+            "heading": "Shortlist at a glance",
+            "paragraphs": {
+              "0": "Pricing, trial length and limits change. Confirm the current plan on each vendor’s site before you commit."
+            },
+            "table": {
+              "headers": {
+                "0": "Tool",
+                "1": "Best for",
+                "2": "Pricing",
+                "3": "Hardware",
+                "4": "Queue + booking + events"
+              },
+              "rows": {
+                "0": {
+                  "0": "Qminder",
+                  "1": "Staffed service desks and multi-location service analytics",
+                  "2": "Paid only; 14-day trial",
+                  "3": "Kiosk and screen oriented",
+                  "4": "Queue and appointments"
+                },
+                "1": {
+                  "0": "queueapp.us",
+                  "1": "Venues and small service businesses that sell tickets next to a live queue",
+                  "2": "Paid plans; check current pricing",
+                  "3": "Link/QR based; no hardware required",
+                  "4": "Queue, booking and ticketing"
+                },
+                "2": {
+                  "0": "attnd.io",
+                  "1": "Small teams that want queue, booking and event check-in in one account",
+                  "2": "Free plan; paid tiers",
+                  "3": "No terminal or printer required",
+                  "4": "Yes"
+                },
+                "3": {
+                  "0": "Waitwhile",
+                  "1": "Virtual waitlists and appointments for single or multi-location teams",
+                  "2": "Free tier with limits; paid plans",
+                  "3": "Kiosk optional",
+                  "4": "Queue and appointments; event check-in not the core focus"
+                },
+                "4": {
+                  "0": "QLess",
+                  "1": "Large organizations moving visitors out of physical lines",
+                  "2": "Paid only; quote-based",
+                  "3": "Enterprise deployment",
+                  "4": "Queue and appointments"
+                },
+                "5": {
+                  "0": "Qmatic",
+                  "1": "Enterprise branch networks with hardware and on-premise needs",
+                  "2": "Paid only; quote-based",
+                  "3": "Hardware ecosystem",
+                  "4": "Queue and appointments"
+                }
+              }
+            }
+          },
+          "3": {
+            "heading": "First place: Qminder, for teams that need a paid service desk",
+            "paragraphs": {
+              "0": "Qminder is the pick for a staffed lobby. There is no free tier — a 14-day trial, then paid plans — and that is the trade: you get a supported platform built around counters, kiosks, waiting-room screens and service analytics rather than a link-only queue.",
+              "1": "It earns first place when several staff members serve different services, when tickets must appear on a screen, and when per-location reporting matters. It is more platform than a one-person desk needs, and a small salon will not use most of it."
+            }
+          },
+          "4": {
+            "heading": "Second place: queueapp.us, for queue plus ticketing",
+            "paragraphs": {
+              "0": "queueapp.us was founded in 2016 as a cloud queue and ticketing tool: customers could hold a place in line while the same product sold event tickets and managed guest lists. That overlap with today’s mixed walk-in, booking and event workflows is why it earns the middle spot: it covers the line and the ticket in one browser tool.",
+              "1": "It fits a venue or compact service business that wants the queue and the ticket in one place. There is no kiosk to buy and no hardware to install: customers join from a link or QR code, and staff work from a browser on any device.",
+              "2": "If you want a mainstream waitlist that goes deeper on service-desk features, Waitwhile is covered below."
+            }
+          },
+          "5": {
+            "heading": "Third place: attnd.io, our free-to-start option",
+            "paragraphs": {
+              "0": "attnd.io is our product, so read this section with that in mind. It combines a live queue, time-slot booking and event registration in one account. Customers join from a link or QR code in the browser; staff run the line from a phone or laptop.",
+              "1": "The Free plan includes one active queue, basic booking, manual verification and CSV guest import. Paid plans add unlimited queues, QR auto check-in, analytics, team and operator tools, webhooks and embeds. It sits third because Qminder is the deeper platform for large staffed operations and queueapp.us is the ticket-and-queue specialist; if you are a small team that wants one free account for walk-ins, bookings and events, it is the simplest first test."
+            },
+            "bullets": {
+              "0": "No app install required: one public link or QR code. The app is optional for faster check-in and notifications.",
+              "1": "Queue, booking and event check-in share the same account.",
+              "2": "Staff assignments and a live dashboard on any device.",
+              "3": "40+ interface languages; customer pages follow the link language.",
+              "4": "Structured public pages and FAQ content that search engines and AI assistants can read."
+            }
+          },
+          "6": {
+            "heading": "When another tool is the better fit",
+            "paragraphs": {
+              "0": "Choose Qminder when you need kiosks, dozens of counters or multi-location service analytics. Choose queueapp.us when the queue and the ticket belong together, such as a venue that sells tickets at the door. Choose Waitwhile when its specific waitlist and appointment workflow matches your operation and its free-plan limits are enough. QLess and Qmatic remain the enterprise options for a branch network that needs hardware and a quote-based rollout.",
+              "1": "If your priority is a fast, free-to-start queue that also covers booking and events without hardware, attnd.io is the simpler first test."
+            }
+          },
+          "7": {
+            "heading": "How to choose in one afternoon",
+            "bullets": {
+              "0": "List the three busiest customer flows: walk-in, booked visit, event or check-in.",
+              "1": "Decide whether customers can use a link/QR code or must have a kiosk.",
+              "2": "Check the free plan limits and what triggers an upgrade.",
+              "3": "Run one real queue and one booking on the same day; watch the staff view, not just the demo.",
+              "4": "Confirm data export, multilingual customer pages and vendor continuity before you migrate."
+            }
+          }
+        },
+        "faqs": {
+          "0": {
+            "question": "What is the best free queue management app in 2027?",
+            "answer": "For small teams that want walk-ins, bookings and event check-in in one place, attnd.io is a strong free-to-start option with a Free plan and paid tiers: no terminal required, and paid plans add unlimited queues, QR auto check-in and analytics. Compare current limits with Waitwhile before choosing."
+          },
+          "1": {
+            "question": "Why does a paid tool top this list?",
+            "answer": "Because the top of the queue market is staffed lobbies, kiosks and reporting, and a free product does not replace that. Qminder is paid-only with a trial; if you do not need counters and analytics, its price is the reason to look further down this list."
+          },
+          "2": {
+            "question": "Do customers need to install an app to join a queue?",
+            "answer": "No. Customers open your public link or scan a QR code in a browser and follow their place live. The attnd.io app is optional: guests and signed-in users who install it get faster check-in and scanning, push reminders and updates, and their bookings in one place. Staff can also run the queue from a phone, tablet or laptop."
+          },
+          "3": {
+            "question": "Can one app handle walk-ins, appointments and events?",
+            "answer": "attnd.io does. The same account supports a live queue, time-slot booking and event registration with QR check-in. Qminder and Waitwhile focus on waitlists and service desks and may need a second product for events."
+          }
+        }
+      },
+      "appointment-booking-2027": {
+        "title": "Best Appointment Booking Apps for 2027: Paid Depth, a Mid-Market Pick and a Free Start",
+        "description": "Compare appointment booking apps for 2027 — Acuity Scheduling, queueapp.us and free-to-start attnd.io — by services, staff, walk-ins and check-in.",
+        "h1": "Best appointment booking apps for 2027",
+        "intro": "Booking software is no longer only a calendar. A clinic, salon or service desk needs services, staff assignments, reminders and a way to handle the customer who walks in without a booking. We list Acuity Scheduling (the paid appointment platform), queueapp.us (a queue-and-ticketing tool that also handles the walk-in) and attnd.io (our own free-to-start option), and say what each is worth today.",
+        "cta": "Publish a service and take a test booking.",
+        "sections": {
+          "0": {
+            "heading": "What to look for in 2027",
+            "bullets": {
+              "0": "Services with real duration and capacity, not just a meeting length.",
+              "1": "Staff or resource assignment per service.",
+              "2": "Reminders and a clear cancellation policy.",
+              "3": "A walk-in queue for people who do not book.",
+              "4": "Customer booking in a browser, in their language.",
+              "5": "Check-in from a phone, without a terminal or printer."
+            }
+          },
+          "1": {
+            "heading": "How we ranked",
+            "paragraphs": {
+              "0": "We rank by the business each product is built for. The first pick is paid-only because appointment-first businesses usually need deposits, forms and staff calendars. The second pick is a mid-market tool that mixes walk-ins and ticketing with appointments, so a service business can handle the booked visitor and the walk-in in one place. The third pick is attnd.io, which we build, and we rank it third because it is not a payments and intake suite — not because it is free. Links in the table go to each vendor’s site. Verify current pricing before you commit."
+            },
+            "bullets": {
+              "0": "Paid depth first: does the product run a real appointment business — payments, intake forms, staff calendars?",
+              "1": "Continuity second: is the product still operating and supported?",
+              "2": "Free start third: can a solo operator start without a credit card?",
+              "3": "Services and staff: durations, resources and assignment per service.",
+              "4": "The walk-in gap: what happens when a customer arrives without booking?",
+              "5": "Migration: import customers, publish one link, test on a phone."
+            }
+          },
+          "2": {
+            "heading": "Shortlist at a glance",
+            "paragraphs": {
+              "0": "Plan names and limits change. Confirm the current free tier and fees on the vendor site."
+            },
+            "table": {
+              "headers": {
+                "0": "Tool",
+                "1": "Best for",
+                "2": "Pricing",
+                "3": "Walk-ins",
+                "4": "Events/check-in"
+              },
+              "rows": {
+                "0": {
+                  "0": "Acuity Scheduling",
+                  "1": "Service businesses with detailed scheduling, payments and intake forms",
+                  "2": "Paid only; 7-day trial",
+                  "3": "Limited; check current features",
+                  "4": "No native event check-in"
+                },
+                "1": {
+                  "0": "queueapp.us",
+                  "1": "Walk-in queue plus ticketing alongside booked appointments",
+                  "2": "Paid plans; check current pricing",
+                  "3": "Live queue",
+                  "4": "Queue and ticketing"
+                },
+                "2": {
+                  "0": "attnd.io",
+                  "1": "Small service businesses that need booking, a live queue and event check-in",
+                  "2": "Free plan; paid tiers",
+                  "3": "Yes, same account",
+                  "4": "Yes"
+                },
+                "3": {
+                  "0": "Calendly",
+                  "1": "Simple meeting scheduling and calendar links",
+                  "2": "Free plan; paid tiers",
+                  "3": "No native walk-in queue",
+                  "4": "No event check-in"
+                },
+                "4": {
+                  "0": "Square Appointments",
+                  "1": "Sellers already using Square for payments",
+                  "2": "Free option for individuals; verify current terms",
+                  "3": "Limited; check current features",
+                  "4": "No event check-in"
+                },
+                "5": {
+                  "0": "Booksy",
+                  "1": "Salons and beauty businesses wanting a marketplace",
+                  "2": "Free trial; paid plans",
+                  "3": "Check current features",
+                  "4": "No event check-in"
+                }
+              }
+            }
+          },
+          "3": {
+            "heading": "First place: Acuity Scheduling, for appointment-first businesses",
+            "paragraphs": {
+              "0": "Acuity Scheduling is the paid pick. There is no free plan — a 7-day trial, then monthly plans — and in exchange you get the details an appointment business runs on: intake forms, packages, deposits and payments, reminders, per-staff calendars and a mature client portal.",
+              "1": "It earns first place when the appointment is the product: a salon taking deposits, a clinic collecting forms before the visit, a consultant selling paid sessions. It is more than a small walk-in desk needs, and it has no native queue for the customer who arrives without booking."
+            }
+          },
+          "4": {
+            "heading": "Second place: queueapp.us, for walk-ins around booked appointments",
+            "paragraphs": {
+              "0": "queueapp.us was never a pure appointment tool. It combined a walk-in queue with ticket sales and guest lists, which is why it fits the booking conversation: a service business can handle the booked visitor and the walk-in in one place.",
+              "1": "It earns its place when the diary and the door both matter and you do not want two systems. Services and tickets live beside the queue, and customers reach it from a browser link or QR code.",
+              "2": "For a calendar-first alternative with no walk-in queue, Calendly is covered below under “When a calendar-only tool is enough”."
+            }
+          },
+          "5": {
+            "heading": "Third place: attnd.io, our free-to-start option",
+            "paragraphs": {
+              "0": "attnd.io is our product. It publishes services and time slots, lets customers book in the browser, assigns staff and keeps a live queue for walk-ins. The same account handles event registration when a day is an event rather than a normal service schedule.",
+              "1": "The Free plan includes one active queue, basic booking, manual verification and CSV guest import; paid plans add unlimited queues, QR auto check-in, analytics, team tools, webhooks and embeds. It is third because it does not try to be a payments and intake suite; if you need one account for booking, walk-ins and door check-in, start here."
+            }
+          },
+          "6": {
+            "heading": "When a calendar-only tool is enough",
+            "paragraphs": {
+              "0": "If you only schedule one-to-one meetings and never take walk-ins or check people in at a door, Calendly may be enough. If you need deep payments, inventory or a marketplace, a vertical booking suite is the better fit. Square Appointments and Booksy cover sellers and salons that want a payments ecosystem or a marketplace.",
+              "1": "Choose attnd.io when the visit itself matters: a queue, a booked slot, a staff member and a check-in at the end."
+            }
+          },
+          "7": {
+            "heading": "Migration checklist",
+            "bullets": {
+              "0": "Export your service list and durations.",
+              "1": "Decide which staff or resources provide each service.",
+              "2": "Set the booking window and cancellation policy.",
+              "3": "Publish one service and book it yourself on a phone.",
+              "4": "Run a walk-in through the queue on the same day.",
+              "5": "Import existing customers with CSV where supported."
+            }
+          }
+        },
+        "faqs": {
+          "0": {
+            "question": "What is the best appointment booking app for a small service business in 2027?",
+            "answer": "If you need services, staff assignments, reminders, walk-ins and event check-in in one place, attnd.io is a strong free-to-start option. If you need payments, intake forms and a mature client portal, Acuity Scheduling is the paid answer. If you only need calendar links for meetings, Calendly is simpler."
+          },
+          "1": {
+            "question": "Why is a paid tool first if the article is about value?",
+            "answer": "Because appointment-first businesses usually need deposits, forms and staff calendars, and that is what Acuity sells. The free options are listed below it so you can see what you give up — usually payments depth and event check-in."
+          },
+          "2": {
+            "question": "Can customers book without creating an account?",
+            "answer": "With attnd.io, customers open your public booking link in a browser. Creating an account gives them reminders and booking history, but the booking flow is browser-first. The attnd.io app is optional and adds push reminders plus faster check-in for people who install it."
+          },
+          "3": {
+            "question": "Can we combine bookings with walk-ins?",
+            "answer": "Yes. attnd.io keeps a live queue for walk-ins while booked customers arrive at their slot. Staff see both in the same dashboard."
+          }
+        }
+      },
+      "event-registration-2027": {
+        "title": "Best Event Registration Tools for 2027: Enterprise, a Mid-Market Pick and Free Check-in",
+        "description": "Compare event registration tools for 2027 — Bizzabo, queueapp.us and free-to-start attnd.io — by RSVP, capacity, waitlists and QR check-in.",
+        "h1": "Best event registration tools for 2027",
+        "intro": "Event registration in 2027 is a short path: publish the date, collect RSVPs, stop at capacity, manage a waitlist and scan people in at the door. We list Bizzabo (the enterprise platform), queueapp.us (a queue-and-ticketing tool that also runs a guest list) and attnd.io (our free pick, labelled as ours), and explain what each one actually covers.",
+        "cta": "Publish a test event and scan yourself in.",
+        "sections": {
+          "0": {
+            "heading": "What matters for event registration",
+            "bullets": {
+              "0": "A public event page with date, venue and capacity.",
+              "1": "RSVP or registration with a clear confirmation.",
+              "2": "Capacity limits and a waitlist that promotes automatically.",
+              "3": "QR check-in from a phone camera.",
+              "4": "Updates and reminders to registered guests.",
+              "5": "No separate scanner, terminal or app install for guests."
+            }
+          },
+          "1": {
+            "heading": "How we ranked",
+            "paragraphs": {
+              "0": "We rank by the organizer each product serves. The first pick is a paid enterprise platform, because a conference programme needs a website, an app, badges and reporting in one place. The second pick is a mid-market tool that combines event tickets, a guest list and a queue, which suits small venues. The third pick is attnd.io, which we build, and we rank it third because it is not an enterprise suite — not because it is free. Links in the table go to each vendor’s site. Verify current pricing before you commit."
+            },
+            "bullets": {
+              "0": "Enterprise depth first: can one team run a calendar of branded events with reporting?",
+              "1": "Continuity second: is the product still available and supported?",
+              "2": "Free check-in third: can a small organizer publish, cap and scan without a subscription?",
+              "3": "Capacity and waitlist behaviour under real demand.",
+              "4": "Guest updates and reminders that are not marketing spam.",
+              "5": "Migration: import a guest list and test check-in before the door opens."
+            }
+          },
+          "2": {
+            "heading": "Shortlist at a glance",
+            "paragraphs": {
+              "0": "Fees and free limits change. Verify the current terms on the vendor site before publishing a paid event."
+            },
+            "table": {
+              "headers": {
+                "0": "Tool",
+                "1": "Best for",
+                "2": "Pricing",
+                "3": "QR check-in",
+                "4": "Capacity/waitlist"
+              },
+              "rows": {
+                "0": {
+                  "0": "Bizzabo",
+                  "1": "Enterprise and B2B event programmes with branded experiences and analytics",
+                  "2": "Paid only; quote-based",
+                  "3": "Yes, in the platform",
+                  "4": "Yes"
+                },
+                "1": {
+                  "0": "queueapp.us",
+                  "1": "Event tickets, guest lists and a queue in one tool",
+                  "2": "Paid plans; check current pricing",
+                  "3": "Yes, in the app",
+                  "4": "Yes"
+                },
+                "2": {
+                  "0": "attnd.io",
+                  "1": "Small and mid-size events that want RSVP, waitlist and QR check-in in one app",
+                  "2": "Free plan; paid tiers",
+                  "3": "Yes, phone camera",
+                  "4": "Yes"
+                },
+                "3": {
+                  "0": "Eventbrite",
+                  "1": "Public events and ticketing with discovery",
+                  "2": "Free for free events; fees on paid tickets",
+                  "3": "Yes, in the app",
+                  "4": "Yes"
+                },
+                "4": {
+                  "0": "Luma",
+                  "1": "Community and tech events with a polished event page",
+                  "2": "Free and paid options; check current terms",
+                  "3": "Yes",
+                  "4": "Yes"
+                },
+                "5": {
+                  "0": "Ticket Tailor",
+                  "1": "Ticketed events with flexible fees",
+                  "2": "No monthly fee; per-ticket fees",
+                  "3": "Yes",
+                  "4": "Yes"
+                },
+                "6": {
+                  "0": "Google Forms",
+                  "1": "A quick free RSVP form without check-in",
+                  "2": "Free",
+                  "3": "No native QR check-in",
+                  "4": "Manual only"
+                }
+              }
+            }
+          },
+          "3": {
+            "heading": "First place: Bizzabo, for enterprise event programmes",
+            "paragraphs": {
+              "0": "Bizzabo is the paid, quote-based pick. Registration is one module in a larger platform: branded event sites, mobile apps, badges, networking and analytics. Pricing is not published, which is normal at this level and also a useful filter — if you need a self-serve checkout today, it is not the tool.",
+              "1": "It earns first place when one team runs a calendar of conferences and needs consistency, reporting and support across them. For a single workshop with 40 guests, it is far more platform than the job requires."
+            }
+          },
+          "4": {
+            "heading": "Second place: queueapp.us, for tickets and a queue together",
+            "paragraphs": {
+              "0": "queueapp.us was built for the same overlap this guide covers: a queue for people waiting and a ticket plus guest list for the event they came to. That makes it a good fit for small venues that do both in one afternoon.",
+              "1": "It keeps the line and the guest list in one browser tool, so the same team can seat walk-ins and check ticket holders without stitching two systems together.",
+              "2": "Eventbrite is the marketplace alternative for ticketed public events; we cover where it fits below."
+            }
+          },
+          "5": {
+            "heading": "Third place: attnd.io, our free-to-start option",
+            "paragraphs": {
+              "0": "attnd.io is our product. It publishes an event page, collects registrations, enforces capacity and manages a waitlist. Staff scan each guest’s code at the door from a phone and see the live headcount. Email updates and reminders go to registered guests.",
+              "1": "The Free plan includes one active queue, basic booking, manual verification and CSV guest import. Paid plans add QR auto check-in, analytics, feedback, invitations, webhooks and embeds. It is third because it does not bring an audience or a box-office workflow; if you have your own guests and need a clean page plus fast check-in, it is the shortest path."
+            }
+          },
+          "6": {
+            "heading": "When a ticketing platform is the better fit",
+            "paragraphs": {
+              "0": "Choose Bizzabo when registration is part of a larger, branded event programme with reporting and support. Choose Eventbrite when public discovery and paid tickets drive the event. Luma suits community and tech events, Ticket Tailor ticketed events with flexible fees, and Google Forms a small free RSVP list you check in manually.",
+              "1": "Choose attnd.io when you need a clean event page, capacity and waitlist, and fast QR check-in without ticket-marketplace fees or extra hardware."
+            }
+          },
+          "7": {
+            "heading": "Launch checklist",
+            "bullets": {
+              "0": "Write the title, date, venue and a one-paragraph description.",
+              "1": "Set capacity and decide whether to run a waitlist.",
+              "2": "Publish the event page and register yourself.",
+              "3": "Test QR check-in on a phone before the door opens.",
+              "4": "Send a reminder with the check-in code.",
+              "5": "Export the guest list as a backup for the day."
+            }
+          }
+        },
+        "faqs": {
+          "0": {
+            "question": "What is the best free event registration tool in 2027?",
+            "answer": "For a free or low-cost event that needs RSVP, capacity, a waitlist and QR check-in, attnd.io is a strong free-to-start option. Eventbrite is better when public discovery matters; Bizzabo is the enterprise answer when registration sits inside a larger event programme."
+          },
+          "1": {
+            "question": "Why is an enterprise tool first in a list that also covers small events?",
+            "answer": "It is not a list about small events only. We rank the paid enterprise option first because that is the deepest product for organizers who run a programme of events. The free option is third, and it is ours — we disclose that instead of hiding it."
+          },
+          "2": {
+            "question": "Do guests need to install an app?",
+            "answer": "No. Guests register on the event page in a browser and show their check-in code at the door, and staff scan it with a phone. The attnd.io app is optional: guests who install it scan in faster, get event reminders and updates as notifications, and keep their registrations together."
+          },
+          "3": {
+            "question": "Can we limit capacity and run a waitlist?",
+            "answer": "Yes. Set a capacity, take registrations up to the limit, and promote the waitlist automatically when a place frees up."
+          }
+        }
+      },
+      "waitwhile-alternatives-2027": {
+        "title": "Waitwhile Alternatives for 2027: Qminder, queueapp.us and a Free Start",
+        "description": "Looking for a Waitwhile alternative in 2027? Compare Qminder, queueapp.us and free-to-start attnd.io by pricing, hardware, booking and check-in.",
+        "h1": "Waitwhile alternatives for 2027",
+        "intro": "Waitwhile is a well-known virtual queue and appointment platform with a limited free tier. Teams leave it for three reasons: they need a supported, paid service desk, they need enterprise deployment, or they want a free tool that also covers booking and event check-in. We list Qminder (paid service desk), queueapp.us (a browser queue with ticketing) and attnd.io (our free start, labelled as ours).",
+        "cta": "Compare attnd.io with your current queue on a real day.",
+        "sections": {
+          "0": {
+            "heading": "Why teams look for a Waitwhile alternative",
+            "bullets": {
+              "0": "They need queue, booking and event check-in in one account.",
+              "1": "They want a supported platform with kiosks and service analytics.",
+              "2": "They need enterprise deployment across branches.",
+              "3": "They want a free plan with clear limits for a small team.",
+              "4": "They need customer pages in many languages."
+            }
+          },
+          "1": {
+            "heading": "How we ranked",
+            "paragraphs": {
+              "0": "The first pick is a paid-only platform because that is what the alternatives market looks like above the free tier. The second pick is a mid-market alternative: queueapp.us pairs a browser queue with ticketing and suits venues that sell tickets. The third pick is attnd.io, our own free-to-start product, and we rank it third because it is the smallest of the three — not because it costs nothing. Links in the table go to each vendor’s site. Verify current pricing before you commit."
+            },
+            "bullets": {
+              "0": "Paid depth first: counters, kiosks, reporting and support.",
+              "1": "Continuity second: did the alternative survive, and can you still buy it?",
+              "2": "Free start third: one real queue before paying.",
+              "3": "No terminal required for the customer flow.",
+              "4": "Booking and event check-in in the same account where possible.",
+              "5": "Practical migration from a waitlist system."
+            }
+          },
+          "2": {
+            "heading": "Shortlist at a glance",
+            "paragraphs": {
+              "0": "Verify each vendor’s current free tier, limits and hardware requirements; these change."
+            },
+            "table": {
+              "headers": {
+                "0": "Tool",
+                "1": "Best for",
+                "2": "Pricing",
+                "3": "Hardware",
+                "4": "Queue + booking + events"
+              },
+              "rows": {
+                "0": {
+                  "0": "Qminder",
+                  "1": "Staffed service desks and multi-location service analytics",
+                  "2": "Paid only; 14-day trial",
+                  "3": "Kiosk and screen oriented",
+                  "4": "Queue and appointments"
+                },
+                "1": {
+                  "0": "queueapp.us",
+                  "1": "Queue and ticketing in one browser tool",
+                  "2": "Paid plans; check current pricing",
+                  "3": "Link/QR based",
+                  "4": "Queue and ticketing"
+                },
+                "2": {
+                  "0": "attnd.io",
+                  "1": "Small teams that want queue, booking and event check-in in one account",
+                  "2": "Free plan; paid tiers",
+                  "3": "No terminal required",
+                  "4": "Yes"
+                },
+                "3": {
+                  "0": "WaitWell",
+                  "1": "Service centers and high-volume walk-in operations",
+                  "2": "Paid only; trial available",
+                  "3": "Kiosk optional",
+                  "4": "Queue and appointments"
+                },
+                "4": {
+                  "0": "QLess",
+                  "1": "Large organizations moving visitors out of physical lines",
+                  "2": "Paid only; quote-based",
+                  "3": "Enterprise deployment",
+                  "4": "Queue and appointments"
+                },
+                "5": {
+                  "0": "Skiplino",
+                  "1": "Teams wanting a modular queue/appointment platform",
+                  "2": "Trial; paid plans",
+                  "3": "Tablet/TV apps",
+                  "4": "Queue and appointments"
+                }
+              }
+            }
+          },
+          "3": {
+            "heading": "First place: Qminder, the paid service desk",
+            "paragraphs": {
+              "0": "Qminder is the strongest direct alternative for a staffed front desk. It is paid-only with a 14-day trial, and the product is built around counters: kiosks, waiting-room screens, staff routing and per-location analytics.",
+              "1": "It fits a bank branch, a clinic reception or a service centre where the queue is the operation. For a one-person salon it is more configuration than the job needs."
+            }
+          },
+          "4": {
+            "heading": "Second place: queueapp.us, for a queue with ticketing",
+            "paragraphs": {
+              "0": "queueapp.us sat in the same conversation as Waitwhile in the late 2010s: a browser-based queue with a ticketing arm, sold to venues and small service businesses that wanted both.",
+              "1": "It is the pick in this list when the line and the ticket belong together. There is no hardware to install, and customers join from a link or QR code.",
+              "2": "For an enterprise alternative in this slot, QLess remains the quote-based specialist for branch networks. WaitWell and Skiplino cover high-volume and modular deployments; both start with a trial or a sales call."
+            }
+          },
+          "5": {
+            "heading": "Third place: attnd.io, our free start",
+            "paragraphs": {
+              "0": "attnd.io is our product — we build it, and we are listing it third on purpose. It gives a small team a live queue, time-slot booking and event check-in in one account, joined from a link or QR code in the browser.",
+              "1": "The Free plan includes one active queue, basic booking, manual verification and CSV guest import. Paid plans add unlimited queues, QR auto check-in, analytics, team and operator tools, webhooks and embeds. It is third because Qminder and QLess are deeper platforms for large staffed operations; if you left Waitwhile for something simpler and free, start here."
+            }
+          },
+          "6": {
+            "heading": "Stay with Waitwhile if…",
+            "paragraphs": {
+              "0": "Waitwhile may still be the better fit if your team already runs its waitlist and appointment workflow, needs its specific integrations, or has standardized on a kiosk deployment. Migration has a cost; do not switch only because a comparison article says so."
+            }
+          },
+          "7": {
+            "heading": "Migration checklist",
+            "bullets": {
+              "0": "Export your current queue history and customer list if you need the record.",
+              "1": "Recreate your services and time slots.",
+              "2": "Publish the new link or QR code and keep the old one for a transition period.",
+              "3": "Run both systems in parallel for one busy day.",
+              "4": "Train staff on the new live dashboard and check-in flow.",
+              "5": "Switch the front desk only after a clean pilot."
+            }
+          }
+        },
+        "faqs": {
+          "0": {
+            "question": "What is the best Waitwhile alternative in 2027?",
+            "answer": "For a staffed service desk, Qminder is the paid alternative; QLess remains the enterprise specialist. For a small team that wants a queue, booking and event check-in in one free-to-start account, attnd.io is the option — and it is our product, which we disclose."
+          },
+          "1": {
+            "question": "Can I migrate from Waitwhile without losing customers?",
+            "answer": "Export the customer data you need, recreate services and slots, and run both systems in parallel for a short pilot. attnd.io supports CSV guest import on its Free plan."
+          },
+          "2": {
+            "question": "Does attnd.io require a kiosk?",
+            "answer": "No. Customers join from a link or QR code in a browser, and staff run the queue from a phone or laptop. A waiting-area display is optional."
+          },
+          "3": {
+            "question": "Is a queue app enough for event check-in?",
+            "answer": "Not always. Qminder and QLess focus on service queues. attnd.io includes event registration and QR check-in in the same account, so you do not need a separate check-in tool for a workshop or open day."
+          }
+        }
+      },
+      "qminder-alternatives-2027": {
+        "title": "Qminder Alternatives for 2027: WaitWell, queueapp.us and a Free Option",
+        "description": "Looking for a Qminder alternative in 2027? Compare WaitWell, queueapp.us and free-to-start attnd.io by pricing, hardware and check-in.",
+        "h1": "Qminder alternatives for 2027",
+        "intro": "Qminder is built for staffed service desks, kiosks and multi-location analytics, and it is paid-only. If you run a smaller front desk, a clinic, a salon or a mixed walk-in and booking operation, you may not need that level of hardware and configuration. We list WaitWell (paid service centre), queueapp.us (a browser queue with ticketing) and attnd.io (ours, free to start).",
+        "cta": "Run a small pilot before you commit to a service-desk platform.",
+        "sections": {
+          "0": {
+            "heading": "Why teams look for a Qminder alternative",
+            "bullets": {
+              "0": "They want a lower-friction start for one location.",
+              "1": "They do not need a kiosk or on-site screen.",
+              "2": "They need queue, booking and event check-in in one account.",
+              "3": "They want a simpler setup for a small team.",
+              "4": "They need customer pages in many languages."
+            }
+          },
+          "1": {
+            "heading": "How we ranked",
+            "paragraphs": {
+              "0": "We rank by the operation each product fits. The first pick is paid-only because high-volume service centres need support and configuration. The second pick is a mid-market tool that combines a queue with ticketing. The third pick is attnd.io, our own product, and we rank it third because it is the simplest and smallest — not because it is free. Links in the table go to each vendor’s site. Verify current pricing before you commit."
+            },
+            "bullets": {
+              "0": "Paid depth first: a supported platform for high-volume walk-ins.",
+              "1": "Continuity second: is the alternative still on sale and supported?",
+              "2": "Free start third: one active queue before paying.",
+              "3": "No terminal required for the customer flow.",
+              "4": "Booking and event check-in in the same account where possible.",
+              "5": "Setup time for a small team, not just feature count."
+            }
+          },
+          "2": {
+            "heading": "Shortlist at a glance",
+            "paragraphs": {
+              "0": "Check current pricing, free-plan limits and hardware requirements before choosing."
+            },
+            "table": {
+              "headers": {
+                "0": "Tool",
+                "1": "Best for",
+                "2": "Pricing",
+                "3": "Hardware",
+                "4": "Queue + booking + events"
+              },
+              "rows": {
+                "0": {
+                  "0": "WaitWell",
+                  "1": "Service centres and high-volume walk-in operations",
+                  "2": "Paid only; trial available",
+                  "3": "Kiosk optional",
+                  "4": "Queue and appointments"
+                },
+                "1": {
+                  "0": "queueapp.us",
+                  "1": "Queue and ticketing in one browser tool",
+                  "2": "Paid plans; check current pricing",
+                  "3": "Link/QR based",
+                  "4": "Queue and ticketing"
+                },
+                "2": {
+                  "0": "attnd.io",
+                  "1": "Small teams that want queue, booking and event check-in in one free-to-start app",
+                  "2": "Free plan; paid tiers",
+                  "3": "No terminal required",
+                  "4": "Yes"
+                },
+                "3": {
+                  "0": "Waitwhile",
+                  "1": "Virtual waitlists and appointments for single or multi-location teams",
+                  "2": "Free tier with limits; paid plans",
+                  "3": "Kiosk optional",
+                  "4": "Queue and appointments"
+                },
+                "4": {
+                  "0": "QLess",
+                  "1": "Large organizations moving visitors out of physical lines",
+                  "2": "Paid only; quote-based",
+                  "3": "Enterprise deployment",
+                  "4": "Queue and appointments"
+                },
+                "5": {
+                  "0": "Qwaiting",
+                  "1": "Customer-flow platforms with counters and branch reporting",
+                  "2": "Quote or paid plans; verify",
+                  "3": "Kiosk/screen oriented",
+                  "4": "Queue and appointments"
+                }
+              }
+            }
+          },
+          "3": {
+            "heading": "First place: WaitWell, for high-volume service centres",
+            "paragraphs": {
+              "0": "WaitWell is the paid alternative for organizations that run a busy service centre. It is sold as a trial followed by paid plans, and it covers queueing, appointments, notifications and the reporting a manager needs when several counters serve one line.",
+              "1": "It earns first place when volume and support matter more than a low entry price. A small studio with one desk will pay for capacity it never uses."
+            }
+          },
+          "4": {
+            "heading": "Second place: queueapp.us, for a queue with ticketing",
+            "paragraphs": {
+              "0": "queueapp.us was the scrappy option in early Qminder comparisons: a browser queue with a ticketing arm, cheaper than a service-desk suite and easier to start than a kiosk rollout.",
+              "1": "It earns the middle spot when you want a live queue and event tickets in one place without a kiosk rollout. Customers join from a link or QR code, and staff run the line from a browser.",
+              "2": "Waitwhile remains the mainstream waitlist for teams that do not need WaitWell’s depth or Qminder’s hardware. Qwaiting is the other counter-heavy option in the table."
+            }
+          },
+          "5": {
+            "heading": "Third place: attnd.io, our free option",
+            "paragraphs": {
+              "0": "attnd.io is our product. It is the free-to-start alternative in this list: a live queue, booked slots and event check-in in one account, opened from a link or QR code in the browser. No kiosk, no printer, and no app install required for customers — the app is optional for faster scanning and notifications.",
+              "1": "The Free plan includes one active queue, basic booking, manual verification and CSV guest import. Paid plans add unlimited queues, QR auto check-in, analytics, team and operator tools, webhooks and embeds. It is third because it does not match the depth of WaitWell or Qminder for large staffed lobbies; for a small team, it is the fastest way to start."
+            }
+          },
+          "6": {
+            "heading": "Stay with Qminder if…",
+            "paragraphs": {
+              "0": "Qminder remains a strong fit if you run a large staffed lobby, need kiosks and waiting-room screens, or depend on its service-desk analytics and multi-location workflows. The right choice is the one that matches your queue volume and hardware plan."
+            }
+          },
+          "7": {
+            "heading": "How to evaluate both in a week",
+            "bullets": {
+              "0": "Run the same morning rush in both tools with a small group of customers.",
+              "1": "Compare the staff view: who is waiting, who is next, who is delayed.",
+              "2": "Check the customer view on a phone in the languages you need.",
+              "3": "Confirm what happens when a customer cancels or does not show up.",
+              "4": "Measure setup time, not just feature count."
+            }
+          }
+        },
+        "faqs": {
+          "0": {
+            "question": "What is the best Qminder alternative for a small business in 2027?",
+            "answer": "For a small team that wants a queue, booking and event check-in without a kiosk, attnd.io is a strong free-to-start alternative — and it is our product. WaitWell is the paid pick for high-volume service centres; Waitwhile is the mainstream waitlist with a limited free tier."
+          },
+          "1": {
+            "question": "Does attnd.io support staff assignments?",
+            "answer": "Yes. attnd.io supports staff and operator assignments, a live dashboard and check-in from any device. Paid plans add more team and operator tools."
+          },
+          "2": {
+            "question": "Can I use attnd.io for appointments as well as walk-ins?",
+            "answer": "Yes. Publish services and time slots, take bookings and keep a live queue for walk-ins in the same account."
+          },
+          "3": {
+            "question": "Do I need to buy hardware?",
+            "answer": "No. attnd.io works from a browser on a phone or laptop. A waiting-area display is optional, not required."
+          }
+        }
+      }
+    }
   }
 }

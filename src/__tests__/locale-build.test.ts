@@ -88,6 +88,25 @@ it('fails the build if the advertised Spanish publication cannot be loaded', asy
   await expect(build.resolveBuildLanguages()).rejects.toThrow('missing UI resources for "es"');
 });
 
+it('translates SEO article copy and keeps English when a locale lacks it', async () => {
+  fetchMock.mockImplementation(async (url: string) => ({
+    ok: true,
+    status: 200,
+    json: async () =>
+      url.endsWith('manifest.json')
+        ? { languages: { es: { version: 'v1', file: 'es.v1.json' } } }
+        : { best: { articles: { 'queue-management-2027': { h1: 'Mejores apps de colas' } } } },
+  }));
+  const build = jest.requireActual<typeof import('@/lib/i18n/build')>('@/lib/i18n/build');
+  expect(await build.resolveBuildLanguages()).toEqual(['en', 'es']);
+  expect(build.getBuildInstance('es')?.t('best.articles.queue-management-2027.h1')).toBe(
+    'Mejores apps de colas',
+  );
+  expect(build.getBuildInstance('es')?.t('best.articles.queue-management-2027.title')).toBe(
+    en.best.articles['queue-management-2027'].title,
+  );
+});
+
 it('bundles only the English fallback at runtime', () => {
   const { resources, supportedLanguages } = jest.requireActual<typeof import('@/i18n')>('@/i18n');
   expect(supportedLanguages).toEqual(['en']);

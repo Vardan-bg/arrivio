@@ -385,6 +385,35 @@ preview, following the guardrails in the playbook.
 
 ## Session work
 
+### Multilingual /best guides + exact Languages coverage (2026-11-30)
+
+Two gaps closed: the admin Languages panel could silently lag new `en.json` keys, and the five
+2027 buyer guides were hardcoded English with `englishOnly: true` / `ENGLISH_ONLY_PATHS`.
+
+- **Coverage freshness.** `total` still comes from the packaged
+  `backend/src/shared/en-locale.generated.json` (releases ship only `backend/dist`), but the
+  backend now regenerates it on `predev` and `prebuild`, so a restart/deploy always matches the
+  current `en.json`; `npm run check` still fails when the committed copy lags. `translated` stays
+  the stored per-draft count, so once new keys land existing drafts immediately report partial
+  coverage (`translated < total`) and the Fix dialog lists them as missing. Regression:
+  `backend/tests/language-entry.test.ts` — a full draft minus one source key reports
+  `translated = total - 1`.
+- **Articles are now translatable.** Copy moved from `src/lib/marketing/best.ts` into `en.json`
+  under `best.*` (numbered objects, because `flattenLocale` walks plain objects only; table cell
+  `href`s stay in `best.ts` as `bestLink` paths, so links are never sent to a translator).
+  `[slug].tsx` / `index.tsx` walk the English shape (`bestShape`) and render every leaf via
+  `t()` with an English `defaultValue`; `/help` links the guides in every locale. Removed
+  `englishOnly` and the `/best*` entries from `ENGLISH_ONLY_PATHS`, so each exported locale gets
+  its own canonical, hreflang alternates and sitemap entry. Untranslated locales fall back to
+  English until that locale is regenerated/published.
+- **Bundle note.** Expo exports every route into the entry chunk, so a separate article JSON did
+  not help; the entry grew ~38 KB and `WEB_ENTRY_BUDGET_BYTES` was raised to 3,600,000 (build
+  reports 3,557,936 bytes / 982,564 gzip).
+- **Build-plane gotcha.** `expo export` (production mode) loads `.env.production.local`, which
+  points at the live Supabase project even when `.env.local` is the local stack; the verified
+  build therefore read live published locales. Force `EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321`
+  when you need local-only resources, and remember live drafts lack `best.*` until regenerated.
+
 ### DB load: per-locale AI checkpoints, job retention, Crisp sweep (2026-11-24)
 
 The Free Supabase instance was swapping during locale jobs. `pg_stat_statements` showed the top

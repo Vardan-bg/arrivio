@@ -9,6 +9,7 @@ import { Button } from '@/components/button';
 import { Heading } from '@/components/heading';
 import { LegalFooter } from '@/components/legal-footer';
 import { PublicLink } from '@/components/public-link';
+import { PublicNav } from '@/components/public/public-nav';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -62,6 +63,7 @@ export default function FeaturesKindScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <SeoHead meta={meta} />
+      <PublicNav />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
           <AttndioLogo size={72} gradient />

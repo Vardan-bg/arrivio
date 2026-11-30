@@ -320,6 +320,10 @@ software». Наш реалистичный вход — индустриаль�
 - **Реализовано 30.11:** `/en/best/` + 5 статей (queue, booking, events, Waitwhile/Qminder
   alternatives), English-only canonical, только en-sitemap, ссылка из `/en/help`.
   Следующий шаг — Request indexing/IndexNow и обновление в январе.
+- **Обновлено 30.11:** тексты статей перенесены в `en.json` (`best.*`), поэтому они
+  переводятся тем же пайплайном и видны в админке Languages; каждая локаль получает
+  собственный canonical, hreflang-альтернативы и запись в своём sitemap. До перегенерации
+  локали отдают английский текст через fallback.
 
 ## 8. Off-page / ссылки
 
@@ -491,6 +495,8 @@ Italy 1, Spain 1. Данных мало, это сигнал, а не доказ
 - [ ] **Яндекс:** после загрузки снять baseline summary/ИКС/запросы и «Видимость в Алисе AI».
 - [x] **DataEase quick win:** live-профили (Crunchbase, Indie Hackers, SaaSHub, G2
       seller/product) добавлены в Organization `sameAs`; build/deploy live-проверен.
+- [x] **2027 guides:** `/en/best/` + 5 статей live; GSC sitemap + Request indexing 6;
+      Bing/Yandex IndexNow 6 (Bing Discovered, Yandex 202). Проверить crawl/index завтра.
 - [ ] **Prompt-set baseline:** 10–15 вопросов из раздела 17, зафиксировать упоминания и
       цитаты attnd.io/конкурентов с датой (EN + RU).
 - [x] Внутренние ссылки проверены: home/features/solutions/help/pricing ведут на обе
@@ -541,6 +547,7 @@ Italy 1, Spain 1. Данных мало, это сигнал, а не доказ
 | 2026-11-29 | Bing bulk: ключ API, квота 89/день/189/мес; `scripts/bing-submit.mjs` отправил 89 URL (EN+RU+7 локалей). Яндекс: UI-переобход работает при API 504 — отправлено 50 URL, все «В очереди»; дневной лимит исчерпан. | Bing: 89 submitted, quota 0/100; Яндекс: 50 in queue | Bing next 89; Яндекс next 50; IndexNow deploy; Site Explorer/Алиса |
 | 2026-11-29 | Deploy: `build:web` против production Supabase + `wrangler pages deploy attndio --branch main`; live key 200, новые FAQ/meta на `/en/queue-management`. IndexNow `--priority`: 369 URL → 200. В плейбук добавлены стратегический портфель, самооценка/пробелы, 90-дневный ориентир и правила деплоя. | live deploy; IndexNow 369 accepted | Bing next 89; Яндекс next 50; Site Explorer через 24–72 ч; prompt-set |
 | 2026-11-30 | Bing API: 189/189 URL за 29–30.11, state-файл, квота 0/0 до декабря; crawl ещё не начался. Яндекс: 29.11 50 URL «Заявка обработана», 30.11 50 URL «В очереди». Сняты страновые GSC/GA4, DataEase 71/100 (AI visibility 28, visibility 0, DA 3), добавлены ярусы рынков, DataEase-разбор и приём «2027». sameAs с Crunchbase/Indie Hackers/SaaSHub/G2 задеплоен. 2027 guides: /en/best/ + 5 статей, canonical en, en-sitemap, help link; live. | Bing: 0/0 quota; 0 crawl; Яндекс: 50 processed/50 queued; DataEase 71; sameAs live; 2027 guides live | Bing reset batch; Яндекс next 50; 2027 indexing; reviews; beachhead; prompt-set |
+| 2026-11-30 | Индексация 2027: GSC sitemap повторно + Request indexing для 6 URL (priority queue); Bing IndexNow 6 приняты, hub/appointment Discovered 30.11; Yandex IndexNow 6 → 202. Bing URL Inspection quota 100/day exceeded, API 0/0. | GSC 6 requested; Bing 6 accepted + 2 discovered; Yandex 6 accepted | Bing reset batch; Yandex next 50; check crawl/index; RU guides; reviews |
 
 ## 15. Браузер и ручные действия
 

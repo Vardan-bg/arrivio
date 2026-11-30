@@ -11,6 +11,7 @@ import { EventCard } from '@/components/event-card';
 import { Button } from '@/components/button';
 import { EntityCover } from '@/components/entity-cover';
 import { PublicLink } from '@/components/public-link';
+import { PublicNav } from '@/components/public/public-nav';
 import { RefreshableFlatList } from '@/components/refreshable';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ThemedText } from '@/components/themed-text';
@@ -152,6 +153,7 @@ export default function CategoryOrgsScreen() {
       {initialFeed ? (
         <SeoData cacheKey={`category:${category}:${locale}`} data={initialFeed} />
       ) : null}
+      <PublicNav />
       <View style={styles.heading}>
         <View style={styles.headingRow}>
           <EntityCover category={category} size="sm" style={styles.categoryCover} />
