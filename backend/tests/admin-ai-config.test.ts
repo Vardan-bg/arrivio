@@ -24,10 +24,11 @@ async function restore(snapshot: Snapshot) {
   for (const row of snapshot.rows) {
     await sql`
       insert into ai_connections(
-        id, kind, provider, api_key_encrypted, base_url, model, chat_model,
+        id, kind, provider, slug, api_key_encrypted, base_url, model, chat_model,
         account_id, region, tiers, enabled, priority, chat_priority, created_at, updated_at
       ) values (
         ${row.id as string}, ${row.kind as string}, ${row.provider as string},
+        ${row.slug as string},
         ${(row.api_key_encrypted as string | null) ?? null},
         ${(row.base_url as string | null) ?? null}, ${(row.model as string | null) ?? null},
         ${(row.chat_model as string | null) ?? null},
@@ -243,11 +244,40 @@ describe('admin AI credentials', () => {
       opencode.json() as { connections: { id: string; provider: string; reasoning: string }[] }
     ).connections.find((row) => row.provider === 'opencode')!.id;
     expect(resolveAiProviders('translate')[0].options).toEqual({ reasoning_effort: 'none' });
-    await app.inject({
-      method: 'DELETE',
-      url: `/api/admin/ai/connections/${opencodeId}`,
+
+    const secondOpencode = await app.inject({
+      method: 'POST',
+      url: '/api/admin/ai/connections',
       headers: auth(adminToken),
+      payload: {
+        kind: 'ai',
+        provider: 'opencode',
+        apiKey: 'oc_sk_test',
+        model: 'deepseek-v4.1-flash',
+        priority: -3,
+      },
     });
+    expect(secondOpencode.statusCode).toBe(200);
+    const secondOpencodeId = (
+      secondOpencode.json() as { connections: { id: string; provider: string; model: string }[] }
+    ).connections.find((row) => row.model === 'deepseek-v4.1-flash')!.id;
+    const opencodeChain = resolveAiProviders('translate').filter((provider) =>
+      provider.baseUrl.includes('opencode.ai'),
+    );
+    expect(opencodeChain.map((provider) => provider.model)).toEqual([
+      'deepseek-v4.1-flash',
+      'hy4-flash',
+    ]);
+    expect(opencodeChain.map((provider) => provider.id)).toHaveLength(2);
+    expect(new Set(opencodeChain.map((provider) => provider.id)).size).toBe(2);
+
+    for (const id of [opencodeId, secondOpencodeId]) {
+      await app.inject({
+        method: 'DELETE',
+        url: `/api/admin/ai/connections/${id}`,
+        headers: auth(adminToken),
+      });
+    }
 
     const disabled = await app.inject({
       method: 'PATCH',

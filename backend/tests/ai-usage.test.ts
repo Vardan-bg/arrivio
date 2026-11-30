@@ -9,6 +9,7 @@ const row: AiConnectionRow = {
   id: '00000000-0000-4000-8000-000000000001',
   kind: 'ai',
   provider: 'opencode',
+  slug: 'opencode',
   api_key_encrypted: null,
   base_url: 'https://opencode.ai/inference/go/openai/v1',
   model: 'deepseek-v4.1-flash',

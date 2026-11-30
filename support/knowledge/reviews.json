@@ -70,8 +70,8 @@
       "note": "Reviewed the Event import AI explanation: custom editorial connections still win, while the system-model switch now uses the centrally managed AI providers."
     },
     "platform-administration": {
-      "revision": "79930a8bd6230cacf6894f3005af7200aeff4f4b700c0e093a49bb5c52ccf3c5",
-      "note": "Reviewed: added the per-connection Reasoning effort field (none disables thinking on Hy4 Flash), and the first-use auto-import wording; keys remain admin-visible, priorities and check limits unchanged."
+      "revision": "d56f858923625ed8a072650d72631f6266189084e365c1759a2b406344ebf784",
+      "note": "Reviewed: the same AI provider can now have several connections, each with its own model, key, reasoning effort and priority; existing rows keep their provider as the chain id."
     },
     "account-deletion": {
       "revision": "ec9cbca67886a2f3c210d384cd1e0b05b0bd77984759dc069b466b7316867bc2",
@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "00d7cef3207432123cca2c44bf6a0831a4945b89a3710345524a5526c28059e0",
-    "note": "Reviewed: admins can set reasoning_effort per AI connection; OpenCode Go forwards it when set, so none disables thinking on supporting models such as Hy4 Flash. Provider fallback and existing behavior are unchanged."
+    "revision": "c75644e307e7fed8d0063647c2559c6f5f80daf5d94b23567aefd2ff2c1c0815",
+    "note": "Reviewed: AI connections now use a stable slug, so multiple rows per provider (for example two OpenCode Go models) are supported and tried independently; single-connection behavior is unchanged."
   }
 }

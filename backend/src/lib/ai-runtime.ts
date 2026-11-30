@@ -24,11 +24,21 @@ export type AiProviderEntry = {
 };
 
 /** The part of `config.ai` the provider chain depends on (also a test seam). */
+export type AiConnectionConfig = AiProviderEntry & {
+  /** Stable chain id: provider for legacy rows, provider + suffix for duplicates. */
+  id: string;
+  provider: string;
+  priority: number;
+  chatPriority?: number | null;
+};
+
 export type AiConfigShape = {
   providerOrder: string[];
   chatProviderOrder: string[];
   providers: Record<string, AiProviderEntry>;
   custom: { apiKey: string; baseUrl: string; model: string };
+  /** Multiple rows per provider are supported after the slug migration. */
+  connections?: AiConnectionConfig[];
 };
 
 export type TextTranslatorId = 'google' | 'azure';
@@ -139,6 +149,43 @@ export function envSnapshot(): AiRuntimeConfig {
   for (const [id, entry] of Object.entries(source.providers ?? {})) {
     providers[id] = { ...entry, tiers: entry.tiers ? { ...entry.tiers } : undefined };
   }
+  const custom = {
+    apiKey: source.custom?.apiKey ?? '',
+    baseUrl: source.custom?.baseUrl ?? '',
+    model: source.custom?.model ?? '',
+  };
+  const connections: AiConnectionConfig[] = [];
+  let priority = 0;
+  const chatPriorityFor = (id: string) => {
+    const index = chatOrder.indexOf(id);
+    return index >= 0 ? index : null;
+  };
+  for (const id of order) {
+    if (id === 'custom') {
+      if (custom.apiKey && custom.baseUrl && custom.model) {
+        connections.push({
+          id,
+          provider: 'custom',
+          apiKey: custom.apiKey,
+          baseUrl: custom.baseUrl,
+          model: custom.model,
+          chatModel: '',
+          priority: priority++,
+          chatPriority: chatPriorityFor(id),
+        });
+      }
+      continue;
+    }
+    const entry = providers[id];
+    if (!entry?.apiKey) continue;
+    connections.push({
+      ...entry,
+      id,
+      provider: id,
+      priority: priority++,
+      chatPriority: chatPriorityFor(id),
+    });
+  }
   const text = config.textTranslate ?? { googleApiKey: '', azureKey: '', azureRegion: '' };
   const textOrder = TEXT_PROVIDER_IDS.filter((id) =>
     id === 'google' ? Boolean(text.googleApiKey) : Boolean(text.azureKey),
@@ -150,11 +197,8 @@ export function envSnapshot(): AiRuntimeConfig {
       providerOrder: [...order],
       chatProviderOrder: [...chatOrder],
       providers,
-      custom: {
-        apiKey: source.custom?.apiKey ?? '',
-        baseUrl: source.custom?.baseUrl ?? '',
-        model: source.custom?.model ?? '',
-      },
+      custom,
+      connections,
     },
     text: {
       order: textOrder,

@@ -144,6 +144,72 @@ export function providerChainForGroup(ai: AiConfigShape, group: AiPurposeGroup):
       ? { 'x-opencode-session': OPENCODE_SESSION, 'user-agent': AI_USER_AGENT }
       : undefined;
 
+  // Managed connections can contain several rows for the same provider (for
+  // example two OpenCode Go models). Each row's slug is the chain id, while
+  // `provider` selects behavior, headers, options and labels.
+  if (ai.connections?.length) {
+    const orderValue = (connection: NonNullable<AiConfigShape['connections']>[number]) =>
+      group === 'chat'
+        ? (connection.chatPriority ?? connection.priority)
+        : connection.priority;
+    const ordered = [...ai.connections].sort(
+      (a, b) =>
+        orderValue(a) - orderValue(b) ||
+        a.priority - b.priority ||
+        a.id.localeCompare(b.id),
+    );
+    for (const connection of ordered) {
+      const family = connection.provider;
+      const baseUrl = baseUrlFor(family, connection);
+      if (!connection.apiKey || !baseUrl) continue;
+      const reasoning =
+        family === 'opencode' && connection.reasoning
+          ? { reasoning_effort: connection.reasoning }
+          : {};
+      const optionsFor = (model: string, tier?: AiReasoningTier) => {
+        const options = {
+          ...(group === 'translate' ? providerOptions(family, model, tier) : {}),
+          ...reasoning,
+        };
+        return Object.keys(options).length ? options : undefined;
+      };
+      const push = (model: string, tier?: AiReasoningTier) => {
+        providers.push({
+          id: connection.id,
+          label: LABELS[family] ?? family,
+          baseUrl,
+          apiKey: connection.apiKey,
+          model,
+          options: optionsFor(model, tier),
+          headers: gatewayHeaders(family),
+        });
+      };
+
+      if (family === 'openrouter') {
+        const tiered = openrouterTierModels(connection);
+        if (tiered.length > 0) {
+          for (const { model, tier } of tiered) {
+            if (!isFreeOpenrouterModel(model) || model === 'minimax/minimax-m3.1-flash:free')
+              continue;
+            push(model, tier);
+          }
+          continue;
+        }
+      }
+
+      const model =
+        group === 'chat' && connection.chatModel ? connection.chatModel : connection.model;
+      if (
+        family === 'openrouter' &&
+        (!isFreeOpenrouterModel(model) || model === 'minimax/minimax-m3.1-flash:free')
+      ) {
+        continue;
+      }
+      push(model);
+    }
+    return providers;
+  }
+
   for (const id of order) {
     if (id === 'custom') {
       const { apiKey, baseUrl, model } = ai.custom;

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { randomUUID } from 'node:crypto';
 
 import { sql } from '../db';
 import { decryptSecret, encryptSecret } from '../lib/attendance-secrets';
@@ -137,7 +138,7 @@ export async function adminAiRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const [row] = await sql<AiConnectionRow[]>`
         select id, kind, provider, api_key_encrypted, base_url, model, chat_model,
-          account_id, region, reasoning, tiers, enabled, priority, chat_priority, updated_at
+          account_id, region, reasoning, tiers, enabled, priority, chat_priority, slug, updated_at
         from ai_connections where id = ${request.params.id}`;
       if (!row) return reply.code(404).send({ error: 'not_found' });
       const apiKey = decryptSecret(row.api_key_encrypted);
@@ -177,18 +178,21 @@ export async function adminAiRoutes(app: FastifyInstance) {
       }
       const [max] = await sql<{ next: number }[]>`
         select coalesce(max(priority), -1) + 1 as next from ai_connections where kind = ${kind}`;
+      const [existing] = await sql`
+        select 1 from ai_connections where kind = ${kind} and provider = ${provider} limit 1`;
+      const slug = existing ? `${provider}-${randomUUID().slice(0, 8)}` : provider;
       try {
         await sql`
           insert into ai_connections(
             kind, provider, api_key_encrypted, base_url, model, chat_model,
-            account_id, region, reasoning, tiers, enabled, priority, chat_priority
+            account_id, region, reasoning, tiers, enabled, priority, chat_priority, slug
           ) values (
             ${kind}, ${provider}, ${encryptSecret(apiKey)}, ${baseUrl}, ${model},
             ${text(request.body.chatModel)}, ${text(request.body.accountId)},
             ${text(request.body.region)}, ${text(request.body.reasoning)},
             ${tiers ? sql.json(tiers) : null},
             ${request.body.enabled ?? true}, ${request.body.priority ?? max?.next ?? 0},
-            ${request.body.chatPriority ?? null}
+            ${request.body.chatPriority ?? null}, ${slug}
           )`;
       } catch (error) {
         if ((error as { code?: string }).code === '23505') {
@@ -220,7 +224,7 @@ export async function adminAiRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const [row] = await sql<AiConnectionRow[]>`
         select id, kind, provider, api_key_encrypted, base_url, model, chat_model,
-          account_id, region, reasoning, tiers, enabled, priority, chat_priority, updated_at
+          account_id, region, reasoning, tiers, enabled, priority, chat_priority, slug, updated_at
         from ai_connections where id = ${request.params.id}`;
       if (!row) return reply.code(404).send({ error: 'not_found' });
 

@@ -25,6 +25,7 @@ export type AiConnectionRow = {
   id: string;
   kind: AiConnectionKind;
   provider: string;
+  slug: string;
   api_key_encrypted: string | null;
   base_url: string | null;
   model: string | null;
@@ -120,7 +121,10 @@ function view(row: AiConnectionRow): AiConnectionView {
 function sortRows(rows: AiConnectionRow[]): AiConnectionRow[] {
   return [...rows].sort(
     (a, b) =>
-      a.priority - b.priority || a.provider.localeCompare(b.provider) || a.id.localeCompare(b.id),
+      a.priority - b.priority ||
+      a.provider.localeCompare(b.provider) ||
+      a.slug.localeCompare(b.slug) ||
+      a.id.localeCompare(b.id),
   );
 }
 
@@ -132,25 +136,41 @@ export function snapshotFromRows(rows: AiConnectionRow[]): AiRuntimeConfig {
     (a, b) =>
       (a.chat_priority ?? a.priority) - (b.chat_priority ?? b.priority) ||
       a.priority - b.priority ||
-      a.provider.localeCompare(b.provider),
+      a.provider.localeCompare(b.provider) ||
+      a.slug.localeCompare(b.slug),
   );
   const providers: AiConfigShape['providers'] = {};
   let custom: AiConfigShape['custom'] = { apiKey: '', baseUrl: '', model: '' };
+  const connections: NonNullable<AiConfigShape['connections']> = [];
   for (const row of aiRows) {
     const apiKey = decryptSecret(row.api_key_encrypted) ?? '';
+    const tiers = tiersFrom(row.tiers);
     if (row.provider === 'custom') {
       custom = { apiKey, baseUrl: row.base_url ?? '', model: row.model ?? '' };
-      continue;
+    } else {
+      providers[row.provider] = {
+        apiKey,
+        model: row.model ?? '',
+        chatModel: row.chat_model ?? '',
+        baseUrl: row.base_url ?? '',
+        ...(row.account_id ? { accountId: row.account_id } : {}),
+        ...(row.reasoning ? { reasoning: row.reasoning } : {}),
+        ...(tiers ? { tiers } : {}),
+      };
     }
-    providers[row.provider] = {
+    connections.push({
+      id: row.slug,
+      provider: row.provider,
       apiKey,
       model: row.model ?? '',
       chatModel: row.chat_model ?? '',
       baseUrl: row.base_url ?? '',
       ...(row.account_id ? { accountId: row.account_id } : {}),
       ...(row.reasoning ? { reasoning: row.reasoning } : {}),
-      ...(tiersFrom(row.tiers) ? { tiers: tiersFrom(row.tiers) ?? undefined } : {}),
-    };
+      ...(tiers ? { tiers } : {}),
+      priority: row.priority,
+      chatPriority: row.chat_priority,
+    });
   }
 
   const textRows = sortRows(enabled.filter((row) => row.kind === 'text'));
@@ -164,10 +184,11 @@ export function snapshotFromRows(rows: AiConnectionRow[]): AiRuntimeConfig {
     initialized: true,
     source: 'db',
     ai: {
-      providerOrder: aiRows.map((row) => row.provider),
-      chatProviderOrder: chatRows.map((row) => row.provider),
+      providerOrder: aiRows.map((row) => row.slug),
+      chatProviderOrder: chatRows.map((row) => row.slug),
       providers,
       custom,
+      connections,
     },
     text: {
       order,
@@ -195,7 +216,7 @@ export async function refreshAiConfig(): Promise<AiRuntimeConfig> {
   }
   const rows = await sql<AiConnectionRow[]>`
     select id, kind, provider, api_key_encrypted, base_url, model, chat_model,
-      account_id, region, reasoning, tiers, enabled, priority, chat_priority, updated_at
+      account_id, region, reasoning, tiers, enabled, priority, chat_priority, slug, updated_at
     from ai_connections order by priority, provider`;
   const next = snapshotFromRows(rows);
   setAiRuntimeSnapshot(next);
@@ -225,7 +246,7 @@ export async function aiAdminConfigView(): Promise<AiAdminConfigView> {
   const catalog = { ai: aiProviderCatalog(), text: textProviderCatalog() };
   const rows = await sql<AiConnectionRow[]>`
     select id, kind, provider, api_key_encrypted, base_url, model, chat_model,
-      account_id, region, reasoning, tiers, enabled, priority, chat_priority, updated_at
+      account_id, region, reasoning, tiers, enabled, priority, chat_priority, slug, updated_at
     from ai_connections order by kind, priority, provider`;
   return {
     initialized: true,
@@ -333,14 +354,14 @@ export async function initializeAiConnections(
       for (const row of envAiRows(env)) {
         await tx`
           insert into ai_connections(
-            kind, provider, api_key_encrypted, base_url, model, chat_model,
+            kind, provider, slug, api_key_encrypted, base_url, model, chat_model,
             account_id, region, tiers, priority, chat_priority
           ) values (
-            ${row.kind}, ${row.provider}, ${row.api_key_encrypted}, ${row.base_url},
-            ${row.model}, ${row.chat_model}, ${row.account_id}, ${row.region},
-            ${row.tiers ? sql.json(row.tiers as never) : null}, ${row.priority},
-            ${row.chat_priority}
-          ) on conflict (kind, provider) do nothing`;
+            ${row.kind}, ${row.provider}, ${row.provider}, ${row.api_key_encrypted},
+            ${row.base_url}, ${row.model}, ${row.chat_model}, ${row.account_id},
+            ${row.region}, ${row.tiers ? sql.json(row.tiers as never) : null},
+            ${row.priority}, ${row.chat_priority}
+          ) on conflict (kind, slug) do nothing`;
       }
     }
     await tx`update ai_config set initialized_at = now(), updated_at = now() where id = true`;
