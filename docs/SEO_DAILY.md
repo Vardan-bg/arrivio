@@ -43,6 +43,14 @@
   `_redirects` ведут на `/en/legal/`; en-sitemap содержит ровно этот URL.
 - **Полный sitemap-аудит:** 1730/1730 экспортированных URL — 200-файл, один H1,
   self-canonical, `index,follow`; 0 missing/mismatch.
+- **Контроль исторического crawl:** проверены 336 URL (42 локали × 6 best-URL + 2 plan-страницы).
+  **108 уже indexed**, и у всех `lastCrawlTime` раньше локализованной сборки; 101 из них —
+  не-EN. 175 URL Google пока не знает, 53 — другие состояния (crawled/discovered, не indexed).
+  Часть best-страниц действительно была просканирована с английским fallback.
+  Действия: IndexNow повторно отправлены все 1730 URL (Bing/Yandex 200), sitemap
+  переотправлен в GSC, Request indexing поставлен для RU best/event-гайда/features consumer
+  и ES/PT/DE/FR best. Остальные должны переобойтись по sitemap `lastmod` 2026-12-01 21:13;
+  контроль `lastCrawlTime` — через 24–48 ч.
 
 ### Блокеры и риски
 
@@ -257,4 +265,4 @@
 | 2026-11-29 | 171 | 0 | 14 | 0 | NOT_LOADED | API Owner + sitemap 204; Bing bulk 89 URL; Yandex UI recrawl 50 URL; deploy live; IndexNow 369 URL accepted | Bing next 89; Yandex next 50; Site Explorer 24–72h; AI Performance; prompt-set; comparison |
 | 2026-11-30 | 171 | 0 | 14 | 0 | NOT_LOADED | Bing API 189/189 cumulative + state; Yandex 50 processed + 50 queued; DataEase/country analysis; 2027 guides live + GSC Request indexing 6 / IndexNow Bing+Yandex 6; sameAs deployed | Bing reset batch; Yandex next 50; reviews/case studies; 2027 crawl check; beachhead; prompt-set |
 | 2026-12-01 | 171 | 0 | 14 | 0 | NOT_LOADED | Deploy `b1d227e0`/`2cf83569` (best hub in sitemaps, 1730 URL); GSC sitemap resubmit + Indexing API 18; IndexNow 1730 (Bing/Yandex 200); Bing API 100 URL; Yandex still read-only. AI Performance recheck: 0 citations, 0/0 impressions; 3 indexed/3 excluded; backlinks «No data»; en/ru/index sitemaps resubmitted; tech checks clean | Bing next 100; request indexing queue/core; authority/backlinks + Wikidata; comparison pages; BetaList decision |
-| 2026-12-02 | 212 | 0 | 13.9 | 0 | NOT_LOADED | Live 50-URL EN audit; fixed `/browse` duplicate H1; full 1730-URL sitemap audit 0 issues; legal hub canonical `/legal/`; rebuilt after published translations; 205 live locale pages 0 fallback; deploy `f31699ab`; GSC sitemap 0 indexed, features/owner unknown, news crawled-not-indexed; Bing quota not reset; Yandex still NOT_LOADED | Bing batch after UTC reset; GSC request indexing; publish exact plan strings; Yandex retry; BetaList before 18:15 UTC |
+| 2026-12-02 | 212 | 0 | 13.9 | 0 | NOT_LOADED | Live 50-URL EN audit; fixed `/browse` duplicate H1; full 1730-URL sitemap audit 0 issues; legal hub canonical `/legal/`; rebuilt after published translations; 205 live locale pages 0 fallback; deploy `f31699ab`; 108 stale-indexed URLs found (101 non-EN), IndexNow 1730 + GSC sitemap resubmit + priority Request indexing; GSC sitemap 0 indexed, features/owner unknown, news crawled-not-indexed; Bing quota not reset; Yandex still NOT_LOADED | Bing batch after UTC reset; GSC request indexing; publish exact plan strings; Yandex retry; BetaList before 18:15 UTC |

@@ -88,6 +88,12 @@ and is the page's purpose clear enough to win the click?
 - Locale audit: 205 live key pages (41 locales × home, queue-management, both plan pages
   and the 2027 hub) have 0 English title/H1 fallbacks and 0 structural errors. Spot checks
   on RU/ES/PT plan pages confirm localized titles and H1s.
+- Crawl-history control: 336 localized best/plan URLs inspected. 108 were already indexed
+  with a `lastCrawlTime` before the localized build (101 non-EN); 175 were unknown to
+  Google and 53 had other non-indexed states. All 1730 URLs were resubmitted through
+  IndexNow (Bing/Yandex 200), the sitemap was resubmitted in GSC, and priority Request
+  indexing was queued for RU best/event guide/features consumer and ES/PT/DE/FR best.
+  Recheck `lastCrawlTime` after 24–48 hours.
 - Focused tests: `public-routes`, `seo-generator`, `organization-profile`,
   `discovery-content`, `entity-seo`, `legal-pages`, `attendance-page-renderer`.
 - Build: `npm run build:web` and production Pages deploy completed. Live checks on
