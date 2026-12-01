@@ -81,6 +81,12 @@ const PRIORITY_PATHS = [
   '/browse/entertainment',
   '/news',
   '/legal',
+  '/best',
+  '/best/queue-management-2027',
+  '/best/appointment-booking-2027',
+  '/best/event-registration-2027',
+  '/best/waitwhile-alternatives-2027',
+  '/best/qminder-alternatives-2027',
 ];
 
 async function getQuota() {

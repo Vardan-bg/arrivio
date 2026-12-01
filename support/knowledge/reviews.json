@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "9d02772135acf867ee01ffef17861b0c49da4aa30a5746d90b855e270e8efe68",
-    "note": "Admin Indexing audit: seeded /news, /best/ and the five 2027 guide routes into static_route_indexing (migration 20261201000300) so all 47 sitemap static pages are visible and toggleable in the admin Indexing panel; the sitemap generator now honours a noindex /news row and a regression test covers it. Also records the locale-wide deploy, sitemap hub fix and search-engine submissions. No support workflow, signed-in flow or backend behavior changed."
+    "revision": "eadad78e15440b936693c64bc2d975fb1d3f308bf3cf20e5518d82d34be173f4",
+    "note": "Included the Bing submission priority update: /best and the five 2027 guide articles are now in the Bing URL Submission priority list (they were absent from the 289-URL state). Refreshed the product knowledge bundle; no guide, support workflow or backend behavior changed."
   }
 }

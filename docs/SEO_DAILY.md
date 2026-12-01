@@ -50,6 +50,10 @@
 - Request indexing в UI: квота на сегодня **0 URL** (исчерпана; API-батч 100 URL уже ушёл).
 - Технически блокеров нет: `bingbot` получает 200 (64 KB HTML), robots разрешает bingbot и
   AI-краулеров, canonical/meta robots/JSON-LD на месте, `llms.txt` — 200.
+- Запущен **Bing Site Scan** «attnd.io EN core 2026-12-01» (50 страниц `/en/`, квота 1000);
+  статус Queued, отчёт придёт на vartan.bg@gmail.com и появится в WMT → Site Scan.
+- `scripts/bing-submit.mjs`: в приоритетный список добавлены `/best` и 5 статей 2027 —
+  в state Bing API их не было (0 из 289), завтрашняя партия начнётся с них.
 - **Вывод:** 0 citations — не сбой AI-отчёта, а следствие того, что Bing ещё не обошёл и не
   проиндексировал сайт. Copilot цитирует только страницы из индекса Bing; пока ядро EN не
   в индексе, цитирований быть не может. Узкое место — crawl budget/авторитет (Bing не видит
