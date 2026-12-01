@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "68f8a8ea9d2d97596a90623c90ed94ffe761ad3de35000e2a392b86a7aa10b90",
-    "note": "SEO deploy prep: buildLocaleEntries now resolves trailing-slash marketing routes (e.g. /best/) to the indexable catalog key so each locale lists the /best/ hub with its canonical URL in the sitemap instead of dropping it (the discovery audit flagged 42 indexable_missing_from_sitemap issues). Added a regression test. No support workflow, signed-in flow or backend behavior changed."
+    "revision": "9d02772135acf867ee01ffef17861b0c49da4aa30a5746d90b855e270e8efe68",
+    "note": "Admin Indexing audit: seeded /news, /best/ and the five 2027 guide routes into static_route_indexing (migration 20261201000300) so all 47 sitemap static pages are visible and toggleable in the admin Indexing panel; the sitemap generator now honours a noindex /news row and a regression test covers it. Also records the locale-wide deploy, sitemap hub fix and search-engine submissions. No support workflow, signed-in flow or backend behavior changed."
   }
 }

@@ -130,4 +130,18 @@ describe('sitemap entity eligibility', () => {
     expect(locs.some((loc) => loc.endsWith('/en/best/'))).toBe(true);
     expect(locs.filter((loc) => loc.endsWith('/en/best/'))).toHaveLength(1);
   });
+
+  it('honours a noindex /news hub flag from the admin static list', async () => {
+    const read = jest.fn(async (table: string) => {
+      if (table === 'static_route_indexing')
+        return [{ route_id: 'static:/news', is_indexable: false, updated_at: '2026-01-01' }];
+      if (table === 'editorial_events')
+        return [{ id: 'article-1', status: 'published', updated_at: '2026-01-01', is_indexable: true }];
+      return [];
+    });
+    const meta = await indexableMeta(read);
+
+    expect(meta.has('/news')).toBe(false);
+    expect(meta.has('/news/article-1')).toBe(true);
+  });
 });

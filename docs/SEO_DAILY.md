@@ -18,6 +18,13 @@
 - **Sitemap hub fix:** `/best/` был indexable, но отсутствовал в 42 sitemap'ах
   (`indexable_missing_from_sitemap`). `buildLocaleEntries` резолвит trailing-slash
   маршруты в indexable-ключ; hub теперь в каждой локали с canonical `/xx/best/`.
+- **Admin Indexing audit:** в `static_route_indexing` было 40 строк, а статических
+  страниц в sitemap — 47. Не хватало `/news`, `/best/` и 5 guide-статей: они
+  попадали в sitemap только через code defaults / editorial и не отображались в
+  панели. Миграция `20261201000300_static_route_best_news` добавила все 7
+  (production: 47 строк, история миграции записана); `/news` теперь учитывает
+  admin-тумблер. Остальные 40 строк экспортируются и есть в sitemap; вручную
+  добавленных URL в sitemap нет — он генерируется на каждом билде.
 - **Google:** `sitemap.xml` переотправлен (`lastDownloaded` 2026-11-30 21:50 UTC,
   0 errors/warnings); Indexing API — 18 URL (`URL_UPDATED` ok: en + ru + hy best-страницы).
 - **IndexNow:** 1730 URL приняты (`api.indexnow.org` 200; `yandex.com/indexnow`
@@ -29,14 +36,43 @@
   `HOST_NOT_LOADED` / 504 на add-sitemap. IndexNow для Yandex принят (1730 URL);
   sitemap/recrawl повторить после восстановления сервиса.
 
+### Bing AI Performance — проверка (2026-12-01, 13:00 UTC)
+
+- Страница WMT открывается (один транзиентный 500 Bing, повтор — 200). Период 3M =
+  2026-09-01..2026-11-30: **0 Total Citations, 0 Avg. Cited Pages**, вкладка
+  Grounding Queries — «No data available», Pages — пусто.
+- Search Performance 3M: **0 кликов, 0 показов**. Site Explorer: **3 indexed / 3 excluded**
+  (6 URL за 6 месяцев); `/en/features` indexed (crawl 24.11, 59 KB), у него backlinks «-».
+  `/en/queue-management` — по-прежнему **«Discovered but not crawled»** (discovered 23.11).
+  Backlinks: **«No data available»** — Bing не видит ссылочной массы.
+- Sitemaps: индекс `sitemap.xml` — Success, 1.5K URL, последний crawl 29.11. Сегодня
+  переотправлены **`sitemap.xml`, `sitemaps/en.xml`, `sitemaps/ru.xml`** — все Success.
+- Request indexing в UI: квота на сегодня **0 URL** (исчерпана; API-батч 100 URL уже ушёл).
+- Технически блокеров нет: `bingbot` получает 200 (64 KB HTML), robots разрешает bingbot и
+  AI-краулеров, canonical/meta robots/JSON-LD на месте, `llms.txt` — 200.
+- **Вывод:** 0 citations — не сбой AI-отчёта, а следствие того, что Bing ещё не обошёл и не
+  проиндексировал сайт. Copilot цитирует только страницы из индекса Bing; пока ядро EN не
+  в индексе, цитирований быть не может. Узкое место — crawl budget/авторитет (Bing не видит
+  бэклинков), а не разметка или контент. Ожидание: crawl — дни-недели после отправок,
+  первые AI-цитаты — обычно недели после индексации.
+
 ### План на завтра — 2026-12-02
 
 1. Проверить GSC: `sitemaps` (submitted/indexed), URL Inspection по `/en/best/` и
    локалям; зафиксировать первые crawl.
 2. Bing Webmaster API: следующая партия (до 100/день), state 289.
-3. Yandex: повторить add-sitemap/recrawl, когда закончится read-only обслуживание.
-4. Сверить live SHA после коммита и повторного деплоя.
-5. Снять GSC/GA4 метрики за 28d и обновить отчёт.
+3. Bing: проверить crawl по `en.xml`/`ru.xml` и Site Explorer; при появлении новых
+   indexed URL — зафиксировать. URL Inspection quota сбросится — Request indexing для
+   `/en/queue-management` и `/en/`.
+4. Yandex: повторить add-sitemap/recrawl, когда закончится read-only обслуживание.
+5. Сверить live SHA после коммита и повторного деплоя.
+6. Снять GSC/GA4 метрики за 28d и обновить отчёт.
+7. **Authority (главный рычаг для Bing):** закрыть cross-publish Capterra/GetApp/Software
+   Advice, проверить AlternativeTo, решить BetaList до 18:15 UTC 02.12; добавить 2–3
+   self-serve каталога; подготовить Wikidata-item (нужны независимые источники); просить
+   отзывы у первых пользователей.
+8. **AI-контент:** страницы-сравнения (Waitwhile/Qminder) — именно их цитируют AI-ответы;
+   answer-first и FAQ уже есть на P0.
 
 ## Сегодня — 2026-11-30
 
@@ -132,3 +168,4 @@
 |---|---:|---:|---:|---:|---|---|---|
 | 2026-11-29 | 171 | 0 | 14 | 0 | NOT_LOADED | API Owner + sitemap 204; Bing bulk 89 URL; Yandex UI recrawl 50 URL; deploy live; IndexNow 369 URL accepted | Bing next 89; Yandex next 50; Site Explorer 24–72h; AI Performance; prompt-set; comparison |
 | 2026-11-30 | 171 | 0 | 14 | 0 | NOT_LOADED | Bing API 189/189 cumulative + state; Yandex 50 processed + 50 queued; DataEase/country analysis; 2027 guides live + GSC Request indexing 6 / IndexNow Bing+Yandex 6; sameAs deployed | Bing reset batch; Yandex next 50; reviews/case studies; 2027 crawl check; beachhead; prompt-set |
+| 2026-12-01 | 171 | 0 | 14 | 0 | NOT_LOADED | Deploy `b1d227e0`/`2cf83569` (best hub in sitemaps, 1730 URL); GSC sitemap resubmit + Indexing API 18; IndexNow 1730 (Bing/Yandex 200); Bing API 100 URL; Yandex still read-only. AI Performance recheck: 0 citations, 0/0 impressions; 3 indexed/3 excluded; backlinks «No data»; en/ru/index sitemaps resubmitted; tech checks clean | Bing next 100; request indexing queue/core; authority/backlinks + Wikidata; comparison pages; BetaList decision |
