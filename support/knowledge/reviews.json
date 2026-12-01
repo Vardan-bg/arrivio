@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "c75644e307e7fed8d0063647c2559c6f5f80daf5d94b23567aefd2ff2c1c0815",
-    "note": "Reviewed: AI connections now use a stable slug, so multiple rows per provider (for example two OpenCode Go models) are supported and tried independently; single-connection behavior is unchanged."
+    "revision": "68f8a8ea9d2d97596a90623c90ed94ffe761ad3de35000e2a392b86a7aa10b90",
+    "note": "SEO deploy prep: buildLocaleEntries now resolves trailing-slash marketing routes (e.g. /best/) to the indexable catalog key so each locale lists the /best/ hub with its canonical URL in the sitemap instead of dropping it (the discovery audit flagged 42 indexable_missing_from_sitemap issues). Added a regression test. No support workflow, signed-in flow or backend behavior changed."
   }
 }

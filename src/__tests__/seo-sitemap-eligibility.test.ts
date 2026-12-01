@@ -112,4 +112,22 @@ describe('sitemap entity eligibility', () => {
       'status,visibility,is_indexable',
     );
   });
+
+  it('lists a trailing-slash marketing hub in the sitemap with its canonical URL', async () => {
+    const read = jest.fn(async (table: string) =>
+      table === 'static_route_indexing'
+        ? [{ route_id: 'static:/best/', is_indexable: true, updated_at: '2026-01-01' }]
+        : [],
+    );
+    const meta = await indexableMeta(read);
+    const entries = buildLocaleEntries(
+      new Map([['en', new Set(['/best', '/best/queue-management-2027'])]]),
+      meta,
+      'en',
+    );
+    const locs: string[] = entries.get('en')!.map((url: { loc: string }) => url.loc);
+
+    expect(locs.some((loc) => loc.endsWith('/en/best/'))).toBe(true);
+    expect(locs.filter((loc) => loc.endsWith('/en/best/'))).toHaveLength(1);
+  });
 });

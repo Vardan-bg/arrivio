@@ -449,16 +449,26 @@ export function buildLocaleEntries(byLocale, indexable, defaultLocale) {
   for (const locale of locales) {
     const urls = [];
     for (const path of [...byLocale.get(locale)].sort()) {
-      if (!indexable.has(path) || /^\/browse\/org(?:\/|$)/.test(path)) continue;
-      const englishOnly = ENGLISH_ONLY_PATHS.has(path);
+      // Marketing routes with a trailing slash (e.g. `/best/`) are exported as
+      // `<locale>/best/index.html`, so the dist scan yields `/best` while the
+      // indexable catalog uses `/best/`. Resolve to the catalog key so the hub
+      // is listed with its canonical trailing-slash URL instead of being
+      // dropped from the sitemap.
+      const indexablePath = indexable.has(path)
+        ? path
+        : indexable.has(`${path}/`)
+          ? `${path}/`
+          : null;
+      if (!indexablePath || /^\/browse\/org(?:\/|$)/.test(path)) continue;
+      const englishOnly = ENGLISH_ONLY_PATHS.has(indexablePath);
       if (englishOnly && locale !== defaultLocale) continue;
-      const meta = indexable.get(path) ?? {};
+      const meta = indexable.get(indexablePath) ?? {};
       const present = locales.filter((code) => byLocale.get(code).has(path));
       urls.push({
-        loc: localized(locale, path),
+        loc: localized(locale, indexablePath),
         lastmod: meta.lastmod ?? undefined,
         images: meta.images ?? [],
-        alternates: englishOnly ? [] : alternates(present, path, defaultLocale),
+        alternates: englishOnly ? [] : alternates(present, indexablePath, defaultLocale),
       });
     }
     entries.set(locale, urls);

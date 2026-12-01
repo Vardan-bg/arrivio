@@ -3,6 +3,41 @@
 > Обновляется при каждом «start seo mode». Вверху — отчёт за сегодня и план на завтра.
 > Ниже — краткая история. Полный плейбук: [SEO_MODE.md](SEO_MODE.md).
 
+## Сегодня — 2026-12-01
+
+### Сделано
+
+- **Production deploy:** `npm run build:web:prod` → Cloudflare Pages `attndio`, deploy
+  `https://c65e006c.attndio.pages.dev`, commit `b1d227e0` (рабочее дерево с sitemap-fix).
+  42 локали, 3469 файлов, 1730 URL в 42 sitemap'ах; artifact audit — 0 issues.
+- **Лендинги Best of 2027:** queueapp.us подан как живой mid-market queue+ticketing
+  (без «offline/historical»), pricing attnd.io — `Free plan; paid tiers`, таблицы
+  переносят текст без горизонтального скролла, FAQ про установку приложения уточнён
+  (приложение опционально: сканирование, push-уведомления). Live-проверка: en/ru
+  статьи 200, локализованный контент и canonical на месте.
+- **Sitemap hub fix:** `/best/` был indexable, но отсутствовал в 42 sitemap'ах
+  (`indexable_missing_from_sitemap`). `buildLocaleEntries` резолвит trailing-slash
+  маршруты в indexable-ключ; hub теперь в каждой локали с canonical `/xx/best/`.
+- **Google:** `sitemap.xml` переотправлен (`lastDownloaded` 2026-11-30 21:50 UTC,
+  0 errors/warnings); Indexing API — 18 URL (`URL_UPDATED` ok: en + ru + hy best-страницы).
+- **IndexNow:** 1730 URL приняты (`api.indexnow.org` 200; `yandex.com/indexnow`
+  200 `success:true`) — покрывает Bing, Yandex, Seznam, Naver и др.
+- **Bing Webmaster API:** после сброса квоты отправлены **100 URL** (`daily=0`,
+  `monthly=3000`; state 289). Остальное покрыто IndexNow (1730 URL).
+- **Yandex Webmaster:** подтверждён сбой **на стороне Яндекса** — «Сводка» и «Файлы
+  Sitemap» временно read-only («данные временно не обновляются»), поэтому API отдаёт
+  `HOST_NOT_LOADED` / 504 на add-sitemap. IndexNow для Yandex принят (1730 URL);
+  sitemap/recrawl повторить после восстановления сервиса.
+
+### План на завтра — 2026-12-02
+
+1. Проверить GSC: `sitemaps` (submitted/indexed), URL Inspection по `/en/best/` и
+   локалям; зафиксировать первые crawl.
+2. Bing Webmaster API: следующая партия (до 100/день), state 289.
+3. Yandex: повторить add-sitemap/recrawl, когда закончится read-only обслуживание.
+4. Сверить live SHA после коммита и повторного деплоя.
+5. Снять GSC/GA4 метрики за 28d и обновить отчёт.
+
 ## Сегодня — 2026-11-30
 
 ### Метрики
