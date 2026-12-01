@@ -26,8 +26,9 @@
   admin-тумблер. Остальные 40 строк экспортируются и есть в sitemap; вручную
   добавленных URL в sitemap нет — он генерируется на каждом билде.
 - **`/news` canonical:** `/en/news` отдаёт 308 на `/en/news/`, а canonical и sitemap
-  указывали на `/en/news`. Исправлено: news-страница, editorial-ключ sitemap и
-  admin-строка теперь используют `/news/` (миграция `20261201000400`).
+  указывали на `/en/news`. Исправлено: news-страница, editorial-ключ sitemap,
+  admin-строка и ссылка из home (editorial-feed) теперь используют `/news/`
+  (миграция `20261201000400`).
 - **Google:** `sitemap.xml` переотправлен (`lastDownloaded` 2026-11-30 21:50 UTC,
   0 errors/warnings); Indexing API — 18 URL (`URL_UPDATED` ok: en + ru + hy best-страницы).
 - **IndexNow:** 1730 URL приняты (`api.indexnow.org` 200; `yandex.com/indexnow`
