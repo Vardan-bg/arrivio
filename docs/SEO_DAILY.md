@@ -3,6 +3,70 @@
 > Обновляется при каждом «start seo mode». Вверху — отчёт за сегодня и план на завтра.
 > Ниже — краткая история. Полный плейбук: [SEO_MODE.md](SEO_MODE.md).
 
+## Сегодня — 2026-12-02
+
+### Метрики (срез 2026-12-01 20:30 UTC)
+
+- **GSC 28d (2026-11-03..11-30):** 212 показов, 0 кликов, средняя позиция 13.9.
+  Предыдущий срез — 171 показ; +41. Верхние запросы: `attnd` 49 (поз. 6.8),
+  `atnd` 15 (6.5), `attnd agency` 7 (6.1). Верхние страницы: `/en/` 59 (5.6),
+  `/en/how-it-works` 13 (4.9), `/en/browse/sports` 11 (3.1),
+  `/en/queue-management` 11 (21.7).
+- **GSC sitemap:** `sitemap.xml` скачан 2026-12-01 14:32 UTC, 0 ошибок/предупреждений,
+  1526 web-URL, indexed **0** (свойство ещё обрабатывается). URL Inspection:
+  `/en/`, `/en/queue-management`, `/en/best/`, `/en/best/appointment-booking-2027`,
+  `/ru/best/` — submitted and indexed; `/en/news/` — crawled, currently not indexed;
+  `/en/features/owner` — **URL is unknown to Google** при наличии sitemap, canonical и
+  `index,follow`.
+- **Bing:** на 20:30 UTC квота **0/day, 0/month** — декабрьский сброс ещё не применился;
+  новая партия не отправлена. Site Scan, Site Explorer и AI Performance не изменились.
+- **Яндекс:** host verified, но summary 404 `HOST_NOT_LOADED` на 20:33 UTC; read-only
+  инцидент продолжается, API-записи не выполнялись.
+
+### Сделано
+
+- **Live-аудит всех 50 EN-страниц из `sitemaps/en.xml`:** единственная проблема —
+  `/en/browse` с двумя H1 (route header `Browse` + `PublicShell`). Убран header title;
+  после deploy все 50 URL отдают 200, ровно один H1, `index,follow` и self-canonical.
+- **Production deploy:** `build:web:prod` → 3469 файлов, 1730 URL / 42 sitemap, 3319
+  локализованных HTML, entry 3,583,890 B (989,856 gzip); Cloudflare Pages
+  `https://78b5a13f.attndio.pages.dev`.
+- **Locale-аудит:** RU/ES/PT главные и коммерческие страницы локализованы; новые
+  строки 2027-гайдов и Personal/Business plan pages пока английские (fallback) —
+  нужна перегенерация и публикация локальных драфтов в админке.
+- **BetaList:** заявка не подтверждена; claim истекает **2026-12-02 18:15 UTC**,
+  требуется человеческое решение по плану/оплате. Не отправлял.
+
+### Блокеры и риски
+
+- Bing: партия после UTC-полуночи; без crawl/index дополнительный submit сам по себе
+  не даёт цитирований.
+- `/en/features/owner` не известен Google, `/en/news/` пока не проиндексирован.
+- RU/ES/PT: английские title/H1 на новых guide/plan страницах до публикации переводов.
+- Яндекс: `HOST_NOT_LOADED`, API read-only.
+- BetaList: дедлайн 2026-12-02 18:15 UTC.
+
+### Сразу после 00:00 UTC
+
+1. `node scripts/bing-submit.mjs` — следующая партия до 100 URL, начиная с `/best` и
+   пяти 2027-гайдов; проверить `GetUrlSubmissionQuota` и не дублировать state 289.
+2. GSC UI: Request indexing для `/en/features/owner` и `/en/news/`, если квота доступна.
+3. BetaList: принять решение до 18:15 UTC (claim + plan/payment) или отпустить.
+
+### План на завтра — 2026-12-03
+
+1. **Bing:** проверить crawl после новой партии, Site Scan и Site Explorer; при
+   появлении indexed URL зафиксировать. URL Inspection — только при доступной квоте.
+2. **GSC:** перепроверить sitemap indexed count и crawl `/en/features/owner`; если
+   остаётся unknown — усилить внутренние ссылки на plan-страницы.
+3. **Локали:** перегенерировать и опубликовать RU/ES/PT драфты для `best.*` и
+   `features.*`; проверить title/H1 на живых страницах.
+4. **Яндекс:** повторить add-sitemap/recrawl после восстановления; иначе — UI-очередь.
+5. **Authority:** cross-publish Capterra/GetApp/Software Advice, 2–3 self-serve
+   каталога, отзывы; Wikidata — только после независимых источников.
+6. **AI-контент:** сравнения Waitwhile/Qminder с answer-first и FAQ; следить за CTR
+   длинных 2027-заголовков.
+
 ## Сегодня — 2026-12-01
 
 ### Сделано
@@ -184,3 +248,4 @@
 | 2026-11-29 | 171 | 0 | 14 | 0 | NOT_LOADED | API Owner + sitemap 204; Bing bulk 89 URL; Yandex UI recrawl 50 URL; deploy live; IndexNow 369 URL accepted | Bing next 89; Yandex next 50; Site Explorer 24–72h; AI Performance; prompt-set; comparison |
 | 2026-11-30 | 171 | 0 | 14 | 0 | NOT_LOADED | Bing API 189/189 cumulative + state; Yandex 50 processed + 50 queued; DataEase/country analysis; 2027 guides live + GSC Request indexing 6 / IndexNow Bing+Yandex 6; sameAs deployed | Bing reset batch; Yandex next 50; reviews/case studies; 2027 crawl check; beachhead; prompt-set |
 | 2026-12-01 | 171 | 0 | 14 | 0 | NOT_LOADED | Deploy `b1d227e0`/`2cf83569` (best hub in sitemaps, 1730 URL); GSC sitemap resubmit + Indexing API 18; IndexNow 1730 (Bing/Yandex 200); Bing API 100 URL; Yandex still read-only. AI Performance recheck: 0 citations, 0/0 impressions; 3 indexed/3 excluded; backlinks «No data»; en/ru/index sitemaps resubmitted; tech checks clean | Bing next 100; request indexing queue/core; authority/backlinks + Wikidata; comparison pages; BetaList decision |
+| 2026-12-02 | 212 | 0 | 13.9 | 0 | NOT_LOADED | Live 50-URL EN audit; fixed `/browse` duplicate H1; deploy `78b5a13f`; GSC sitemap 0 indexed, features/owner unknown, news crawled-not-indexed; RU/ES/PT new-key fallback found; Bing quota not reset; Yandex still NOT_LOADED | Bing batch after UTC reset; GSC request indexing; RU/ES/PT locale regen; Yandex retry; BetaList before 18:15 UTC |

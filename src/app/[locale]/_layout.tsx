@@ -107,7 +107,7 @@ export default function LocaleLayout() {
         >
           {/* No header title: React Navigation renders an empty <h1> otherwise. */}
           <Stack.Screen name="index" options={{ headerTitle: () => null }} />
-          <Stack.Screen name="browse" options={{ title: 'Browse' }} />
+          <Stack.Screen name="browse" options={{ headerTitle: () => null }} />
           <Stack.Screen name="queue-management" options={{ headerShown: false }} />
           <Stack.Screen name="appointment-booking" options={{ headerShown: false }} />
           <Stack.Screen name="event-registration" options={{ headerShown: false }} />

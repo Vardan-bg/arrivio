@@ -28,6 +28,14 @@ describe('public route SEO coverage', () => {
     expect(layout).not.toMatch(/>attnd\.io</);
   });
 
+  it('hides the stack header title on the public browse hub', () => {
+    const layout = readFileSync(join(LOCALE_DIR, '_layout.tsx'), 'utf8');
+    expect(layout).toContain(
+      '<Stack.Screen name="browse" options={{ headerTitle: () => null }} />',
+    );
+    expect(layout).not.toContain('<Stack.Screen name="browse" options={{ title:');
+  });
+
   it('every public dynamic route exports generateStaticParams', () => {
     for (const rel of SEO_PAGES) {
       const src = readFileSync(join(LOCALE_DIR, ...rel.split('/')), 'utf8');

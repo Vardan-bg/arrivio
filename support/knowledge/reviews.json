@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "deef5df47e3b6401f968f17c255bcd83c23ce264b81160620a5d3d303a50d2fb",
-    "note": "Reviewed: final legal hub H1 and heading hierarchy changes; no support workflow behavior changed."
+    "revision": "483ed868e20029da87cf4f08aeeb7bba48bb762c7ba125b2ebac5b5ed5f86400",
+    "note": "Reviewed the layout diff: only the public /browse stack header title is removed to eliminate a duplicate H1. No user action, navigation, or documented guide workflow changes; SEO/accessibility chrome only."
   }
 }
