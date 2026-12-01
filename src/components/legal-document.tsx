@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { AttndioLogo } from '@/components/attndio-logo';
+import { Heading } from '@/components/heading';
 import { PublicLink } from '@/components/public-link';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
@@ -73,12 +74,14 @@ export function LegalDocument({ id }: { id: LegalDocumentId }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title }} />
+      <Stack.Screen options={{ headerTitle: () => null }} />
       <SeoHead meta={seo} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
           <AttndioLogo size={56} gradient />
-          <ThemedText type="title">{title}</ThemedText>
+          <Heading level={1} type="title">
+            {title}
+          </Heading>
           <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
             {summary}
           </ThemedText>

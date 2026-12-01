@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Building2 from 'lucide-react-native/icons/building';
 import ArrowRight from 'lucide-react-native/icons/arrow-right';
 import { EntityCover } from '@/components/entity-cover';
+import { Heading } from '@/components/heading';
 import { PublicLink } from '@/components/public-link';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -41,9 +42,9 @@ export function OrganizationProfile({ org, locale }: { org: PublicOrganization; 
             <ThemedText type="small" themeColor="textSecondary">
               {t('publicOrganization.label')}
             </ThemedText>
-            <ThemedText accessibilityRole="header" type="subtitle">
+            <Heading level={1} type="subtitle">
               {text.name}
-            </ThemedText>
+            </Heading>
             {category && (
               <ThemedText type="small" themeColor="textSecondary">
                 {t(category.labelKey)}
@@ -56,9 +57,9 @@ export function OrganizationProfile({ org, locale }: { org: PublicOrganization; 
         ) : null}
       </View>
       <View style={styles.section}>
-        <ThemedText accessibilityRole="header" type="subtitle">
+        <Heading level={2} type="subtitle">
           {t('publicOrganization.offerings')}
-        </ThemedText>
+        </Heading>
         <ThemedText themeColor="textSecondary">{t('publicOrganization.chooseOffering')}</ThemedText>
         {offerings.length ? (
           <View testID="organization-offerings" style={styles.grid}>
@@ -87,9 +88,9 @@ export function OrganizationProfile({ org, locale }: { org: PublicOrganization; 
                         <ThemedText type="small" themeColor="textSecondary">
                           {t('publicOrganization.service')}
                         </ThemedText>
-                        <ThemedText accessibilityRole="header" type="smallBold">
+                        <Heading level={3} type="smallBold">
                           {content.name}
-                        </ThemedText>
+                        </Heading>
                         {content.description ? (
                           <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
                             {content.description}

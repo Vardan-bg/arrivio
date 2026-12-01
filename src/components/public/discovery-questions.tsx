@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import CircleQuestionMark from 'lucide-react-native/icons/circle-question-mark';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { Heading } from '@/components/heading';
 import { ThemedText } from '@/components/themed-text';
 import { SeoData } from '@/components/seo-head';
 import { Spacing } from '@/constants/theme';
@@ -100,18 +101,18 @@ export function DiscoveryAnswerList({ answers }: { answers: DiscoveryAnswer[] })
     <View testID="discovery-questions" style={{ gap: Spacing.two }}>
       <View style={styles.heading}>
         <CircleQuestionMark size={22} color={theme.primary} />
-        <ThemedText accessibilityRole="header" type="subtitle" style={{ flexShrink: 1 }}>
+        <Heading level={2} type="subtitle" style={{ flexShrink: 1 }}>
           {t('discoverability.publicQuestions')}
-        </ThemedText>
+        </Heading>
       </View>
       {answers.map((answer, index) => (
         <View
           key={answer.key}
           style={[styles.answer, { borderColor: theme.border }, index > 0 && styles.divider]}
         >
-          <ThemedText accessibilityRole="header" type="smallBold">
+          <Heading level={3} type="smallBold">
             {answer.question}
-          </ThemedText>
+          </Heading>
           <AnswerValue answer={answer} />
         </View>
       ))}

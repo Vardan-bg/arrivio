@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { AttndioLogo } from '@/components/attndio-logo';
+import { Heading } from '@/components/heading';
 import { PublicLink } from '@/components/public-link';
 import { SeoHead } from '@/components/seo-head';
 import { ThemedText } from '@/components/themed-text';
@@ -54,7 +55,9 @@ export default function LegalHubScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
           <AttndioLogo size={64} gradient />
-          <ThemedText type="title">{title}</ThemedText>
+          <Heading level={1} type="title">
+            {title}
+          </Heading>
           <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
             {summary}
           </ThemedText>

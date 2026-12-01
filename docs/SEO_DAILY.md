@@ -7,6 +7,11 @@
 
 ### Сделано
 
+- **SEO page audit (title / H1 / content vs search intent):** проверены все EN-страницы
+  из `sitemaps/en.xml`. Убраны дубли/пустые H1 (best-гайды, browse-категории, news,
+  org/queue/event, legal), plan-страницы получили точные H1/title, event «Date and time»
+  стал H2. Полный разбор: [SEO_PAGE_AUDIT.md](SEO_PAGE_AUDIT.md). Live-проверка после
+  deploy: один осмысленный H1 на каждой проверенной странице.
 - **Production deploy:** `npm run build:web:prod` → Cloudflare Pages `attndio`, deploy
   `https://c65e006c.attndio.pages.dev`, commit `b1d227e0` (рабочее дерево с sitemap-fix).
   42 локали, 3469 файлов, 1730 URL в 42 sitemap'ах; artifact audit — 0 issues.
@@ -79,6 +84,8 @@
    Advice, проверить AlternativeTo, решить BetaList до 18:15 UTC 02.12; добавить 2–3
    self-serve каталога; подготовить Wikidata-item (нужны независимые источники); просить
    отзывы у первых пользователей.
+8. **Intent/H1 аудит локалей:** EN закрыт; проверить RU и 2–3 top-locale страницы
+   (best-гайды, plan-страницы) на соответствие переведённых title/H1 запросу.
 8. **AI-контент:** страницы-сравнения (Waitwhile/Qminder) — именно их цитируют AI-ответы;
    answer-first и FAQ уже есть на P0.
 

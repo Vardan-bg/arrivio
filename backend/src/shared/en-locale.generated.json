@@ -1419,6 +1419,8 @@
     },
     "consumer": {
       "title": "Personal",
+      "h1": "Personal plan features",
+      "seoTitle": "Personal Plan Features — Reminders & Freed-Slot Alerts",
       "intro": "For you as a customer, everywhere on the platform.",
       "seoDescription": "attnd.io Personal: get 'time to leave' reminders and claim a freed slot before anyone else.",
       "reminders": {
@@ -1440,6 +1442,8 @@
     },
     "owner": {
       "title": "Business",
+      "h1": "Business plan features",
+      "seoTitle": "Business Plan Features — Queues, Analytics & Team Tools",
       "intro": "For organizations that run queues and events.",
       "seoDescription": "attnd.io Business: unlimited queues, attendance analytics and funnel, post-event feedback, next-event invitations, signed webhooks, website embeds, and team and operator tools.",
       "unlimitedQueues": {

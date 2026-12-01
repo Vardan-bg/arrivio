@@ -53,7 +53,7 @@ export default function FeaturesKindScreen() {
     entity: {
       kind: 'static',
       path: `/features/${k}`,
-      name: t(`features.${k}.title`),
+      name: t(`features.${k}.seoTitle`),
       description: t(`features.${k}.seoDescription`),
     },
     locale,
@@ -68,7 +68,7 @@ export default function FeaturesKindScreen() {
         <View style={styles.hero}>
           <AttndioLogo size={72} gradient />
           <Heading level={1} type="title">
-            {t(`features.${k}.title`)}
+            {t(`features.${k}.h1`)}
           </Heading>
           <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
             {t(`features.${k}.intro`)}

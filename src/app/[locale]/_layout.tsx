@@ -121,16 +121,25 @@ export default function LocaleLayout() {
           <Stack.Screen name="features" options={{ headerTitle: () => null }} />
           <Stack.Screen name="features/[kind]" options={{ headerTitle: () => null }} />
           <Stack.Screen name="browse/search" options={{ title: '' }} />
-          <Stack.Screen name="browse/[category]" options={{ title: '' }} />
+          <Stack.Screen name="browse/[category]" options={{ headerTitle: () => null }} />
           <Stack.Screen name="browse/org/[id]" options={{ title: '' }} />
-          <Stack.Screen name="org/[id]" options={{ title: '' }} />
-          <Stack.Screen name="queues/[id]" options={{ title: '' }} />
-          <Stack.Screen name="queues/[id]/book" options={{ title: '' }} />
-          <Stack.Screen name="queues/[id]/watch" options={{ title: '' }} />
-          <Stack.Screen name="events/[id]" options={{ title: '' }} />
+          <Stack.Screen name="org/[id]" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="queues/[id]" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="queues/[id]/book" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="queues/[id]/watch" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="events/[id]" options={{ headerTitle: () => null }} />
           <Stack.Screen name="embed/event" options={{ headerShown: false }} />
-          <Stack.Screen name="news/index" options={{ title: '' }} />
-          <Stack.Screen name="news/[id]" options={{ title: '' }} />
+          <Stack.Screen name="news/index" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="news/[id]" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="best/index" options={{ headerShown: false }} />
+          <Stack.Screen name="best/[slug]" options={{ headerShown: false }} />
+          <Stack.Screen name="legal/index" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="legal/privacy" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="legal/terms" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="legal/cookies" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="legal/registration" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="legal/subscriptions" options={{ headerTitle: () => null }} />
+          <Stack.Screen name="legal/account-deletion" options={{ headerTitle: () => null }} />
           {/* Private group keeps its own header; hide this outer one to avoid two. */}
           <Stack.Screen name="(app)" options={{ headerShown: false }} />
           {/* Auth + technical routes manage their own chrome. */}

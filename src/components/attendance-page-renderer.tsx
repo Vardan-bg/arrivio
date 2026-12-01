@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { PageCoverImage } from '@/components/page-cover-image';
+import { Heading } from '@/components/heading';
 import { ThemedText } from '@/components/themed-text';
 import { DiscoveryAnswerList } from '@/components/public/discovery-questions';
 import { attendancePageAnswers } from '@/lib/attendance-page-faq';
@@ -98,9 +99,9 @@ export function AttendancePageRenderer({
       case 'event-details':
         return (
           <>
-            <ThemedText accessibilityRole="header" type="smallBold">
+            <Heading level={2} type="smallBold">
               {t('attendancePage.when')}
-            </ThemedText>
+            </Heading>
             <ThemedText>
               {attendanceTimeRange(context, locale) ?? t('attendancePage.noDate')}
             </ThemedText>

@@ -1,0 +1,74 @@
+# SEO page audit — title, H1, content and search intent
+
+Date: 2026-11-30. Scope: indexable English public pages in `sitemaps/en.xml`.
+Question: does each page's title, H1 and content match what a customer would search,
+and is the page's purpose clear enough to win the click?
+
+## Fixed in this pass
+
+- **Best 2027 guides:** the stack header rendered a second, route-name H1
+  (`best/[slug]`, `best/index`) above the real article H1. Registered both routes in
+  the locale layout with `headerShown: false`; each page now has one meaningful H1
+  (for example `Best queue management apps for 2027`).
+- **Browse categories:** the stack header produced an empty H1 and the category name was
+  a non-heading `ThemedText`. Hid the header title, promoted the category name to the
+  single H1 (`Food & Drink`, `Health & Wellness`, ...).
+- **News:** removed the empty stack-header H1; the editorial page keeps its `Events` H1.
+- **Entity pages (org / queue / event):** removed the empty stack-header H1 and changed the
+  shared FAQ/section headings from implicit H1s to H2/H3; the entity name remains the only
+  H1. Event `Date and time` is now H2.
+- **Legal pages:** removed the route-name H1 (`legal/privacy`) and promoted the visible
+  document title to H1; the legal hub now has an H1 too.
+- **Personal / Business plan pages:** titles and H1s changed from the generic `Personal` /
+  `Business` to `Personal plan features — Reminders & Freed-Slot Alerts` /
+  `Business plan features — Queues, Analytics & Team Tools`.
+
+## Page-by-page verdict
+
+| Page | Title / H1 intent | Verdict |
+|---|---|---|
+| `/en/` | Queues, bookings and event registration; free to start. Content mixes product marketing with local discovery feed. | **Mixed but workable.** Title/H1 target organizers; feed serves customers. Do not force one intent without a product decision. |
+| `/en/queue-management` | Free queue management app, live monitoring, online queue system. | **Strong.** Title, H1, FAQ and CTA match commercial search intent. |
+| `/en/appointment-booking` | Free appointment booking app, services, time slots, staff. | **Strong.** Commercial intent and content match. |
+| `/en/event-registration` | Free event registration, QR check-in, capacity, waitlist. | **Strong.** Commercial intent and content match. |
+| `/en/pricing` | Pricing for free queue, booking and event app. | **Strong.** Purchase-comparison intent; plans and CTA align. |
+| `/en/solutions` | Queue, booking and event solutions by use case. | **Good.** Hub intent clear; industry spokes carry the commercial queries. |
+| `/en/solutions/healthcare` | Queue and appointment app for clinics. | **Strong.** Industry search intent and content match. |
+| `/en/solutions/beauty` | Queue and booking app for salons and barbershops. | **Strong.** |
+| `/en/solutions/restaurants` | Restaurant waitlist and queue app. | **Strong.** |
+| `/en/solutions/retail` | Retail queue and service desk app. | **Strong.** |
+| `/en/solutions/government` | Queue and appointment app for public services. | **Strong.** |
+| `/en/features` | Subscription features for Personal and Business plans. | **Accurate but secondary.** Plan-detail intent, not core product search; hub is fine, spokes now have stronger titles. |
+| `/en/features/consumer` | Personal plan features: reminders and freed-slot alerts. | **Fixed.** H1/title now describe the plan, not just “Personal”. |
+| `/en/features/owner` | Business plan features: queues, analytics and team tools. | **Fixed.** H1/title now describe the plan, not just “Business”. |
+| `/en/how-it-works` | How attnd.io works; roles, flow, no terminal. | **Brand/informational.** Matches a brand-aware visitor; not a first-touch commercial query. Could later add a non-brand “how online queues work” article. |
+| `/en/about` | About attnd.io, queues, bookings and events. | **Good.** Brand/trust intent. |
+| `/en/download` | Get attnd.io for Android. | **Accurate.** Page is Android-only by product reality (`iOS is coming later`); do not claim iOS. |
+| `/en/browse` + category pages | Browse local services and events by category. | **Fixed H1s.** Category pages now have one H1; discovery intent matches the feed. Inventory depth is the remaining constraint. |
+| `/en/best/` and 5 guides | 2027 buyer’s guides, comparisons and alternatives. | **Strong after H1 fix.** Commercial comparison intent; table, FAQ and CTA align. Titles are long but keyword-first; monitor CTR. |
+| `/en/news/` | Events; independent editorial introduction. | **Good after H1 fix.** Editorial intent, not acquisition; keep it out of the main product funnel. |
+| Org / queue / event entity pages | Entity name, services, date/venue, FAQ. | **Fixed heading hierarchy.** Content matches local discovery/transaction intent; unique inventory copy is the main quality lever. |
+| Legal pages | Document title (privacy, terms, etc.). | **Fixed H1s.** Informational/trust pages, not acquisition; canonical English only. |
+
+## Remaining decisions (not changed)
+
+- **Home intent is deliberately split.** The title sells the product; the page also
+  exposes local events/services. Changing it is a product/positioning decision, not a
+  title tweak.
+- **`/features` is plan detail, not a feature catalogue.** If we want to chase
+  “queue app features” searches, build a separate product-features page; don’t overload
+  the subscription hub.
+- **Entity pages win on inventory depth.** Titles and H1s are now clean; the next gain is
+  unique, localized org/queue/event copy and real bookings, not more heading edits.
+- **Best-guide CTR watch.** Titles are keyword-rich but long; after indexing, compare CTR
+  at positions 1–10 and shorten only if the snippet truncates badly.
+
+## Verification
+
+- Static export: `/en/best/*`, `/en/browse/food`, `/en/news/`, org/queue/event, legal and
+  plan pages now expose exactly one H1 (the event page: H1 event name + H2 date).
+- Focused tests: `public-routes`, `seo-generator`, `organization-profile`,
+  `discovery-content`, `entity-seo`, `legal-pages`, `attendance-page-renderer`.
+- Build: `npm run build:web` and production Pages deploy completed. Live checks on
+  `/en/best/queue-management-2027`, `/en/browse/food`, `/en/org/...`, `/en/events/...`,
+  `/en/legal/privacy` and `/en/features/owner` show exactly one H1 each.

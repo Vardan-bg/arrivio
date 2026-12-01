@@ -10,6 +10,7 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { EventCard } from '@/components/event-card';
 import { Button } from '@/components/button';
 import { EntityCover } from '@/components/entity-cover';
+import { Heading } from '@/components/heading';
 import { PublicLink } from '@/components/public-link';
 import { PublicNav } from '@/components/public/public-nav';
 import { RefreshableFlatList } from '@/components/refreshable';
@@ -148,7 +149,9 @@ export default function CategoryOrgsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: t('browse.title'), headerBackTitle: t('common.back') }} />
+      <Stack.Screen
+        options={{ headerTitle: () => null, headerBackTitle: t('common.back') }}
+      />
       <SeoHead meta={seoMeta} />
       {initialFeed ? (
         <SeoData cacheKey={`category:${category}:${locale}`} data={initialFeed} />
@@ -158,7 +161,9 @@ export default function CategoryOrgsScreen() {
         <View style={styles.headingRow}>
           <EntityCover category={category} size="sm" style={styles.categoryCover} />
           <View style={styles.headingText}>
-            <ThemedText type="subtitle">{title}</ThemedText>
+            <Heading level={1} type="subtitle">
+              {title}
+            </Heading>
             <ThemedText type="small" themeColor="textSecondary">
               {countryCode
                 ? t('browse.categoryCountryHint', {
