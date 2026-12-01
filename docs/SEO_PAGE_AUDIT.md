@@ -82,7 +82,7 @@ and is the page's purpose clear enough to win the click?
   plan pages now expose exactly one H1 (the event page: H1 event name + H2 date).
 - Live sweep 2026-12-02: all 50 URLs in `sitemaps/en.xml` returned 200 with exactly one
   H1, indexable robots and a self-canonical. `/en/browse` was the last duplicate-H1 page
-  and is fixed; production deploy `https://285356ec.attndio.pages.dev`.
+  and is fixed; production deploy `https://f31699ab.attndio.pages.dev`.
 - Full export audit: 1730/1730 sitemap URLs have a matching HTML file, one H1,
   self-canonical and `index,follow`; 0 missing or mismatched.
 - Locale audit: 205 live key pages (41 locales × home, queue-management, both plan pages
