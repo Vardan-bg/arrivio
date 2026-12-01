@@ -28,21 +28,29 @@
 - **Live-аудит всех 50 EN-страниц из `sitemaps/en.xml`:** единственная проблема —
   `/en/browse` с двумя H1 (route header `Browse` + `PublicShell`). Убран header title;
   после deploy все 50 URL отдают 200, ровно один H1, `index,follow` и self-canonical.
-- **Production deploy:** `build:web:prod` → 3469 файлов, 1730 URL / 42 sitemap, 3319
-  локализованных HTML, entry 3,583,890 B (989,856 gzip); Cloudflare Pages
-  `https://78b5a13f.attndio.pages.dev`.
-- **Locale-аудит:** RU/ES/PT главные и коммерческие страницы локализованы; новые
-  строки 2027-гайдов и Personal/Business plan pages пока английские (fallback) —
-  нужна перегенерация и публикация локальных драфтов в админке.
-- **BetaList:** заявка не подтверждена; claim истекает **2026-12-02 18:15 UTC**,
-  требуется человеческое решение по плану/оплате. Не отправлял.
+- **Production deploy:** финальный `build:web:prod` → 3469 файлов, 1730 URL / 42 sitemap,
+  3319 локализованных HTML, entry 3,584,395 B (990,023 gzip); Cloudflare Pages
+  `https://285356ec.attndio.pages.dev`.
+- **Локали — опубликованные переводы подхвачены:** после пересборки 2027-гайды и
+  plan-страницы отдают локализованные title/H1. Live-аудит 205 ключевых страниц
+  (41 локаль × 5 маршрутов): **0 English fallback, 0 структурных ошибок**.
+  Для четырёх точных plan-строк (`features.owner.h1/seoTitle`,
+  `features.consumer.h1/seoTitle`) в локалях пока нет опубликованных значений;
+  страницы используют локализованный fallback «Business/Personal — функции подписки».
+  После публикации этих строк они автоматически заменятся на более точные.
+- **Legal hub canonical:** `/en/legal` отдавал 308 на `/en/legal/`, а sitemap/canonical
+  указывали на URL без слеша. Теперь canonical, sitemap, внутренние ссылки и
+  `_redirects` ведут на `/en/legal/`; en-sitemap содержит ровно этот URL.
+- **Полный sitemap-аудит:** 1730/1730 экспортированных URL — 200-файл, один H1,
+  self-canonical, `index,follow`; 0 missing/mismatch.
 
 ### Блокеры и риски
 
 - Bing: партия после UTC-полуночи; без crawl/index дополнительный submit сам по себе
   не даёт цитирований.
 - `/en/features/owner` не известен Google, `/en/news/` пока не проиндексирован.
-- RU/ES/PT: английские title/H1 на новых guide/plan страницах до публикации переводов.
+- Локали: 2027-гайды и plan-страницы уже локализованы; точные 4 plan-строки
+  (`features.*.h1/seoTitle`) пока заменяются локализованным fallback-заголовком.
 - Яндекс: `HOST_NOT_LOADED`, API read-only.
 - BetaList: дедлайн 2026-12-02 18:15 UTC.
 
@@ -59,8 +67,9 @@
    появлении indexed URL зафиксировать. URL Inspection — только при доступной квоте.
 2. **GSC:** перепроверить sitemap indexed count и crawl `/en/features/owner`; если
    остаётся unknown — усилить внутренние ссылки на plan-страницы.
-3. **Локали:** перегенерировать и опубликовать RU/ES/PT драфты для `best.*` и
-   `features.*`; проверить title/H1 на живых страницах.
+3. **Локали:** 2027-гайды и plan-страницы уже локализованы; при наличии возможности
+   опубликовать точные `features.owner/consumer.h1` + `seoTitle`, чтобы заменить
+   локализованный fallback на более точные заголовки.
 4. **Яндекс:** повторить add-sitemap/recrawl после восстановления; иначе — UI-очередь.
 5. **Authority:** cross-publish Capterra/GetApp/Software Advice, 2–3 self-serve
    каталога, отзывы; Wikidata — только после независимых источников.
@@ -248,4 +257,4 @@
 | 2026-11-29 | 171 | 0 | 14 | 0 | NOT_LOADED | API Owner + sitemap 204; Bing bulk 89 URL; Yandex UI recrawl 50 URL; deploy live; IndexNow 369 URL accepted | Bing next 89; Yandex next 50; Site Explorer 24–72h; AI Performance; prompt-set; comparison |
 | 2026-11-30 | 171 | 0 | 14 | 0 | NOT_LOADED | Bing API 189/189 cumulative + state; Yandex 50 processed + 50 queued; DataEase/country analysis; 2027 guides live + GSC Request indexing 6 / IndexNow Bing+Yandex 6; sameAs deployed | Bing reset batch; Yandex next 50; reviews/case studies; 2027 crawl check; beachhead; prompt-set |
 | 2026-12-01 | 171 | 0 | 14 | 0 | NOT_LOADED | Deploy `b1d227e0`/`2cf83569` (best hub in sitemaps, 1730 URL); GSC sitemap resubmit + Indexing API 18; IndexNow 1730 (Bing/Yandex 200); Bing API 100 URL; Yandex still read-only. AI Performance recheck: 0 citations, 0/0 impressions; 3 indexed/3 excluded; backlinks «No data»; en/ru/index sitemaps resubmitted; tech checks clean | Bing next 100; request indexing queue/core; authority/backlinks + Wikidata; comparison pages; BetaList decision |
-| 2026-12-02 | 212 | 0 | 13.9 | 0 | NOT_LOADED | Live 50-URL EN audit; fixed `/browse` duplicate H1; deploy `78b5a13f`; GSC sitemap 0 indexed, features/owner unknown, news crawled-not-indexed; RU/ES/PT new-key fallback found; Bing quota not reset; Yandex still NOT_LOADED | Bing batch after UTC reset; GSC request indexing; RU/ES/PT locale regen; Yandex retry; BetaList before 18:15 UTC |
+| 2026-12-02 | 212 | 0 | 13.9 | 0 | NOT_LOADED | Live 50-URL EN audit; fixed `/browse` duplicate H1; full 1730-URL sitemap audit 0 issues; legal hub canonical `/legal/`; rebuilt after published translations; 205 live locale pages 0 fallback; deploy `285356ec`; GSC sitemap 0 indexed, features/owner unknown, news crawled-not-indexed; Bing quota not reset; Yandex still NOT_LOADED | Bing batch after UTC reset; GSC request indexing; publish exact plan strings; Yandex retry; BetaList before 18:15 UTC |

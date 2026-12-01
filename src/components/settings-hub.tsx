@@ -259,7 +259,7 @@ export function SettingsHub({ mode }: { mode: HubMode }) {
       <View style={styles.section}>
         <SectionTitle>{t('settingsHub.more')}</SectionTitle>
         <HubRow icon={Info} label={t('features.title')} href={lhref('/features')} />
-        <HubRow icon={Scale} label={t('legal.title')} href={lhref('/legal')} />
+        <HubRow icon={Scale} label={t('legal.title')} href={lhref('/legal/')} />
         {profile?.is_admin && (
           <HubRow
             icon={ShieldCheck}

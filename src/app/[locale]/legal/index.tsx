@@ -39,7 +39,7 @@ export default function LegalHubScreen() {
   const seo = generateSeo({
     entity: {
       kind: 'static',
-      path: '/legal',
+      path: '/legal/',
       name: title,
       description: summary,
       englishOnly: true,

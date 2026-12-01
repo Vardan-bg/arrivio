@@ -116,6 +116,12 @@ describe('public route SEO coverage', () => {
     expect(firstRule).toBe('/ /en/ 301');
   });
 
+  it('redirects locale-less legal and news to their final trailing-slash URLs', () => {
+    const redirects = readFileSync(join(process.cwd(), 'public', '_redirects'), 'utf8');
+    expect(redirects).toContain('/legal /en/legal/ 308');
+    expect(redirects).toContain('/news /en/news/ 308');
+  });
+
   it('the locale layout pre-renders the build-resolved language set', () => {
     const src = readFileSync(join(LOCALE_DIR, '_layout.tsx'), 'utf8');
     expect(src).toMatch(/generateStaticParams/);

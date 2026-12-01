@@ -233,14 +233,14 @@ describe('generate-web-seo', () => {
     const entries = buildLocaleEntries(
       byLocale,
       new Map([
-        ['/legal', {}],
+        ['/legal/', {}],
         ['/legal/privacy', {}],
       ]),
       'en',
     );
     expect(entries.get('hy')).toHaveLength(0);
     expect(entries.get('en')!.map((u: { loc: string }) => u.loc).sort()).toEqual([
-      `${SITE}/en/legal`,
+      `${SITE}/en/legal/`,
       `${SITE}/en/legal/privacy`,
     ]);
     expect(

@@ -18,9 +18,9 @@
 /how-it-works /en/how-it-works 308
 /features /en/features 308
 /features/* /en/features/:splat 308
-/legal /en/legal 308
+/legal /en/legal/ 308
 /legal/* /en/legal/:splat 308
-/news /en/news 308
+/news /en/news/ 308
 /news/* /en/news/:splat 308
 /browse/org/:id /en/org/:id 308
 /browse /en/browse 308

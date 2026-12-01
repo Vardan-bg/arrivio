@@ -126,7 +126,7 @@ export function LegalDocument({ id }: { id: LegalDocumentId }) {
                 </PublicLink>
               );
             })}
-            <PublicLink href={lhref('/legal', locale)} label={t('legal.title')}>
+            <PublicLink href={lhref('/legal/', locale)} label={t('legal.title')}>
               <ThemedText type="linkPrimary">{t('legal.allDocuments')}</ThemedText>
             </PublicLink>
           </View>

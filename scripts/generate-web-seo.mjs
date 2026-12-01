@@ -434,6 +434,7 @@ export function scanDist(distDir, knownLocales) {
  * locale paths for these documents are not advertised as alternates.
  */
 export const ENGLISH_ONLY_PATHS = new Set([
+  '/legal/',
   '/legal',
   '/legal/privacy',
   '/legal/terms',
@@ -454,10 +455,14 @@ export function buildLocaleEntries(byLocale, indexable, defaultLocale) {
       // indexable catalog uses `/best/`. Resolve to the catalog key so the hub
       // is listed with its canonical trailing-slash URL instead of being
       // dropped from the sitemap.
-      const indexablePath = indexable.has(path)
-        ? path
-        : indexable.has(`${path}/`)
-          ? `${path}/`
+      // Directory-index routes are exported as `<route>/index.html`, so the
+      // dist scan yields `/legal` while the canonical URL is `/legal/`. Prefer
+      // the trailing-slash catalog key whenever it exists (same rule as the
+      // `/best/` hub) so the sitemap lists the final URL, not the 308 source.
+      const indexablePath = indexable.has(`${path}/`)
+        ? `${path}/`
+        : indexable.has(path)
+          ? path
           : null;
       if (!indexablePath || /^\/browse\/org(?:\/|$)/.test(path)) continue;
       const englishOnly = ENGLISH_ONLY_PATHS.has(indexablePath);
@@ -668,6 +673,7 @@ export async function indexableMeta(read = rest, freshness = null) {
     '/about',
     '/help',
     '/download',
+    '/legal/',
     '/best/',
     '/best/queue-management-2027',
     '/best/appointment-booking-2027',

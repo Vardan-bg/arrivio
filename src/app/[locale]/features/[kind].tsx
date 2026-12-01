@@ -43,17 +43,25 @@ export function generateStaticParams({ params }: { params: { locale: string } })
  * subscription page.
  */
 export default function FeaturesKindScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const { kind, locale = 'en' } = useLocalSearchParams<{ kind: string; locale: string }>();
   const k: 'consumer' | 'owner' = kind === 'owner' ? 'owner' : 'consumer';
   const other: 'consumer' | 'owner' = k === 'consumer' ? 'owner' : 'consumer';
   const keys = k === 'consumer' ? CONSUMER_KEYS : OWNER_KEYS;
+  const planTitle = t(`features.${k}.title`);
+  const planHubTitle = t('features.title');
+  const planH1 = i18n.getResource(locale, 'translation', `features.${k}.h1`)
+    ? t(`features.${k}.h1`)
+    : `${planTitle} — ${planHubTitle}`;
+  const planSeoTitle = i18n.getResource(locale, 'translation', `features.${k}.seoTitle`)
+    ? t(`features.${k}.seoTitle`)
+    : `${planTitle} — ${planHubTitle}`;
   const meta = generateSeo({
     entity: {
       kind: 'static',
       path: `/features/${k}`,
-      name: t(`features.${k}.seoTitle`),
+      name: planSeoTitle,
       description: t(`features.${k}.seoDescription`),
     },
     locale,
@@ -68,7 +76,7 @@ export default function FeaturesKindScreen() {
         <View style={styles.hero}>
           <AttndioLogo size={72} gradient />
           <Heading level={1} type="title">
-            {t(`features.${k}.h1`)}
+            {planH1}
           </Heading>
           <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
             {t(`features.${k}.intro`)}

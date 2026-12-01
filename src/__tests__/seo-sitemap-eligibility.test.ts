@@ -67,6 +67,7 @@ describe('sitemap entity eligibility', () => {
       '/about',
       '/help',
       '/download',
+      '/legal/',
       '/best/',
       '/best/queue-management-2027',
       '/best/appointment-booking-2027',

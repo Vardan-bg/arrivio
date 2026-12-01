@@ -382,7 +382,7 @@ export function HeaderRight() {
               <MenuRow
                 icon={Scale}
                 label={t('legal.title')}
-                href={`${lhref('')}/legal`}
+                href={`${lhref('')}/legal/`}
                 onPress={close}
               />
               {profile?.is_admin && (

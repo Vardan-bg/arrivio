@@ -17,6 +17,9 @@ and is the page's purpose clear enough to win the click?
 - **Browse hub:** the stack header still rendered `Browse` as a second H1 above the
   `PublicShell` H1. Removed the header title. A live sweep of all 50 EN sitemap URLs on
   2026-12-02 then reported zero H1 issues.
+- **Legal hub canonical:** `/en/legal` 308-redirected to `/en/legal/`, while the sitemap
+  and canonical named the redirecting URL. Canonical, sitemap, internal links and
+  `_redirects` now use `/en/legal/`.
 - **News:** removed the empty stack-header H1; the editorial page keeps its `Events` H1.
 - **Entity pages (org / queue / event):** removed the empty stack-header H1 and changed the
   shared FAQ/section headings from implicit H1s to H2/H3; the entity name remains the only
@@ -66,10 +69,12 @@ and is the page's purpose clear enough to win the click?
   unique, localized org/queue/event copy and real bookings, not more heading edits.
 - **Best-guide CTR watch.** Titles are keyword-rich but long; after indexing, compare CTR
   at positions 1–10 and shorten only if the snippet truncates badly.
-- **Locale fallback is a translation-publishing gap, not an H1 bug.** RU/ES/PT home and
-  core commercial pages are localized; the new 2027-guide and Personal/Business plan
-  strings still fall back to English until the admin locale drafts are regenerated and
-  published. Do not hardcode non-English copy in the client bundle.
+- **Locale fallback is a translation-publishing gap, not an H1 bug.** The 2027 guide
+  pages are now localized in every exported locale. The four exact plan strings
+  (`features.owner.h1/seoTitle`, `features.consumer.h1/seoTitle`) are still unpublished
+  in 40 locales, so those pages use a localized fallback: the translated plan name plus
+  the translated `Subscription features` heading. Publishing the four strings upgrades
+  the copy automatically. Do not hardcode non-English copy in the client bundle.
 
 ## Verification
 
@@ -77,7 +82,12 @@ and is the page's purpose clear enough to win the click?
   plan pages now expose exactly one H1 (the event page: H1 event name + H2 date).
 - Live sweep 2026-12-02: all 50 URLs in `sitemaps/en.xml` returned 200 with exactly one
   H1, indexable robots and a self-canonical. `/en/browse` was the last duplicate-H1 page
-  and is fixed; production deploy `https://78b5a13f.attndio.pages.dev`.
+  and is fixed; production deploy `https://285356ec.attndio.pages.dev`.
+- Full export audit: 1730/1730 sitemap URLs have a matching HTML file, one H1,
+  self-canonical and `index,follow`; 0 missing or mismatched.
+- Locale audit: 205 live key pages (41 locales × home, queue-management, both plan pages
+  and the 2027 hub) have 0 English title/H1 fallbacks and 0 structural errors. Spot checks
+  on RU/ES/PT plan pages confirm localized titles and H1s.
 - Focused tests: `public-routes`, `seo-generator`, `organization-profile`,
   `discovery-content`, `entity-seo`, `legal-pages`, `attendance-page-renderer`.
 - Build: `npm run build:web` and production Pages deploy completed. Live checks on

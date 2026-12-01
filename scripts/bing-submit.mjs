@@ -80,7 +80,7 @@ const PRIORITY_PATHS = [
   '/browse/education',
   '/browse/entertainment',
   '/news',
-  '/legal',
+  '/legal/',
   '/best',
   '/best/queue-management-2027',
   '/best/appointment-booking-2027',

@@ -32,7 +32,7 @@ const ACCOUNT_LINKS = [
   ['/features', 'marketing.nav.features'],
   ['/legal/subscriptions', 'legal.docs.subscriptions.title'],
   ['/legal/account-deletion', 'legal.docs.account-deletion.title'],
-  ['/legal', 'legal.title'],
+  ['/legal/', 'legal.title'],
 ] as const;
 
 /** Public help hub: crawlable guides + a visible FAQ that matches FAQPage JSON-LD. */
