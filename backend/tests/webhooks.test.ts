@@ -29,6 +29,9 @@ function resetCapture(): void {
   captured = [];
 }
 
+const dispatchDue = (limit = 20) =>
+  dispatchWebhookPending(new Date(Date.now() + 1000), limit);
+
 async function waitFor<T>(probe: () => Promise<T | null>, timeoutMs = 6000): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -182,7 +185,7 @@ describe('signed webhook delivery', () => {
       return row ?? null;
     });
     resetCapture();
-    const result = await dispatchWebhookPending(new Date());
+    const result = await dispatchDue();
     expect(result.sent).toBe(1);
     expect(captured).toHaveLength(1);
     const request = captured[0];
@@ -225,7 +228,7 @@ describe('signed webhook delivery', () => {
       return row ?? null;
     });
     resetCapture();
-    expect((await dispatchWebhookPending(new Date())).sent).toBe(1);
+    expect((await dispatchDue()).sent).toBe(1);
     expect(JSON.parse(captured[0].body).type).toBe('attendance.checked_in');
 
     const duplicate = await post(`/api/attendance/occurrences/${occurrenceId}/check-in`, ownerToken, {
@@ -253,7 +256,7 @@ describe('signed webhook delivery', () => {
       return row ?? null;
     });
     resetCapture();
-    const failed = await dispatchWebhookPending(new Date());
+    const failed = await dispatchDue();
     expect(failed.failed).toBe(1);
     const [afterFailure] = await sql<
       { status: string; attempts: number; next_attempt_at: string; last_error: string }[]
@@ -266,7 +269,7 @@ describe('signed webhook delivery', () => {
     responseStatus = 200;
     await sql`update webhook_deliveries set next_attempt_at = now() where id = ${delivery.id}`;
     resetCapture();
-    expect((await dispatchWebhookPending(new Date())).sent).toBe(1);
+    expect((await dispatchDue()).sent).toBe(1);
     expect(captured[0].headers['x-attndio-event-id']).toBe(delivery.event_id);
     const [recovered] = await sql<{ status: string; attempts: number }[]>`
       select status, attempts from webhook_deliveries where id = ${delivery.id}`;
@@ -277,7 +280,7 @@ describe('signed webhook delivery', () => {
     const test = await post(`/api/webhooks/${endpointId}/test`, ownerToken, {});
     expect(test.statusCode, test.body).toBe(200);
     resetCapture();
-    expect((await dispatchWebhookPending(new Date())).sent).toBe(1);
+    expect((await dispatchDue()).sent).toBe(1);
     expect(JSON.parse(captured[0].body).type).toBe('webhook.test');
     const deliveries = await get(`/api/webhooks/${endpointId}/deliveries?limit=50`, ownerToken);
     expect(deliveries.statusCode, deliveries.body).toBe(200);
@@ -299,7 +302,7 @@ describe('signed webhook delivery', () => {
       return row ?? null;
     });
     resetCapture();
-    expect((await dispatchWebhookPending(new Date())).sent).toBe(1);
+    expect((await dispatchDue()).sent).toBe(1);
     const created = JSON.parse(captured[0].body);
     expect(created.type).toBe('booking.created');
     expect(created.data.ticketId).toBe(ticketId);
@@ -313,7 +316,7 @@ describe('signed webhook delivery', () => {
       return row ?? null;
     });
     resetCapture();
-    expect((await dispatchWebhookPending(new Date())).sent).toBe(1);
+    expect((await dispatchDue()).sent).toBe(1);
     expect(JSON.parse(captured[0].body).data.ticketId).toBe(ticketId);
   });
 
@@ -343,7 +346,7 @@ describe('signed webhook delivery', () => {
     await sql`
       update webhook_deliveries set next_attempt_at = now() - interval '1 second'
       where endpoint_id = ${endpointId} and status in ('pending', 'failed')`;
-    await dispatchWebhookPending(new Date(), 20);
+    await dispatchDue(20);
     const [pending] = await sql<{ count: number }[]>`
       select count(*)::int as count from webhook_deliveries
       where endpoint_id = ${endpointId} and status in ('pending', 'failed')`;
@@ -364,10 +367,11 @@ describe('signed webhook delivery', () => {
       update webhook_deliveries set next_attempt_at = now() - interval '1 second'
       where endpoint_id = ${endpointId} and status in ('pending', 'failed')`;
     resetCapture();
-    expect((await dispatchWebhookPending(new Date())).sent).toBe(1);
+    expect((await dispatchDue()).sent).toBe(1);
     const body = JSON.parse(captured[0].body);
     expect(body.type).toBe('waitlist.slot_filled');
     expect(body.data.registrationId).toBe(secondBody.registration.id);
     expect(body.data.rsvpStatus).toBe('going');
   });
 });
+
