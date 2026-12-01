@@ -750,10 +750,11 @@ export async function indexableMeta(read = rest, freshness = null) {
     limit: '10000',
   });
   // The /news hub is always added for an editorial feed, but an explicit
-  // `static:/news` row in the admin Indexing panel is the opt-out.
-  const newsStatic = byPath.get('/news');
+  // `static:/news/` row in the admin Indexing panel is the opt-out. The trailing
+  // slash matches the host's directory redirect and the page canonical.
+  const newsStatic = byPath.get('/news/') ?? byPath.get('/news');
   if (!newsStatic || newsStatic.is_indexable !== false) {
-    meta.set('/news', {
+    meta.set('/news/', {
       lastmod: editorial.reduce(
         (latest, row) => (row.updated_at > latest ? row.updated_at : latest),
         '2026-01-01T00:00:00Z',

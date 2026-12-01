@@ -53,7 +53,7 @@ describe('sitemap entity eligibility', () => {
     const queueId = `${orgId}-active-listed-true`;
     const expected = [
       '/features',
-      '/news',
+      '/news/',
       '/queue-management',
       '/appointment-booking',
       '/event-registration',
@@ -134,14 +134,14 @@ describe('sitemap entity eligibility', () => {
   it('honours a noindex /news hub flag from the admin static list', async () => {
     const read = jest.fn(async (table: string) => {
       if (table === 'static_route_indexing')
-        return [{ route_id: 'static:/news', is_indexable: false, updated_at: '2026-01-01' }];
+        return [{ route_id: 'static:/news/', is_indexable: false, updated_at: '2026-01-01' }];
       if (table === 'editorial_events')
         return [{ id: 'article-1', status: 'published', updated_at: '2026-01-01', is_indexable: true }];
       return [];
     });
     const meta = await indexableMeta(read);
 
-    expect(meta.has('/news')).toBe(false);
+    expect(meta.has('/news/')).toBe(false);
     expect(meta.has('/news/article-1')).toBe(true);
   });
 });

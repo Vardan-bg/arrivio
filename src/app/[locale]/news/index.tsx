@@ -84,7 +84,7 @@ export default function EditorialIndex() {
         meta={generateSeo({
           entity: {
             kind: 'static',
-            path: '/news',
+            path: '/news/',
             name: t('home.events'),
             description: t('editorial.independent'),
           },
