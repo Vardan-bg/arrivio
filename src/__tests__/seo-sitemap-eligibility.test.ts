@@ -136,7 +136,15 @@ describe('sitemap entity eligibility', () => {
       if (table === 'static_route_indexing')
         return [{ route_id: 'static:/news/', is_indexable: false, updated_at: '2026-01-01' }];
       if (table === 'editorial_events')
-        return [{ id: 'article-1', status: 'published', updated_at: '2026-01-01', is_indexable: true }];
+        return [
+          {
+            id: 'article-1',
+            status: 'published',
+            updated_at: '2026-01-01',
+            is_indexable: true,
+            facts: { start: '2999-01-01' },
+          },
+        ];
       return [];
     });
     const meta = await indexableMeta(read);
@@ -153,5 +161,56 @@ describe('sitemap entity eligibility', () => {
     });
     const meta = await indexableMeta(read);
     expect(meta.has('/news/')).toBe(false);
+  });
+
+  it('does not let an enabled static news row bypass an empty feed', async () => {
+    const read = jest.fn(async (table: string) => {
+      if (table === 'static_route_indexing')
+        return [{ route_id: 'static:/news/', is_indexable: true, updated_at: '2026-01-01' }];
+      if (table === 'editorial_events') return [];
+      return [];
+    });
+    const meta = await indexableMeta(read);
+    expect(meta.has('/news/')).toBe(false);
+  });
+
+  it('lists the news hub while the feed has an upcoming published event', async () => {
+    const read = jest.fn(async (table: string) => {
+      if (table === 'static_route_indexing') return [];
+      if (table === 'editorial_events')
+        return [
+          {
+            id: 'upcoming',
+            status: 'published',
+            updated_at: '2026-01-02T00:00:00Z',
+            is_indexable: true,
+            facts: { start: '2999-01-01' },
+          },
+        ];
+      return [];
+    });
+    const meta = await indexableMeta(read);
+    expect(meta.has('/news/')).toBe(true);
+    expect(meta.has('/news/upcoming')).toBe(true);
+  });
+
+  it('omits a news hub whose published events are all in the past', async () => {
+    const read = jest.fn(async (table: string) => {
+      if (table === 'static_route_indexing') return [];
+      if (table === 'editorial_events')
+        return [
+          {
+            id: 'past',
+            status: 'published',
+            updated_at: '2026-01-02T00:00:00Z',
+            is_indexable: true,
+            facts: { start: '2000-01-01' },
+          },
+        ];
+      return [];
+    });
+    const meta = await indexableMeta(read);
+    expect(meta.has('/news/')).toBe(false);
+    expect(meta.has('/news/past')).toBe(true);
   });
 });

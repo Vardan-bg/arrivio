@@ -44,18 +44,21 @@
 - **WaitWell-кластер:** в `waitwhile-alternatives-2027` добавлены WaitWell в title/H1,
   отдельный H2 «WaitWell alternative: when it makes sense» и FAQ «What is a good WaitWell
   alternative?». Request indexing принят; live-страница обновлена.
-- **News:** пустой `/en/news/` переведён в `noindex,follow`; sitemap пока содержит хаб
-  из-за глобального editorial-счётчика, но noindex убирает его из выдачи.
-- **Production deploy:** `03a531e2`; live проверены news/noindex, WaitWell-guide и
-  features owner.
+- **News/sitemap:** пустой `/en/news/` остаётся `noindex,follow`; хаб убран из всех
+  sitemap-файлов. Причина была не только в глобальном editorial-счётчике: `static:/news/`
+  с `is_indexable=true` обходил проверку ленты. Теперь news-хаб добавляется только при
+  upcoming published article и не добавляется пустым/прошлым фидом. Добавлены regression
+  tests; sitemap 1730 → **1688 URL** (42 локали × хаб).
+- **Production deploy:** `bd2daa5e`; live проверены news/noindex, отсутствие `/news/`
+  в `en.xml`, WaitWell-guide и features owner.
 
 ### Блокеры и риски
 
 - **Capterra/GetApp/Software Advice** — live, но с неверным описанием (attendance,
   не очереди/бронирования/события). Vendor-портал/G2 закрыт DataDome, а mailbox
   `support@attnd.io` недоступен из окружения; исправление требует доступа к кабинету.
-- **`/en/news/`** — noindex, но sitemap ещё содержит хаб; убрать после перехода на
-  per-locale editorial count или убрать hub из sitemap совсем.
+- **`/en/news/`** — корректно `noindex` и больше не в sitemap, пока нет upcoming
+  published статьи. Первую статью делать только под подтверждённый спрос/событие.
 - **Нет кликов** при 290 показах: бренд + низкие позиции non-brand; authority всё ещё
   главный ограничитель.
 - **Bing** 399 URL submitted, но crawl/index/клики не подтверждены.
@@ -67,8 +70,7 @@
 1. **Off-page (P0):** получить доступ к vendor-кабинету G2/Capterra (DataDome/2FA) и
    исправить описания на queues/bookings/events; до этого не тратить время на повторные
    submission.
-2. **News:** убрать хаб из sitemap или сделать per-locale editorial count; оставить noindex,
-   пока нет статей.
+2. **News:** sitemap-баг закрыт; не открывать хаб, пока нет upcoming published статьи.
 3. **Bing:** расширить очередь на long-tail (100/день) или ограничиться IndexNow;
    проверить Site Explorer/AI Performance.
 4. **Google:** перепроверить fresh/stale; следить за WaitWell-запросами и CTR обновлённого

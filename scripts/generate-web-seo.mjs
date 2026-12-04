@@ -699,6 +699,9 @@ export async function indexableMeta(read = rest, freshness = null) {
   }
   for (const [path, r] of byPath) {
     if (!r.is_indexable || /^\/browse\/org(?:\/|$)/.test(path)) continue;
+    // The news hub is not a normal static route: its page hides itself while
+    // the feed is empty, so a true admin row must not bypass the feed check.
+    if (path === '/news/' || path === '/news') continue;
     // A locale republish changes every translated static page even though the
     // admin row itself was not edited; without this, sitemap lastmod stayed at
     // the original route date and Google had no freshness signal.
@@ -756,18 +759,24 @@ export async function indexableMeta(read = rest, freshness = null) {
   }
 
   const editorial = await read('editorial_events', {
-    select: 'id,status,updated_at,is_indexable',
+    select: 'id,status,updated_at,is_indexable,facts',
     status: 'eq.published',
     is_indexable: 'eq.true',
     limit: '10000',
   });
-  // The /news hub is listed only while at least one published editorial event
-  // exists. An empty hub renders an empty state and Google reports it as a
-  // Soft 404. The static:/news/ admin row remains the explicit opt-out.
+  // The /news hub is listed only while its feed shows at least one upcoming
+  // published event. The page's SSG branch uses the same `facts.start >= today`
+  // cutoff, so a hub with only past articles renders a noindex empty state and
+  // must not stay in the sitemap. The static:/news/ admin row remains the
+  // explicit opt-out.
+  const today = new Date().toISOString().slice(0, 10);
+  const upcomingEditorial = editorial.filter(
+    (row) => typeof row.facts?.start === 'string' && row.facts.start.slice(0, 10) >= today,
+  );
   const newsStatic = byPath.get('/news/') ?? byPath.get('/news');
-  if (editorial.length > 0 && (!newsStatic || newsStatic.is_indexable !== false)) {
+  if (upcomingEditorial.length > 0 && (!newsStatic || newsStatic.is_indexable !== false)) {
     meta.set('/news/', {
-      lastmod: editorial.reduce(
+      lastmod: upcomingEditorial.reduce(
         (latest, row) => (row.updated_at > latest ? row.updated_at : latest),
         '2026-01-01T00:00:00Z',
       ),

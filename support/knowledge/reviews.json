@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "8e27eadd854e512ed5d4d33ea42bd42616974ac22afca65f08ad63f125860c75",
-    "note": "Reviewed the final locale sync and SEO content changes: backend en-locale.generated.json now matches en.json, the WaitWhile/WaitWell guide is updated, empty news is noindexed, and live Capterra/GetApp/Software Advice profiles are in sameAs. No user workflow or support guide behavior changed."
+    "revision": "1a6cc1183c5346c7681fa300e8cdbe6b9cf26106b2581931a7bf51d84005fd12",
+    "note": "Reviewed the SEO sitemap generator change: it only prevents an empty or past-only news hub from being listed; no app workflow, guide content or support answer changes."
   }
 }
