@@ -332,6 +332,21 @@ describe('generateSeo', () => {
     expect(meta.locale).toBe('en');
   });
 
+  it('forces noindex for an empty or temporary page', () => {
+    const meta = generateSeo({
+      entity: {
+        kind: 'static',
+        path: '/queue-management',
+        name: 'Queue management',
+        description: 'Desc',
+      },
+      locale: 'en',
+      availableLocales: AVAILABLE,
+      indexable: false,
+    });
+    expect(meta.robots).toBe('noindex,follow');
+  });
+
   it('emits WebSite + WebPage nodes for static pages', () => {
     const meta = generateSeo({
       entity: {

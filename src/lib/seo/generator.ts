@@ -57,6 +57,8 @@ export type GenerateSeoInput = {
   locale: string;
   /** All locales the site can render (enabled language codes). */
   availableLocales: string[];
+  /** `false` forces noindex even when the static route is normally indexable. */
+  indexable?: boolean;
 };
 
 /** Path (relative, without locale prefix) the entity is served at. */
@@ -129,7 +131,12 @@ function buildAlternates(
  * Deterministically derive all SEO metadata for a page from real entity data and
  * translations. No manual titles/descriptions/JSON-LD anywhere.
  */
-export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInput): SeoMeta {
+export function generateSeo({
+  entity,
+  locale,
+  availableLocales,
+  indexable: indexableOverride,
+}: GenerateSeoInput): SeoMeta {
   const path = entityPath(entity);
   // English-only documents are canonical on /en and declare English content
   // language even when served under a translated locale path.
@@ -306,7 +313,10 @@ export function generateSeo({ entity, locale, availableLocales }: GenerateSeoInp
     description,
     canonical,
     alternates,
-    robots: indexable && siteLocales.includes(locale) ? 'index,follow' : 'noindex,follow',
+    robots:
+      indexableOverride !== false && indexable && siteLocales.includes(locale)
+        ? 'index,follow'
+        : 'noindex,follow',
     locale: contentLocale,
     dir,
     og: {

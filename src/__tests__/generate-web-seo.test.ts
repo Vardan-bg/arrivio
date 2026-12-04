@@ -385,6 +385,8 @@ describe('generate-web-seo', () => {
     expect(txt).toContain('Disallow: /owner');
     expect(txt).toContain('Disallow: /admin');
     expect(txt).toContain('Disallow: /*/owner');
+    expect(txt).toContain('Allow: /*/features/owner');
+    expect(txt).toContain('Allow: /*/features/consumer');
     expect(txt).toContain('Disallow: /*/verify');
     expect(txt).toContain('Disallow: /*/queues/*/operator');
     expect(txt).toContain('Disallow: /*?redirect=');

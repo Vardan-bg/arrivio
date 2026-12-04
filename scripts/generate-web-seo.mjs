@@ -516,9 +516,15 @@ export function robotsTxt() {
   const localizedAreas = INTERNAL_AREAS.map((area) => `/*/${area}`);
   const localizedActions = ['/*/queues/*/operator', '/*/operations-preview', '/*?redirect='];
   const disallow = [...INTERNAL_DISALLOW, ...localizedAreas, ...localizedActions]
-    .map((p) => `Disallow: ${p}`)
-    .join('\n');
-  return `User-agent: *\nAllow: /\n${disallow}\n\n${discoveryRobots(crawlerRegistry, disallow, env.DISCOVERY_TRAINING_POLICY ?? 'inherit')}\nSitemap: ${SITE}/sitemap.xml\n`;
+    .map((p) => `Disallow: ${p}`);
+  const rules = [
+    ...disallow,
+    // `/*/owner` also matches the public `/features/owner` route. A more
+    // specific Allow wins under the robots longest-match rule.
+    'Allow: /*/features/owner',
+    'Allow: /*/features/consumer',
+  ].join('\n');
+  return `User-agent: *\nAllow: /\n${rules}\n\n${discoveryRobots(crawlerRegistry, rules, env.DISCOVERY_TRAINING_POLICY ?? 'inherit')}\nSitemap: ${SITE}/sitemap.xml\n`;
 }
 
 function webOrigin(raw) {
@@ -755,11 +761,11 @@ export async function indexableMeta(read = rest, freshness = null) {
     is_indexable: 'eq.true',
     limit: '10000',
   });
-  // The /news hub is always added for an editorial feed, but an explicit
-  // `static:/news/` row in the admin Indexing panel is the opt-out. The trailing
-  // slash matches the host's directory redirect and the page canonical.
+  // The /news hub is listed only while at least one published editorial event
+  // exists. An empty hub renders an empty state and Google reports it as a
+  // Soft 404. The static:/news/ admin row remains the explicit opt-out.
   const newsStatic = byPath.get('/news/') ?? byPath.get('/news');
-  if (!newsStatic || newsStatic.is_indexable !== false) {
+  if (editorial.length > 0 && (!newsStatic || newsStatic.is_indexable !== false)) {
     meta.set('/news/', {
       lastmod: editorial.reduce(
         (latest, row) => (row.updated_at > latest ? row.updated_at : latest),

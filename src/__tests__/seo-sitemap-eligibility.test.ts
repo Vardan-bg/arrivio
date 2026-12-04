@@ -53,7 +53,6 @@ describe('sitemap entity eligibility', () => {
     const queueId = `${orgId}-active-listed-true`;
     const expected = [
       '/features',
-      '/news/',
       '/queue-management',
       '/appointment-booking',
       '/event-registration',
@@ -144,5 +143,15 @@ describe('sitemap entity eligibility', () => {
 
     expect(meta.has('/news/')).toBe(false);
     expect(meta.has('/news/article-1')).toBe(true);
+  });
+
+  it('omits an empty news hub from the sitemap', async () => {
+    const read = jest.fn(async (table: string) => {
+      if (table === 'static_route_indexing') return [];
+      if (table === 'editorial_events') return [];
+      return [];
+    });
+    const meta = await indexableMeta(read);
+    expect(meta.has('/news/')).toBe(false);
   });
 });

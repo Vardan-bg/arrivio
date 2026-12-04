@@ -90,6 +90,7 @@ export default function EditorialIndex() {
           },
           locale,
           availableLocales: availableLocales(),
+          indexable: events.length > 0,
         })}
       />
       <SeoData cacheKey={`editorial-index:${locale}`} data={events} />

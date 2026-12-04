@@ -475,8 +475,14 @@ Italy 1, Spain 1. Данных мало, это сигнал, а не доказ
       пропускаются). Квота — **0/день, 0/месяц** до сброса 1 декабря.
 - [x] **Bing crawl check (30.11):** `/en/queue-management` всё ещё «Discovered but not
       crawled»; crawl ещё не начался, ожидание 3–14 дней.
-- [ ] **Bing bulk API:** после сброса 1 декабря — следующая партия (до 89/день, 189/мес);
-      проверять квоту перед запуском и Site Explorer после.
+- [x] **Bing bulk API (02.12):** квота после сброса 100/day, 3000/month; отправлено
+      **100 URL** (state 389), остаток 0/2900. Следующая партия — после следующих 00:00 UTC.
+- [x] **Robots/owner collision (02.12):** `Disallow: /*/owner` блокировал публичный
+      `/features/owner`; добавлены `Allow: /*/features/owner` и
+      `Allow: /*/features/consumer`, deploy `68b4f3bd`. Google переобошёл и
+      проиндексировал `/en/features/owner` 02.12 12:59; robots `ALLOWED`.
+- [ ] **`/en/news/` Soft 404 (03.12):** пустой editorial-хаб нельзя индексировать;
+      noindex/исключить из sitemap до появления реальных статей.
 - [x] **IndexNow:** proof-файл задеплоен (`/attndio-indexnow-2026.txt` → 200);
       `scripts/indexnow-submit.mjs --priority` отправил **369 URL** → **200**.
       Это ускоритель доставки, не гарантия индексации.
@@ -548,6 +554,9 @@ Italy 1, Spain 1. Данных мало, это сигнал, а не доказ
 | 2026-11-29 | Deploy: `build:web` против production Supabase + `wrangler pages deploy attndio --branch main`; live key 200, новые FAQ/meta на `/en/queue-management`. IndexNow `--priority`: 369 URL → 200. В плейбук добавлены стратегический портфель, самооценка/пробелы, 90-дневный ориентир и правила деплоя. | live deploy; IndexNow 369 accepted | Bing next 89; Яндекс next 50; Site Explorer через 24–72 ч; prompt-set |
 | 2026-11-30 | Bing API: 189/189 URL за 29–30.11, state-файл, квота 0/0 до декабря; crawl ещё не начался. Яндекс: 29.11 50 URL «Заявка обработана», 30.11 50 URL «В очереди». Сняты страновые GSC/GA4, DataEase 71/100 (AI visibility 28, visibility 0, DA 3), добавлены ярусы рынков, DataEase-разбор и приём «2027». sameAs с Crunchbase/Indie Hackers/SaaSHub/G2 задеплоен. 2027 guides: /en/best/ + 5 статей, canonical en, en-sitemap, help link; live. | Bing: 0/0 quota; 0 crawl; Яндекс: 50 processed/50 queued; DataEase 71; sameAs live; 2027 guides live | Bing reset batch; Яндекс next 50; 2027 indexing; reviews; beachhead; prompt-set |
 | 2026-11-30 | Индексация 2027: GSC sitemap повторно + Request indexing для 6 URL (priority queue); Bing IndexNow 6 приняты, hub/appointment Discovered 30.11; Yandex IndexNow 6 → 202. Bing URL Inspection quota 100/day exceeded, API 0/0. | GSC 6 requested; Bing 6 accepted + 2 discovered; Yandex 6 accepted | Bing reset batch; Yandex next 50; check crawl/index; RU guides; reviews |
+| 2026-12-02 | SEO mode: GSC 28d 241 imp/0 clicks/14.4; 7d 147 (+101% WoW); GA4 28d 25 sessions (2 organic Play), 0 AI; Bing quota reset, 100 URL submitted (state 389, quota 0/2900); 336 locale URLs: 117 indexed/18 fresh/99 stale; found `Disallow: /*/owner` blocking `/features/owner`, added Allow + deploy `68b4f3bd`; news Request indexing accepted. | Bing 100 submitted; robots fix live; GSC recrawl ongoing; 0 organic clicks | Recheck robots cache; Bing next 100; Yandex retry; authority/BetaList; one non-brand cluster |
+| 2026-12-03 | GSC 28d 290/0/16.5, 7d 169 (+70.7% WoW); first non-brand queries at pos 55–87; features owner indexed after robots fix; news now Soft 404; Bing 10 remaining priority URLs (state 399, quota 90/2890); Capterra/GetApp/Software Advice live but wrong attendance copy; BetaList expired. | 0 clicks; 7 live nofollow profiles; authority/copy still the blocker | Fix vendor descriptions; noindex news until editorial content; Bing long-tail/IndexNow; Yandex retry; WaitWell/virtual waiting room cluster |
+| 2026-12-04 | WaitWhile/WaitWell guide updated and re-index requested; empty news noindexed; Capterra/GetApp/Software Advice added to Organization sameAs; deploy `03a531e2`; Bing 10 remaining priority URLs submitted (state 399). | 0 clicks; features owner indexed; new external profiles live but wrong copy; vendor portal blocked by DataDome/no mailbox | Get vendor access; clean news sitemap; Bing long-tail; Yandex retry; monitor WaitWell query |
 
 ## 15. Браузер и ручные действия
 

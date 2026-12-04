@@ -27,4 +27,7 @@ export const PROFILE_LINKS = [
   'https://www.saashub.com/attnd-io',
   'https://www.g2.com/sellers/attnd-io',
   'https://www.g2.com/products/attnd-io/reviews',
+  'https://www.capterra.com/p/10296389/attnd-io',
+  'https://www.getapp.com/all-software/a/attnd-io',
+  'https://www.softwareadvice.com/product/803699-attnd-io/',
 ];

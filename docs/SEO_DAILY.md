@@ -3,7 +3,147 @@
 > Обновляется при каждом «start seo mode». Вверху — отчёт за сегодня и план на завтра.
 > Ниже — краткая история. Полный плейбук: [SEO_MODE.md](SEO_MODE.md).
 
-## Сегодня — 2026-12-02
+## Сегодня — 2026-12-03 20:57 UTC (04.12 +04)
+
+### Где мы сейчас / привлечение
+
+- **GSC 28d (05.11–02.12):** **290 показов, 0 кликов, средняя позиция 16.5**.
+  7d: **169 показов против 99 (+70.7%)**, 0 кликов, позиция 18.8.
+  Показы растут, но кликов всё ещё нет.
+- **Появились первые non-brand сигналы:** `waitwell alternative` (2, поз. 55),
+  `virtual waiting room software for events` (2, 85), `best queue management software` (1, 71),
+  `best waitlist app for events` (1, 86), `event waitlist software` (1, 87),
+  `qless alternative` (1, 58), `scanqueue alternative` (1, 77), `queuing app` (1, 10).
+  Бренд всё ещё главный: `attnd` 24, `atnd` 8, `attnd agency` 3.
+- **Страницы:** `/en/` 35 (5.5), `/da/queue-management` 9 (6.0), `/en/best/` 7 (74.7),
+  `/en/download` 7, `/en/queue-management` 5 (7.6, улучшился с 20.9),
+  `/en/best/queue-management-2027` 4 (81), `/en/best/waitwhile-alternatives-2027` 2 (23.5).
+- **GA4:** 7d 13 сессий (Direct 8, Unassigned 3, Organic 2 — Google Play);
+  28d 27 сессий (direct 14, not set 11, google-play/organic 2). **AI-referrals: 0.**
+- **Индексация:** `/en/features/owner` после robots-фикса **проиндексирован**
+  (crawl 02.12 12:59, `robotsTxtState=ALLOWED`), `/en/features/consumer` indexed.
+  `/en/news/` — **Soft 404** (пустой editorial-хаб), нужно noindex/убрать из sitemap
+  до появления статей. 117/336 localized key URLs indexed; 18 fresh, 99 stale.
+- **Bing:** квота 100/day, 2900/month; отправлены последние 10 priority URL
+  (state 399), остаток 90/2890. Priority-список исчерпан; дальше — long-tail или IndexNow.
+- **Off-page:** **Capterra, GetApp и Software Advice теперь live** (nofollow), но все три
+  описывают attnd.io как attendance/workforce tracking, а не queues/bookings/events.
+  Это надо исправить в vendor-портале. AlternativeTo pending; BetaList claim истёк
+  02.12; Product Hunt — черновик; SourceForge — reCAPTCHA.
+
+### Сделано в этом запуске
+
+- **Robots/features owner:** после деплоя `68b4f3bd` Google переобошёл
+  `/en/features/owner` и проиндексировал; robots `ALLOWED`. Баг `/*/owner` закрыт.
+- **Bing:** отправлены оставшиеся 10 priority URL (state 399); всего 399, остаток
+  90/2890. Следующая партия — long-tail или после расширения скрипта.
+- **GSC/GA4:** снят свежий срез; 7d impressions +70.7%, кликов 0.
+- **Off-page:** обнаружены live-листинги Capterra/GetApp/Software Advice; зафиксированы
+  URL и неправильное позиционирование; BetaList отмечен как expired. В Organization
+  `sameAs` добавлены все три live-профиля; structured data проверена на live.
+- **WaitWell-кластер:** в `waitwhile-alternatives-2027` добавлены WaitWell в title/H1,
+  отдельный H2 «WaitWell alternative: when it makes sense» и FAQ «What is a good WaitWell
+  alternative?». Request indexing принят; live-страница обновлена.
+- **News:** пустой `/en/news/` переведён в `noindex,follow`; sitemap пока содержит хаб
+  из-за глобального editorial-счётчика, но noindex убирает его из выдачи.
+- **Production deploy:** `03a531e2`; live проверены news/noindex, WaitWell-guide и
+  features owner.
+
+### Блокеры и риски
+
+- **Capterra/GetApp/Software Advice** — live, но с неверным описанием (attendance,
+  не очереди/бронирования/события). Vendor-портал/G2 закрыт DataDome, а mailbox
+  `support@attnd.io` недоступен из окружения; исправление требует доступа к кабинету.
+- **`/en/news/`** — noindex, но sitemap ещё содержит хаб; убрать после перехода на
+  per-locale editorial count или убрать hub из sitemap совсем.
+- **Нет кликов** при 290 показах: бренд + низкие позиции non-brand; authority всё ещё
+  главный ограничитель.
+- **Bing** 399 URL submitted, но crawl/index/клики не подтверждены.
+- **Яндекс** `HOST_NOT_LOADED`; API read-only, только UI-переобход.
+- **99 stale localized URLs**; Google переобход медленный.
+
+### План на 2026-12-05
+
+1. **Off-page (P0):** получить доступ к vendor-кабинету G2/Capterra (DataDome/2FA) и
+   исправить описания на queues/bookings/events; до этого не тратить время на повторные
+   submission.
+2. **News:** убрать хаб из sitemap или сделать per-locale editorial count; оставить noindex,
+   пока нет статей.
+3. **Bing:** расширить очередь на long-tail (100/день) или ограничиться IndexNow;
+   проверить Site Explorer/AI Performance.
+4. **Google:** перепроверить fresh/stale; следить за WaitWell-запросами и CTR обновлённого
+   guide; не спамить Request indexing.
+5. **Яндекс:** повторить API/UI после восстановления; зафиксировать `host_data_status`.
+6. **Контент:** если WaitWell-запросы дадут показы/клики, сделать отдельную
+   WaitWell-alternative страницу; иначе не плодить страницы без спроса.
+
+## 2026-12-02 (SEO mode, 15:50 +04) — предыдущий срез
+
+### Где мы сейчас / привлечение
+
+- **GSC 28d (04.11–01.12):** **241 показ, 0 кликов, средняя позиция 14.4**.
+  Предыдущее окно почти пустое (свойство ещё обрабатывается), поэтому сравниваем 7d:
+  **147 показов против 73 (+101%)**, 0 кликов, позиция 15.5. Показы растут, привлечения нет.
+- **Запросы всё ещё брендовые:** `attnd` 31 (поз. 7.2), `atnd` 9 (2.2),
+  `attnd agency` 5 (6.2); non-brand — только `queue monitoring` и `queuing app` по 1 показу,
+  `täckning för eventavbokningar` 15 показов на поз. 76.9. Коммерческого кластера нет.
+- **GA4 28d:** Direct 12 сессий / 5 users, Unassigned 11 / 10, Organic Search 2 / 1
+  (это `google-play / organic`, не веб-поиск). 90d: direct 12, not set 11,
+  google-play/organic 2. Страны 28d: Armenia 14, not set 3, Australia 3, Brazil 3,
+  Italy 1, Spain 1. **AI-referrals: 0.**
+- **Bing:** квота сброшена — 100/day, 3000/month; сегодня отправлено **100 URL**
+  (state 389), остаток 0/2900. Прошлый crawl: 3 indexed / 3 excluded, 0 кликов,
+  0 AI citations; нового привлечения нет.
+- **Яндекс:** `HOST_NOT_LOADED` сохраняется, данных и трафика нет.
+- **Индексация локалей:** 336 ключевых URL проверены: **117 indexed**, **18 fresh**
+  после локализации, **99 stale**, 175 unknown, 59 other. Google уже переобошёл
+  RU/ES/PT/DE/FR best и RU features consumer (22:29–22:35 UTC), но это пока не клики.
+- **Off-page:** live-профили Crunchbase, Indie Hackers, SaaSHub, G2 — все `nofollow`;
+  AlternativeTo и Capterra/GetApp/Software Advice pending; BetaList не подтверждён;
+  Product Hunt — черновик; SourceForge — reCAPTCHA; dofollow-редакционных ссылок нет.
+  DataEase: Brand 71/100, AI visibility 28/100; authority остаётся главным ограничением.
+
+### Сделано в этом запуске
+
+- **Критический robots-баг:** `Disallow: /*/owner` ошибочно матчил публичный
+  `/features/owner`; GSC live test показывал **«Blocked by robots.txt»**, поэтому страница
+  была unknown. Добавлены более специфичные `Allow: /*/features/owner` и
+  `Allow: /*/features/consumer`, пересобрано и задеплоено `68b4f3bd`; live `robots.txt`
+  содержит Allow. GSC live test сразу после deploy ещё показывает старый robots —
+  вероятно, кэш Google (до 24 ч); проверить повторно.
+- **Bing:** отправлены 100 URL (EN legal + 2027 guides + PL/PT/TR/UK/VI и др.);
+  квота после — 0/2900.
+- **GSC:** Request indexing для `/en/news/` принят; запрос для `/en/features/owner`
+  отклонён до robots-фикса — повторить после обновления кэша.
+- **2027 / локали / legal / sitemap:** локализованные best/plan-страницы,
+  `/legal/` canonical и 1730 URL уже задеплоены; 205 live key-страниц без fallback.
+
+### Блокеры и риски
+
+- **Google robots cache** может держать `/features/owner` заблокированным до 24 ч;
+  Request indexing недоступен, пока live test не станет «Crawl allowed: Yes».
+- **99 локализованных URL всё ещё stale** в Google; переобход идёт, но медленно.
+- **Нет non-brand спроса/кликов:** 241 показ и 0 кликов — это не проблема индексации,
+  а authority/содержания/позиций. Нужны сравнения, answer-first и внешние упоминания.
+- **Bing** ещё не показал crawl/index/клики после 100 URL; **Яндекс** не загружен.
+- **Off-page:** BetaList истекает сегодня 18:15 UTC; Capterra/GetApp/Software Advice
+  ждут верификацию; нужны первые dofollow/editorial ссылки.
+
+### План на 2026-12-03
+
+1. **Robots:** проверить GSC live test `/en/features/owner`; после «Crawl allowed: Yes»
+   отправить Request indexing; проверить `/en/features/consumer`.
+2. **Bing:** следующая партия 100 URL после 00:00 UTC; проверить Site Explorer и
+   AI Performance вручную; зафиксировать первые crawl/index.
+3. **Google:** перепроверить fresh/stale по 336 URL; не спамить переобходом.
+4. **Яндекс:** повторить add-sitemap/recrawl при восстановлении; иначе UI-очередь.
+5. **Authority:** решение по BetaList до дедлайна; добить Capterra/GetApp/Software Advice,
+   AlternativeTo; выбрать 1–2 self-serve каталога и первые отзывы.
+6. **Контент:** выбрать один non-brand кластер (RU/ES/PT comparison или
+   queue/booking alternatives) и усилить answer-first/FAQ/внутренние ссылки; измерять
+   показы, а не только позиции.
+
+## 2026-12-02 — предыдущий срез
 
 ### Метрики (срез 2026-12-01 20:30 UTC)
 
@@ -266,3 +406,6 @@
 | 2026-11-30 | 171 | 0 | 14 | 0 | NOT_LOADED | Bing API 189/189 cumulative + state; Yandex 50 processed + 50 queued; DataEase/country analysis; 2027 guides live + GSC Request indexing 6 / IndexNow Bing+Yandex 6; sameAs deployed | Bing reset batch; Yandex next 50; reviews/case studies; 2027 crawl check; beachhead; prompt-set |
 | 2026-12-01 | 171 | 0 | 14 | 0 | NOT_LOADED | Deploy `b1d227e0`/`2cf83569` (best hub in sitemaps, 1730 URL); GSC sitemap resubmit + Indexing API 18; IndexNow 1730 (Bing/Yandex 200); Bing API 100 URL; Yandex still read-only. AI Performance recheck: 0 citations, 0/0 impressions; 3 indexed/3 excluded; backlinks «No data»; en/ru/index sitemaps resubmitted; tech checks clean | Bing next 100; request indexing queue/core; authority/backlinks + Wikidata; comparison pages; BetaList decision |
 | 2026-12-02 | 212 | 0 | 13.9 | 0 | NOT_LOADED | Live 50-URL EN audit; fixed `/browse` duplicate H1; full 1730-URL sitemap audit 0 issues; legal hub canonical `/legal/`; rebuilt after published translations; 205 live locale pages 0 fallback; deploy `f31699ab`; 108 stale-indexed URLs found (101 non-EN), IndexNow 1730 + GSC sitemap resubmit + priority Request indexing; GSC sitemap 0 indexed, features/owner unknown, news crawled-not-indexed; Bing quota not reset; Yandex still NOT_LOADED | Bing batch after UTC reset; GSC request indexing; publish exact plan strings; Yandex retry; BetaList before 18:15 UTC |
+| 2026-12-02 (SEO mode) | 241 | 0 | 14.4 | 0 | NOT_LOADED | GSC 7d 147 imp (+101% WoW); GA4 28d 25 sessions, 2 organic (Play), 0 AI; 336 locale URLs: 117 indexed/18 fresh/99 stale; Bing 100 URL (state 389, quota 0/2900); found robots `/*/owner` blocking `/features/owner`, added Allow + deploy `68b4f3bd`; news Request indexing accepted | Recheck robots cache; Bing next 100; Yandex retry; authority/BetaList; one non-brand content cluster |
+| 2026-12-03 | 290 | 0 | 16.5 | 0 | NOT_LOADED | GSC 7d 169 (+70.7% WoW); new non-brand signals at pos 55–87; features owner indexed after robots fix; news Soft 404; Bing 10 remaining priority URLs (state 399; 90/2890); Capterra/GetApp/Software Advice live but wrong attendance copy; BetaList expired | Fix vendor copy; noindex news until content; Bing long-tail/IndexNow; Yandex retry; strengthen WaitWell/virtual waiting room cluster |
+| 2026-12-04 | 290 | 0 | 16.5 | 0 | NOT_LOADED | WaitWhile/WaitWell guide updated (title/H1/H2/FAQ) + Request indexing; empty news now noindex; Capterra/GetApp/Software Advice added to Organization sameAs; deploy `03a531e2`; Bing 10 submitted (state 399); vendor copy blocked by DataDome/no mailbox | Vendor portal access; sitemap news cleanup; Bing long-tail; Yandex retry; monitor WaitWell queries |

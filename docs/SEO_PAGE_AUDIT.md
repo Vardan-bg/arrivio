@@ -20,6 +20,10 @@ and is the page's purpose clear enough to win the click?
 - **Legal hub canonical:** `/en/legal` 308-redirected to `/en/legal/`, while the sitemap
   and canonical named the redirecting URL. Canonical, sitemap, internal links and
   `_redirects` now use `/en/legal/`.
+- **Robots/owner collision:** the broad `Disallow: /*/owner` also matched the public
+  `/features/owner` page. GSC URL Inspection reported “Blocked by robots.txt”. Added
+  more-specific `Allow: /*/features/owner` and `Allow: /*/features/consumer`; live
+  `robots.txt` contains both. GSC may cache robots for up to 24 hours.
 - **News:** removed the empty stack-header H1; the editorial page keeps its `Events` H1.
 - **Entity pages (org / queue / event):** removed the empty stack-header H1 and changed the
   shared FAQ/section headings from implicit H1s to H2/H3; the entity name remains the only
@@ -53,7 +57,7 @@ and is the page's purpose clear enough to win the click?
 | `/en/download` | Get attnd.io for Android. | **Accurate.** Page is Android-only by product reality (`iOS is coming later`); do not claim iOS. |
 | `/en/browse` + category pages | Browse local services and events by category. | **Fixed H1s.** Category pages now have one H1; discovery intent matches the feed. Inventory depth is the remaining constraint. |
 | `/en/best/` and 5 guides | 2027 buyer’s guides, comparisons and alternatives. | **Strong after H1 fix.** Commercial comparison intent; table, FAQ and CTA align. Titles are long but keyword-first; monitor CTR. |
-| `/en/news/` | Events; independent editorial introduction. | **Good after H1 fix.** Editorial intent, not acquisition; keep it out of the main product funnel. |
+| `/en/news/` | Events; independent editorial introduction. | **Soft 404 while empty.** The feed has no editorial events, so Google reports Soft 404; noindex/remove from the sitemap until real articles exist. Do not try to index an empty hub. |
 | Org / queue / event entity pages | Entity name, services, date/venue, FAQ. | **Fixed heading hierarchy.** Content matches local discovery/transaction intent; unique inventory copy is the main quality lever. |
 | Legal pages | Document title (privacy, terms, etc.). | **Fixed H1s.** Informational/trust pages, not acquisition; canonical English only. |
 
