@@ -38,9 +38,12 @@
 - **Bing:** отправлены оставшиеся 10 priority URL (state 399); всего 399, остаток
   90/2890. Следующая партия — long-tail или после расширения скрипта.
 - **GSC/GA4:** снят свежий срез; 7d impressions +70.7%, кликов 0.
-- **Off-page:** обнаружены live-листинги Capterra/GetApp/Software Advice; зафиксированы
-  URL и неправильное позиционирование; BetaList отмечен как expired. В Organization
-  `sameAs` добавлены все три live-профиля; structured data проверена на live.
+- **Off-page:** получен доступ к G2 seller portal; **Capterra и Software Advice
+  исправлены и проверены live** — теперь queues/bookings/events, не attendance.
+  GetApp long/short description, benefits и tagline сохранены в портале; публичная
+  проверка упёрлась в Cloudflare. Во все три листинга добавлены по 2 скриншота
+  (главная + событие). Заполненность: Capterra 4/5, GetApp 5/6, Software Advice 2/3;
+  осталось только видео. BetaList expired; `sameAs` уже содержит все три профиля.
 - **WaitWell-кластер:** в `waitwhile-alternatives-2027` добавлены WaitWell в title/H1,
   отдельный H2 «WaitWell alternative: when it makes sense» и FAQ «What is a good WaitWell
   alternative?». Request indexing принят; live-страница обновлена.
@@ -50,13 +53,15 @@
   upcoming published article и не добавляется пустым/прошлым фидом. Добавлены regression
   tests; sitemap 1730 → **1688 URL** (42 локали × хаб).
 - **Production deploy:** `bd2daa5e`; live проверены news/noindex, отсутствие `/news/`
-  в `en.xml`, WaitWell-guide и features owner.
+  в `en.xml`, WaitWell-guide и features owner. Sitemap повторно отправлен в GSC,
+  `lastDownloaded` 16:50 UTC, 0 warnings/errors; счётчик ещё показывает старые 1724
+  до переобхода дочерних sitemap.
 
 ### Блокеры и риски
 
-- **Capterra/GetApp/Software Advice** — live, но с неверным описанием (attendance,
-  не очереди/бронирования/события). Vendor-портал/G2 закрыт DataDome, а mailbox
-  `support@attnd.io` недоступен из окружения; исправление требует доступа к кабинету.
+- **GetApp** — copy исправлена в G2 seller portal (long/short, benefits, tagline),
+  но публичная страница сейчас отдаёт Cloudflare 403/redirect loop; перепроверить.
+  Capterra и Software Advice уже подтверждены live с правильным copy.
 - **`/en/news/`** — корректно `noindex` и больше не в sitemap, пока нет upcoming
   published статьи. Первую статью делать только под подтверждённый спрос/событие.
 - **Нет кликов** при 290 показах: бренд + низкие позиции non-brand; authority всё ещё
@@ -67,9 +72,9 @@
 
 ### План на 2026-12-05
 
-1. **Off-page (P0):** получить доступ к vendor-кабинету G2/Capterra (DataDome/2FA) и
-   исправить описания на queues/bookings/events; до этого не тратить время на повторные
-   submission.
+1. **Off-page (P0):** перепроверить публичный GetApp после Cloudflare; добавить короткое
+   demo-видео (последнее missing-поле) и собрать первые честные отзывы на G2/Capterra
+   (нужно 5 для grid/badge).
 2. **News:** sitemap-баг закрыт; не открывать хаб, пока нет upcoming published статьи.
 3. **Bing:** расширить очередь на long-tail (100/день) или ограничиться IndexNow;
    проверить Site Explorer/AI Performance.

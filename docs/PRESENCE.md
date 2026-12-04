@@ -44,10 +44,10 @@ content planning and outreach should start from this register.
 | BetaList | — (claim link in `.tmp/betalist-submission.txt`) | `blocked` | Agent-created draft; claim expired 2026-12-02 18:15 UTC | No public listing; draft lapsed. Revisit only with a new submission if the launch plan needs it. |
 | Product Hunt | https://www.producthunt.com/posts/new/WKCH3MOZVVCIJTAWCEGMICDZ4LJGPO6GLI | `draft` | Signed in via LinkedIn | Draft complete: name, tagline, description, logo, 3 images, pricing (Free Options), launch tags (Tech), maker role and first comment. Launch not scheduled. |
 | Uneed | https://www.uneed.best/edit/waiting-line/80412?new=true | `draft` | Signed in via Google (`vartan.bg@gmail.com`) | Auto-submitted and saved. Next free launch date is **2027-07-06**; paid skip-the-line available. Launch not scheduled. |
-| G2 | https://www.g2.com/sellers/attnd-io | `live` | `support@attnd.io` seller account | Seller page live with an outbound `nofollow` link to `https://attnd.io/`. Product page: `https://www.g2.com/products/attnd-io/reviews`. `my.g2.com/attnd-io` is 404 — use the public seller/product URLs. |
-| Capterra | https://www.capterra.com/p/10296389/attnd-io | `live` | Same G2 seller account | Live, but description/category are wrong: “attendance tracking” instead of queues/bookings/events. Correct via vendor portal; pricing page exists. |
-| GetApp | https://www.getapp.com/all-software/a/attnd-io | `live` | Same G2 seller account | Live, same wrong attendance/workforce positioning; no reviews. Correct description/category and add queue/booking/event features. |
-| Software Advice | https://www.softwareadvice.com/product/803699-attnd-io/ | `live` | Same G2 seller account | Live, same wrong attendance positioning; comparison page with WaitWell exists. Correct copy and category. |
+| G2 | https://www.g2.com/sellers/attnd-io | `live` | `support@attnd.io` seller account | Seller page live with an outbound `nofollow` link to `https://attnd.io/`. Product page: `https://www.g2.com/products/attnd-io/reviews`. Seller portal: `https://my.g2.com/attnd-io/goals_dashboard`; listings at `https://my.g2.com/attnd-io/product_listing`. |
+| Capterra | https://www.capterra.com/p/10296389/attnd-io | `live` | Same G2 seller account | **Corrected 2026-12-04:** public copy now describes queue management, appointment booking and event registration (verified live). Two screenshots added; 4/5 listing fields complete (video missing). No reviews yet. |
+| GetApp | https://www.getapp.com/all-software/a/attnd-io | `live` | Same G2 seller account | **Corrected 2026-12-04:** long/short description, benefits and tagline now cover queues, bookings and events; two screenshots added; 5/6 fields complete (video missing). Public recheck blocked by Cloudflare. |
+| Software Advice | https://www.softwareadvice.com/product/803699-attnd-io/ | `live` | Same G2 seller account | **Corrected 2026-12-04:** public copy now describes queues, appointments and event attendance (verified live); two screenshots added; 2/3 fields complete (video missing). Comparison page with WaitWell exists. |
 | SourceForge | https://sourceforge.net/software/vendors/new | `blocked` | reCAPTCHA on the vendor request form | Request form filled (company, software, description, audience, category, logo) but reCAPTCHA blocks submission. Retry in a visible session or solve the captcha. |
 | TrustRadius | — | `planned` | Account + vendor claim | B2B reviews; AI citations. |
 | GoodFirms | — | `planned` | Account + verification | B2B directory/category pages. |
@@ -221,35 +221,37 @@ the secret flow for sharing.
 1. `support@attnd.io` is confirmed and in use for SaaSHub; use it for G2/Capterra
    and other vendor accounts.
 2. G2 profile is **approved and live**; Capterra, GetApp and Software Advice are
-   also **live** via cross-publish. Correct their wrong “attendance tracking”
-   descriptions and categories before pursuing reviews.
+   live via cross-publish. Descriptions were corrected on 2026-12-04; GetApp
+   public copy still needs a post-Cloudflare recheck.
 3. AlternativeTo is pending review; SaaSHub is live with a pending approval
    badge. Do not submit duplicates.
 4. Indie Hackers is owned by the test Google account; transfer if a brand
    account is created.
 5. BetaList claim expired 2026-12-02; draft lapsed. No public listing.
 6. Product Hunt draft is ready but not scheduled; decide launch timing.
-7. G2 edits may be blocked by DataDome captcha; use a visible browser session.
+7. G2 seller edits can work in a visible browser session; DataDome may still
+   block automated access.
 8. No backlink monitoring tool is configured; check GSC Links and DataEase
    monthly.
 
 ## Next 10 actions
 
-1. Correct the live Capterra, GetApp and Software Advice descriptions and
-   categories: queues, bookings and event registration, not employee attendance.
-2. Verify the G2 public profile and add screenshots/categories if requested.
-3. Add Appvizer (EU), OMR Reviews (DE), ITreview/IT Trend/ASPIC (JP), B2B Stack
+1. Recheck the GetApp public page after Cloudflare clears; then add screenshots
+   or missing fields requested by any of the four marketplaces.
+2. Add Appvizer (EU), OMR Reviews (DE), ITreview/IT Trend/ASPIC (JP), B2B Stack
    (BR), Techjockey/SoftwareSuggest (IN), ComparaSoftware (MX/ES).
-4. Publish local-language comparison pages for ES, PT-BR, HI, AR and ID; add
+3. Publish local-language comparison pages for ES, PT-BR, HI, AR and ID; add
    TR/VI/RU/JA/DE as capacity allows.
-5. Schedule or launch the Product Hunt draft when the launch plan is ready
+4. Schedule or launch the Product Hunt draft when the launch plan is ready
    (draft already has assets, pricing, tags and first comment).
-6. BetaList claim expired; resubmit only if the launch plan needs a new draft.
-7. Create SourceForge, Crozdesk, SaaSworthy, Slant and StackShare profiles.
-8. Outreach to the content targets in `docs/AI_DISCOVERY_ANALYSIS.md`; no paid
+5. BetaList claim expired; resubmit only if the launch plan needs a new draft.
+6. Create SourceForge, Crozdesk, SaaSworthy, Slant and StackShare profiles.
+7. Outreach to the content targets in `docs/AI_DISCOVERY_ANALYSIS.md`; no paid
    undisclosed links.
-9. Add local trust signals where true: WhatsApp/Zalo/LINE/Telegram reminders and
+8. Add local trust signals where true: WhatsApp/Zalo/LINE/Telegram reminders and
    local compliance notes (KVKK, PDPL, VeriFactu, BHYT, ЕГИСЗ).
+9. Collect the first 5 honest G2/Capterra reviews; they unlock category grids,
+   badges and buyer trust.
 10. Review GA4/GSC/DataEase/directory referrals monthly and update this register.
 
 ## Change log
@@ -264,3 +266,4 @@ the secret flow for sharing.
 | 2026-11-25 | SaaSHub email confirmed and product verified. G2 profile submitted, **approved** and live; cross-publish to Capterra/GetApp/Software Advice requested and pending verification. SourceForge vendor request filled but blocked by reCAPTCHA. |
 | 2026-11-25 | Backlink audit: Crunchbase, Indie Hackers, SaaSHub and the G2 seller page have public pages and outbound links (all `nofollow`). G2 product page: `https://www.g2.com/products/attnd-io/reviews`. AlternativeTo is private until review; Product Hunt/Uneed/BetaList are drafts. |
 | 2026-12-03 | Capterra, GetApp and Software Advice are now **live** via G2 cross-publish, but all three describe attnd.io as attendance/workforce tracking, not queues/bookings/events. URLs added; copy correction is the next action. BetaList claim expired 2026-12-02 and the draft lapsed. |
+| 2026-12-04 | G2 seller portal access confirmed. Corrected Capterra, GetApp and Software Advice descriptions to queue management, appointment booking and event registration; added queue/booking/event benefits and tagline on GetApp. Added two product screenshots to each marketplace. Capterra and Software Advice verified live; GetApp saved in the portal, public recheck blocked by Cloudflare. Listings now 4/5, 5/6 and 2/3 complete; only video remains on each. |
