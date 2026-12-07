@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "1a6cc1183c5346c7681fa300e8cdbe6b9cf26106b2581931a7bf51d84005fd12",
-  "contentRevision": "e6670a8ab6f62bedb992ba7f23772f3493874e3ffe93ca160c79f5abc552ec81",
+  "sourceRevision": "e4d8b1f93ef97d1b6725c19a4a4272605cb3150801fa8c061ff1cdde49d0e5bd",
+  "contentRevision": "ebdda0e5ff867f9ea9b78dcaa1a52dedf6a91a2675880d5de521c15b2686eabc",
   "coverage": {
     "approvedGuides": 29,
     "discoveredPages": 97
@@ -543,7 +543,7 @@
           "text": "On a phone or a mobile-sized browser window, the main sections appear in a bottom bar. Customers see Explore, My places, Alerts and Account; organizers see Overview, Queues, Analytics and More. The bar stays visible on signed-in detail and form screens; only focused consoles such as the operator workspace and entrance monitor, the Operations Room and sign-in or registration screens hide it. Desktop browsers keep the top navigation instead: on the home page, Browse, My places and Alerts sit in the top row, while the settings menu from the gear icon holds the account entries and view switching."
         },
         {
-          "text": "Anyone browsing without signing in can switch between light and dark appearance with the sun or moon button next to the language flag in the top bar. Signed-in users choose System, Light or Dark from the settings menu instead; a manual choice overrides the device setting until changed. While signed out, public pages also keep the product navigation row (Solutions, Download, Pricing, Features, How it works) below the top bar, so you can move between marketing and discovery pages without returning to the home page."
+          "text": "Anyone browsing without signing in can switch between light and dark appearance with the sun or moon button next to the language flag in the top bar. Signed-in users choose System, Light or Dark from the settings menu instead; a manual choice overrides the device setting until changed. The app starts in the language chosen last on that device; on a new device it follows the account's saved language, otherwise the browser or phone language when the app has it, and English when it does not. The website home page opens in your saved language or browser language, while a web link that names a language keeps it. The flag menu changes the interface language and remembers the choice. While signed out, public pages also keep the product navigation row (Solutions, Download, Pricing, Features, How it works) below the top bar, so you can move between marketing and discovery pages without returning to the home page."
         },
         {
           "text": "My places lists booking tickets and event registrations; past entries sit behind a Show past toggle and freed-slot alerts do not appear here. Freed-slot alerts live on the Alerts tab: watched ranges for one service, with a live freed slot showing a countdown until it must be claimed. Alerts and their monthly quota belong to the Personal plan: a new alert uses one of three monthly alerts, and cancelling before a slot frees does not count. Accounts without Personal see a quiet upgrade note instead of a quota. A dot on My places means a non-past booking ticket; a dot on Alerts means a non-past freed-slot alert (a waiting watch or a live offer)."

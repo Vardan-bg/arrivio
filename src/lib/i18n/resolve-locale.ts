@@ -27,8 +27,10 @@ export function normalizeLocale(
 export type LocaleResolutionInput = {
   /** Explicit locale from a web URL segment; wins when valid (public pages). */
   urlLocale?: string | null;
-  /** Persisted user preference (profile.locale or AsyncStorage). */
+  /** Last explicit choice on this device (AsyncStorage/localStorage). */
   persisted?: string | null;
+  /** The signed-in account's stored UI locale (`profiles.locale`), for new devices. */
+  profile?: string | null;
   /** Device/browser language. */
   device?: string | null;
   /** Locales the app/site can actually render. */
@@ -38,12 +40,13 @@ export type LocaleResolutionInput = {
 
 /**
  * Deterministic language resolution shared by app and web:
- * URL -> persisted preference -> device/browser -> fallback ('en').
+ * URL -> exported locale -> new-device profile -> device/browser -> fallback ('en').
  * Unknown/unsupported values are skipped, never fatal.
  */
 export function resolveLocale({
   urlLocale,
   persisted,
+  profile,
   device,
   available,
   fallback = DEFAULT_LOCALE,
@@ -51,6 +54,7 @@ export function resolveLocale({
   return (
     normalizeLocale(urlLocale, available) ??
     normalizeLocale(persisted, available) ??
+    normalizeLocale(profile, available) ??
     normalizeLocale(device, available) ??
     (available.includes(fallback) ? fallback : (available[0] ?? fallback))
   );

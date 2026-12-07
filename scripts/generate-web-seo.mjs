@@ -94,6 +94,17 @@ export async function manifestLastModified() {
 }
 export const DEFAULT_LOCALE = 'en';
 
+/**
+ * Allowlist for the Cloudflare Pages root-language Function. It mirrors the
+ * exported locale directories: the Function must never redirect `/` to a
+ * language the build did not produce. Written to `dist/_i18n/root-locales.json`
+ * and read through `env.ASSETS`.
+ */
+export function rootLocaleConfig(locales = [], defaultLocale = DEFAULT_LOCALE) {
+  const unique = [...new Set([defaultLocale, ...locales])].sort();
+  return { default: defaultLocale, locales: unique };
+}
+
 /** Loopback origins that must never end up in a deployed artifact. */
 const DEV_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?(\/|$)/i;
 
@@ -809,6 +820,14 @@ async function main() {
   // Actual exported directories are the source of truth for SEO alternates.
   // `enabled`/published language metadata is for `lang`/`dir` bootstrap only.
   const buildLocales = [...byLocale.keys()].sort();
+
+  // Cloudflare Pages Function at `/` negotiates the landing language from this
+  // exported set; anything outside it falls back to the default locale.
+  mkdirSync(join(DIST, '_i18n'), { recursive: true });
+  writeFileSync(
+    join(DIST, '_i18n', 'root-locales.json'),
+    `${JSON.stringify(rootLocaleConfig(buildLocales))}\n`,
+  );
 
   const rootIndex = join(DIST, 'index.html');
   const shell = createAppShell(readFileSync(rootIndex, 'utf8'), languages, buildLocales);

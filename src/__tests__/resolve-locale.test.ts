@@ -32,12 +32,17 @@ describe('resolveLocale', () => {
     ).toBe('hy');
   });
 
-  it('falls back through persisted then device', () => {
-    expect(resolveLocale({ persisted: 'es', device: 'ru', available: AVAILABLE })).toBe('es');
+  it('falls back through persisted then account then device', () => {
+    expect(
+      resolveLocale({ persisted: 'es', profile: 'hy', device: 'ru', available: AVAILABLE }),
+    ).toBe('es');
+    expect(resolveLocale({ profile: 'hy', device: 'ru', available: AVAILABLE })).toBe('hy');
     expect(resolveLocale({ device: 'ru', available: AVAILABLE })).toBe('ru');
   });
 
   it('ignores unsupported values and uses the English fallback', () => {
-    expect(resolveLocale({ persisted: 'de', device: 'fr', available: AVAILABLE })).toBe('en');
+    expect(
+      resolveLocale({ persisted: 'de', profile: 'fr', device: 'it', available: AVAILABLE }),
+    ).toBe('en');
   });
 });

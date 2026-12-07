@@ -64,7 +64,7 @@ export default function LocaleLayout() {
 
   // URL locale wins on public pages and must not overwrite the saved preference.
   useEffect(() => {
-    if (locale) setLocale(locale, { persist: false });
+    if (locale) setLocale(locale, { persist: false, url: true });
   }, [locale, setLocale]);
 
   // Keep the active view in step with the area the visitor actually opened: a

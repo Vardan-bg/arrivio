@@ -6,6 +6,8 @@ export type AuthProfile = {
   email: string | null;
   first_name: string | null;
   last_name: string | null;
+  /** Stored UI locale (`profiles.locale`), used across devices and in email. */
+  locale?: string | null;
   is_queue_owner: boolean;
   is_operator: boolean;
   is_admin: boolean;
@@ -32,6 +34,8 @@ export async function signup(params: {
   acceptedTerms: boolean;
   termsVersion: string;
   privacyVersion: string;
+  /** Current UI locale; stored so a new account starts in the language it was created in. */
+  locale?: string;
 }): Promise<AuthResponse> {
   return apiFetch<AuthResponse>('/api/auth/signup', { method: 'POST', body: params });
 }

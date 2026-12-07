@@ -157,6 +157,29 @@ export async function accountRoutes(app: FastifyInstance) {
   }));
 
   /**
+   * Remember the account's explicit UI language. It fills in the locale on a
+   * new device and localizes transactional email; device auto-detection never
+   * calls this, so an untouched account keeps following its phone/browser.
+   */
+  app.patch<{ Body: { locale?: unknown } }>(
+    '/api/account/locale',
+    { preHandler: app.requireAuth },
+    async (request, reply) => {
+      const locale = typeof request.body?.locale === 'string' ? request.body.locale.trim() : '';
+      if (!locale || locale.length > 20) {
+        return reply.code(400).send({ error: 'invalid_locale' });
+      }
+      const [language] = await sql<{ code: string }[]>`
+        select code from languages where code = ${locale}`;
+      if (!language) return reply.code(400).send({ error: 'unknown_locale' });
+      await sql`
+        update profiles set locale = ${language.code}, updated_at = now()
+        where id = ${request.userId}`;
+      return { locale: language.code };
+    },
+  );
+
+  /**
    * Turn the signed-in account into a business account. One account can hold
    * the customer and owner roles; this only flips `is_queue_owner`, and the
    * `handle_new_queue_owner` trigger creates the draft organization. Idempotent,

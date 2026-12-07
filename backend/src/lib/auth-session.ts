@@ -25,6 +25,8 @@ export type Profile = {
   email: string | null;
   first_name: string | null;
   last_name: string | null;
+  /** Stored UI locale; drives localized email and the new-device UI language. */
+  locale: string;
   is_queue_owner: boolean;
   is_operator: boolean;
   is_admin: boolean;
@@ -83,8 +85,8 @@ export function tokenHash(token: string): string {
 
 export async function getProfile(userId: string): Promise<Profile | null> {
   const rows = await sql<Profile[]>`
-    select p.id, p.email, p.first_name, p.last_name, p.is_queue_owner, p.is_operator,
-      p.is_admin, p.is_reviewer, p.token_version,
+    select p.id, p.email, p.first_name, p.last_name, p.locale,
+      p.is_queue_owner, p.is_operator, p.is_admin, p.is_reviewer, p.token_version,
       (u.encrypted_password is not null) as has_password
     from profiles p
     left join auth.users u on u.id = p.id

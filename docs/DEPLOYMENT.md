@@ -956,10 +956,12 @@ so hydrating it would mismatch (React error #418). Full client rendering is the
 correct behavior for fallback loads.
 
 Because the shell is `noindex`, the bare domain must never be served as its
-document: the host must answer `/` with a 301 to the default-locale home
-(`/en/`, see the `_redirects` rules below). Otherwise crawlers see `noindex`
-for the main page. The root shell stays only as the fallback for paths with no
-static file and no rule.
+document. On Cloudflare Pages, `functions/index.ts` handles `/` with a
+language-negotiating 302 (cookie -> `Accept-Language` -> `/en/`); on hosts
+without Pages Functions the host must answer `/` with a 301 to the
+default-locale home (`/en/`, see the `_redirects` rules below). Otherwise
+crawlers see `noindex` for the main page. The root shell stays only as the
+fallback for paths with no static file and no rule.
 
 The shell is `noindex,follow`, sets `<html lang>` / `dir` from the URL's locale
 before the bundle runs, serializes the **actual exported locale set** as
@@ -1148,22 +1150,36 @@ default behavior is enough:
 4. Verify `/en/owner/queues/<id>` and `/en/verify/<queueId>/<code>` directly
    (not only by client navigation) and refresh the page.
 
-**Pages Functions.** The repo keeps `functions/` (currently `functions/geo/ip-region.ts`)
-at the project root. Run `npx wrangler pages deploy dist` **from the repository
-root** so Wrangler bundles that folder with the deployment; drag-and-drop uploads
-from the dashboard cannot compile it. The function reads `request.cf` (country,
-city, region, rounded latitude/longitude) and returns JSON with
+**Pages Functions.** The repo keeps `functions/` at the project root:
+`functions/index.ts` negotiates the bare-domain interface language and
+`functions/geo/ip-region.ts` returns the visitor's edge region. Run
+`npx wrangler pages deploy dist` **from the repository root** so Wrangler
+bundles that folder with the deployment; drag-and-drop uploads from the
+dashboard cannot compile it. The root function sends `/` to the saved
+`attndio_lang` cookie, otherwise the first supported `Accept-Language`, otherwise
+`/en/` (302, `Cache-Control: no-store`, `Vary: Accept-Language, Cookie`). It reads
+the exported allowlist from `dist/_i18n/root-locales.json` through `env.ASSETS`,
+so it cannot redirect to a language directory the build did not produce.
+Canonical/hreflang stay on the `/<locale>/...` pages; the root is a temporary
+per-visitor redirect, never a 301. Pages Functions take over the routes they
+match, so on Cloudflare the `/ /en/ 301` rule below is bypassed for `/`; keep it
+for static-only hosts. The geo function reads `request.cf` (country, city,
+region, rounded latitude/longitude) and returns JSON with
 `Cache-Control: no-store`. `request.cf` is available on the Free plan and needs
 no API key or external service, so region suggestions have no third-party quota.
 Verify `https://attnd.io/geo/ip-region` returns a 2xx JSON payload after deploy
 (it returns `{"success":false}` when the country is unknown, which is expected
-for some VPN/Tor exits).
+for some VPN/Tor exits), and that `https://attnd.io/` lands on the language
+matching the browser after a fresh visit.
 
 Explicit rules are only needed if you do not want the default SPA behavior.
 Cloudflare `_redirects` rules are applied even when a static asset matches, so
 never use a broad rule that covers public pages. Use exact patterns for routes
-that have no prerendered file. The bare-domain redirect comes first — it must
-fire even though `dist/index.html` exists:
+that have no prerendered file. On Cloudflare Pages, `functions/index.ts` serves
+`/` itself and `_redirects` are not applied to that request; the first rule below
+is therefore the fallback for hosts without Pages Functions (and the local e2e
+static server). The bare-domain redirect comes first — it must fire even though
+`dist/index.html` exists:
 
 ```text
 / /en/ 301
@@ -1224,7 +1240,10 @@ Use a broad rewrite and leave static precedence intact:
 ```
 
 The first rule keeps the bare domain (whose `index.html` is the noindex shell)
-off the crawlable surface: `/` answers 301 to the indexable `/en/` home.
+off the crawlable surface: `/` answers 301 to the indexable `/en/` home on
+static-only hosts. Cloudflare Pages instead serves `/` from
+`functions/index.ts` (302 into the visitor's language); the rule remains the
+fallback there for every other host.
 
 Do not add `200!`. Do not add a top-level `404.html` if you want unmatched paths
 to reach the SPA shell. Netlify serves the matching prerendered HTML first;

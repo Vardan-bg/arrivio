@@ -49,7 +49,8 @@ export function LocaleMenu() {
   function choose(code: string) {
     setOpen(false);
     setQuery('');
-    if (code === locale) return;
+    // Persist even when the language already matches the current page: choosing
+    // it explicitly is the record the bare-domain redirect follows later.
     setLocale(code, { persist: true });
   }
 

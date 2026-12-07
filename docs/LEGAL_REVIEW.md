@@ -104,6 +104,7 @@ tokens are implemented.
 | Claim | Evidence |
 | --- | --- |
 | Auth token and preferences use browser local storage | `src/lib/token-store.ts`, `src/lib/storage.ts`, theme/locale/records-view hooks. |
+| Language preference is a necessary first-party cookie | `src/lib/i18n/locale-cookie.ts` writes `attndio_lang` only on an explicit choice; `functions/index.ts` reads it at `/` for the initial redirect. No advertising or cross-site use. |
 | Crisp loads only when support is opened | `support-chat.web.ts` (`autoload: false`, `load()` inside `show/open`). |
 | Ameria hosted page may set its own cookies | External redirect in `lib/api/payment.ts` / `payment/redirect.ts`. |
 | Granular optional consent in the cookie banner | `src/components/cookie-confirmation.tsx`, `src/contexts/cookie-consent.tsx`: necessary only, analytics, support chat, or both; both optional purposes are independent. |

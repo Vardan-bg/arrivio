@@ -1,4 +1,5 @@
 import { lhref } from '@/lib/i18n/href';
+import { getCurrentLocale } from '@/lib/i18n/current';
 import {
   createContext,
   useCallback,
@@ -83,6 +84,7 @@ function toProfile(p: {
   email: string | null;
   first_name: string | null;
   last_name: string | null;
+  locale?: string | null;
   is_queue_owner: boolean;
   is_operator: boolean;
   is_admin?: boolean;
@@ -96,7 +98,7 @@ function toProfile(p: {
     last_name: p.last_name,
     phone: null,
     avatar_url: null,
-    locale: 'en',
+    locale: p.locale ?? 'en',
     is_queue_owner: p.is_queue_owner,
     is_operator: p.is_operator,
     is_admin: p.is_admin ?? false,
@@ -224,6 +226,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
         acceptedTerms,
         termsVersion: POLICY_VERSIONS.terms,
         privacyVersion: POLICY_VERSIONS.privacy,
+        // The account starts in the language the person signed up in, so a new
+        // device and localized email do not fall back to English.
+        locale: getCurrentLocale(),
       });
       await setToken(res.token);
       setUser(res.user);

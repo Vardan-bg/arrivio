@@ -65,11 +65,12 @@ jest.mock('@/lib/public/entities', () => ({
 }));
 
 function Probe() {
-  const { locale, setLocale, isLocaleReady } = useLocale();
+  const { locale, setLocale, isLocaleReady, isLocaleResolved } = useLocale();
   return (
     <>
       <Text testID="locale">{locale}</Text>
       <Text testID="ready">{String(isLocaleReady)}</Text>
+      <Text testID="resolved">{String(isLocaleResolved)}</Text>
       <Pressable testID="choose-hi" onPress={() => setLocale('hi', { persist: true })} />
     </>
   );
@@ -90,4 +91,47 @@ it('does not let the delayed device/persisted resolution overwrite an explicit n
     await Promise.resolve();
   });
   expect(view.getByTestId('locale')).toHaveTextContent('hi');
+});
+
+it('uses the device language when nothing is stored and no account preference exists', async () => {
+  const view = await render(
+    <LocaleProvider>
+      <Probe />
+    </LocaleProvider>,
+  );
+  await waitFor(() => expect(mockResolveStored).toBeDefined());
+  await act(async () => {
+    mockResolveStored(null);
+    await Promise.resolve();
+  });
+  await waitFor(() => expect(view.getByTestId('resolved')).toHaveTextContent('true'));
+  expect(view.getByTestId('locale')).toHaveTextContent('ru');
+});
+
+it('uses the account locale on a device without a stored choice', async () => {
+  const view = await render(
+    <LocaleProvider accountLocale="hi">
+      <Probe />
+    </LocaleProvider>,
+  );
+  await waitFor(() => expect(mockResolveStored).toBeDefined());
+  await act(async () => {
+    mockResolveStored(null);
+    await Promise.resolve();
+  });
+  await waitFor(() => expect(view.getByTestId('locale')).toHaveTextContent('hi'));
+});
+
+it('prefers this device’s saved choice over the account locale', async () => {
+  const view = await render(
+    <LocaleProvider accountLocale="hi">
+      <Probe />
+    </LocaleProvider>,
+  );
+  await waitFor(() => expect(mockResolveStored).toBeDefined());
+  await act(async () => {
+    mockResolveStored('en');
+    await Promise.resolve();
+  });
+  await waitFor(() => expect(view.getByTestId('locale')).toHaveTextContent('en'));
 });

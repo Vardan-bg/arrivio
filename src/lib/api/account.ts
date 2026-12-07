@@ -116,6 +116,15 @@ export async function becomeOwner(): Promise<AuthProfile> {
 }
 
 /**
+ * Remember the signed-in account's UI language (`profiles.locale`): it fills in
+ * the locale on a new device and drives localized email. Called only for an
+ * explicit user choice, never for automatic device detection.
+ */
+export async function updateAccountLocale(locale: string): Promise<void> {
+  await apiFetch('/api/account/locale', { method: 'PATCH', body: { locale } });
+}
+
+/**
  * Plans with the automatic discount policy already applied. Customers never
  * enter a code; the backend picks the best matching enabled policy.
  */

@@ -86,6 +86,7 @@ export const authRoutes = async (app: FastifyInstance) => {
       acceptedTerms?: boolean;
       termsVersion?: string;
       privacyVersion?: string;
+      locale?: string;
     };
   }>('/api/auth/signup', async (request, reply) => {
     const email = normalizeEmail(request.body?.email ?? '');
@@ -94,6 +95,11 @@ export const authRoutes = async (app: FastifyInstance) => {
     const lastName = request.body?.lastName ?? null;
     const isOwner = request.body?.isOwner ?? false;
     const isOperator = request.body?.isOperator ?? false;
+    // The client's UI language becomes the account's stored locale so a new
+    // device and reminder/confirmation email do not silently fall back to
+    // English. An unknown code is ignored rather than failing registration.
+    const requestedLocale =
+      typeof request.body?.locale === 'string' ? request.body.locale.trim() : '';
     if (!email || !password) {
       return reply.code(400).send({ error: 'email_and_password_required' });
     }
@@ -144,6 +150,15 @@ export const authRoutes = async (app: FastifyInstance) => {
           ${tx.json({ first_name: firstName, last_name: lastName } as never)},
           ${now}, ${now}, false, false
         )`;
+      if (requestedLocale) {
+        const [language] = await tx<{ code: string }[]>`
+          select code from languages where code = ${requestedLocale}`;
+        if (language) {
+          await tx`
+            update profiles set locale = ${language.code}, updated_at = now()
+            where id = ${userId}`;
+        }
+      }
       if (isOwner || isOperator) {
         await tx`
           update profiles set is_queue_owner = ${isOwner}, is_operator = ${isOperator}

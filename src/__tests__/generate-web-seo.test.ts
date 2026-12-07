@@ -21,6 +21,7 @@ import {
   pruneArtifacts,
   robotsTxt,
   rest,
+  rootLocaleConfig,
   scanDist,
   sitemapIndexXml,
   sitemapXml,
@@ -473,5 +474,13 @@ it('keeps hashed bundles immutable and HTML revalidating in the committed header
   expect(headers).toContain('Cache-Control: public, max-age=31536000, immutable');
   expect(headers).toContain('/*.html');
   expect(headers).toContain('Cache-Control: no-cache');
+});
+
+it('builds the root-locale allowlist from the exported locale set', () => {
+  expect(rootLocaleConfig(['ru', 'en', 'es', 'ru'])).toEqual({
+    default: 'en',
+    locales: ['en', 'es', 'ru'],
+  });
+  expect(rootLocaleConfig([])).toEqual({ default: 'en', locales: ['en'] });
 });
 

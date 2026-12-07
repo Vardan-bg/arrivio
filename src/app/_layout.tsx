@@ -1,9 +1,10 @@
 import { DarkTheme, DefaultTheme, Slot, ThemeProvider as NavThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import type { PropsWithChildren } from 'react';
 import { ScrollView, Platform } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import { AuthProvider } from '@/contexts/auth';
+import { AuthProvider, useAuth } from '@/contexts/auth';
 import { SupportProvider } from '@/contexts/support';
 import { SupportBubble } from '@/components/support-bubble';
 import { LocaleProvider } from '@/contexts/locale';
@@ -68,11 +69,29 @@ function RootLayoutInner() {
   );
 }
 
+/**
+ * The account's stored UI language participates in the entry-locale resolution
+ * (new device, no local choice), so LocaleProvider sits below AuthProvider and
+ * receives the profile/en-restore state instead of a second auth fetch.
+ */
+function LocaleGate({ children }: PropsWithChildren) {
+  const { user, profile, isLoading } = useAuth();
+  return (
+    <LocaleProvider
+      accountId={user?.id ?? null}
+      accountLocale={profile?.locale ?? null}
+      accountReady={!isLoading}
+    >
+      {children}
+    </LocaleProvider>
+  );
+}
+
 function RootLayout() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <LocaleProvider>
+        <LocaleGate>
           <AppAnalyticsProvider>
             <CookieConsentProvider>
             <WebAnalytics />
@@ -107,7 +126,7 @@ function RootLayout() {
             </SupportProvider>
           </CookieConsentProvider>
           </AppAnalyticsProvider>
-        </LocaleProvider>
+        </LocaleGate>
       </AuthProvider>
     </ThemeProvider>
   );

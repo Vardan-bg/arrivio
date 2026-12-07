@@ -163,4 +163,61 @@ describe('auth', () => {
     });
     expect((missing.json() as { exists: boolean }).exists).toBe(false);
   });
+
+  it('signup stores the UI locale on the account', async () => {
+    const app = await getApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/signup',
+      payload: {
+        email: `auth-locale-${Date.now()}@attndio.test`,
+        password,
+        locale: 'ru',
+        acceptedTerms: true,
+        termsVersion: POLICY_VERSIONS.terms,
+        privacyVersion: POLICY_VERSIONS.privacy,
+      },
+    });
+    expect([200, 201]).toContain(res.statusCode);
+    const body = res.json() as { user: { id: string }; token: string; profile: { locale: string } };
+    ids.userIds.push(body.user.id);
+    expect(body.profile.locale).toBe('ru');
+
+    const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: auth(body.token) });
+    expect((me.json() as { profile: { locale: string } }).profile.locale).toBe('ru');
+  });
+
+  it('lets the account change its UI locale and rejects unknown codes', async () => {
+    const app = await getApp();
+    const user = await registerUser(`auth-locale-patch-${Date.now()}@attndio.test`);
+    ids.userIds.push(user.id);
+
+    const anon = await app.inject({
+      method: 'PATCH',
+      url: '/api/account/locale',
+      payload: { locale: 'es' },
+    });
+    expect(anon.statusCode).toBe(401);
+
+    const unknown = await app.inject({
+      method: 'PATCH',
+      url: '/api/account/locale',
+      headers: auth(user.token),
+      payload: { locale: 'xx' },
+    });
+    expect(unknown.statusCode).toBe(400);
+    expect(unknown.json().error).toBe('unknown_locale');
+
+    const ok = await app.inject({
+      method: 'PATCH',
+      url: '/api/account/locale',
+      headers: auth(user.token),
+      payload: { locale: 'ru' },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().locale).toBe('ru');
+
+    const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: auth(user.token) });
+    expect((me.json() as { profile: { locale: string } }).profile.locale).toBe('ru');
+  });
 });
