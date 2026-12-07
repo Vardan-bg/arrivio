@@ -6,9 +6,21 @@ import { useTheme } from '@/hooks/use-theme';
 export type ThemedTextProps = TextProps & {
   type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'linkPrimary' | 'code';
   themeColor?: ThemeColor;
+  /**
+   * Web only. Silences a known hydration difference for environment-formatted
+   * text (Intl dates/numbers can differ between the Node build ICU and the
+   * visitor's browser); React still re-renders the client value.
+   */
+  suppressHydrationWarning?: boolean;
 };
 
-export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
+export function ThemedText({
+  style,
+  type = 'default',
+  themeColor,
+  suppressHydrationWarning,
+  ...rest
+}: ThemedTextProps) {
   const theme = useTheme();
 
   return (
@@ -26,6 +38,9 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
         style,
       ]}
       {...rest}
+      {...(suppressHydrationWarning && Platform.OS === 'web'
+        ? ({ suppressHydrationWarning: true } as unknown as TextProps)
+        : {})}
     />
   );
 }

@@ -154,7 +154,7 @@ export function AttendanceEmbed({ eventId }: { eventId: string }) {
             ]}
           >
             <ThemedText type="title">{occurrence.queueName}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
+            <ThemedText type="small" themeColor="textSecondary" suppressHydrationWarning>
               {formatDateTime(occurrence.startsAt, locale)}
             </ThemedText>
             {location ? <ThemedText type="small">{location}</ThemedText> : null}

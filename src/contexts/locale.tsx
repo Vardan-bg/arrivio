@@ -240,7 +240,13 @@ export function LocaleProvider({
       if (options?.persist || options?.url) explicitRef.current = true;
       // A DB language without bundled/published strings is not usable as a UI
       // locale; normalize and fall back instead of showing English at its URL.
-      const normalized = normalizeLocale(code, runtimeLocales) ?? DEFAULT_LOCALE;
+      // Before the manifest arrives, accept any registry code so a prerendered
+      // non-English page hydrates in its own injected language instead of
+      // briefly flipping to English; the URL guard corrects unavailable codes.
+      const pool = isLocaleReady
+        ? runtimeLocales
+        : [...runtimeLocales, ...DEFAULT_LANGUAGES.map((language) => language.code)];
+      const normalized = normalizeLocale(code, pool) ?? DEFAULT_LOCALE;
       apply(normalized, options?.persist ?? true);
       // Record the choice on the account so it follows the person to another
       // device and drives localized email. Fire-and-forget: a stale backend or
@@ -249,7 +255,7 @@ export function LocaleProvider({
         void updateAccountLocale(normalized).catch(() => {});
       }
     },
-    [apply, runtimeLocales, accountId, accountLocale],
+    [apply, runtimeLocales, isLocaleReady, accountId, accountLocale],
   );
 
   const value = useMemo<LocaleContextValue>(

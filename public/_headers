@@ -10,6 +10,11 @@
 /*.html
   Cache-Control: no-cache
 
+# Per-locale hydration snapshots and the root allowlist are rewritten by each
+# build; revalidate so a deploy cannot leave a stale language behind.
+/_i18n/*
+  Cache-Control: no-cache
+
 /*.md
   Content-Type: text/markdown; charset=utf-8
   Cache-Control: no-cache

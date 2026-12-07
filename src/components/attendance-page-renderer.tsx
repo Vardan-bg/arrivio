@@ -102,7 +102,7 @@ export function AttendancePageRenderer({
             <Heading level={2} type="smallBold">
               {t('attendancePage.when')}
             </Heading>
-            <ThemedText>
+            <ThemedText suppressHydrationWarning>
               {attendanceTimeRange(context, locale) ?? t('attendancePage.noDate')}
             </ThemedText>
             {context.status === 'cancelled' && (

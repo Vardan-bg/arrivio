@@ -85,7 +85,9 @@ export default function EditorialEventPage() {
           ) : null}
           <SeoData cacheKey={`editorial:${id}`} data={event} />
           <EditorialContent event={event} locale={locale} />
-          <ThemedText>{formatEditorialDate(event.facts.start, locale)}</ThemedText>
+          <ThemedText suppressHydrationWarning>
+            {formatEditorialDate(event.facts.start, locale)}
+          </ThemedText>
           <ThemedText>
             {[location?.address, location?.city, editorialCountryName(event.country_code, locale)]
               .filter(Boolean)
@@ -111,7 +113,7 @@ export default function EditorialEventPage() {
               <ThemedText type="link">{t('editorial.source')}</ThemedText>
             </ExternalLink>
           ) : null}
-          <ThemedText type="small" themeColor="textSecondary">
+          <ThemedText type="small" themeColor="textSecondary" suppressHydrationWarning>
             {t('editorial.published')}: {formatEditorialDate(event.published_at!, locale)}
           </ThemedText>
           <View style={[styles.notice, { backgroundColor: theme.backgroundElement }]}>

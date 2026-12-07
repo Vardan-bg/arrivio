@@ -83,7 +83,12 @@ export function EventCard({ occurrence, href, locale, showDescription = false }:
               {occurrence.description}
             </ThemedText>
           ) : null}
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          <ThemedText
+            type="small"
+            themeColor="textSecondary"
+            numberOfLines={1}
+            suppressHydrationWarning
+          >
             {when}
           </ThemedText>
           {venue ? (

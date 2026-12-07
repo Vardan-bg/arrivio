@@ -15,6 +15,7 @@ import {
   injectSeoLangs,
   injectStaticIndexing,
   latestIso,
+  localeHydrationScript,
   localized,
   normalizeStorageUrl,
   normalizeStorageUrls,
@@ -482,5 +483,18 @@ it('builds the root-locale allowlist from the exported locale set', () => {
     locales: ['en', 'es', 'ru'],
   });
   expect(rootLocaleConfig([])).toEqual({ default: 'en', locales: ['en'] });
+});
+
+it('writes rebranded, script-safe locale hydration snapshots', () => {
+  const script = localeHydrationScript('ru', {
+    title: 'Arrivio',
+    body: ['arrivio.app', '</script>'],
+  });
+  expect(script.startsWith('globalThis.__ATTNDIO_LOCALE__=')).toBe(true);
+  expect(script).toContain('"code":"ru"');
+  expect(script).toContain('attnd.io');
+  expect(script).not.toContain('Arrivio');
+  expect(script).not.toContain('</script>');
+  expect(script).toContain('\\u003c/script>');
 });
 

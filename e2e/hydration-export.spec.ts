@@ -20,6 +20,7 @@ function representativeRoutes(): string[] {
     '/en/features',
     '/en/browse',
     '/en/legal/privacy',
+    '/en/sign-in',
     // Query-dependent results must appear after mount without changing the
     // prerendered markup during hydration.
     '/en/browse/search?q=Play%20Tester',

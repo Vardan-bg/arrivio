@@ -16,6 +16,7 @@ import { AttndioLogo } from '@/components/attndio-logo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useHydrated } from '@/hooks/use-hydrated';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -46,8 +47,12 @@ export function AuthScreen({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const hydrated = useHydrated();
   const { width } = useWindowDimensions();
-  const wide = !compact && Platform.OS === 'web' && width >= 900;
+  // The static export has no viewport; keep the first client render identical
+  // and only add the wide aside after hydration. Branching on width during
+  // hydration produced React #418 on every auth screen at desktop widths.
+  const wide = hydrated && !compact && Platform.OS === 'web' && width >= 900;
 
   return (
     <SafeAreaView style={styles.safe}>

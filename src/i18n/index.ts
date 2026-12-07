@@ -21,12 +21,40 @@ function deviceLanguage(): string {
   }
 }
 
-const initialLanguage = deviceLanguage();
+type InjectedLocale = { code: string; data: Record<string, unknown> };
+
+/**
+ * Prerendered locale pages load `/_i18n/<code>.js` before the app bundle (see
+ * `generate-web-seo.mjs`). Using those strings for the first client render is
+ * what makes hydration match the translated static HTML; without it every
+ * non-English page re-rendered from the English bundle and logged React #418.
+ */
+function injectedLocale(): InjectedLocale | null {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+  const segment = window.location.pathname.split('/')[1] ?? '';
+  const injected = (globalThis as { __ATTNDIO_LOCALE__?: unknown }).__ATTNDIO_LOCALE__;
+  if (!injected || typeof injected !== 'object') return null;
+  const { code, data } = injected as { code?: unknown; data?: unknown };
+  if (typeof code !== 'string' || !data || typeof data !== 'object' || Array.isArray(data)) {
+    return null;
+  }
+  if (code.toLowerCase() !== segment.toLowerCase()) return null;
+  return { code, data: data as Record<string, unknown> };
+}
+
+const injected = injectedLocale();
+const device = deviceLanguage();
+const initialLanguage =
+  injected?.code ?? (supportedLanguages.includes(device) ? device : 'en');
+
+const initialResources = injected
+  ? { ...resources, [injected.code]: { translation: injected.data } }
+  : resources;
 
 // eslint-disable-next-line import/no-named-as-default-member -- i18next's documented usage is `i18n.use(...)` on the default instance
 void i18n.use(initReactI18next).init({
-  resources,
-  lng: supportedLanguages.includes(initialLanguage) ? initialLanguage : 'en',
+  resources: initialResources as typeof resources,
+  lng: initialLanguage,
   fallbackLng: 'en',
   interpolation: {
     escapeValue: false, // React already escapes output

@@ -47,7 +47,9 @@ export function NextAttendanceEvent({ occurrenceId }: { occurrenceId: string }) 
             {t('attendance.nextEvent.label')}
           </ThemedText>
           <ThemedText type="subtitle">{next.queueName}</ThemedText>
-          <ThemedText type="small">{when}</ThemedText>
+          <ThemedText type="small" suppressHydrationWarning>
+            {when}
+          </ThemedText>
         </View>
         <ThemedText type="link">{t('attendance.nextEvent.view')}</ThemedText>
       </ThemedView>
