@@ -119,7 +119,7 @@
     }
   },
   "product": {
-    "revision": "c41bfcc33cadaef3ac2246c12d6da04af49bea5017ca4c0f8b7e89cd6c9416dd",
-    "note": "Moved the legacy-brand cleanup used by the locale hydration snapshots into a build helper; generated output and hydration behavior are unchanged. No product workflow or copy changed."
+    "revision": "8f23ff99321b4348f98723891692e4c45b0f9468dad988a4740ae6be9453fd43",
+    "note": "Locale hydration snapshots now use content-hashed file names and the prerendered HTML references the matching hash, so a cached old snapshot cannot pair with a new build. Hydration behavior and workflows are unchanged."
   }
 }

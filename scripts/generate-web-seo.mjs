@@ -30,6 +30,7 @@ import {
   mkdirSync,
   rmSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { discoveryRobots, writeDiscoveryArtifacts } from './discovery-artifacts.mjs';
 import { rebrandLocaleStrings } from './lib/rebrand-locale.mjs';
@@ -656,11 +657,15 @@ export function headersFile(headers, extraRules = '') {
  * Write one small JS snapshot per exported non-default locale. Each prerendered
  * HTML loads its own file before the app bundle, so the first client render uses
  * the same strings as the server HTML instead of the English bundle fallback.
- * A missing manifest/resource only skips that locale (the export itself would
- * already have failed without its UI strings).
+ * The file name is content-hashed so a deploy can never be paired with a stale
+ * cached snapshot. A missing manifest/resource only skips that locale (the export
+ * itself would already have failed without its UI strings).
+ *
+ * @returns {Map<string, string>} locale code -> file name
  */
 async function writeLocaleHydrationScripts(locales) {
-  if (!SUPABASE_URL) return 0;
+  const written = new Map();
+  if (!SUPABASE_URL) return written;
   const base = `${SUPABASE_URL.replace(/\/$/, '')}/storage/v1/object/public/locales`;
   const read = async (url) => {
     const res = await fetch(url, { cache: 'no-store' });
@@ -672,7 +677,7 @@ async function writeLocaleHydrationScripts(locales) {
     manifest = await read(`${base}/manifest.json`);
   } catch (err) {
     console.warn(`[seo] locale hydration bundles skipped: ${err.message}`);
-    return 0;
+    return written;
   }
   const targets = locales
     .filter((code) => code !== DEFAULT_LOCALE)
@@ -690,19 +695,18 @@ async function writeLocaleHydrationScripts(locales) {
     }),
   );
   mkdirSync(join(DIST, '_i18n'), { recursive: true });
-  let written = 0;
   for (const snapshot of snapshots) {
     if (!snapshot) continue;
-    writeFileSync(
-      join(DIST, '_i18n', `${snapshot.code}.js`),
-      localeHydrationScript(snapshot.code, snapshot.data),
-    );
-    written += 1;
+    const script = localeHydrationScript(snapshot.code, snapshot.data);
+    const version = createHash('sha256').update(script).digest('hex').slice(0, 16);
+    const name = `${snapshot.code}.${version}.js`;
+    writeFileSync(join(DIST, '_i18n', name), script);
+    written.set(snapshot.code, name);
   }
   return written;
 }
 
-function rewriteHtmlLang(languages) {
+function rewriteHtmlLang(languages, hydrationFiles = new Map()) {
   const dirs = readdirSync(DIST).filter((name) => {
     const full = join(DIST, name);
     return statSync(full).isDirectory() && languages.some((l) => l.code === name);
@@ -711,8 +715,8 @@ function rewriteHtmlLang(languages) {
   for (const [code, rtl] of languages.map((l) => [l.code, l.rtl])) {
     if (!dirs.includes(code)) continue;
     const htmlDir = join(DIST, code);
-    const hydrationFile = join(DIST, '_i18n', `${code}.js`);
-    const hydrationTag = `/_i18n/${code}.js`;
+    const hydrationName = hydrationFiles.get(code);
+    const hydrationTag = hydrationName ? `/_i18n/${hydrationName}` : null;
     for (const file of walk(htmlDir)) {
       if (!file.endsWith('.html')) continue;
       const html = readFileSync(file, 'utf8');
@@ -720,7 +724,7 @@ function rewriteHtmlLang(languages) {
       let next = html.replace(/<html[^>]*>/, tag);
       // Deferred scripts run in document order, so this snapshot is ready before
       // the Expo entry bundle starts hydrating the translated markup.
-      if (existsSync(hydrationFile) && !next.includes(hydrationTag)) {
+      if (hydrationTag && !next.includes(hydrationTag)) {
         next = next.replace('</head>', `<script defer src="${hydrationTag}"></script></head>`);
       }
       if (next !== html) {
@@ -899,7 +903,6 @@ async function main() {
     `${JSON.stringify(rootLocaleConfig(buildLocales))}\n`,
   );
   const hydrationBundles = await writeLocaleHydrationScripts(buildLocales);
-
   const rootIndex = join(DIST, 'index.html');
   const shell = createAppShell(readFileSync(rootIndex, 'utf8'), languages, buildLocales);
   writeFileSync(join(DIST, APP_SHELL_FILE), shell);
@@ -950,13 +953,13 @@ async function main() {
     headersFile(webSecurityHeaders(env), extraHeaders),
   );
 
-  const rewritten = rewriteHtmlLang(languages);
+  const rewritten = rewriteHtmlLang(languages, hydrationBundles);
   writeDiscoveryArtifacts(DIST, entries, SITE, {
     publicationId: env.DISCOVERY_PUBLICATION_ID,
     indexNowKey: env.INDEXNOW_KEY,
   });
   console.log(
-    `[seo] pruned ${pruned} artifacts; ${APP_SHELL_FILE} written; locales: ${locales.join(', ')}; ${urlCount} urls across ${locales.length} sitemaps; ${rewritten} html files localized; ${hydrationBundles} locale hydration bundles; robots.txt and _headers written`,
+    `[seo] pruned ${pruned} artifacts; ${APP_SHELL_FILE} written; locales: ${locales.join(', ')}; ${urlCount} urls across ${locales.length} sitemaps; ${rewritten} html files localized; ${hydrationBundles.size} locale hydration bundles; robots.txt and _headers written`,
   );
 }
 
