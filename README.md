@@ -300,7 +300,8 @@ JS-only changes do not.
 | `npm run test:e2e` | Web e2e (Playwright; starts `npm run web`) |
 | `npm run lint` | ESLint (expo) |
 | `npx tsc --noEmit` | Frontend typecheck |
-| `npm run build:web` | Client-plane preflight, clean export, static web export + SEO step (per-locale HTML, `app-shell.html`, sitemaps, `robots.txt`). **Refuses** to run with a localhost/missing `EXPO_PUBLIC_SITE_URL` — see §1 Environment and `docs/DEPLOYMENT.md` |
+| `npm run build:web` | **Developer preview** export: client-plane preflight, clean export, static web export + SEO step (per-locale HTML, `app-shell.html`, sitemaps, `robots.txt`). Follows `.env.local`, so it is not a deployable artifact. **Refuses** to run with a localhost/missing `EXPO_PUBLIC_SITE_URL` — see §1 Environment and `docs/DEPLOYMENT.md` |
+| `npm run build:web:prod` | **Deployable** web export: loads only `.env.production*`, exports with `EXPO_NO_DOTENV=1`, generates SEO/CSP from the same environment, and rejects private origins |
 | `cd backend && pnpm test` | Backend unit + integration tests (Vitest, local Docker DB) |
 | `npm --prefix backend run test:unit` | Backend unit tests with mocked dependencies; no database access |
 

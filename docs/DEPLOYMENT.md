@@ -980,10 +980,10 @@ These are two different states:
 | State                      | Source                                                                                      | Immediate effect                                                                               |
 | -------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | **Translations published** | `language_resources.published_version = version` + versioned Storage file + `manifest.json` | Runtime UI can fetch/use the language                                                          |
-| **SEO deployed**           | `npm run build:web` + deployment of `dist/`                                                 | Prerendered locale pages, canonical/hreflang, sitemap, robots, and shell `__seo_langs__` exist |
+| **SEO deployed**           | `npm run build:web:prod` + deployment of `dist/`                                                 | Prerendered locale pages, canonical/hreflang, sitemap, robots, and shell `__seo_langs__` exist |
 
 A language must be **enabled and published** to be runtime-supported. A
-**build-exported** language is the subset present in `dist/` after `build:web`.
+**build-exported** language is the subset present in `dist/` after `build:web:prod`.
 Runtime-only languages use the noindex shell until the next export; they must
 never be advertised in canonical, hreflang, or the sitemap.
 
@@ -1056,8 +1056,15 @@ noindex action screen without its own static export or sitemap entry.
 From the repository root:
 
 ```sh
-npm run build:web
+npm run build:web:prod
 ```
+
+`build:web` is the developer preview: it follows `.env.local` precedence, so a
+machine switched to the local stack can bake a local API/Supabase origin (and a
+matching too-narrow CSP) into the artifact. A deployable build must use
+`build:web:prod`, which loads only the production env, runs the export with
+`EXPO_NO_DOTENV=1`, reuses the same env for the SEO/CSP postbuild, and scans the
+artifact for developer-only hosts.
 
 `build:web` runs, in order:
 
@@ -1144,7 +1151,7 @@ top-level `404.html`, unmatched paths are served from the root `/` (SPA
 fallback). Since `dist/index.html` is now the safe non-hydrating shell, the
 default behavior is enough:
 
-1. Build with `npm run build:web`.
+1. Build with `npm run build:web:prod`.
 2. Deploy `dist` (Git integration or `npx wrangler pages deploy dist`).
 3. **Do not add a top-level `404.html`** — it disables the default SPA fallback.
 4. Verify `/en/owner/queues/<id>` and `/en/verify/<queueId>/<code>` directly
@@ -1249,7 +1256,7 @@ Do not add `200!`. Do not add a top-level `404.html` if you want unmatched paths
 to reach the SPA shell. Netlify serves the matching prerendered HTML first;
 `app-shell.html` is used only when no file exists.
 
-Deploy the `dist` directory after `npm run build:web`.
+Deploy the `dist` directory after `npm run build:web:prod`.
 
 ### Vercel
 
@@ -1258,7 +1265,7 @@ Vercel gives filesystem precedence to existing files before applying
 
 ```json
 {
-  "buildCommand": "npm run build:web",
+  "buildCommand": "npm run build:web:prod",
   "outputDirectory": "dist",
   "framework": null,
   "cleanUrls": true,
@@ -1493,7 +1500,7 @@ Admin: Generate translation drafts
   -> versioned Storage file + manifest updated
   -> database trigger records a durable change
   -> the scheduled or manually dispatched CI worker claims a batch
-  -> CI runs npm run build:web with the hosted client env
+  -> CI runs npm run build:web:prod with the hosted client env
   -> CI deploys dist/ atomically
 ```
 
@@ -1520,7 +1527,7 @@ call this same pipeline rather than creating a second deployment path.
   immediately (the active admin session refreshes it fresh; other clients pick
   it up within the 60s manifest cache), so the runtime switcher changes without
   an SSG rebuild. Prerendered pages/hreflang/sitemap still require the next
-  `build:web`/deploy.
+  `build:web:prod`/deploy.
 
 Locally, keep it manual: `npm run env:local` (or `env:lan`), publish against the
 local stack, then `npm run build:web`; no deploy hook is used. Enable hosted
@@ -1541,7 +1548,7 @@ execution only after the CI build and atomic deploy are verified.
 ### Launch checklist
 
 - [ ] `npm run env:hosted` resolved and `env:status` shows the hosted client plane.
-- [ ] CI runs `npm run build:web`; it fails on a localhost/missing site URL.
+- [ ] CI runs `npm run build:web:prod`; it fails on a localhost/missing site URL.
 - [ ] Deploy uploads the complete `dist/` atomically; old locale directories are removed.
 - [ ] A public prerendered URL returns its HTML with `index,follow`, self canonical, and valid hreflang.
 - [ ] A private/action URL loads through the shell with `noindex,follow`.
@@ -1596,10 +1603,11 @@ When adding or changing routes:
   content.
 - **Do not switch `web.output` to `"single"`** (kills public SSG) **or to
   `"server"`** (adds a runtime) without revisiting this document.
-- **Build environment:** run `npm run env:local`/`env:hosted` deliberately;
-  the static build uses `.env.local` over `.env`. CI uses hosted values and no
-  stale local override. `build:web` preflights the client plane and starts from
-  a clean `dist/`.
+- **Build environment:** run `npm run env:local`/`env:hosted` deliberately; the
+  developer-preview `build:web` uses `.env.local` over `.env`. A deployable
+  artifact must use `build:web:prod` with production values, `EXPO_NO_DOTENV=1`
+  and no stale local override. Both preflight the client plane and start from a
+  clean `dist/`.
 - Run at least `npm test -- generate-web-seo` after changing the generator.
   Before deploying, rebuild and spot-check a direct load/refresh of a private
   route, a public queue page, and a non-default locale.

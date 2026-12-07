@@ -227,7 +227,12 @@ post-export SEO step — **no SSR**. `npm run build:web` runs
 node scripts/clean-web-dist.mjs && expo export -p web && node scripts/generate-web-seo.mjs`.
 The client check is intentionally separate from `env:check` (which also requires
 the Fastify/local backend plane): a static build uses only the client Supabase
-plane, and must never route through Fastify. Output in `dist/`:
+plane, and must never route through Fastify. **A deployable artifact must be
+built with `npm run build:web:prod`**: it loads only `.env.production*`, runs the
+export with `EXPO_NO_DOTENV=1`, and generates the CSP/SEO output from the same
+environment. `build:web` is a developer preview; with a local `.env.local` it can
+bake a local API/Supabase origin into the CSP while the bundle uses production,
+which blocks the deployed API. Output in `dist/`:
 
 - per-locale HTML (`dist/<locale>/...`), prerendered with that locale's isolated
   i18n instance so the chrome is actually localized (not English fallback);
@@ -336,8 +341,8 @@ Limitations to watch:
   languages (per-locale HTML multiplies fast).
 - 25 MiB max file size, ~500 builds/month, no server runtime.
 - Deployment (when chosen): `npx wrangler pages deploy dist --project-name
-  attndio` (or the Git integration). Regeneration = `npm run build:web` then
-  deploy; weekly cron / manual trigger is the intended cadence.
+  attndio` (or the Git integration). Regeneration = `npm run build:web:prod`
+  then deploy; weekly cron / manual trigger is the intended cadence.
 Alternatives: Netlify or Vercel (static). Do **not** host the site on Supabase
 Storage (non-atomic, no purge) — Storage is only for UI locale files + covers.
 
